@@ -1,0 +1,134 @@
+id: TQ-700b-3
+components:
+  - testing_quality
+  - finalize
+title: "Test ids read the same in both runs wherever each run was made, and each names its file"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a base run of tests/test_fx.py made in a checkout at /tmp/base-checkout,
+    and a current run of the same file made in a workspace at /work/wt,
+    where the file holds test_one and test_p parametrised with case ids "a-1" and "b 2",
+  When the test-run step compares the two runs,
+  Then every nodeid in both answers is the rootdir-relative form, for example
+    "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix,
+  And each test matches its counterpart across the two runs, so none is sorted absent_at_base
+    because of where the run was made,
+  And each per-test entry names its file as "tests/test_fx.py".
+depends_on:
+  - TQ-700b
+  - TQ-700b-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "FT-5: identically normalised ids in both runs, with a file per id."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Nodeid normalisation must be defined once and applied to every answer, compared or not, and to requested ids before matching (shared with TQ-700a-3)."
+  - "Normalisation must preserve parametrised case ids exactly as pytest names them, including spaces and non-ASCII characters."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    needs_test: true
+    reason: Runs made in different directories expose an absolute prefix only when the two locations differ, which a test sets up.
+  - clause: each test matches its counterpart across the two runs, so none is sorted absent_at_base because of where the run was made
+    needs_test: true
+    reason: A normalisation slip would mark every test absent at the base, which only a cross-location comparison reveals.
+  - clause: each per-test entry names its file as "tests/test_fx.py"
+    needs_test: true
+    reason: The file field is derived from the nodeid and a wrong split would break per-file consumers.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_nodeids_in_both_answers_are_rootdir_relative_with_no_absolute_prefix
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: nodeids such as tests/test_fx.py::test_one and tests/test_fx.py::test_p[b 2] hold no absolute path prefix in either answer."
+    proves_clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_runs_made_from_different_directories_match_each_test_to_its_counterpart
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: base and current runs made from different working directories sort no test absent_at_base because of where the run was made."
+    proves_clause: each test matches its counterpart across the two runs, so none is sorted absent_at_base because of where the run was made
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - nodeids are matched in absolute form
+  - name: test_each_per_test_entry_names_its_file_relative_to_rootdir
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: each per-test entry holds file tests/test_fx.py."
+    proves_clause: each per-test entry names its file as "tests/test_fx.py"
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_prints_rootdir_relative_ids_from_any_start_directory
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess started in two different directories and asserts identical relative ids."
+    proves_clause: every nodeid in both answers is the rootdir-relative form, for example "tests/test_fx.py::test_one" and "tests/test_fx.py::test_p[b 2]", with no absolute path prefix
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The same normalisation applies to every answer, compared or not, so TQ-700a-3's requested ids match
+  collected ids by this form.

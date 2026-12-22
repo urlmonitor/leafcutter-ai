@@ -1,0 +1,137 @@
+id: TQ-700e-4
+components:
+  - testing_quality
+  - build_orchestration
+title: "Each failing test's kind is read from what actually happened in the run, never from how the writer labelled it"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a project package fxpkg that is importable and has no submodule fxpkg.totals,
+    and three tests in a file that itself imports cleanly: t_assert, which fails an assertion
+    comparing 1 with 2 after calling the code under test; t_absent, named
+    "test_asserts_the_new_total" with a docstring saying it checks the total, whose first statement
+    inside the test body is "from fxpkg.totals import total", so it fails with ModuleNotFoundError
+    before any code under test runs; and t_skip, which is skipped,
+  When the test-run step runs them,
+  Then t_assert's kind is assertion, t_absent's kind is absence and t_skip's kind is not-run,
+  And t_absent's kind is absence although its name and docstring describe an assertion,
+  And a passed test carries no kind.
+depends_on:
+  - TQ-700e
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "TW-2: kind read from the run, never from the writer's label."
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "TQ-500f-3-i absence red: import/name/attribute lookup error raised before any code under test ran."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The absence kind must follow the fast lane's existing definition (TQ-500f-3-i): an import, name or attribute lookup error raised before any code under test ran. The definition must exist once, shared by the step and verify_red_baseline, never as two copies that can drift."
+  - "Kind must be derived from what the run observed (the exception and where it was raised), never from a test's name, docstring or the writer's report."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: t_assert's kind is assertion, t_absent's kind is absence and t_skip's kind is not-run
+    needs_test: true
+    reason: Classifying a failure's kind is computed from the run and each kind is a separate branch.
+  - clause: t_absent's kind is absence although its name and docstring describe an assertion
+    needs_test: true
+    reason: A classifier that reads labels would be fooled here, which only a deliberately mislabelled test exposes.
+  - clause: a passed test carries no kind
+    needs_test: true
+    reason: A kind on a passed test would mislead the red gate, and the shape rule is checked on a real answer.
+delivers_to:
+  agent: python-coder
+  contract: "Per-test kind assertion | absence | not-run, consumed by the red gate (TQ-700f-1)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_kind_is_assertion_absence_or_not_run_as_observed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t_assert fails an assert, t_absent hits a missing attribute and t_skip is skipped; their kinds are assertion, absence and not-run."
+    proves_clause: t_assert's kind is assertion, t_absent's kind is absence and t_skip's kind is not-run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_kind_follows_the_failure_not_the_name_or_docstring
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t_absent is named and documented as an assertion test yet raises an AttributeError before any code under test ran; its kind is absence."
+    proves_clause: t_absent's kind is absence although its name and docstring describe an assertion
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - the kind is read from the test name or docstring
+      - drop the observed exception condition
+  - name: test_passed_test_carries_no_kind
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a passed entry has kind null or no kind key."
+    proves_clause: a passed test carries no kind
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_prints_kinds_read_from_the_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the three kinds in the printed answer."
+    proves_clause: t_assert's kind is assertion, t_absent's kind is absence and t_skip's kind is not-run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The absence definition is the fast lane's existing one (TQ-500f-3-i); the step reports it, the gate
+  decides with it.

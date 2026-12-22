@@ -1,0 +1,109 @@
+id: TQ-700g-4
+components:
+  - testing_quality
+  - build_orchestration
+title: "The reference lists every field of the answer with its type, its values and when it is empty"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a route author writing a graph step that reads the test-run step's answer,
+  When they read the answer-shape section of the step's reference page,
+  Then it lists every run field and every per-test field the step emits, each with its type, its
+    allowed values and when it is null or empty,
+  And it shows one complete example answer for a failed run, and that example parses as the step's
+    real output does,
+  And it states the process exit status for each outcome,
+  And it states that a reply that does not parse as one object is outcome error with reason
+    answer_unreadable,
+  And every field the step emits in a real run appears in the list, and no listed field is absent
+    from the step's real output.
+depends_on:
+  - TQ-700g
+  - TQ-700g-1
+  - TQ-700g-2
+  - TQ-700g-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the answer-shape section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The answer-shape section must live in the one reference page docs/reference/run-tests-answer.md, and its example answer must be produced by running the step, not written by hand."
+  - "The exit statuses it states must be the ones TQ-700g-1 fixes (0 passed, 1 failed, 2 error, 3 incomplete)."
+test_intent:
+  - clause: it lists every run field and every per-test field the step emits, each with its type, its allowed values and when it is null or empty
+    needs_test: false
+    reason: Whether each field has a type, values and a null rule is a content check a reviewer makes by reading the page.
+  - clause: it shows one complete example answer for a failed run, and that example parses as the step's real output does
+    needs_test: true
+    reason: A hand-edited example drifts from the real output, which only parsing it beside a real answer catches.
+  - clause: it states the process exit status for each outcome
+    needs_test: false
+    reason: This is a prose statement whose behaviour is already tested under TQ-700g-1.
+  - clause: it states that a reply that does not parse as one object is outcome error with reason answer_unreadable
+    needs_test: false
+    reason: This is a prose statement whose behaviour is already tested under TQ-700g-3.
+  - clause: every field the step emits in a real run appears in the list, and no listed field is absent from the step's real output
+    needs_test: true
+    reason: Field lists drift whenever the step gains or loses a field, so a test must compare the page's list with a real answer.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_reference_example_failed_answer_parses_like_the_steps_real_output
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: extracts the example failed-run answer from docs/reference/run-tests-answer.md, runs the deployed step on the matching fixture and asserts both parse as one object with the same field names and types."
+    proves_clause: it shows one complete example answer for a failed run, and that example parses as the step's real output does
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+  - name: test_every_field_of_a_real_answer_is_listed_and_no_listed_field_is_missing_from_it
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: compares the field names listed in the reference with the keys of real answers (passed, failed, error and incomplete runs) in both directions."
+    proves_clause: every field the step emits in a real run appears in the list, and no listed field is absent from the step's real output
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+    must_catch:
+      - a field the step emits is missing from the list
+      - a listed field is never emitted by the step
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/run-tests-answer.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700g's reference-doc trigger.

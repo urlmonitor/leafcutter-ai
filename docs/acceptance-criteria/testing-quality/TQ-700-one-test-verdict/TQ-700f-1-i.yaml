@@ -1,0 +1,140 @@
+id: TQ-700f-1-i
+components:
+  - testing_quality
+  - build_orchestration
+title: "A new test marked expected-to-fail strictly is reported xfailed by the step and counted red by the gate alone"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a newly added test t_xs covering FX-100a-1 (work_status todo), marked expected-to-fail
+    strictly, whose body fails on an assertion,
+  When the red gate judges the red baseline for FX-100a-1,
+  Then the test-run step's answer reports t_xs with outcome xfailed and carries no red verdict,
+  And the gate lists t_xs as red and passes, under its one-red rule,
+  And once the code under test makes t_xs's body pass, the step reports t_xs as failed with pytest's
+    strict unexpected-pass message, so the marked red cannot stay unnoticed after the work lands,
+  And this scenario is the regression check for the red-form half of KI-TQ-011 and runs the step and
+    the gate themselves.
+depends_on:
+  - TQ-700f-1
+  - TQ-700c-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-011 red-form half."
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700.yaml
+    relationship: describes
+    status: exists
+    relevance: "Decision (2): the step reports xfail as its own outcome; verify_red_baseline alone decides."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "Counting an xfailed new test as red must remain verify_red_baseline's decision under its existing one-red rule; the step must report the outcome only (TQ-700 decision 2)."
+  - "The KI-TQ-011 red-form regression test must execute both the step and the gate on a real strictly-marked test (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: the test-run step's answer reports t_xs with outcome xfailed and carries no red verdict
+    needs_test: true
+    reason: The step must stay neutral on red, which only its real answer for a strict xfail can show.
+  - clause: the gate lists t_xs as red and passes, under its one-red rule
+    needs_test: true
+    reason: The gate's xfail-is-red branch is computed and must survive the switch to the step's answer.
+  - clause: once the code under test makes t_xs's body pass, the step reports t_xs as failed with pytest's strict unexpected-pass message, so the marked red cannot stay unnoticed after the work lands
+    needs_test: true
+    reason: The strict unexpected-pass is what stops a stale mark from hiding finished work, which only a real pass of the body triggers.
+  - clause: this scenario is the regression check for the red-form half of KI-TQ-011 and runs the step and the gate themselves
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step and the gate, so the test itself is the proof.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700c-2
+  contract: "Per-test outcome xfailed / strict-xpass failed with no red verdict field."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_step_answer_reports_the_strict_xfail_test_xfailed_without_a_red_verdict
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the answer of the real step for t_xs, marked xfail(strict=True), has outcome xfailed and carries no red field."
+    proves_clause: the test-run step's answer reports t_xs with outcome xfailed and carries no red verdict
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_gate_counts_the_xfailed_new_test_red_and_passes
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: verify_red_baseline lists t_xs under red and gate_passed is true under the one-red rule."
+    proves_clause: the gate lists t_xs as red and passes, under its one-red rule
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_step_reports_failed_with_the_strict_unexpected_pass_message_once_the_code_lands
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: after the fixture code makes t_xs's body pass, the step answers failed with pytest's strict unexpected-pass message."
+    proves_clause: once the code under test makes t_xs's body pass, the step reports t_xs as failed with pytest's strict unexpected-pass message, so the marked red cannot stay unnoticed after the work lands
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - an unexpected pass is reported as xpassed
+      - drop the strict condition
+  - name: test_regression_ki_tq_011_red_form_executes_the_step_and_the_gate
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the step and the gate themselves on the xfail-strict fixture and asserts the red form is judged by the gate alone."
+    proves_clause: this scenario is the regression check for the red-form half of KI-TQ-011 and runs the step and the gate themselves
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - the step reports a red verdict itself
+  - name: test_fast_lane_cli_counts_a_strict_xfail_new_test_red
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_red_baseline as a subprocess from the shared layout and asserts t_xs under red with exit code 0."
+    proves_clause: the gate lists t_xs as red and passes, under its one-red rule
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline, the one gate that decides how an expected-failure test counts as red.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  "Counted red" restates the gate's current one-red rule (XFAIL is red); it is the gate's decision,
+  recorded here so the step never takes it over.

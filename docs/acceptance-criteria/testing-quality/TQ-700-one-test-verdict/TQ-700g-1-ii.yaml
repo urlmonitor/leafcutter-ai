@@ -1,0 +1,145 @@
+id: TQ-700g-1-ii
+components:
+  - testing_quality
+title: "When the step itself cannot do its job, it still answers with one object that says why"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given three requests the step cannot carry out: one with the unknown option --frobnicate, one by AC
+    id against an AC store directory that cannot be read, and one in which the step hits an
+    unexpected internal exception before it has started any test session,
+  When the test-run step handles each,
+  Then standard output for each holds exactly one JSON object with outcome error and reason
+    request_invalid, ac_store_unreadable and step_internal_error respectively,
+  And each object names the cause in plain words and has exit_code null, because no test session was
+    started,
+  And none of the three uses usage_error or internal_error, which are kept for pytest's own exit
+    codes 4 and 3 (TQ-700e-1-ii),
+  And standard output is never empty and never holds only a traceback,
+  And the process exit status is the one for error.
+depends_on:
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g-1.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "The step's entry point must turn every failure before a test session starts (unknown option, unreadable AC store, unexpected internal exception) into one JSON answer with outcome error and its own reason, log the cause at WARNING or higher on standard error, and exit with the error status (2)."
+  - "The internal-error path must still print a well-formed object even when building the normal answer fails, per the project error handling policy (no silent swallow, no bare traceback on standard output)."
+test_intent:
+  - clause: standard output for each holds exactly one JSON object with outcome error and reason request_invalid, ac_store_unreadable and step_internal_error respectively
+    needs_test: true
+    reason: Each pre-session failure is a separate path through the entry point and each must still produce an answer.
+  - clause: each object names the cause in plain words and has exit_code null, because no test session was started
+    needs_test: true
+    reason: The cause text and the null exit code are set on the failure path, which only a provoked failure exercises.
+  - clause: none of the three uses usage_error or internal_error, which are kept for pytest's own exit codes 4 and 3 (TQ-700e-1-ii)
+    needs_test: true
+    reason: Reusing pytest's reasons for step errors would blur who failed, which a test across the three cases pins.
+  - clause: standard output is never empty and never holds only a traceback
+    needs_test: true
+    reason: An uncaught exception is exactly what produces a traceback-only output, so the internal-error case must be provoked.
+  - clause: the process exit status is the one for error
+    needs_test: true
+    reason: Callers reading only the status must see error for these cases, which only invoking the command shows.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-1
+  contract: "One JSON object on standard output with outcome and reason."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_request_invalid_ac_store_unreadable_and_step_internal_error_each_give_one_object
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a malformed request, an unreadable AC store and a forced internal fault each print one JSON object with error and the matching reason."
+    proves_clause: standard output for each holds exactly one JSON object with outcome error and reason request_invalid, ac_store_unreadable and step_internal_error respectively
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_each_object_names_its_cause_in_plain_words_with_exit_code_null
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: each object holds a human-readable cause sentence and exit_code null."
+    proves_clause: each object names the cause in plain words and has exit_code null, because no test session was started
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_failures_never_use_usage_error_or_internal_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: none of the three reasons equals usage_error or internal_error, which stay for pytest exit codes 4 and 3."
+    proves_clause: none of the three uses usage_error or internal_error, which are kept for pytest's own exit codes 4 and 3 (TQ-700e-1-ii)
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_standard_output_is_never_empty_and_never_only_a_traceback
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: an uncaught fault inside the step still leaves stdout as a parsable object, not empty text and not a traceback."
+    proves_clause: standard output is never empty and never holds only a traceback
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - an internal fault escapes as an uncaught traceback
+      - the step prints nothing on a fault
+  - name: test_process_exit_status_for_each_step_failure_is_the_one_for_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the process exit status of each of the three equals the status of an error outcome."
+    proves_clause: the process exit status is the one for error
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_answers_a_malformed_request_with_one_object
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with a malformed argument list and asserts error / request_invalid on stdout."
+    proves_clause: standard output for each holds exactly one JSON object with outcome error and reason request_invalid, ac_store_unreadable and step_internal_error respectively
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Step-level request errors carry their own reasons (request_invalid, step_internal_error), distinct
+  from pytest's usage_error (exit 4) and internal_error (exit 3); revision 2026-12-21, review.

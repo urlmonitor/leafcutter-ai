@@ -1,0 +1,67 @@
+id: TQ-700a
+components:
+  - testing_quality
+title: "Ask for exactly the tests you mean, and hear back what was really checked"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Choose what to check, and the answer names exactly what it covered.
+
+  You can ask for the tests behind particular requirements, the tests in
+  particular places, or everything. The answer always states the reach it really
+  had, and every test you asked for by name gets its own result, even one that
+  could not be found, so a narrow check is never mistaken for a verdict on the
+  whole change.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Use types TW-3, TR-4, FT-1, FT-2, FT-3, DC-2."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700a-1
+  - TQ-700a-2
+  - TQ-700a-3
+  - TQ-700a-4
+  - TQ-700a-5
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+documentation_triggers:
+  - how-to
+notes: |
+  Request item (1) plus the "every requested id gets a result" half of item (6).
+    - Three scopes: by AC ids, by paths, full suite. The answer's `scope` field is
+      the scope as RESOLVED (the AC ids, the files and nodeids they mapped to),
+      not as requested.
+    - A scoped run is never a verdict on the whole change: KI-BO-20260831-1520
+      (fast lane's green gate ran only the AC's own tests and reported "gates
+      green"). Its regression test runs against the step (parity, L0 notes).
+    - Every nodeid named in the request appears in the answer with a result,
+      including `not-run` / not-collected (FT-3 deploy-parity re-run; a missing id
+      has not "cleared").
+    - AC-scoped runs opt in linked manual tests the way done_proof does.
+    - MUST NOT override the suite's own parallel or default-deselection settings
+      (TQ-600a-13; TQ-600b owns parallelism, TQ-600b-6 the documented command).
+    - An empty resolved scope is not decided here: it is an `error` outcome under
+      TQ-700e.
+    - "No relevant change" (nothing in scope) is kept apart from "no test ran"
+      (TR-4).

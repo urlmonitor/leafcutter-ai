@@ -1,0 +1,169 @@
+id: TQ-700
+components:
+  - testing_quality
+  - build_orchestration
+  - finalize
+title: "A test result means the same thing, wherever it comes from"
+component: testing-quality
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  One meaning for pass and fail, everywhere, and an empty run is never a pass.
+
+  Today every part of the product that runs tests does it its own way, and the
+  answers disagree. One says a new test is "failing as expected" where another
+  calls the same result inconclusive; one counts a run that checked nothing as a
+  pass; one reports a run that was cut short as a list of broken tests; one hides
+  the results for unfinished work. A person reading two of these answers side by
+  side cannot tell whether they describe the same code.
+
+  After this goal there is one way to run tests, and every route, gate and helper
+  asks it. "Failing as expected" and "now working" each have exactly one
+  definition, every answer says plainly what it checked, where and how, and a
+  run that checked nothing, ran in the wrong place or was cut short can never be
+  read as a pass.
+depends_on: []
+doc_links:
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "ADR-064 consumer catalog for this goal: the consumers in scope, use-type ids TW-*/TR-*/FT-*/DC-*, the six discovered defects (section 3) and the fields the later proof step needs (section 4). Every L1 below cites the use types it serves."
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: "Cluster C7 (Running tests): the duplication this goal consolidates and its linked known issues."
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-011, KI-TQ-004, KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy, KI-TQ-20260914-1050, KI-TQ-20260901-1655, KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script (replaced); KI-TQ-010 (cited only)."
+  - path: docs/known-issues/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "KI-BO-20260831-1520 (replaced); KI-BO-010 (cited only)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Standing rule (:84-92) this goal obeys: start from the hardened copy; replaced KIs' regression tests run against the shared step."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700a
+  - TQ-700b
+  - TQ-700c
+  - TQ-700d
+  - TQ-700e
+  - TQ-700f
+  - TQ-700g
+implemented_by: []
+change_target:
+  - pipeline
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  THE STEP. One shared test-run step, `run_tests.py`, planned by ADR-086 §4.1-4.2
+  and ADR-084 §3. Both ADRs sit on the unpushed branch
+  feature/langgraph-base-runtime-adrs at
+  docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md and
+  docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md; cited by
+  path only, deliberately NOT in doc_links (not yet files of origin/main).
+  First consumer: Python nodes in the LangGraph routes (ADR-084 §3.1: subprocess,
+  argument list, no shell, one JSON answer on stdout, the node branches on typed
+  fields). It is one of the four independent shared steps (ADR-086 §4.1) and the
+  prerequisite of `ac_proof`.
+
+  HARDENED SOURCE -- DECIDED, do not re-litigate at L2 (ADR-086 §4.2, §5.1;
+  BO-4500 standing rule (1)):
+    - SEMANTICS from quick-fix's strict run, templates/workflows-js/quick-fix.js
+      :404-471: always AC_ENFORCE_STRICT; outcome passed|failed|error; an error
+      is never red; an empty selection is an error.
+    - MECHANICS from scripts/ac_store/done_proof.py `_run_pytest_and_parse`
+      (:1262-1390), which both fast-lane gates already call: strict child env;
+      project interpreter via scripts/ac_store/project_python.py
+      `resolve_for_files`; rootdir cwd anchoring; budget scaled by file count;
+      incomplete sentinel when returncode not in {0,1}; missing_modules.
+    - RED from scripts/build_orchestration/fast_lane.py `verify_red_baseline`
+      (:268-449); GREEN + coverage from `_fl_coverage.verify_green_and_coverage`.
+    - REJECTED as sources: finalize-feature.js mainTestRun/pytestFailedIds
+      (:549-579, :959 -- FAILED-only parsing, python3, not strict) and the
+      test-runner / test-writer prompt recipes.
+
+  PARITY -- STANDING RULE for every child at every level (ADR-086 §4.2, §5.2;
+  BO-4500 standing rule (2)): the regression test of every known issue this step
+  replaces runs against the step itself and executes it (CLAUDE.md "Verify
+  Behaviorally, Not by Grep"); a test that only greps a JS body does not move.
+  Replaced, with the L1 that owns its parity test:
+    - KI-TQ-011 -> TQ-700c (masking) and TQ-700f (red form)
+    - KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script -> TQ-700c
+    - KI-TQ-004 -> TQ-700d
+    - KI-TQ-20260831-mutation-probe-lands-in-the-wrong-copy -> TQ-700d
+    - KI-TQ-20260914-1050 -> TQ-700e
+    - KI-TQ-20260901-1655, red-definition half only -> TQ-700f
+    - KI-BO-20260831-1520 -> TQ-700a
+    - catalog §3 defects: 1 finalize drops ERROR lines and can flip to passed
+      -> TQ-700e; 2 malformed post-merge reply becomes an empty failure list
+      -> TQ-700g; 3 finalize not strict / python3 / incomparable runs ->
+      TQ-700b, TQ-700c, TQ-700d; 4 exit-code flattening -> TQ-700e (and the
+      absent-at-base half -> TQ-700b); 5 quick-fix empty related set reported
+      passed -> TQ-700e; 6 four definitions of red -> TQ-700f.
+  NOT replaced, cite only: KI-TQ-010 (stays with TQ-500, which uses this step to
+  run its tests); KI-BO-010 (quick-fix divergence check; the step only supplies
+  the verbatim failure message). Out of scope by decision: catalog TW-5
+  (traceback-frame origin) stays with KI-TQ-20260901-1655's own fix.
+
+  TESTS OF THE STEP use the shared reference layout per CLAUDE.md
+  (`shared_reference_layout` / `get_or_produce_shared_layout()`, declared
+  shared_layout_reader); no test spawns its own build.py unless it mutates the
+  package (shared_layout_mutator).
+
+  OVERLAPS -- cite, do not duplicate:
+    - TQ-100 owns WHICH failures block main (TQ-100a a broken file does not abort
+      the run; TQ-100b informational tests for not-done ACs; TQ-100c/d protection
+      and allowlists). TQ-700 only reports the facts those policies read.
+      known_failing_tests exemptions are reported as their own outcome, never as
+      passed.
+    - TQ-400 owns re-proving done work; it consumes `ac_proof`, not run_tests.
+    - TQ-600 owns suite speed and the shared layout (TQ-600a), parallelism
+      (TQ-600b) and the documented run command (TQ-600b-6). run_tests MUST NOT
+      override the suite's own parallel or default-deselection settings
+      (TQ-600a-13); AC-scoped runs opt in linked manual tests as done_proof does.
+    - TQ-500 owns whether a passing test could fail; it runs its tests through
+      this step.
+    - BO-4500 owns "every route uses the one shared step"; its siblings
+      open_pr.py / sync_with_main.py are not authored here (ADR-086 §4.3).
+
+  CONSTRAINT -- ADR-086 §7.1 FREEZE: no criterion in this tree may require a JS
+  route (quick-fix.js, finalize-feature.js, fast-lane-ship.js) to adopt the step
+  through shell-runner. Adoption targets the Python gates in fast_lane, the graph
+  nodes and agent templates (template fixes are allowed). JS routes keep their own
+  runs until their graph replacement passes ADR-086 §5.3.
+
+  LATER SLOT: retiring dead config and prose (test_command_live_trader,
+  testing_context.test_command fallback, live_trader suite rows, STRICT_NOTE) is
+  specified only as criteria ordered after consumer adoption (TQ-700f).
+
+  NAMESPACE RATIONALE. A sibling of TQ-100 (which failures block), TQ-400 (proof
+  over time), TQ-500 (could the test fail) and TQ-600 (how fast the verdict
+  comes). TQ-700's axis is that the verdict has ONE meaning and an honest shape
+  wherever it is produced; none of the siblings is shaped to ask that. Searched
+  TQ-100..TQ-600 L0/L1 titles first; TQ-700 was the next free id.
+
+  DECIDED BY BrainCandy at the PO gate, 2026-12-21 (catalog §6):
+    (1) An empty selection is outcome `error`, reason `empty_selection`, never
+        passed; it overrides quick-fix.js:705. No fifth outcome is added.
+    (2) xfail(strict=True) is not decided by run_tests: the step reports an
+        xfail as its own per-test outcome, and verify_red_baseline alone decides
+        whether it counts as red (TQ-700f). Templates stop stating a red rule.

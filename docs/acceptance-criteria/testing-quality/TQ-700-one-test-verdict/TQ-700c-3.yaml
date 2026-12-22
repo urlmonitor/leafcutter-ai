@@ -1,0 +1,137 @@
+id: TQ-700c-3
+components:
+  - testing_quality
+  - ac_store
+title: "Each test states which requirements it covers and whether each is finished, so the caller applies its own policy"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given an AC store where FX-100a-1 has work_status todo and FX-100a-2 has work_status done,
+    and test_both carries a covers tag naming FX-100a-1 and FX-100a-2 and fails on an assertion,
+    and test_plain carries no covers tag and passes,
+  When the test-run step runs both,
+  Then test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done,
+    as read from the store at the time of the run,
+  And test_plain's covers is an empty list,
+  And test_both's outcome is failed whatever the work_status of the ACs it covers.
+depends_on:
+  - TQ-700c
+  - TQ-700c-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700c.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100b.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The informational policy callers apply from these per-test facts."
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100b-5.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The one coverage-tag recognition rule the step must reuse, not re-implement."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Covers tags must be recognised by the store's one shared recognition rule (TQ-100b-4, TQ-100b-5), reused by import; the step must not carry its own tag pattern."
+  - "Each covered AC's work_status must be read from the AC store at run time, once per run, and the store being unreadable must become a named outcome (ac_store_unreadable), never an empty covers list."
+  - "A test's outcome must never depend on the work_status of the ACs it covers; the caller applies TQ-100b's policy from these facts."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    needs_test: true
+    reason: Joining tag ids with store status is computed behaviour and a stale or missed lookup would mislead every policy that reads it.
+  - clause: test_plain's covers is an empty list
+    needs_test: true
+    reason: An untagged test must carry an empty list rather than a missing or null field, which a test on the shape pins.
+  - clause: test_both's outcome is failed whatever the work_status of the ACs it covers
+    needs_test: true
+    reason: Letting work_status change the outcome would reintroduce masking through the back door, which only a failing not-done test shows.
+delivers_to:
+  agent: python-coder
+  contract: "Per-test field covers: list[{ac_id: str, work_status: <store work_status> | 'not_in_store'}], one item per AC id on the test's covers tag, [] when untagged. Read by TQ-700c-3-i and the green gate (TQ-700f-2)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_covers_lists_each_ac_with_work_status_read_from_the_store_at_run_time
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_both lists FX-100a-1 todo and FX-100a-2 done; the store is changed between two runs and the second answer shows the new status."
+    proves_clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_untagged_test_has_an_empty_covers_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_plain has covers equal to an empty list, not null or absent."
+    proves_clause: test_plain's covers is an empty list
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_failed_outcome_does_not_depend_on_the_covered_acs_work_status
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: test_both is failed with the covered ACs todo, done or active, so a done-status exemption or xfail downgrade fails."
+    proves_clause: test_both's outcome is failed whatever the work_status of the ACs it covers
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the work_status independence condition
+      - a test covering a not-done AC is downgraded to xfailed
+  - name: test_deployed_step_prints_covers_with_work_status
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess against a fixture store and asserts the covers entries in the printed answer."
+    proves_clause: test_both's covers lists FX-100a-1 with work_status todo and FX-100a-2 with work_status done, as read from the store at the time of the run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700c-3-i
+implemented_by: []
+notes: |
+  covers = every AC id on the tag (catalog section 4). Tag recognition is TQ-100b-4/-5's rule.

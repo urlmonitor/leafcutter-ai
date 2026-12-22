@@ -1,0 +1,105 @@
+id: TQ-700d-3-i
+components:
+  - testing_quality
+  - build_pipeline
+title: "When asked to refresh a stale copy, the step refreshes it and says so, and a failed refresh refuses the run"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given the stale situation of TQ-700d-3, where the changed fx_mod.py now returns 2 instead of 1,
+    and test_fx_value asserts that fx_mod returns 2,
+  When the test-run step is asked to run test_fx_value with a refresh,
+  Then the answer's layout is rebuilt and test_fx_value's outcome is passed,
+  And given instead a refresh that itself fails, the outcome is error with reason
+    layout_refresh_failed, the layout is refused, the answer holds the refresh's verbatim error, and
+    no test is run.
+depends_on:
+  - TQ-700d-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700d-3.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "A refresh must rebuild only the workspace's own prepared copy with an explicit target directory; it must never write through a symlinked or shared install (user memory: make_build_package target leak)."
+  - "A refresh must happen only when the request asks for it; without the request a stale copy is refused (TQ-700d-3)."
+  - "A failed refresh must be reported with the build's verbatim error per the project error handling policy and must start no test session."
+  - "The tests of this record build and alter a copy, so they must declare shared_layout_mutator (CLAUDE.md, TQ-600a-5)."
+test_intent:
+  - clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    needs_test: true
+    reason: The refresh path must leave a copy that really carries the changed source, which only the passing test after refresh proves.
+  - clause: given instead a refresh that itself fails, the outcome is error with reason layout_refresh_failed, the layout is refused, the answer holds the refresh's verbatim error, and no test is run
+    needs_test: true
+    reason: A failed refresh that falls through to testing the old copy would reproduce the stale-copy false green.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700d-3
+  contract: "Staleness detection of the prepared copy against its source."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_refresh_request_rebuilds_the_copy_and_the_changed_source_test_passes
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_mutator: with fx_mod returning 2 and the copy stale, a request with a refresh answers layout rebuilt and test_fx_value passed."
+    proves_clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_failed_refresh_is_error_layout_refresh_failed_with_verbatim_error_and_no_test_run
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: a build that is made to fail gives error / layout_refresh_failed, layout refused, the verbatim build error in the answer and an absent sentinel."
+    proves_clause: given instead a refresh that itself fails, the outcome is error with reason layout_refresh_failed, the layout is refused, the answer holds the refresh's verbatim error, and no test is run
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - a failed refresh falls through to testing the old copy
+      - the refresh error text is replaced by a summary
+      - the gate always allows
+  - name: test_refresh_request_is_reachable_from_the_deployed_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_mutator: runs the run_tests.py deployed into the test's own private layout as a subprocess with a refresh request and asserts layout rebuilt on stdout."
+    proves_clause: the answer's layout is rebuilt and test_fx_value's outcome is passed
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Mutator test (builds its own copy). The refresh must target the workspace's own copy only; it must
+  never write through a shared install (user memory: make_build_package target leak).

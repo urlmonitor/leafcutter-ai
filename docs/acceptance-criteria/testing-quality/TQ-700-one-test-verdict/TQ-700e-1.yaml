@@ -1,0 +1,209 @@
+id: TQ-700e-1
+components:
+  - testing_quality
+title: "Every run ends in one of four named outcomes, and a selection that found no tests is an error, never a pass"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a path request naming tests/test_empty.py, a file that defines no test functions,
+  When the test-run step runs that request,
+  Then the outcome is error with reason empty_selection and collected 0,
+  And the outcome is never passed, overriding today's quick-fix behaviour that reports an empty set
+    of related tests as passed,
+  And across every answer the step gives, outcome is exactly one of passed, failed, error and
+    incomplete, and reason is set on every outcome other than passed,
+  And outcome passed requires that the run completed, that at least one test reached a result
+    (passed, xfailed, xpassed or known_failing), and that no test failed or errored,
+  And each per-test outcome affects the run outcome exactly as this table states, with the
+    precedence incomplete, then error, then failed, then passed (TQ-700e-3):
+    | per-test outcome | counts as a result | effect on the run outcome                                   |
+    | passed           | yes                | none; allows passed                                         |
+    | failed           | yes                | run is failed                                               |
+    | error            | no                 | run is error                                                |
+    | xfailed          | yes                | none; allows passed; counted as xfailed                     |
+    | xpassed          | yes                | none; allows passed; counted as xpassed                     |
+    | skipped          | no                 | none; when every collected test is skipped, run is error / nothing_ran |
+    | not-run          | no                 | run is error / requested_test_not_collected when the test was requested and not collected; inside a cut-short run, part of incomplete |
+    | known_failing    | yes                | none; allows passed; counted as known_failing               |
+  And this scenario is the regression check for the empty-set half of catalog section 3 defect 5 and
+    runs the step itself.
+depends_on:
+  - TQ-700e
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700.yaml
+    relationship: describes
+    status: exists
+    relevance: "Decision (1) by BrainCandy at the PO gate: empty selection is error / empty_selection; no fifth outcome."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: describes
+    status: exists
+    relevance: "Hardened semantics :404-471 (outcome passed|failed|error); :705 is the behaviour this record overrides in the step only (ADR-086 §7.1: quick-fix.js is not edited)."
+  - path: docs/architecture/diagrams/c3-done-proof-evaluation-sequence.md
+    relationship: describes
+    status: exists
+    relevance: "How the done-proof oracle reads a run today, including its incomplete sentinel, the hardened mechanics this outcome rule builds on."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The run outcome must be computed by one function from the per-test outcomes and the session's end state, applying the criteria table and the precedence incomplete, error, failed, passed; no other code path may set the run outcome."
+  - "The outcome and reason vocabularies must be closed sets defined once and shared by the answer, the comparison and the answer reader."
+  - "The step's empty-selection rule overrides quick-fix.js:705 only inside the step; templates/workflows-js/quick-fix.js must not be edited (ADR-086 §7.1, cited by name)."
+  - "The empty-set regression test (catalog section 3 defect 5, empty-set half) must execute the step (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is error with reason empty_selection and collected 0
+    needs_test: true
+    reason: An empty selection reaching the outcome rule is the case today's runners report as passed, so it needs a real empty run.
+  - clause: the outcome is never passed, overriding today's quick-fix behaviour that reports an empty set of related tests as passed
+    needs_test: true
+    reason: The override is the decision taken at the PO gate and a regression would silently restore the pass.
+  - clause: across every answer the step gives, outcome is exactly one of passed, failed, error and incomplete, and reason is set on every outcome other than passed
+    needs_test: true
+    reason: The closed vocabulary and the reason invariant hold across all paths only if a test checks them on each kind of run.
+  - clause: outcome passed requires that the run completed, that at least one test reached a result (passed, xfailed, xpassed or known_failing), and that no test failed or errored
+    needs_test: true
+    reason: The pass rule combines three conditions and dropping any one lets an empty or broken run pass.
+  - clause: 'each per-test outcome affects the run outcome exactly as this table states, with the precedence incomplete, then error, then failed, then passed (TQ-700e-3): | per-test outcome | counts as a result | effect on the run outcome | | passed | yes | none; allows passed | | failed | yes | run is failed | | error | no | run is error | | xfailed | yes | none; allows passed; counted as xfailed | | xpassed | yes | none; allows passed; counted as xpassed | | skipped | no | none; when every collected test is skipped, run is error / nothing_ran | | not-run | no | run is error / requested_test_not_collected when the test was requested and not collected; inside a cut-short run, part of incomplete | | known_failing | yes | none; allows passed; counted as known_failing |'
+    needs_test: true
+    reason: Each table row and the precedence between them are separate branches of the outcome function, and an untested row is where a broken run passes.
+  - clause: this scenario is the regression check for the empty-set half of catalog section 3 defect 5 and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Run outcome passed | failed | error | incomplete with reason; precedence incomplete > error > failed > passed (TQ-700e-3)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_selection_that_finds_no_tests_is_error_empty_selection_collected_zero
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: an AC-id request whose AC has no linked test answers error / empty_selection with collected 0."
+    proves_clause: the outcome is error with reason empty_selection and collected 0
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the empty selection condition
+  - name: test_empty_selection_is_never_reported_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: an empty related-test set, which quick-fix reports as passed today, never gives outcome passed, in any request form."
+    proves_clause: the outcome is never passed, overriding today's quick-fix behaviour that reports an empty set of related tests as passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an empty selection counts as passed
+  - name: test_every_answer_has_one_of_four_outcomes_and_a_reason_unless_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: across a matrix of fixture runs the outcome is exactly one of passed, failed, error, incomplete and reason is set on every outcome except passed."
+    proves_clause: across every answer the step gives, outcome is exactly one of passed, failed, error and incomplete, and reason is set on every outcome other than passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_passed_requires_completion_one_result_and_no_failure_or_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a completed run with a result and no failure is passed; a cut-short run, a run with no result and a run with one failure or error are each not passed."
+    proves_clause: outcome passed requires that the run completed, that at least one test reached a result (passed, xfailed, xpassed or known_failing), and that no test failed or errored
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the run completed condition
+      - drop the at least one result condition
+      - drop the no test failed or errored condition
+      - the gate always allows
+  - name: test_each_per_test_outcome_affects_the_run_outcome_as_the_table_states
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "shared_layout_reader: one parametrised case per table row (passed, failed, error, xfailed, xpassed, skipped, not-run, known_failing) checks result counting and the effect on the run outcome."
+    proves_clause: 'each per-test outcome affects the run outcome exactly as this table states, with the precedence incomplete, then error, then failed, then passed (TQ-700e-3): | per-test outcome | counts as a result | effect on the run outcome | | passed | yes | none; allows passed | | failed | yes | run is failed | | error | no | run is error | | xfailed | yes | none; allows passed; counted as xfailed | | xpassed | yes | none; allows passed; counted as xpassed | | skipped | no | none; when every collected test is skipped, run is error / nothing_ran | | not-run | no | run is error / requested_test_not_collected when the test was requested and not collected; inside a cut-short run, part of incomplete | | known_failing | yes | none; allows passed; counted as known_failing |'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_5_quick_fix_empty_related_set_reported_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step with an empty related-test set, the case quick-fix reports as passed, and asserts error."
+    proves_clause: this scenario is the regression check for the empty-set half of catalog section 3 defect 5 and runs the step itself
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the empty selection condition
+  - name: test_deployed_step_answers_error_for_an_empty_selection_and_exits_non_zero
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with an empty selection and asserts error / empty_selection on stdout."
+    proves_clause: the outcome is error with reason empty_selection and collected 0
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700e-1-i
+  - TQ-700e-1-ii
+implemented_by: []
+notes: |
+  TQ-700a's "no relevant change" (nothing in scope: empty_selection) is kept apart from "no test ran"
+  (nothing_ran, TQ-700e-1-i), serving TR-4.

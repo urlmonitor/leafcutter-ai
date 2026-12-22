@@ -1,0 +1,233 @@
+id: TQ-700b-1
+components:
+  - testing_quality
+  - finalize
+title: "Each test in a before-and-after comparison is sorted into exactly one category"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a path selection naming tests t1, t2, t3, t4 and t5 in tests/test_cmp.py,
+    where at base ref B t1 passed, t2 failed, t3 failed, t5 passed and t4 did not exist,
+    and at the current tree t1 failed, t2 failed, t3 passed, t4 failed and t5 passed,
+  When the test-run step is asked to compare the current tree against B for that selection,
+  Then each test is sorted into exactly one category: t1 newly_failing, t2 already_failing,
+    t3 fixed, t4 absent_at_base, t5 unchanged_passing,
+  And each sorted entry carries both its base outcome and its current outcome,
+  And the comparison answer carries both underlying run answers, each complete on its own,
+  And the sorting reads per-test outcomes by this rule:
+    | outcome       | at the base                          | at the current tree |
+    | passed        | passing                              | passing             |
+    | xpassed       | passing                              | passing             |
+    | failed        | failing                              | failing             |
+    | known_failing | failing                              | failing             |
+    | error         | no base result                       | failing             |
+    | no per-test entry, but its file has a file-level collection_error entry in that answer | no base result (base outcome error) | failing |
+    | not-run, reason not_collected, or no entry in the base answer while its file collected at the base | absent at base: sorted absent_at_base | failing |
+    | not-run, any other reason | no base result               | failing             |
+    | xfailed       | neither: sorted not_compared         | neither: sorted not_compared |
+    | skipped       | neither: sorted not_compared         | neither: sorted not_compared |
+    so a test absent at the base is sorted absent_at_base whatever its current outcome, a test with
+    no base result is newly_failing when failing now and fixed when passing now, and a test that is
+    xfailed or skipped in either run is sorted not_compared with both outcomes recorded,
+  And a comparison in which either run's outcome is incomplete is refused with comparable false,
+    outcome error and reason run_incomplete, sorting no test,
+  And given a base run that ended error with a run-level reason under which no test reached a
+    result, namely project_package_not_importable or test_interpreter_unusable (TQ-700d-2),
+    request_invalid, step_internal_error or ac_store_unreadable (TQ-700g-1-ii), or pytest's
+    internal_error (exit 3) or usage_error (exit 4) (TQ-700e-1-ii), or a current run that ended so,
+  Then the comparison is refused with comparable false, outcome error and reason run_not_judgeable,
+    naming which run and its reason, and sorts no test,
+  And given instead a base run that ended error only because of test-level errors, namely a file
+    with collection_error, a test whose setup or teardown errored, a test with worker_crashed, or a
+    requested test with requested_test_not_collected, while other tests reached results,
+  Then the comparison is made test by test: comparable is true, the tests that reached results are
+    sorted by the rule above, and each errored test is sorted from its own entry, or from its file's
+    collection_error entry when it has none.
+depends_on:
+  - TQ-700b
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "TR-3 regression check against a before run; FT-1/FT-2 baseline and post-merge runs."
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+    relevance: "Finalize's baseline, post-merge and recovered-baseline runs (FT-1, FT-2, FT-4), the comparison's main consumers via the finalize graph node."
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The per-test sorting must be one table-driven rule that reads only the per-test outcomes of the two run answers, so every row of the criteria table is reachable and no outcome falls through to a default category."
+  - "The comparison must consume two complete run answers of the step's own shape (TQ-700g-1) and embed both unchanged, never re-parse pytest output itself."
+  - "Refusals (run_incomplete, run_not_judgeable) must be decided before any test is sorted, and a refused comparison must carry no sorted entries at all."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+  - "Must not edit templates/workflows-js/finalize-feature.js or quick-fix.js; the finalize and quick-fix graph nodes are the adopters (ADR-086 §7.1, cited by name)."
+test_intent:
+  - clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    needs_test: true
+    reason: Category assignment is the core computed behaviour and any wrong branch would mislabel a new breakage as old.
+  - clause: each sorted entry carries both its base outcome and its current outcome
+    needs_test: true
+    reason: The two recorded outcomes are copied from separate answers and a mix-up between them would only show in a real comparison.
+  - clause: the comparison answer carries both underlying run answers, each complete on its own
+    needs_test: true
+    reason: Embedding the runs is answer assembly that could silently drop fields, which a test on the real answer catches.
+  - clause: 'the sorting reads per-test outcomes by this rule: | outcome | at the base | at the current tree | | passed | passing | passing | | xpassed | passing | passing | | failed | failing | failing | | known_failing | failing | failing | | error | no base result | failing | | no per-test entry, but its file has a file-level collection_error entry in that answer | no base result (base outcome error) | failing | | not-run, reason not_collected, or no entry in the base answer while its file collected at the base | absent at base: sorted absent_at_base | failing | | not-run, any other reason | no base result | failing | | xfailed | neither: sorted not_compared | neither: sorted not_compared | | skipped | neither: sorted not_compared | neither: sorted not_compared | so a test absent at the base is sorted absent_at_base whatever its current outcome, a test with no base result is newly_failing when failing now and fixed when passing now, and a test that is xfailed or skipped in either run is sorted not_compared with both outcomes recorded'
+    needs_test: true
+    reason: Each table row is a separate branch of the sorting rule, and an untested row is where a pre-existing failure gets excused.
+  - clause: a comparison in which either run's outcome is incomplete is refused with comparable false, outcome error and reason run_incomplete, sorting no test
+    needs_test: true
+    reason: Sorting a cut-short run would report missing tests as fixed or absent, so the refusal must be proved by a run.
+  - clause: given a base run that ended error with a run-level reason under which no test reached a result, namely project_package_not_importable or test_interpreter_unusable (TQ-700d-2), request_invalid, step_internal_error or ac_store_unreadable (TQ-700g-1-ii), or pytest's internal_error (exit 3) or usage_error (exit 4) (TQ-700e-1-ii), or a current run that ended so
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the comparison is refused with comparable false, outcome error and reason run_not_judgeable, naming which run and its reason, and sorts no test
+    needs_test: true
+    reason: Distinguishing run-level from test-level errors is a computed decision that a wrong reason list would get wrong.
+  - clause: given instead a base run that ended error only because of test-level errors, namely a file with collection_error, a test whose setup or teardown errored, a test with worker_crashed, or a requested test with requested_test_not_collected, while other tests reached results
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: 'the comparison is made test by test: comparable is true, the tests that reached results are sorted by the rule above, and each errored test is sorted from its own entry, or from its file''s collection_error entry when it has none'
+    needs_test: true
+    reason: A comparison refused on any test-level error would discard a whole baseline, which is the defect this branch prevents.
+delivers_to:
+  agent: python-coder
+  contract: "Comparison answer {comparable: bool, outcome: 'passed' | 'failed' | 'error', reason: str | null, differing: list[{fact: str, base: any, current: any}], base: <run answer>, current: <run answer>, tests: list[{nodeid: str, file: str, category: 'newly_failing' | 'already_failing' | 'fixed' | 'absent_at_base' | 'unchanged_passing' | 'not_compared', base_outcome: str | null, current_outcome: str}]}; tests is empty when comparable is false. Read by TQ-700b-1-i, TQ-700b-1-ii and TQ-700b-2."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_each_test_is_sorted_into_exactly_one_of_the_five_categories
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a before-and-after fixture with t1 to t5 sorts each into exactly one category and none appears twice or in none."
+    proves_clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_each_sorted_entry_records_base_and_current_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: every sorted entry names its base outcome and its current outcome."
+    proves_clause: each sorted entry carries both its base outcome and its current outcome
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_answer_embeds_both_complete_run_answers
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the base and current run answers inside the comparison answer each parse and hold every run field on their own."
+    proves_clause: the comparison answer carries both underlying run answers, each complete on its own
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_sorting_rule_table_each_row_sorts_as_the_table_states
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "shared_layout_reader: one parametrised case per table row (passed, xpassed, failed, known_failing, error, file-level collection_error, not_collected, other not-run, xfailed, skipped) checks base and current side."
+    proves_clause: 'the sorting reads per-test outcomes by this rule: | outcome | at the base | at the current tree | | passed | passing | passing | | xpassed | passing | passing | | failed | failing | failing | | known_failing | failing | failing | | error | no base result | failing | | no per-test entry, but its file has a file-level collection_error entry in that answer | no base result (base outcome error) | failing | | not-run, reason not_collected, or no entry in the base answer while its file collected at the base | absent at base: sorted absent_at_base | failing | | not-run, any other reason | no base result | failing | | xfailed | neither: sorted not_compared | neither: sorted not_compared | | skipped | neither: sorted not_compared | neither: sorted not_compared | so a test absent at the base is sorted absent_at_base whatever its current outcome, a test with no base result is newly_failing when failing now and fixed when passing now, and a test that is xfailed or skipped in either run is sorted not_compared with both outcomes recorded'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_with_an_incomplete_run_is_refused_run_incomplete
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: with the base run cut short, the answer has comparable false, outcome error, reason run_incomplete and no sorted test; the same with the current run cut short."
+    proves_clause: a comparison in which either run's outcome is incomplete is refused with comparable false, outcome error and reason run_incomplete, sorting no test
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_with_a_run_level_error_is_refused_run_not_judgeable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: for each run-level reason (project_package_not_importable, test_interpreter_unusable, request_invalid, step_internal_error, ac_store_unreadable, internal_error, usage_error) on either side the answer is run_not_judgeable, names the run and its reason and sorts no test."
+    proves_clause: the comparison is refused with comparable false, outcome error and reason run_not_judgeable, naming which run and its reason, and sorts no test
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_test_level_errors_in_the_base_run_are_compared_test_by_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: a base run that ended error only from a collection_error file, a setup error, worker_crashed and requested_test_not_collected is still comparable true, with each errored test sorted from its own entry or its file's collection_error entry."
+    proves_clause: 'the comparison is made test by test: comparable is true, the tests that reached results are sorted by the rule above, and each errored test is sorted from its own entry, or from its file''s collection_error entry when it has none'
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_compares_two_runs_and_prints_one_comparison_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess for a before-and-after request and asserts the five categories in the printed answer."
+    proves_clause: 'each test is sorted into exactly one category: t1 newly_failing, t2 already_failing, t3 fixed, t4 absent_at_base, t5 unchanged_passing'
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700b-1-i
+  - TQ-700b-1-ii
+  - TQ-700b-1-iii
+implemented_by: []
+notes: |
+  unchanged_passing and not_compared are BA additions so every test in the selection lands in exactly
+  one category; the L1 names the four failure-relevant categories. Revision 2026-12-21 (narrow
+  review round): a base not-run with reason not_collected, or a test missing from the base answer,
+  is absent_at_base (consistent with TQ-700b-1-i); a run that is incomplete, or that ended error with
+  a run-level reason under which no test reached a result, is refused (run_incomplete /
+  run_not_judgeable); test-level errors are still compared test by test. TQ-100 decides which categories block
+  main; this record only sorts. Adopters are the finalize and quick-fix graph nodes, not
+  finalize-feature.js or quick-fix.js (ADR-086 §7.1).

@@ -1,0 +1,66 @@
+id: TQ-700b
+components:
+  - testing_quality
+  - finalize
+title: "Tell a new breakage from one that was already there"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Compare before and after, test by test, or be told why you cannot.
+
+  When you want to know whether a change broke something, the same selection is
+  checked at the starting point and after the change, and each test is sorted
+  into newly failing, already failing, fixed, or not present before. If the two
+  runs were not made the same way, you are told they cannot be compared instead
+  of being handed a misleading difference.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Use types TR-3, FT-1, FT-2, FT-4, FT-5; section 3 defects 3 and 4."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700b-1
+  - TQ-700b-2
+  - TQ-700b-3
+  - TQ-700b-4
+  - TQ-700b-5
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+documentation_triggers:
+  - how-to
+notes: |
+  Request item (2), the baseline mode.
+    - Same selection at a base ref and at the current tree; per test one of
+      newly-failing / already-failing / fixed / absent-at-base.
+    - REFUSAL to compare (by name, as its own reason) when interpreter, strict
+      flag, selection or layout differ between the two runs. Comparability is a
+      run-level field the triage consumer reads (FT-5).
+    - Ids are normalised identically in both runs, with a file per id (FT-5).
+    - Catalog defect 3: finalize's baseline (fixed command) and post-merge run
+      (LLM report) are not comparable today; defect 4: a recovered baseline that
+      names one id absent from main exits 4 and discards the whole baseline. Here
+      that id is `absent-at-base`, the rest of the baseline stands. Parity tests
+      for both run against the step.
+    - ADR-086 §7.1: finalize-feature.js is NOT required to adopt this; the
+      finalize graph node and the quick-fix graph node (TR-3) are the adopters.
+    - TQ-100 decides which of the sorted failures block main; this L1 only sorts.

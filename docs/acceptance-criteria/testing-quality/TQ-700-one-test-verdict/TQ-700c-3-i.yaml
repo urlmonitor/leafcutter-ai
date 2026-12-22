@@ -1,0 +1,100 @@
+id: TQ-700c-3-i
+components:
+  - testing_quality
+  - ac_store
+title: "A covers tag naming a requirement the store does not hold is reported as such, never dropped"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given test_orphan carries a covers tag naming FX-999z-9, which no record in the AC store holds,
+    and FX-100a-1, which the store holds with work_status todo,
+  When the test-run step runs test_orphan,
+  Then test_orphan's covers lists FX-999z-9 with work_status not_in_store and FX-100a-1 with
+    work_status todo,
+  And FX-999z-9 is not omitted from covers and is not given any work_status the store did not state.
+depends_on:
+  - TQ-700c-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700c-3.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100b-1-ii.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Policy for such a test (enforced, not skipped); this record supplies the fact."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "An AC id on a covers tag that the store does not hold must be reported with work_status not_in_store; it must never be dropped and never be given a defaulted status."
+test_intent:
+  - clause: test_orphan's covers lists FX-999z-9 with work_status not_in_store and FX-100a-1 with work_status todo
+    needs_test: true
+    reason: The not_in_store marker is produced only on a failed store lookup, which a test with an orphan id exercises.
+  - clause: FX-999z-9 is not omitted from covers and is not given any work_status the store did not state
+    needs_test: true
+    reason: Silently dropping or defaulting an orphan id would hide it from the policy that must enforce it.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700c-3
+  contract: "Per-test covers list with each AC's work_status."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_covers_tag_naming_an_unknown_ac_is_listed_as_not_in_store
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_orphan covers FX-999z-9 with work_status not_in_store and FX-100a-1 with work_status todo."
+    proves_clause: test_orphan's covers lists FX-999z-9 with work_status not_in_store and FX-100a-1 with work_status todo
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_unknown_ac_is_neither_omitted_nor_given_a_made_up_status
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: FX-999z-9 stays in covers and its work_status is exactly not_in_store, never todo, done or null."
+    proves_clause: FX-999z-9 is not omitted from covers and is not given any work_status the store did not state
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_orphan_covers_tag_is_reachable_from_the_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the not_in_store entry in the printed answer."
+    proves_clause: test_orphan's covers lists FX-999z-9 with work_status not_in_store and FX-100a-1 with work_status todo
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  not_in_store is a BA-proposed value name.

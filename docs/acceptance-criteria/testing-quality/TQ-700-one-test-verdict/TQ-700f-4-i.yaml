@@ -1,0 +1,72 @@
+id: TQ-700f-4-i
+components:
+  - testing_quality
+  - build_orchestration
+title: "The retired settings and the strict-mode instruction block disappear from every shipped instruction and workflow guide"
+component: testing-quality
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: contract_boundary
+criteria: |
+  Given the settings retirement of TQ-700f-4 has landed,
+  When the agent instructions and workflow guides shipped by a fresh install are read,
+  Then none of them mentions test_command_live_trader, the testing_context.test_command fallback, or
+    a live_trader suite row,
+  And, only if quick-fix.js is still shipped after the quick-fix graph cut-over, its strict-mode
+    instruction block (STRICT_NOTE) is no longer in it; when quick-fix.js is no longer shipped this
+    clause holds vacuously,
+  And the onboarding instructions no longer ask for or propose a value for either retired setting.
+depends_on:
+  - TQ-700f-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4.yaml
+    relationship: parent
+    status: exists
+  - path: templates/agents/test-runner.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/test-writer.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/python-coder.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/onboard.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/agents/onboard-config-section.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "STRICT_NOTE :404-424; retired only after the quick-fix graph replaces this route (ADR-086 §5.3)."
+assigned_agent: llm-expert
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-4
+  contract: "Settings keys retired."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by:
+  - TQ-700f-4-ia
+  - TQ-700f-4-ib
+covered_by: []
+implemented_by: []
+notes: |
+  LATER SLOT. Not an adoption of the step by a JS route (ADR-086 §7.1 freeze respected): it removes
+  prose from a route already replaced by its graph.
+  Split by the IT PO on 2026-12-21 into TQ-700f-4-ia (llm-expert: the template clauses) and
+  TQ-700f-4-ib (python-coder: the STRICT_NOTE clause), because the surface map assigns
+  templates/workflows-js/quick-fix.js to python-coder. The union of the two children's criteria is
+  this record's criteria.

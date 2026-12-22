@@ -1,0 +1,151 @@
+id: TQ-700d-2
+components:
+  - testing_quality
+  - build_pipeline
+title: "When the workspace's interpreter cannot load the project, the run is refused by name, never reported as failing tests"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a workspace whose .venv interpreter does not have the project package "fxpkg" installed,
+    and tests that each begin by importing fxpkg,
+  When the test-run step runs those tests,
+  Then the outcome is error with reason project_package_not_importable,
+  And the answer names the interpreter path, its interpreter_source venv and the package "fxpkg",
+  And no test is reported failed and no test is reported passed,
+  And given instead an interpreter that cannot import pytest itself, the outcome is error with reason
+    test_interpreter_unusable, naming that interpreter.
+depends_on:
+  - TQ-700d
+  - TQ-700d-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700d.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/ac_store/project_python.py
+    relationship: describes
+    status: exists
+    relevance: "Hardened source: project_import_refusal and pytest_unusable."
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "verify_red_baseline reasons project_package_not_importable and test_interpreter_unusable."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The refusal checks must reuse project_python.py's existing project-import and pytest-usability checks by import, with the fast lane's reason names, so the gates and the step read one vocabulary."
+  - "A refusal must be decided before results are reported, and a refused run must report no test as passed or failed."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: the outcome is error with reason project_package_not_importable
+    needs_test: true
+    reason: Telling a missing project package apart from failing tests is the refusal logic this record adds.
+  - clause: the answer names the interpreter path, its interpreter_source venv and the package "fxpkg"
+    needs_test: true
+    reason: The named facts are assembled from the resolution and the import probe, and a wrong one misleads the fix.
+  - clause: no test is reported failed and no test is reported passed
+    needs_test: true
+    reason: Reporting import failures as test failures is the misreport this refusal replaces.
+  - clause: given instead an interpreter that cannot import pytest itself, the outcome is error with reason test_interpreter_unusable, naming that interpreter
+    needs_test: true
+    reason: An unusable pytest is a separate branch with its own reason that needs its own setup.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700d-1
+  contract: "The resolved interpreter and its source."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_interpreter_that_cannot_import_the_project_gives_project_package_not_importable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a .venv interpreter that cannot import fxpkg gives outcome error with reason project_package_not_importable."
+    proves_clause: the outcome is error with reason project_package_not_importable
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_refusal_names_the_interpreter_path_its_source_venv_and_package_fxpkg
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: the answer holds the interpreter path, interpreter_source venv and the package fxpkg."
+    proves_clause: the answer names the interpreter path, its interpreter_source venv and the package "fxpkg"
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_refused_run_reports_no_test_failed_and_none_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the answer has no failed entry and no passed entry, so an import error is not read as failing tests."
+    proves_clause: no test is reported failed and no test is reported passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an import error is reported as a failed test
+  - name: test_interpreter_that_cannot_import_pytest_gives_test_interpreter_unusable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: an interpreter without pytest gives error with reason test_interpreter_unusable and names that interpreter."
+    proves_clause: given instead an interpreter that cannot import pytest itself, the outcome is error with reason test_interpreter_unusable, naming that interpreter
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_refuses_a_project_its_interpreter_cannot_load
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts error / project_package_not_importable on stdout."
+    proves_clause: the outcome is error with reason project_package_not_importable
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Reason names reuse the fast lane's existing names so the gates and the step read one vocabulary.

@@ -1,0 +1,103 @@
+id: TQ-700b-1-ii
+components:
+  - testing_quality
+  - finalize
+title: "A test that could not run at the base never excuses its failure now as already failing"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a path selection of tests/test_t5.py holding test t5, where at base ref B the file
+    tests/test_t5.py failed to collect with ModuleNotFoundError, so the base answer holds one
+    file-level collection_error entry for it and no per-test entry for t5,
+    and at the current tree t5 fails on an assertion,
+  When the test-run step compares the current tree against B,
+  Then t5 is sorted newly_failing, never already_failing,
+  And t5's entry records base outcome error and current outcome failed.
+depends_on:
+  - TQ-700b-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b-1.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+it_requirements:
+  - "A test with no base per-test entry must take its base outcome from its file's collection_error entry when one exists, and must be treated as having no base result, never as failing at the base."
+  - "When the rule is uncertain whether a failure pre-existed, the sorting must err towards newly_failing; TQ-100 alone decides whether that blocks."
+test_intent:
+  - clause: t5 is sorted newly_failing, never already_failing
+    needs_test: true
+    reason: Excusing a current failure because the base could not run is the unsafe direction this rule exists to block.
+  - clause: t5's entry records base outcome error and current outcome failed
+    needs_test: true
+    reason: The base outcome is derived from a file-level entry rather than a per-test one, so the derivation needs a real run.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700b-1
+  contract: "Per-test sorting of a base and a current run."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_test_that_errored_at_the_base_and_fails_now_is_newly_failing
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t5 errored at the base (collection or setup error) and fails now; it is sorted newly_failing and never already_failing."
+    proves_clause: t5 is sorted newly_failing, never already_failing
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the base outcome error condition
+      - a test with no base result is sorted already_failing
+  - name: test_t5_entry_records_base_error_and_current_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: t5's entry holds base outcome error and current outcome failed."
+    proves_clause: t5's entry records base outcome error and current outcome failed
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_comparison_of_an_unrunnable_base_test_is_reachable_from_the_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts t5 is newly_failing in the printed comparison."
+    proves_clause: t5 is sorted newly_failing, never already_failing
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A base run that checked nothing about t5 cannot prove the failure pre-existed. The safe direction
+  is to call it new; TQ-100 decides whether it blocks.

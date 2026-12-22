@@ -1,0 +1,122 @@
+id: TQ-700f-2-i
+components:
+  - testing_quality
+  - build_orchestration
+title: "A test from the red baseline that no longer runs is never counted as now working"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a red baseline listing tests/test_fx.py::t1 and tests/test_fx.py::t2 as red,
+    and after the fix t1 passes while t2 was renamed to t2_new, which passes,
+  When the green gate judges the named red-baseline tests,
+  Then green is false and t2 is named with outcome not-run and reason not_collected,
+  And t2_new passing does not stand in for t2,
+  And given instead t1 and t2 both passing by their original nodeids, green is true.
+depends_on:
+  - TQ-700f-2
+  - TQ-700a-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-2.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "TR-2: status per nodeid to match each red-baseline entry."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_coverage.py
+    state: existing
+it_requirements:
+  - "The green gate must request the red-baseline tests by their exact nodeids and judge each by its own entry; a passing test under a different nodeid must never stand in for a missing one."
+test_intent:
+  - clause: green is false and t2 is named with outcome not-run and reason not_collected
+    needs_test: true
+    reason: A renamed red test disappears from a path run, so only a nodeid request with a rename shows it is caught.
+  - clause: t2_new passing does not stand in for t2
+    needs_test: true
+    reason: Matching by file or by name similarity would let the new test substitute, which a rename scenario exposes.
+  - clause: given instead t1 and t2 both passing by their original nodeids, green is true
+    needs_test: true
+    reason: A gate that is never green would also pass the other clauses, so the positive case must be proved too.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700a-3
+  contract: "Every requested nodeid gets a result, including not_collected."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_red_baseline_test_that_is_not_collected_makes_green_false_naming_it
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t2 is renamed away so the step answers not-run / not_collected for it; green is false and t2 is named with that outcome and reason."
+    proves_clause: green is false and t2 is named with outcome not-run and reason not_collected
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    must_catch:
+      - revert the fix
+      - a missing baseline test is ignored
+      - drop the red baseline nodeid condition
+  - name: test_a_new_passing_test_does_not_stand_in_for_the_missing_one
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: t2_new passes while t2 is missing; green stays false."
+    proves_clause: t2_new passing does not stand in for t2
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    must_catch:
+      - a passing test of the same file stands in for t2
+      - the gate always allows
+  - name: test_both_baseline_tests_passing_by_their_original_nodeids_is_green
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: t1 and t2 both pass by their original nodeids and green is true."
+    proves_clause: given instead t1 and t2 both passing by their original nodeids, green is true
+    code_file: scripts/build_orchestration/_fl_coverage.py
+  - name: test_fast_lane_cli_green_gate_names_the_missing_baseline_test
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_green_and_coverage as a subprocess from the shared layout and asserts green false and t2 named with exit code 1."
+    proves_clause: green is false and t2 is named with outcome not-run and reason not_collected
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_green_and_coverage, which today builds its failing set from verify_done_eligible and so must change to count a baseline test that no longer runs.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Serves python-coder's green verification of named tests (TR-2) through the gate, not a template
+  rule.

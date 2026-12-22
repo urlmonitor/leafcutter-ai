@@ -1,0 +1,105 @@
+id: TQ-700b-2-i
+components:
+  - testing_quality
+title: "The same selection in a different order is comparable; a selection one test larger is not"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a base answer requested for [t1, t2, t3] and a current run requested for [t3, t1, t2],
+    with every other run fact equal,
+  When the test-run step compares them,
+  Then comparable is true and every test is sorted,
+  And given instead a current run requested for [t1, t2, t3, t4],
+  Then comparable is false, reason runs_not_comparable, the differing fact is "selection", and t4 is
+    named as requested in only one of the two runs.
+depends_on:
+  - TQ-700b-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b-2.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_compare.py
+    state: to_be_created
+it_requirements:
+  - "Selection equality must compare the requested selections as sets of normalised nodeids, so order never matters and a single extra id always does."
+  - "The selection refusal must name each id requested in only one of the two runs."
+test_intent:
+  - clause: comparable is true and every test is sorted
+    needs_test: true
+    reason: An order-sensitive comparison would refuse equal selections, which only a reordered request shows.
+  - clause: given instead a current run requested for [t1, t2, t3, t4]
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: comparable is false, reason runs_not_comparable, the differing fact is "selection", and t4 is named as requested in only one of the two runs
+    needs_test: true
+    reason: Naming the one extra id is computed from the two selections and a set mistake would hide it.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700b-2
+  contract: "Comparability check over the two runs' facts."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_same_selection_in_a_different_order_is_comparable_and_sorted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: base requested for [t1, t2, t3] and current for [t3, t1, t2] gives comparable true with every test sorted."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_selection_one_test_larger_is_refused_naming_selection_and_t4
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a current run requested for [t1, t2, t3, t4] gives comparable false, reason runs_not_comparable, fact selection, with t4 named as requested in only one run."
+    proves_clause: comparable is false, reason runs_not_comparable, the differing fact is "selection", and t4 is named as requested in only one of the two runs
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the selection condition
+      - the selection is compared as an ordered list
+      - the gate always allows
+  - name: test_selection_comparison_is_reachable_from_the_step
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with both selections and asserts the printed comparison."
+    proves_clause: comparable is true and every test is sorted
+    code_file: scripts/ac_store/_rt_compare.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_compare.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  "Selection" is what was requested, not what was collected: a test requested in both runs but
+  absent at the base is TQ-700b-1-i, not a refusal.

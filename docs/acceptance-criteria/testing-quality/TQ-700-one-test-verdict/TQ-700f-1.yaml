@@ -1,0 +1,178 @@
+id: TQ-700f-1
+components:
+  - testing_quality
+  - build_orchestration
+title: "The red gate is the one definition of failing as expected, and it judges the shared step's answer"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given AC FX-100a-1 with three newly added Python covering tests: t_red, which fails on an
+    assertion; t_err, whose file raises ModuleNotFoundError for "mypkg.missing" when imported, a
+    module that is not part of the project package; and t_green, which passes,
+  When the red gate judges the red baseline for FX-100a-1,
+  Then the gate passes with t_red listed as red, t_err as inconclusive and t_green as
+    green_at_baseline,
+  And the gate asks the test-run step for the covering tests by their nodeids, so each of t_red,
+    t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i),
+  And the verdict cites the run_id of the test-run step answer it judged, and every outcome the
+    verdict lists equals the outcome that answer gives for the same nodeid,
+  And the verdict's interpreter and strict values equal those in that answer,
+  And given instead only t_err as the newly added test, the gate fails with reason
+    no_red_outcome_among_new_tests, never treating a collection error as red.
+depends_on:
+  - TQ-700f
+  - TQ-700e-1
+  - TQ-700e-4
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "verify_red_baseline :268-449, the one definition of red; today calls done_proof directly."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "DC-1, TR-1, TW-1; section 3 defect 6 (four definitions of red)."
+  - path: docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
+    relationship: describes
+    status: exists
+    relevance: "Where verify_red_baseline sits in the fast-lane loop today."
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: describes
+    status: exists
+    relevance: "The fast lane whose red gate becomes the one definition of red."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "verify_red_baseline must obtain every Python covering-test result from the step's answer for those nodeids, and must stop calling done_proof's runner directly; its reason vocabulary and partition rules (BO-2400a-3, TQ-500f-3) stay unchanged."
+  - "The verdict must cite the answer's run_id and copy interpreter and strict from that answer, never compute them separately."
+  - "The .ts/.tsx vitest judge (TQ-500f-3-vii) is out of scope and must keep working unchanged."
+  - "The deployed fast lane must still import and run from a consumer layout after the change; every module the step needs must be reachable through the deploy manifest (CLAUDE.md 'New Hook / Gate Dependencies', closure guard BP-900g-8)."
+  - "Must not edit templates/workflows-js/quick-fix.js or fast-lane-ship.js (ADR-086 §7.1, cited by name)."
+test_intent:
+  - clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    needs_test: true
+    reason: Partitioning new tests into red, inconclusive and green is the gate's computed verdict and must keep its rules on the new source.
+  - clause: the gate asks the test-run step for the covering tests by their nodeids, so each of t_red, t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i)
+    needs_test: true
+    reason: Requesting by nodeid is what keeps a collection-error test visible, and a path request would lose it.
+  - clause: the verdict cites the run_id of the test-run step answer it judged, and every outcome the verdict lists equals the outcome that answer gives for the same nodeid
+    needs_test: true
+    reason: Agreement between verdict and answer is the single-definition property, and a second parse would break it silently.
+  - clause: the verdict's interpreter and strict values equal those in that answer
+    needs_test: true
+    reason: Copying run facts from the answer rather than recomputing them is checked only on a real verdict.
+  - clause: given instead only t_err as the newly added test, the gate fails with reason no_red_outcome_among_new_tests, never treating a collection error as red
+    needs_test: true
+    reason: Counting a collection error as red is one of the four disagreeing red rules this record retires.
+delivers_to:
+  - agent: python-coder
+    contract: "Red-gate verdict {passed: bool, reason: str | null, red: list[str], inconclusive: list[str], green_at_baseline: list[str], run_id: str, interpreter: {path, version}, strict: bool}, nodeids rootdir-relative. Read by TQ-700f-1-ii."
+  - agent: llm-expert
+    contract: "How agents invoke the red gate and read its verdict (fields above, plus the step's run_id), cited by the agent instructions of TQ-700f-3."
+expects_from:
+  - ac_id: TQ-700g-1
+    contract: "One JSON answer per run with run_id, interpreter, strict and per-test outcome and kind."
+  - ac_id: TQ-700e-4
+    contract: "Per-test kind assertion | absence | not-run, read from the run."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_red_gate_lists_red_inconclusive_and_green_at_baseline_from_the_steps_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: on a git fixture with t_red, t_err and t_green newly added, verify_red_baseline run as a CLI passes with t_red red, t_err inconclusive and t_green green_at_baseline."
+    proves_clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_gate_asks_the_step_by_nodeid_so_the_error_test_has_its_own_entry
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the step answer the gate judged holds one entry each for t_red, t_err and t_green, t_err included; the gate's request names the three nodeids."
+    proves_clause: the gate asks the test-run step for the covering tests by their nodeids, so each of t_red, t_err and t_green has its own entry in the answer, t_err included (TQ-700a-3-i)
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_cites_the_run_id_and_every_listed_outcome_equals_the_answers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the verdict's run_id equals the step answer's run_id and each listed outcome equals the answer's outcome for the same nodeid."
+    proves_clause: the verdict cites the run_id of the test-run step answer it judged, and every outcome the verdict lists equals the outcome that answer gives for the same nodeid
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_interpreter_and_strict_equal_the_answers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "shared_layout_reader: the verdict's interpreter and strict values equal those in the step answer."
+    proves_clause: the verdict's interpreter and strict values equal those in that answer
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_only_a_collection_error_among_new_tests_fails_no_red_outcome_among_new_tests
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: with t_err as the only newly added test the gate fails with reason no_red_outcome_among_new_tests and exit code 1."
+    proves_clause: given instead only t_err as the newly added test, the gate fails with reason no_red_outcome_among_new_tests, never treating a collection error as red
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - drop the newly-added test is red condition
+      - a collection error is counted as red
+      - the gate always allows
+  - name: test_fast_lane_cli_red_gate_runs_the_deployed_step_and_exits_by_the_verdict
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_red_baseline as a subprocess from the shared layout and asserts the JSON verdict and exit code 0."
+    proves_clause: the gate passes with t_red listed as red, t_err as inconclusive and t_green as green_at_baseline
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline, today's own red definition that runs pytest itself and that the criteria move onto the shared step.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700f-1-i
+  - TQ-700f-1-ii
+implemented_by: []
+notes: |
+  The gate's existing reason vocabulary and partition rules (BO-2400a-3, TQ-500f-3) are unchanged;
+  only its source of Python test results changes to the step. .ts/.tsx covering tests stay with the
+  fast lane's vitest judge (TQ-500f-3-vii) and are out of this record's scope. mypkg.missing is a
+  non-project module, so the second Given reaches no_red_outcome_among_new_tests rather than the
+  project_package_not_importable refusal. Parity for catalog defect 6 (red half). The
+  quick-fix graph node and the fast-lane / AC-driven build graph nodes are the adopters; quick-fix.js
+  is not (ADR-086 §7.1).

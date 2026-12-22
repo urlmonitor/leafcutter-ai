@@ -1,0 +1,169 @@
+id: TQ-700g-3
+components:
+  - testing_quality
+  - build_orchestration
+  - finalize
+title: "A graph step that cannot read the answer treats the run as an error, never as an empty list of failures"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given the step's answer-reading function, which graph steps use to call the test-run step and read
+    its answer,
+    and four replies from the step: empty output, a truncated object '{"outcome": "pa', a traceback
+    with no object, and a well-formed answer with outcome failed naming t1,
+  When the answer-reading function handles each reply,
+  Then for the first three it returns outcome error with reason answer_unreadable and keeps the raw
+    reply text, and never returns outcome passed,
+  And for the first three its result carries no failing-tests list and no per-test entries at all
+    (the fields are absent, not empty), so no consumer can read the result as nothing failed,
+  And for the well-formed answer it returns outcome failed with t1 as a typed per-test entry,
+  And this scenario is the regression check for catalog section 3 defect 2 (a malformed post-merge
+    reply falls back to an empty failure list) and runs the step and the answer-reading function
+    themselves.
+depends_on:
+  - TQ-700g
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 3 defect 2; FT-2 post-merge run; FT-5 triage input."
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+    relevance: "Finalize's post-merge run, whose malformed-reply fallback (catalog section 3 defect 2) this reader replaces for the graph."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/run_tests_answer.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The answer-reading function must be the one shared reader that every graph node imports to call the step and read its answer; graph code must not parse the step's output itself (ADR-084 §3.1, cited by name)."
+  - "It must call the step with an argument list and no shell, never through an agent or shell-runner (ADR-084 §3.2, ADR-086 §7.1, cited by name)."
+  - "An unreadable reply must return outcome error, reason answer_unreadable and the raw reply text, with the failing-tests and per-test fields absent; it must never default them to empty lists."
+  - "A well-formed answer must be returned as typed values whose outcome and reason are validated against the step's closed vocabularies; an unknown value must be treated as answer_unreadable."
+  - "Must not edit templates/workflows-js/finalize-feature.js; its graph replacement is the adopter (ADR-086 §7.1, cited by name)."
+  - "scripts/ac_store/run_tests_answer.py must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    needs_test: true
+    reason: Each malformed reply is a separate parse failure and each must map to error rather than to a default.
+  - clause: for the first three its result carries no failing-tests list and no per-test entries at all (the fields are absent, not empty), so no consumer can read the result as nothing failed
+    needs_test: true
+    reason: An empty list where a field should be absent is exactly the defect-2 fallback, so the result shape must be checked.
+  - clause: for the well-formed answer it returns outcome failed with t1 as a typed per-test entry
+    needs_test: true
+    reason: A reader that rejects valid answers would also pass the malformed cases, so the positive case must be proved.
+  - clause: this scenario is the regression check for catalog section 3 defect 2 (a malformed post-merge reply falls back to an empty failure list) and runs the step and the answer-reading function themselves
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step and the reader, so the test itself is the proof.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-1
+  contract: "One JSON object per run on standard output."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_unreadable_replies_give_error_answer_unreadable_with_raw_text_and_never_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: three unreadable replies (empty, truncated and non-JSON text) each give outcome error, reason answer_unreadable and the raw reply text, never passed."
+    proves_clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - a malformed reply falls back to an empty failure list
+      - the raw reply text is dropped
+  - name: test_unreadable_result_has_no_failing_list_and_no_per_test_fields_at_all
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the result of each unreadable reply lacks the failing-tests and per-test keys, not holds them empty."
+    proves_clause: for the first three its result carries no failing-tests list and no per-test entries at all (the fields are absent, not empty), so no consumer can read the result as nothing failed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - the failing-tests list is present and empty
+  - name: test_well_formed_answer_gives_outcome_failed_with_t1_as_a_typed_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a real answer printed by the step for a failing t1 is read back as outcome failed with t1 as a typed per-test entry."
+    proves_clause: for the well-formed answer it returns outcome failed with t1 as a typed per-test entry
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_2_malformed_post_merge_reply_becomes_an_empty_failure_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the step and the answer-reading function themselves, feeds the reader a malformed post-merge reply and asserts an error, not an empty failure list."
+    proves_clause: this scenario is the regression check for catalog section 3 defect 2 (a malformed post-merge reply falls back to an empty failure list) and runs the step and the answer-reading function themselves
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - a malformed reply falls back to an empty failure list
+  - name: test_deployed_answer_reader_runs_from_the_consumer_layout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests_answer.py from the shared layout as a subprocess on an unreadable reply and asserts error / answer_unreadable."
+    proves_clause: for the first three it returns outcome error with reason answer_unreadable and keeps the raw reply text, and never returns outcome passed
+    code_file: scripts/ac_store/run_tests_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests_answer.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new answer-reading module must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Graph nodes call the step as a Python node with an argument list (ADR-084 §3.1), never through an
+  agent (§3.2) or shell-runner (ADR-086 §7.1). Consumers: AC-driven build, quick-fix and finalize
+  graphs. finalize-feature.js is not edited (ADR-086 §7.1); its graph replacement is the adopter.
+  Revision 2026-12-21 (independent BA review, finding 6): the post-merge-triage clause was dropped
+  (that triage is finalize JS / LLM only, frozen); the guarantee is now a property of the function's
+  own return value.

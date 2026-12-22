@@ -1,0 +1,190 @@
+id: TQ-700e-3
+components:
+  - testing_quality
+  - finalize
+title: "A file that will not load and a test that breaks during setup are reported as errors, and the run cannot pass"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a suite whose own settings continue past collection errors,
+    and a path request for tests/test_a.py, which raises ModuleNotFoundError when imported, and
+    tests/test_b.py, which holds test_ok (passes) and test_setup (its fixture raises RuntimeError
+    "db down" before the test body runs),
+  When the test-run step runs that request,
+  Then tests/test_a.py is reported as one file-level entry whose nodeid is the file path
+    "tests/test_a.py", whose function and case_id are null, with outcome error, reason
+    collection_error and the verbatim ModuleNotFoundError line,
+  And test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message,
+  And test_ok has outcome passed,
+  And the run outcome is error, never passed and never failed,
+  And when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed,
+    then passed,
+  And this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so
+    an erroring test counts as cleared) and runs the step itself.
+depends_on:
+  - TQ-700e
+  - TQ-700e-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "TW-1 (a collection error is never failed); section 3 defect 1."
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100a.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns that a broken file does not abort the run; this record only reports the fact."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "Collection errors and setup or teardown errors must be read from pytest's structured collection and per-phase reports, never by matching FAILED or ERROR text lines (catalog section 3 defect 1)."
+  - "A file that fails to collect must be reported as exactly one file-level entry whose nodeid is the rootdir-relative file path."
+  - "The step must keep the suite's own continue-on-collection-errors setting and add no option that changes it (TQ-100a owns the policy)."
+  - "The defect-1 regression test must execute the step (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: tests/test_a.py is reported as one file-level entry whose nodeid is the file path "tests/test_a.py", whose function and case_id are null, with outcome error, reason collection_error and the verbatim ModuleNotFoundError line
+    needs_test: true
+    reason: A file that will not load has no test ids, so the file-level entry is synthesised by the step and needs a real broken file.
+  - clause: 'test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message'
+    needs_test: true
+    reason: A setup error must be told apart from a test failure, which only a fixture that really raises can show.
+  - clause: test_ok has outcome passed
+    needs_test: true
+    reason: The passing test beside the errors must keep its result, which the same run confirms.
+  - clause: the run outcome is error, never passed and never failed
+    needs_test: true
+    reason: Dropping error lines lets such a run pass, which is the defect this record replaces.
+  - clause: when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed, then passed
+    needs_test: true
+    reason: Precedence is a computed ordering and a swapped pair would read an erroring run as an ordinary failure list.
+  - clause: this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so an erroring test counts as cleared) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the defect's regression test to execute the step, so the test itself is the proof.
+delivers_to:
+  agent: python-coder
+  contract: "Per-test error reporting: setup, call and teardown errors give one entry {outcome: 'error', kind: 'not-run' | ..., message: str (verbatim)}; a file that fails to collect gives one entry {nodeid: <file path>, function: null, case_id: null, outcome: 'error', reason: 'collection_error'}. Read by TQ-700e-3-i."
+expects_from:
+  ac_id: TQ-700e-1
+  contract: "Run outcome vocabulary and reasons."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_unloadable_file_is_one_file_level_collection_error_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: tests/test_a.py importing a missing module gives one entry with nodeid tests/test_a.py, function and case_id null, error / collection_error and the verbatim ModuleNotFoundError line."
+    proves_clause: tests/test_a.py is reported as one file-level entry whose nodeid is the file path "tests/test_a.py", whose function and case_id are null, with outcome error, reason collection_error and the verbatim ModuleNotFoundError line
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_setup_failure_is_error_not_run_with_verbatim_runtime_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: test_setup has outcome error, kind not-run and the verbatim message RuntimeError: db down."
+    proves_clause: 'test_setup has outcome error, kind not-run and the verbatim "RuntimeError: db down" message'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_healthy_test_beside_the_errors_is_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: test_ok has outcome passed."
+    proves_clause: test_ok has outcome passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_with_errors_and_a_pass_is_error_never_passed_or_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the run outcome is error, not passed and not failed."
+    proves_clause: the run outcome is error, never passed and never failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an error line is dropped so the erroring test counts as cleared
+  - name: test_mixed_outcomes_follow_incomplete_then_error_then_failed_then_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "shared_layout_reader: each pair of mixed outcomes resolves to the earlier one of incomplete, error, failed, passed."
+    proves_clause: when outcomes mix, the run outcome follows the precedence incomplete, then error, then failed, then passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_regression_catalog_defect_1_error_lines_dropped_so_an_erroring_test_counts_as_cleared
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: executes the step on a collection error and a setup error and asserts neither is dropped and the run cannot be passed."
+    proves_clause: this scenario is the regression check for catalog section 3 defect 1 (ERROR lines dropped, so an erroring test counts as cleared) and runs the step itself
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - an error line is dropped so the erroring test counts as cleared
+  - name: test_deployed_step_reports_a_collection_error_and_a_setup_error
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the error fixture and asserts the run outcome error on stdout."
+    proves_clause: the run outcome is error, never passed and never failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700e-3-i
+implemented_by: []
+notes: |
+  Precedence error over failed is a BA choice: a run that did not check everything it was asked to
+  must not read as an ordinary failure list (logged in sign-off).

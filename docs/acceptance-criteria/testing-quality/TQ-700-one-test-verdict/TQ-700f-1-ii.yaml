@@ -1,0 +1,133 @@
+id: TQ-700f-1-ii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The red gate's verdict comes from the step's answer alone, whatever the test writer reports"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given AC FX-100a-1 with three newly added Python covering tests, for which the test-run step's
+    answer shows one assertion failure (t_red) and two collection errors (t_err1, t_err2, each from
+    ModuleNotFoundError for the non-project module "mypkg.missing"),
+    and a test writer's report beside them that claims "3 of 3 new tests red" by its own rule
+    (non-zero exit),
+  When verify_red_baseline judges the red baseline for FX-100a-1,
+  Then its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the
+    step's answer,
+  And the verdict is identical whether the writer's report is present, absent, or claims "0 of 3",
+    so it does not depend on the writer's report,
+  And this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and
+    runs the step and the gate themselves.
+depends_on:
+  - TQ-700f-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-20260901-1655, red-definition half only."
+  - path: scripts/build_orchestration/fast_lane.py
+    relationship: describes
+    status: exists
+    relevance: "verify_red_baseline, the gate judged here."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - "verify_red_baseline must read no part of a test writer's report when deciding its verdict; the step's answer is its only input for Python test results."
+  - "The KI-TQ-20260901-1655 red-definition regression test must execute the step and the gate with the writer's report present, absent and contradictory (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+test_intent:
+  - clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    needs_test: true
+    reason: The verdict must come from the answer even when a report beside it disagrees, which only a real run with a report shows.
+  - clause: the verdict is identical whether the writer's report is present, absent, or claims "0 of 3", so it does not depend on the writer's report
+    needs_test: true
+    reason: Independence from the report is a property that holds only if a test varies the report and compares verdicts.
+  - clause: this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and runs the step and the gate themselves
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step and the gate, so the test itself is the proof.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-1
+  contract: "Red gate verdict citing the step's run_id."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_verdict_lists_red_and_two_inconclusive_citing_the_step_run_id
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: with t_red failing and t_err1 and t_err2 erroring, the verdict lists t_red red, t_err1 and t_err2 inconclusive and cites the step answer's run_id."
+    proves_clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    code_file: scripts/build_orchestration/fast_lane.py
+  - name: test_verdict_is_identical_whether_the_writer_report_is_present_absent_or_zero_of_three
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: three runs with the writer's report present, absent and claiming 0 of 3 give byte-equal verdicts apart from the run_id."
+    proves_clause: the verdict is identical whether the writer's report is present, absent, or claims "0 of 3", so it does not depend on the writer's report
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - the verdict reads the writer's report
+  - name: test_regression_ki_tq_20260901_1655_red_definition_executes_the_step_and_the_gate
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the step and the gate themselves with a writer report that disagrees and asserts the verdict follows the step's answer."
+    proves_clause: this scenario is the regression check for the red-definition half of KI-TQ-20260901-1655 and runs the step and the gate themselves
+    code_file: scripts/build_orchestration/fast_lane.py
+    must_catch:
+      - revert the fix
+      - the gate keeps a second definition of red
+  - name: test_fast_lane_cli_red_verdict_ignores_the_writer_report
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs fast_lane.py verify_red_baseline as a subprocess from the shared layout and asserts t_red red and t_err1 and t_err2 inconclusive."
+    proves_clause: its verdict lists t_red as red and t_err1 and t_err2 as inconclusive, citing the run_id of the step's answer
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline, the gate whose own definition of red the criteria replace by the step's answer.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Revision 2026-12-21 (independent BA review, finding 5): re-targeted from a route's red step, which
+  does not exist in Python while the JS routes are frozen (ADR-086 §7.1), to verify_red_baseline
+  itself, so this stays the one executable parity record for KI-TQ-20260901-1655. The test places
+  the writer's report where a route would and varies it. Out of scope by decision: catalog TW-5
+  (traceback-frame origin), which stays with KI-TQ-20260901-1655's own fix.

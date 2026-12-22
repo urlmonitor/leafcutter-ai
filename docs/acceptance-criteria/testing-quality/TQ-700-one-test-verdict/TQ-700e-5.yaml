@@ -1,0 +1,98 @@
+id: TQ-700e-5
+components:
+  - testing_quality
+title: "The reference defines the four run outcomes, every reason, and the precedence between them"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given a reader of the test-run step's reference page holding an answer that is not passed,
+  When they read its outcome section,
+  Then the section defines passed, failed, error and incomplete, and states the rule for passed
+    (completed, at least one result, no failure or error),
+  And it lists every reason the step can give (at least empty_selection, nothing_ran,
+    requested_test_not_collected, collection_error, internal_error, usage_error, interrupted, timeout,
+    killed, worker_crashed, strict_not_observed, request_invalid, step_internal_error,
+    ac_store_unreadable, run_incomplete, runs_not_comparable) with its outcome and one sentence on
+    what to do, telling the step's own request errors apart from pytest's,
+  And it states the precedence incomplete, error, failed, passed, and reproduces the per-test outcome
+    table of TQ-700e-1,
+  And it maps each pytest exit code 0 to 5 to its outcome and reason,
+  And it defines the per-test kinds assertion, absence and not-run.
+depends_on:
+  - TQ-700e
+  - TQ-700e-1
+  - TQ-700e-2
+  - TQ-700e-3
+  - TQ-700e-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e.yaml
+    relationship: parent
+    status: exists
+  - path: docs/reference/run-tests-answer.md
+    relationship: implements
+    status: planned
+    relevance: "Same reference page as TQ-700c-5; this record specifies the outcome section."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/reference/run-tests-answer.md
+    state: to_be_created
+it_requirements:
+  - "The outcome section must live in the one reference page docs/reference/run-tests-answer.md, and its reason list must be taken from the step's own closed reason set so the two cannot drift."
+  - "The per-test outcome table must be reproduced from TQ-700e-1 without rewording a row."
+test_intent:
+  - clause: the section defines passed, failed, error and incomplete, and states the rule for passed (completed, at least one result, no failure or error)
+    needs_test: false
+    reason: Defining the four outcomes is prose a reviewer checks by reading, and the rule itself is tested under TQ-700e-1.
+  - clause: it lists every reason the step can give (at least empty_selection, nothing_ran, requested_test_not_collected, collection_error, internal_error, usage_error, interrupted, timeout, killed, worker_crashed, strict_not_observed, request_invalid, step_internal_error, ac_store_unreadable, run_incomplete, runs_not_comparable) with its outcome and one sentence on what to do, telling the step's own request errors apart from pytest's
+    needs_test: true
+    reason: A reason added to the step but missing from the page drifts silently, so a test must compare the page's list with the step's reason set.
+  - clause: it states the precedence incomplete, error, failed, passed, and reproduces the per-test outcome table of TQ-700e-1
+    needs_test: false
+    reason: Reproducing a table from the record is a content check a reviewer makes by reading both.
+  - clause: it maps each pytest exit code 0 to 5 to its outcome and reason
+    needs_test: false
+    reason: The mapping is prose whose behaviour is already tested under TQ-700e-1-ii.
+  - clause: it defines the per-test kinds assertion, absence and not-run
+    needs_test: false
+    reason: Defining the kinds is prose whose behaviour is already tested under TQ-700e-4.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_reference_lists_every_reason_the_step_gives_with_outcome_and_advice
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: parses docs/reference/run-tests-answer.md and checks each reason named by the step (collected from real runs of the deployed step) has an outcome and one advice sentence, with pytest's reasons apart from request errors."
+    proves_clause: it lists every reason the step can give (at least empty_selection, nothing_ran, requested_test_not_collected, collection_error, internal_error, usage_error, interrupted, timeout, killed, worker_crashed, strict_not_observed, request_invalid, step_internal_error, ac_store_unreadable, run_incomplete, runs_not_comparable) with its outcome and one sentence on what to do, telling the step's own request errors apart from pytest's
+    code_file: docs/reference/run-tests-answer.md
+    to_be_created: true
+    convention_test_file: unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - docs/reference/run-tests-answer.md
+  - unit_tests/reference/test_bo4500b_4_shared_blocks_reference.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Documentation AC for TQ-700e's reference-doc trigger.

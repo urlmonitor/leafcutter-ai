@@ -113,6 +113,7 @@ from done_proof import (
     _parse_pytest_verbose_output,
     _resolve_pytest_timeout_seconds,
 )
+from _rt_outcomes import ABSENCE_EXCEPTION_TYPES  # TQ-700e-4: the one shared definition
 from project_python import resolve_for_files, with_import_failures  # TQ-500f-3-vi
 
 # The declared signal's OBSERVED-outcome half (TQ-500f-3-i it_requirements):
@@ -120,9 +121,9 @@ from project_python import resolve_for_files, with_import_failures  # TQ-500f-3-
 # thing, raised before any code under test ran. Any other exception type
 # (AssertionError chief among them) is an assertion red -- a failure AFTER
 # the code under test ran.
-_ABSENCE_EXCEPTION_TYPES: frozenset[str] = frozenset(
-    {"ImportError", "ModuleNotFoundError", "AttributeError", "NameError"}
-)
+#
+# The definition lives ONCE, in _rt_outcomes (TQ-700e-4), shared with the test-run step.
+_ABSENCE_EXCEPTION_TYPES: frozenset[str] = ABSENCE_EXCEPTION_TYPES
 
 # Duplicated literal (not imported) -- MUST match _kind_plugin.py's own
 # _KIND_OUTPUT_ENV_VAR; see that module's ARCHITECTURE note for why it stays

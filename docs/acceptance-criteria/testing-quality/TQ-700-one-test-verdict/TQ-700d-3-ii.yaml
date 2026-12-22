@@ -1,0 +1,130 @@
+id: TQ-700d-3-ii
+components:
+  - testing_quality
+  - build_pipeline
+title: "Staleness is judged by content, so a stale copy that would shadow the real module is caught and an untouched one is not"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a prepared copy whose files all have the same content as their source but newer and older
+    modification times than the source,
+  When the test-run step runs a test there,
+  Then the answer's layout is fresh,
+  And given instead a prepared copy in which only fx_shadow.py differs from its source, where a test
+    imports fx_shadow by bare module name so the prepared copy would be found first,
+  Then the outcome is error with reason layout_stale naming fx_shadow.py, and no test session is
+    started that could import the stale copy,
+  And this scenario is the regression check for KI-TQ-004 (bare-name module caching lets a stale
+    prepared copy shadow the canonical module for a whole session) and runs the step itself.
+depends_on:
+  - TQ-700d-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700d-3.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-004."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "Staleness must be decided by content only, so a copy that differs from its source only in modification times is fresh."
+  - "The KI-TQ-004 regression test must execute the step against a copy whose stale module would be imported first by bare name (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "The tests of this record edit a copy, so they must declare shared_layout_mutator (CLAUDE.md, TQ-600a-5)."
+test_intent:
+  - clause: the answer's layout is fresh
+    needs_test: true
+    reason: A timestamp-based check would refuse a rebuilt identical copy, which only a copy with shifted times shows.
+  - clause: given instead a prepared copy in which only fx_shadow.py differs from its source, where a test imports fx_shadow by bare module name so the prepared copy would be found first
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the outcome is error with reason layout_stale naming fx_shadow.py, and no test session is started that could import the stale copy
+    needs_test: true
+    reason: A single differing module is the narrowest stale case and the one that shadows the canonical module.
+  - clause: this scenario is the regression check for KI-TQ-004 (bare-name module caching lets a stale prepared copy shadow the canonical module for a whole session) and runs the step itself
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700d-3
+  contract: "Staleness detection of the prepared copy against its source."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_untouched_copy_with_changed_modification_time_is_still_fresh
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_mutator: touches the source so its modification time is newer but its content is equal and asserts layout fresh."
+    proves_clause: the answer's layout is fresh
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_shadowing_stale_copy_is_refused_naming_fx_shadow_before_any_session
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: only fx_shadow.py differs in the copy, a test imports it by bare name; the answer is error / layout_stale naming fx_shadow.py and a sentinel shows no session started."
+    proves_clause: the outcome is error with reason layout_stale naming fx_shadow.py, and no test session is started that could import the stale copy
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - drop the content comparison condition
+      - only the first differing file is compared
+  - name: test_regression_ki_tq_004_bare_name_module_caching_stale_copy_shadows_canonical
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: executes the step on the shadowing fixture and asserts the stale copy never ran in a session."
+    proves_clause: this scenario is the regression check for KI-TQ-004 (bare-name module caching lets a stale prepared copy shadow the canonical module for a whole session) and runs the step itself
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - the stale copy is imported before the staleness check
+  - name: test_content_staleness_check_is_reachable_from_the_deployed_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_mutator: runs the run_tests.py deployed into the test's own private layout as a subprocess and asserts layout fresh for an untouched copy."
+    proves_clause: the answer's layout is fresh
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Mutator test (edits a copy). Content comparison, not timestamps, so a rebuilt-but-identical copy is
+  never refused.

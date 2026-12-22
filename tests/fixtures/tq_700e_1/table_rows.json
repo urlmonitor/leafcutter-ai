@@ -1,0 +1,74 @@
+[
+  {
+    "row": "passed",
+    "files": {"test_row.py": "def test_row():\n    assert 1 + 1 == 2\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "passed",
+    "expect_reason": null,
+    "expect_test_outcome": "passed"
+  },
+  {
+    "row": "failed",
+    "files": {"test_row.py": "def test_row():\n    assert 1 == 2\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "failed",
+    "expect_reason": null,
+    "expect_test_outcome": "failed"
+  },
+  {
+    "row": "error",
+    "files": {"test_row.py": "import pytest\n\n\n@pytest.fixture\ndef boom():\n    raise RuntimeError('fixture broke')\n\n\ndef test_row(boom):\n    assert True\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "error",
+    "expect_reason": null,
+    "expect_test_outcome": "error"
+  },
+  {
+    "row": "xfailed",
+    "files": {"test_row.py": "import pytest\n\n\n@pytest.mark.xfail(reason='expected')\ndef test_row():\n    assert 1 == 2\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "passed",
+    "expect_reason": null,
+    "expect_test_outcome": "xfailed"
+  },
+  {
+    "row": "xpassed",
+    "files": {"test_row.py": "import pytest\n\n\n@pytest.mark.xfail(reason='expected')\ndef test_row():\n    assert True\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "passed",
+    "expect_reason": null,
+    "expect_test_outcome": "xpassed"
+  },
+  {
+    "row": "skipped",
+    "files": {"test_row.py": "import pytest\n\n\n@pytest.mark.skip(reason='not now')\ndef test_row():\n    assert True\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": null,
+    "expect_outcome": "error",
+    "expect_reason": "nothing_ran",
+    "expect_test_outcome": "skipped"
+  },
+  {
+    "row": "not-run",
+    "files": {"test_row.py": "def test_present():\n    assert True\n"},
+    "request": "tests/test_row.py::test_missing",
+    "known_failing_test": null,
+    "expect_outcome": "error",
+    "expect_reason": "requested_test_not_collected",
+    "expect_test_outcome": "not-run"
+  },
+  {
+    "row": "known_failing",
+    "files": {"test_row.py": "def test_row():\n    assert 1 == 2\n"},
+    "request": "tests/test_row.py",
+    "known_failing_test": "tests/test_row.py::test_row",
+    "expect_outcome": "passed",
+    "expect_reason": null,
+    "expect_test_outcome": "known_failing"
+  }
+]

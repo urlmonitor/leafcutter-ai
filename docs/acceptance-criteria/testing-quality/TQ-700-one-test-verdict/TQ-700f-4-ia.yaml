@@ -1,0 +1,182 @@
+id: TQ-700f-4-ia
+components:
+  - testing_quality
+  - build_orchestration
+title: "The retired settings disappear from every shipped agent instruction, workflow guide and onboarding step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: prompt
+risk_surface: contract_boundary
+criteria: |
+  Given the settings retirement of TQ-700f-4 has landed,
+  When the agent instructions and workflow guides shipped by a fresh install are read,
+  Then none of them mentions test_command_live_trader, the testing_context.test_command fallback, or
+    a live_trader suite row,
+  And the onboarding instructions no longer ask for or propose a value for either retired setting.
+depends_on:
+  - TQ-700f-4
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f-4-i.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The record this one was split from by the IT PO; it holds the first and third clauses of its criteria verbatim."
+  - path: templates/agents/test-runner.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/test-writer.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/python-coder.md
+    relationship: modifies
+    status: exists
+  - path: templates/agents/onboard.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/agents/onboard-config-section.md
+    relationship: modifies
+    status: exists
+    relevance: "Mentions test_command_live_trader today."
+  - path: templates/workflows/test.md
+    relationship: modifies
+    status: exists
+    relevance: "Carries a live-trader suite row today."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/test-runner.md
+    state: existing
+  - path: templates/agents/test-writer.md
+    state: existing
+  - path: templates/agents/python-coder.md
+    state: existing
+  - path: templates/agents/onboard.md
+    state: existing
+  - path: templates/agents/onboard-config-section.md
+    state: existing
+  - path: templates/workflows/test.md
+    state: existing
+it_requirements:
+  - "Edit only source templates under templates/; never the deployed copies (ADR-001)."
+  - "Only the retired settings and suite rows are removed; unrelated mentions of a live_trader module in examples stay."
+  - "The verifying test must read the deployed instructions from the shared reference layout and declare shared_layout_reader (CLAUDE.md, TQ-600a-5)."
+  - "This is a LATER SLOT record: it must not be built before TQ-700f-4 is done."
+test_intent:
+  - clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    needs_test: true
+    reason: A retired setting left in one deployed instruction keeps agents reaching for it, which a check across the deployed set catches.
+  - clause: the onboarding instructions no longer ask for or propose a value for either retired setting
+    needs_test: true
+    reason: Onboarding that still proposes the key would write it back into new installs, which a deployed-text check catches.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700f-4
+  contract: "Settings keys retired."
+origin_agent: it-po
+created: 2026-12-21
+test_spec:
+  - name: test_deployed_instructions_never_mention_the_retired_test_command_settings_or_suite_row
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: reads the deployed python-coder, test-runner, test-writer, onboard, onboard-config-section agents and the /test workflow from the shared layout and asserts none mentions test_command_live_trader, the testing_context.test_command fallback or a live_trader suite row."
+    proves_clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    code_file: templates/agents/test-runner.md
+    convention_test_file: unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - name: test_deployed_onboarding_neither_asks_for_nor_proposes_a_retired_setting_value
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the deployed onboard and onboard-config-section instructions hold no owned_keys entry, output field or example value for either retired setting."
+    proves_clause: the onboarding instructions no longer ask for or propose a value for either retired setting
+    code_file: templates/agents/onboard-config-section.md
+    convention_test_file: unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - name: test_shared_layout_deploys_the_onboarding_and_workflow_copies_without_the_retired_settings
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: the deployed /test workflow and onboard copies in the shared reference layout, produced by the real build, hold no retired-setting text."
+    proves_clause: none of them mentions test_command_live_trader, the testing_context.test_command fallback, or a live_trader suite row
+    code_file: templates/workflows/test.md
+    convention_test_file: unit_tests/workflows/test_quick_fix_red_phase.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/agents/onboard-config-section.md
+  - templates/agents/onboard.md
+  - templates/agents/python-coder.md
+  - templates/agents/test-runner.md
+  - templates/agents/test-writer.md
+  - templates/workflows/test.md
+  - unit_tests/agents/test_test_writer_seam_rule_scope.py
+  - unit_tests/workflows/test_quick_fix_red_phase.py
+file_findings:
+  - file: templates/agents/onboard-config-section.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It lists test_command_live_trader as an output field and in its owned_keys example, which the criteria remove.
+    decision: null
+  - file: templates/agents/onboard.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It names test_command_live_trader in its owned_keys example, which the criteria remove.
+    decision: null
+  - file: templates/agents/python-coder.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares the test_command_live_trader config field and a live_trader unittest command that the criteria remove.
+    decision: null
+  - file: templates/agents/test-runner.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares both retired settings, reads testing_context.test_command for single-file runs and holds a live-trader suite row.
+    decision: null
+  - file: templates/agents/test-writer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares the test_command_live_trader config field that the criteria remove.
+    decision: null
+  - file: templates/workflows/test.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its routing table holds the live-trader suite row with the unittest command that the criteria remove.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/onboard-config-section.md
+  - templates/agents/onboard.md
+  - templates/agents/python-coder.md
+  - templates/agents/test-runner.md
+  - templates/agents/test-writer.md
+  - templates/workflows/test.md
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Split by the IT PO from TQ-700f-4-i (2026-12-21): the surface map assigns
+  templates/workflows-js/quick-fix.js to python-coder, so the STRICT_NOTE clause moved to
+  TQ-700f-4-ib and this record keeps the template clauses for llm-expert. Criteria are the first and
+  third clauses of TQ-700f-4-i verbatim, with its Given and When. LATER SLOT. Not an adoption of the
+  step by a JS route (ADR-086 §7.1 freeze respected).

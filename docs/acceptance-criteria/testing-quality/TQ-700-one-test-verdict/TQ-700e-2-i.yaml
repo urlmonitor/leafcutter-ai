@@ -1,0 +1,141 @@
+id: TQ-700e-2-i
+components:
+  - testing_quality
+title: "A run killed from outside is reported cut short, with the signal it died of"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a run of three tests in which the controlling pytest process (the one the step started) is
+    killed with signal 9 after the first test has passed and while the second is running,
+  When the test-run step reports that run,
+  Then the outcome is incomplete with reason killed, and the answer's exit_code records the
+    process's own termination status for signal 9,
+  And the first test has outcome passed, the second and third have outcome not-run,
+  And no test is reported failed,
+  And given instead a parallel run in which one worker process dies with signal 9 while running
+    test_w and the controlling process finishes the session,
+  Then test_w has outcome error with reason worker_crashed and the worker's name in its message, the
+    other tests keep their own results, and the run outcome is error, not incomplete and not failed.
+depends_on:
+  - TQ-700e-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700e-2.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/ac_store/done_proof.py
+    relationship: describes
+    status: exists
+    relevance: "BO-2500a-7: a killed run is detected by a returncode outside 0/1."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "A controlling process that ends by a signal must be detected from its termination status (done_proof's returncode-outside-0/1 rule, reused) and reported as incomplete / killed with that status in exit_code."
+  - "A worker that dies while the controlling process finishes the session must be reported on the affected test as error / worker_crashed with the worker's name, and must not turn the run incomplete."
+test_intent:
+  - clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    needs_test: true
+    reason: A killed controller produces no pytest exit code, so only a real kill shows the step reports the signal.
+  - clause: the first test has outcome passed, the second and third have outcome not-run
+    needs_test: true
+    reason: Results before the kill must survive it, which requires the step to have recorded them as they arrived.
+  - clause: no test is reported failed
+    needs_test: true
+    reason: Turning a killed test into a failure is the misreport this record exists to prevent.
+  - clause: given instead a parallel run in which one worker process dies with signal 9 while running test_w and the controlling process finishes the session
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: test_w has outcome error with reason worker_crashed and the worker's name in its message, the other tests keep their own results, and the run outcome is error, not incomplete and not failed
+    needs_test: true
+    reason: A worker crash is a distinct path from a controller kill and the two are easily confused without a real crash.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700e-2
+  contract: "incomplete outcome with per-test results kept and the rest not-run."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_run_killed_by_signal_9_is_incomplete_killed_with_the_termination_status
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a fixture whose second test kills the pytest process with signal 9 answers incomplete / killed and an exit_code recording signal 9."
+    proves_clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_first_test_passed_and_the_rest_not_run_after_a_kill
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: the first test is passed, the second and third are not-run."
+    proves_clause: the first test has outcome passed, the second and third have outcome not-run
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_killed_run_reports_no_test_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: the killed answer holds no failed entry."
+    proves_clause: no test is reported failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - a killed run is reported as failing tests
+      - drop the killed condition
+  - name: test_worker_death_is_error_worker_crashed_and_other_tests_keep_their_results
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: in a parallel run a worker dies with signal 9 while running test_w; test_w is error / worker_crashed naming the worker, others keep their results and the run is error."
+    proves_clause: test_w has outcome error with reason worker_crashed and the worker's name in its message, the other tests keep their own results, and the run outcome is error, not incomplete and not failed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_reports_a_killed_run_as_incomplete
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the self-killing fixture and asserts incomplete / killed on stdout."
+    proves_clause: the outcome is incomplete with reason killed, and the answer's exit_code records the process's own termination status for signal 9
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Applies to any end of the test process that is neither a completed session nor a pytest exit code
+  2-5.

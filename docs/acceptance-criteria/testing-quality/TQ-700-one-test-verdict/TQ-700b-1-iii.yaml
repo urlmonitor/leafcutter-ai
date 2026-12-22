@@ -1,0 +1,85 @@
+id: TQ-700b-1-iii
+components:
+  - testing_quality
+  - finalize
+title: "A comparison runs the base checkout's own copy of a test named by an absolute path"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+criteria: |
+  Given a git project P where tests/test_p.py passes at base commit B and fails in the current tree,
+  When the test-run step compares the current tree against B for the selection named by the
+    absolute path P/tests/test_p.py,
+  Then the base run runs the copy of tests/test_p.py in the checkout of B, never the current tree's,
+  And test_p is sorted newly_failing with base outcome passed and current outcome failed, and the
+    comparison outcome is failed, exactly as for the relative path tests/test_p.py,
+  And the bug symptom ("a regression reported as outcome passed and sorted absent_at_base") must not occur,
+  And given instead an absolute path that lies outside the test root,
+  Then the comparison is refused with outcome error and reason request_invalid, running no test.
+depends_on:
+  - TQ-700b-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700b-1.yaml
+    relationship: parent
+    status: exists
+  - path: scripts/ac_store/run_tests.py
+    relationship: modifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: existing
+it_requirements:
+  - "Before either run of a comparison, every absolute --paths entry under the test root must be re-spelled relative to the test root, so the base run resolves it inside the base checkout."
+  - "An absolute --paths entry outside the test root must be refused as request_invalid before any run, since it has no counterpart in the base checkout."
+test_intent:
+  - clause: the base run runs the copy of tests/test_p.py in the checkout of B, never the current tree's
+    needs_test: true
+    reason: A base run of the current tree's file reports every regression as already absent, which is a false green.
+  - clause: test_p is sorted newly_failing with base outcome passed and current outcome failed, and the comparison outcome is failed
+    needs_test: true
+    reason: The sorting is the observable consequence a gate reads.
+  - clause: the comparison is refused with outcome error and reason request_invalid, running no test
+    needs_test: true
+    reason: A path with no base counterpart must not silently compare against nothing.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700b-1
+  contract: "Per-test sorting of a base and a current run."
+origin_agent: BrainCandy
+created: 2026-12-22
+test_spec:
+  - name: test_absolute_path_selection_compares_against_the_base_checkouts_copy
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: runs the deployed run_tests.py with --compare-base B and an absolute --paths entry on a two-commit git project; test_p is newly_failing (base passed, current failed) and the comparison outcome is failed."
+    proves_clause: test_p is sorted newly_failing with base outcome passed and current outcome failed, and the comparison outcome is failed
+    code_file: scripts/ac_store/run_tests.py
+    must_catch:
+      - revert the fix
+  - name: test_absolute_path_outside_the_test_root_is_refused_request_invalid
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: an absolute --paths entry outside --test-root with --compare-base is refused with outcome error and reason request_invalid."
+    proves_clause: the comparison is refused with outcome error and reason request_invalid, running no test
+    code_file: scripts/ac_store/run_tests.py
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Found while reviewing TQ-700b-3 (2026-12-22): the base run inside the git-archive checkout was given
+  the request's paths unchanged, so an absolute path pointed back at the current tree. Authorised as a
+  quick-fix by the user.

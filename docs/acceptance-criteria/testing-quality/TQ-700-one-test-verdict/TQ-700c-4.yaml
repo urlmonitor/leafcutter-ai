@@ -1,0 +1,152 @@
+id: TQ-700c-4
+components:
+  - testing_quality
+title: "A failure on the known-failing list is reported as known-failing, never as passed"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given the project's known-failing list holds an entry for tests/test_fx.py::test_known with expiry
+    2027-01-31 and ticket reference TICKET-FX-1,
+    and test_known fails on an assertion,
+  When the test-run step runs test_known together with test_ok, which passes,
+  Then test_known has outcome known_failing, with its verbatim failure message, the expiry 2027-01-31
+    and the reference TICKET-FX-1,
+  And test_known is never reported as passed,
+  And the run outcome is passed and the answer counts known_failing 1 and passed 1,
+  And given instead a third test test_new, which is not on the list and fails, the run outcome is
+    failed, with known_failing 1, failed 1 and passed 1.
+depends_on:
+  - TQ-700c
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700c.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100d.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the known-failing list, its expiry and whether a listed failure blocks."
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100d-1.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Done and approved: a listed, unexpired failure does not count against the overall run outcome (:19-22). This record matches it."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The known-failing list must be read through the project's existing known-failing list reader (scripts/ac_store/known_failing_tests.py), reused by import, so entry matching and expiry follow TQ-100d's one rule."
+  - "A listed failure must be counted as known_failing and keep its verbatim failure message, expiry and reference; it must never be counted as passed."
+  - "Expired or stale entries are TQ-100d-1-i/-ii's concern; the step must not invent its own expiry policy."
+  - "Every new module this record creates must be registered in AC_STORE_DEPLOY_MAP (scripts/build_phases_ac_store.py) in the same change (CLAUDE.md 'New Hook / Gate Dependencies')."
+test_intent:
+  - clause: test_known has outcome known_failing, with its verbatim failure message, the expiry 2027-01-31 and the reference TICKET-FX-1
+    needs_test: true
+    reason: Matching a failure to its list entry and carrying the entry's facts is computed behaviour a wrong nodeid match would break.
+  - clause: test_known is never reported as passed
+    needs_test: true
+    reason: Reporting an exemption as passed is the quiet excuse this record forbids, which a run pins.
+  - clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    needs_test: true
+    reason: The run-level effect of a listed failure is a precedence decision that must match TQ-100d-1.
+  - clause: given instead a third test test_new, which is not on the list and fails, the run outcome is failed, with known_failing 1, failed 1 and passed 1
+    needs_test: true
+    reason: An unlisted failure must still fail the run beside a listed one, which only a mixed run shows.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_listed_failure_is_known_failing_with_message_expiry_and_reference
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: with test_known on the project's known-failing list, its entry is known_failing with the verbatim failure message, expiry 2027-01-31 and reference TICKET-FX-1."
+    proves_clause: test_known has outcome known_failing, with its verbatim failure message, the expiry 2027-01-31 and the reference TICKET-FX-1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_known_failing_test_is_never_reported_as_passed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_known appears in no passed set and its outcome is never passed."
+    proves_clause: test_known is never reported as passed
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_run_with_only_a_known_failure_and_a_pass_is_passed_with_both_counts
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the run outcome is passed with counts known_failing 1 and passed 1."
+    proves_clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_unlisted_failure_beside_a_known_failure_makes_the_run_failed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: adding test_new, not on the list and failing, gives run outcome failed with counts known_failing 1, failed 1, passed 1."
+    proves_clause: given instead a third test test_new, which is not on the list and fails, the run outcome is failed, with known_failing 1, failed 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - drop the on-the-list condition
+      - the gate always allows
+  - name: test_deployed_step_reports_known_failing_for_a_listed_failure
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on a fixture with a known-failing list and asserts known_failing in the printed answer."
+    proves_clause: the run outcome is passed and the answer counts known_failing 1 and passed 1
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds AC_STORE_DEPLOY_MAP, the one list where the new step modules must be registered.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  L0/L1 notes: known_failing_tests exemptions are their own outcome, never passed. Revision
+  2026-12-21, DECIDED option (a) (coordinator relaying the review on BrainCandy's behalf): the run
+  outcome stays passed when only listed known-failing tests fail, matching TQ-100d-1; the per-test
+  outcome is known_failing and is counted, so the exemption is visible and never quiet. Whether a
+  listed failure may block stays with TQ-100. An expired or stale entry is TQ-100d-1-i/-ii, not here.
+  The full per-test-outcome-to-run-outcome table is in TQ-700e-1.

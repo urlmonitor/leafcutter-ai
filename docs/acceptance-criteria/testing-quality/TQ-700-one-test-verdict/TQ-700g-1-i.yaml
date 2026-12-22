@@ -1,0 +1,114 @@
+id: TQ-700g-1-i
+components:
+  - testing_quality
+title: "Output printed by tests or by the step's own diagnostics never corrupts the answer"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a test that prints the text '{"outcome": "passed"' and a lone '}' line to standard output and
+    then fails on an assertion,
+    and a suite whose collection emits a deprecation warning,
+  When the test-run step runs that test,
+  Then standard output still parses as exactly one JSON object whose outcome is failed,
+  And the printed text and the warning do not appear outside that object on standard output,
+  And the step's own diagnostic lines appear only on the error stream.
+depends_on:
+  - TQ-700g-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g-1.yaml
+    relationship: parent
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+it_requirements:
+  - "pytest's own standard output and standard error must be captured by the step and never passed through to the step's standard output; the step's diagnostics go only to standard error."
+  - "Results must be taken from a structured channel separate from the test's printed output, so printed text that looks like JSON can never be mistaken for the answer."
+test_intent:
+  - clause: standard output still parses as exactly one JSON object whose outcome is failed
+    needs_test: true
+    reason: A test printing JSON-like text is the adversarial case for the one-object rule and needs a real run.
+  - clause: the printed text and the warning do not appear outside that object on standard output
+    needs_test: true
+    reason: Leaking pytest output onto standard output corrupts the answer, which only capturing the real output shows.
+  - clause: the step's own diagnostic lines appear only on the error stream
+    needs_test: true
+    reason: Diagnostics on the wrong stream break every parser, and the separation is visible only in a real run.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-1
+  contract: "One JSON object on standard output."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_stdout_still_parses_as_one_object_with_outcome_failed_despite_noisy_tests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a fixture whose failing test prints text and emits a warning still gives one json.loads-parsable object with outcome failed."
+    proves_clause: standard output still parses as exactly one JSON object whose outcome is failed
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - test output is forwarded to the step's own stdout
+      - the object is not the only thing on stdout
+  - name: test_printed_text_and_warning_do_not_appear_outside_the_object_on_stdout
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: the printed marker text and the warning text are absent from stdout once the object is removed."
+    proves_clause: the printed text and the warning do not appear outside that object on standard output
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_diagnostic_lines_appear_only_on_the_error_stream
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: the step's own diagnostic lines are found on stderr and on no line of stdout."
+    proves_clause: the step's own diagnostic lines appear only on the error stream
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_noisy_fixture_run_through_the_step_cli_keeps_stdout_clean
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess on the noisy fixture and asserts the clean stdout."
+    proves_clause: standard output still parses as exactly one JSON object whose outcome is failed
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The test's printed text may appear inside the answer (for example in its message); only the object
+  boundary is pinned here.

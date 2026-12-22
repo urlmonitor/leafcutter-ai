@@ -1,0 +1,149 @@
+id: TQ-700a-2
+components:
+  - testing_quality
+  - build_orchestration
+title: "A passing scoped run says it was scoped, so it is never read as the whole change passing"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a workspace where both tests linked to FX-100a-1 pass,
+    and an unrelated test tests/test_other.py::test_unrelated, linked to no AC in the request, fails,
+  When the test-run step is asked by AC id FX-100a-1,
+  Then the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false,
+  And test_unrelated appears nowhere in the answer,
+  And a full-suite request on the same workspace answers outcome failed, names test_unrelated as
+    failed, and carries whole_suite true,
+  And this scenario is the regression check for KI-BO-20260831-1520 and runs the step itself, not a
+    copy of the fast lane's green gate.
+depends_on:
+  - TQ-700a
+  - TQ-700a-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700a.yaml
+    relationship: parent
+    status: exists
+  - path: docs/known-issues/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "KI-BO-20260831-1520: the fast lane's green gate ran only the AC's own tests and reported gates green."
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Use types FT-1 and FT-2: a full-suite run is the only whole-change verdict."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Fast-lane green gate whose scoped-run misreport (KI-BO-20260831-1520) this record replaces at the step."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+it_requirements:
+  - "whole_suite must be true only for a full-suite scope and derived from the resolved scope kind, never inferred from the outcome or the number of tests collected."
+  - "The KI-BO-20260831-1520 regression test must execute the step itself; a test that copies or reads the fast lane's green gate text does not satisfy it (CLAUDE.md 'Verify Behaviorally, Not by Grep')."
+  - "The answer of a scoped run must contain only tests inside the resolved scope, so an unrelated failure can never leak into or vanish from a scoped answer."
+test_intent:
+  - clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    needs_test: true
+    reason: whole_suite is derived state that a wrong derivation would set true on a scoped pass, recreating the misread verdict.
+  - clause: test_unrelated appears nowhere in the answer
+    needs_test: true
+    reason: A scoped run that collects outside its scope would carry the unrelated failure, and only a run with such a failure shows it.
+  - clause: a full-suite request on the same workspace answers outcome failed, names test_unrelated as failed, and carries whole_suite true
+    needs_test: true
+    reason: The contrast with a full-suite run is what proves the scoped pass was scoped rather than blind.
+  - clause: this scenario is the regression check for KI-BO-20260831-1520 and runs the step itself, not a copy of the fast lane's green gate
+    needs_test: true
+    reason: The parity rule requires the known issue's regression test to execute the step, so the test itself is the proof.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700a-1
+  contract: "Resolved scope with kind ac_ids | paths | full."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_scoped_pass_reports_passed_with_ac_ids_scope_and_whole_suite_false
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: an AC-id request on a fixture whose two linked tests pass and whose unrelated test fails answers passed, kind ac_ids, whole_suite false."
+    proves_clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_scoped_answer_never_mentions_the_unrelated_failing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: test_unrelated appears in no per-test entry, no failing list and no message of the scoped answer."
+    proves_clause: test_unrelated appears nowhere in the answer
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_full_suite_request_fails_naming_unrelated_test_with_whole_suite_true
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the full-suite request on the same fixture answers failed, lists test_unrelated as failed and carries whole_suite true."
+    proves_clause: a full-suite request on the same workspace answers outcome failed, names test_unrelated as failed, and carries whole_suite true
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_ki_bo_20260831_1520_scoped_pass_is_not_a_whole_change_pass
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: regression for KI-BO-20260831-1520 that executes the step itself on the fixture and never reads the fast lane green gate text."
+    proves_clause: this scenario is the regression check for KI-BO-20260831-1520 and runs the step itself, not a copy of the fast lane's green gate
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - revert the fix
+      - drop the whole_suite derivation from the resolved scope kind
+      - whole_suite is inferred from the outcome instead of the scope kind
+  - name: test_deployed_step_reports_a_scoped_pass_as_scoped
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess for the AC-id request and asserts whole_suite false in the printed answer."
+    proves_clause: the answer's outcome is passed, its scope kind is "ac_ids" and its whole_suite field is false
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_scope.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Replaced KI (L0 parity rule): KI-BO-20260831-1520. The step reports the fact (whole_suite); which
+  consumer is allowed to call that a whole-change verdict is the consumer's policy.

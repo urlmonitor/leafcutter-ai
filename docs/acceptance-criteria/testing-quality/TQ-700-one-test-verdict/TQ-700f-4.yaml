@@ -1,0 +1,295 @@
+id: TQ-700f-4
+components:
+  - testing_quality
+  - build_orchestration
+title: "Once every consumer uses the shared step, the old per-route test-command settings are retired"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: config
+risk_surface: contract_boundary
+criteria: |
+  Given the red gate, the green gate and the three agent instructions run tests through the test-run
+    step (TQ-700f-1, TQ-700f-2, TQ-700f-3), the graph nodes read its answer (TQ-700g-3), and the
+    quick-fix graph route has passed its cut-over under ADR-086 §5.3,
+  When the project settings are validated on a fresh install and on an install whose settings still
+    carry test_command_live_trader and testing_context.test_command,
+  Then the fresh install's settings, the shipped default settings and the eval fixture projects'
+    settings carry neither key,
+  And on the older install each key draws one warning naming the retired key and naming the test-run
+    step as its replacement,
+  And no route or gate reads either value to decide how to run tests.
+depends_on:
+  - TQ-700f
+  - TQ-700f-1
+  - TQ-700f-2
+  - TQ-700f-3
+  - TQ-700g-3
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700f.yaml
+    relationship: parent
+    status: exists
+  - path: config/skills_config.schema.json
+    relationship: modifies
+    status: exists
+    relevance: "Declares test_command_live_trader today."
+  - path: config/skills_config.default.json
+    relationship: modifies
+    status: exists
+    relevance: "Ships test_command_live_trader today."
+  - path: docs/reference/skills-config-fields.md
+    relationship: describes
+    status: exists
+  - path: scripts/bootstrap_install.py
+    relationship: modifies
+    status: exists
+    relevance: ":223 writes test_command_live_trader into a fresh install's settings."
+  - path: scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+    relationship: modifies
+    status: exists
+    relevance: "One of ten eval fixture settings files under scripts/evals/sets/*/projects/*/.claude/skills_config.json that carry the retired keys; all ten are in scope."
+  - path: docs/architecture/components/bootstrap-installer.md
+    relationship: describes
+    status: exists
+    relevance: "The installer that writes a fresh install's settings today."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: config/skills_config.schema.json
+    state: existing
+  - path: config/skills_config.default.json
+    state: existing
+  - path: scripts/bootstrap_install.py
+    state: existing
+  - path: scripts/config_loader.py
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/empty-window-database-shape/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/no-test-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/sql-test-writer/projects/stored-procedure-regression/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/missing-setting-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/missing-setting-no-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-runner/projects/no-test-collected/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/configured-database/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/missing-setting-database-work/.claude/skills_config.json
+    state: existing
+  - path: scripts/evals/sets/test-writer/projects/missing-setting-no-database-work/.claude/skills_config.json
+    state: existing
+it_requirements:
+  - "Retiring a key must warn, never refuse: an install whose settings still carry a retired key must keep loading and running (BA choice in the record notes)."
+  - "The warning must name the retired key and the test-run step as its replacement, and be raised once per key per validation, at the same place project settings are validated today."
+  - "The retired keys must be removed from the schema, the shipped defaults, the installer and all ten eval fixture settings files in one change, so no shipped artefact still carries them."
+  - "The eval fixtures must keep exercising what they exercised before; removing a key must not change any eval's expected outcome."
+  - "This is a LATER SLOT record: it must not be built before TQ-700f-1, TQ-700f-2, TQ-700f-3 and TQ-700g-3 are done and the quick-fix graph has passed its ADR-086 §5.3 cut-over."
+test_intent:
+  - clause: the fresh install's settings, the shipped default settings and the eval fixture projects' settings carry neither key
+    needs_test: true
+    reason: A fresh install's settings are produced by the installer, so only running it shows the retired keys are no longer written.
+  - clause: on the older install each key draws one warning naming the retired key and naming the test-run step as its replacement
+    needs_test: true
+    reason: The warning is emitted by settings validation and only validating a settings file with the keys proves it fires once per key.
+  - clause: no route or gate reads either value to decide how to run tests
+    needs_test: true
+    reason: A remaining reader would silently keep the old command alive, which a test that sets a poisoned value and runs the gates exposes.
+delivers_to:
+  agent: llm-expert
+  contract: "Settings keys test_command_live_trader and testing_context.test_command retired from config/skills_config.schema.json, config/skills_config.default.json and scripts/bootstrap_install.py; agent instructions may no longer reference them. Read by TQ-700f-4-ia (templates) and TQ-700f-4-ib (quick-fix.js STRICT_NOTE)."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_fresh_install_config_carries_neither_retired_key
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: runs the real discover_config on a fixture repository and asserts the proposed config holds neither test_command_live_trader nor testing_context.test_command."
+    proves_clause: the fresh install's settings, the shipped default settings and the eval fixture projects' settings carry neither key
+    code_file: scripts/bootstrap_install.py
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_shipped_default_and_all_ten_eval_fixture_configs_carry_neither_retired_key
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "shared_layout_reader: loads config/skills_config.default.json from the shared layout and the ten eval fixture skills_config.json files and asserts neither the top-level test_command_live_trader nor testing_context.test_command is present, leaving the unrelated frontend.test_command alone."
+    proves_clause: the fresh install's settings, the shipped default settings and the eval fixture projects' settings carry neither key
+    code_file: config/skills_config.default.json
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_older_install_draws_one_warning_per_retired_key_naming_the_test_run_step
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: loads a config that still sets both keys through the deployed config loader and asserts exactly one warning per key, each naming the retired key and the test-run step as its replacement."
+    proves_clause: on the older install each key draws one warning naming the retired key and naming the test-run step as its replacement
+    code_file: scripts/config_loader.py
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+  - name: test_no_deployed_output_renders_a_sentinel_value_of_either_retired_key
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_mutator: builds its own private copy from a config setting both keys to sentinel strings and asserts the sentinels appear in no deployed agent, workflow, hook or script, so no route reads either value."
+    proves_clause: no route or gate reads either value to decide how to run tests
+    code_file: scripts/config_loader.py
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+    must_catch:
+      - revert the fix
+      - the test-runner agent still reads testing_context.test_command
+      - a deployed agent still renders test_command_live_trader
+  - name: test_older_install_warning_reaches_a_consumer_through_the_deployed_loader
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the shared layout's deployed config loader in a subprocess on an older install config and asserts the two warnings on the error stream."
+    proves_clause: on the older install each key draws one warning naming the retired key and naming the test-run step as its replacement
+    code_file: scripts/config_loader.py
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/skills_config.default.json
+  - config/skills_config.schema.json
+  - scripts/bootstrap_install.py
+  - scripts/config_loader.py
+  - scripts/evals/sets/sql-test-writer/projects/empty-window-database-shape/.claude/skills_config.json
+  - scripts/evals/sets/sql-test-writer/projects/no-test-database/.claude/skills_config.json
+  - scripts/evals/sets/sql-test-writer/projects/stored-procedure-regression/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/missing-setting-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/missing-setting-no-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/no-test-collected/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/configured-database/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/missing-setting-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/missing-setting-no-database-work/.claude/skills_config.json
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings:
+  - file: config/skills_config.default.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines test_command_live_trader at line 19, which the criteria remove from the shipped defaults, while frontend.test_command at line 54 is a different setting that stays.
+    decision: null
+  - file: config/skills_config.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It declares test_command_live_trader and testing_context.test_command with the descriptions that name the retired readers.
+    decision: null
+  - file: scripts/bootstrap_install.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its discover_config writes test_command_live_trader into every fresh install, the source the criteria stop.
+    decision: null
+  - file: scripts/config_loader.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its load_config is the one merge point of every install config, so it is a right place for the retired-key warning although it has no warning channel yet and validate_config returns only error strings.
+    decision: null
+  - file: scripts/evals/sets/sql-test-writer/projects/empty-window-database-shape/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/sql-test-writer/projects/no-test-database/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/sql-test-writer/projects/stored-procedure-regression/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-runner/projects/missing-setting-database-work/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-runner/projects/missing-setting-no-database-work/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-runner/projects/no-test-collected/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-writer/projects/configured-database/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-writer/projects/missing-setting-database-work/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+  - file: scripts/evals/sets/test-writer/projects/missing-setting-no-database-work/.claude/skills_config.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It carries testing_context.test_command set to pytest, which the criteria remove from the eval fixtures.
+    decision: null
+file_findings_opened_files:
+  - config/skills_config.default.json
+  - config/skills_config.schema.json
+  - scripts/bootstrap_install.py
+  - scripts/config_loader.py
+  - scripts/evals/sets/sql-test-writer/projects/empty-window-database-shape/.claude/skills_config.json
+  - scripts/evals/sets/sql-test-writer/projects/no-test-database/.claude/skills_config.json
+  - scripts/evals/sets/sql-test-writer/projects/stored-procedure-regression/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/configured-database/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/missing-setting-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/missing-setting-no-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-runner/projects/no-test-collected/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/configured-database/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/missing-setting-database-work/.claude/skills_config.json
+  - scripts/evals/sets/test-writer/projects/missing-setting-no-database-work/.claude/skills_config.json
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700f-4-i
+  - TQ-700f-4-ia
+  - TQ-700f-4-ib
+implemented_by: []
+notes: |
+  LATER SLOT (L0 notes): ordered after adoption, never a first step. The ADR-086 §5.3 cut-over of the
+  quick-fix graph is outside this tree, so it is a Given rather than a depends_on id. A warning, not a
+  refusal, so existing installs keep working while they migrate (BA choice, logged in sign-off).

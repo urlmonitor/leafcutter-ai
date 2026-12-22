@@ -136,7 +136,7 @@ def resolve_project_python(start: Path | str | None) -> ProjectPython:
             uv = shutil.which("uv")
             if uv:
                 return ProjectPython((uv, "run", "--project", str(root), "python"), "uv")
-            _LOG.warning("project_python: %s is uv-managed but uv is not on PATH", root)
+            _LOG.warning("project_python: %s is uv-managed but uv was not found on PATH", root)
     return ProjectPython((sys.executable,), "current")
 
 

@@ -1,0 +1,72 @@
+id: TQ-700c
+components:
+  - testing_quality
+  - ac_store
+title: "Results for unfinished work are shown as they are, never quietly excused"
+component: testing-quality
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Every run reports the real result of every test, finished work or not.
+
+  Tests for features that have not shipped yet are reported with their real
+  result, never turned into an expected failure behind your back. Whatever rule
+  decides which of those results may block is applied afterwards by whoever asked,
+  from facts the answer states for each test: which requirements it covers and
+  whether they are finished.
+depends_on:
+  - TQ-700
+doc_links:
+  - path: docs/known-issues/testing-quality.md
+    relationship: describes
+    status: exists
+    relevance: "KI-TQ-011 and KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script."
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100b.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the informational policy for not-done ACs; applied by callers from this step's per-test fields."
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by:
+  - TQ-700c-1
+  - TQ-700c-2
+  - TQ-700c-3
+  - TQ-700c-4
+  - TQ-700c-5
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+documentation_triggers:
+  - reference-doc
+notes: |
+  Request item (3), always strict.
+    - Every run sets AC_ENFORCE_STRICT in the child environment; there is no
+      non-strict mode to ask for. The answer's `strict` field is always true and
+      is checked from the child env, not by substring (catalog defect 5:
+      quick-fix.js:453, :665 checks strict mode by substring).
+    - TQ-100b's informational policy is applied by CALLERS from structured
+      per-test fields (`covers` = every AC id on the tag; plus each AC's
+      work_status), never by running masked.
+    - known_failing_tests exemptions (TQ-100d) are reported as their own outcome,
+      never as passed.
+    - Parity (run against the step): KI-TQ-011 masking half (masking makes the
+      local run exit 0 while the blocking gate runs strict);
+      KI-TQ-20260908-node-check-and-xfail-masking-agree-on-a-broken-script (a bare
+      pytest on a not-done AC cannot tell pass from masked failure); catalog C7
+      (test-writer, test-runner and finalize run with not-done ACs masked).
+    - Adopters: test-writer / test-runner / python-coder templates and the graph
+      nodes. finalize-feature.js is not required to adopt (ADR-086 §7.1).

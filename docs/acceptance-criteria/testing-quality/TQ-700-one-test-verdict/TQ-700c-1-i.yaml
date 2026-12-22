@@ -1,0 +1,143 @@
+id: TQ-700c-1-i
+components:
+  - testing_quality
+title: "No caller can ask for a non-strict run, and strict is reported from what the tests actually saw"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given the failing not-done test of TQ-700c-1, and a fixture test that reports the strict
+    enforcement value present in its own process,
+  When the test-run step runs them once with the caller's AC_ENFORCE_STRICT set to "0" and once with
+    it set to the empty string,
+  Then in both runs the failing test has outcome failed, the fixture test reports the value "1", and
+    the answer's strict is true,
+  And a request carrying the option --no-strict starts no test session and answers outcome error
+    with reason request_invalid and exit_code null,
+  And given instead a project whose test configuration sets AC_ENFORCE_STRICT to "0" at the start of
+    every test session, overriding what the step set,
+  Then the fixture test reports "0", the answer's strict is false, the run outcome is error with
+    reason strict_not_observed, and the answer's warnings list holds one entry naming the observed
+    value "0",
+  And the strict field is never true in an answer whose tests observed a value other than "1".
+depends_on:
+  - TQ-700c-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700c-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 3 defect 5: quick-fix checks strict mode by substring of a reported command."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_environment.py
+    state: to_be_created
+it_requirements:
+  - "The strict field must be derived from the value observed inside the test session, never from the step's own setting and never from a substring of the reported command (catalog section 3 defect 5)."
+  - "Observing the strict value must add no test to the user's selection and must not change any reported count."
+  - "An unknown or forbidden option (such as --no-strict) must be refused before any test session starts, with exit_code null."
+test_intent:
+  - clause: in both runs the failing test has outcome failed, the fixture test reports the value "1", and the answer's strict is true
+    needs_test: true
+    reason: Both an unset-to-zero and an empty caller value must be overridden, and each is a separate environment path.
+  - clause: a request carrying the option --no-strict starts no test session and answers outcome error with reason request_invalid and exit_code null
+    needs_test: true
+    reason: Accepting the option silently would reopen the non-strict mode, which only a request with the option can show.
+  - clause: given instead a project whose test configuration sets AC_ENFORCE_STRICT to "0" at the start of every test session, overriding what the step set
+    needs_test: false
+    reason: This clause only sets up the alternative situation, and its outcome is asserted by the next clause.
+  - clause: the fixture test reports "0", the answer's strict is false, the run outcome is error with reason strict_not_observed, and the answer's warnings list holds one entry naming the observed value "0"
+    needs_test: true
+    reason: Detecting an override inside the session requires observing the child, and a step that trusts its own setting would miss it.
+  - clause: the strict field is never true in an answer whose tests observed a value other than "1"
+    needs_test: true
+    reason: This is the invariant that makes the strict field trustworthy, and a test across both cases pins it.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700c-1
+  contract: "Every run sets strict enforcement in the child environment."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_failing_test_fixture_reports_one_and_strict_true_in_both_runs
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a plain request and a request carrying an AC_ENFORCE_STRICT=0 caller environment both give failed, a fixture test that sees 1, and strict true."
+    proves_clause: in both runs the failing test has outcome failed, the fixture test reports the value "1", and the answer's strict is true
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_strict_option_starts_no_session_and_answers_request_invalid
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a request carrying --no-strict answers error / request_invalid with exit_code null and no pytest process started."
+    proves_clause: a request carrying the option --no-strict starts no test session and answers outcome error with reason request_invalid and exit_code null
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_project_that_resets_strict_to_zero_is_error_strict_not_observed_with_warning
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "shared_layout_reader: a project whose conftest sets AC_ENFORCE_STRICT to 0 at session start makes the fixture test see 0, strict false, error / strict_not_observed and one warning naming 0."
+    proves_clause: the fixture test reports "0", the answer's strict is false, the run outcome is error with reason strict_not_observed, and the answer's warnings list holds one entry naming the observed value "0"
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_strict_is_never_true_when_tests_observed_another_value
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: for observed values 0, empty and unset in the fixture the answer's strict is never true."
+    proves_clause: the strict field is never true in an answer whose tests observed a value other than "1"
+    code_file: scripts/ac_store/_rt_environment.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_step_cli_refuses_no_strict_from_the_deployed_layout
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess with --no-strict and asserts request_invalid on stdout."
+    proves_clause: a request carrying the option --no-strict starts no test session and answers outcome error with reason request_invalid and exit_code null
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_environment.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Parity for the strict half of catalog defect 5, against the step (quick-fix.js stays frozen,
+  ADR-086 §7.1).

@@ -1,0 +1,105 @@
+id: TQ-700g-2-ii
+components:
+  - testing_quality
+  - ac_store
+title: "The function behind each test is named correctly for async, decorated and class-based tests"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a test file holding "async def test_async", a function test_wrapped wrapped by a decorator
+    that preserves its name, a function test_renamed wrapped by a decorator that does not preserve its
+    name, and a method test_m on class TestK,
+  When the test-run step runs that file,
+  Then the function of each entry names the function as defined in the source file: test_async,
+    test_wrapped, test_renamed, and test_m within class TestK,
+  And no entry's function is the decorator's inner wrapper name.
+depends_on:
+  - TQ-700g-2
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700g-2.yaml
+    relationship: parent
+    status: exists
+  - path: docs/analysis/2026-12-21-run-tests-consumers.md
+    relationship: describes
+    status: exists
+    relevance: "Section 4: function AST-resolved, async and decorated included."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rt_outcomes.py
+    state: to_be_created
+it_requirements:
+  - "The function field must be resolved from the source file's syntax tree (catalog section 4), not from the runtime object's name, so wrappers that do not preserve names cannot change it."
+  - "The resolution must agree with the covers-tag matching rule the store uses (TQ-100b-5), so a test's function and its covers tag always link."
+test_intent:
+  - clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    needs_test: true
+    reason: Async, decorated and class-based tests each take a different resolution path, and each needs a real file.
+  - clause: no entry's function is the decorator's inner wrapper name
+    needs_test: true
+    reason: A runtime-name lookup returns the wrapper for a non-preserving decorator, which only such a decorator exposes.
+delivers_to: null
+expects_from:
+  ac_id: TQ-700g-2
+  contract: "Per-test function field."
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_function_names_the_source_defined_function_for_async_decorated_and_class_tests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "shared_layout_reader: entries have function test_async, test_wrapped, test_renamed and test_m within class TestK, as defined in the source file."
+    proves_clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_entry_function_is_the_decorators_inner_wrapper_name
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "shared_layout_reader: a functools-free decorator that returns a differently named inner function does not leak that name into any entry."
+    proves_clause: no entry's function is the decorator's inner wrapper name
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+    must_catch:
+      - the function is read from the collected object's __name__
+      - the function is taken from the nodeid text
+  - name: test_step_cli_names_decorated_and_async_tests_correctly
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the function names in the printed answer."
+    proves_clause: 'the function of each entry names the function as defined in the source file: test_async, test_wrapped, test_renamed, and test_m within class TestK'
+    code_file: scripts/ac_store/_rt_outcomes.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_outcomes.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The function name is what covers-tag matching keys on, so a wrapper name would unlink the test.

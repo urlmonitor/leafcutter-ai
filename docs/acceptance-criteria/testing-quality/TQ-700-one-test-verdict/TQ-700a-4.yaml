@@ -1,0 +1,125 @@
+id: TQ-700a-4
+components:
+  - testing_quality
+title: "The run keeps the suite's own worker and default-deselection settings"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: contract_boundary
+criteria: |
+  Given a suite whose own settings run tests across several worker processes and deselect tests
+    marked manual by default,
+    and a fixture test that reports the name of the worker process it ran in,
+  When the test-run step runs that suite as a full-suite request and as a path request,
+  Then in both runs the fixture test reports a worker name such as "gw0", not the single-process
+    default,
+  And no test marked manual is run in either request,
+  And the answer's command lists no option the step added to change the worker count or the
+    default deselection.
+depends_on:
+  - TQ-700a
+  - TQ-700a-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-700-one-test-verdict/TQ-700a.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/testing-quality/TQ-600-suite-feedback-latency/TQ-600a-13.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the default-deselection rule this step must not override."
+  - path: docs/acceptance-criteria/testing-quality/TQ-600-suite-feedback-latency/TQ-600b-5.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Owns the parallel run as the standard run; this step keeps it."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/run_tests.py
+    state: to_be_created
+  - path: scripts/ac_store/_rt_scope.py
+    state: to_be_created
+it_requirements:
+  - "The pytest command the step builds must add no option that changes the worker count or the default deselection; the suite's own pytest.ini settings decide both (TQ-600a-13, TQ-600b-5)."
+  - "The only selection option the step may add is the AC-linked manual opt-in of TQ-700a-1-i, and only for an AC-id scope."
+  - "The answer's command field must be the exact argument list the step started, so a reader can verify which options were added."
+test_intent:
+  - clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    needs_test: true
+    reason: Only a test that observes the worker it ran in can show the step did not force a single-process run.
+  - clause: no test marked manual is run in either request
+    needs_test: true
+    reason: A step that clears the default deselection would run manual tests, which only a run with a manual test can reveal.
+  - clause: the answer's command lists no option the step added to change the worker count or the default deselection
+    needs_test: true
+    reason: The command is assembled by the step, and a stray override option would be visible only in the real answer.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+test_spec:
+  - name: test_both_requests_run_under_the_suites_own_worker_setting
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: on a fixture whose settings enable parallel workers, the fixture test reports a worker name such as gw0 in both an AC-id and a path request."
+    proves_clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_no_manual_test_runs_in_either_request
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: a manual-marked sentinel test never runs in either request."
+    proves_clause: no test marked manual is run in either request
+    code_file: scripts/ac_store/_rt_scope.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_answer_command_carries_no_step_added_worker_or_deselection_option
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "shared_layout_reader: the command recorded in the answer holds no -n, -p no:xdist, -m or deselect option that the step itself added."
+    proves_clause: the answer's command lists no option the step added to change the worker count or the default deselection
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - name: test_deployed_step_keeps_the_suites_worker_settings
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "shared_layout_reader: runs the deployed run_tests.py from the shared layout as a subprocess and asserts the worker name in the printed answer."
+    proves_clause: in both runs the fixture test reports a worker name such as "gw0", not the single-process default
+    code_file: scripts/ac_store/run_tests.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_rt_scope.py
+  - scripts/ac_store/run_tests.py
+  - unit_tests/ac_store/test_done_proof_runs_linked_manual_tests.py
+  - unit_tests/scripts/test_bo4500b_2_deployed_layout.py
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Cites TQ-600a-13 / TQ-600b; duplicates neither. The only selection change the step may make is the
+  AC-linked manual opt-in of TQ-700a-1-i.
