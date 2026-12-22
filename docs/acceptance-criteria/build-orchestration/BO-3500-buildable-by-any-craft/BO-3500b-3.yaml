@@ -37,15 +37,32 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The run's phase order is fixed and code-shaped — tests, then code. Ordering by declared dependency across crafts is a different rule and needs describing alongside it, including where the two interact."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "NOT BUILDABLE NOW. Dispatch order across crafts and handing the page craft this run's code are properties of the per-craft phase loop, which §7.1 freezes in fast-lane-ship.js and §2.2 places on the AC-driven build graph, whose stage A does not exist yet."
 assigned_agent: python-coder
 estimated_complexity: M
 it_requirements:
+  config_schema_fragment:
+    dispatch_order:
+      type: array
+      items:
+        type: string
+      description: "Member ac_ids in the topological order of their own depends_on, computed once over the whole mixed set"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+  - "NOT BUILDABLE NOW: DEPENDS ON ADR-086 §2.2 STAGE A. Dispatching crafts in order and giving the page craft the workspace as this run left it need the route's phase loop. The JS route is frozen (ADR-086 §7.1) and the stage-A graph has no acceptance criteria yet. Implement on the stage-A graph once it exists, not by editing templates/workflows-js/fast-lane-ship.js. Readiness stays draft until stage A is authored and this record's depends_on carries it. The ordering itself comes from the BO-3500a-1 dispatch plan, which already orders members by the resolved set's dependency order."
   - "ORDER COMES FROM THE MEMBERS' OWN depends_on, VIA THE EXISTING _topo_order_build_set IN scripts/build_orchestration/fast_lane.py. Do NOT introduce a fixed craft order (all code, then all docs, then all diagrams). That implementation is right about eighty per cent of the time by accident and the third scenario — a code member depending on a config member — is written to fail it."
   - "THE PAGE CRAFT'S INPUT IS THE WORKTREE AS THIS RUN LEFT IT after the code member's phase, not the base ref and not a cached snapshot taken at run start. The observable being asserted is WHAT THE CRAFT WAS GIVEN — never a judgement about the prose, which would be untestable and would be quietly satisfied by anything."
   - "ORDER-INDEPENDENCE FOR UNRELATED MEMBERS IS WHAT KEEPS THE COVERING TESTS NON-FLAKY. Assert equal ending and equal artifact set under two forced interleavings; never assert one particular interleaving, or the test starts failing the moment anything is parallelised."
   - "The topological order must be computed once over the whole mixed set, including members whose crafts differ. Dependency resolution already exists and is not being re-specified — what is new is that it must survive members being produced by different crafts, so the ordering key must be the member, never the craft."
   - "A cycle across crafts must fail the same way a code-only cycle does today; do not add a craft-based tie-break that silently breaks a cycle."
   - "NO PRESENCE-ONLY ASSERTIONS. Execute runs and assert on the recorded dispatch sequence and on the content handed to each craft."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500b-1

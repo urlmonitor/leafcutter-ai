@@ -80,7 +80,7 @@ class TestReadTicketFrontmatter:
     """Unit tests for _read_ticket_frontmatter()."""
 
     def test_parses_well_formed_frontmatter(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (helper contract)
+        # covers: ACD-1200a-8 (helper contract)
         """Reads title and source_ac from a well-formed ticket file."""
         ticket = tmp_path / "01_ticket.md"
         ticket.write_text(
@@ -92,13 +92,13 @@ class TestReadTicketFrontmatter:
         assert result.get("source_ac") == "ACD-001"
 
     def test_returns_empty_dict_for_missing_file(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (helper robustness)
+        # covers: ACD-1200a-8 (helper robustness)
         """Returns {} when the ticket file does not exist."""
         result = _read_ticket_frontmatter(tmp_path / "nonexistent.md")
         assert result == {}
 
     def test_returns_empty_dict_when_no_frontmatter(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (helper robustness)
+        # covers: ACD-1200a-8 (helper robustness)
         """Returns {} when the file has no YAML front-matter block."""
         ticket = tmp_path / "ticket.md"
         ticket.write_text("# Just a body\nNo frontmatter here.\n", encoding="utf-8")
@@ -106,7 +106,7 @@ class TestReadTicketFrontmatter:
         assert result == {}
 
     def test_parses_agents_map(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (helper contract)
+        # covers: ACD-1200a-8 (helper contract)
         """Reads the agents map from the frontmatter."""
         ticket = tmp_path / "ticket.md"
         ticket.write_text(
@@ -126,7 +126,7 @@ class TestCollectMasterPlanData:
     """Unit tests for _collect_master_plan_data()."""
 
     def test_collects_ticket_titles_and_source_acs(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """The returned tickets list contains titles and source ACs from each file."""
         epic_folder = tmp_path / "EPIC-Test"
         epic_folder.mkdir()
@@ -151,7 +151,7 @@ class TestCollectMasterPlanData:
         assert "ACD-002" in source_acs
 
     def test_collects_agents_from_needed_and_signed_off(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (agent assignments)
+        # covers: ACD-1200a-8 (agent assignments)
         """Only needed/signed_off agents are included; not_needed is excluded."""
         epic_folder = tmp_path / "EPIC-Agents"
         epic_folder.mkdir()
@@ -174,7 +174,7 @@ class TestCollectMasterPlanData:
         assert "sql-coder" not in data["agents"]
 
     def test_collects_components(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (components)
+        # covers: ACD-1200a-8 (components)
         """Components from all ticket files are merged into a sorted list."""
         epic_folder = tmp_path / "EPIC-Components"
         epic_folder.mkdir()
@@ -193,7 +193,7 @@ class TestCollectMasterPlanData:
         assert data["components"] == ["comp-a", "comp-b"]
 
     def test_master_plan_md_file_excluded_from_tickets(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (robustness)
+        # covers: ACD-1200a-8 (robustness)
         """Master_Plan.md file inside the epic folder is NOT counted as a ticket."""
         epic_folder = tmp_path / "EPIC-Exclusion"
         epic_folder.mkdir()
@@ -252,39 +252,39 @@ class TestRenderMasterPlan:
         return {**base, **overrides}
 
     def test_frontmatter_has_epic_name(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Rendered content starts with YAML frontmatter containing epic_name."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert content.startswith("---\n")
         assert "epic_name: EPIC-MyFeature" in content
 
     def test_frontmatter_has_created_date(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Frontmatter contains the created date."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "created: 2026-06-08" in content
 
     def test_frontmatter_has_status_in_progress(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Frontmatter status is 'in_progress' for a freshly generated plan."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "status: in_progress" in content
 
     def test_frontmatter_has_source_ac(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Frontmatter contains the source_ac (goal AC id)."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "source_ac: ACD-000" in content
 
     def test_goal_section_contains_summary(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """## Goal section contains the goal summary paragraph."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "## Goal" in content
         assert "This epic builds the feature." in content
 
     def test_tickets_section_contains_ticket_titles(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """## Tickets section contains each ticket title."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "## Tickets" in content
@@ -292,27 +292,27 @@ class TestRenderMasterPlan:
         assert "Ticket B" in content
 
     def test_tickets_section_contains_source_ac_ids(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """## Tickets section contains the source AC IDs."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "ACD-001" in content
         assert "ACD-002" in content
 
     def test_dependencies_section_present(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """## Dependencies section is present in the rendered output."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "## Dependencies" in content
 
     def test_agent_assignments_section_present(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """## Agent Assignments section lists the assigned agents."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         assert "## Agent Assignments" in content
         assert "python-coder" in content
 
     def test_frontmatter_parseable_as_yaml(self) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """The YAML frontmatter block is syntactically valid."""
         content = _render_master_plan(self._make_data(), "2026-06-08")
         lines = content.splitlines()
@@ -347,7 +347,7 @@ class TestGenerateMasterPlan:
         return epic_folder, topo_order, dep_graph
 
     def test_creates_master_plan_file(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Master_Plan.md is written at the root of the epic folder."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -364,7 +364,7 @@ class TestGenerateMasterPlan:
         assert (epic_folder / "Master_Plan.md").exists()
 
     def test_master_plan_contains_goal_summary(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Master_Plan.md body includes the goal summary text."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -381,7 +381,7 @@ class TestGenerateMasterPlan:
         assert "Unique summary text for the goal." in content
 
     def test_master_plan_contains_ordered_ticket_list(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Master_Plan.md tickets section lists tickets with titles and AC IDs."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -401,7 +401,7 @@ class TestGenerateMasterPlan:
         assert "ACD-002" in content
 
     def test_master_plan_frontmatter_valid_yaml(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """Frontmatter block in the generated Master_Plan.md is valid YAML."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -424,7 +424,7 @@ class TestGenerateMasterPlan:
         assert fm.get("source_ac") == "ACD-000"
 
     def test_master_plan_uses_provided_created_date(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7
+        # covers: ACD-1200a-8
         """The created: frontmatter field reflects the provided date."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -442,7 +442,7 @@ class TestGenerateMasterPlan:
         assert "created: 2026-01-15" in content
 
     def test_master_plan_contains_dependency_graph(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (dependency graph section)
+        # covers: ACD-1200a-8 (dependency graph section)
         """Dependencies section reflects the AC-level dep_graph."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -459,7 +459,7 @@ class TestGenerateMasterPlan:
         assert "## Dependencies" in content
 
     def test_master_plan_contains_agent_assignments(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (agents section)
+        # covers: ACD-1200a-8 (agents section)
         """Agent Assignments section includes agents from the ticket files."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -477,7 +477,7 @@ class TestGenerateMasterPlan:
         assert "python-coder" in content
 
     def test_overwrites_existing_master_plan(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (idempotency)
+        # covers: ACD-1200a-8 (idempotency)
         """Calling generate_master_plan twice overwrites the first file."""
         epic_folder, topo_order, dep_graph = self._setup_epic_folder(tmp_path)
 
@@ -503,7 +503,7 @@ class TestGenerateMasterPlan:
         assert "First run." not in content
 
     def test_empty_dep_graph_renders_no_dependencies_note(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-7 (edge case: no deps)
+        # covers: ACD-1200a-8 (edge case: no deps)
         """When dep_graph has no edges, the dependencies section says so."""
         epic_folder = tmp_path / "EPIC-NoDeps"
         epic_folder.mkdir()

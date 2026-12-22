@@ -760,11 +760,11 @@ jobs:
         # .next/ and dist/ are excluded by the scanner.
         run: python scripts/commit_guardian/check_done_proof.py --mode ci-changed --base origin/${{ github.base_ref }} --test-root .
 
-      - name: Linkage integrity check (TQ-100c-2, report-only)
+      - name: Linkage integrity check (TQ-100c-3, blocking)
         # Prints dangling covers tags, done ACs with zero covering tests and
-        # done -> not-done downgrades while a covering test fails. Report-only
-        # (exit 0) until TQ-100c-3 cleans the store and switches it to blocking.
-        run: python -m scripts.ac_store.linkage_integrity_check --test-root . --ac-store-root docs/acceptance-criteria --report-only
+        # done -> not-done downgrades while a covering test fails. Blocking; listed
+        # coverage debt in the shrink-only baseline is reported but tolerated.
+        run: python -m scripts.ac_store.linkage_integrity_check --test-root . --ac-store-root docs/acceptance-criteria --baseline config/linkage_integrity_baseline.json
 
   reachability-guard:
     name: Reachability guard (BO-2900b-1, forward direction)

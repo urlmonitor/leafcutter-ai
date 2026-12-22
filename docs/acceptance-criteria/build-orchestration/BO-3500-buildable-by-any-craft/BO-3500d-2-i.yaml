@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a requirement the report cannot classify — its declaration is absent,
@@ -31,9 +31,39 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Most fields a requirement carries are optional, so a record the report cannot classify is an ordinary state of the backlog rather than a corruption — which is why the report must have a defined answer for it rather than an exception."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The report is a framework-neutral Python step (§4.1); this record adds its fail-closed branch."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  config_schema_fragment:
+    unclassifiable_group:
+      type: object
+      required: [reason_code, subject, count, ac_ids]
+      properties:
+        reason_code:
+          const: unclassifiable
+        subject:
+          type: string
+        count:
+          type: integer
+        ac_ids:
+          type: array
+          items:
+            type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
   - "THE UNMATCHED BRANCH MUST BE AN EXPLICIT `unclassifiable` GROUP, NEVER A FALL-THROUGH TO BUILDABLE. Fail-closed. This is the same shape that has made several of this project's own gates report clean while checking nothing — a validator that matched no files and exited zero, a hook that was never given the file it was meant to check. A report is a gate whose output is a number, and silence is not a pass."
   - "COUNTING THE UNCLASSIFIABLE AS UNBUILDABLE IS THE DELIBERATE CONSERVATIVE CHOICE. If it is wrong the figure is pessimistic and somebody investigates; the other way round the figure is flattering and nobody does. Do not add a 'probably fine' heuristic that reclassifies them."
   - "THE TOTALS INVARIANT IS ASSERTED IN CODE, not only in a test: buildable + unbuildable == backlog_counted. It is what makes the unclassifiable group impossible to quietly omit."
@@ -51,33 +81,81 @@ test_spec:
     type: integration
     angle: criterion
     description: "A record whose declaration is malformed or unrecognised appears in the unclassifiable group and in the unbuildable count."
+    proves_clause: "Then that requirement is counted as one the automation cannot build, under a reason stating that it could not be classified,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unclassifiable_record_never_counted_as_buildable
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "The unmatched branch does not fall through to the buildable side; assert the buildable count excludes it."
+    proves_clause: "And it is not counted as buildable,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_totals_still_add_up_with_unclassifiable_records_present
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "buildable + unbuildable == backlog_counted with unclassifiable records in the fixture — none omitted from the totals."
+    proves_clause: "And it is not omitted from the totals, so the buildable and unbuildable counts still add up to the backlog the report says it counted."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unclassifiable_records_listed_individually_by_id
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "The unclassifiable group carries the ac_ids of its members so the group can be worked through and emptied."
+    proves_clause: "Then those requirements are listed individually, so the group can be worked through and emptied rather than only observed."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_undeclared_producer_is_buildable_not_unclassifiable
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: boundary
     description: "A record with assigned_agent absent is counted buildable via the standing default, not swept into the unclassifiable group."
+    proves_clause: "And it is not counted as buildable,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_unclassifiable_group_lists_ids_through_the_cli_subprocess
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the fast_lane.py buildability report subcommand as a real subprocess over a fixture store holding a malformed record and read the unclassifiable group, with its ac_ids, from the printed JSON."
+    proves_clause: "Then those requirements are listed individually, so the group can be worked through and emptied rather than only observed."
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module exposed through fast_lane.py CLI subcommands, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

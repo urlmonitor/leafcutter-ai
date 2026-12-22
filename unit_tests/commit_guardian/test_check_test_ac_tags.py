@@ -96,7 +96,7 @@ class TestTaggedFunctionPasses(unittest.TestCase):
         Must be implemented: check_test_ac_tags.py must detect # covers: tag
         on the first line of a test function body and exit 0.
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             def test_merge_main_executes_before_tests():
                 # covers: FIN-001
@@ -118,7 +118,7 @@ class TestUntaggedFunctionWarnsInWarnMode(unittest.TestCase):
         even when a test function has no covers: tag, but must print a warning
         to stdout or stderr identifying the function name and file path.
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             def test_something_without_tag():
                 assert True
@@ -141,7 +141,7 @@ class TestUntaggedFunctionBlocksInErrorMode(unittest.TestCase):
         when a test function has no covers: tag, and the error message must
         identify the function name and file path.
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             def test_missing_tag():
                 assert True
@@ -163,7 +163,7 @@ class TestDocstringTagAccepted(unittest.TestCase):
         Must be implemented: check_test_ac_tags.py must recognise a covers:
         tag embedded in the function docstring (e.g. 'covers: FIN-001 — ...').
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             def test_with_docstring_tag():
                 \"\"\"covers: FIN-001 — verifies merge-main step executes before test-runner.\"\"\"
@@ -185,7 +185,7 @@ class TestNonTestFileSkipped(unittest.TestCase):
         whose names match test_*.py or *_test.py patterns. Other .py files
         must be silently skipped with exit 0.
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             def test_like_function():
                 # This looks like a test but is not in a test file
@@ -206,7 +206,7 @@ class TestNoTestFunctionsPasses(unittest.TestCase):
         Must be implemented: check_test_ac_tags.py must exit 0 when a test
         file has no test functions at all (e.g. only helper classes or setup code).
         """
-        # covers: AC-003
+        # refs: AC-003
         content = textwrap.dedent("""\
             class TestHelper:
                 def setup(self):

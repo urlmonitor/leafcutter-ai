@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a not-yet-done requirement whose declared producing craft is a name this
@@ -49,19 +49,50 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 records what happens when a correct refusal is reported in the wrong vocabulary: the reader goes looking for a missing test that was never supposed to exist. The same hazard applies here in reverse — a data defect reported as a capability gap sends the reader to wait for work that will never fix it."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 requires the build graph to refuse by name any AC it cannot produce; this record is the 'fix the record' half of that refusal. Built in the framework-neutral producibility verdict (§4.1) so a graph node and the CLI read the same outcome; the frozen JS route is not edited (§7.1)."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
 it_requirements:
+  config_schema_fragment:
+    unresolvable_craft_refusal:
+      type: object
+      required: [reason_code, ac_id, declared_producer, remedy]
+      properties:
+        reason_code:
+          const: unresolvable_craft
+        ac_id:
+          type: string
+        declared_producer:
+          type: string
+        remedy:
+          const: fix-record
+  n_location_rule: "1"
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "FRAMEWORK-NEUTRAL PYTHON STEP (ADR-086 §4.1, §7.1). The refusal is part of the importable producibility verdict in scripts/build_orchestration and is printed as JSON by the fast_lane.py CLI, so a future graph node and the CLI read the same object. templates/workflows-js/fast-lane-ship.js is not edited; surfacing the refusal as a route ending is ADR-086 stage-A wiring."
   - "'EXISTS' RESOLVES AGAINST config/agent_registry.json AND NOTHING ELSE — the `agents[].id` set. This answers the question the record's notes flagged for the IT PO. It is the same source ACD-1800a-1's craft validation reads store-side; naming a second source (a template file listing, a deployed .claude/agents/ scan) is precisely how a record passes one gate and fails the other."
   - "THE TWO ENDINGS MUST DIFFER IN A MACHINE-READABLE FIELD, NOT IN PROSE. Emit a reason code on the run outcome — `unresolvable_craft` here, `capability_gap` on BO-3500a-3 — plus a remedy field (`fix-record` vs `add-capability`). A test that compares message strings does not satisfy the machine-distinguishability clause; the test must show a caller branching on the code."
   - "NAME THE REACHABLE OFFENDING RECORD, NOT THE AIMED-AT ONE. The verdict is computed over every member of resolve_connected_build_set's output and each finding carries its own ac_id. compute_producibility_verdict already returns per-member entries with `ac_id`, `declared_producer` and `reason` — EXTEND that structure with the reason code rather than adding a parallel reporting path."
-  - "The check runs BEFORE any dispatch, inside fast_lane.py's producibility pass — not at the workflow's Phase 3. A defective declaration must cost nothing."
+  - "The check runs BEFORE any dispatch, inside the producibility verdict in scripts/build_orchestration (_fl_producibility.py / fast_lane.py), before the BO-3500a-1 dispatch step is called. Never in a route phase. A defective declaration must cost nothing."
   - "READ-ONLY. Preserve BO-2400f-12-i: a refusing run performs no writes. Assert the whole resolved set's YAML is byte-identical afterwards, not just the offending record's."
   - "The report must quote the unrecognised name verbatim as the record spells it, so the reader can find and fix the typo; do not normalise or suggest a nearest match in the machine-readable field (a suggestion in prose is fine, a silent correction is BO-3500a-1-i's forbidden rewrite)."
   - "NO PRESENCE-ONLY ASSERTIONS: every test below executes the resolution and reads the outcome object."
 delivers_to:
   agent: python-coder
-  contract: "Refusal outcome for a defective declaration: {reason_code: 'unresolvable_craft', ac_id: <the reachable offending record, not the aimed-at one>, declared_producer: <the unrecognised name, verbatim>, remedy: 'fix-record'}. Consumed by the run's ending, and by BO-3500d-2, which groups the standing backlog view by the SAME reason codes."
+  contract: "Refusal outcome for a defective declaration, one entry per offending member of the producibility verdict and in the fast_lane.py CLI's JSON: {reason_code: 'unresolvable_craft', ac_id: <the reachable offending record, not the aimed-at one>, declared_producer: <the unrecognised name, verbatim>, remedy: 'fix-record'}. Consumed by the BO-3500a-1 dispatch step (which then dispatches nothing), by BO-3500d-1 and BO-3500d-2, which apply the same verdict over the whole store and group by the SAME reason codes, and later by the ADR-086 graph's ending."
 expects_from:
   ac_id: BO-3500a-1
   contract: "The per-member dispatch plan {ac_id, craft, source} over the fully resolved connected set, so every reachable member's declaration is checked, not only the aimed-at one's."
@@ -70,41 +101,100 @@ test_spec:
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
-    angle: criterion
-    description: "Run over a store containing a record whose assigned_agent is not an id in agent_registry.json; assert zero dispatches were recorded and the run's ending is the refusal."
+    angle: discrimination
+    description: "Call compute_producibility_verdict over a store containing a record whose assigned_agent is not an id in a fixture agent_registry.json; assert an entry with reason_code unresolvable_craft, remedy fix-record, and that a recording stub dispatcher handed to the step is never called. Guards the gate that tells a name absent from the registry apart from a craft the run merely lacks."
+    proves_clause: "the run stops before any craft is dispatched,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
+    must_catch:
+      - revert the fix
+      - drop the agent-registry membership condition
+      - report an unregistered name as capability_gap
+      - the gate always allows
   - name: test_report_quotes_the_unrecognised_name_and_the_ac_id
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "The outcome entry carries the offending ac_id and the declared name exactly as the record spells it."
+    description: "The refusal entry carries the offending ac_id and declared_producer exactly as the record spells it, including case, with no normalisation."
+    proves_clause: "it reports that the requirement carries a declaration this project cannot resolve, naming the requirement and quoting the unrecognised name it declares,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_reason_code_separates_unresolvable_craft_from_capability_gap
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
-    description: "Produce both endings from the same harness and assert a consumer branching on reason_code routes them differently — string comparison of the prose message is not the assertion."
+    description: "Produce both endings from the same harness and assert a consumer branching on reason_code and remedy routes them differently; comparing the prose message is not the assertion."
+    proves_clause: "the two are distinguishable both by a person reading them and by a machine reading the run's outcome, without parsing prose for the difference."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_reachable_record_is_named_not_the_aimed_at_one
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "Aim at record A; place the unresolvable declaration on record C, reachable from A. Assert the refusal's ac_id is C and that A is not reported as the cause."
+    description: "Aim at record A; place the unresolvable declaration on record C, reachable from A through depends_on. Assert the refusal's ac_id is C and that A is not reported as the cause."
+    proves_clause: "the report names that reachable requirement as the cause, rather than reporting a problem with the requirement the operator named — so the operator is told which record to fix."
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_resolution_source_is_the_agent_registry
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
-    description: "Add the previously-unrecognised id to a fixture agent_registry.json and assert the same record now resolves — proving the verdict is read from that registry rather than from a hard-coded name set."
+    description: "Add the previously-unrecognised id to a fixture agent_registry.json and assert the same record now resolves, proving the verdict is read from that registry and not from a hard-coded name set."
+    proves_clause: "it reports that the requirement carries a declaration this project cannot resolve, naming the requirement and quoting the unrecognised name it declares,"
+    code_file: scripts/build_orchestration/_fl_producibility.py
   - name: test_store_byte_identical_after_defective_declaration_refusal
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: real_artifact
-    description: "Hash every member of the resolved set before and after the refusing run; assert all unchanged."
+    description: "Hash every member YAML of the resolved set on disk before and after the refusing verdict; assert all unchanged."
+    proves_clause: "the requirement is left exactly as the run found it: not marked finished, not marked as being worked on, and not rewritten to name a craft the run does have."
+    code_file: scripts/build_orchestration/_fl_producibility.py
+  - name: test_check_producibility_cli_prints_unresolvable_craft_refusal
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run python fast_lane.py check_producibility --ac-ids ... --ac-root ... as a subprocess over a store with an unregistered assigned_agent on a reachable member; assert a non-zero exit and JSON whose entry carries reason_code unresolvable_craft, the reachable ac_id, the verbatim name and remedy fix-record."
+    proves_clause: "it reports that the requirement carries a declaration this project cannot resolve, naming the requirement and quoting the unrecognised name it declares,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_producibility.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds compute_producibility_verdict, whose per-member entries the criteria extend with an unresolvable_craft reason code
+    decision: null
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds main(), which prints the check_producibility verdict as JSON and exits non-zero on refusal
+    decision: null
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a sibling _fl_ step module in the same area, a pure Python function exposed through a fast_lane.py CLI subcommand, the shape the extended verdict follows
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
