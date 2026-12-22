@@ -96,6 +96,9 @@ def answer_key_path() -> Path:
 
 def _windows_config_dir() -> Path:
     """The roaming AppData known folder, from the platform API (not APPDATA)."""
+    if sys.platform != "win32":
+        message = "the known-folder API exists only on Windows"
+        raise OSError(message)
     import ctypes
     import uuid
     from ctypes import wintypes
