@@ -56,6 +56,50 @@ def _registered_agent_ids(registry_path: Path | None) -> frozenset[str]:
     return frozenset(a["id"] for a in data.get("agents", []) if isinstance(a, dict) and "id" in a)
 
 
+def _malformed_declarations(record: dict) -> list[str]:
+    """Names of declared fields holding a value of the wrong type (BO-3500d-2-i).
+
+    Absent (or null) is not malformed: it is the standing producible default.
+    """
+    bad: list[str] = []
+    agent = record.get("assigned_agent")
+    if agent is not None and not isinstance(agent, str):
+        bad.append("assigned_agent")
+    required = record.get("test_required")
+    if required is not None and not isinstance(required, bool):
+        bad.append("test_required")
+    return bad
+
+
+def _record_for(
+    ac_id: str, records: dict[str, dict] | None, id_to_path: dict[str, Path]
+) -> dict | None:
+    """The record for *ac_id*: from *records* when given, else loaded from disk.
+
+    ``None`` means the id is unknown to the store.
+    """
+    if records is not None:
+        return records.get(ac_id)
+    yaml_path = id_to_path.get(ac_id)
+    if yaml_path is None:
+        return None
+    return _load_ac(yaml_path) or {}
+
+
+def _unclassifiable_entry(ac_id: str, malformed: list[str], run_crafts: frozenset[str]) -> dict:
+    """Verdict entry for a record whose declaration cannot be read (fail-closed)."""
+    return {
+        "ac_id": ac_id,
+        "declared_producer": None,
+        "declared_proof": None,
+        "reason": f"declaration cannot be classified: malformed {', '.join(malformed)}",
+        "reason_code": "unclassifiable",
+        "remedy": "fix-record",
+        "malformed_fields": malformed,
+        "roster": sorted(run_crafts),
+    }
+
+
 def compute_producibility_verdict(
     ac_ids: list[str],
     *,
@@ -96,7 +140,9 @@ def compute_producibility_verdict(
             An ``assigned_agent`` absent from its ``agents[].id`` is a defective
             declaration (``unresolvable_craft`` / ``fix-record``, BO-3500a-2);
             a registered but off-roster one is ``capability_gap`` /
-            ``add-capability``.
+            ``add-capability``. A record whose ``assigned_agent`` or
+            ``test_required`` has the wrong type is ``unclassifiable`` /
+            ``fix-record`` (fail-closed, BO-3500d-2-i).
         records: Optional ``{ac_id: record}`` already read from the store
             (BO-3500d-1-i). When given, no store read happens here, so a caller
             classifying the whole backlog reads it once; ``None`` keeps the
@@ -121,14 +167,15 @@ def compute_producibility_verdict(
     registered: frozenset[str] = frozenset()
 
     for ac_id in ac_ids:
-        if records is not None:
-            record = records.get(ac_id)
-        else:
-            yaml_path = id_to_path.get(ac_id)
-            record = _load_ac(yaml_path) or {} if yaml_path is not None else None
+        record = _record_for(ac_id, records, id_to_path)
         if record is None:
             # Unknown AC — resolution/existence is the resolver's concern,
             # not this guard's; nothing to declare, so treat as producible.
+            continue
+
+        malformed = _malformed_declarations(record)
+        if malformed:
+            unproducible.append(_unclassifiable_entry(ac_id, malformed, run_crafts))
             continue
 
         test_required_false = record.get("test_required") is False

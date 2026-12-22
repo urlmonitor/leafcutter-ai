@@ -48,6 +48,39 @@ def _figure(count: int, total: int) -> dict:
     return {"count": count, "share": (count / total) if total else 0.0}
 
 
+_UNCLASSIFIABLE_SUBJECT = "malformed_declaration"
+
+
+def _subject_of(entry: dict) -> str:
+    """The specific craft or kind a verdict entry is waiting on (never the category)."""
+    if entry.get("declared_producer"):
+        return str(entry["declared_producer"])
+    if entry.get("declared_proof"):
+        return str(entry["declared_proof"])
+    if entry.get("malformed_fields"):
+        return _UNCLASSIFIABLE_SUBJECT
+    return str(entry["reason_code"])
+
+
+def group_unbuildable(unproducible: list[dict]) -> list[dict]:
+    """Group verdict entries by (reason_code, subject), largest first.
+
+    The verdict yields one entry per record, so each record lands in exactly
+    one group. Ties break on reason_code then subject, so the order never
+    depends on where records sit on disk.
+    """
+    members: dict[tuple[str, str], list[str]] = {}
+    for entry in unproducible:
+        key = (str(entry["reason_code"]), _subject_of(entry))
+        members.setdefault(key, []).append(str(entry["ac_id"]))
+    groups = [
+        {"reason_code": code, "subject": subject, "count": len(ids), "ac_ids": sorted(ids)}
+        for (code, subject), ids in members.items()
+    ]
+    groups.sort(key=lambda g: (-g["count"], g["reason_code"], g["subject"]))
+    return groups
+
+
 def build_buildability_report(
     ac_root: Path,
     *,
@@ -64,7 +97,7 @@ def build_buildability_report(
     Returns:
         ``{produced_at, backlog_counted, buildable: {count, share},
         unbuildable: {count, share}, duration_seconds, groups}``. ``groups``
-        is left empty here; BO-3500d-2 fills it.
+        is ``[{reason_code, subject, count, ac_ids}]``, largest first (BO-3500d-2).
     """
     started = time.monotonic()
     produced_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -79,13 +112,14 @@ def build_buildability_report(
     )
     total = len(backlog)
     unbuildable = len(verdict["unproducible"])
+    groups = group_unbuildable(verdict["unproducible"])
     return {
         "produced_at": produced_at,
         "backlog_counted": total,
         "buildable": _figure(total - unbuildable, total),
         "unbuildable": _figure(unbuildable, total),
         "duration_seconds": time.monotonic() - started,
-        "groups": [],
+        "groups": groups,
     }
 
 
@@ -94,5 +128,9 @@ def build_buildability_report(
 # ====================================================================
 # - 2026-12-22 [python-coder]: Created for BO-3500d-1 / BO-3500d-1-i. One
 #   store read; verdict reused via compute_producibility_verdict(records=...).
+#   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
+# - 2026-12-22 [python-coder]: BO-3500d-2 / d-2-i: groups by (reason_code,
+#   subject) read from the verdict; malformed declarations are classified
+#   `unclassifiable` in the verdict itself.
 #   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
 # ====================================================================
