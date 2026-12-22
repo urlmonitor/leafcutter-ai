@@ -1,0 +1,234 @@
+id: DK-900d-1
+title: "In a planning run only the classification and authoring steps call a model; routing, checks, gates and stage saves cost zero"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a strategic-route planning run whose product-truth classification outcome is
+    "mock-data-only", so that its authoring steps are, in order, the mock-data author,
+    the product owner, the business analyst, the IT PO and the test designer, with an
+    approval gate after each authoring step and every gate approved by the person,
+  When the run completes,
+  Then exactly seven steps call a model: request triage, product-truth
+    classification and the five authoring steps, and each of them has one usage record,
+  And every routing step (choosing the route from the triage result, choosing the
+    product-truth stages from the classification outcome), every check step (record
+    format and tree limits on an authoring step's output), every gate pause, every
+    gate continuation and every stage save calls no model, has no usage record and
+    sends a starting context of 0 tokens,
+  And the run's total model usage equals the sum of the seven usage records, with
+    nothing charged for deciding which step runs next,
+  And each of the seven model steps starts fresh from the run's recorded state within
+    its allowance, as DK-900b-2 defines for build runs: triage and classification from
+    the request text and the AC-store and product-truth indexes only, and each
+    authoring step from the request, the classification and the artifacts that
+    earlier stages saved, never from an earlier step's conversation.
+depends_on:
+  - DK-900d
+  - DK-900b-2
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'gr-plan-0201: a planning run whose context assembly is a code step (nr-0201-1, 0 tokens) and whose model steps start from graph state within a 40,000-token allowance.'
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: '§0 triage routes, §PT classification outcome to stage set (OUTCOME_TO_STAGES), §1-§3 stage pipeline: the steps this AC sorts into model and code steps.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2.yaml
+    relationship: related
+    status: exists
+    relevance: Fresh start from recorded run state within an allowance; reused here, not restated.
+  - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-544.yaml
+    relationship: related
+    status: exists
+    relevance: Classifier dispatched once; the run-set is derived from its outcome. The derivation is the code routing step here.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 1-3, 5 and 7: no LLM orchestrates; model work only in agent nodes; one checkpointer.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2-3: plan-feature is tier 1; its roles and shared steps.'
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: planned
+    relevance: Parked draft flow on origin/ac/plan-feature-langgraph-flow (13592f04b), 17 steps, with plan-feature-run, plan-feature-stage and plan-feature-gate-decision schemas. To be adapted to option C (ADR-086 section 2.1) before it seeds ACs; the planning graph aligns to it rather than defining a second format.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - 'The planning graph is the plan-feature route graph of ADR-086 tier 1. Its node set follows the parked flow plan-a-feature-langgraph (origin/ac/plan-feature-langgraph-flow, 13592f04b) adapted to option C (ADR-086 section 2.1): startRun is the standalone graph, decideScope (Jev) is dropped, and ruleCheck, commitStage and approveAcs call requirement_rule_check.py, commit_changes.py and approve_acs.py as code steps.'
+  - Request triage (ac-triage) and product-truth classification (pt-classifier) are bounded model nodes; only their typed results drive routing (the route table and the outcome-to-stages mapping, as code), and a resumed run never re-runs triage (ACD-2100c-3-iv).
+  - Edges must branch only on typed state (a CapabilityResult status or a step script's JSON answer fields), never on an agent's free text; choosing the next step is code and calls no model (ADR-084 section 1.4).
+  - Every deterministic step runs the shared step script as a subprocess with an argument list and no shell and parses its one JSON answer from stdout; no deterministic step is routed through an agent or the shell-runner relay (ADR-084 section 3).
+  - Each model step makes exactly one agent invocation through kernel/standalone_agent/graph_node.py (DK-700f-1, the run_assignment contract); no graph-only invocation or result type (ADR-084 section 2.1).
+  - The planning run writes the one generic run record (DK-900b-1) and carries the parked PlanningRun fields (route, pt_outcome, paused_at_gate, ac_ids, branch, priority) as its route-specific state; the parked PlanningStage maps onto step runs (llm to model, deterministic to code, human to gate) and the Jev fields planning_needed, concerns and evidence_sought are dropped. No second planning-run format.
+  - Each model node's starting context is assembled by the model-step module of DK-900b-2; the planning graph adds only which state keys each role reads.
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
+  - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
+  - 'A run must outlive the workspace it started in and be visible from every workspace of the project: resume loads state from the checkpoint and never rebuilds it by scanning git or the AC store (ADR-084 section 5.3).'
+  - Route graphs reuse kernel pieces only (contracts, checkpointer, run store, interaction core, tracer protocol); they must not run through RunService or the scheduler's routing, split and lifecycle nodes, and must not need a Jev credential (ADR-084 section 7).
+  - 'Exactly one route-graph runtime (kernel/graphs/runtime.py: open or load a run, record step runs, run a code step, run a model step) is shared by DK-900a, DK-900b, DK-900c and DK-900d; whichever is built first creates it and the others extend it, never duplicate it.'
+  - Step-run records are additional files in the same run directory, written and read through kernel/persistence/run_store.py; no second record store and no second run-record shape.
+  - The planning graph must not call pause_store.py or write .leafcutter/paused_runs/ (ADR-086 sections 3 and 8), and must not change templates/workflows-js/plan-feature.js beyond ADR-086 section 7.2's blocker exception; the JS route stays installed until the graph passes a real run (ADR-086 section 5.3).
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - Nodes emit traces through the kernel Tracer protocol; a missing or unreachable Langfuse must not fail or block the run (ADR-084 section 8).
+  - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
+  - Live runs need every role the graph dispatches to be runnable through the ADR-083 runner (DK-700; only the business analyst runs today). Offline proof with the scripted provider does not wait for that. The planning graph dispatches nine planning roles (ADR-086 section 3).
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: 'exactly seven steps call a model: request triage, product-truth classification and the five authoring steps, and each of them has one usage record'
+    needs_test: true
+    reason: Which seven steps call a model is the cost claim, and a misrouted code step would call one silently.
+  - clause: every routing step (choosing the route from the triage result, choosing the product-truth stages from the classification outcome), every check step (record format and tree limits on an authoring step's output), every gate pause, every gate continuation and every stage save calls no model, has no usage record and sends a starting context of 0 tokens
+    needs_test: true
+    reason: Routing, checks, gate pauses, continuations and stage saves having no usage record and zero starting context prove the routine work is free.
+  - clause: the run's total model usage equals the sum of the seven usage records, with nothing charged for deciding which step runs next
+    needs_test: true
+    reason: The run total must equal the seven usage records, so any hidden orchestration charge shows up as a difference.
+  - clause: 'each of the seven model steps starts fresh from the run''s recorded state within its allowance, as DK-900b-2 defines for build runs: triage and classification from the request text and the AC-store and product-truth indexes only, and each authoring step from the request, the classification and the artifacts that earlier stages saved, never from an earlier step''s conversation'
+    needs_test: true
+    reason: Each model step's context sources are recorded state keys, and leaking an earlier conversation is the growth this AC removes.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900d-2
+    contract: 'A planning run made of typed steps: step-run records (id, node_id, node_kind model|code|gate, model_called bool, context_tokens int, state_keys_read list of strings, outcome) in the run directory, plus the route-specific state route, pt_outcome, paused_at_gate, ac_ids, branch, priority.'
+  - agent: python-coder
+    ac_id: DK-900d-1-i
+    contract: A check node typed as a code step that runs on an authoring node's output before its gate and returns the AC-store checks' result unchanged.
+  - agent: python-coder
+    ac_id: DK-900d-3
+    contract: Authoring nodes whose starting context is built from named checkpointed state keys within an allowance, re-invocable as a new step of the same run.
+  - agent: architecture-diagram-author
+    ac_id: DK-900d-5
+    contract: The split of planning steps into code steps (route choice, stage choice, check, gate pause, gate continuation, stage save) and model steps (triage, classification, the authoring roles).
+expects_from:
+  ac_id: DK-900b-2
+  contract: Assembling a model step's starting context from recorded run state within an allowance.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900d-1-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  SETTLES OPEN QUESTION 1 (classification). Request triage and product-truth
+  classification stay bounded model steps; everything after their structured result
+  (route table, outcome-to-stages mapping, gate order) is code. Why: both compare a
+  free-text request against existing criteria and artifacts (is this covered, which
+  L1 matches, does it need a flow) - that is judgement, and a rule-based classifier
+  would misroute requests silently, which costs more than two small fresh steps. The
+  L1's "choosing which stages to run follows fixed rules" is kept: the choice is a
+  fixed mapping from the classification result; the classification itself is not the
+  choice. A resumed run never re-runs triage (ACD-2100c-3-iv).
+  Risk if wrong: if the user wants classification rule-based, the count "seven" in
+  this AC becomes five and the classification clause moves to the code-step list.
+
+  ASSUMPTION: the test designer runs as the last authoring step of a planning run,
+  after the IT PO (ACD-2500c). Risk if wrong: only the step order in the Given changes.
+
+  EVIDENCE GAP: the product-truth dataset has no record of a full multi-stage planning
+  run (gr-plan-0201/0203/0205 are single-stage enrich or test-design runs). The
+  scenario values here are not yet mock records; a mock-data extension would let the
+  test writer use one.
+test_spec:
+  - name: test_exactly_seven_steps_call_a_model_each_with_one_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Mock-data-only strategic run, scripted provider, every gate approved: model step-runs are triage, classification and the five authoring steps (mock-data author, PO, BA, IT PO, test designer); seven usage records."
+    proves_clause: "exactly seven steps call a model: request triage, product-truth classification and the five authoring steps, and each of them has one usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_routing_check_gate_and_save_steps_call_no_model_and_start_with_zero_context
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Every routing, check, gate pause, gate continuation and stage-save step-run has model_called false, context_tokens 0 and no usage record."
+    proves_clause: "every routing step (choosing the route from the triage result, choosing the product-truth stages from the classification outcome), every check step (record format and tree limits on an authoring step's output), every gate pause, every gate continuation and every stage save calls no model, has no usage record and sends a starting context of 0 tokens"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_total_equals_the_sum_of_the_seven_usage_records
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run total equals the per-field sum of the seven records; nothing is charged for edge decisions."
+    proves_clause: "the run's total model usage equals the sum of the seven usage records, with nothing charged for deciding which step runs next"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_model_step_starts_from_recorded_state_keys_only
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "state_keys_read of triage and classification is request plus AC-store and product-truth indexes only; authoring steps read request, classification and saved artifacts; no key holds an earlier step's conversation."
+    proves_clause: "each of the seven model steps starts fresh from the run's recorded state within its allowance, as DK-900b-2 defines for build runs: triage and classification from the request text and the AC-store and product-truth indexes only, and each authoring step from the request, the classification and the artifacts that earlier stages saved, never from an earlier step's conversation"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the whole planning graph for the mock-data-only outcome through its public entry with all gates approved; assert completion and the seven model steps."
+    proves_clause: "exactly seven steps call a model: request triage, product-truth classification and the five authoring steps, and each of them has one usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_directory_holds_checkpoint_run_record_and_step_runs_after_a_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: after the run, <log_root>/runs/<run-id>/ holds run.json, step-run files, interactions/ and the checkpoint database, and a second process loads the state from them without scanning git or the AC store."
+    proves_clause: "every routing step (choosing the route from the triage result, choosing the product-truth stages from the classification outcome), every check step (record format and tree limits on an authoring step's output), every gate pause, every gate continuation and every stage save calls no model, has no usage record and sends a starting context of 0 tokens"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/checkpointer.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/standalone_agent/providers.py
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+file_findings: []
+file_findings_opened_files: []

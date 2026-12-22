@@ -19,8 +19,8 @@ related_docs:
   - docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
   - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
-  - docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800.yaml
-  - docs/acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800e.yaml
+  - docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900.yaml
+  - docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e.yaml
 related_code:
   - kernel/persistence/checkpointer.py
   - kernel/persistence/run_store.py
@@ -42,16 +42,16 @@ related_code:
 | Status | Accepted (decision taken by BrainCandy on 2026-12-21 after a research pass, including the derived rules in A1.3 and the network-filesystem note) |
 | Date | 2026-12-21 |
 | Deciders | BrainCandy (hybrid store, project-wide run visibility across worktrees, both 2026-12-21) |
-| Driven by | The `DK-800` tree ([DK-800](../../../../acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800.yaml) "Get the same work done for a fraction of the model usage"; [DK-800e](../../../../acceptance-criteria/decision-kernel/DK-800-token-efficient-execution/DK-800e.yaml) "Start, follow and answer any run the same way, whether an agent or a screen drives it") |
+| Driven by | The `DK-900` tree ([DK-900](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900.yaml) "Get the same work done for a fraction of the model usage"; [DK-900e](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e.yaml) "Start, follow and answer any run the same way, whether an agent or a screen drives it") |
 | Supersedes this ADR? | No. ADR-084's decisions all stand. |
 
 ## Context
 
-The DK-800 work needs two things ADR-084 §5 does not yet say:
+The DK-900 work needs two things ADR-084 §5 does not yet say:
 
 1. **Project-wide visibility.** BrainCandy requires that a CLI or Atlas screen sees the runs of
    *every* worktree of a project, not only the worktree it is started in (decision of
-   2026-12-21). DK-800e asks that an agent, the browser and the terminal all see the same run in
+   2026-12-21). DK-900e asks that an agent, the browser and the terminal all see the same run in
    the same state.
 2. **Graph queries over run history.** Questions such as "which runs touched this file", "which ACs
    did this run change" and "which decision came out of which gate" are link questions. The run
@@ -80,7 +80,7 @@ The DK-800 work needs two things ADR-084 §5 does not yet say:
   run↔AC↔file↔decision graph would still have to be modelled as its own nodes.
 - `langgraph-checkpoint-postgres` 3.3.0 (PyPI, 2026-12-10) is the maintained server-backed saver.
 
-**Cost of not deciding.** Without this amendment, DK-800e's project-wide view has no stated source,
+**Cost of not deciding.** Without this amendment, DK-900e's project-wide view has no stated source,
 and the open question "should runs live in Neo4j" keeps returning. That would contradict ADR-065 §2
 and ADR-083 §7.
 
@@ -96,7 +96,7 @@ The kernel checkpointer (`open_checkpointer`, `thread_id` = run id) and the run-
 
 Every worktree of a project on one machine MUST resolve the same `operational_log_root` through
 ADR-069 §3 and §6. Listing, following and answering runs (the `leafcutter status` / `resume` commands
-of ADR-084 §1.2, Atlas per [ADR-085](../../ADR-085-atlas-controls-runs.md), DK-800e) MUST read the
+of ADR-084 §1.2, Atlas per [ADR-085](../../ADR-085-atlas-controls-runs.md), DK-900e) MUST read the
 run directories under that root. They MUST NOT use a per-worktree store or the Neo4j index. A run
 started in one worktree MUST be listable, followable and answerable from any other worktree of the
 same project.
@@ -145,7 +145,7 @@ adopted. It MUST be recorded in its own amendment or ADR before any graph uses i
 
 ### Positive
 
-- DK-800e's single view of all runs has one source: the shared run root. No new store is needed.
+- DK-900e's single view of all runs has one source: the shared run root. No new store is needed.
 - Link queries across run, AC, file and decision become graph queries. They run on the Neo4j already
   used for knowledge, with no new database technology.
 - Offline and adopter installs keep working with only SQLite. Neo4j stays an optional add-on.

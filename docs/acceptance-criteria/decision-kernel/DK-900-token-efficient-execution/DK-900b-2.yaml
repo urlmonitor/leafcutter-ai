@@ -1,0 +1,170 @@
+id: DK-900b-2
+title: "Each model step starts fresh from the run's recorded state, within its allowance"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given build run gr-build-0301 whose model steps each have an allowance of 40,000
+    tokens of starting context,
+  When the implement step starts after the red gate passed,
+  Then its starting context is built only from the run's recorded state: the
+    criterion text, the failing tests, the red-gate report and the target files,
+    and contains no part of the test writer's conversation,
+  And its starting context is 37,800 tokens, within the 40,000 allowance, and equals
+    its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400),
+  And the write-failing-tests step likewise starts from the criterion text, the flow,
+    the mock-data records and the target files only, at 21,000 tokens.
+depends_on:
+  - DK-900b
+  - DK-700f-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'GraphNodeRun nr-0301-2 and nr-0301-4 (context_source graph-state, context_budget_tokens 40,000, state_keys_read); invariant: context_tokens <= budget and = input + cache write + cache read.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700f-1.yaml
+    relationship: related
+    status: exists
+    relevance: Each model step is the same specialist contract the one-node wrapper runs.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 2.1-2.3: one invocation per agent node, fresh CLI process, provider and tier from configuration.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/model_step.py
+    state: to_be_created
+  - path: kernel/standalone_agent/providers.py
+    state: existing
+it_requirements:
+  - A model step's starting context must be assembled only from named keys of the checkpointed run state, and the step record lists the keys it read.
+  - Each model step starts a fresh host-CLI process through kernel/standalone_agent/graph_node.py; no conversation from an earlier model step is carried in (ADR-084 sections 2.1 and 2.2).
+  - 'Measuring (decided 2026-12-21): the allowance check runs on a pre-call count from the provider seam kernel/standalone_agent/providers.py: the scripted provider returns its recorded count, and a provider with no exact count before the call (the host CLI) returns a deterministic local count of the assembled context plus a configured per-provider overhead, labelled estimated in the step record. The starting-context size recorded for the step is the provider-reported new input plus cache-write plus cache-read after the call, and the step record keeps both figures; a recorded size over the allowance is logged at warning level and flagged on the step, never hidden. Reason: no exact count exists before the call for the host CLI, so the guard must be pre-call while the recorded figure stays the provider''s.'
+  - The allowance is a per-step setting read from configuration (default 40,000 tokens), not a constant in code; provider and model tier also come from configuration (ADR-084 section 2.3).
+  - 'Exactly one route-graph runtime (kernel/graphs/runtime.py: open or load a run, record step runs, run a code step, run a model step) is shared by DK-900a, DK-900b, DK-900c and DK-900d; whichever is built first creates it and the others extend it, never duplicate it.'
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: 'its starting context is built only from the run''s recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer''s conversation'
+    needs_test: true
+    reason: Leaking the earlier step's conversation into the starting context is the growth this AC removes and is visible in the recorded state keys.
+  - clause: its starting context is 37,800 tokens, within the 40,000 allowance, and equals its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400)
+    needs_test: true
+    reason: The measured size must match the provider's counts and stay within the allowance, which a wrong measure would break.
+  - clause: the write-failing-tests step likewise starts from the criterion text, the flow, the mock-data records and the target files only, at 21,000 tokens
+    needs_test: true
+    reason: The test-writing step's context sources and size are computed the same way and can drift independently.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900b-2-i
+    contract: A model step with a stated allowance (context_budget_tokens, int) and a measured starting-context size (context_tokens, int) known before the provider call.
+  - agent: python-coder
+    ac_id: DK-900d-1
+    contract: 'The same model-step context assembly for planning steps: starting context built from named checkpointed state keys (state_keys_read, list of strings), its measured size (context_tokens, int) and the per-step allowance (context_budget_tokens, int), checked before the provider call.'
+expects_from:
+  ac_id: DK-700f-1
+  contract: "One specialist run inside a graph node returning the same validated result as a direct run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900b-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  BO-2400c (prompt-prefix reuse) is complementary: it lowers each model step's
+  cost; this AC bounds and freshens the context each model step starts from.
+test_spec:
+  - name: test_implement_context_is_built_only_from_named_recorded_state_keys
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800b_2_model_step_context.py: the implement step's starting context contains only the criterion text, failing tests, red-gate report and target files read from named checkpoint keys, the step record lists those keys and no text of the test writer's conversation appears."
+    proves_clause: "its starting context is built only from the run's recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer's conversation"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_implement_context_measures_37800_tokens_equal_to_provider_counts
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the scripted provider reports new input 7,100, cache-write 18,300 and cache-read 12,400; assert the measured starting context is 37,800, equals that sum and is within the allowance read from configuration (default 40,000, not a constant in code)."
+    proves_clause: "its starting context is 37,800 tokens, within the 40,000 allowance, and equals its new input plus cache-write plus cache-read tokens (7,100 + 18,300 + 12,400)"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_write_tests_context_uses_its_own_sources_and_measures_21000_tokens
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the write-failing-tests step reads only the criterion text, the flow, the mock-data records and the target files and measures 21,000 tokens."
+    proves_clause: "the write-failing-tests step likewise starts from the criterion text, the flow, the mock-data records and the target files only, at 21,000 tokens"
+    code_file: kernel/graphs/model_step.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_model_step_starts_a_fresh_provider_process_through_the_graph_node_seam
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: a subprocess runs one model step through the public runtime entry; the step calls run_assignment through kernel.standalone_agent.graph_node as a new invocation carrying no earlier conversation."
+    proves_clause: "its starting context is built only from the run's recorded state: the criterion text, the failing tests, the red-gate report and the target files, and contains no part of the test writer's conversation"
+    code_file: kernel/standalone_agent/graph_node.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - scripts/build_orchestration/fast_lane.py
+  - templates/scripts/commit_changes.py
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings:
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its _dispatch routes the scripted and claude providers and offers no pre-call token count, so the count seam the allowance check needs (scripted returns its recorded count) is added here."
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/providers.py

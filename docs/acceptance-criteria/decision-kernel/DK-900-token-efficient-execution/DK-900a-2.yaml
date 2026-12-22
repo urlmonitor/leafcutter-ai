@@ -1,0 +1,216 @@
+id: DK-900a-2
+title: "Answering the pause continues the same run from where it stopped, without redoing finished steps"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given pause record ckpt-0201 is "open" with three completed steps and
+    continuation state "cont-itpo-0201", and the assignment it was saved from is
+    unchanged,
+  When the user answers handback-itpo-0201 at 2026-12-21T09:41:37Z,
+  Then the run continues in the same run thread "thread-plan-0201" and the same
+    session as the paused step, carrying continuation state "cont-itpo-0201" and
+    the resume reason "handback answered",
+  And the continuing step reads only the saved completed steps, the saved draft and
+    the answer, and does not read the four source criteria again,
+  And it produces only the remaining enrichment for DK-700a-3 and none of the three
+    saved enrichments a second time,
+  And ckpt-0201 becomes "resumed", naming the continuing invocation
+    "inv-graph-itpo-0202" and the time of continuation, and lists that invocation
+    among its continuation attempts.
+depends_on:
+  - DK-900a
+  - DK-900a-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: RunCheckpoint ckpt-0201 (resumed by inv-graph-itpo-0202) and GraphNodeRun nr-0201-3 (trigger resume, state_keys_read checkpoint.completed_steps, checkpoint.draft, handback_answer).
+  - path: docs/acceptance-criteria/decision-kernel/DK-200-context-enrichment/DK-200a-2.yaml
+    relationship: related
+    status: exists
+    relevance: 'The same resume promise for kernel decision runs: keep the saved state, no second pass.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-3.yaml
+    relationship: related
+    status: exists
+    relevance: Same-session continuation after an authorized retrieval; this AC is the question/handback counterpart.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Sections 4.1 and 5.3: resume through the submission check and ledger, state loaded from the checkpoint.'
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.2: every answer enters through the ledger''s one submission entry point.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/contracts/work.py
+    state: existing
+it_requirements:
+  - The answer resumes the same thread (thread_id = run id) with LangGraph Command(resume=...) only after it has passed the kernel submission check and been written to the first-write-wins ledger (ADR-084 section 4.1); no other resume path.
+  - The resume reason must be the mock's 'handback_answered', added to the closed resume_reason pattern of Continuation in kernel/contracts/work.py; a question pause resumes with the existing 'interaction_answered', so no two values mean the same thing (decided 2026-12-21).
+  - The continuing step's starting context must be built only from the checkpointed state (completed steps, saved draft) and the answer; the assignment's original sources must not be read again.
+  - 'The ledger entry is the single commit point: marking the pause record resumed and recording the continuing invocation must not be able to diverge after a crash.'
+  - Continuing in the same session must go through the standalone provider seam (ADR-083 Continuation); no provider-specific session handling outside the provider modules.
+  - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-900e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
+  - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only by graph callers, and the graph runtime''s pins (langgraph, langgraph-checkpoint-sqlite) belong in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
+  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - 'Dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). That scheduler-independent interaction core is DK-900f-5 (kernel/interaction/core.py); this AC must not be built before DK-900f-5 and must not copy the check or the ledger into graph code.'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: the run continues in the same run thread "thread-plan-0201" and the same session as the paused step, carrying continuation state "cont-itpo-0201" and the resume reason "handback answered"
+    needs_test: true
+    reason: Continuing in the same thread and session with the saved state is the core promise, and a fresh thread would silently redo work.
+  - clause: the continuing step reads only the saved completed steps, the saved draft and the answer, and does not read the four source criteria again
+    needs_test: true
+    reason: Re-reading the source criteria is exactly the cost the L1 removes and is observable in the step's recorded inputs.
+  - clause: it produces only the remaining enrichment for DK-700a-3 and none of the three saved enrichments a second time
+    needs_test: true
+    reason: Producing a saved enrichment a second time is duplicated model work that a test can count.
+  - clause: ckpt-0201 becomes "resumed", naming the continuing invocation "inv-graph-itpo-0202" and the time of continuation, and lists that invocation among its continuation attempts
+    needs_test: true
+    reason: The resumed status and continuing invocation are what DK-900a-2-i reads to refuse a second continuation.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900a-2-i
+    contract: 'A resumed pause record: status ''resumed'', resumed_by (continuing invocation id, string), resumed_at (ISO-8601 string) and resume_attempts (list of attempt records, the accepted one included).'
+expects_from:
+  - ac_id: DK-900a-1
+    contract: An open pause record with continuation state, completed steps and assignment fingerprint.
+  - ac_id: DK-900f-5
+    contract: One submission entry point usable without the scheduler, returning accepted (with the ledger entry) or refused (stable code and reason) before any resume.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900a-2-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Not a duplicate of DK-700c-3 (continuation after an authorized retrieval item)
+  or DK-200a-2 (kernel decision runs). The resume reason value matches the mock's
+  SpecialistInvocation.continuation.resume_reason 'handback_answered'.
+  Checkable through the continuing step's usage: nu-0201-3 output 1,800 tokens
+  against the paused step's 2,900, with 26,100 cache-read tokens.
+test_spec:
+  - name: test_answer_continues_the_same_thread_and_session_with_the_saved_state
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800a_2_continue_pause.py: pause ckpt-0201 and answer handback-itpo-0201; assert the resume used thread_id equal to the run id (thread-plan-0201), the provider seam received continuation state cont-itpo-0201 and resume reason 'handback_answered', and the answer passed the submission check and was written to the ledger before Command(resume=...). Also assert kernel.contracts.work.Continuation accepts 'handback_answered' and still accepts the three existing values."
+    proves_clause: "the run continues in the same run thread \"thread-plan-0201\" and the same session as the paused step, carrying continuation state \"cont-itpo-0201\" and the resume reason \"handback answered\""
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continuation_reads_only_saved_steps_draft_and_answer
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: spy on every read of the four source criteria files; assert zero reads after the pause and that the continuing step's recorded input keys are exactly completed_steps, draft and the answer."
+    proves_clause: "the continuing step reads only the saved completed steps, the saved draft and the answer, and does not read the four source criteria again"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continuation_produces_only_the_remaining_enrichment
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the scripted provider returns the DK-700a-3 enrichment; assert exactly one model call whose output holds only DK-700a-3 and none of the DK-700a-1, DK-700a-2 and DK-700a-4 enrichments, and one usage record for the continuing step."
+    proves_clause: "it produces only the remaining enrichment for DK-700a-3 and none of the three saved enrichments a second time"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_pause_record_becomes_resumed_naming_invocation_and_time
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: after the answer ckpt-0201 reads back status 'resumed', resumed_by 'inv-graph-itpo-0202', an ISO-8601 resumed_at and resume_attempts containing that invocation. Simulate a crash between the ledger write and the record update and assert the two cannot diverge (the ledger entry is the single commit point)."
+    proves_clause: "ckpt-0201 becomes \"resumed\", naming the continuing invocation \"inv-graph-itpo-0202\" and the time of continuation, and lists that invocation among its continuation attempts"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_continue_is_reachable_from_a_second_process
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Same file: process A pauses the run; process B (subprocess, argv list) answers and resumes through the public runtime entry; B exits 0 and the run continued without rebuilding state from git or the AC store."
+    proves_clause: "the run continues in the same run thread \"thread-plan-0201\" and the same session as the paused step, carrying continuation state \"cont-itpo-0201\" and the resume reason \"handback answered\""
+    code_file: kernel/contracts/work.py
+  - name: test_resumed_pause_record_is_read_back_from_the_run_directory
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Same file: after the resume read interactions/ckpt-0201.json and submissions/handback-itpo-0201.json from disk and assert status, resumed_by, resumed_at, resume_attempts and the ledger entry are present."
+    proves_clause: "ckpt-0201 becomes \"resumed\", naming the continuing invocation \"inv-graph-itpo-0202\" and the time of continuation, and lists that invocation among its continuation attempts"
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings:
+  - file: kernel/contracts/work.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds Continuation.resume_reason, whose closed pattern must gain 'handback_answered' and its question counterpart inside the same pattern (no parallel list) while CapabilityInvocation.continuation and the existing three reasons keep working."
+    decision: null
+file_findings_opened_files:
+  - kernel/contracts/work.py

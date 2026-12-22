@@ -1,0 +1,132 @@
+id: DK-900f-1-iv
+title: 'Cancelling a run is the person''s decision: a cancel from an agent is refused and the run is untouched'
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 is waiting for a person at its business-analyst gate,
+  When an agent session asks the run command to cancel wf_799e0215-411,
+  Then the cancel is refused with the reason that it did not come through a person channel,
+  And wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records
+    unchanged,
+  And when the person cancels wf_799e0215-411 through the terminal answer command, the run's
+    state becomes "cancelled" and the cancel is recorded with the channel "terminal".
+depends_on:
+- DK-900f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-5.yaml
+    relationship: related
+    status: exists
+    relevance: Work is thrown away only when the person chooses.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - 'Cancel is a person gate (ADR-085 section 3.1): it needs a verified atlas or terminal channel and is refused with channel_unverified otherwise.'
+  - An accepted cancel sets the run state to cancelled and records the channel and time through kernel/persistence/run_store.py; it never deletes or commits drafted files and never deletes the run directory (ACD-2100c-5).
+  - 'Cancelling a run whose worker is alive must not leave two writers: the cancel is recorded and the worker stops before it starts another step.'
+  - 'Cancel record (decided): CancelInfo in kernel/persistence/base.py gains an optional channel field (None for cancels recorded before); by and at keep their meaning. Reason: CancelInfo has no channel today and is the one cancel record.'
+  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+test_intent:
+  - clause: the cancel is refused with the reason that it did not come through a person channel
+    needs_test: true
+    reason: An agent cancelling the person's run is the decision ADR-085 reserves for the person.
+  - clause: wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+    needs_test: true
+    reason: A refused cancel that still changed drafts or the gate would throw work away.
+  - clause: when the person cancels wf_799e0215-411 through the terminal answer command, the run's state becomes "cancelled" and the cancel is recorded with the channel "terminal"
+    needs_test: true
+    reason: The cancelled state and the recorded terminal channel are what every reader sees afterwards.
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-1
+  contract: Person channels and channel recording.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Scope decision from the L1 notes: cancel belongs here. ADR-085 3.1 counts a cancel as a person
+  gate; 5.2: a session must not cancel a run.
+test_spec:
+- name: test_agent_session_cancel_is_refused_as_channel_unverified
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: A cancel without a verified proof is refused with channel_unverified; a cancel with a terminal proof is accepted.
+  proves_clause: the cancel is refused with the reason that it did not come through a person channel
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+  must_catch:
+  - drop the verified channel condition
+  - the gate always allows
+- name: test_refused_cancel_leaves_gate_and_drafted_records_unchanged
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Hashes of the drafted record files, run.json status and the open business-analyst interaction are identical before and after the refused cancel.
+  proves_clause: wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_terminal_cancel_sets_state_cancelled_and_records_channel_terminal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: run.json read back from the real run directory shows state cancelled with channel terminal and a time; drafted files and the run directory still exist. Needs a channel field on the stored cancel record (CancelInfo has only by and at today).
+  proves_clause: when the person cancels wf_799e0215-411 through the terminal answer command, the run's state becomes "cancelled" and the cancel is recorded with the channel "terminal"
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_submissions.py
+- name: test_cancel_through_run_command_subprocess
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs the cancel operation of the run command as a subprocess without proof and asserts the refusal JSON and exit code.
+  proves_clause: the cancel is refused with the reason that it did not come through a person channel
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/interaction/test_restart_resume.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+- kernel/graphs/run_control.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/interaction/test_restart_resume.py
+- tests/kernel/interaction/test_submissions.py
