@@ -67,6 +67,6 @@
   "emu_block_marker": "createPullRequest",
   "emu_denial_marker": "Enterprise Managed User",
   "confirmation_attempts": 3,
-  "confirmation_interval_seconds": 1,
+  "confirmation_interval_seconds": 2,
   "step_time_limit_seconds": 300
 }
