@@ -65,12 +65,13 @@ def _claim_all(ids: list[str], status: str) -> dict:
 
 class _RealAcStoreMixin:
     def _build_temp_store(self, pre_status: str) -> tuple[Path, str, str, str]:
-        tmp_path = Path(self._tmp.name)  # type: ignore[attr-defined]
+        # The mixin is combined with unittest.TestCase, which provides _tmp and addCleanup.
+        tmp_path = Path(getattr(self, "_tmp").name)
         ac_root = tmp_path / "docs" / "acceptance-criteria" / "build-orchestration"
         ac_root.mkdir(parents=True)
         previous = os.getcwd()
         os.chdir(tmp_path)
-        self.addCleanup(os.chdir, previous)  # type: ignore[attr-defined]
+        getattr(self, "addCleanup")(os.chdir, previous)
         text_first = _set_work_status_line(_FIXTURE_FIRST.read_text(encoding="utf-8"), pre_status)
         text_bad = _duplicate_work_status_line(
             _set_work_status_line(_FIXTURE_BAD.read_text(encoding="utf-8"), pre_status))

@@ -67,7 +67,7 @@ def _deny_read(name: str) -> None:
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(self))
         return real(self)
 
-    Path.read_bytes = read_bytes
+    setattr(Path, "read_bytes", read_bytes)
 
 
 def _read_fails_after_swap() -> None:
