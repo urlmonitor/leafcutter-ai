@@ -17,9 +17,9 @@
  *   Step 2: merge origin/main into worktree --no-commit --no-ff (HALT on conflict)
  *   Step 3: run post-merge tests + triage; HALT if regressions detected
  *   Step 4: merge PR to main — only if tests pass (confirmation-gated)
- *   Step 5: sync local main (git checkout main && git pull)
+ *   Step 5: fetch origin/main into the workspace (no checkout: the workspace stays on its branch)
  *   Step 6: report untracked pre-existing/flaky failures (auto-ticketing disabled) + scope-detection
- *   Step 7: probe worktree list; dispatch worktree-agent remove if worktree exists
+ *   Step 7: read the PR state; MERGED -> one workspace-maker `remove --path` command, else keep the workspace
  *
  * Resumability: each step probes observable state before dispatching. Re-running
  * /finalize-feature after a mid-run crash resumes from the first incomplete step.
@@ -138,14 +138,47 @@ function isRefusalStatus(status) {
   return REFUSAL_STATUSES.has(s) || s.startsWith("out_of_scope");
 }
 
-// INF-700a-5-i, Step 7 before the removal. Step 4's merge is not trusted, so the PR state is probed. Merged: the
-// read-only `observe --all-stages` names every stage's routed write HEAD lacks; not merged: every staged write.
+// BO-4300g-3-ii: Step 4's merge is not trusted (`gh pr merge --auto` may leave the PR open), so step 7 reads the PR
+// state itself with ONE shell-runner command. {state: "OPEN"|"MERGED"|"CLOSED"} or {state: "", detail} when the
+// reply is no usable result, gh failed, or it printed anything else -- an unknown state is never "merged".
+async function readPrState() {
+  if (!prNumber) return { state: "", detail: "no pull request number is known" };
+  const reply = shellStepReply(await shellStepDispatch(
+    `gh pr view ${prNumber}${GH_REPO ? " --repo " + GH_REPO : ""} --json state --jq .state`, "step-7-pr-state", "Step 7"), "step-7-pr-state");
+  if (!reply.ok) return { state: "", detail: reply.reason + " -- " + reply.received };
+  const said = reply.stdout.trim().toUpperCase();
+  if (reply.exit_status !== 0 || !/^(OPEN|MERGED|CLOSED)$/.test(said)) {
+    return { state: "", detail: `gh exited ${reply.exit_status} and printed ${JSON.stringify(reply.stdout.trim().slice(0, 200))}` };
+  }
+  return { state: said, detail: "" };
+}
+
+// BO-4300g-3-ii: ONE maker `remove --path` command for this run's own workspace, through shell-runner. Only the
+// maker's own JSON answer with status "ok" counts as cleared; a refusal is passed on with its code and message.
+let workspaceClearing = null;
+async function clearWorkspaceThroughMaker() {
+  const kept = (code, reason) => ({ path: WORKTREE_ROOT, status: "kept", code: code, removed_path: null, reason: reason });
+  const maker = await resolveRepoAnchoredMakerPath("Step 7", "{{config.output_root}}");
+  if (!maker.ok) return kept(null, "the workspace maker's location is unknown: " + maker.reason);
+  const removal = shellStepReply(await shellStepDispatch(makerCommand(maker, "remove", { path: WORKTREE_ROOT }),
+    "step-7-clear-workspace", "Step 7"), "step-7-clear-workspace");
+  if (!removal.ok) return kept(null, "no usable answer from the workspace maker: " + removal.reason + " -- " + removal.received);
+  const answer = parseStepJson(removal.stdout);
+  if (!workspaceIsObject(answer)) return kept(null, `the workspace maker's output is not one JSON object (exit ${removal.exit_status})`);
+  if (answer.status !== "ok" || removal.exit_status !== 0) {
+    return kept(typeof answer.code === "string" ? answer.code : null,
+      `the workspace maker ${answer.status === "refused" ? "refused" : "did not clear it"}: ${answer.code || answer.status || "no code"} — ${answer.message || "no message"}`);
+  }
+  return { path: WORKTREE_ROOT, status: "removed", code: answer.code || "OK",
+    removed_path: typeof answer.removed_path === "string" ? answer.removed_path : WORKTREE_ROOT, reason: "" };
+}
+
+// INF-700a-5-i, Step 7 before the clearing. Merged: the read-only `observe --all-stages` names every stage's
+// routed write HEAD lacks; not merged: every staged write. The merged verdict is step 7's own PR-state read.
 let unpublishedLearnings = [];
-async function announceUnpublishedLearnings() {
-  let merged = false;
+let unpublishedNote = "";
+async function announceUnpublishedLearnings(merged) {
   try {
-    const probe = await agent(`Run: gh pr view ${prNumber} --json state --jq '.state'\nReturn ONLY a JSON object: { "state": "OPEN"|"MERGED"|"CLOSED" }`, { agentType: "status-checker", label: "step-7-pr-merged-probe", phase: "Step 7" });
-    merged = String(parsedOr(() => parseAgentJson(probe, { stage: "step-7-pr-merged-probe", agent: "status-checker" }), {}, "treating the branch as not merged").state || "").toUpperCase() === "MERGED";
     // Read-only observation: one shell-runner dispatch of the exact command; a reply that is no usable result is
     // recorded as "did not run" (never as nothing-unpublished) and the advisory step never blocks the removal.
     const observed = shellStepReply(await shellStepDispatch(
@@ -167,7 +200,7 @@ async function announceUnpublishedLearnings() {
     unpublishedLearnings.map((r) => `  - ${r.destination} [${r.reason}; ${r.eligible === false
       ? "NOT eligible: will not be written again" : "still eligible: a later completed unit of work writes it"}]: ${r.text}`).join("\n");
   log(`[finalize-feature] step 7: ${note}`);
-  return `Before removing, tell the user verbatim (this does not block the removal):\n${note}\n\n`;
+  return note;
 }
 
 // AC BO-1000a-2-i: step 3.5 is counted in STEP_COUNT (3 < 3.5 < 4). Pre-flight sections make
@@ -1682,18 +1715,19 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
   outcome('Step 4 of 9', `PR #${prNumber} merged to main`);
 }
 
-// Step 5 — Sync local main (resumable). Makes no commits on main: only checkout + pull.
+// Step 5 — Sync origin/main into the workspace (resumable). Fetch only: no checkout, no commits. BO-4300g-3-ii:
+// checking out main here would take the workspace off its own branch, and the maker's `remove` at step 7 then
+// answers NOT_FOUND, so the workspace is never cleared.
 
 phase('Step 5')
 
-narrate("Step 5 of 9", 'Syncing local main with origin after the pull request merge...')
+narrate("Step 5 of 9", 'Fetching origin/main after the pull request merge (the workspace stays on its branch)...')
 
 const syncResult = await agent(
   "Run these commands in sequence using the explicit repo root to avoid CWD ambiguity:\n" +
-  `1. git -C "${WORKTREE_ROOT}" checkout main\n` +
-  `2. git -C "${WORKTREE_ROOT}" pull\n` +
-  `3. git -C "${WORKTREE_ROOT}" log -1 --oneline\n` +
-  "Report the final HEAD SHA and commit message. " +
+  `1. git -C "${WORKTREE_ROOT}" fetch origin\n` +
+  `2. git -C "${WORKTREE_ROOT}" log -1 --oneline origin/main\n` +
+  "Do not check out, pull or switch any branch. Report origin/main's HEAD SHA and commit message. " +
   "Return a JSON object: { \"head_sha\": \"<sha>\", \"head_message\": \"<message>\" }",
   { agentType: "status-checker", label: "step-5-sync-main", phase: "Step 5" }
 )
@@ -1704,7 +1738,7 @@ const headMessage = (typeof syncInfo.head_message === "string" ? syncInfo.head_m
 
 completedSteps.push(5);
 
-outcome('Step 5 of 9', `Local main synced: HEAD ${headSha || 'unknown'} — ${headMessage || 'message unknown'}`);
+outcome('Step 5 of 9', `origin/main fetched: HEAD ${headSha || 'unknown'} — ${headMessage || 'message unknown'}`);
 
 // Step 6 — Report untracked pre-existing/flaky failures, then detect scope
 
@@ -1762,11 +1796,15 @@ if (closeInfo.skipped) {
     `${Array.isArray(closeInfo.tickets_done) ? closeInfo.tickets_done.length : 0} ticket(s) confirmed done in scope`);
 }
 
-// Step 7 — Remove worktree (resumable; confirmation gate delegated to agent)
+// Step 7 — Clear the workspace through the workspace maker (resumable; BO-4300g-3-ii). Only once GitHub reports
+// the pull request MERGED: one shell-runner command reads the state, then ONE maker `remove --path` command clears
+// the workspace and its JSON answer is the record. Any other state, an unreadable state, or a maker refusal
+// (UNSENT_WORK, PROCESS_HOLDS_FILES, NOT_FOUND) keeps the workspace and says why. No interactive question, no
+// discard token, no hub-branch deletion.
 
 phase('Step 7')
 
-narrate("Step 7 of 9", 'Removing the feature worktree after finalization is complete...')
+narrate("Step 7 of 9", 'Clearing the feature workspace once the pull request is merged...')
 
 const worktreeProbeResult = await agent(
   `Run: git -C "${WORKTREE_ROOT}" worktree list --porcelain\n` +
@@ -1783,38 +1821,21 @@ if (!worktreeProbe.exists) {
   outcome(`Step 7 of ${STEP_COUNT}`, 'skipped: worktree already absent — skipping step 7');
   skippedSteps.push({ step: 7, reason: "Worktree already absent — skipping step 7" });
 } else {
-  // Dispatch worktree-agent (it owns its own confirmation gate), carrying the INF-700a-5-i announcement.
-  const worktreeResult = await agent(
-    (await announceUnpublishedLearnings()) +
-    `Remove the worktree at ${WORKTREE_ROOT}. ` +
-    "If conflict_pids are reported, surface them verbatim and stop. " +
-    "Return a JSON object: { \"removed\": true|false, \"conflict_pids\": [] }",
-    { agentType: "worktree-agent", label: "step-7-remove-worktree", phase: "Step 7" }
-  )
-  const wResult = parsedOr(() => parseAgentJson(worktreeResult, { stage: "step-7-remove-worktree", agent: "worktree-agent" }), { removed: false, conflict_pids: [] }, "assuming removed=false, conflict_pids=[]");
-
-  if (wResult.conflict_pids && wResult.conflict_pids.length > 0) {
-    // Surface conflict PIDs verbatim and stop — user must resolve manually.
-    await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: 7,
-      reason: "worktree_conflict_pids",
-      message:
-        "Worktree removal blocked by conflicting processes. " +
-        "Resolve the conflict PIDs below, then re-run /finalize-feature.",
-      conflict_pids: wResult.conflict_pids,
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
-      tickets_closed: ticketsClosed,
-    };
+  const pr = await readPrState();
+  unpublishedNote = await announceUnpublishedLearnings(pr.state === "MERGED");
+  workspaceClearing = pr.state === "MERGED"
+    ? await clearWorkspaceThroughMaker()
+    : { path: WORKTREE_ROOT, status: "kept", code: null, removed_path: null,
+        reason: pr.state ? `pull request #${prNumber} is ${pr.state}, not merged` : `pull request state could not be read (${pr.detail})` };
+  worktreeRemoved = workspaceClearing.status === "removed";
+  if (worktreeRemoved) {
+    completedSteps.push(7);
+  } else {
+    skippedSteps.push({ step: 7, reason: `Workspace kept: ${workspaceClearing.reason}` });
   }
-
-  worktreeRemoved = wResult.removed === true;
-  completedSteps.push(7);
   outcome('Step 7 of 9', worktreeRemoved
-    ? `Worktree removed: ${WORKTREE_ROOT}`
-    : 'Worktree removal failed — no removal made');
+    ? `Workspace cleared through the maker: ${workspaceClearing.removed_path || WORKTREE_ROOT}`
+    : `Workspace kept: ${WORKTREE_ROOT} — ${workspaceClearing.reason}`);
 }
 
 // Final — success summary. The cleanup is a no-op unless step 0 degraded and left its worktree.
@@ -1839,8 +1860,10 @@ return {
   closure_report: closureReport,
   // Pre-existing/flaky failures with no tracking ticket (auto-ticketing is disabled).
   untracked_failures: untrackedFailures,
-  unpublished_learnings: unpublishedLearnings, // INF-700a-5-i: announced before the removal
+  unpublished_learnings: unpublishedLearnings, // INF-700a-5-i: announced before the clearing
   worktree_removed: worktreeRemoved,
+  // BO-4300g-3-ii: what step 7 did with the workspace -- {path, status: "removed"|"kept", code, removed_path, reason}.
+  workspace_clearing: workspaceClearing,
   scratch_clearing: scratchClearing,
   completed_steps: completedSteps,
   skipped_steps: skippedSteps,
@@ -1864,5 +1887,11 @@ return {
       : "") +
     (untrackedFailures.length > 0
       ? `${untrackedFailures.length} pre-existing/flaky failure(s) not auto-ticketed (auto-ticketing disabled) — run /create-ticket manually to track them. `
-      : ""),
+      : "") +
+    (workspaceClearing
+      ? (workspaceClearing.status === "removed"
+        ? `Workspace cleared: ${workspaceClearing.removed_path}. `
+        : `Workspace kept at ${workspaceClearing.path}: ${workspaceClearing.reason}. `)
+      : "") +
+    (unpublishedNote ? `Unpublished learnings — ${unpublishedNote}` : ""),
 };
