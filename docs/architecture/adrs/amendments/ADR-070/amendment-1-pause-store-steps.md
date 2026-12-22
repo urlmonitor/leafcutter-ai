@@ -21,7 +21,7 @@ related_docs:
   - docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3-vi.yaml
   - docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-3-ii.yaml
   - docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100a-4.yaml
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261101-plan-feature-script-steps-declined-by-worktree-agent.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261104-shell-runner-yields-to-the-relayed-user-request.md
 related_code:
@@ -56,7 +56,7 @@ later step and no second attempt (§5.3). `ACD-1300e-3` applies this to the paus
 `/plan-feature`. Those steps used to go to `worktree-agent`, which declines them because its
 charter covers creating and removing workspaces only. The results were a pause that ended
 `pause_persist_failed` and could not be resumed
-([KI-BO-20261022](../../../../known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md)),
+([KI-BO-20261022](../../../../known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md)),
 a declined look-up that only a retry rescued, and a declined clear that left a stale record
 with only a log line
 ([KI-BO-20261101](../../../../known-issues/build-orchestration/open-low-ki-bo-20261101-plan-feature-script-steps-declined-by-worktree-agent.md)).

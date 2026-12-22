@@ -1,0 +1,155 @@
+id: ACS-1800c-2-i
+title: "No error escapes the writer as an exception or a traceback, from any entry point"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c-2.yaml"
+criteria: |
+  Given three frozen byte copies of real records, once LF and once CRLF: BO-202 with a
+    second column-0 work_status line, ACS-200e with its file permissions set so it
+    cannot be read (when the tests run as root, where permission faults do not fire,
+    an injected fault that makes the read fail with a permission error stands in), and
+    ACS-200e cut off mid-criteria so that it does not load,
+  When an in-process caller asks the writer, through its module entry, to set
+    work_status to in_progress on each,
+  Then each call returns an answer naming a non-landed outcome and its cause,
+  And no call raises an exception into the caller.
+
+  Given the same three copies,
+  When each request runs as a command,
+  Then neither standard output nor standard error contains a Python traceback,
+  And each run prints exactly one JSON answer.
+
+  Given the cases above,
+  When the regression test file test_ki_bo_023_valueerror_escapes_call_sites.py for
+    KI-BO-023 is pointed at the writer, as ACS-1800a-2 defines it,
+  Then every test in it passes.
+depends_on: [ACS-1800c-2]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    BOTH ENTRIES SHARE ONE OUTER GUARD. set_field, add_item and main each end in the same
+    single catch-all boundary that turns any exception into an answer (internal_error, or
+    the specific outcome when the exception is a known I/O or parse error). This boundary is
+    the one place the project error handling policy allows a broad catch, and it logs at
+    ERROR with the noqa justification the guard requires (ADR-015); every inner I/O call
+    still catches its specific exception.
+  - >-
+    A permission error on READING the record is refused_unreadable_record (reason names the
+    permission error), distinct from failed_write, which is reserved for faults during the
+    write.
+  - >-
+    REGRESSION PARITY. test_ki_bo_023_valueerror_escapes_call_sites.py is pointed at the
+    writer as ACS-1800a-2's notes define (adaptation 3: reading the answer instead of
+    catching the exception).
+test_intent:
+  - clause: each call returns an answer naming a non-landed outcome and its cause
+    needs_test: true
+    reason: The three faults reach three different error paths, and each must end in an answer rather than an exception.
+  - clause: no call raises an exception into the caller
+    needs_test: true
+    reason: An escaping ValueError is the KI-BO-023 defect that stranded fast-lane records, and only an in-process call shows nothing escapes.
+  - clause: neither standard output nor standard error contains a Python traceback
+    needs_test: true
+    reason: A traceback on either stream means an exception escaped the command's boundary, which only capturing both streams shows.
+  - clause: each run prints exactly one JSON answer
+    needs_test: true
+    reason: An error path that prints an answer and then crashes or prints again would break parsing callers.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI-BO-023 regression file pointed at the writer is the BO-4500 parity proof and must run.
+test_spec:
+  - name: test_module_entry_returns_a_non_landed_answer_naming_the_cause_for_three_faulty_records
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Call ac_record.set_field in process for work_status in_progress on three frozen real copies (LF and CRLF) - BO-202 with a second column-0 work_status line, ACS-200e unreadable (chmod 000, or the injected permission fault when run as root), ACS-200e cut off mid-criteria; each returns a mapping with outcome refused_duplicate_key, refused_unreadable_record and refused_unreadable_record respectively and a reason naming the cause. Guards KI-BO-023.
+    proves_clause: each call returns an answer naming a non-landed outcome and its cause
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - revert the fix
+      - let the ValueError for a duplicated key escape the module entry
+      - report a permission error on reading as failed_write
+  - name: test_no_exception_escapes_the_module_entry
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The three in-process calls complete without raising (no pytest.raises, no try around them), and the same holds for add_item.
+    proves_clause: no call raises an exception into the caller
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_command_never_prints_a_traceback_on_either_stream
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the three copies and assert neither stdout nor stderr contains "Traceback".
+    proves_clause: neither standard output nor standard error contains a Python traceback
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_each_command_run_prints_exactly_one_json_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: stdout of each of the three runs is one JSON document.
+    proves_clause: each run prints exactly one JSON answer
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - name: test_ki_bo_023_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_ki_bo_023_valueerror_escapes_call_sites.py adapted per ACS-1800a-2's notes (adaptation 3, reading the answer instead of catching the exception) under pytest in a subprocess with the call-counting plugin. Its docstring says the tests carry @unittest.expectedFailure, which would turn a pass into an unexpected success, so the decorators are removed as part of pointing it at the writer; that is the defect being closed, not a weakening.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  KI-BO-023: the starting copy raises ValueError on a duplicated key, and all three
+  fast-lane call sites catch only OSError, which strands claimed records in in_progress.
+  Answering instead of raising removes the cause for every caller at once. The
+  fast-lane loop's own per-record tolerance is ACS-1800g-1-i.

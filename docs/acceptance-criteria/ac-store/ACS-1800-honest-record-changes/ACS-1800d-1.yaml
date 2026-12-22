@@ -1,0 +1,248 @@
+id: ACS-1800d-1
+title: "The protected-field list lives in one readable place, and the writer obeys whatever it says"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml"
+criteria: |
+  Given the writer as shipped,
+  When its protected-field list is read from the one place it is kept,
+  Then the list holds criteria, title, req_status and depends_on, each needing the
+    authority of a requirement-defining role,
+  And it holds test_required (at least the value false) and test_rationale, each
+    needing the authority of a requirement-defining role,
+  And it holds readiness with the value approved, needing a person's approval,
+  And it holds work_status with the value done, needing a passing done proof.
+
+  Given a temporary copy of that list with notes added as a field needing the
+    authority of a requirement-defining role, and a frozen byte copy of the real
+    record ACS-200e, once LF and once CRLF,
+  When the writer, reading the temporary list, is asked to change notes with no
+    authority evidence,
+  Then the answer is a refusal naming notes and the missing authority,
+  And the file is byte-identical to before.
+
+  Given the shipped list and the same copy, in the same test run,
+  When the writer is asked to change notes with no authority evidence,
+  Then the answer reports the change landed.
+depends_on: [ACS-1800d, ACS-400b]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-400-ac-governance/ACS-400b.yaml
+    relationship: specifies
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-400-ac-governance/ACS-400a.yaml
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      config/ac_record_protected_fields.json, schema ac_record.protected_fields.v1:
+      {"schema": "ac_record.protected_fields.v1", "protected": [{"field": string,
+      "values": "any" | [JSON value, ...], "requires": "requirement_defining_role" |
+      "person_approval" | "done_proof", "reason": string}]}. Shipped entries: criteria,
+      title, req_status, depends_on, test_required, test_rationale (values any,
+      requirement_defining_role); readiness (values ["approved"], person_approval);
+      work_status (values ["done"], done_proof). Read by _ac_record_authority.py from the
+      writer's own install location; consumed by the authority checks (ACS-1800d-2, d-3,
+      d-4) and the waiver channel (ACS-1800e-3).
+  - agent: documentation-expert
+    contract: >-
+      The list's file path and its entry format above, cited (not copied) by the reference
+      (ACS-1800c-4).
+expects_from: null
+declared_files:
+  - path: config/ac_record_protected_fields.json
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    ONE READABLE PLACE. The list is the JSON file above, the only place the writer learns
+    which fields are protected; no field name from it is hard-coded in the writer. It is
+    read relative to the writer's own install location (source tree config/, deployed
+    <install>/config/), never from a request input, an environment variable or the
+    repository under edit. It is added to the core config tuple in
+    scripts/build_phases_ac_store.py so it deploys (CLAUDE.md deploy-manifest rule).
+  - >-
+    FAIL CLOSED. A missing, unreadable or malformed list, or an entry with an unknown
+    requires kind, makes every request answer internal_error naming the list; it is never
+    read as an empty list.
+  - >-
+    IT PO DECISION (left open by the notes): test_required is protected for every value,
+    true included. Reason: test_required decides what the requirement demands, one rule
+    without a value carve-out is simpler to audit, and only the planning stages set it.
+  - >-
+    A value-scoped entry (readiness approved, work_status done) gates only a change whose
+    candidate LOADS to one of the listed values; lowering approved or done is not gated.
+  - >-
+    The list does not replace the two existing hard-coded lists with other jobs
+    (check_ac_governance._PROTECTED_FIELDS, the commit-time write-lock, and
+    _rc_protected_fields.PROTECTED_FIELDS, the planning-stage ownership check); both stay
+    (defence in depth, ACS-1800d notes). Consolidating them is out of this tree.
+test_intent:
+  - clause: the list holds criteria, title, req_status and depends_on, each needing the authority of a requirement-defining role
+    needs_test: true
+    reason: The shipped list is data that a later edit could thin out, and a test over the shipped file pins the ACS-400b fields.
+  - clause: it holds test_required (at least the value false) and test_rationale, each needing the authority of a requirement-defining role
+    needs_test: true
+    reason: These two entries close the done-waiver channel, so losing either silently reopens self-certification.
+  - clause: it holds readiness with the value approved, needing a person's approval
+    needs_test: true
+    reason: The approval entry is what makes approval a person's act, and a test over the shipped file keeps it present.
+  - clause: it holds work_status with the value done, needing a passing done proof
+    needs_test: true
+    reason: The done entry routes done requests to the proof gate, and dropping it would skip the gate.
+  - clause: the answer is a refusal naming notes and the missing authority
+    needs_test: true
+    reason: Adding a field to a temporary list and seeing it enforced proves the writer obeys the list and has no hard-coded copy.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: The refusal must happen before any write.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The pairing control shows notes is open under the shipped list, so the refusal above came from the temporary list alone.
+test_spec:
+  - name: test_shipped_list_holds_criteria_title_req_status_and_depends_on_for_a_requirement_defining_role
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load the shipped config/ac_record_protected_fields.json through the writer's own list reader (not a text search of the file) and assert entries for criteria, title, req_status and depends_on each with requires requirement_defining_role and values any.
+    proves_clause: the list holds criteria, title, req_status and depends_on, each needing the authority of a requirement-defining role
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_shipped_list_protects_test_required_and_test_rationale
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The shipped list has entries for test_required (value false covered; the IT PO decision protects every value) and test_rationale, requiring a requirement-defining role. Losing either reopens the done waiver channel.
+    proves_clause: it holds test_required (at least the value false) and test_rationale, each needing the authority of a requirement-defining role
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the test_required condition
+      - drop the test_rationale condition
+  - name: test_shipped_list_gates_readiness_approved_on_a_persons_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Entry readiness with values ["approved"] and requires person_approval.
+    proves_clause: it holds readiness with the value approved, needing a person's approval
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_shipped_list_gates_work_status_done_on_a_passing_done_proof
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Entry work_status with values ["done"] and requires done_proof.
+    proves_clause: it holds work_status with the value done, needing a passing done proof
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_writer_obeys_a_temporary_list_that_adds_notes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Copy the writer modules and config into a temporary install layout with plain file copies (the test does not spawn build.py), add notes as a requirement_defining_role field to that copy of the list, and run that copy's command as a subprocess on the frozen real ACS-200e (LF and CRLF) with no evidence; outcome refused_no_authority naming notes. Any hard-coded field list would let it land.
+    proves_clause: the answer is a refusal naming notes and the missing authority
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - hard-code the protected field names in the writer instead of reading the list
+      - the gate always allows
+  - name: test_notes_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes of the ACS-200e copy equal before and after the refused notes request.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_notes_lands_under_the_shipped_list_as_the_pairing_control
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the same run the shipped list lets the same notes request land with outcome landed, so the refusal came from the temporary list alone.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_missing_or_malformed_protected_list_fails_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: In the temporary install copy delete the list, then replace it with malformed JSON, then give an entry an unknown requires kind; every request answers internal_error naming the list and the record is unchanged. Never read as an empty list.
+    proves_clause: the answer is a refusal naming notes and the missing authority
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - read a missing list as an empty list
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_phases_ac_store.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the AC_STORE_DEPLOY_MAP and the core config tuple that the protected-field list must join to deploy.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Confirmed against ACS-400a/b as ACS-1800d asked: ACS-400b says implementation agents
+  "may NOT write to criteria, title, req_status, depends_on, or any field that defines
+  what the requirement asks for", so title, req_status and depends_on join criteria.
+  test_required and test_rationale join the list because together they are a done
+  waiver: the oracle (_done_proof_phase_helpers.is_covers_tag_waived, :151 / :568)
+  treats test_required false plus a non-empty test_rationale as eligible with zero
+  tests. Left open, they would let three writer calls self-certify done (ACS-1800e-3
+  proves the refusal). They are the IT PO's test-intent fields, so they need a
+  requirement-defining role, which fits ACS-400b ("any field that defines what the
+  requirement asks for"). Whether test_required true needs authority too is the IT
+  PO's call; false must.
+  ACS-400 owns WHO; this list only enforces it at the write. work_status done is
+  gated by proof, not authority (ACS-1800e). The list is ONE source read by the writer
+  and cited by the reference (ACS-1800c-4), never hard-coded in two places.
+  Interaction with ACS-1800f/a-3-i: covered_by and implemented_by stay unprotected
+  (ACS-400b: progress fields open to any agent doing the work). depends_on is
+  protected, so a parent's covered_by update is unaffected, but changing a child's
+  depends_on needs authority.

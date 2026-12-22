@@ -2,15 +2,15 @@
 title: Project Roadmap
 type: reference
 status: active
-created: 2026-10-02
-last_updated: 2026-10-02
+created: 2026-12-21
+last_updated: 2026-12-21
 components:
 - infrastructure
 description: Overview of Project Roadmap.
 ---
 <!-- AUTO-GENERATED — do not edit by hand. Source: docs/roadmap.json -->
 <!-- Regenerate manually: python portable-dev-workflow/scripts/commit_guardian/regenerate_roadmap_mirror.py --manual -->
-<!-- Generated: 2026-10-02T08:57:04Z -->
+<!-- Generated: 2026-12-21T20:13:23Z -->
 
 # Project Roadmap
 
@@ -29,8 +29,8 @@ description: Overview of Project Roadmap.
 | `phase_1` | Stable Portable MVP | **ACTIVE** ← current |
 | `phase_acbuild_1_foundation` | AC-Driven Build v2 — Foundation & Read-Side | Planned |
 | `phase_acbuild_2a_unit_of_work` | AC-Driven Build v2 — The Requirement Becomes the Unit of Work | Planned |
-| `phase_acbuild_2b_ticket_demotion` | AC-Driven Build v2 — Ticket Demoted to a Grouping Container (dogfooded) | Planned |
-| `phase_acbuild_3_migration` | AC-Driven Build v2 — Consumer Migration & Legacy Removal | Planned |
+| `phase_langgraph_migration` | Every Route Runs on LangGraph — Plan, Finalize, Ship and Build from ACs | Planned |
+| `phase_acbuild_3_migration` | Consumer Migration to the Graph Runtime & Ticket-Route Removal | Planned |
 | `phase_store_record_health` | Store-Record Health — the store's own claims are true | Planned |
 | `phase_2` | Ecosystem Hardening | Planned |
 | `phase_3` | Distribution and Community | Planned |
@@ -78,42 +78,43 @@ Make the AC store the single source of truth WITHOUT changing behaviour. Additiv
 
 **Status**: Planned
 
-Move the truth onto the requirement WITHOUT touching the ticket. Each AC gains a deliverable checklist naming every artifact it needs and the craft responsible, per-deliverable sign-offs recorded ON THE AC, and the five fields the gap analysis found homeless: scope boundary, observable-behaviour proof, adjudication trail, parallel-safety claim, and the product-truth deliverable. Sign-offs are DUAL-recorded (AC and ticket) in this phase — nothing is removed. This is the half of the migration that delivers the actual value the user asked for ('ACs need to store which items need to be there to say the AC is done'), and it is independently shippable: if 2b is deferred, 2a still stands on its own.
+Move the truth onto the requirement WITHOUT touching the ticket. Each AC gains a deliverable checklist naming every artifact it needs and the craft responsible, per-deliverable sign-offs recorded ON THE AC, and the five fields the gap analysis found homeless: scope boundary, observable-behaviour proof, adjudication trail, parallel-safety claim, and the product-truth deliverable. Sign-offs are DUAL-recorded (AC and ticket) in this phase — nothing is removed. This is the half of the migration that delivers the actual value the user asked for ('ACs need to store which items need to be there to say the AC is done'), and it is independently shippable. 2b (ticket demotion) was dropped on 2026-12-21; 2a stands on its own and feeds stage D of phase_langgraph_migration.
 
 **Exit Criteria**:
 
 - Every requirement carries a deliverable checklist naming each artifact's kind and responsible craft, validated against the requirement's change surface; a requirement that needs docs or a diagram and omits them is flagged incomplete, naming each missing kind (ACD-1800a)
-- Per-deliverable sign-offs are recorded on the requirement; requirement-level done is computed solely from them; a deliverable that does not apply is recorded explicitly as not-applicable, never silently dropped (ACD-1800b). Sign-offs are DUAL-recorded on AC and ticket in this phase — the move to AC-only is 2b.
+- Per-deliverable sign-offs are recorded on the requirement; requirement-level done is computed solely from them; a deliverable that does not apply is recorded explicitly as not-applicable, never silently dropped (ACD-1800b). Sign-offs are DUAL-recorded on AC and ticket in this phase; once the ticket build routes retire (phase_acbuild_3_migration), only the AC record remains.
 - The five gap fields land, each with its consumer still working: scope boundary (ACD-1600g — note exclusions compose by DIFFERENCE not union, or the bundle produces false blockers), observable-behaviour proof (ACD-1800f), adjudication trail and parallel-safety claim (ACD-2000), and the product-truth deliverable as a DECLARED field whose evidence is the existing derived product_truth back-reference — declaring it as a plain deliverable kind creates a status cycle, because the flow already derives impl_status from the AC's work_status
 - The fast lane refuses any requirement whose checklist declares a deliverable it cannot produce. Without this, fast_lane.mark_done_built_acs() keeps marking ACs done on test coverage alone once ACD-1800b redefines done as all-deliverables-signed — a phantom-done regression introduced BY the migration, in the tool with the strongest done-proof in the repo.
-- THE TICKET IS UNCHANGED. No thinning, no sign-off removal, no gate flips. Any of those belong to 2b.
+- THE TICKET IS UNCHANGED. No thinning, no sign-off removal, no gate flips. Those were planned for 2b, which was dropped on 2026-12-21.
 
-### phase_acbuild_2b_ticket_demotion: AC-Driven Build v2 — Ticket Demoted to a Grouping Container (dogfooded)
-
-**Status**: Planned
-
-Now that the requirement carries the truth, thin the ticket. The generator emits thin tickets that reference their AC instead of copying it; sign-offs move off the ticket body in a single atomic cutover behind ac_unit_of_work.emit; the ticket becomes a grouping container that bundles requirements into one valuable feature and is done when they are. Dogfooded on leafcutter itself before any consumer sees it. Split from 2a because ADR-026 provides two independent flag stages (emit, enforce) and the roadmap should mirror them — 2a has no observable midpoint otherwise.
-
-**Exit Criteria**:
-
-- Generator emits thin tickets behind ac_unit_of_work.emit; sign-offs move from dual-recorded to AC-only in one atomic change (ACD-1600a, ACD-1800c). ACD-1600a must not land before ACD-1900b-5: thinning ahead of fulfillment-gate dual-read fails QUIETLY, not loudly — the gate returns status:ok having read nothing.
-- check_ticket_signoff_parity reconciled with a ticket that has no ## Sign-offs section (ACD-1800c-5). Unlike the gates above this one fails LOUD — it blocks every commit — so it is a stalled-repo risk, not a phantom-green one.
-- A full self-host epic built end-to-end thin + AC-sign-off, behaviorally spot-checked on a real on-disk ticket in a fresh process (ACD-1900g)
-- Store backfilled to 100% (strict schema validation = 0 errors); already-done ACs grandfathered, not regressed
-- ac-fulfillment-gate flips 'absent ac_traceability -> blocker' and any new done-accounting gate is promoted to required (diff-scoped) only after >=10 consecutive green self-host merges (ACD-1900c-6)
-- Legacy residue closed by name, not by family: ACD-400b.yaml is already status superseded_by, but ACD-400b-4 remains active/todo carrying the sign-offs-in-ticket clause, and inbox tickets TICKET-20260813-ACD-400b-6 and -7 are actively building the old wired-ticket model. Supersede the first and triage the other two before 2a starts.
-
-### phase_acbuild_3_migration: AC-Driven Build v2 — Consumer Migration & Legacy Removal
+### phase_langgraph_migration: Every Route Runs on LangGraph — Plan, Finalize, Ship and Build from ACs
 
 **Status**: Planned
 
-Bring existing consumers across safely, then retire the old path. build.py deploys the new artifacts (all hook deps in the deploy-manifest) and warns/refuses on schema_version skew; consumers run an opt-in, idempotent backfill; dual-readers remain for >=2 minor releases while in-flight fat tickets drain; only then are fat-ticket generation and the legacy-derive path removed.
+Move the routes off the E2 workflow engine onto LangGraph graphs run by a plain Python process, with the Claude Code or Codex CLI doing the AI work inside agent nodes and a person answering gates in Atlas (ADR-084, ADR-085). The order and the rules for each cutover are ADR-086's. build-ticket, build-feature and build-epic are not ported: one AC-driven build graph, grown from the fast lane, builds from acceptance criteria with no ticket. Replaces phase_acbuild_2b_ticket_demotion, dropped 2026-12-21 because there is no ticket left to thin.
 
 **Exit Criteria**:
 
-- build.py deploys new hooks with all deps in the deploy-manifest and warns/refuses on schema_version skew
+- Tier 1: plan-feature runs as a graph and passes every regression test of its open and resolved known issues, plus one real run on a real request with gates answered by a person through Atlas (ADR-086 §5.2, §5.3). Its JS route is then removed in its own change (ADR-086 §6.1).
+- Tier 2: finalize-feature meets the same bar. It reuses tier 1's person-gate node.
+- Tier 3: fast-lane-ship and quick-fix meet the same bar. They wait for tier 1 only, not for tier 2.
+- Tier 4: the AC-driven build graph covers stages B-D of ADR-086 §2.2 (several roots and parallel batches; producers chosen by assigned_agent; ACs whose deliverables include docs, diagrams or live checks). Stage D needs phase_acbuild_2a_unit_of_work's per-AC deliverable checklist.
+- Human gates pause with interrupt() and record answers through one shared interaction core that the kernel and the graphs both import, never a copy (ADR-084 §4.2). Atlas listens on 127.0.0.1 only (ADR-085 §4.1).
+- Paused JS runs are finished under their JS route or listed by run id and discarded with notice when that route retires. None are migrated into the checkpointer (ADR-086 §8).
+
+### phase_acbuild_3_migration: Consumer Migration to the Graph Runtime & Ticket-Route Removal
+
+**Status**: Planned
+
+Bring existing consumers onto the graph runtime safely, then retire the ticket build path. build.py deploys the graph runtime, the shared interaction core and the new AC fields (all dependencies in the deploy-manifest) and warns or refuses on schema_version skew; consumers run an opt-in, idempotent backfill; build-ticket, build-feature and build-epic retire once the AC-driven build graph has built, in a real run, the kinds of AC their remaining work needs (ADR-086 §6.3). Rewritten 2026-12-21: the earlier plan drained thin and fat tickets, which ADR-086 makes unnecessary.
+
+**Exit Criteria**:
+
+- build.py deploys the graph runtime and new hooks with all dependencies in the deploy-manifest, proven from a clean consumer built with build.py --target-dir, and warns or refuses on schema_version skew
 - Opt-in idempotent backfill ships (dry-run, --ac-store-dir, preserves notes blocks); >=1 consumer (or consumer-sim) migrated green
-- Dual-readers retained >=2 minor releases; in-flight fat tickets allowed to drain; legacy fat-ticket generation and dual-read/derive removed in a dedicated release with one full green cycle
+- A ticket still in flight either finishes under its JS route or is rebuilt from its ACs by the build graph; tickets are not migrated (ADR-086 §6.3)
+- build-ticket.js, build-feature.js and build-epic.js and their ticket-only steps are removed in a dedicated release with one full green cycle
 - Rollback rehearsed: ac_unit_of_work.enforce=false restores green within one commit
 
 ### phase_store_record_health: Store-Record Health — the store's own claims are true
@@ -283,4 +284,4 @@ The colony detects recurring capability gaps, weak policies (POLICY GAP), candid
 
 ---
 
-*Last regenerated: 2026-10-02T08:57:04Z. Do not edit this file directly — edit `docs/roadmap.json` instead.*
+*Last regenerated: 2026-12-21T20:13:23Z. Do not edit this file directly — edit `docs/roadmap.json` instead.*

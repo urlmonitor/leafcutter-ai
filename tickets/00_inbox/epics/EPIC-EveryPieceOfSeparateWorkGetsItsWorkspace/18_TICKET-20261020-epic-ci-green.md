@@ -1,12 +1,12 @@
 ---
 title: "The epic's PR runs green on CI: fix the 99 Linux test regressions, the lint findings and the AC store checks"
-status: todo
+status: done
 components:
   - build_orchestration
   - worktree_manager
   - commit_guardian
 created: '2026-10-20'
-last_updated: '2026-10-20'
+last_updated: '2026-12-21'
 depends_on: []
 priority: critical
 roadmap_phase: phase_1

@@ -1,0 +1,178 @@
+id: ACS-1800d-3
+title: "A requirement becomes approved only with evidence of a person's approval"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-1700e-3-i, whose readiness is draft,
+    once LF and once CRLF,
+  When the writer is asked to set readiness to approved with no evidence of a
+    person's approval,
+  Then the answer is a refusal that names readiness, the value approved and the
+    missing person's approval,
+  And the file is byte-identical to before.
+
+  Given the same copy,
+  When the writer is asked to set readiness to reviewed with no evidence,
+  Then the answer reports the change landed.
+
+  Given a fresh copy of the same record,
+  When the writer is asked to set readiness to approved with evidence of a person's
+    approval of the kind the writer accepts, naming ACS-1700e-3-i,
+  Then the answer reports the change landed.
+
+  Given a fresh copy of the same record,
+  When the writer is asked to set readiness to approved with evidence of a person's
+    approval that names a different record,
+  Then the answer is a refusal and the file is byte-identical to before.
+depends_on: [ACS-1800d, ACS-1800d-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800d.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      The person-approval grant the writer accepts for readiness approved: {"kind":
+      "person_approval", "record_id", "field": "readiness", "value": "approved",
+      "role": "person", "channel": "atlas" | "terminal", "run_id", "content_sha256",
+      "issued_at", "expires_at", "proof"}, verified by the one function set in
+      _ac_record_authority.py. The approval step (ACS-1800g-2) passes it through
+      unchanged as the evidence input of its readiness call; it never builds or edits one.
+expects_from:
+  - ac_id: ACS-1800d-1
+    contract: >-
+      The ac_record.protected_fields.v1 list; the readiness entry with values
+      ["approved"] and requires "person_approval".
+declared_files:
+  - path: scripts/ac_store/_ac_record_authority.py
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO DECISION 3b, EVIDENCE FOR A PERSON'S APPROVAL. Only a person_approval grant (the
+    shape in delivers_to) whose channel is atlas or terminal is accepted, verified with the
+    same function set, key and rules as ACS-1800d-2 (constant-time proof, record_id and
+    field and value equal the request, lifetime at most 24 hours, content_sha256 equal to
+    the record's current protected-content hash). graph_stage, session and host_node
+    channels never approve (ADR-078 Q2, ADR-085 section 3.1). A self-declared actor kind,
+    relayed_by, a channel field the caller writes or a role string is never evidence.
+  - >-
+    BINDS TO ONE RECORD AND ITS CONTENT. A grant naming another record is refused; a grant
+    issued before the record's requirement-defining content changed is refused, so an
+    approval cannot carry over to edited wording. Changes to amended_by and priority do not
+    change the protected-content hash, so the approval step's earlier calls
+    (ACS-1800g-2) do not invalidate the grant.
+  - >-
+    Only the target value approved is gated; draft and reviewed need no evidence, and
+    lowering approved is not gated here (this record's notes).
+  - >-
+    NO ISSUER EXISTS TODAY. ADR-085's Atlas endpoint and terminal command are planned, so
+    until one ships every readiness approved request through the writer is refused. This
+    is intended (no new self-declared path) and is surfaced as a sequencing caveat for
+    ACS-1800g-2.
+  - >-
+    IT PO HANDBACK DECISION 1, KEY SEAM FOR APPROVAL GRANTS. The approval tests install
+    their key exactly as ACS-1800d-2 defines: assign _ac_record_authority.answer_key_path
+    to a function that returns a temporary key file, and sign the person_approval grant
+    with _ac_record_authority.sign_grant. They never write to the user's real key
+    directory, and no environment variable or request input names the key in production.
+    Reason: one seam for both grant kinds keeps verification a single code path.
+test_intent:
+  - clause: the answer is a refusal that names readiness, the value approved and the missing person's approval
+    needs_test: true
+    reason: Approval without evidence is the self-declared path this record closes, and only an executed request shows it is refused.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Both approval refusals must happen before any write.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: Reviewed needs no evidence and a valid grant unlocks approved, so these pairing controls show the gate is value-scoped and evidence-driven, not refuse-everything.
+  - clause: the answer is a refusal and the file is byte-identical to before
+    needs_test: true
+    reason: A grant for another record must not unlock this one, which only a cross-record grant in a test can show.
+test_spec:
+  - name: test_readiness_approved_without_evidence_is_refused_naming_field_value_and_person_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Run the real command as a subprocess on the frozen real ACS-1700e-3-i (readiness draft; LF and CRLF) asking readiness approved with no evidence; refused_no_authority naming readiness, the value approved and the missing person's approval.
+    proves_clause: the answer is a refusal that names readiness, the value approved and the missing person's approval
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the person_approval condition
+      - drop the readiness approved value condition
+      - the gate always allows
+  - name: test_approval_refusals_leave_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Bytes equal before and after the no-evidence refusal.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_readiness_reviewed_needs_no_evidence_and_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Same copy, set readiness reviewed with no evidence; outcome landed. Then on a fresh copy readiness approved with a valid person_approval grant naming ACS-1700e-3-i (channel terminal, signed with _ac_record_authority.sign_grant under a temporary key installed by assigning _ac_record_authority.answer_key_path, through the test-owned seam runner) lands too.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_grant_naming_a_different_record_does_not_unlock_approval
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: A correctly signed person_approval grant whose record_id is another id is passed for ACS-1700e-3-i; refused_no_authority and the bytes are unchanged. A bad signature would also refuse, so the test signs it validly with sign_grant under the answer_key_path temporary key to prove the record_id binding.
+    proves_clause: the answer is a refusal and the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_authority.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - drop the record_id equals the request condition
+      - drop the content_sha256 condition
+      - accept a graph_stage channel as a person
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Only the target value approved is protected. Draft and reviewed need no evidence,
+  and lowering approved to reviewed is not gated here. OPEN FOR THE IT PO (ACS-1800d's
+  open question): the evidence form. ADR-078 Q2 / ADR-085 state the rule it must meet:
+  a person's answer counts only when it arrives through a person channel (Atlas, or an
+  interactive terminal command), and the graph records the channel. An actor kind of
+  "human" written into the request by the caller is self-declared (ADR-078 Context)
+  and is not evidence (ACS-1800d-4). The evidence must name the record it approves:
+  approval of one record does not unlock another.

@@ -1,0 +1,125 @@
+id: ACS-1800b-2-i
+title: "An unrelated old schema fault does not block a change; an unreadable record is refused untouched"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b-2.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e with one extra top-level key
+    legacy_note that the store's record schema does not define, once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change landed,
+  And the legacy_note line is byte-identical to before.
+
+  Given a frozen byte copy of the real record ACS-200e cut off in the middle of its
+    criteria block so that it no longer loads,
+  When the writer sets work_status to in_progress,
+  Then the answer is a refusal stating that the record cannot be read,
+  And the file is byte-identical to before.
+depends_on: [ACS-1800b-2]
+doc_links:
+  - path: config/ac_store_schema.json
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The schema check before the swap judges the changed field only (this record's
+    decision). A key the schema does not define that is already in the record is carried
+    through unchanged and never reported; an unknown field is refused only when it is the
+    field being written (ACS-1800a-2-ii).
+  - >-
+    A record that does not load is answered refused_unreadable_record, with the loader's
+    error position in the reason, before any lock is taken for writing and before any
+    temporary file exists.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: A whole-record schema check would refuse this legacy record, and only a run on it shows the check is scoped to the changed field.
+  - clause: the legacy_note line is byte-identical to before
+    needs_test: true
+    reason: A writer that dropped or reformatted the unknown key to make the record valid would still land the change.
+  - clause: the answer is a refusal stating that the record cannot be read
+    needs_test: true
+    reason: An unreadable record must be refused rather than overwritten, and only a run on a truly cut-off record shows the branch.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: Writing over an unreadable record would destroy what is left of it, which a byte comparison catches.
+test_spec:
+  - name: test_cli_lands_on_a_record_carrying_a_key_the_schema_does_not_define
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Add a top-level legacy_note key to the frozen real ACS-200e (LF and CRLF), run the set-field command as a subprocess for work_status in_progress, and assert outcome landed with exit status 0; the check judges only the changed field.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - judge the whole record against the schema instead of only the changed field
+  - name: test_legacy_note_line_is_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read the written file as bytes; the legacy_note line is present and equal to before.
+    proves_clause: the legacy_note line is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_record_cut_off_mid_criteria_is_refused_as_unreadable
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: Truncate the frozen ACS-200e bytes inside the criteria block so it no longer loads; outcome refused_unreadable_record with the loader's position in the reason, before any lock or temporary file.
+    proves_clause: the answer is a refusal stating that the record cannot be read
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_unreadable_record_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes equal before and after, and the directory listing is unchanged.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Decision: the schema check before the swap judges the changed field only. Judging
+  the whole record would make every legacy record unwritable, including the fast
+  lane's in_progress flips. The commit-time schema hook stays the whole-record gate.

@@ -5,16 +5,17 @@ type: reference
 category: reference
 status: active
 created: '2026-11-01'
-last_updated: '2026-11-04'
+last_updated: '2026-12-21'
 components:
   - build_orchestration
 related_docs:
   - docs/known-issues/build-orchestration.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260927-status-checker-runs-workflow-shell-commands.md
   - docs/known-issues/build-orchestration/open-low-ki-bo-20261101-shell-reply-schema-admits-a-wrapped-reply.md
   - docs/known-issues/ac-driven-dev/open-high-ki-acd-20261022-rule-check-resolves-the-store-root-against-the-session-cwd.md
   - docs/how-to/resume-a-paused-plan-feature-run.md
+  - docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
 ---
 
 # KI-BO-20261101-plan-feature-script-steps-declined-by-worktree-agent — /plan-feature sends its pause-store and stage-script steps to worktree-agent, which declines them on its charter, and a declined rule check aborts the stage as a BA failure
@@ -163,3 +164,21 @@ had touched only to add `covered_by` links. So the post-gate re-check at `:2915`
 sent the BA back to edit, for findings that belong to the IT-PO stage or to records it only
 linked. The person approved gate-ba, and the stage was committed
 from the main loop (`927934e33`).
+
+## Note 2026-12-21 — PR #1509 closed the pause-store half; the script-step half is still open
+
+PR #1509 (`bb586de72`, AC `ACD-1300e-3` and children `-i`..`vi`) did the part of fix direction 1 that
+the ticket did not name. Every pause-store step (`peek-pause-record`, `read-pause-record`,
+`clear-pause-record`, `clear-pause-record-verify`, `pause-persist`, `pause-persist-verify`) is now one
+plain command sent to `shell-runner` (`templates/workflows-js/_shared/pause-store.js:58-80`, `:117-128`;
+call sites `plan-feature.js:1511`, `:1531`, `:1535`, `:2061`). A declined pause-store step is told
+apart from a result and stated in the run's answer, not only logged (`pause-store.js:73-79`, `:167-183`;
+ACD-1300e-3-v and -vi). That closes Detection bullet 2 and mechanism step 5 (the clear's decline is
+now in the terminal result as `pause_record_note`).
+
+The entry stays open for the stage-script steps. At `bb586de72`, `scriptStepAgentId = "worktree-agent"`
+is still a constant (`plan-feature.js:1912`). It is passed to `runRuleCheck()` (`:1703`; call sites
+`:2575`, `:2626`, `:2752`), to the design, approval-hold, hand-back and approval steps (`:2516`, `:2689`,
+`:2690`, `:2791`), and to `read-covering-ac-titles` (`:1841`). Mechanism steps 2-4 (decline read as a
+failed check, edit budget spent on it) apply unchanged to those steps.
+`TICKET-20261021-PlanFeatureScriptStepsToShellRunner` still covers them.

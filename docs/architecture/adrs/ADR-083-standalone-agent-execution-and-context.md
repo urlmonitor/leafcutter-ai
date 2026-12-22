@@ -1,10 +1,10 @@
 ---
 title: "ADR-083: Standalone Agent Execution and Separable Context"
-description: "A portable single-specialist runner MUST reuse the kernel's CapabilityInvocation/Executor/Result boundary without the decision scheduler, with context preparation and authorized retrieval as separately measurable capabilities, shipped install-relative to any consumer and provable offline."
+description: "Accepted 2026-12-21, amended to match the built runner: a portable single-specialist runner reuses the kernel's CapabilityInvocation/CapabilityResult contract types without the decision scheduler, with its own executor, admission and read budget because the kernel's executor seam does not ship. Context preparation and the eval harness stay separately measurable and are planned. Shipped install-relative to any consumer and provable offline."
 type: adr
-status: draft
+status: active
 created: "2026-12-20"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 deciders:
   - Hendrik
 components:
@@ -33,6 +33,11 @@ related_code:
   - kernel/contracts/context.py
   - kernel/providers/fakes.py
   - scripts/run_kernel.py
+  - kernel/standalone_agent/runner.py
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/read_budget.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/standalone_agent/cli.py
   - scripts/build.py
   - scripts/build_referential_integrity.py
   - config/package_boundary.json
@@ -45,11 +50,28 @@ related_code:
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
-| Date | 2026-12-20 |
+| Status | Accepted 2026-12-21, with §1 and §8 amended to match the runner that was built (see "Amendment 2026-12-21") |
+| Date | 2026-12-20 (proposed); 2026-12-21 (accepted) |
 | Author | Delegated planning author, recording the user's feature direction |
 | Supersedes | None |
-| Implementation | Planning-only. This ADR proposes the architecture; it makes **no** claim that any part is implemented, wired, or proven. All execution surfaces, packaging phases, and eval cases below are planned work requiring separately scoped ACs and tickets via the normal AC-driven path. |
+| Implementation | **Exists:** the runner (`kernel/standalone_agent/runner.py`), the build-generated role catalog, `leafcutter agent run`, the thin LangGraph node (`graph_node.py`), the scripted and Claude Code providers, and the shipped install (`config/package_boundary.json` `standalone-agent-runtime`). One role runs: `SUPPORTED_ROLES = ("business-analyst",)` (`runner.py:38`). **Planned:** context preparation (§4), on-demand retrieval, the eval harness (§6) and a Codex adapter (`providers.py` refuses `codex`). |
+
+### Amendment 2026-12-21
+
+The runner was built before this ADR was accepted, and two MUST rules did not match it:
+
+- §1 required execution through `CapabilityExecutor.ainvoke` and the `nodes_execute` seam. The
+  runner instead calls its provider directly (`runner.py:174`, `providers.run_provider`). It reuses
+  only the contract types `CapabilityInvocation` and `CapabilityResult` (`runner.py:24-25`).
+- §8 required reuse of the kernel's `Admission` and `BudgetPort`. The runner has its own admission
+  errors (`errors.py:20`) and its own read-count budget (`read_budget.py`, `ReadLedger`).
+
+The seam could not ship. `nodes_execute.py` and `capabilities/base.py` import `kernel.config`,
+`kernel.memory`, `kernel.observability`, `kernel.persistence`, `kernel.providers`,
+`kernel.registry` and `kernel.scheduler`. The package boundary ships only `kernel/__init__.py`,
+`kernel/contracts` and `kernel/standalone_agent` (`package_boundary.json:125-134`). BrainCandy chose
+to amend the ADR to what was built, rather than move the runner onto the seam. §1 and §8 below are
+rewritten. §4 and §6 are unchanged and marked planned.
 
 ## Context
 
@@ -146,12 +168,14 @@ flowchart TD
 
 ### 1. A scheduler-free single-capability execution path
 
-The runner MUST execute exactly one capability per invocation through the existing
-`CapabilityExecutor.ainvoke(invocation, ctx)` boundary and the `nodes_execute`-style resolve
-→ run-under-timeout → one-result seam. It MUST NOT require the decision scheduler's routing,
-split, interaction, lifecycle, or integrate nodes, and MUST NOT import LangGraph run state.
-It MUST reuse `CapabilityInvocation`, `CapabilityResult`, and the frozen `ExecutionContext`
-as they stand; it MUST NOT define a second invocation or result type.
+*(Amended 2026-12-21.)* The runner MUST execute exactly one capability per invocation, in the
+same order the kernel seam uses: admit, run the provider under the assignment's time limit, then
+return exactly one result. It MUST NOT require the decision scheduler's routing, split,
+interaction, lifecycle, or integrate nodes, and MUST NOT import LangGraph run state. It MUST
+reuse `CapabilityInvocation` and `CapabilityResult` from `kernel/contracts` as they stand, and it
+MUST NOT define a second invocation or result type. It MUST NOT import kernel packages outside
+the shipped boundary (`kernel/contracts`, `kernel/standalone_agent`). Its executor is its own
+provider dispatch (`providers.run_provider`), not `CapabilityExecutor.ainvoke`.
 
 ### 2. One versioned contract, validated at every edge
 
@@ -176,7 +200,7 @@ distinctly: BLOCKED names a prerequisite. Only a FAILED result with explicit ret
 be represented as a named, explicit disposition, never as an empty or absent result
 (catalog EVAL-B, EVAL-E, EVAL-G, EVAL-H).
 
-### 4. Context preparation as a separately callable capability
+### 4. Context preparation as a separately callable capability *(planned)*
 
 Context preparation MUST be invocable on its own, independent of any agent step. It MUST
 deterministically resolve the mandatory references for a goal, MAY optionally rank the
@@ -191,6 +215,8 @@ budget on every gathered item (catalog EVAL-B, EVAL-C, TEST-2, TEST-3).
 ### 5. Three invocation surfaces under one contract; offline and live kept apart
 
 The installed CLI, evaluation harness and thin LangGraph node call the same library entry.
+The CLI (`cli.py`) and the graph node (`graph_node.py`) both call `run_assignment`. The
+evaluation harness is planned.
 Each live adapter launches **one specialist via Claude Code CLI or Codex CLI** with the role
 instructions and tools for that invocation. Hosting a skill alone does not satisfy this.
 An offline scripted specialist must exercise the same input, tool-request and artifact
@@ -200,7 +226,7 @@ offline fake pass MUST NOT be reported as live-provider proof (catalog EVAL-F, T
 
 The [standalone CLI journey](../../product-truth/flows/leafcutter/standalone-agent-cli.flow.json) can ship first. The installed command validates a [role assignment](../../product-truth/schemas/standalone-cli-assignment.schema.json) and projects a terminal [receipt](../../product-truth/schemas/standalone-cli-result.schema.json) from the shared result. The [first offline proof](../../analysis/agent-execution-context-handoff.md) needs only one installed role, the scripted provider and supplied context. Graph parity and live provider checks have separate evidence.
 
-### 6. Separately measurable evaluation with independent controls
+### 6. Separately measurable evaluation with independent controls *(planned)*
 
 The eval design MUST measure four things on the **same pinned cases** against a frozen
 repository snapshot: the agent alone on curated inputs; preparation alone; interactive
@@ -227,10 +253,19 @@ package's own workspace venv MUST NOT be accepted as evidence (catalog EVAL-K…
 
 ### 8. Authority, and no new external reach
 
-Kernel-owned lifecycle, identity, permission, budget (`BudgetPort`, reserve-before-use), and
-observability remain authoritative; the runner MUST reuse them and MUST NOT re-create them.
-Any capability admitted to the registry MUST carry a valid `Admission` per
-[ADR-055](ADR-055-capability-registry-starts-empty.md). This decision MUST NOT grant any new
+*(Amended 2026-12-21.)* Inside the kernel, kernel-owned lifecycle, identity, permission, budget
+(`BudgetPort`, reserve-before-use), and observability remain authoritative, and any capability
+admitted to the kernel registry MUST carry a valid `Admission` per
+[ADR-055](ADR-055-capability-registry-starts-empty.md). The standalone runner does not ship those
+packages. It MUST therefore enforce its own admission and budget, and both MUST fail closed:
+- Admission refuses an unknown or unsupported role, an invalid assignment, and a read outside
+  the granted `read_roots`, before any provider starts (`errors.AdmissionError`).
+- The budget charges every workspace read against `limits.reads` and blocks when exceeded
+  (`ReadLedger`). The run also stops on `limits.seconds`, and the provider receives
+  `limits.tokens`.
+
+If the kernel's `Admission` or `BudgetPort` is later moved into the shipped boundary, the runner
+SHOULD switch to it rather than keep a second copy. This decision MUST NOT grant any new
 permission to contact an external service, send repository context, publish records, or
 change existing access rights; existing authorization boundaries under
 [ADR-053](ADR-053-intelligence-selection-deterministic-jev-llm-human.md) and
@@ -285,9 +320,9 @@ workflows MUST remain usable.
   input blocks dependent work and identifies the needed reference.
 - Prove offline execution after installation. Record any network requirements of dependency
   bootstrap separately. See the [installation and evaluation prerequisites](../../analysis/agent-execution-context-prerequisites.md).
-- This ADR is planning-only; its links from `CLAUDE.md`, `plan-feature`, and the
-  decision-kernel component doc (when added) make the policy discoverable but MUST NOT be
-  reported as implemented runtime behavior.
+- Only what the Status table lists under **Exists** is implemented. Links to this ADR from
+  `CLAUDE.md`, `plan-feature`, and the decision-kernel component doc MUST NOT report the
+  planned parts (§4, §6, retrieval, Codex) as implemented runtime behavior.
 
 ## Alternatives
 
@@ -296,6 +331,10 @@ workflows MUST remain usable.
   single pinned capability and couples the portable runner to LangGraph run state the
   consumer neither has nor needs — the brief explicitly asks for a path that does not require
   the full scheduler.
+- **Move the built runner onto the `CapabilityExecutor.ainvoke` / `nodes_execute` seam (as §1
+  first required).** Rejected 2026-12-21. The seam imports seven kernel packages outside the
+  shipped boundary (see "Amendment 2026-12-21"), so every consumer install would grow to carry
+  them. The contract types are shared, so the result shape cannot drift from the kernel's.
 - **A second, runner-specific invocation/result type.** Rejected. It would let the portable
   contract drift from the kernel's enforced five-state lifecycle and permission/budget
   invariants, so a consumer result could satisfy the runner while violating the kernel

@@ -5,11 +5,14 @@ type: reference
 category: reference
 status: active
 created: '2026-09-28'
-last_updated: '2026-09-28'
+last_updated: '2026-12-21'
 components:
   - build_orchestration
 related_docs:
   - docs/known-issues/build-orchestration.md
+  - docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - docs/known-issues/build-orchestration/open-low-ki-bo-20261101-shell-reply-schema-admits-a-wrapped-reply.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260927-status-checker-runs-workflow-shell-commands.md
   - docs/known-issues/build-orchestration/open-high-ki-bo-20260901-1620.md
   - docs/how-to/resume-a-paused-plan-feature-run.md
@@ -20,7 +23,8 @@ related_docs:
 - **Severity:** high. The run tells the user it cannot be resumed when it can. A user who believes
   that message re-runs `/plan-feature` from the start or drives the agents by hand, and the
   record that was written is left behind in `paused_runs/`.
-- **Status:** open. No AC. Traced to code.
+- **Status:** **RESOLVED 2026-12-21** under AC `ACD-1300e-3` (children ACD-1300e-3-ii..v; PR #1509, merge
+  commit `bb586de72`). See the Resolution section at the end. Original line, preserved: open. No AC. Traced to code.
 - **Occurrences:** 1 (`/plan-feature` run `wf_a2fd1222-f54`, run id
   `plan-ki-cg-20260831-0713-20260927`, gate `gate-ba`, 2026-09-27)
 - **First seen:** 2026-09-27 · **Last seen:** 2026-09-27
@@ -116,3 +120,36 @@ Ignore the "CANNOT be resumed" message when the record file exists. Re-invoke th
 
 **Pattern:** a strict verify made loose at the input end. The check is exact, the reply shape is
 not enforced, and the agent chosen to produce the reply has its own output contract.
+
+## Resolution — 2026-12-21
+
+**Fixed by** AC `ACD-1300e-3` (children `ACD-1300e-3-ii`..`v`), merged as PR #1509 (`bb586de72`). All
+four read sites named above now go through one shared reader in
+`templates/workflows-js/_shared/pause-store.js`, copied into `plan-feature.js` at build time:
+
+- **Fix directions 1 and 4: done.** `readPauseRecordWithRetry()` (`pause-store.js:117-128`) sends
+  `pause_store.py read` as one plain command to `shell-runner`, the executor ADR-070 charters to run one
+  command and relay it, through `shellStepDispatch()` with `SHELL_REPLY_SCHEMA`
+  (`_shared/workspace-answer.js:146-153`). `exists` is read from the relayed command's **stdout**
+  (`pause-store.js:74`, `:121`). `worktree-agent` and its output contract are no longer involved, so
+  the reply it wrapped in this entry's occurrence cannot arise. The peek, resume read, persist-verify and
+  clear-verify all use this reader (`plan-feature.js:2061`, `:1511`, `pause-store.js:251`,
+  `plan-feature.js:1535`), as does the leftover-record scan (`plan-feature.js:1995`).
+- **A reply that is not a result is named, not misread.** Up to three attempts, each with its own label
+  so a cached bad reply is not replayed (`pause-store.js:119-124`). A decline, prose or a reply without
+  a readable `exists` is a classified failure and quoted as received (`:73-79`, `:87-102`), never "no
+  record".
+- **Fix direction 3: done.** The write's reply is kept. `pausePersistFailureMessage()`
+  (`pause-store.js:191-204`) states "The write reported success (exit status 0). Its output: ..." next
+  to what the read-back found, so a written record behind a failed read-back is visible in the message.
+
+**Tests:** `unit_tests/workflows/test_acd_1300e_3_ii.py` (`test_step_result_is_read_from_the_relayed_stdout`,
+`test_pause_store_requests_go_to_shell_runner_only`), `test_acd_1300e_3_iv.py`
+(`test_unreadable_write_reply_quoted_as_received`, which feeds a wrapped object), `test_acd_1300e_3_v.py`,
+and `test_acd_1300e_3_gaps.py`.
+
+**Not done here:** fix direction 2 (unwrap one level) was not built. If `shell-runner` itself nests its
+whole answer inside `stdout`, the read still fails. It now fails as a quoted "unreadable" reply, not as
+"no record". That residual is
+`KI-BO-20261101-shell-reply-schema-admits-a-wrapped-reply` (`SHELL_REPLY_SCHEMA` has no `required`
+list, `_shared/workspace-answer.js:7-18`), which stays open.

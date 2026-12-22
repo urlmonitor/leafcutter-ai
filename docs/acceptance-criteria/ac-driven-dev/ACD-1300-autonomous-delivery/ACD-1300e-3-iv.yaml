@@ -40,7 +40,7 @@ doc_links:
     relationship: modifies
     status: exists
     relevance: "pauseAtGate(): the write dispatch whose reply is discarded today, and the pause_persist_failed return."
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace.md
     relationship: related
     status: exists
     relevance: "Fix direction 1 (keep the write's reply and report it) and the pattern 'a failure that discards its own evidence'."

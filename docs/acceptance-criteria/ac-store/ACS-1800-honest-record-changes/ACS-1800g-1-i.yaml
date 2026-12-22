@@ -1,0 +1,187 @@
+id: ACS-1800g-1-i
+title: "The fast lane claims, releases and finishes records through the writer, and one refusal never strands the rest"
+component: ac-store
+components:
+  - build_orchestration
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-1.yaml"
+criteria: |
+  Given a temporary repository holding frozen byte copies of the real records
+    ACS-200e, ACS-1100a-4-i and BO-202, once LF and once CRLF, where the BO-202 copy
+    has a second column-0 work_status line,
+  When the fast lane claims all three as one build set, and later releases the claim,
+  Then ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after
+    the release,
+  And BO-202 is reported as refused with its reason at both steps and its file is
+    byte-identical to before,
+  And neither step stops part-way through the set.
+
+  Given ACS-200e claimed, the lane's own green gate passed, and in the repository's
+    test tree a test tagged "# covers: ACS-200e" that fails,
+  When the fast lane marks its built records done,
+  Then ACS-200e stays in_progress and the lane reports the writer's done refusal.
+
+  Given the migration is complete,
+  When the regression test files test_ki_bo_003_ac_yaml_preservation.py (KI-BO-003),
+    test_bo2400e_3_durable_write.py, test_bo2400e_3_i_unwritable_store.py,
+    test_bo2400e_4_crlf_preservation.py (KI-BO-022) and
+    test_ki_bo_023_valueerror_escapes_call_sites.py (KI-BO-023) are run,
+  Then they exercise the writer itself, and every test in them passes.
+depends_on: [ACS-1800g-1, ACS-1800e-1-i, ACS-1800c-2-i]
+doc_links:
+  - path: scripts/build_orchestration/_fl_lifecycle.py
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-023.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per change (outcome from the closed
+      set, reason, record_path); refused_* and failed_write are per-record outcomes the
+      lane records and continues past.
+  - ac_id: ACS-1800e-1
+    contract: >-
+      set_field(id, "work_status", "done") obtains its own done-proof verdict and answers
+      refused_done_proof when a "# covers:"-tagged test fails; the lane passes no test
+      location and no verdict.
+declared_files:
+  - path: scripts/build_orchestration/_fl_lifecycle.py
+    state: existing
+it_requirements:
+  - >-
+    _fl_lifecycle's own read-modify-write (_update_ac_work_status) is deleted; claim,
+    release and mark-done each call the writer once per record and record its answer.
+  - >-
+    PER-RECORD TOLERANCE: a refused, busy, failed_write or internal_error answer for one
+    record is reported with the record id and the writer's reason and never aborts the
+    loop; every other record in the set is still attempted at the same step. No exception
+    from one record's change escapes the loop (KI-BO-023).
+  - >-
+    The lane's green gate stays and is not a substitute for the writer's verdict: a record
+    is reported done only when the writer answers landed or already_set. BEHAVIOUR CHANGE
+    TO FLAG: records built without a passing "# covers:"-tagged test now stay in_progress,
+    which changes what fast-lane-ship.js reports; the lane's report names each such record
+    with the writer's refusal reason.
+test_intent:
+  - clause: ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release
+    needs_test: true
+    reason: Claim and release must still land through the writer on the real LF and CRLF copies.
+  - clause: BO-202 is reported as refused with its reason at both steps and its file is byte-identical to before
+    needs_test: true
+    reason: A duplicate work_status key must be refused untouched, where today's copy writes one of the two lines.
+  - clause: neither step stops part-way through the set
+    needs_test: true
+    reason: The KI-BO-023 abort stranded later records in in_progress, which only a set with a refused middle member shows.
+  - clause: ACS-200e stays in_progress and the lane reports the writer's done refusal
+    needs_test: true
+    reason: The lane's green gate alone must no longer mark done, which a failing tagged test exposes.
+  - clause: they exercise the writer itself, and every test in them passes
+    needs_test: true
+    reason: The five KI regression files must drive the real writer, or they stay green on deleted code paths.
+test_spec:
+  - name: test_fast_lane_claim_and_release_flip_two_records_and_refuse_the_duplicate_key_one
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Temporary git repository with frozen real ACS-200e, ACS-1100a-4-i and BO-202 (BO-202 given a second column-0 work_status line; LF and CRLF); drive the fast lane claim subcommand through fast_lane.main with the argv used in test_bo2400e_3_i_unwritable_store.py, then the release path; ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release.
+    proves_clause: ACS-200e and ACS-1100a-4-i read in_progress after the claim and todo after the release
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - name: test_bo_202_is_reported_refused_with_its_reason_at_both_steps_and_stays_byte_identical
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The claim and release results list BO-202 with the writer's refused_duplicate_key reason; its bytes equal before. Guards KI-BO-023 where the ValueError escaped and stranded records.
+    proves_clause: BO-202 is reported as refused with its reason at both steps and its file is byte-identical to before
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - revert the fix
+      - catch only OSError around the per-record change
+      - write one of the two work_status lines of the duplicated record
+  - name: test_a_refused_middle_record_does_not_stop_the_set
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Order the three ids with BO-202 in the middle; both the claim and the release still process the record after it.
+    proves_clause: neither step stops part-way through the set
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+    must_catch:
+      - abort the loop on the first refused record
+  - name: test_failing_tagged_test_keeps_the_record_in_progress_and_reports_the_done_refusal
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: ACS-200e claimed, green gate passed, and a test tagged covers ACS-200e that fails in the repository test tree; mark_done_built_acs leaves in_progress and the report carries the writer's refused_done_proof reason. Today's lane writes done on its green gate alone.
+    proves_clause: ACS-200e stays in_progress and the lane reports the writer's done refusal
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+    must_catch:
+      - revert the fix
+      - mark done on the lane's own green gate alone
+      - drop the verdict condition
+  - name: test_the_five_fast_lane_regression_files_run_against_the_writer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_ki_bo_003_ac_yaml_preservation.py, test_bo2400e_3_durable_write.py, test_bo2400e_3_i_unwritable_store.py, test_bo2400e_4_crlf_preservation.py and test_ki_bo_023_valueerror_escapes_call_sites.py, adapted per ACS-1800a-2's notes, under pytest in a subprocess with the call-counting plugin; exit 0, same collected counts, none skipped, writer called by claim, release and mark-done.
+    proves_clause: they exercise the writer itself, and every test in them passes
+    code_file: scripts/build_orchestration/_fl_lifecycle.py
+    convention_test_file: unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_lifecycle.py
+  - unit_tests/build_orchestration/test_bo2400e_3_i_unwritable_store.py
+  - unit_tests/build_orchestration/test_ki_bo_023_valueerror_escapes_call_sites.py
+  - unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_lifecycle.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds _update_ac_work_status and the claim, release and mark-done loops that the criteria move onto the writer.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_lifecycle.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  _fl_lifecycle.py:170 _update_ac_work_status (the writer's starting copy) and its
+  callers claim_build_set, release_claim and mark_done_built_acs (:520) become thin
+  callers of the writer or are replaced. KI-BO-023's worse consequence was the release
+  loop aborting and stranding every later record in in_progress forever; the
+  per-record tolerance here closes that for good. BEHAVIOUR CHANGE TO FLAG: the lane's
+  done write is now gated by the done-proof oracle as well as the lane's green gate
+  (ACS-1800e). A record the lane builds without a "# covers:"-tagged passing test now
+  stays in_progress. That is intended (no new phantom-done path), but it changes what
+  fast-lane-ship.js reports.

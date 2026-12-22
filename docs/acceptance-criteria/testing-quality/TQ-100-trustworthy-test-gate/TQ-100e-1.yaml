@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -29,7 +29,26 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+package_surface: true
 it_requirements:
+  config_schema_fragment:
+    type: object
+    properties:
+      testing_quality:
+        type: object
+        properties:
+          enforcement_mode:
+            enum:
+            - report-only
+            - exclude-unbuilt
+            - blocking
+  reference_file_path: templates/scripts/commit_guardian/commit_guardian.json
+  n_location_rule: '1'
+  required_skills:
+  - doc-enforcer
+  post_write_commands:
+  - python scripts/build.py --target-dir .
+  constraints:
   - "DESIGN DECISION (settled): the enforcement-mode setting lives in a dedicated key in the existing commit_guardian.json (canonical source templates/scripts/commit_guardian/commit_guardian.json, deployed copy is a build output per ADR-001), e.g. a `testing_quality` config section with an `enforcement_mode` key. Edit both copies together and keep parity via build.py."
   - "DESIGN DECISION (settled): an environment-variable override (e.g. LEAFCUTTER_TEST_ENFORCEMENT_MODE) takes precedence over the config file so CI can select a mode without editing committed config; the env override accepts the same three values and is validated identically."
   - "Valid modes are exactly: report-only, exclude-unbuilt, blocking. An unrecognized value (config or env) is REJECTED with a message naming the three valid modes — it must NOT silently fall back to blocking (or to any mode)."
@@ -53,7 +72,10 @@ covered_by:
   - TQ-100e-1-i
   - TQ-100e-1-ii
   - TQ-100e-1-iii
-implemented_by: []
+implemented_by:
+  - scripts/ac_store/enforcement_mode.py
+  - scripts/ac_store/pytest_ac_enforcement.py
+  - templates/scripts/commit_guardian/commit_guardian.json
 notes: |
   Mechanism (settled): staged rollout via an explicit config flag with three
   modes.

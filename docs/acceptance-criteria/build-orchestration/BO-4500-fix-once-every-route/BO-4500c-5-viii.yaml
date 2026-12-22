@@ -1,0 +1,142 @@
+id: BO-4500c-5-viii
+title: "The pull-request agent's project context for this repository points at the configured account instead of carrying its own switch recipe"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - llm_authoring
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: prompt
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-5.yaml"
+criteria: |
+  Given this repository's project-local context file for the pull-request agent after this change,
+  When its account section is read,
+  Then it names the install configuration key the shared review step reads the account from,
+  And it says the value is set in the install's own untracked configuration, as in any adopter's
+    install, and in no tracked file,
+  And it contains no account-switch command and no step that tells the agent to check or switch
+    the account itself,
+  And it names no GitHub account for delivery, so the install configuration stays the one source;
+    the git transport lines (the SSH host alias and the repository path) may stay as context.
+
+  Given the same file,
+  When its review-writing standards are read,
+  Then the title limit of 70 characters and the Summary and Test plan structure are still there,
+    unchanged.
+depends_on: [BO-4500c-5, BO-4500c-5-vii, BO-4500c-5-v]
+doc_links:
+  - path: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    relationship: modifies
+    status: exists
+    relevance: "'EMU Account Restriction' section: gh auth status, then 'gh auth switch --user urlmonitor', then warn the user. Becomes a pointer; 'PR Writing Standards' stays."
+  - path: tests/test_pull_request_project_context.py
+    relationship: related
+    status: exists
+    relevance: "test_title_length_limit_70_present and test_pr_summary_structure_present keep passing (second scenario); the account assertions move to BO-4500c-5-vii."
+assigned_agent: llm-expert
+risk_surface: safety
+estimated_complexity: S
+declared_files:
+  - path: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    state: existing
+it_requirements:
+  - The "EMU Account Restriction" section becomes a pointer naming github_delivery.account in the install's untracked skills_config.json and the step that reads it; no gh auth status / gh auth switch step and no account name for delivery remain. The SSH host alias and repository path lines may stay as transport context.
+  - The "PR Writing Standards" section (title at most 70 characters, Summary and Test plan) is left byte-for-byte as it is.
+test_intent:
+  - clause: it names the install configuration key the shared review step reads the account from
+    needs_test: true
+    reason: The pointer must name github_delivery.account exactly, and a renamed key would leave it stale.
+  - clause: it says the value is set in the install's own untracked configuration, as in any adopter's install, and in no tracked file
+    needs_test: false
+    reason: It is explanatory prose whose truth is proven by BO-4500c-5-vii's tracked-file check, not by the wording.
+  - clause: it contains no account-switch command and no step that tells the agent to check or switch the account itself
+    needs_test: true
+    reason: A surviving switch instruction is the KI recipe in this repository's own agent context.
+  - clause: it names no GitHub account for delivery, so the install configuration stays the one source; the git transport lines (the SSH host alias and the repository path) may stay as context
+    needs_test: true
+    reason: The file must not name a delivery account while it may keep the host alias, a distinction a text test checks.
+  - clause: the title limit of 70 characters and the Summary and Test plan structure are still there, unchanged
+    needs_test: true
+    reason: The existing tests for these standards must keep passing after the account section is rewritten.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-5-vii
+  contract: "github_delivery.account in the install's untracked skills_config.json, the key the pointer names."
+test_spec:
+  - name: test_project_context_names_the_install_config_key_the_step_reads
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Reads the account section of .agents/agents/pull-request/PROJECT_CONTEXT.md and asserts it names github_delivery.account exactly and the open_pr.py step that reads it.
+    proves_clause: "it names the install configuration key the shared review step reads the account from"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+  - name: test_project_context_has_no_account_switch_command_or_check_step
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The account section holds no gh auth status, no gh auth switch and no step telling the agent to check or switch the account (the EMU Account Restriction recipe at lines 20-32 today).
+    proves_clause: "it contains no account-switch command and no step that tells the agent to check or switch the account itself"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    must_catch:
+      - revert the fix
+      - keep the gh auth switch step
+      - keep the gh auth status check step
+  - name: test_project_context_names_no_delivery_account_but_may_keep_the_transport_lines
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The file holds no GitHub login for delivery (the literal personal account in the old guard text and warning message) while the SSH host alias and repository path lines may remain, so the checker must tell the alias line from an account statement.
+    proves_clause: "it names no GitHub account for delivery, so the install configuration stays the one source; the git transport lines (the SSH host alias and the repository path) may stay as context"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    must_catch:
+      - revert the fix
+      - keep the literal account name
+      - flag the SSH host alias line as an account
+  - name: test_pr_writing_standards_section_is_unchanged
+    target_dir: tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The PR Writing Standards section still holds the 70 character title limit and the Summary and Test plan structure, and the existing test_title_length_limit_70_present and test_pr_summary_structure_present keep passing.
+    proves_clause: "the title limit of 70 characters and the Summary and Test plan structure are still there, unchanged"
+    code_file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - .agents/agents/pull-request/PROJECT_CONTEXT.md
+  - tests/test_pull_request_project_context.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings:
+  - file: .agents/agents/pull-request/PROJECT_CONTEXT.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its EMU Account Restriction section (lines 11-43) carries the gh auth status and gh auth switch recipe the criteria turn into a pointer, and its PR Writing Standards section (lines 47-86) stays.
+    decision: null
+file_findings_opened_files:
+  - .agents/agents/pull-request/PROJECT_CONTEXT.md
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO GATE (a), the PROJECT_CONTEXT.md half, as refined by BA GATE Q1 (BrainCandy, 2026-12-21):
+  PROJECT_CONTEXT.md points to the KEY; the value lives in this repo's own untracked install
+  configuration, like any adopter's, and in no tracked file. Split from BO-4500c-5-vii
+  because this is prompt text (llm-expert) and that is config plus a test (python-coder); one agent
+  per record. The SSH host-alias and repo-path lines in that section are not delivery logic and may
+  stay as context.

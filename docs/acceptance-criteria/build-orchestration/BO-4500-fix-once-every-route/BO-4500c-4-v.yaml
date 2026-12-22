@@ -1,0 +1,199 @@
+id: BO-4500c-4-v
+title: "The REST path targets the repository the install configuration names, else the one origin points at, SSH host aliases included"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, config]
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the install configuration names the repository acme/widgets,
+  And origin points at git@github.com:someone-else/widgets-fork.git,
+  When the step falls back to the REST path,
+  Then the REST creation is made against acme/widgets.
+
+  Given the install configuration names no repository,
+  When the step falls back to the REST path with origin set, in turn, to
+    git@github.com-urlmonitor:acme/widgets.git,
+    https://github.com/acme/widgets.git,
+    https://github.com/acme/widgets, and
+    ssh://git@github.com/acme/widgets.git,
+  Then in every case the REST creation is made against acme/widgets.
+
+  Given the install configuration names no repository,
+  And origin is the local path /srv/git/widgets.git, from which no owner and name can be read,
+  When the step falls back to the REST path,
+  Then it answers failed with reason_code step_repo_unresolved and a reason naming origin's address,
+  And it makes no REST call.
+
+  Given the install configuration holds the repository key with a value that is not owner/name,
+    for example "widgets",
+  When the step reads it,
+  Then it answers refused with reason_code policy_account_config_invalid naming the key and value,
+  And nothing is sent to the remote.
+depends_on: [BO-4500c-4, BO-4500c-2-ii]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (7): 'Repo comes from config or the origin remote; body still from the file.'"
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: related
+    status: exists
+    relevance: "Gates the fallback on a configured gh_repo and omits it otherwise (:757-761). The L1 widens that to config-or-origin."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: related
+    status: exists
+    relevance: "Parses org/repo from the origin remote URL (:1895) -- by a model, from prose; the step does it in code."
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "Repository Structure: this repo's own origin is git@github.com-urlmonitor:urlmonitor/leafcutter-ai.git, an SSH host alias -- the first case of the second scenario."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    SOURCE. github_delivery.repository of the install configuration (BO-4500c-2-ii) when present,
+    else origin's address. The configured value must be exactly owner/name (two non-empty
+    segments of GitHub-legal characters); anything else is refused policy_account_config_invalid
+    naming github_delivery.repository and the value, in the read-only phase (the BA's single code
+    is kept: no separate policy_repo_config_invalid).
+  - >-
+    ORIGIN PARSING is code, not a model: scp-style user@host:owner/name(.git), ssh://, https://
+    with or without .git and with or without a trailing slash, and an SSH host alias as host; the
+    host part is ignored for owner/name. A local path or any address yielding no owner/name is
+    failed + step_repo_unresolved naming origin's address, before any REST call.
+  - Resolution needs no network and no gh call.
+test_intent:
+  - clause: the REST creation is made against acme/widgets
+    needs_test: true
+    reason: A configured repository must win over origin, which a fork-pointing origin discriminates.
+  - clause: in every case the REST creation is made against acme/widgets
+    needs_test: true
+    reason: Each address form, the SSH host alias above all, is a separate parse a hand-written splitter gets wrong.
+  - clause: it answers failed with reason_code step_repo_unresolved and a reason naming origin's address
+    needs_test: true
+    reason: A local-path origin must fail closed rather than produce a garbage owner/name.
+  - clause: it makes no REST call
+    needs_test: true
+    reason: The failure must precede the REST call, which the stand-in gh records.
+  - clause: it answers refused with reason_code policy_account_config_invalid naming the key and value
+    needs_test: true
+    reason: A one-segment repository value is the malformed case that a split-on-slash check lets through as owner only.
+  - clause: nothing is sent to the remote
+    needs_test: true
+    reason: The config check belongs to the read-only phase, which the unchanged test remote proves.
+delivers_to:
+  agent: python-coder
+  contract: "The resolved repository as owner/name (string) that every review call and the REST creation (BO-4500c-4-iv) target; failed + step_repo_unresolved when none can be read, refused + policy_account_config_invalid when the configured value is malformed."
+expects_from:
+  ac_id: BO-4500c-2-ii
+  contract: "github_delivery.repository (owner/name string, or absent/null) read from the install configuration the step resolved."
+test_spec:
+  - name: test_configured_repository_wins_over_a_fork_pointing_origin
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With github_delivery.repository acme/widgets and origin set to git@github.com:someone-else/widgets-fork.git, the recorded REST call targets repos/acme/widgets/pulls.
+    proves_clause: "the REST creation is made against acme/widgets"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_every_origin_address_form_resolves_to_acme_widgets
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Parametrised over git@github.com-urlmonitor:acme/widgets.git, https://github.com/acme/widgets.git, https://github.com/acme/widgets and ssh://git@github.com/acme/widgets.git, each recorded REST call targets repos/acme/widgets/pulls (this repo's own SSH alias shape included).
+    proves_clause: "in every case the REST creation is made against acme/widgets"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_local_path_origin_is_failed_repo_unresolved_naming_the_address
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With origin /srv/git/widgets.git and no configured repository the answer is failed + step_repo_unresolved naming that address.
+    proves_clause: "it answers failed with reason_code step_repo_unresolved and a reason naming origin's address"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_unresolved_repository_makes_no_rest_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the same fixture the recording fake holds no gh api call.
+    proves_clause: "it makes no REST call"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_one_segment_configured_repository_is_refused_account_config_invalid
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: github_delivery.repository of widgets (and of a/b/c and an empty string) gives refused + policy_account_config_invalid naming github_delivery.repository and the value.
+    proves_clause: "it answers refused with reason_code policy_account_config_invalid naming the key and value"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_malformed_repository_config_sends_nothing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: After the refusal the bare origin's refs are unchanged and the fake gh recorded no call.
+    proves_clause: "nothing is sent to the remote"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_targets_the_resolved_repository_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv, the SSH alias origin and an EMU-refusing fake gh and asserts the REST path hit repos/acme/widgets and the opened answer.
+    proves_clause: "in every case the REST creation is made against acme/widgets"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The SSH host-alias case is the one a hand parse misses: the host part is github.com-urlmonitor,
+  not github.com, and this repository's own origin has that shape. The owner/name is what follows
+  the colon (or the host in a URL form), with a trailing .git removed.
+
+  The fourth scenario reuses policy_account_config_invalid for a malformed repository value; the
+  IT PO may prefer a separate policy_repo_config_invalid in the contract file. Either way it is a
+  policy_ refusal, never "no repository named".

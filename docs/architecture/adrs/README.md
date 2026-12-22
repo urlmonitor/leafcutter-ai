@@ -103,7 +103,7 @@ python scripts/adr_refs.py --index --write
 | [ADR-078](ADR-078-plan-feature-pause-resume-runtime.md) | Active | Which Runtime /plan-feature's Pause, Resume and Human Gates Run On | 2026-10-25 |
 | [ADR-081](ADR-081-wrong-version-pins-replay-replacements-per-work.md) | Active | Wrong-Version Pins Replay Replacements, per Piece of Work, in the Workspace | 2026-10-25 |
 | [ADR-082](ADR-082-declared-replacement-wins-over-pin-and-preparer.md) | Active | A Declared Replacement Wins over a Pin and over the Preparer | 2026-10-30 |
-| [ADR-083](ADR-083-standalone-agent-execution-and-context.md) | Draft | Standalone Agent Execution and Separable Context | 2026-12-20 |
+| [ADR-083](ADR-083-standalone-agent-execution-and-context.md) | Active | Standalone Agent Execution and Separable Context | 2026-12-20 |
 | [ADR-084](ADR-084-langgraph-is-the-orchestration-runtime.md) | Active | LangGraph Is Leafcutter's Orchestration Runtime; Host CLIs Do the LLM Work | 2026-12-21 |
 | [ADR-085](ADR-085-atlas-controls-runs.md) | Active | Atlas Is Where a Person Starts, Follows and Answers Leafcutter Runs | 2026-12-21 |
 | [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) | Active | Moving Every Route onto LangGraph — Order, Parity, Retirement and Paused Runs | 2026-12-21 |

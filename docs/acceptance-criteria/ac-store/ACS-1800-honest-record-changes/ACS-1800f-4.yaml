@@ -1,0 +1,155 @@
+id: ACS-1800f-4
+title: "The writer names files for staging but never stages, commits or edits the parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary git repository whose store holds frozen byte copies of the real
+    records ACS-1100a-4 and ACS-1100a-4-i, once LF and once CRLF, all committed and
+    with an empty index,
+  When the writer sets work_status to in_progress on ACS-1100a-4-i,
+  Then the answer names both the changed record's location and the parent's location
+    as the files to stage,
+  And the git index is unchanged and no commit was made,
+  And the ACS-1100a-4 file is byte-identical to before.
+
+  Given the same repository,
+  When the writer handles an already-set request, a refused request and a failed
+    request on ACS-1100a-4-i,
+  Then none of the three answers names any file to stage,
+  And the git index is unchanged.
+depends_on: [ACS-1800f, ACS-1800f-1]
+doc_links:
+  - path: templates/scripts/commit_step_parents.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    THE WRITER NEVER RUNS GIT. It starts no git process for staging or committing and
+    writes nothing under the git directory; its only filesystem writes are its own
+    temporary copy and the swap of the one record it was asked to change (the lock file
+    lives outside the working tree, ACS-1800b-3).
+  - >-
+    stage is non-empty only for landed: the changed record's repository-relative path,
+    then the parent's when the parent outcome is found. already_set, every refused_*,
+    failed_write and not_landed_read_back_mismatch return stage [].
+  - >-
+    IT PO HANDBACK DECISION 3, SUBPROCESS OBSERVATION. The writer starts processes only
+    through _ac_record_done.start_oracle_child (ACS-1800e-1), and none of its modules
+    imports subprocess elsewhere or calls os.system, os.popen, os.exec* or os.spawn*. The
+    observation is therefore made in the process that runs the writer (through the
+    test-owned seam runner of ACS-1800b-1). The test wraps start_oracle_child to record
+    every argv, and it also replaces subprocess.Popen with a recording subclass so that a
+    process started by any module the writer imports (for example ac_parent_id) is seen
+    too. For a work_status in_progress change both records must be empty, and no recorded
+    argv may start with git in any run. Reason: the launcher count proves the writer's own
+    behaviour, and the Popen record catches a git call hidden in a helper.
+test_intent:
+  - clause: the answer names both the changed record's location and the parent's location as the files to stage
+    needs_test: true
+    reason: The stage list is computed from the record and its found parent, and the commit step relies on both being named.
+  - clause: the git index is unchanged and no commit was made
+    needs_test: true
+    reason: A writer that staged or committed would take the commit step's job, which only inspecting the index and history in a real repository shows.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Naming the parent for staging must not edit it.
+  - clause: none of the three answers names any file to stage
+    needs_test: true
+    reason: A stage list on a non-landed answer would make callers commit an unchanged or broken record.
+  - clause: the git index is unchanged
+    needs_test: true
+    reason: The non-landed paths must also leave the index alone.
+test_spec:
+  - name: test_landed_answer_stage_lists_the_record_and_its_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: git init a temporary repository, commit frozen real ACS-1100a-4 and ACS-1100a-4-i (LF and CRLF) so the index is empty, run the real command for work_status in_progress on the child; answer.stage lists the child's then the parent's repository-relative path.
+    proves_clause: the answer names both the changed record's location and the parent's location as the files to stage
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_writer_neither_stages_nor_commits
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: git diff --cached --name-only is empty and git rev-parse HEAD is the pre-run commit after the landed change; no git process is started by the writer. Observation is made in the process running the writer, through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py), which wraps _ac_record_done.start_oracle_child to record its argv and replaces subprocess.Popen with a recording subclass; for a work_status in_progress change both records are empty and no argv starts with git.
+    proves_clause: the git index is unchanged and no commit was made
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - stage the named files with git add
+      - commit the change
+  - name: test_parent_file_is_byte_identical_after_stage_is_named
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-1100a-4 bytes equal before and after.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_already_set_refused_and_failed_answers_name_no_file_to_stage
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Three requests on the child (the value already set, a refused unknown field, a failed write by _ac_record_guard.create_temp_copy replaced through the seam runner with a function raising PermissionError(errno.EACCES, ...)); each answer has stage equal to the empty list.
+    proves_clause: none of the three answers names any file to stage
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - fill stage on a non-landed answer
+  - name: test_git_index_is_unchanged_after_the_three_non_landed_requests
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: git diff --cached --name-only is empty after the three requests.
+    proves_clause: the git index is unchanged
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The writer NAMES and the commit step STAGES (CLAUDE.md "AC-store commits — stage the
+  parent alongside the child"; ADR-078 §1.2's stage-set script consumes the answer
+  and is out of scope here). Only a landed change produces something to stage.
