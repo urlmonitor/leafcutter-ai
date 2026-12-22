@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a workspace whose installed /leafcutter skill is a copy from before the update and still
@@ -104,7 +104,10 @@ test_intent:
   reason: The refused attempt must be recorded with channel session so a relayed answer is visible afterwards.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
 - DK-1000e-3-i

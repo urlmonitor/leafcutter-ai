@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given before the update the install's kernel settings named the custom decision run location
@@ -245,6 +245,9 @@ amended_by:
 - reason: 'IT PO third pass after the test-design file findings: answer (a) corrected; the take-over reads the root from run.json first, otherwise from the stored task input in the checkpoint (only the take-over may open it); ADR-066 relevance and the unknown-run test_intent reason adjusted.'
   date: '2026-12-22'
   by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

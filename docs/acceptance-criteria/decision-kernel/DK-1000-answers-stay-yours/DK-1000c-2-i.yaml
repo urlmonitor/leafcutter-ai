@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
@@ -64,6 +64,9 @@ amended_by:
 - reason: it-po-technical-enrichment
   date: '2026-12-22'
   by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

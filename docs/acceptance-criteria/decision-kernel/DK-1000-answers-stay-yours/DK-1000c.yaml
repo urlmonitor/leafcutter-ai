@@ -7,8 +7,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   One list of everything waiting on you, decisions and runs alike.
@@ -40,7 +40,10 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
   - DK-1000c-1

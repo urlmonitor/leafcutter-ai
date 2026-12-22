@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given decision run run-2fbb4ef43b1345f6 waits on a question that does not allow free text and
@@ -67,7 +67,10 @@ test_intent:
   reason: The run must stay at the same waiting point while input is rejected, which a test reads from the run records.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

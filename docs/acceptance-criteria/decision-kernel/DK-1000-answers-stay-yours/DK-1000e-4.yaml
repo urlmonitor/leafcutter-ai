@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a workspace with /leafcutter (Claude Code) and $leafcutter (Codex) copies from before the
@@ -139,6 +139,9 @@ amended_by:
     --timeout) in the Claude Code allowed-tools and the Codex prefix rules; `leafcutter answer` stays denied.'
   date: '2026-12-22'
   by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
 - DK-1000e-4-i

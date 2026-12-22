@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d with the options and
@@ -119,7 +119,10 @@ test_intent:
   reason: Approve with and without a condition map to different payloads, and the condition must arrive unchanged.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by:
   - DK-1000d-3-i
