@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkflowBlueprint illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.WorkflowBlueprint (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: bp-<name>"
+    },
+    "name": {
+      "type": "string",
+      "description": "workflow or route name"
+    },
+    "title": {
+      "type": "string",
+      "description": "what it does, for people"
+    },
+    "kind": {
+      "type": "string",
+      "description": "enum: graph_route | kernel_route | sub_graph",
+      "enum": [
+        "graph_route",
+        "kernel_route",
+        "sub_graph"
+      ]
+    },
+    "source_path": {
+      "type": "string",
+      "description": "where it is or will be defined"
+    },
+    "flow_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "product-truth flow id | null; the flow owns the full step contracts"
+    },
+    "start_command": {
+      "type": "string",
+      "description": "how a person starts it"
+    },
+    "description": {
+      "type": "string",
+      "description": "string"
+    },
+    "routes": {
+      "type": "object",
+      "description": "{route: path} for blueprints with routes",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "[{id, label, actor_kind: human|llm|jev|deterministic, human_gate, conditional, gate_options, note?, sub_blueprint?}]",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "llm",
+              "jev",
+              "deterministic"
+            ]
+          },
+          "human_gate": {
+            "type": "boolean"
+          },
+          "conditional": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gate_options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "sub_blueprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "actor_kind",
+          "human_gate",
+          "conditional",
+          "gate_options"
+        ]
+      }
+    },
+    "human_step_count": {
+      "type": "integer",
+      "description": "derived"
+    },
+    "active_run_ids": {
+      "type": "array",
+      "description": "ids of queue runs of this blueprint or containing a level of it",
+      "items": {
+        "type": "string"
+      }
+    },
+    "run_ids_in_dataset": {
+      "type": "array",
+      "description": "the same for every run",
+      "items": {
+        "type": "string"
+      }
+    },
+    "used_by": {
+      "type": "array",
+      "description": "[blueprint name] for a sub_graph: the blueprint(s) it runs inside",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sub_blueprints": {
+      "type": "array",
+      "description": "[WorkflowBlueprint.id] sub-graph blueprints this blueprint runs inside its steps (graphs inside graphs)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "route": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the registered route it starts; null for a sub-graph"
+    },
+    "availability": {
+      "type": "string",
+      "description": "enum: available | planned: planned = the graph is not built yet (ADR-086)",
+      "enum": [
+        "available",
+        "planned"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "title",
+    "kind",
+    "source_path",
+    "flow_ref",
+    "start_command",
+    "description",
+    "routes",
+    "steps",
+    "human_step_count",
+    "active_run_ids",
+    "run_ids_in_dataset",
+    "used_by",
+    "sub_blueprints",
+    "route",
+    "availability"
+  ]
+}

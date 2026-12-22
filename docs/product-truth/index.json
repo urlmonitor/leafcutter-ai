@@ -1964,6 +1964,57 @@
         "total": 47,
         "asof": "2026-12-22"
       }
+    },
+    {
+      "id": "leafcutter/work-dashboard",
+      "type": "flow",
+      "title": "Follow and answer workflow runs in the Atlas work dashboard",
+      "summary": "Stage 1 follows every workflow run read-only, Stage 2 answers what runs ask, Stage 3 adds cost, controls and blueprints.",
+      "kind": "user",
+      "source": "mock",
+      "component": "ux-prototyping",
+      "path": "flows/leafcutter/work-dashboard.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "WorkflowRun",
+        "RunGraphLevel",
+        "HumanItem",
+        "WorkflowBlueprint",
+        "ModelPrice",
+        "RunControlEvent",
+        "PriorityChange",
+        "RunIndexStatus"
+      ],
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "run-overview",
+        "run-states",
+        "run-detail-modal",
+        "sub-graphs",
+        "roll-up",
+        "workspaces",
+        "read-only-priority",
+        "human-items",
+        "refused-answers",
+        "failure-restart",
+        "token-usage",
+        "cost",
+        "pause-resume-archive",
+        "priority-preview",
+        "blueprints",
+        "staged-delivery"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 42,
+        "total": 42,
+        "asof": "2026-12-22"
+      }
     }
   ],
   "by_component": {
@@ -2051,7 +2102,8 @@
         "leafcutter/explore-flows-in-atlas",
         "leafcutter/flow-render-pipeline",
         "leafcutter/generate-product-truth",
-        "leafcutter/product-truth-architecture"
+        "leafcutter/product-truth-architecture",
+        "leafcutter/work-dashboard"
       ],
       "mock_data": [
         "fern-and-fig/catalog",
@@ -2331,7 +2383,11 @@
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "LintSubgraphRun": {
       "canonical_mock_data": {
@@ -2367,7 +2423,11 @@
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "NodeTokenUsage": {
       "canonical_mock_data": {
@@ -2439,7 +2499,11 @@
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "Request": {
       "canonical_mock_data": {
@@ -2488,19 +2552,31 @@
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "RunGraphLevel": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "RunIndexStatus": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "RunnerEvalCase": {
       "canonical_mock_data": {
@@ -2571,13 +2647,21 @@
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     },
     "WorkflowRun": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
       },
-      "flows": {}
+      "flows": {
+        "ux-prototyping": [
+          "leafcutter/work-dashboard"
+        ]
+      }
     }
   },
   "by_flow": {
@@ -3366,6 +3450,32 @@
           "step": "retrieve"
         }
       ]
+    },
+    "leafcutter/work-dashboard": {
+      "component": "ux-prototyping",
+      "level": "journey",
+      "entities": [
+        "WorkflowRun",
+        "RunGraphLevel",
+        "HumanItem",
+        "WorkflowBlueprint",
+        "ModelPrice",
+        "RunControlEvent",
+        "PriorityChange",
+        "RunIndexStatus"
+      ],
+      "mock_data_ref": "leafcutter/work-hub",
+      "path": "flows/leafcutter/work-dashboard.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 42,
+        "total": 42,
+        "asof": "2026-12-22"
+      },
+      "expands": [],
+      "parents": []
     }
   },
   "by_ac": {
