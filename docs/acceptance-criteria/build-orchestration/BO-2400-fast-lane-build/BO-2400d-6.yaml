@@ -45,6 +45,7 @@ declared_files:
   - path: scripts/agent-health/generate_health_report.py
     state: existing
 it_requirements:
+  reference_file_path: scripts/agent-health/agent_telemetry.py
   config_schema_fragment:
     lane_comparison_report:
       type: object
@@ -63,7 +64,6 @@ it_requirements:
     - "weekly_health.py must keep working without a change: it reads avg_total_tokens and none of the renamed fields."
     - "generate_health_report.py must stay importable on its own by file path from the deployed tree (unit_tests/test_bp_900g_4.py), so it must not need a sibling module at import time."
     - "The report only reads: entries already in the sink must not be rewritten."
-hold_reason: reference file pending
 test_intent:
   - clause: >-
       the fast lane shows count 3, total_input_tokens 3,300, total_output_tokens 2,550,
@@ -116,3 +116,61 @@ notes: |
   Built before BO-2400d-7: with the opposite order, entries under the new names would
   count as 0. Entries already in a sink are not rewritten. An entry with neither name
   keeps counting as 0, as today.
+test_spec:
+- name: test_fast_lane_counts_old_new_and_both_name_entries_once
+  target_dir: unit_tests/agent_health/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Sink lines written with json.dumps directly, never through emit_agent_telemetry (after BO-2400d-7 it renames the old names and empties the case). Three fast entries: (tokens_in 500, tokens_out 300, cache_read_tokens 100); (input_tokens 2100, output_tokens 850, cache_read_tokens 0); (input_tokens 700, tokens_in 650, output_tokens 1400, tokens_out 1400, cache_read_tokens 50). build_lane_comparison_report: fast count 3, total_input_tokens 3300, total_output_tokens 2550, total_cache_read_tokens 150, avg_total_tokens 2000. A new-names-only reader, an old-names-only reader and an add-both reader each give other sums.'
+  proves_clause: the fast lane shows count 3, total_input_tokens 3,300, total_output_tokens 2,550, total_cache_read_tokens 150 and avg_total_tokens 2,000
+  code_file: scripts/agent-health/generate_health_report.py
+- name: test_report_has_no_old_total_fields
+  target_dir: unit_tests/agent_health/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Sink lines written with json.dumps directly, never through emit_agent_telemetry (after BO-2400d-7 it renames the old names and empties the case). Three fast entries: (tokens_in 500, tokens_out 300, cache_read_tokens 100); (input_tokens 2100, output_tokens 850, cache_read_tokens 0); (input_tokens 700, tokens_in 650, output_tokens 1400, tokens_out 1400, cache_read_tokens 50). The fast sub-dict contains neither total_tokens_in nor total_tokens_out.'
+  proves_clause: the report has no field named total_tokens_in or total_tokens_out
+  code_file: scripts/agent-health/generate_health_report.py
+- name: test_new_name_wins_per_count_even_at_zero
+  target_dir: unit_tests/agent_health/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'One hand-serialised heavy entry: input_tokens 0, tokens_in 650, tokens_out 200, no output_tokens, cache_read_tokens 0. total_input_tokens 0, total_output_tokens 200, avg_total_tokens 200. Fails a truthiness fallback (650) and a choice of one name set per entry (output 0).'
+  proves_clause: the heavy lane shows total_input_tokens 0, total_output_tokens 200 and avg_total_tokens 200, because the new name wins for each count separately, even at 0, and the old name is read only where the new one is missing
+  code_file: scripts/agent-health/generate_health_report.py
+- name: test_weekly_health_cli_shows_lane_average_over_mixed_names
+  target_dir: unit_tests/agent_health/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Sink lines written with json.dumps directly, never through emit_agent_telemetry (after BO-2400d-7 it renames the old names and empties the case). Three fast entries: (tokens_in 500, tokens_out 300, cache_read_tokens 100); (input_tokens 2100, output_tokens 850, cache_read_tokens 0); (input_tokens 700, tokens_in 650, output_tokens 1400, tokens_out 1400, cache_read_tokens 50). Run scripts/agent-health/weekly_health.py as a subprocess with --telemetry <sink> --no-gh --weeks 1 --format json; lane.lanes.fast has count 3 and avg_total_tokens 2000.'
+  proves_clause: the fast lane shows count 3, total_input_tokens 3,300, total_output_tokens 2,550, total_cache_read_tokens 150 and avg_total_tokens 2,000
+  code_file: scripts/agent-health/generate_health_report.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- scripts/agent-health/generate_health_report.py
+- scripts/agent-health/agent_telemetry.py
+- scripts/agent-health/weekly_health.py
+- unit_tests/feedback/test_bo2400d_telemetry.py
+- unit_tests/test_bp_900g_4.py
+file_findings:
+- file: scripts/agent-health/generate_health_report.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: build_lane_comparison_report sums only tokens_in / tokens_out and returns total_tokens_in / total_tokens_out, so both behaviours the criteria change live here.
+  decision: null
+- file: scripts/agent-health/agent_telemetry.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: 'Reference file: it is the sibling module that defines the sink entry the report reads, standalone and standard-library only like the report must stay.'
+  decision: null
+file_findings_opened_files:
+- scripts/agent-health/generate_health_report.py
+- scripts/agent-health/agent_telemetry.py

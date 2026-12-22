@@ -80,3 +80,55 @@ notes: |
   Separate from BO-2400d-6 and BO-2400d-7 because another agent writes it. One record
   covers both documentation triggers of BO-2400d (reference-doc, how-to), since the pages
   already exist from BO-2400d-4 and BO-2400d-5 and only the names and the rule change.
+test_spec:
+- name: test_field_tables_examples_and_formulas_use_the_new_names
+  target_dir: unit_tests/reference/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: On each of the three pages the record field table rows, JSON/Python examples and formulas name input_tokens / output_tokens. The reference record table matches the token keys emit_agent_telemetry writes for a 500/300/100 call; the reference aggregate table and both report examples list total_input_tokens and total_output_tokens, matching the keys build_lane_comparison_report returns; the how-to table and its cost formula (input_tokens + output_tokens + cache_read_tokens) do the same.
+  proves_clause: every field table, example and formula on those pages uses the new names
+  code_file: docs/reference/build-telemetry.md
+  convention_test_file: unit_tests/reference/test_bo4500d_1_reference_page.py
+- name: test_old_names_appear_only_in_the_one_older_entries_section
+  target_dir: unit_tests/reference/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Whole-word tokens_in / tokens_out (\btokens_in\b does not match total_tokens_in) occur in exactly one section of the reference and nowhere else on the three pages; total_tokens_in and total_tokens_out occur on none. That section names input_tokens and output_tokens and states that older entries are counted, the new name wins when both are present, and no entry is counted twice.
+  proves_clause: 'tokens_in and tokens_out appear only where the reference explains older entries: they are still counted, the new name wins when an entry holds both, and no entry is counted twice'
+  code_file: docs/reference/build-telemetry.md
+  convention_test_file: unit_tests/reference/test_bo4500d_1_reference_page.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/reference/build-telemetry.md
+- docs/how-to/compare-build-lanes.md
+- docs/architecture/components/agent-telemetry.md
+- unit_tests/reference/test_bo4500d_1_reference_page.py
+- scripts/agent-health/agent_telemetry.py
+- scripts/agent-health/generate_health_report.py
+file_findings:
+- file: docs/reference/build-telemetry.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the record field table, the JSON and call examples, the aggregate field table and the formulas that still use the old names.
+  decision: null
+- file: docs/how-to/compare-build-lanes.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the report example, the record field table, the totals table and the cost formula that still use the old names.
+  decision: null
+- file: docs/architecture/components/agent-telemetry.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the record schema table with tokens_in / tokens_out and the statement that caller fields are written unmodified.
+  decision: null
+file_findings_opened_files:
+- docs/reference/build-telemetry.md
+- docs/how-to/compare-build-lanes.md
+- docs/architecture/components/agent-telemetry.md

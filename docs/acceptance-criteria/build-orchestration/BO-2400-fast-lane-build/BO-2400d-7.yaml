@@ -52,6 +52,7 @@ declared_files:
   - path: unit_tests/feedback/test_bo2400d_telemetry.py
     state: existing
 it_requirements:
+  reference_file_path: scripts/agent-health/generate_health_report.py
   config_schema_fragment:
     telemetry_invocation_record:
       type: object
@@ -72,7 +73,6 @@ it_requirements:
     - "agent_telemetry.py must stay loadable on its own by file path (unit_tests/feedback/test_inf_500d_4_v.py does this), so it must not import a sibling module."
     - "The tests in unit_tests/feedback/test_bo2400d_telemetry.py that expect tokens_in / tokens_out in the written entry (they cover BO-2400d-1 and BO-2400d-2) must expect the new names in the same change, together with the field contract in that file's module docstring, including the report fields of BO-2400d-6; no assertion may be dropped."
     - "Must not be merged before BO-2400d-6: the previous report counts new-name entries as 0."
-hold_reason: reference file pending
 test_intent:
   - clause: the appended entry carries input_tokens 500, output_tokens 300 and cache_read_tokens 100
     needs_test: true
@@ -116,3 +116,75 @@ notes: |
 
   Out of scope: that no production caller records these entries today (KI-BO-012), and
   usage.tokens_in / tokens_out in docs/product-truth (standalone runner).
+test_spec:
+- name: test_entry_recorded_with_new_names_carries_the_three_counts
+  target_dir: unit_tests/feedback/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: 'emit_agent_telemetry with lane fast, agent python-coder, input_tokens 500, output_tokens 300, cache_read_tokens 100 into a sink file whose parent directory does not exist yet; read the one appended line back from disk: 500, 300, 100.'
+  proves_clause: the appended entry carries input_tokens 500, output_tokens 300 and cache_read_tokens 100
+  code_file: scripts/agent-health/agent_telemetry.py
+- name: test_written_entry_has_no_old_token_names
+  target_dir: unit_tests/feedback/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Both first scenarios, parametrised: a caller giving input_tokens 500 / output_tokens 300 and a caller giving tokens_in 500 / tokens_out 300 (cache_read_tokens 100). In each, the line read back has neither tokens_in nor tokens_out.'
+  proves_clause: it has no field named tokens_in or tokens_out
+  code_file: scripts/agent-health/agent_telemetry.py
+- name: test_old_names_from_a_caller_are_written_under_new_names
+  target_dir: unit_tests/feedback/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Caller gives tokens_in 500, tokens_out 300: the line read back has input_tokens 500 and output_tokens 300, and the caller''s own dict is unchanged.'
+  proves_clause: the appended entry carries input_tokens 500 and output_tokens 300
+  code_file: scripts/agent-health/agent_telemetry.py
+- name: test_new_input_name_wins_over_old_when_both_are_given
+  target_dir: unit_tests/feedback/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Caller gives input_tokens 700 and tokens_in 650: the line read back has input_tokens 700 and no tokens_in.'
+  proves_clause: the appended entry carries input_tokens 700 and no field named tokens_in
+  code_file: scripts/agent-health/agent_telemetry.py
+- name: test_separate_process_loading_the_emitter_by_path_writes_new_names
+  target_dir: unit_tests/feedback/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: A subprocess loads scripts/agent-health/agent_telemetry.py by file path (no sibling on sys.path), calls emit_agent_telemetry with tokens_in 500 and tokens_out 300 and exits 0; the sink line has input_tokens 500 and output_tokens 300. No production caller records these entries today (KI-BO-012), so the public function is the entry point.
+  proves_clause: the appended entry carries input_tokens 500 and output_tokens 300
+  code_file: scripts/agent-health/agent_telemetry.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- scripts/agent-health/agent_telemetry.py
+- scripts/agent-health/generate_health_report.py
+- unit_tests/feedback/test_bo2400d_telemetry.py
+- unit_tests/agent_health/test_agent_telemetry_failsafe.py
+file_findings:
+- file: scripts/agent-health/agent_telemetry.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: emit_agent_telemetry writes the caller's keys unchanged and its docstring and usage example name tokens_in / tokens_out, so the renaming belongs here.
+  decision: null
+- file: unit_tests/feedback/test_bo2400d_telemetry.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its assertions on the written entry expect the old names and turn red with this change (lines 223-263 and 404-405, with the field contract in the module docstring at lines 19-20 and 45-48).
+  decision: null
+- file: scripts/agent-health/generate_health_report.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: 'Reference file: it is the sibling module in the same area that reads the written entry and resolves the same token fields.'
+  decision: null
+file_findings_opened_files:
+- scripts/agent-health/agent_telemetry.py
+- unit_tests/feedback/test_bo2400d_telemetry.py
+- scripts/agent-health/generate_health_report.py
