@@ -350,10 +350,39 @@ def execute(request: rq.Request, answer: dict) -> dict:
     return answer
 
 
+def _relative_paths(request: rq.Request) -> list[str]:
+    """``request.paths`` with each absolute entry re-spelled relative to the test root.
+
+    DECISION HISTORY: TQ-700b-1-iii. The base run executes in a git-archive checkout
+    under a temp dir; an absolute ``--paths`` entry would still point into the CURRENT
+    tree there, so a regression read as passed / absent_at_base. Both sides are
+    resolved (symlinks followed) so symlinked roots such as /tmp match. A ``::node``
+    suffix is kept intact; relative entries pass through unchanged; an absolute entry
+    outside the test root raises ``request_invalid`` naming the path.
+    """
+    root = request.test_root.resolve()
+    spelled = []
+    for entry in request.paths:
+        file_part, sep, node = entry.partition("::")
+        if not Path(file_part).is_absolute():
+            spelled.append(entry)
+            continue
+        try:
+            rel = Path(file_part).resolve().relative_to(root)
+        except ValueError:
+            raise rq.RequestError(
+                "request_invalid",
+                f"invalid request: path {file_part} is outside the test root {root}, "
+                "so it cannot be compared with the base") from None
+        spelled.append(rel.as_posix() + sep + node)
+    return spelled
+
+
 def run_request(request: rq.Request) -> dict:
     """The answer for *request*: one run, or a before-and-after comparison (TQ-700b-1)."""
     if request.compare_base is None and request.base_answer is None:
         return execute(request, base_answer(uuid.uuid4().hex))
+    request = dataclasses.replace(request, paths=_relative_paths(request))
     plain = dataclasses.replace(request, compare_base=None, base_answer=None)
     if request.base_answer is not None:  # a recorded base run (TQ-700b-2)
         base_run = rq.load_recorded(request.base_answer)

@@ -220,6 +220,7 @@ superseded_by: null
 covered_by:
   - TQ-700b-1-i
   - TQ-700b-1-ii
+  - TQ-700b-1-iii
 implemented_by: []
 notes: |
   unchanged_passing and not_compared are BA additions so every test in the selection lands in exactly
