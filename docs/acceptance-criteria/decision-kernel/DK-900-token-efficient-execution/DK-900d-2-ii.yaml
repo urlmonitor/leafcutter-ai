@@ -1,0 +1,173 @@
+id: DK-900d-2-ii
+title: "A gate pause that cannot be recorded is reported as such, and starting the run again carries on from that gate instead of leaving the stages to be driven by hand"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given planning run wf_799e0215-411 reaches its first approval gate, after the
+    mock-data author drafted the standalone-agent-runner dataset, and the pause record
+    cannot be written or does not read back as written,
+  When the run ends,
+  Then it reports that the pause could not be recorded, naming the gate and the reason,
+    and does not report itself as "waiting",
+  And the drafted dataset is still on disk and the run does not record the person as
+    having chosen to stop,
+  And when the run is started again for the same request in the same workspace, the
+    stages saved before that gate are skipped, the gate is presented again with the
+    drafted dataset found on disk, and the mock-data author does not run again,
+  And after the person approves there, the remaining stages run in that started run
+    as DK-900d-2 defines, with no stage dispatched by the person.
+depends_on:
+  - DK-900d-2
+doc_links:
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1300-autonomous-delivery/ACD-1300e-3.yaml
+    relationship: related
+    status: exists
+    relevance: Fix for the cause (pause record handed to an agent whose role excludes it). This AC covers what the person gets when a record still cannot be written.
+  - path: docs/acceptance-criteria/ux-prototyping/UXP-595-plan-feature-pt-phase/UXP-549.yaml
+    relationship: related
+    status: exists
+    relevance: Crash-resume recognises saved product-truth stages and skips them.
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-2100-entry-point-unblocked/ACD-2100c-5.yaml
+    relationship: related
+    status: exists
+    relevance: Drafted work is kept unless the person chooses to discard it.
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 5.3: state is loaded from the run''s own records, never rebuilt from git.'
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: Known issues KI-BO-20261022 (pause not persisted) that tier 1 removes.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+it_requirements:
+  - A pause counts as recorded only when the checkpoint write and the interaction file both succeed and read back as written; otherwise the run reports 'pause not recorded' with the gate and the reason as structured fields and never reports 'waiting'.
+  - A failed pause must not delete, move or commit the drafted files and must not record a person's stop.
+  - Starting the run again for the same request in the same workspace recognises the saved stages and the reported drafts from the earlier run's run-store records (step runs, saved stages, reported draft paths), never by scanning git or the AC store (ADR-084 section 5.3).
+  - The restarted run re-presents the gate with the drafts found on disk and does not dispatch the authoring node again.
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
+  - The checkpoint database and the run-store files (run.json, interactions/<id>.json, submissions/<id>.json) must live in the run's own directory <operational_log_root>/runs/<run-id>/, in the kernel run-store layout of kernel/persistence/run_store.py, with the root read through the ADR-069 location query (sink_resolution.py --print-location root); no new declaration key (ADR-084 section 5.2).
+  - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
+  - '''Pause not recorded'' (decided): the run record is set to RunStatus blocked with reason code pause_not_recorded and the gate id; run control shows it as ''failed'' with that code (kernel/graphs/run_states.json), never as waiting. Reason: the same treatment as the stale refusal, so no seventh state.'
+test_intent:
+  - clause: it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as "waiting"
+    needs_test: true
+    reason: Reporting 'waiting' after a failed pause is today's defect, which strands the run with nobody able to answer it.
+  - clause: the drafted dataset is still on disk and the run does not record the person as having chosen to stop
+    needs_test: true
+    reason: Losing the draft or recording a stop the person never chose would discard paid work.
+  - clause: when the run is started again for the same request in the same workspace, the stages saved before that gate are skipped, the gate is presented again with the drafted dataset found on disk, and the mock-data author does not run again
+    needs_test: true
+    reason: Skipping saved stages and not re-running the author on restart is what avoids paying for the same draft twice.
+  - clause: after the person approves there, the remaining stages run in that started run as DK-900d-2 defines, with no stage dispatched by the person
+    needs_test: true
+    reason: The remaining stages running inside the restarted run, with no hand dispatch, is the recovery this AC promises.
+delivers_to: null
+expects_from:
+  ac_id: DK-900d-2
+  contract: "Gate pause and continuation steps of a planning run."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  EVIDENCE. wf_799e0215-411 ended at its first gate with pause_persist_failed; the
+  PO, BA and IT PO stages were then dispatched by hand. ACD-1300e-3 removes that cause;
+  this AC makes the failure mode recoverable without a model session driving the run.
+  ASSUMPTION: an uncommitted draft is recognised from the files on disk the
+  authoring step reported. Risk if wrong: the author step would run again (model cost)
+  instead of re-presenting the gate.
+test_spec:
+  - name: test_unrecordable_pause_is_reported_with_gate_and_reason_and_never_as_waiting
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Inject an OSError on the interaction file write, and a case where the file does not read back as written: the run reports 'pause not recorded' with structured gate and reason fields and its status is never waiting. A pause counts as recorded only when checkpoint write and interaction file both read back."
+    proves_clause: "it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as \"waiting\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "revert the fix"
+      - "drop the checkpoint_write_read_back condition"
+      - "drop the interaction_file_read_back condition"
+      - "the gate always allows"
+  - name: test_failed_pause_keeps_the_drafts_and_records_no_stop
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The drafted dataset files are still on disk, not moved or committed; run record holds no cancel/stop by the person."
+    proves_clause: "the drafted dataset is still on disk and the run does not record the person as having chosen to stop"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_restart_skips_saved_stages_represents_the_gate_and_does_not_rerun_the_author
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Start again for the same request in the same workspace: saved stages are recognised from run-store records (not git), the gate is presented with the draft paths found on disk and the scripted mock-data-author call count stays 0."
+    proves_clause: "when the run is started again for the same request in the same workspace, the stages saved before that gate are skipped, the gate is presented again with the drafted dataset found on disk, and the mock-data author does not run again"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_approval_after_restart_runs_the_remaining_stages_in_the_restarted_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Approve at the re-presented gate: PO, BA, IT PO and test designer run in that run with no stage dispatched by the person."
+    proves_clause: "after the person approves there, the remaining stages run in that started run as DK-900d-2 defines, with no stage dispatched by the person"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the planning graph through its public entry with the pause write failing, then rerun it for the same request."
+    proves_clause: "it reports that the pause could not be recorded, naming the gate and the reason, and does not report itself as \"waiting\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - kernel/persistence/run_store.py
+  - kernel/persistence/checkpointer.py
+file_findings: []
+file_findings_opened_files: []

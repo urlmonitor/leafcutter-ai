@@ -1,0 +1,73 @@
+id: DK-1000c-4
+title: 'How-to: the guide for following and answering runs also covers decisions: listing them, answering
+  them, the command carrying them on, and cancelling them'
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the how-to guide for starting, following and answering runs (DK-900f-3),
+  When a reader who has not read the program follows it with a decision started by /leafcutter
+    waiting on them,
+  Then it shows them, in order: the terminal answer command listing the decision's question next
+    to a planning run's question; answering the decision's question; the command carrying the
+    decision on and printing whether it now waits for host work, asks again or has ended;
+    cancelling a waiting decision,
+  And it states that the terminal answer command is always the place to answer and that Atlas is
+    a place to answer only where Atlas in that install can take the answer,
+  And for what each answer to a decision's question does, it links to the decision kernel answer
+    guide (DK-1000d-5) instead of repeating it,
+  And every example shows the output of a real run.
+depends_on:
+- DK-1000c
+- DK-1000c-1
+- DK-1000c-2
+- DK-1000c-3
+- DK-900f-3
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-3.yaml
+  relationship: extends
+  status: exists
+  relevance: The one how-to for start, follow, answer and read a run; extended, not forked.
+- path: docs/how-to/drive-a-graph-run.md
+  relationship: describes
+  status: planned
+  relevance: The guide DK-900f-3 creates.
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+- path: docs/how-to/drive-a-graph-run.md
+  state: to_be_created
+it_requirements:
+- Every command shown must be one the installed tools offer, with output captured from a real run (an offline scripted run counts); follows the how-to convention (docs/how-to/documentation/write-how-to.md) and stays listed in docs/INDEX.md.
+- Extends the guide DK-900f-3 creates; links DK-1000d-5's answer guide for the answer kinds instead of repeating them.
+test_required: false
+test_rationale: DK-1000c-4 extends the graph-run how-to with listing, answering, continuing and cancelling a decision; it is Markdown for readers with no executable path, and its examples come from real runs.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to (DK-1000c). One guide: DK-900f-3's guide gains the decision runs;
+  DK-1000b extends the same guide with what the assistant tells the person. The answer kinds are
+  in the decision kernel answer guide (DK-1000d-5), so the two guides do not overlap.
+file_findings: []
+file_findings_opened_files: []

@@ -55,7 +55,11 @@
     "WorkflowBlueprint",
     "ModelPrice",
     "RunControlEvent",
-    "PriorityChange"
+    "PriorityChange",
+    "RunCheckpoint",
+    "GraphRun",
+    "GraphNodeRun",
+    "NodeTokenUsage"
   ],
   "artifacts": [
     {
@@ -1436,42 +1440,6 @@
       ]
     },
     {
-      "id": "leafcutter/standalone-agent-runner",
-      "type": "mock_data",
-      "title": "Standalone specialist agent runner",
-      "summary": "Synthetic specialist runs with five outcomes, bounded context access, a CLI first-journey (`leafcutter agent run`) with provider-separated exit codes, separate offline and live evaluation cases, and a RoleContract classification of the whole specialist inventory by output contract (active vs legacy, proposal-only / workflow-only / restricted). First delivery exposes the complete plan-feature planning crew (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) plus the independently-buildable test-writer/python-coder build pair.",
-      "component": "decision-kernel",
-      "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
-      "status": "active",
-      "readiness": "draft",
-      "version": 5,
-      "entities": [
-        "SpecialistInvocation",
-        "SpecialistResult",
-        "ContextPreparation",
-        "ContextReference",
-        "RetrievalRequest",
-        "RunnerEvalCase",
-        "RoleContract"
-      ],
-      "tags": [
-        "standalone-runner",
-        "capability-invocation",
-        "context-preparation",
-        "retrieval",
-        "eval",
-        "packaging",
-        "adr-083",
-        "adr-055",
-        "cli",
-        "role-classification",
-        "contract-group",
-        "registry-coverage",
-        "planning-crew",
-        "build-pair"
-      ]
-    },
-    {
       "component": "decision-kernel",
       "id": "leafcutter/standalone-agent-wrapper",
       "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
@@ -1737,6 +1705,50 @@
         "total": 11,
         "asof": "2026-12-21"
       }
+    },
+    {
+      "id": "leafcutter/standalone-agent-runner",
+      "type": "mock_data",
+      "title": "Standalone specialist agent runner",
+      "summary": "Synthetic specialist runs with five outcomes, bounded context access, a CLI first-journey (`leafcutter agent run`) with provider-separated exit codes, separate offline and live evaluation cases, and a RoleContract classification of the whole specialist inventory by output contract (active vs legacy, proposal-only / workflow-only / restricted). First delivery exposes the complete plan-feature planning crew (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) plus the independently-buildable test-writer/python-coder build pair. Also covers token-efficient graph execution: paused specialist runs resumed from a saved checkpoint instead of restarted, multi-node graph runs where only authoring/coding nodes call a model, and per-node token usage compared against the session-driven baseline (offline scripted usage never counted as live).",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 6,
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "ContextReference",
+        "RetrievalRequest",
+        "RunnerEvalCase",
+        "RoleContract",
+        "RunCheckpoint",
+        "GraphRun",
+        "GraphNodeRun",
+        "NodeTokenUsage"
+      ],
+      "tags": [
+        "standalone-runner",
+        "capability-invocation",
+        "context-preparation",
+        "retrieval",
+        "eval",
+        "packaging",
+        "adr-083",
+        "adr-055",
+        "cli",
+        "role-classification",
+        "contract-group",
+        "registry-coverage",
+        "planning-crew",
+        "build-pair",
+        "checkpoint-resume",
+        "graph-orchestration",
+        "token-usage",
+        "langgraph"
+      ]
     }
   ],
   "by_component": {
@@ -2054,6 +2066,18 @@
       },
       "flows": {}
     },
+    "GraphNodeRun": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {}
+    },
+    "GraphRun": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
+      },
+      "flows": {}
+    },
     "GuardrailFinding": {
       "canonical_mock_data": {
         "guardrail-engine": "guardrails/frontend-ac-declarations"
@@ -2103,6 +2127,12 @@
     "ModelPrice": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
+      },
+      "flows": {}
+    },
+    "NodeTokenUsage": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
       },
       "flows": {}
     },
@@ -2183,6 +2213,12 @@
     "RuleCheckVerdict": {
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
+    "RunCheckpoint": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/standalone-agent-runner"
       },
       "flows": {}
     },

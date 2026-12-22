@@ -1,0 +1,165 @@
+id: DK-900d-1-i
+title: "An authoring output that fails a format or limit check is shown at the gate with the check's result, and nothing asks a model to fix it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the business-analyst step of a planning run has written six L2 records under
+    the L1 DK-900b, whose limit is five L2 children,
+  When the check step runs on that output,
+  Then the check fails, naming DK-900b, its six L2 children and the limit of five,
+  And the check step calls no model and has no usage record,
+  And the run pauses at the business-analyst gate showing the drafted records together
+    with the check's result, and offers "edit" and "cancel" but not "approve",
+  And no stage save runs and no model step is started by the run to repair the draft,
+  And when the person chooses "edit", the check's result is passed to the fresh
+    business-analyst step as part of the feedback (DK-900d-3).
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: Record format rules and the tree limit (at most five L2 children per L1) the check step applies.
+  - path: templates/skills/plan-feature/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: Gate choices approve / edit / cancel.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 1.3: a gate payload names the repository paths of the records it asks about.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - The check node runs the existing AC-store checks (scripts/ac_store/validate_ac_schema.py and scripts/ac_store/requirement_rule_check.py, the same checks the stage save would run) as commands and passes their result on unchanged; no format or tree-limit rule is restated in the graph.
+  - The tree limit comes from the AC-store schema configuration the checks read, never a constant in the graph.
+  - 'The gate''s offered choices are derived from the check result: while a check fails, approve is not offered.'
+  - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
+test_intent:
+  - clause: the check fails, naming DK-900b, its six L2 children and the limit of five
+    needs_test: true
+    reason: The failing verdict must name the L1, its six children and the limit, which the check's result carries and the graph must pass on.
+  - clause: the check step calls no model and has no usage record
+    needs_test: true
+    reason: A check that calls a model would put cost back into a routine step and shows as a usage record.
+  - clause: the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers "edit" and "cancel" but not "approve"
+    needs_test: true
+    reason: Offering approve on a failing draft would let the person approve work the save will refuse.
+  - clause: no stage save runs and no model step is started by the run to repair the draft
+    needs_test: true
+    reason: A save or a repair model step after a failed check would commit or rewrite a draft the person has not seen.
+  - clause: when the person chooses "edit", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)
+    needs_test: true
+    reason: Passing the check result into the edit feedback is what lets the fresh step fix the named failure.
+delivers_to: null
+expects_from:
+  ac_id: DK-900d-1
+  contract: "Check steps typed as code steps that run on each authoring step's output before its gate."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ASSUMPTION: "approve" is withheld while a check fails, because the stage save would
+  run the same checks and fail. Risk if wrong: the person could approve a draft that
+  cannot be saved and meets the failure later, at the save step (DK-900d-2-iii).
+test_spec:
+  - name: test_check_fails_naming_the_l1_its_six_children_and_the_limit_of_five
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Tmp AC store with L1 DK-900b and six L2 children; the check node runs the real validate_ac_schema.py/requirement_rule_check.py as subprocesses and its result (unchanged) names DK-900b, 6 children, limit 5; the limit is read from config/ac_store_schema.json, not a graph constant."
+    proves_clause: "the check fails, naming DK-900b, its six L2 children and the limit of five"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_check_step_calls_no_model_and_has_no_usage_record
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step-run record of the check node has node_kind code, model_called false, context_tokens 0 and no usage file exists for it."
+    proves_clause: "the check step calls no model and has no usage record"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_gate_shows_drafts_and_check_result_and_offers_edit_and_cancel_not_approve
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "interrupt payload names the six draft record paths plus the check result; choices are exactly edit and cancel. Companion case: a passing check offers approve. Guards the gate that withholds approve."
+    proves_clause: "the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers \"edit\" and \"cancel\" but not \"approve\""
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the check_passed condition"
+      - "the gate always allows"
+  - name: test_failed_check_runs_no_stage_save_and_no_repair_model_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the failed check the run has no commit step-run and no model step-run after the BA step; the drafts are not committed."
+    proves_clause: "no stage save runs and no model step is started by the run to repair the draft"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_edit_passes_the_check_result_into_the_fresh_business_analyst_feedback
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Choose edit: the fresh BA step's input state keys include the check result text with DK-900b, 6 and 5."
+    proves_clause: "when the person chooses \"edit\", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_planning_graph_is_driven_through_its_public_entry_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run the plan-feature graph (scripted provider, tmp run root) to the BA gate and assert the pause carries the check failure; resume with the person's 'edit' answer through the kernel submission check."
+    proves_clause: "the check fails, naming DK-900b, its six L2 children and the limit of five"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/graphs/plan_feature.py
+  - tests/kernel/integration/test_cancel.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/ac_store/requirement_rule_check.py
+  - kernel/persistence/checkpointer.py
+  - kernel/interaction/submissions.py
+  - templates/bin/requirements-standalone-graph.txt
+file_findings: []
+file_findings_opened_files: []

@@ -1,0 +1,203 @@
+id: DK-900a-3
+title: "A continuation whose assignment changed since the pause is refused before any model use, naming what changed"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given pause record ckpt-0205 was saved from the assignment fingerprint
+    sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356,
+  And criterion UXP-920a-1-i was edited after the pause, so the assignment now
+    fingerprints to
+    sha256:c4a90e7b2d35f1806e9c2b4a7d013f5e8b6c2a9d0f4e7b13c5a8d2e6f9b0a417,
+  When the user answers handback-itpo-0205 and the run tries to continue,
+  Then a check step compares the two fingerprints before any model step runs and
+    refuses the continuation as stale,
+  And the result is "blocked" with a refusal reason that names both fingerprints and
+    the changed criterion UXP-920a-1-i,
+  And the check step records zero model tokens and no fresh run is started in place
+    of the paused one,
+  And ckpt-0205 becomes "refused-stale" with that reason and lists the refused
+    attempt "inv-graph-itpo-0206", and the run's status becomes "blocked".
+depends_on:
+  - DK-900a
+  - DK-900a-1
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: RunCheckpoint ckpt-0205 (refused-stale, refusal_reason), GraphNodeRun nr-0205-3 (resume-check code step, zero tokens), GraphRun gr-plan-0205 (blocked).
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.5: input_fingerprint per ADR-083 section 3 is the retry and staleness key.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/pause.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+it_requirements:
+  - The stale check is a code node between the accepted answer and the model node; staleness is decided by comparing the stored and current input fingerprints only, and no model is asked whether the change matters.
+  - 'The stale check compares the stored and current route fingerprint as well as the assignment fingerprint: a changed route refuses with the same blocked result, naming the route, both route fingerprints and ''route changed'' as what changed; an unchanged route with an unchanged assignment continues (user decision 2026-12-21, DK-900g-3 and DK-900g-3-i).'
+  - The refusal reason must name both fingerprints and every assignment input whose digest changed.
+  - The step must decide before any provider call is made and must record no usage.
+  - On refusal neither a continuation nor a fresh run may start; the refused-stale status and the blocked run status are written through the run store.
+  - 'Stale refusal record (decided): the pause record becomes refused_stale through compare_and_update_pause (DK-900a-1) and the run record becomes RunStatus blocked with reason code stale_assignment or stale_route; run control shows it as ''failed'' with that code (kernel/graphs/run_states.json, user decision 2026-12-21).'
+  - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
+test_intent:
+  - clause: a check step compares the two fingerprints before any model step runs and refuses the continuation as stale
+    needs_test: true
+    reason: The check must run and refuse before any model step, which an ordering bug would reverse.
+  - clause: the result is "blocked" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i
+    needs_test: true
+    reason: The reason must carry both fingerprints and the changed criterion so the person knows what changed.
+  - clause: the check step records zero model tokens and no fresh run is started in place of the paused one
+    needs_test: true
+    reason: Zero tokens on the check step and no fresh run are the cost guarantee and are visible in the run's records.
+  - clause: ckpt-0205 becomes "refused-stale" with that reason and lists the refused attempt "inv-graph-itpo-0206", and the run's status becomes "blocked"
+    needs_test: true
+    reason: The refused-stale status, the listed attempt and the blocked run status are what later attempts and DK-900a-3-i read.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900a-3-i
+    contract: A refused-stale pause record whose reason names the changed input or the changed route.
+  - agent: python-coder
+    ac_id: DK-900g-3-i
+    contract: The stale check comparing the stored and current route fingerprint before any model step, refusing with the blocked result naming the route and both route fingerprints.
+expects_from:
+  ac_id: DK-900a-1
+  contract: An open pause record carrying the assignment fingerprint, the per-input digests, the route and the route fingerprint it was saved from.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-route-fingerprint-and-interaction-core
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900a-3-i
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  "Assignment changed" is decided by fingerprint comparison only (mock
+  invariant: refused attempt's input_fingerprint differs from the checkpoint's).
+  Naming the changed criterion is required so the person knows what changed
+  (PO open question, second half).
+
+  IT PO (2026-12-21, user decision): staleness also covers a changed route. The pause record carries a route fingerprint (DK-900a-1) and this check compares it, so a run waiting in a route an update changed is refused (DK-900g-3-i). The criteria text is unchanged; the route comparison is a technical extension of 'what the run was working on has changed' in DK-900a.
+test_spec:
+  - name: test_stale_check_runs_before_any_model_step_and_decides_on_fingerprints_only
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "In test_dk_800a_3_stale_check.py: record the node order of a resume with a scripted provider; assert the check node runs after the accepted answer and before the model node and that no model is asked. Three cases: unchanged assignment and route continues; changed assignment fingerprint refuses; changed route fingerprint refuses."
+    proves_clause: "a check step compares the two fingerprints before any model step runs and refuses the continuation as stale"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the assignment fingerprint condition"
+      - "drop the route fingerprint condition"
+      - "the gate always allows"
+  - name: test_blocked_reason_names_both_fingerprints_the_changed_criterion_and_the_route_change
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: with UXP-920a-1-i edited assert the blocked reason contains both sha256 values (9b3e27f0... and c4a90e7b...) and 'UXP-920a-1-i' derived from the per-input digests; with a changed route assert it names the route, both route fingerprints and 'route changed'."
+    proves_clause: "the result is \"blocked\" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_check_step_records_zero_tokens_and_starts_no_fresh_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the check step's step record shows model called false and no usage record, the provider counter is 0 and runs/ still holds one run directory."
+    proves_clause: "the check step records zero model tokens and no fresh run is started in place of the paused one"
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_refused_stale_pause_lists_the_attempt_and_run_is_blocked
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: ckpt-0205 reads back status 'refused-stale' with the reason, resume_attempts lists 'inv-graph-itpo-0206' and run.json status is 'blocked' (written through the run store)."
+    proves_clause: "ckpt-0205 becomes \"refused-stale\" with that reason and lists the refused attempt \"inv-graph-itpo-0206\", and the run's status becomes \"blocked\""
+    code_file: kernel/graphs/pause.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_route_fingerprint_ignores_changes_that_keep_nodes_and_edges
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_800a_3_route_fingerprint.py: kernel.graphs.routes returns the same 'sha256:<hex>' route fingerprint across two processes and after a prompt or comment change that keeps node ids, kinds and edges, and a different one when a node or an edge is added."
+    proves_clause: "the result is \"blocked\" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i"
+    code_file: kernel/graphs/routes.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_stale_refusal_is_reachable_from_a_resume_in_a_second_process
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "In test_dk_800a_3_stale_check.py: a subprocess resumes the paused run through the public runtime entry after the assignment file changed and prints the blocked result as JSON."
+    proves_clause: "a check step compares the two fingerprints before any model step runs and refuses the continuation as stale"
+    code_file: kernel/persistence/run_store.py
+  - name: test_refused_stale_status_is_read_back_from_the_run_directory
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "In test_dk_800a_3_stale_check.py: read interactions/ckpt-0205.json and run.json from disk after the refusal and assert 'refused-stale' and 'blocked' with the reason text."
+    proves_clause: "ckpt-0205 becomes \"refused-stale\" with that reason and lists the refused attempt \"inv-graph-itpo-0206\", and the run's status becomes \"blocked\""
+    code_file: kernel/persistence/run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - kernel/standalone_agent/graph_node.py
+  - kernel/persistence/checkpointer.py
+  - kernel/persistence/run_store.py
+  - kernel/contracts/work.py
+  - kernel/contracts/capability.py
+  - kernel/contracts/enums.py
+  - kernel/contracts/interaction.py
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/interaction/ledger.py
+  - tests/kernel/persistence/test_checkpointer_serde.py
+  - tests/kernel/persistence/test_run_store.py
+  - tests/kernel/interaction/test_submissions.py
+file_findings: []
+file_findings_opened_files: []

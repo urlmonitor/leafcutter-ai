@@ -1,0 +1,155 @@
+id: DK-900g-1-ii
+title: "A run engine or saved-state store pin that differs from the version Leafcutter is developed with fails the build, naming both versions"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the developer requirements pin the saved-state store at 3.1.1,
+  And the shipped run requirements file pins it at 3.0.0,
+  When the normal build runs,
+  Then the build fails before it reports success,
+  And the failure names the saved-state store package, the shipped version 3.0.0 and the
+    developer version 3.1.1,
+  And the same failure, naming its two versions, occurs when only the run engine pin differs,
+  And a shipped run requirements file that omits the saved-state store pin altogether fails
+    the build, naming the missing package.
+depends_on:
+  - DK-900g-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6.1: pinned to the same versions as the developer requirements.'
+  - path: requirements-dev.txt
+    relationship: related
+    status: exists
+    relevance: The developer pins the shipped pins must equal.
+  - path: templates/bin/requirements-standalone-graph.txt
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_phases_graph_runs.py
+    state: to_be_created
+it_requirements:
+  - Pins are compared by normalised package name (PEP 503) and exact '==' version against requirements-dev.txt read from the package source at build time.
+  - A differing or missing pin fails the build before it reports success, naming the package and both versions (or the missing package).
+  - The check covers exactly the graph pins (langgraph, langgraph-checkpoint-sqlite) and fails if either is absent from requirements-dev.txt.
+test_intent:
+  - clause: the build fails before it reports success
+    needs_test: true
+    reason: A build that succeeds with a drifted pin ships an untested version.
+  - clause: the failure names the saved-state store package, the shipped version 3.0.0 and the developer version 3.1.1
+    needs_test: true
+    reason: Naming both versions is what tells a maintainer which file to change.
+  - clause: the same failure, naming its two versions, occurs when only the run engine pin differs
+    needs_test: true
+    reason: The engine pin drifting alone must fail the same way.
+  - clause: a shipped run requirements file that omits the saved-state store pin altogether fails the build, naming the missing package
+    needs_test: true
+    reason: An omitted pin would let pip pick any version, which is worse than a drift.
+delivers_to: null
+expects_from:
+  ac_id: DK-900g-1
+  contract: "The shipped run requirements file with both pins."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - dependency
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Edge case of
+  DK-900g-1. Why: the install is checked against the versions Leafcutter's own tests ran on;
+  a silent drift between the two would make every consumer-side guarantee in DK-900g untested.
+  The saved-state format of the store is version-bound, so drift also threatens DK-900g-3.
+test_spec:
+  - name: test_drifted_saved_state_pin_fails_the_build_before_success
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Private copy with the shipped requirements-standalone-graph.txt pinning langgraph-checkpoint-sqlite==3.0.0 while requirements-dev.txt says 3.1.1; build.py subprocess exits non-zero, no success line."
+    proves_clause: "the build fails before it reports success"
+    code_file: scripts/build.py
+    must_catch:
+      - "drop the version equality condition"
+      - "drop the missing pin condition"
+      - "drop the package name normalisation condition"
+      - "the gate always allows"
+  - name: test_failure_names_the_package_shipped_version_and_developer_version
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "stderr names langgraph-checkpoint-sqlite, 3.0.0 and 3.1.1."
+    proves_clause: "the failure names the saved-state store package, the shipped version 3.0.0 and the developer version 3.1.1"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_run_engine_pin_drift_fails_the_same_way
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Pin langgraph==1.2.11 in the shipped file; same failure naming langgraph and both versions."
+    proves_clause: "the same failure, naming its two versions, occurs when only the run engine pin differs"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_omitted_saved_state_pin_fails_naming_the_missing_package
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Delete the langgraph-checkpoint-sqlite line from the shipped file; build fails naming the missing package; also a requirements-dev.txt without either pin fails."
+    proves_clause: "a shipped run requirements file that omits the saved-state store pin altogether fails the build, naming the missing package"
+    code_file: scripts/build_phases_graph_runs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - config/package_boundary.json
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+  - kernel/contracts/enums.py
+  - kernel/persistence/base.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - requirements-dev.txt
+  - scripts/build.py
+  - scripts/build_closure_guard.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - scripts/build_referential_integrity_closure.py
+  - templates/bin/leafcutter
+  - templates/bin/requirements-standalone-graph.txt
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/_standalone_package_sources.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+  - unit_tests/test_bp_900g_8_ii.py
+file_findings: []
+file_findings_opened_files: []

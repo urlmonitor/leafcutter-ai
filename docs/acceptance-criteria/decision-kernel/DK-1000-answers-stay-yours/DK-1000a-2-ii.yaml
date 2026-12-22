@@ -1,0 +1,71 @@
+id: DK-1000a-2-ii
+title: A decision the person cancels in the terminal wakes the session once, and the session stops without
+  touching the decision
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b is waiting for the person on question
+    q-approve-7c7d and the /leafcutter session is waiting on it in the background,
+  When the person cancels the decision with the terminal answer command,
+  Then the session, woken once with the state "cancelled" (DK-1000c-3), tells the person the decision was cancelled from the terminal,
+  And it runs no further kernel command for run-7c7d6474612b438b.
+depends_on:
+- DK-1000a-2
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Today's installed /leafcutter text; section 2 waiting_human and section 3 human answer are
+    the relay this goal removes.
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+- path: kernel/adapters/claude_code/SKILL.md
+  state: existing
+it_requirements:
+- On a wake-up with the state cancelled the text has the session report the cancel and stop; it runs no status, resume, wait or cancel for that run id afterwards.
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+test_required: false
+test_rationale: DK-1000a-2-ii is the /leafcutter prose for the cancelled wake-up; whether the session then stays quiet is live model behaviour, while the cancel and its single wake-up are tested under DK-1000c-3.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000a-2
+  contract: The /leafcutter text section that handles each wake-up state, including cancelled.
+- ac_id: DK-1000c-3
+  contract: A terminal cancel that sets the run state to cancelled and wakes the waiting session once with that state.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  The cancel and the single wake-up are DK-1000c-3's; this AC holds what the session does with it.
+file_findings:
+- file: kernel/adapters/claude_code/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still tells the session to ask the person with AskUserQuestion and to submit the human answer with relayed_by (sections 2 and 3), the behaviour the criteria replace.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/claude_code/SKILL.md

@@ -1,0 +1,136 @@
+id: DK-900g
+title: "Use the same savings in every project you install Leafcutter into"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Install anywhere; start, pause, resume and read runs with no extra setup.
+
+  A fresh install into one of your own projects brings everything a planning or build
+  run needs, so you can start a run there, let it pause for you, pick it up again and
+  read its result and costs without copying anything by hand, without a database
+  server or other service, and without a copy of Leafcutter's own source; if a needed
+  piece is missing you are told which one instead of the run failing silently.
+depends_on:
+  - DK-900
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 6 is the shipping rule this L1 serves: the run engine and its saved-state
+      store ship to adopters as a declared, install-relative dependency (6.1), a build
+      deploy phase carries the run packages and every file they read is covered by the
+      closure guard (6.2), and routes not yet moved keep working on an install without
+      them (6.3).
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+    relationship: related
+    status: exists
+    relevance: >-
+      A1.4: starting, running, resuming, listing and answering a run works with no Neo4j
+      configured or reachable, and neo4j is not in the required run requirements.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 7: offline-first install, install-relative paths and the intra-package
+      closure guard this L1 extends from one specialist to whole runs.
+  - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700e.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Precedent to build on, not duplicate: installing one specialist into any
+      repository, running it offline and keeping it working after updates.
+  - path: templates/bin/requirements-standalone-graph.txt
+    relationship: related
+    status: exists
+    relevance: >-
+      The install-relative requirements file for runs; today it pins the run engine only
+      and lacks the saved-state store pin ADR-084 6.1 requires.
+  - path: scripts/build_phases_standalone_agent.py
+    relationship: related
+    status: exists
+    relevance: >-
+      The existing deploy phase for the standalone specialist; the pattern the run
+      packages' deploy phase follows rather than a second copy.
+delivers_to: null
+expects_from: null
+documentation_triggers:
+  - how-to
+  - component-diagram
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900g-1
+  - DK-900g-2
+  - DK-900g-3
+  - DK-900g-4
+  - DK-900g-5
+implemented_by: []
+change_target:
+  - dependency
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  ORIGIN (2026-12-21, product-owner, /plan-feature run wf_799e0215-411). Seventh and last
+  L1 under DK-900, added on the user's decision at the IT PO gap review ("Auslieferung
+  (ADR-084 section 6)"): without it DK-900a-d and every graph run can be built and used
+  only inside Leafcutter's own checkout, not in a project Leafcutter is installed into.
+
+  WHY A SEPARATE PROMISE. DK-900a-f define what a run does and how it is reached; none
+  of them promises that the run works in an adopter's project. The saving DK-900 sells
+  is worth nothing to a customer whose install cannot start a run. This is a shipping
+  promise, checkable on its own, and buildable independently of the siblings' behaviour
+  (it carries whatever run packages exist at build time).
+
+  WHAT THE BA SHOULD DECOMPOSE (benefit level; technical constraints are IT PO work).
+  - Everything a run needs ships with the install, pointing at where it was installed:
+    the run engine and its saved-state store as declared, pinned dependencies (ADR-084
+    6.1; the requirements file gains the saved-state store pin), and the run packages
+    DK-900a-d declare (kernel/graphs/, kernel/persistence/, kernel/observability/)
+    carried by a build deploy phase (6.2).
+  - The build refuses to ship a run package that reads a module or data file the
+    install does not carry (closure guard, ADR-083 section 7; CLAUDE.md "New Hook / Gate
+    Dependencies Must Be in the Build Deploy-Manifest").
+  - A plain project with no database server, no Neo4j, no Langfuse and no Leafcutter
+    source can start, pause, resume, list and read a run (ADR-084 A1.4 and 8.2); neo4j
+    and langfuse are not required dependencies.
+  - A missing run dependency gives a clear message naming it; routes not yet moved to
+    runs keep working on an install without the run dependencies (ADR-084 6.3).
+  - A supported update refreshes the run packages in place without disturbing the
+    user's own work or their saved runs (DK-700e's update promise, extended to runs).
+
+  BOUNDARIES (cite, do not restate).
+  - DK-700e: installing and updating the single standalone specialist. DK-900g reuses
+    its install, offline and update promises and extends them to multi-step runs; the
+    deploy phase follows scripts/build_phases_standalone_agent.py, not a second pattern.
+  - DK-900a-f: what runs do (pause and resume, code steps, measured usage, planning
+    runs, the shared way in, answering and continuing). DK-900g only promises those
+    work after install; it adds no run behaviour.
+  - DK-900e-1: where runs are stored and seen across worktrees; DK-900g makes sure that
+    storage works in an adopter's project.
+
+  CHECKABLE BENEFIT. In a fresh, unrelated project with Leafcutter installed and the
+  run requirements installed, and with no Neo4j, Langfuse, server or Leafcutter source
+  present, a run can be started, pauses for the person, is resumed and its result and
+  costs are read; the build fails when a shipped run package reads a file the install
+  does not carry; neo4j and langfuse are absent from the required run requirements.
+
+  Docs: a how-to (enable and use runs in your own project, including what to install
+  and what a missing-piece message means) and a component diagram of what the install
+  carries for runs and where it comes from in the build.
+
+  PRIORITY. medium by authoring default; the user sets priority at approval.

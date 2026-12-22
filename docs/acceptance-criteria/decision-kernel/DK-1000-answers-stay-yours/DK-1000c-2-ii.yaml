@@ -1,0 +1,147 @@
+id: DK-1000c-2-ii
+title: If the terminal answer command stops while carrying a decision on, the recorded answer is kept
+  and continuing the run does not ask the question again
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the person answered "approve" for q-approve-7c7d of decision run run-7c7d6474612b438b in the
+    terminal answer command and the answer was recorded with the channel "terminal",
+  When the terminal answer command is stopped (the person presses Ctrl-C or closes the terminal)
+    before run-7c7d6474612b438b reaches its next stop,
+  Then the answer stays recorded once for q-approve-7c7d with the channel "terminal",
+  And the run list no longer shows run-7c7d6474612b438b as waiting on q-approve-7c7d,
+  And continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from
+    an agent session, carries the run on from the recorded answer,
+  And q-approve-7c7d is not asked again and no second answer entry is written for it.
+depends_on:
+- DK-1000c-2
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5-v.yaml
+  relationship: related
+  status: exists
+  relevance: An answer recorded just before a graph run's process stops is kept; same rule for decision runs.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: '5.1: continue carries no decision, so a session may continue.'
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/decision_runs.py
+  state: to_be_created
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- The ledger entry is written before the continuation starts, so stopping the command (Ctrl-C, a closed terminal, the Windows console close event) can never lose it.
+- After an interrupted continuation the run is never shown as waiting on the answered interaction; the run command's continue operation (DK-900e-4) resumes from the recorded answer, from a terminal or a session.
+- Continuing writes no second ledger entry for the answered interaction (first write wins, DK-900f-5).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the answer stays recorded once for q-approve-7c7d with the channel "terminal"
+  needs_test: true
+  reason: Losing the recorded answer when the terminal stops would make the person answer twice.
+- clause: the run list no longer shows run-7c7d6474612b438b as waiting on q-approve-7c7d
+  needs_test: true
+  reason: Showing the run as still waiting on an answered question sends the person back to a done question.
+- clause: continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from an agent session, carries the run on from the recorded answer
+  needs_test: true
+  reason: Continue must carry the run on from the recorded answer from either caller.
+- clause: q-approve-7c7d is not asked again and no second answer entry is written for it
+  needs_test: true
+  reason: A second answer entry would break first-write-wins and the audit of who answered.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000c-2
+  contract: The continuation that starts only after the ledger entry is written.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Because the answer command now does the continuing (DK-1000c-2), the person's terminal holds a
+  running decision. Stopping it must lose neither the answer nor the run. Which state the list
+  shows for a run whose process stopped without a pending question is DK-900's (continue
+  operation, DK-900e-4); this AC only requires that it is not shown as waiting on the answered
+  question.
+test_spec:
+- name: test_stopped_answer_command_leaves_one_ledger_entry_with_channel_terminal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Run the answer command as a subprocess, hold the provider on a sentinel file, kill the process after the ledger entry exists; read submissions/q-approve-7c7d.json from disk: one entry, channel "terminal".'
+  proves_clause: the answer stays recorded once for q-approve-7c7d with the channel "terminal"
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_run_list_after_the_interruption_does_not_show_the_answered_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: After the kill, the list no longer shows run-7c7d6474612b438b waiting on q-approve-7c7d.
+  proves_clause: the run list no longer shows run-7c7d6474612b438b as waiting on q-approve-7c7d
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_continue_from_terminal_or_session_carries_the_run_on_from_the_recorded_answer
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Parametrised caller (terminal, agent session): the continue operation carries the run on from the recorded answer.'
+  proves_clause: continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from an agent session, carries the run on from the recorded answer
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_continue_asks_nothing_again_and_writes_no_second_answer_entry
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Ledger file of q-approve-7c7d is byte-equal before and after continue and no second interaction for it exists.
+  proves_clause: q-approve-7c7d is not asked again and no second answer entry is written for it
+  code_file: kernel/graphs/decision_runs.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_continue_through_the_installed_launcher_after_an_interrupted_answer
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `continue run-7c7d6474612b438b` subprocess after the kill; one JSON outcome object.
+  proves_clause: continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from an agent session, carries the run on from the recorded answer
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/integration/test_cancel.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []
