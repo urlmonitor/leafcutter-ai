@@ -1,4 +1,4 @@
-id: BO-1400d-6
+id: BO-1400d-4-i
 components:
   - build_orchestration
   - review_system
@@ -7,7 +7,7 @@ readiness: approved
 priority: medium
 title: "A build route surfaces an INCONCLUSIVE review hold to a person and never retries it as a code defect"
 component: build-orchestration
-level: L2
+level: L3
 status: active
 req_status: draft
 work_status: todo
@@ -24,14 +24,10 @@ criteria: |
   And when the same review phase signs off not passed because of a blocking finding instead, the
     route's existing handling of a defect is unchanged
 depends_on:
-  - BO-1400d
   - BO-1400d-4
 doc_links:
-  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
-    relationship: parent
-    status: exists
   - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d-4.yaml"
-    relationship: related
+    relationship: parent
     status: exists
     relevance: "Decides that INCONCLUSIVE holds the change until a person releases it; this record keeps the build routes from turning that hold into a coder rework loop."
   - path: templates/workflows-js/build-ticket.js
@@ -98,6 +94,13 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (check-ac-tree-limits: BO-1400d had 6 L2 children, max 5): renamed from
+      BO-1400d-6 and demoted from L2 under BO-1400d to L3 under BO-1400d-4, the record whose
+      hold-reason contract it consumes. depends_on and the parent doc_link now name BO-1400d-4;
+      test_spec names follow the new id. Criteria, readiness and priority unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -110,7 +113,7 @@ notes: |
   re-dispatched as if the code were wrong. The fast lane already halts on a blocked review
   and needs no change.
 test_spec:
-  - name: test_bo_1400d_6_c1
+  - name: test_bo_1400d_4_i_c1
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -118,7 +121,7 @@ test_spec:
     description: "Given a stubbed pr-reviewer sign-off of blocker carrying the INCONCLUSIVE hold reason for write-release-notes, the build-ticket.js blocker handling halts with a message naming write-release-notes and the unanswered questions."
     proves_clause: "the route stops and surfaces the hold to a person, naming \"write-release-notes\" and the unanswered questions"
     code_file: templates/workflows-js/build-ticket.js
-  - name: test_bo_1400d_6_c2
+  - name: test_bo_1400d_4_i_c2
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -129,7 +132,7 @@ test_spec:
     must_catch:
       - "drop the inconclusive hold condition"
       - "classify the hold as mechanical"
-  - name: test_bo_1400d_6_c3
+  - name: test_bo_1400d_4_i_c3
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -137,7 +140,7 @@ test_spec:
     description: "A blocker sign-off carrying a defect finding instead still reaches the failure classifier and today's mechanical / cross_agent handling."
     proves_clause: "when the same review phase signs off not passed because of a blocking finding instead, the route's existing handling of a defect is unchanged"
     code_file: templates/workflows-js/build-ticket.js
-  - name: test_bo_1400d_6_reachable_from_real_entry
+  - name: test_bo_1400d_4_i_reachable_from_real_entry
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit

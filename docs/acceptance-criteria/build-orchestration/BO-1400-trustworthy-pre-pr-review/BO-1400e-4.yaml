@@ -62,8 +62,14 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- by: ac-tree-split
+  at: "2026-12-22"
+  reason: >-
+    Tree depth fix: the component diagram BO-1400e-5 moved under this record as BO-1400e-4-i;
+    covered_by gains it. Criteria, readiness and priority unchanged.
 superseded_by: null
-covered_by: []
+covered_by:
+  - BO-1400e-4-i
 implemented_by: []
 change_target: docs
 risk_surface: internal

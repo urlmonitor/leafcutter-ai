@@ -1,4 +1,4 @@
-id: BO-1400e-5
+id: BO-1400e-4-i
 components:
   - build_orchestration
   - review_system
@@ -7,7 +7,7 @@ readiness: approved
 priority: medium
 title: "Component diagram: which reviews carry the question set, and which declare they do not"
 component: build-orchestration
-level: L2
+level: L3
 status: active
 req_status: draft
 work_status: todo
@@ -25,13 +25,13 @@ criteria: |
     shown reaching the same review component
   And the commit-time check of BO-1400e-2 is shown reading every review definition's declaration
 depends_on:
-  - BO-1400e
+  - BO-1400e-4
   - BO-1400e-1
   - BO-1400e-2
   - BO-1400e-3a
-  - BO-1400e-3b
+  - BO-1400e-3a-i
 doc_links:
-  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-4.yaml"
     relationship: parent
     status: exists
   - path: docs/architecture/diagrams/bo-1400-review-question-set-components.md
@@ -66,10 +66,17 @@ amended_by:
     reason: >-
       User decision at the plan-feature final gate: three routes, not four. The routes clause now names
       ticket build, fast lane and on demand (no pull-request pre-open); depends_on re-pointed from the
-      superseded BO-1400e-3 to its successors BO-1400e-3a and BO-1400e-3b.
+      superseded BO-1400e-3 to its successors BO-1400e-3a and BO-1400e-3b (now BO-1400e-3a-i).
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (check-ac-tree-limits: BO-1400e had 7 L2 children, max 5): renamed from
+      BO-1400e-5 and demoted from L2 under BO-1400e to L3 under BO-1400e-4: the diagram draws the
+      review population the reference page writes down. depends_on names BO-1400e-4 instead of
+      BO-1400e and BO-1400e-3a-i instead of BO-1400e-3b; the parent doc_link names BO-1400e-4. Criteria, readiness and priority unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []

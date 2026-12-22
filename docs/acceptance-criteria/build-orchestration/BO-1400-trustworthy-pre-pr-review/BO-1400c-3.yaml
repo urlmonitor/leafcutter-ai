@@ -82,6 +82,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- by: ac-tree-split
+  at: "2026-12-22"
+  reason: >-
+    Tree depth fix: the note's reference to BO-1400d-6 follows its rename to BO-1400d-4-i. Criteria, readiness and priority unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -94,7 +98,7 @@ notes: |
   record's own it_requirement the step is then reported INCONCLUSIVE naming that limitation.
   With the user's decision on BO-1400d-4 this means the change is HELD until a person
   releases it with a stated reason, and build routes surface the hold instead of sending it
-  back to the coder (BO-1400d-6). Giving the reviewer a way to start workflows is not in
+  back to the coder (BO-1400d-4-i). Giving the reviewer a way to start workflows is not in
   scope here; it would need its own record.
 test_spec:
   - name: test_bo_1400c_3_c1

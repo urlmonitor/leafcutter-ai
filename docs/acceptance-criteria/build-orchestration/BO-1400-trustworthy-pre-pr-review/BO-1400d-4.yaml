@@ -59,10 +59,10 @@ it_requirements:
 - The INCONCLUSIVE part, the release and its reason appear side by side in the review output.
 - 'Decided by the user 2026-12-22: INCONCLUSIVE HOLDS the change until a person releases it (Option A). It is
   neither passed through nor turned into an automatic failure of the code; how build routes handle the hold
-  without a coder rework loop is BO-1400d-6.'
+  without a coder rework loop is BO-1400d-4-i.'
 delivers_to:
   agent: python-coder
-  contract: "The review's not-passed sign-off carries a reason that tells an INCONCLUSIVE hold apart from a defect BLOCKER. Consumed by BO-1400d-6."
+  contract: "The review's not-passed sign-off carries a reason that tells an INCONCLUSIVE hold apart from a defect BLOCKER. Consumed by BO-1400d-4-i."
 expects_from:
   ac_id: BO-1400d-1
   contract: "The INCONCLUSIVE outcome whose effect on the change this record decides."
@@ -96,12 +96,18 @@ amended_by:
       person releases it (Option A), not pass-through and not auto-fail. Added the clause "the change
       stays held until a person releases it ..." with its test_intent and test_spec entry; the open-decision
       it_requirement and note now record the decision. delivers_to now names the hold-reason contract that
-      the new build-route follow-up BO-1400d-6 consumes.
+      the new build-route follow-up BO-1400d-6 (now BO-1400d-4-i) consumes.
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix: the build-route follow-up BO-1400d-6 moved under this record as BO-1400d-4-i;
+      covered_by gains it and the delivers_to and it_requirements references follow the new id. Criteria, readiness and priority unchanged.
 superseded_by: null
-covered_by: []
+covered_by:
+  - BO-1400d-4-i
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary

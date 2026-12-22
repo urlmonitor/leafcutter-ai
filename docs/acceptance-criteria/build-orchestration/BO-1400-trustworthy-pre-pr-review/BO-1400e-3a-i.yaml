@@ -1,4 +1,4 @@
-id: BO-1400e-3b
+id: BO-1400e-3a-i
 components:
 - build_orchestration
 - review_system
@@ -8,7 +8,7 @@ priority: medium
 title: The ticket-build and fast-lane routes into the pre-merge self-review ask the same questions as the on-demand
   route; neither narrows them away
 component: build-orchestration
-level: L2
+level: L3
 status: active
 req_status: draft
 work_status: todo
@@ -25,11 +25,10 @@ criteria: |
   And when a route passes the review its own instructions, those instructions do not remove
     or replace any question from the question set
 depends_on:
-- BO-1400e
-- BO-1400e-1
 - BO-1400e-3a
+- BO-1400e-1
 doc_links:
-- path: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml
+- path: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-3a.yaml
   relationship: parent
   status: exists
 - path: docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e-3.yaml
@@ -107,13 +106,20 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (check-ac-tree-limits: BO-1400e had 7 L2 children, max 5): renamed from
+      BO-1400e-3b and demoted from L2 under BO-1400e to L3 under BO-1400e-3a, whose on-demand
+      route its criteria already measure the other two routes against. depends_on and the parent
+      doc_link name BO-1400e-3a; test_spec names follow the new id. Criteria, readiness and priority unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 test_spec:
-  - name: test_bo_1400e_3b_c1
+  - name: test_bo_1400e_3a_i_c1
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -121,7 +127,7 @@ test_spec:
     description: "The ticket-build review phase (build-ticket.js and build-feature.js) and the fast-lane review step both reach a reviewer that produces the three records for check-widget-names. Static check of the skill text: it proves the written rule, not that a model obeys it."
     proves_clause: "each of those review outputs carries a switch-on record, a real-way-in record and a seen-by record for \"check-widget-names\""
     code_file: templates/workflows-js/build-ticket.js
-  - name: test_bo_1400e_3b_c2
+  - name: test_bo_1400e_3a_i_c2
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -129,7 +135,7 @@ test_spec:
     description: "All three routes load the same single question set, so the questions are the same in the same words; no route prompt carries its own copy. Static check of the skill text: it proves the written rule, not that a model obeys it."
     proves_clause: "the questions asked are the same in all three routes' outputs (ticket build, fast lane and on demand), in the same words"
     code_file: templates/workflows-js/fast-lane-ship.js
-  - name: test_bo_1400e_3b_c3
+  - name: test_bo_1400e_3a_i_c3
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
@@ -137,7 +143,7 @@ test_spec:
     description: "The pr-reviewer dispatch prompts in build-ticket.js, build-feature.js and fast-lane-ship.js pass change-specific context only and do not inline, remove, reword or replace a question. Static check of the skill text: it proves the written rule, not that a model obeys it."
     proves_clause: "when a route passes the review its own instructions, those instructions do not remove or replace any question from the question set"
     code_file: templates/workflows-js/fast-lane-ship.js
-  - name: test_bo_1400e_3b_reachable_from_real_entry
+  - name: test_bo_1400e_3a_i_reachable_from_real_entry
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit

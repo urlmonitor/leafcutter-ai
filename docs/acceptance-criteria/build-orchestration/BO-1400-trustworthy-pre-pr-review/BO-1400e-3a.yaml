@@ -48,7 +48,7 @@ it_requirements:
   not list, remove, reword or replace questions of the question set (BO-1400e-1).
 - 'There is no separate pull-request pre-open route (user decision 2026-12-22): neither templates/agents/pull-request.md
   nor templates/workflows/pull-request.md dispatches pr-reviewer on main. The pre-merge self-review has three routes:
-  the ticket build and the fast lane (BO-1400e-3b) and on demand (this record).'
+  the ticket build and the fast lane (BO-1400e-3a-i) and on demand (this record).'
 delivers_to: null
 expects_from:
   ac_id: BO-1400e-1
@@ -73,12 +73,18 @@ amended_by:
       User decision at the plan-feature final gate: the pre-merge self-review has three routes, not four;
       there is no pull-request pre-open dispatch site. Criteria, title, test_intent and test_spec narrowed to
       the one prompt route left here, on-demand /pr-review (templates/workflows/pr-review.md). The ticket-build
-      and fast-lane routes stay in BO-1400e-3b.
+      and fast-lane routes stay in BO-1400e-3b (now BO-1400e-3a-i).
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix: BO-1400e-3b (the ticket-build and fast-lane routes) moved under this record
+      as BO-1400e-3a-i; covered_by gains it and the it_requirements reference follows the new id. Criteria, readiness and priority unchanged.
 superseded_by: null
-covered_by: []
+covered_by:
+- BO-1400e-3a-i
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary

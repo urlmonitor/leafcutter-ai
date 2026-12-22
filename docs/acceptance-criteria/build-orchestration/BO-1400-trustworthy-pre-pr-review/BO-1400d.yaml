@@ -53,12 +53,17 @@ amended_by:
   - by: plan-feature-approve
     at: "2026-12-22"
     reason: >-
-      covered_by gains BO-1400d-6 (build routes do not retry an INCONCLUSIVE hold as a code defect).
+      covered_by gains BO-1400d-6, now BO-1400d-4-i (build routes do not retry an INCONCLUSIVE hold as a code defect).
       Criteria unchanged. The open decision in the notes was taken by the user on 2026-12-22: not yet
       verified HOLDS the change until a person releases it (BO-1400d-4).
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - by: ac-tree-split
+    at: "2026-12-22"
+    reason: >-
+      Tree depth fix (6 L2 children, max 5): BO-1400d-6 moved under BO-1400d-4 as the L3
+      BO-1400d-4-i and leaves covered_by; the note's reference follows the new id. Criteria, readiness and priority unchanged.
 superseded_by: null
 covered_by:
   - BO-1400d-1
@@ -66,7 +71,6 @@ covered_by:
   - BO-1400d-3
   - BO-1400d-4
   - BO-1400d-5
-  - BO-1400d-6
 implemented_by: []
 documentation_triggers:
   - reference-doc
@@ -92,6 +96,6 @@ notes: |
   HOLDS the change from merging, or only marks the review incomplete, is an explicit
   L2 decision. Do not let it fall out of an implementation choice.
   DECIDED 2026-12-22 by the user: it HOLDS the change until a person releases it
-  (BO-1400d-4); build routes surface the hold instead of reworking it (BO-1400d-6).
+  (BO-1400d-4); build routes surface the hold instead of reworking it (BO-1400d-4-i).
 
   Authored at the PO stage of /plan-feature; L1 only. BA decomposes to L2/L3.
