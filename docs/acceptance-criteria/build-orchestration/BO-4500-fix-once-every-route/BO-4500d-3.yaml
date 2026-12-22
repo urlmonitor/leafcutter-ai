@@ -1,0 +1,439 @@
+id: BO-4500d-3
+title: "Every catch-up result is compared line by line with the shared line as just fetched, and losing any of its content stops the catch-up and names each file -- the branch's own deliberate deletions are listed, not stopped"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given a merge base M0 in which src/a.py has 10 lines and docs/cards/c.md has 1 line,
+  And origin's main at M1 appended 2 lines to src/a.py and grew docs/cards/c.md to 43 lines,
+  And feature/x's own ordinary commit F1 deleted line 5 of src/a.py and added src/b.py,
+  When the catch-up step is called,
+  Then the answer is merged,
+  And audit.compared_against and judged_against both equal M1 as fetched in this call,
+  And deleted_shared_content is empty,
+  And own_deletions lists src/a.py with 1 deleted line.
+
+  Given feature/x carries an earlier merge commit of origin's main M1 in which docs/cards/c.md
+    was left at its 1 pre-merge line while M1 had it at 43 lines,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/cards/c.md with 42 deleted lines,
+  And no merge commit exists on feature/x after the call and HEAD is unchanged,
+  And the merge of M2 is left in progress with merge_in_progress true, so a person can restore
+    the lines and call again.
+
+  Given a merge base M0 in which src/a.py has the 10 lines "L1" to "L10",
+  And feature/x's own ordinary commit F1 deleted the line "L5",
+  And origin's main at M1 appended the 3 lines "N1", "N2", "N3" to src/a.py,
+  And feature/x carries an earlier merge commit of M1 whose src/a.py is "L1" to "L4" and "L6" to
+    "L10", without "N1", "N2" and "N3",
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists src/a.py with 3 deleted lines,
+  And own_deletions lists src/a.py with 1 deleted line, the line "L5" that F1 removed.
+
+  Given feature/x behind origin's main, where origin's main has b.txt with 3 lines,
+  And the workspace's pre-commit check removes b.txt from the index while the merge commit is
+    being recorded, so the committed tree lacks b.txt although the audited result had it,
+  When the step is called and the merge is clean,
+  Then the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason
+    naming b.txt,
+  And merge_commits lists the merge commit that was recorded, which stays on feature/x because the
+    step never resets,
+  And merge_sha is null and the answer is never merged.
+
+  Given the same workspace, where the pre-commit check changes the index but the committed tree
+    still holds every line of origin's main,
+  When the step is called and the merge is clean,
+  Then the answer is merged with audit.result_tree equal to the tree of the recorded merge commit.
+depends_on: [BO-4500d, BO-4500d-1, BO-4500d-2]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'Post-origin/main-merge diff audit' (HARDENED SOURCE as amended in 2d9d43cf3): two-dot diff against a freshly fetched origin/main, correct before or after the merge commit; never three-dot; numstat columns are added, deleted, path; every deletion must be one you can explain."
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: describes
+    status: exists
+    relevance: "C6 :159-161 -- merge / freshness exists only as CLAUDE.md prose; consolidation target sync_with_main.py: fetch, merge, additive-only audit, halt on deletions (:170)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Four near-deletions in one session, each caught only by the manual additive-only audit this record automates."
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+  - path: templates/scripts/sync_step_audit.py
+    state: existing
+  - path: config/sync_step.json
+    state: existing
+  - path: docs/reference/sync-with-main-step.md
+    state: existing
+it_requirements:
+  - >-
+    TWO-DOT, AGAINST THE FRESH TIP. The audit compares the result tree with the tree of the commit
+    fetched in this call (judged_against). The result tree is the merged index before any merge
+    commit, or HEAD's tree on the up_to_date path. The audit never compares against the merge base
+    (three-dot), and never against a ref this call did not just update. audit.compared_against is
+    judged_against.
+  - >-
+    D1 ATTRIBUTION RULE (gate-PO), LINE BY LINE AND FAIL-CLOSED. Only the two-dot deletions are
+    judged: the lines (for a binary, the content) present in judged_against's tree and absent from
+    the result. Each such line counts as the branch's own deletion only when an ordinary
+    (single-parent) commit of the branch, reachable from HEAD and not from judged_against, removed
+    that same occurrence of that line. The match is made line by line, never by count: no file's
+    shared loss may be derived as lines missing minus lines the branch deleted, and equal line
+    text alone is not a match. A deletion that cannot be matched uniquely to such a removal counts
+    as shared loss. A removal made inside any merge commit, inside the merge in progress or in its
+    resolution never counts as the branch's own. own_deletions is a subset of the two-dot
+    deletions: a line the branch removed that judged_against no longer has is not listed. An
+    ordinary commit that deleted or renamed a file owns only the lines the file had at that
+    commit; lines the shared line added to the path afterwards are shared loss. A binary is the
+    branch's own only when an ordinary commit replaced or deleted exactly the content
+    judged_against has. Each list's deleted_lines for a file is the number of that file's
+    deletions attributed to that list, so a file can appear in both lists.
+  - >-
+    deletions_found leaves the fresh merge in progress (merge_in_progress true) with HEAD unchanged
+    and no merge commit. The step never aborts (gate-BA decision). The audit runs on every outcome
+    that reaches a judgement: merged, up_to_date, deletions_found, and every continuation.
+  - >-
+    RE-AUDIT THE COMMITTED TREE (independent review M-1, user decision 2026-12-21). A pre-commit
+    check may change the index while the merge commit is recorded, and git commits the changed
+    index. So after recording a merge commit, the step compares that commit's tree with the audited
+    result tree. When they differ, the commit's tree is audited against judged_against by the same
+    D1 rule. Shared loss in it answers refused with step_committed_tree_lost_shared_content (family
+    step_, action stop), the reason naming each file and its lost line count, and merge_commits
+    listing the commit, which stays because the step never resets, reverts or amends. Otherwise the
+    answer is merged and audit describes the committed tree. Add the code to
+    config/sync_step.json and the reference page's step_ table; adding a code is not a breaking
+    change, so answer_version stays 1.
+  - >-
+    Deterministic: both lists are sorted by path, and two calls over the same repository state give
+    byte-identical answers. Performance: for a repository the size of this package, the audit adds
+    no more than 10 seconds to a call on CI hardware, not counting network time.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Fresh-fetch and additive-only audit behaviour for the regression record BO-4500d-5 (R1, R3,
+    R4, R5). On every audited outcome, audit is {compared_against: judged_against, files_differing,
+    result_tree, shared_tree}. deleted_shared_content and own_deletions are sorted lists of {path,
+    deleted_lines: integer >= 1 or "binary", whole_file: boolean}. deletions_found is answered
+    before any merge commit, with the merge left in progress (or, on the up_to_date path, with no
+    merge started).
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found, deleted_shared_content, own_deletions, audit."
+test_intent:
+  - clause: "the answer is merged"
+    needs_test: true
+    reason: An audit that halts on the branch's own legitimate edit would stop every real branch, the reading D1 rejected.
+  - clause: "audit.compared_against and judged_against both equal M1 as fetched in this call"
+    needs_test: true
+    reason: Comparing against a ref other than the one just fetched is the 2026-09-07 stale-ref failure.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: A branch's own removal reported as shared-line loss would raise a false halt.
+  - clause: "own_deletions lists src/a.py with 1 deleted line"
+    needs_test: true
+    reason: The branch's own removals must be listed with their count, not dropped, so a reviewer can see them.
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: This is the 2026-07-23 shape, a clean merge carrying an earlier loss, and a three-dot comparison reports nothing for it.
+  - clause: "deleted_shared_content lists docs/cards/c.md with 42 deleted lines"
+    needs_test: true
+    reason: The count must come from comparing with the fresh tip, and a three-dot or merge-base comparison gives zero.
+  - clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    needs_test: true
+    reason: Auditing after the commit instead of before would record the lossy merge on the branch.
+  - clause: "the merge of M2 is left in progress with merge_in_progress true, so a person can restore the lines and call again"
+    needs_test: true
+    reason: An abort here would hide what was lost and break the continuation rule.
+  - clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
+    needs_test: true
+    reason: Splitting one file's removals between the branch and the shared line is the hardest attribution case, and a per-file yes or no gets it wrong.
+  - clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    needs_test: true
+    reason: The own count must come from matching the line F1 removed, and a count-subtraction rule gives the same figure while attributing the wrong lines.
+  - clause: "the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason naming b.txt"
+    needs_test: true
+    reason: Without a check of the committed tree, a check that edits the index makes the step answer merged with origin's lines gone, as the independent review reproduced.
+  - clause: "merge_commits lists the merge commit that was recorded, which stays on feature/x because the step never resets"
+    needs_test: true
+    reason: A caller must find the recorded commit in the answer, and a reset to hide it would break the step's never-reset limit.
+  - clause: "merge_sha is null and the answer is never merged"
+    needs_test: true
+    reason: merged is the one status consumers push on, so it must never cover a lossy commit.
+  - clause: "the answer is merged with audit.result_tree equal to the tree of the recorded merge commit"
+    needs_test: true
+    reason: A check that edits the index without losing shared content must not stop every catch-up, and the audit block must describe what was committed, not the pre-check index.
+test_spec:
+  - name: test_own_ordinary_deletion_does_not_stop_the_catch_up
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Merge base M0 with a 10-line src/a.py and a 1-line card; origin M1 appends 2 lines and grows the card to 43; F1 deletes line 5 of src/a.py and adds src/b.py; runs the step as a subprocess and asserts merged."
+    proves_clause: "the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - every deletion halts
+      - drop the own ordinary commit condition
+  - name: test_audit_compares_against_the_tip_fetched_in_this_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same fixture with the local origin/main ref left stale; asserts audit.compared_against and judged_against both equal M1."
+    proves_clause: "audit.compared_against and judged_against both equal M1 as fetched in this call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - compare against the pre-fetch ref
+      - compare against the merge base
+  - name: test_own_removal_is_not_reported_as_shared_content_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts deleted_shared_content is an empty list in the same run."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_own_deletion_is_listed_with_its_line_count
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts own_deletions equals one entry for src/a.py with deleted_lines 1 and whole_file false."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_clean_merge_carrying_an_earlier_loss_answers_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "An earlier merge commit of M1 left the card at 1 line while M1 had 43; origin then moves to M2 changing only src/d.py; the step merges M2 without conflict; asserts deletions_found."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - compare three-dot against the merge base
+      - skip the audit after a clean merge
+      - the gate always allows
+  - name: test_lost_card_lines_are_counted_against_the_fresh_tip
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts deleted_shared_content has docs/cards/c.md with deleted_lines 42."
+    proves_clause: "deleted_shared_content lists docs/cards/c.md with 42 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - compare three-dot against the merge base
+      - audit only the lines present in the merge base
+  - name: test_deletions_found_is_answered_before_any_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD is unchanged and no new commit exists after the call."
+    proves_clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - audit after the merge commit is recorded
+  - name: test_deletions_found_leaves_the_merge_in_progress
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts MERGE_HEAD equals M2 and merge_in_progress is true, and that a second call after the lines are restored finishes it."
+    proves_clause: "the merge of M2 is left in progress with merge_in_progress true, so a person can restore the lines and call again"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge on deletions found
+  - name: test_one_file_split_between_own_and_shared_loss_is_attributed_per_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Real-repository history: merge base M0 has src/a.py as L1..L10; F1 (ordinary commit) deletes L5; origin M1 appends N1, N2, N3; the earlier merge commit of M1 on feature/x leaves src/a.py as L1..L4, L6..L10 without N1..N3; origin then moves to M2 changing only src/d.py; the step merges M2 cleanly. Asserts deletions_found and deleted_shared_content src/a.py with 3 deleted lines (N1, N2, N3)."
+    proves_clause: "deleted_shared_content lists src/a.py with 3 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute removals per file as a yes or no
+      - drop the own ordinary commit condition
+      - subtract the branch's own deletion count from the total
+  - name: test_own_deletion_is_the_line_f1_removed_not_just_a_count_of_one
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same L1..L10 / L5 / N1..N3 history; asserts own_deletions equals exactly one entry for src/a.py with deleted_lines 1 and whole_file false. A variant fixture where the earlier merge also dropped L7, which F1 did not remove, asserts the own entry stays 1 (L5 only) while the shared count rises to 4, so the own line is matched to F1's removal of L5 and not derived from any count."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - list own deletions by count without matching the line F1 removed
+      - match own deletions by line text, ignoring which occurrence
+  - name: test_duplicate_line_text_is_not_matched_to_the_branchs_own_removal
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "Independent review M-2. Real history: f.txt has a line 'common'; F1 (ordinary commit) deletes it; origin's main later adds a different 'common' line elsewhere in f.txt; the conflict resolution drops only main's new 'common'. Asserts deletions_found with deleted_shared_content f.txt 1 line and no own entry covering it, so equal line text alone never matches the branch's removal."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_step_audit.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_3_audit.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+  - name: test_ambiguous_repeated_line_loss_counts_as_shared
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "D1 fail-closed case left open by the M-2 fix. Real history: the shared line's f.txt holds the same text 'x' several times, one occurrence from a commit F1 of the branch later removed, others the shared line added; the result loses one of the shared line's own occurrences of 'x' while the tip still holds more 'x' lines than were lost. Asserts deletions_found with that occurrence in deleted_shared_content, never in own_deletions."
+    proves_clause: "own_deletions lists src/a.py with 1 deleted line, the line \"L5\" that F1 removed"
+    code_file: templates/scripts/sync_step_audit.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_3_audit.py
+    must_catch:
+      - count an ambiguous lost line as the branch's own
+  - name: test_check_that_drops_shared_content_from_the_commit_is_refused
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: discrimination
+    description: "Independent review M-1. Workspace pre-commit hook runs git rm --cached b.txt; origin's main has b.txt with 3 lines and the branch is behind; runs the step. Asserts refused with step_committed_tree_lost_shared_content, reason naming b.txt, merge_commits holding HEAD (a merge commit whose second parent is the fetched tip), merge_sha null, and HEAD not reset."
+    proves_clause: "the answer is refused with reason_code step_committed_tree_lost_shared_content and a reason naming b.txt"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+    must_catch:
+      - audit only the index before the commit
+      - reset the recorded merge commit
+  - name: test_lossy_commit_is_listed_in_merge_commits_and_kept
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts merge_commits equals [HEAD], HEAD's parents are the pre-call head and judged_against, and the branch still points at it after the call."
+    proves_clause: "merge_commits lists the merge commit that was recorded, which stays on feature/x because the step never resets"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+  - name: test_lossy_commit_is_never_answered_merged
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts status is not merged and merge_sha is null."
+    proves_clause: "merge_sha is null and the answer is never merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+  - name: test_check_that_edits_the_index_without_loss_still_merges
+    target_dir: unit_tests/scripts/sync_with_main/
+    framework: pytest
+    angle: failure
+    description: "Workspace pre-commit hook appends a line to a branch-own file and stages it; asserts merged, and audit.result_tree equals HEAD^{tree} of the recorded merge commit (which differs from the pre-hook index tree)."
+    proves_clause: "the answer is merged with audit.result_tree equal to the tree of the recorded merge commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/sync_with_main/test_bo4500d_2_iii_checks.py
+    must_catch:
+      - report the pre-hook index tree as result_tree
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-line-by-line-fail-closed-attribution
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+  - reason: user-decision-2026-12-21-reaudit-committed-tree-and-duplicate-line-test
+    by: user
+superseded_by: null
+covered_by: [BO-4500d-3-i, BO-4500d-3-ii, BO-4500d-3-iii, BO-4500d-3-iv, BO-4500d-3-v, BO-4500d-3-vi, BO-4500d-3-vii, BO-4500d-3-viii]
+implemented_by: []
+notes: |
+  COVERAGE POINTS 1 AND 3, D1.
+  - The comparison is between the result (the merged tree, before any merge commit) and the tip of
+    the shared line fetched IN THIS CALL. Freshness itself -- the fetch updates the ref the audit
+    reads, and a failed fetch refuses -- is BO-4500d-3-i and -3-ii.
+  - TWO-DOT, NEVER THREE-DOT. The second scenario is built so a three-dot comparison (against the
+    merge base) reports nothing: the 42 lines were never one of the branch's own changes relative to
+    the old base. A three-dot implementation therefore fails it. Named wrong versions for the IT
+    PO's test_spec: three-dot comparison; comparing against the pre-fetch ref; reading a deleted
+    count of 0 as "no deletion" when the file is binary (-3-iv).
+
+  D1 -- WHICH DELETIONS STOP (BrainCandy, gate-PO: PROPOSED accepted). A line of the shared line
+  absent from the result stops the catch-up UNLESS an ordinary (non-merge) commit of the branch
+  removed that very line (line by line, fail-closed: see "HOW A DELETION IS ATTRIBUTED" below).
+  "The branch's own commits" means its ordinary commits: a removal that happened inside
+  a merge -- an earlier merge commit (second scenario, the 2026-07-23 shape), the merge in progress,
+  or a resolution of it (BO-4500d-4-iv, the 2026-09-07 shape) -- is never counted as the branch's
+  own. Without that clause D1 would bless both incidents. The escape for a deliberate removal of the
+  shared line's content is an ordinary commit after the merge (BO-4500d-3-v), which is explicit and
+  reviewable.
+
+  WHY THE MERGE IS LEFT IN PROGRESS ON deletions_found (not aborted): same reason as D2 -- the person
+  needs the merged state to see what was lost, and the next call continues it (BO-4500d-4). The step
+  never aborts a merge. ASSUMPTION; risk if wrong: a caller that wants a clean tree back runs the
+  abort itself, as the how-to (BO-4500d-1-v) says.
+
+  D1 -- HOW A DELETION IS ATTRIBUTED: LINE BY LINE, FAIL-CLOSED (independent review B2,
+  2026-12-21). This restates the gate-PO decision precisely; it does not change it.
+  - The two-dot deletions are the lines (or, for a binary, the content) present in the tree of the
+    fetched tip and absent from the result. Only these are judged. own_deletions is a SUBSET of the
+    two-dot deletions: a line the branch removed that the fetched tip no longer has either is not a
+    deletion and is not listed (BO-4500d-3-vii: own_deletions empty).
+  - Each two-dot deletion is matched to the removal of THAT line by an ordinary commit of the
+    branch -- the same occurrence, matched line by line, never by count. A file's shared loss is
+    never "lines missing minus lines the branch deleted": a deleted line of the branch cannot
+    cancel out a different line the shared line added (BO-4500d-3-vii, the reviewer's fixture,
+    where the count rule answers merged and loses main's line silently).
+  - FAIL-CLOSED: a deletion that cannot be matched uniquely to such a removal counts as shared loss.
+    Repeated line text is not a match on its own (BO-4500d-3-viii scenario 1).
+  - Lines the shared line added to a file after an ordinary commit of the branch deleted or renamed
+    it are shared loss. The ordinary commit removed the lines the file had then, not lines that
+    did not exist yet (BO-4500d-3-viii scenarios 2 and 3).
+  - A binary is the branch's own only when an ordinary commit replaced or deleted exactly the
+    content the fetched tip has (BO-4500d-3-viii scenario 4).
+  - Counts in both lists are the number of matched (own) and unmatched (shared) lines per file; a
+    file can appear in both lists.
+  The third scenario above gives the history that produces 3 shared and 1 own deletion in one file.
+  Named wrong versions for the test-designer: "subtract the branch's own deletion count from the
+  total"; "match own deletions by line text, ignoring which occurrence"; "attribute a whole missing
+  file to the branch because an ordinary commit deleted or renamed it"; "a binary the branch ever
+  changed is the branch's own".
+
+  PO CHALLENGE 2 (audit when already up to date) is BO-4500d-3-iii.
+
+  RENAMES: a file the branch renamed in an ordinary commit shows as a removal of the old path. The
+  lines the old path had when the rename was made are the branch's own and are listed, not stopped.
+  Lines the shared line added to the old path after the rename are shared loss when the result
+  lacks them (BO-4500d-3-viii scenario 3).

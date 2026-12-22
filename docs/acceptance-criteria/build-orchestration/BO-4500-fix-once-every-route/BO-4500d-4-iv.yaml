@@ -1,0 +1,232 @@
+id: BO-4500d-4-iv
+title: "While a merge is in progress the step never restores, resets, stashes or aborts anything -- and a resolution that threw away the shared line's side of a file is caught"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given origin's main at M1 grew docs/agents/cards/card.md from 1 to 43 lines and also changed
+    line 3 of src/a.py, which feature/x changed differently,
+  And the step's previous call answered conflict on [src/a.py], leaving the merge in progress with
+    card.md at 43 lines,
+  And while resolving, card.md was put back to its 1 pre-merge line and staged, and src/a.py was
+    resolved and staged,
+  When the catch-up step is called again,
+  Then the answer is deletions_found, with deleted_shared_content listing
+    docs/agents/cards/card.md with 42 deleted lines,
+  And no merge commit exists after the call, and the merge is still in progress.
+
+  Given every call of the step made across this record's and BO-4500d-4's scenarios, with every git
+    command the step runs recorded,
+  When the recorded commands issued while a merge was in progress are examined,
+  Then none of them restores a path, resets the index or HEAD, stashes, or aborts the merge.
+
+  Given the step's previous call answered conflict on [src/a.py], which has since been resolved and
+    staged, and README.md, which was not part of the merge, has been changed in the working tree and
+    not staged,
+  When the step is called again,
+  Then the answer is refused with a reason naming README.md as changed outside the merge,
+  And README.md's content is unchanged, and the merge is still in progress.
+
+  Given the step's previous call answered conflict on [src/a.py], which has since been resolved and
+    staged,
+  And .allowlist, which feature/x's own ordinary commit F1 added and origin's main does not have,
+    has since been edited and staged,
+  And tools/new.sh, which neither feature/x nor origin's main has, has since been created and staged,
+  When the step is called again,
+  Then neither .allowlist nor tools/new.sh is refused as changed outside the merge,
+  And the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "2026-09-07: 'git restore --staged --worktree' during an in-progress merge takes content from the pre-merge HEAD and silently reverts main's side (card file 43 -> 1 lines). 'never git restore while a merge is in progress'."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 6, second half: 'The step never runs git restore while a merge is in progress.'"
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The step issues no git command that restores paths, resets the index or HEAD, stashes, cleans,
+    checks out paths or aborts a merge. This holds on every call, not only while a merge is in
+    progress, so no state check can open a gap. The only commands that change state are fetch,
+    merge (without committing) and commit.
+  - >-
+    On a continuation, every staged change is part of the resolution and goes into the merge
+    commit, whatever its path: a merged path, a branch-own path (one the shared line does not have)
+    or a new path (one neither side has). Only an unstaged working-tree change to a tracked path the
+    merge did not touch is a change outside the merge; it is refused + policy_dirty_tree, naming the
+    path. The merge stays in progress (merge_in_progress true), and the step does not tidy the
+    change. Every staged change is judged by the continuation's audit (BO-4500d-3) before any merge
+    commit, so a staged edit that reverted or rewrote the shared line's content is caught as
+    deletions_found, while a staged edit confined to branch-own or new paths is merged.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found on a continuation; refused + policy_dirty_tree on a continuation; merge_in_progress true."
+test_intent:
+  - clause: "the answer is deletions_found, with deleted_shared_content listing docs/agents/cards/card.md with 42 deleted lines"
+    needs_test: true
+    reason: This is the 2026-09-07 incident as a fixture, and a continuation that skips the audit commits the loss.
+  - clause: "no merge commit exists after the call, and the merge is still in progress"
+    needs_test: true
+    reason: The person needs the merged state to restore the lines, so neither a commit nor an abort is acceptable.
+  - clause: "none of them restores a path, resets the index or HEAD, stashes, or aborts the merge"
+    needs_test: true
+    reason: A git restore in the middle of a merge silently reverts the shared line's side, and only recording the step's real git calls proves it never issues one.
+  - clause: "the answer is refused with a reason naming README.md as changed outside the merge"
+    needs_test: true
+    reason: Folding an unrelated change into the merge commit would hide it, and tidying it would need a restore.
+  - clause: "README.md's content is unchanged, and the merge is still in progress"
+    needs_test: true
+    reason: The refusal must leave both the person's change and the merge exactly as they were.
+  - clause: "neither .allowlist nor tools/new.sh is refused as changed outside the merge"
+    needs_test: true
+    reason: Treating every path the merge did not bring in as dirt would refuse the only legitimate fix for a refused check, the staged edit to a branch-own file.
+  - clause: "the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh"
+    needs_test: true
+    reason: The staged branch-own and new paths must land in the merge commit, and a continuation that commits only the merged paths would drop them silently.
+test_spec:
+  - name: test_resolution_that_reverted_the_card_is_caught_on_the_continuation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "M1 grows card.md from 1 to 43 lines and conflicts on src/a.py; after the conflict answer the test puts card.md back to 1 line and stages it, resolves and stages src/a.py; runs the step again as a subprocess; asserts deletions_found with docs/agents/cards/card.md listed with 42 deleted lines."
+    proves_clause: "the answer is deletions_found, with deleted_shared_content listing docs/agents/cards/card.md with 42 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - skip the audit on a continuation
+      - the gate always allows
+  - name: test_lossy_continuation_records_nothing_and_keeps_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD unchanged, no new commit and MERGE_HEAD still present after the deletions_found answer."
+    proves_clause: "no merge commit exists after the call, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge on deletions found
+      - commit the loss
+  - name: test_step_never_issues_restore_reset_stash_or_abort
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A recording git wrapper first on PATH logs every git argument vector across all conflict, continuation, deletions and refusal runs of this record and BO-4500d-4; asserts no logged command is restore, reset, stash, clean, checkout of paths or merge --abort, while the real commands still run."
+    proves_clause: "none of them restores a path, resets the index or HEAD, stashes, or aborts the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - issue git restore mid-merge
+      - issue git reset mid-merge
+      - issue git stash
+  - name: test_unrelated_unstaged_change_is_refused_naming_readme
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "After the conflict answer src/a.py is resolved and staged and README.md is changed unstaged; asserts refused with policy_dirty_tree naming README.md."
+    proves_clause: "the answer is refused with a reason naming README.md as changed outside the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fold the unrelated change into the merge commit
+      - drop the outside the merge condition
+  - name: test_outside_change_refusal_leaves_file_and_merge_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Asserts README.md bytes are unchanged, MERGE_HEAD still exists and merge_in_progress is true."
+    proves_clause: "README.md's content is unchanged, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - tidy the unrelated change with a restore
+  - name: test_staged_branch_own_and_new_paths_are_not_refused_as_outside_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Real repository: F1 added .allowlist (origin main does not have it); after a conflict answer on src/a.py the test resolves and stages src/a.py, edits and stages .allowlist and creates and stages tools/new.sh (a path neither side has); runs the step again as a subprocess; asserts the answer is not refused and not policy_dirty_tree."
+    proves_clause: "neither .allowlist nor tools/new.sh is refused as changed outside the merge"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - refuse every path the merge did not bring in as outside the merge
+      - drop the staged condition
+  - name: test_staged_branch_own_and_new_paths_land_in_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Same fixture; asserts status merged and reads the new two-parent merge commit back with git show: it holds the staged .allowlist edit and tools/new.sh with their staged content."
+    proves_clause: "the answer is merged, and the new merge commit holds the staged .allowlist and tools/new.sh"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit only the merged paths
+      - drop the staged branch-own and new paths from the merge commit
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-staged-branch-own-edits-are-resolution
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  2026-09-07 INCIDENT AS A FIXTURE (first scenario). The step cannot stop a person or an agent from
+  running git restore between calls; what it guarantees is (a) it never does so itself (second
+  scenario) and (b) the loss is caught by the continuation's audit before any merge commit is
+  recorded (first scenario). Under D1 a removal made during a merge is never the branch's own, so it
+  stops.
+
+  The second scenario observes the step's git invocations (for example a recording git wrapper
+  first on PATH in the test). It asserts behaviour across real runs, not text in the source; it is
+  not a grep test.
+
+  Third scenario: the D2 continuation does not tidy unrelated working-tree changes (that would need
+  a restore); it refuses and names them. Staged resolutions of merge paths are expected and are not
+  dirt.
+
+  FOURTH SCENARIO (independent review B1, 2026-12-21): WHAT COUNTS AS PART OF THE RESOLUTION. A
+  staged edit to a branch-own path (one the shared line does not have) or to a new path (one neither
+  side has) is part of the resolution, not a change outside the merge, and it goes into the merge
+  commit. BO-4500d-2-iii's second scenario relies on this: the fix for a refused check is a staged
+  edit to the branch's own .allowlist. Only an UNSTAGED change to a path outside the merge is
+  refused (third scenario). Every staged change, to any path, is judged by the continuation's audit
+  (BO-4500d-3): a staged edit that removes or rewrites a line of the shared line's content is shared
+  loss and answers deletions_found (first scenario), whatever the path.

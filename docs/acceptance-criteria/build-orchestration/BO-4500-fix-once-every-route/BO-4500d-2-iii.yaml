@@ -1,0 +1,322 @@
+id: BO-4500d-2-iii
+title: "When the workspace's checks refuse the merge commit, nothing is recorded, the merge stays ready for a second call, and a request to skip the checks is ignored and named"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given feature/x behind origin's main, where origin's main adds bad.txt,
+  And feature/x's own ordinary commit F1 added the file .allowlist, which origin's main does not
+    have and which does not name bad.txt,
+  And the workspace's commit checks include a fixture check that fails, with the output
+    "bad.txt is not allowed", whenever the tree holds a file named bad.txt that .allowlist does not
+    name,
+  When the catch-up step is called and the merge itself is clean,
+  Then no merge commit exists on feature/x after the call and HEAD is unchanged,
+  And the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files,
+    and carrying "bad.txt is not allowed" in hook_output,
+  And the merge is still in progress with every change from origin's main present in the
+    working tree, and merge_in_progress is true,
+  And the step did not edit bad.txt.
+
+  Given that answer, and the caller then adds the line "bad.txt" to .allowlist and stages
+    .allowlist, leaving bad.txt and every other path origin's main has untouched,
+  When the step is called again,
+  Then it continues the merge it left in progress and the answer is merged,
+  And deleted_shared_content is empty,
+  And the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist
+    with the added line.
+
+  Given the caller's environment asks for the fixture check to be skipped (SKIP naming it),
+  When the step is called in the first situation above,
+  Then the fixture check still runs and the answer is still hook_failed,
+  And skip_request_ignored names the fixture check.
+
+  Given the step cannot record the merge commit for a reason that is not a check (the index is
+    locked by another process),
+  When it is called,
+  Then the answer is refused with a step_ reason code, not hook_failed.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling rule in the commit step: no route can switch the checks off through the shared step."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    When a check refuses, HEAD is unchanged, the merge stays in progress with the shared line's
+    changes in the working tree and the index, merge_in_progress is true, and the step records its
+    continuation record (BO-4500d-4), so the next call finishes this merge. One attempt only: no
+    retry and no autofix loop inside the step (gate-BA decision). A fixing check's rewrites stay in
+    the working tree, and the next call audits them again under D1 (BO-4500d-3): rewrites confined
+    to branch-own or new paths go through, but a rewrite of any line of a file the shared line has
+    is a two-dot deletion made inside the merge, so the next call answers deletions_found, never
+    merged. The step offers no way around that: the way out is the person aborting and the fix
+    landing on the shared line first (BO-4500d-1-iv, -1-v, -4-vi).
+  - >-
+    hook_name, failing_files and hook_output are taken from pre-commit's own output by reusing the
+    commit step's existing reader of that output, so both steps name a failing check the same way
+    (see the display-name versus hook-id finding, BO-4500a-4-ix). Not a second parser. failing_files
+    never depends on pre-commit passing file names to the check: it is the paths the merge in
+    progress changes against HEAD that the check's output names, which is how the commit step's
+    reader reads its own carried paths. A check that receives no file names (pass_filenames false)
+    therefore still yields failing_files [bad.txt] when its output names bad.txt.
+  - >-
+    The fixture check exists as a real pre-commit hook in the fixture repository's
+    .pre-commit-config.yaml with always_run true and pass_filenames false, because during a merge
+    pre-commit hands an ordinary check only the conflicted files (KI-CG-20261012) and a clean merge
+    has none; a check scoped to file names would never see bad.txt. The step itself does not
+    re-scope the checks.
+  - >-
+    SKIP AND THE LIKE ARE DROPPED (HARDENED SOURCE: templates/scripts/commit_changes.py
+    _scrub_environment, BO-4500a-3-i). The merge commit runs with the same set removed from its
+    environment as the commit step removes: SKIP; PRE_COMMIT_ALLOW_NO_CONFIG; and a core.hooksPath
+    injected through the environment, either through the numbered GIT_CONFIG_COUNT /
+    GIT_CONFIG_KEY_n / GIT_CONFIG_VALUE_n set or through GIT_CONFIG_PARAMETERS. Each dropped request
+    is listed in skip_request_ignored: every check id SKIP named, "PRE_COMMIT_ALLOW_NO_CONFIG", and
+    "core.hooksPath". A core.hooksPath set in the repository's own git config is the project's
+    choice and is left alone. The step never passes a no-verify request to git. The step shares the
+    hardened set rather than keeping a second, narrower copy of it.
+  - >-
+    A check refusal is told apart from a git failure by whether a check reported failing, never by
+    the exit status alone. A locked index is refused + step_index_locked, any other git failure
+    refused + step_vcs_error, and neither is ever hook_failed. check_failed is the only hook_failed
+    code.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "hook_failed + check_failed; refused + step_index_locked; skip_request_ignored; merge_in_progress."
+test_intent:
+  - clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    needs_test: true
+    reason: A merge commit recorded despite a refused check is exactly a skipped check.
+  - clause: "the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files, and carrying \"bad.txt is not allowed\" in hook_output"
+    needs_test: true
+    reason: Each field is parsed from pre-commit's real output, and a parse that misses one leaves a fixer with nothing to act on.
+  - clause: "the merge is still in progress with every change from origin's main present in the working tree, and merge_in_progress is true"
+    needs_test: true
+    reason: Aborting here would throw away the merge, and a later call would then have nothing to continue.
+  - clause: "the step did not edit bad.txt"
+    needs_test: true
+    reason: The step must report, not fix, and an edit by the step would hide what the check refused.
+  - clause: "it continues the merge it left in progress and the answer is merged"
+    needs_test: true
+    reason: The continuation after hook_failed takes a different path from the one after conflict, so it needs its own proof.
+  - clause: "deleted_shared_content is empty"
+    needs_test: true
+    reason: The continuation is audited again, and a fix that only edits a branch-own file must not be reported as shared loss.
+  - clause: "the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist with the added line"
+    needs_test: true
+    reason: The commit must carry the caller's staged fix and the shared line's file unchanged, and a continuation that re-reads the tree from the earlier attempt would drop the fix or alter bad.txt.
+  - clause: "the fixture check still runs and the answer is still hook_failed"
+    needs_test: true
+    reason: A SKIP variable passed through from the caller's environment would switch the check off unnoticed.
+  - clause: "skip_request_ignored names the fixture check"
+    needs_test: true
+    reason: The caller must see that the request was ignored, otherwise it believes it was honoured.
+  - clause: "the answer is refused with a step_ reason code, not hook_failed"
+    needs_test: true
+    reason: Reading git's non-zero exit status as a check failure would send a lock problem to a check fixer.
+test_spec:
+  - name: test_refused_check_records_no_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Origin main adds bad.txt; feature/x's F1 added .allowlist without bad.txt; the fixture is a real pre-commit hook in .pre-commit-config.yaml with always_run true and pass_filenames false that fails with 'bad.txt is not allowed' when a bad.txt is in the tree and .allowlist does not name it; runs the step as a subprocess; asserts HEAD is unchanged and no merge commit exists."
+    proves_clause: "no merge commit exists on feature/x after the call and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - record the commit after a refused check
+      - the gate always allows
+  - name: test_hook_failed_answer_names_check_file_and_output
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts status hook_failed with reason_code check_failed, hook_name equal to the fixture check's name, failing_files [bad.txt] and hook_output containing bad.txt is not allowed, parsed from pre-commit's real output. The hook receives no file names (pass_filenames false), so failing_files [bad.txt] is read the way the commit step's reader reads it: from the paths the merge in progress changes against HEAD that the check's output names."
+    proves_clause: "the answer is hook_failed, naming the fixture check in hook_name, bad.txt in failing_files, and carrying \"bad.txt is not allowed\" in hook_output"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_merge_stays_in_progress_with_main_changes_present
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts MERGE_HEAD exists, origin main's files are in the working tree, and merge_in_progress is true."
+    proves_clause: "the merge is still in progress with every change from origin's main present in the working tree, and merge_in_progress is true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the merge after a refused check
+  - name: test_step_does_not_edit_the_refused_file
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "bad.txt content is byte-identical to origin's version after the call."
+    proves_clause: "the step did not edit bad.txt"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_second_call_after_fix_continues_the_merge_and_answers_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "After the hook_failed answer the test appends the line bad.txt to .allowlist and stages .allowlist, leaving bad.txt and every other path of origin main untouched, then calls the step again; asserts status merged with a two-parent commit and that the continuation record is cleared."
+    proves_clause: "it continues the merge it left in progress and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_continuation_after_the_allowlist_fix_reports_no_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same .allowlist fix and second call; asserts deleted_shared_content is an empty list, so a fix confined to a branch-own path is not read as shared loss."
+    proves_clause: "deleted_shared_content is empty"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the branch-own path condition
+      - audit the continuation against the first attempt's tree
+  - name: test_merge_commit_holds_bad_txt_unchanged_and_the_staged_allowlist
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Same .allowlist fix and second call; reads the new merge commit back with git show: bad.txt is byte-identical to origin main's bad.txt and .allowlist carries the added bad.txt line."
+    proves_clause: "the new merge commit holds bad.txt byte-identical to origin's main's bad.txt, and .allowlist with the added line"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit the tree of the first attempt instead of the index
+      - edit bad.txt in the continuation
+  - name: test_skip_environment_request_does_not_switch_the_check_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs the first situation with SKIP naming the fixture check in the subprocess environment; asserts the check still ran (its log has a line) and the answer is still hook_failed."
+    proves_clause: "the fixture check still runs and the answer is still hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - pass the caller's SKIP variable through to git
+      - the gate always allows
+  - name: test_hooks_path_and_allow_no_config_requests_do_not_switch_the_check_off
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Runs the first situation three times as a subprocess, each with a different request in its environment: core.hooksPath pointing at an empty do-nothing hooks directory through GIT_CONFIG_COUNT/GIT_CONFIG_KEY_0/GIT_CONFIG_VALUE_0, the same through GIT_CONFIG_PARAMETERS, and PRE_COMMIT_ALLOW_NO_CONFIG=1; asserts the fixture check still ran (its log has a line) and the answer is still hook_failed each time. The scrub set mirrors templates/scripts/commit_changes.py _scrub_environment. A core.hooksPath set in the repository's own config is left alone and is not part of this test."
+    proves_clause: "the fixture check still runs and the answer is still hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - pass core.hooksPath from GIT_CONFIG_PARAMETERS through to git
+      - pass core.hooksPath from the numbered GIT_CONFIG variables through to git
+      - pass PRE_COMMIT_ALLOW_NO_CONFIG through to git
+      - the gate always allows
+  - name: test_skip_request_ignored_lists_every_dropped_request
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Runs the first situation with SKIP naming the fixture check, PRE_COMMIT_ALLOW_NO_CONFIG=1 and a core.hooksPath override in the environment; asserts skip_request_ignored holds the fixture check id, PRE_COMMIT_ALLOW_NO_CONFIG and core.hooksPath, each once."
+    proves_clause: "skip_request_ignored names the fixture check"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the core.hooksPath request without listing it
+      - drop the PRE_COMMIT_ALLOW_NO_CONFIG request without listing it
+  - name: test_skip_request_ignored_names_the_check
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same run; asserts skip_request_ignored lists the fixture check id."
+    proves_clause: "skip_request_ignored names the fixture check"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_locked_index_is_a_step_refusal_not_hook_failed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Creates .git/index.lock before the call; asserts refused with step_index_locked and status not hook_failed."
+    proves_clause: "the answer is refused with a step_ reason code, not hook_failed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - read a non-zero git exit as a check failure
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-fix-touches-no-shared-content
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 2, "the merge commit runs the normal checks; they are never skipped", and PO
+  challenge 3's "the answer distinguishes a refused check from a step failure" (last scenario).
+
+  NO AUTOFIX LOOP HERE. Unlike the commit step (BO-4500a-3), the catch-up step makes one attempt and
+  reports. A fixing check that rewrites files during the merge commit leaves the merge in progress;
+  the caller's second call (D2 continuation, BO-4500d-4) re-audits and retries. ASSUMPTION; risk if
+  wrong: one extra call for a fixing check. Keeps the step from re-implementing BO-4500a-3's retry
+  policy a second time.
+
+  The second scenario relies on the D2 continuation rule (BO-4500d-4): a merge the step itself left
+  in progress -- for hook_failed as for conflict -- is its own continuation, not dirt.
+
+  SECOND SCENARIO REWRITTEN (independent review B1, 2026-12-21). It used to rename bad.txt to
+  good.txt. bad.txt is the shared line's file, so that fix removed a path the shared line has inside
+  the merge in progress, which D1 never counts as the branch's own (BO-4500d-3, -3-vi): the correct
+  answer to it was deletions_found, not merged. The fix now touches no content of the shared line:
+  it edits .allowlist, a file only the branch has, and stages it. A staged edit to a branch-own or
+  new path is part of the resolution, not a change outside the merge (BO-4500d-4-iv fourth
+  scenario).
+
+  CONSEQUENCE FOR FIXING CHECKS (review B1/S6). A check that rewrites lines of a file the shared
+  line has -- a formatter reflowing main's code, for example -- changes the shared line's content
+  inside the merge. On the next call the audit counts each rewritten line as shared loss and answers
+  deletions_found, and SKIP is ignored. A fix inside the merge that only touches branch-own or new
+  paths goes through. When the check fails on the shared line's OWN content there is no way through
+  the step: the person aborts the merge, the fix lands on the shared line first, and the catch-up is
+  run again (stated in the how-to BO-4500d-1-v, the reference page BO-4500d-1-iv and the state
+  diagram BO-4500d-4-vi).
+
+  KI-CG-20261012 (merge checks see only conflicted files) is a neighbour: the step runs the checks
+  as installed and does not re-scope them.
