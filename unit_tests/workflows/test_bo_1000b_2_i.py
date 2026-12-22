@@ -20,8 +20,15 @@ AC: BO-1000b-2-i
 from __future__ import annotations
 
 import re
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import _bo400e3_finalize_harness as F  # noqa: E402
+from _workflow_engine_workspace import catch_up_continue_responses, shell_step_reply  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _JS_PATH = _REPO_ROOT / "templates" / "workflows-js" / "finalize-feature.js"
@@ -128,7 +135,8 @@ class TestHaltSummaryReportsCompletedStepsHaltingStepReasonAndRemediation(
         deficient = []
         for idx, block in enumerate(halt_blocks):
             has_halted_at_step = bool(re.search(r"\bhalted_at_step\b", block))
-            has_reason = bool(re.search(r"\breason\b\s*:", block))
+            # `reason: x` or the shorthand property `reason,` (Step 2's catch-up halt, BO-4500d-6-i).
+            has_reason = bool(re.search(r"\breason\b\s*(?::|,|\})", block))
             has_message = bool(re.search(r"\bmessage\b\s*:", block))
             # The step_summary must be sourced from stepOutcomes — the same
             # record-backed composition as the success-path summary (BO-1000b-2).
@@ -204,7 +212,7 @@ class TestHaltSummaryReportsCompletedStepsHaltingStepReasonAndRemediation(
             missing = []
             if not re.search(r"\bhalted_at_step\b", block):
                 missing.append("halted_at_step")
-            if not re.search(r"\breason\b\s*:", block):
+            if not re.search(r"\breason\b\s*(?::|,|\})", block):
                 missing.append("reason")
             if not re.search(r"\bmessage\b\s*:", block):
                 missing.append("message")
@@ -396,6 +404,34 @@ class TestHaltSummaryDoesNotReportUnreachedMainlineStepsAsCompleted(
                     f"Block (first 300 chars): {block[:300]}"
                 ),
             )
+
+
+class TestStep2CatchUpHaltReportsTheSummary(unittest.TestCase):
+    """AC-1 / AC-2 for the halt Step 2 gained in BO-4500d-6-i, proved by running finalize with the shared
+    catch-up step's reader answering a stop (the text checks above only see that the block has the fields)."""
+
+    def test_catch_up_halt_names_the_step_reason_remediation_and_only_steps_that_ran(self):
+        # covers: BO-1000b-2-i
+        # angle: criterion
+        """The halt payload carries halted_at_step 2, a reason, a message naming the re-run, and a step_summary
+        built from the recorded outcomes: Step 0, 1 and the halted Step 2, and nothing for steps 4 or 5."""
+        stop = {"decision": "stop", "reason": "a merge conflict stops the catch-up", "reason_code": "merge_conflict",
+                "payload": {"conflicted_files": ["src/app.py"]}}
+        extra = catch_up_continue_responses()
+        extra["catch-up-reader"] = shell_step_reply(stop, command="sync_with_main_answer.py (test)")
+        result = F.run_finalize("feature/bo1000b2i", "/tmp/bo1000b2i-wt", extra=extra)
+        halt = result.result
+        self.assertIsInstance(halt, dict, halt)
+        self.assertEqual((halt["status"], halt["halted_at_step"]), ("halted", 2), halt)
+        self.assertEqual(halt["reason"], "merge_conflict")
+        self.assertIn("src/app.py", halt["message"])
+        self.assertIn("worktree_path", halt["message"])
+        summary = halt["step_summary"].splitlines()
+        self.assertEqual([line.split(":")[0] for line in summary], ["Step 0 of 9", "Step 1 of 9", "Step 2 of 9"], summary)
+        self.assertTrue(summary[-1].startswith("Step 2 of 9: halted: merge_conflict"), summary)
+        self.assertNotIn("Step 4", halt["step_summary"])
+        self.assertNotIn("Step 5", halt["step_summary"])
+        self.assertEqual(halt["completed_steps"], [])
 
 
 if __name__ == "__main__":

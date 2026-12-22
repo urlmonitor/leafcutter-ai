@@ -6,7 +6,7 @@ components:
 title: "Already-up-to-date branch skips merge step without error"
 level: L2
 component: finalize
-status: active
+status: superseded_by
 parent: FIN-100b
 criteria: |
   Given a feature branch whose HEAD already contains all commits from origin/main
@@ -36,8 +36,11 @@ doc_links:
   - path: "templates/workflows/finalize-feature.md"
     relevance: "Step map row 2 — already_up_to_date skip path"
 depends_on: []
-superseded_by: null
-amended_by: []
+superseded_by: BO-4500d-6-i
+amended_by:
+  - reason: "superseded-by-shared-catch-up-step"
+    entry: "SUPERSEDED by BO-4500d-6-i (2026-12-22, decided by the user at the BO-4500d-6 IT PO gate). finalize-feature Step 2 no longer probes git merge-base --is-ancestor or records already_up_to_date itself: the shared catch-up step sync_with_main.py fetches first and answers up_to_date, and Step 2 marks itself skipped or completed from the reader's continue payload. Criteria and it_requirements left intact for lineage."
+    by: python-coder
 covered_by:
   - "unit_tests/workflows/test_finalize_pre_merge_safety_gate.py"
 implemented_by: []

@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-21'
+last_updated: '2026-12-22'
 components:
   - commit_guardian
 related_docs:
@@ -73,7 +73,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 90** (0 blocker, 35 high, 55 low) · **Resolved: 30** (recounted from the directory 2026-12-22, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings was filed; before that, KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows)
+**Open: 91** (0 blocker, 35 high, 56 low) · **Resolved: 30** (recounted from the directory 2026-12-23, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings and KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals were both filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
 
 ## Open
 
@@ -162,6 +162,7 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `low` | KI-CG-20261116-removing-a-feedback-id-line-is-not-caught — `check-feedback-id` judges only sign-off headings a commit adds, so deleting the `feedback-id:` line under an existing heading passes unnoticed; left out of GE-123e by decision | [open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md](commit-guardian/open-low-ki-cg-20261116-removing-a-feedback-id-line-is-not-caught.md) |
 | `low` | KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change — the shared change-set source checks only that git started, not its exit status, so a failing `git diff --cached` comes back as a clean empty change and every consumer passes having examined nothing; graded medium, fix scheduled under GE-123e-4-i | [open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md](commit-guardian/open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md) |
 | `low` | KI-CG-20261221-ac-limits-path-separator-blind-on-windows — the AC tree-limits hook matches staged paths with `str(node.source_path).endswith(...)`, so on Windows backslash source paths never match git's forward-slash paths and it exits 0 having checked nothing; graded medium, Linux CI still enforces the cap | [open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md](commit-guardian/open-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md) |
+| `low` | KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals — during a merge, `check-contract-shrinking` judges the branch's own already-committed test removals against `MERGE_HEAD` and pairs them with main's production changes, so every catch-up merge after a test-only removal commit is refused; only `SKIP` gets through, which the commit step drops and auto mode blocks; graded medium | [open-low-ki-cg-20261222-contract-shrinking-merge-rejudges-branch-test-removals.md](commit-guardian/open-low-ki-cg-20261222-contract-shrinking-merge-rejudges-branch-test-removals.md) |
 
 ## Resolved
 

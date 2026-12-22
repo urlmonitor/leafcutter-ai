@@ -26,8 +26,15 @@ AC: BO-1000b-1-i
 from __future__ import annotations
 
 import re
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import _bo400e3_finalize_harness as F  # noqa: E402
+from _workflow_engine_workspace import catch_up_continue_responses  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _JS_PATH = _REPO_ROOT / "templates" / "workflows-js" / "finalize-feature.js"
@@ -52,7 +59,7 @@ _STEP_COUNT = 9
 #                     appear in the skip outcome text (AC-1: "together with the reason")
 # ---------------------------------------------------------------------------
 
-_SKIP_SCENARIOS: list[dict] = [
+_ALL_SKIP_SCENARIOS: list[dict] = [
     {
         "name": "Step 1 — PR already open",
         "step_label": "Step 1",
@@ -61,11 +68,15 @@ _SKIP_SCENARIOS: list[dict] = [
         "reason_keywords": ["already", "open", "PR"],
     },
     {
+        # BO-4500d-6-i: Step 2 is the shared catch-up step; its skip branch is no longer a text-matchable
+        # `if (mergeStatus === ...)` block, so it is proved by running the route instead
+        # (TestStep2SkipThroughTheSharedCatchUp below) and left out of the text-based scenarios.
         "name": "Step 2 — Branch already up-to-date with mainline",
         "step_label": "Step 2",
-        "condition_text": 'if (mergeStatus === "already_up_to_date")',
-        "reason_text": "Already up-to-date with origin/main",
-        "reason_keywords": ["already", "up-to-date", "origin"],
+        "behavioural": True,
+        "condition_text": "",
+        "reason_text": "",
+        "reason_keywords": [],
     },
     {
         "name": "Step 3.5 — Closure commit already present on branch",
@@ -103,6 +114,9 @@ _SKIP_SCENARIOS: list[dict] = [
         "reason_keywords": ["already", "absent", "worktree"],
     },
 ]
+
+# The scenarios whose skip branch is a block of finalize-feature.js text.
+_SKIP_SCENARIOS: list[dict] = [s for s in _ALL_SKIP_SCENARIOS if not s.get("behavioural")]
 
 
 # ---------------------------------------------------------------------------
@@ -604,6 +618,38 @@ class TestPerStepRecordHasNoGaps(unittest.TestCase):
                 "if/else to prevent double-recording."
             ),
         )
+
+
+# ---------------------------------------------------------------------------
+# Step 2 (BO-4500d-6-i): the skipped / executed record, proved by running finalize
+# ---------------------------------------------------------------------------
+
+class TestStep2SkipThroughTheSharedCatchUp(unittest.TestCase):
+    """AC BO-1000b-1-i for Step 2 after it became the shared catch-up step: each path records exactly one
+    'Step 2 of 9' outcome, 'skipped: <reason>' when already up to date and a non-skipped one when it merged."""
+
+    def _lines(self, **kw) -> list[str]:
+        result = F.run_finalize("feature/bo1000b1i", "/tmp/bo1000b1i-wt", **kw)
+        self.assertIsInstance(result.result, dict, result.result)
+        return [o["outcome"] for o in result.result["step_outcomes"] if o["step"].startswith("Step 2 of")]
+
+    def test_ac1_ac2_skip_path_records_one_skipped_outcome_with_the_reason(self):
+        # covers: BO-1000b-1-i
+        # angle: criterion
+        """Up to date: exactly one Step 2 entry, labelled 'skipped:' and carrying the already-satisfied reason."""
+        lines = self._lines()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].startswith("skipped:") and "already up to date" in lines[0] and "origin/main" in lines[0],
+                        lines)
+
+    def test_ac2_execute_path_records_one_unambiguous_outcome(self):
+        # covers: BO-1000b-1-i
+        # angle: discrimination
+        """Merged: exactly one Step 2 entry, not labelled skipped (the control for the skip row above)."""
+        lines = self._lines(extra=catch_up_continue_responses(merge_sha="def5678"))
+        self.assertEqual(len(lines), 1, lines)
+        self.assertFalse(lines[0].startswith("skipped:"), lines)
+        self.assertIn("def5678", lines[0])
 
 
 if __name__ == "__main__":

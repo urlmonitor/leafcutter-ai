@@ -1,7 +1,10 @@
 {
   "_comment": [
     "Read by scripts/ci/data_only_changes.py for the CI jobs `changes` and `data-guards` (.github/workflows/ci.yml).",
-    "A pull request is DATA-ONLY when every changed file sits under one of data_roots AND has one of data_suffixes.",
+    "A pull request is DATA-ONLY when every changed file is one of data_files, or sits under one of data_roots, AND has one of data_suffixes.",
+    "data_files are the derived files that ride along with data commits: docs/INDEX.md (rewritten by the transform-doc-index hook) and",
+    "docs/product-truth/index.json (rebuilt from the store; the Product truth valid job checks it equals a fresh rebuild on every PR).",
+    "ADRs are decision records; the Numbering guarantee valid job checks their numbers on every PR.",
     "Anything else is code, and the full test suite runs. templates/**/*.md is code on purpose: it is shipped agent and skill text.",
     "product-truth schemas/ and scripts/ are not listed: they are contracts and code that other code reads.",
     "guard_tests run on every data-only pull request, in place of the eight test shards. Each one reads the REAL store",
@@ -15,7 +18,12 @@
     "docs/product-truth/mockups/",
     "docs/known-issues/",
     "changelogs/",
-    "tickets/"
+    "tickets/",
+    "docs/architecture/adrs/"
+  ],
+  "data_files": [
+    "docs/INDEX.md",
+    "docs/product-truth/index.json"
   ],
   "data_suffixes": [".yaml", ".yml", ".json", ".md", ".html", ".gitkeep"],
   "ac_store_root": "docs/acceptance-criteria/",
@@ -42,6 +50,7 @@
     {"node": "unit_tests/product_truth/test_uxp_700d_1_ii.py", "why": "real product-truth store"},
     {"node": "unit_tests/product_truth/test_uxp_700d_3_i.py::TestExampleArtifactDeclaresItsProductInItsOwnContent", "why": "example product-truth artifacts declare their example product"},
     {"node": "unit_tests/product_truth/test_uxp_700d_3_i.py::TestProjectOwnedArtifactCarriesNoExampleDeclaration", "why": "project-owned product-truth artifacts carry no example declaration"},
-    {"node": "unit_tests/product_truth/test_uxp_700d_4.py", "why": "per-type product-truth artifact counts"}
+    {"node": "unit_tests/product_truth/test_uxp_700d_4.py", "why": "per-type product-truth artifact counts"},
+    {"node": "unit_tests/build_guards/test_doc_index_frontmatter.py::TestRealIndexMdFrontmatter", "why": "the real docs/INDEX.md keeps its frontmatter"}
   ]
 }

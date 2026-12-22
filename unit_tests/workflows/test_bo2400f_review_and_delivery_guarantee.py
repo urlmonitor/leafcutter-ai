@@ -132,7 +132,7 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
-from _workflow_engine_harness import HarnessResult, resolve_connected_reply, run_workflow_under_e2, workspace_answer_of, workspace_ensure_from_opened  # noqa: E402
+from _workflow_engine_harness import HarnessResult, catch_up_continue_responses, resolve_connected_reply, run_workflow_under_e2, workspace_answer_of, workspace_ensure_from_opened  # noqa: E402
 
 import workflows._fast_lane_claim_fixtures as _claim_fx  # noqa: E402
 
@@ -215,7 +215,9 @@ _GREEN_LABELS: dict = {
         "status": "ok",
         "pr_url": "https://github.com/example/repo/pull/1",
         "message": "PR opened",
-    }, **_claim_fx.wrong_version_passing()}
+    }, **_claim_fx.wrong_version_passing(),
+    # BO-4500d-6: the shared catch-up step runs after the lane's commit; scripted as a continue here.
+    **catch_up_continue_responses()}
 
 _HIGH_FINDING_VERDICT = {
     "verdict_obtained": True,
