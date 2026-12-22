@@ -28,6 +28,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -165,6 +166,7 @@ class World:
         self.log = self.tmp / "hook.log"
         self.default = default
         self.branch = branch
+        self.m1 = self.f1 = self.m2 = self.lossy_merge = self.bad = ""  # set by the sc_* scenario builders
         git(self.tmp, "init", "--bare", "-b", default, str(self.origin))
         git(self.tmp, "init", "-b", default, str(self.seed_dir))
         for repo in (self.seed_dir,):
@@ -429,7 +431,7 @@ def sc_narrowed(tmp) -> World:
     return w
 
 
-SIX = {
+SIX: dict[str, Callable[..., World]] = {
     "up_to_date": sc_up_to_date,
     "merged": sc_merged,
     "conflict": sc_conflict,
