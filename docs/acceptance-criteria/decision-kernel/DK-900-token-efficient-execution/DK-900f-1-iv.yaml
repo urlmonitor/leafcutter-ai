@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -42,40 +42,50 @@ declared_files:
   - path: kernel/persistence/base.py
     state: existing
 it_requirements:
-  - 'Cancel is a person gate (ADR-085 section 3.1): it needs a verified atlas or terminal channel and is refused with channel_unverified otherwise.'
-  - An accepted cancel sets the run state to cancelled and records the channel and time through kernel/persistence/run_store.py; it never deletes or commits drafted files and never deletes the run directory (ACD-2100c-5).
-  - 'Cancelling a run whose worker is alive must not leave two writers: the cancel is recorded and the worker stops before it starts another step.'
-  - 'Cancel record (decided): CancelInfo in kernel/persistence/base.py gains an optional channel field (None for cancels recorded before); by and at keep their meaning. Reason: CancelInfo has no channel today and is the one cancel record.'
-  - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+- 'Cancel is a person gate (ADR-085 section 3.1): it needs a verified atlas or terminal channel and is refused with channel_unverified otherwise.'
+- An accepted cancel sets the run state to cancelled and records the channel and time through kernel/persistence/run_store.py; it never deletes or commits drafted files and never deletes the run directory (ACD-2100c-5).
+- 'Cancelling a run whose worker is alive must not leave two writers: the cancel is recorded and the worker stops before it starts another step.'
+- 'Cancel record (decided): CancelInfo in kernel/persistence/base.py gains an optional channel field (None for cancels recorded before); by and at keep their meaning. Reason: CancelInfo has no channel today and is the one cancel record.'
+- 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
+- The terminal cancel asks for confirmation before anything is written; the default answer is decline, so Enter, end of input or Ctrl-C leave the run and its drafts unchanged. One prompt serves graph runs and decision runs (DK-1000c-3).
 test_intent:
-  - clause: the cancel is refused with the reason that it did not come through a person channel
-    needs_test: true
-    reason: An agent cancelling the person's run is the decision ADR-085 reserves for the person.
-  - clause: wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
-    needs_test: true
-    reason: A refused cancel that still changed drafts or the gate would throw work away.
-  - clause: when the person cancels wf_799e0215-411 through the terminal answer command, the run's state becomes "cancelled" and the cancel is recorded with the channel "terminal"
-    needs_test: true
-    reason: The cancelled state and the recorded terminal channel are what every reader sees afterwards.
-delivers_to: null
+- clause: the cancel is refused with the reason that it did not come through a person channel
+  needs_test: true
+  reason: An agent cancelling the person's run is the decision ADR-085 reserves for the person.
+- clause: wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+  needs_test: true
+  reason: A refused cancel that still changed drafts or the gate would throw work away.
+- clause: when the person cancels wf_799e0215-411 through the terminal answer command, the run's state becomes "cancelled" and the cancel is recorded with the channel "terminal"
+  needs_test: true
+  reason: The cancelled state and the recorded terminal channel are what every reader sees afterwards.
+- clause: the terminal answer command records that cancel only after the person confirms it; when the person declines the confirmation, wf_799e0215-411 stays waiting at the business-analyst gate with its drafted records unchanged
+  needs_test: true
+  reason: A cancel recorded without the person's confirmation, or a declined confirmation that still changes the run, throws away work the person meant to keep.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000c-3
+  contract: The cancel operation as a person gate with the terminal confirmation, recording the channel in CancelInfo.
 expects_from:
   ac_id: DK-900f-1
   contract: Person channels and channel recording.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
-  - reason: it-po-technical-enrichment
-    date: '2026-12-21'
-    by: it-po
-    run_id: wf_799e0215-411
-  - action: approved
-    agent: approve_acs
-    date: '2026-12-22'
-  - reason: 'cancel confirmation in the terminal answer command, for graph runs as for decision runs (user decision at the DK-1000 BA gate, "Ja, auch Graph-Läufe")'
-    date: '2026-12-22'
-    by: business-analyst
-    ac_id: DK-1000c-3
-    changed: 'criteria: one clause added (the terminal cancel is recorded only after the person confirms; a declined confirmation leaves the run waiting, drafts unchanged). The earlier three clauses are unchanged word for word.'
+- reason: it-po-technical-enrichment
+  date: '2026-12-21'
+  by: it-po
+  run_id: wf_799e0215-411
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+- reason: cancel confirmation in the terminal answer command, for graph runs as for decision runs (user decision at the DK-1000 BA gate, "Ja, auch Graph-Läufe")
+  date: '2026-12-22'
+  by: business-analyst
+  ac_id: DK-1000c-3
+  changed: 'criteria: one clause added (the terminal cancel is recorded only after the person confirms; a declined confirmation leaves the run waiting, drafts unchanged). The earlier three clauses are unchanged word for word.'
+- reason: it-po test_intent and it_requirement for the added confirmation clause (DK-1000c-3)
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -88,6 +98,8 @@ notes: |
   command asks for confirmation before any cancel, for graph runs too. Readiness kept: the
   existing it_requirements, test_intent and test_spec still hold for the unchanged clauses; the
   added confirmation clause has no test_intent or test_spec yet (gap for the IT PO / test-designer).
+
+  IT PO (2026-12-22): test_intent and one it_requirement added for the confirmation clause; test_spec untouched (the test-designer adds the test for the fourth clause); readiness set to reviewed.
 test_spec:
 - name: test_agent_session_cancel_is_refused_as_channel_unverified
   target_dir: tests/kernel/integration/

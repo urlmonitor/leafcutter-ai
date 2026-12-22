@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -30,13 +30,39 @@ doc_links:
 - path: docs/architecture/components/decision-kernel.md
   relationship: describes
   status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- 'No lost wake-up: the anchored wait reads the current recorded state and revision after it starts watching; when a stop with a revision greater than the anchor is already recorded, or the run has ended, it returns at once with that stop.'
+- After returning, the command's process exits and leaves no watcher, lock or child process behind.
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the wait returns at once with the state "waiting for a host node", the host operation and revision 5
+  needs_test: true
+  reason: A wait that misses a stop recorded before it started would never return, which is the lost wake-up.
+- clause: a wait from revision 3 on the same decision after it has completed returns at once with the state "completed"
+  needs_test: true
+  reason: A wait on an ended decision must return at once, or the session hangs on a finished run.
+- clause: neither wait stays open afterwards
+  needs_test: true
+  reason: A watcher or child process left behind is visible in the process table after the call.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000a-1
+  contract: The anchored wait (--after-revision) and its wake-up JSON with state, host_operation and state_revision.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

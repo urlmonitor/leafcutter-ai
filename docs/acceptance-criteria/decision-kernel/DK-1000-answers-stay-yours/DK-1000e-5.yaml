@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,8 +42,25 @@ doc_links:
   status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/reference/graph-run-control.md
+  state: to_be_created
+it_requirements:
+- 'Extends DK-900e-4''s reference page (created by DK-900e-4; this record edits it, never forks it): the refusal
+  code, message fields and not-resubmittable mark are taken from the interaction core as built, never invented.'
+- 'The switch-over note states: waiting decisions stay answerable; runs at the old default or custom location are
+  copied into the durable run location and the old folder is left in place with a marker for the person to remove
+  (DK-1000e-2); an older skill copy and a by-hand resume answer are refused with where to answer; reinstall commands
+  for Claude Code and Codex; what the Claude Code settings deny and what the Codex rules forbid.'
+- 'The limit section states ADR-085 3.7 and names the Codex gap explicitly: Codex rules cannot deny reading the
+  answer key.'
+- Follow the reference-doc convention, listed in docs/INDEX.md, linking ADR-085 and the answer guide of DK-1000d-5.
 delivers_to: null
 expects_from: null
+test_required: false
+test_rationale: The deliverable is a section of the run-control reference page listing the session-answer refusal
+  and the switch-over steps for existing installs; it is prose read by people, and its values are copied from the
+  code as built, so no executable test can observe it.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by:

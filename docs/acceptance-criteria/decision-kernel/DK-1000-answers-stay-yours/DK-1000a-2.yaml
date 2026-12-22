@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -47,13 +47,46 @@ doc_links:
   status: exists
 assigned_agent: llm-expert
 estimated_complexity: M
-delivers_to: null
+declared_files:
+- path: kernel/adapters/claude_code/SKILL.md
+  state: existing
+it_requirements:
+- 'Sections 2 (waiting_human) and 3 (human answer) of the /leafcutter text are replaced: no question tool on a person''s question, no submission with a human actor kind, no relayed_by, and no instruction to run the terminal answer command or to cancel. Host work (waiting_host) is handled exactly as today.'
+- The pointer quotes the where-to-answer block the kernel returned (DK-1000c-1-i) as given; the text never composes its own list of answer places and never names Atlas by itself.
+- The wait is started with the state revision of the pause the session showed (DK-1000a-1) as one Claude Code background shell call, using the command form install-skill renders for the kernel today; no hard-coded path or interpreter.
+- allowed-tools in the skill text lists no question tool and no answer or cancel command; the rendered path rules and deny rules are DK-1000e-4's.
+- 'The split gate is a waiting_human pause like any other: the text points to where to answer and takes no split answer (DK-400d-1-ii). When the person asks for the run''s status, the text shows the split''s progress block from the status answer (each part with its outcome and its link, DK-400f-1) as given, without recomputing it.'
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+- 'Ships in the same change as DK-1000e (user decision 2026-12-21 ''Zusammen ausliefern'', DK-900f-5 notes): this change must never land without the kernel refusal of relayed answers and the terminal answer path for decision runs, nor they without it.'
+test_required: false
+test_rationale: DK-1000a-2 rewrites the /leafcutter instruction prose in kernel/adapters/claude_code/SKILL.md; what a live Claude Code session does with that prose is model behaviour no deterministic test can observe, and the static shape of the text is held by DK-1000b-2's instruction-text check.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000b-2
+  contract: The non-relaying /leafcutter text at kernel/adapters/claude_code/SKILL.md that starts a decision, runs the anchored wait and points to where to answer; the check passes it.
+- agent: python-coder
+  ac_id: DK-1000e-4
+  contract: The rewritten /leafcutter skill template that points to where to answer and whose allowed-tools list no question tool and no answer command.
+- agent: python-coder
+  ac_id: DK-400d-1-ii
+  contract: The /leafcutter skill text that on any waiting_human envelope, the split gate included, points to the terminal answer command (Atlas only where it can take answers), takes no answer, and on status shows the split progress block.
+- agent: llm-expert
+  ac_id: DK-1000a-2-i
+  contract: 'The /leafcutter text section that handles a waiting_human pause: pointer, background wait, no relay.'
+- agent: llm-expert
+  ac_id: DK-1000a-2-ii
+  contract: The /leafcutter text section that handles each wake-up state, including cancelled.
 expects_from:
-  ac_id: DK-1000a-1
-  contract: The run command's wait anchored on the last seen revision; where-to-answer from DK-1000c-1-i.
+- ac_id: DK-1000a-1
+  contract: The run command's wait anchored on the last seen revision, with its wake-up JSON.
+- ac_id: DK-1000c-1-i
+  contract: The where-to-answer block (terminal answer command always, Atlas only where it can take answers) carried in the kernel's waiting_human answer and in status.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by:
 - DK-1000a-2-i
@@ -67,3 +100,5 @@ notes: |
   answer is DK-1000e / DK-900f-5. The installed tool permissions and settings are DK-1000e-4.
   Turn count is checkable from the session transcript (tool calls between the pointer message and
   the wake-up).
+
+  IT PO (2026-12-22): the product-truth flow decision-forming (docs/product-truth/flows/leafcutter/decision-forming.flow.json, node split-approve) still names the agent 'human (asked through claude_code)' and produces relayed_by; left unchanged here (no flow edit), to be updated by a flow-author pass when this tree is built. Companion need: the Claude Code allowed-tools must pre-approve the wait command, else every background wait asks permission; that rendering belongs to DK-1000e-4.

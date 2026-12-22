@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,11 +35,22 @@ doc_links:
   status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/how-to/drive-a-graph-run.md
+  state: to_be_created
+it_requirements:
+- Every command shown must be one the installed tools offer, with output captured from a real run (an offline scripted run counts); follows the how-to convention (docs/how-to/documentation/write-how-to.md) and stays listed in docs/INDEX.md.
+- Extends the guide DK-900f-3 creates with one section; no second page.
+test_required: false
+test_rationale: DK-1000b-3 adds a section on what the assistant tells the person to the graph-run how-to guide; it is Markdown prose for readers with no executable path.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

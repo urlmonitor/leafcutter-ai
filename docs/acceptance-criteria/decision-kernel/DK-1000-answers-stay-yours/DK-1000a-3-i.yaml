@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,11 +35,25 @@ doc_links:
     relays the answer.
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: kernel/adapters/codex/SKILL.md
+  state: existing
+it_requirements:
+- On 'continue' the text has the session read the status of the run id it gave in the come-back message, once, and never start a new decision run for the same goal.
+- When the question still waits, the session repeats the pointer and starts a new round of up to 6 limited waits anchored on the revision status returned.
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+test_required: false
+test_rationale: DK-1000a-3-i is the $leafcutter prose for the person's 'continue' after the wait limit; picking up the same run is model behaviour in a live Codex session that no deterministic test can drive.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000a-3
+  contract: The $leafcutter text that ends its turn after 6 waits with the come-back message, naming the run id it holds.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

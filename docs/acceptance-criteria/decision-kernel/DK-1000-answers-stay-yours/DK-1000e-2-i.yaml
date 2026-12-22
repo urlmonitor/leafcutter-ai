@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -41,10 +41,52 @@ doc_links:
   status: exists
   relevance: The retired custom run location setting (paths.run_root, LEAFCUTTER_KERNEL_RUN_ROOT).
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/persistence/run_takeover.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+it_requirements:
+- The retired custom run location (LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root, DK-1000c-1-iii) is read only to
+  find runs to take over; it never decides where a run is written.
+- Every run id under the custom location is taken over, ended runs included, with its records byte-equal after the
+  copy; the take-over is the same copy-verify-mark routine as DK-1000e-2, never a second one.
+- The custom location is never deleted or emptied; a marker file there names the destination and the time, and the
+  person removes the folder when they choose (switch-over note, DK-1000e-5).
+- A custom location that cannot be read (missing drive, no permission) is reported with its path and the reason
+  and does not stop the list or answer command; take-over is retried at the next start.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
 expects_from:
-  ac_id: DK-1000c-1-iii
+- ac_id: DK-1000c-1-iii
   contract: Decision runs are stored under the project's durable run location; the custom setting is retired.
+- ac_id: DK-1000e-2
+  contract: The run take-over routine (copy, verify, rename into place, marker in the old location, conflict report)
+    for one old run location.
+test_intent:
+- clause: q-approve-9a8b is listed with the run id run-9a8b7c6d5e4f3a2b, the run kind "decision" and its question
+    text exactly as recorded before the update
+  needs_test: true
+  reason: A run in the custom location missing from the list after the update is the loss this record forbids.
+- clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and run-9a8b7c6d5e4f3a2b
+    continues as the same run from revision 2
+  needs_test: true
+  reason: The taken-over run must continue from revision 2 as the same run, which proves its checkpoint state came
+    along.
+- clause: the earlier answer to q-scope-9a8b stays as it was recorded
+  needs_test: true
+  reason: An earlier answer changed or dropped by the copy would rewrite what the person decided.
+- clause: the run list shows both run-9a8b7c6d5e4f3a2b and run-1b2c3d4e5f6a7b8c, read from the project's durable
+    run location
+  needs_test: true
+  reason: Both the waiting and the ended run must come from the durable location, not from the old one.
+- clause: 'no run under D:/kernel-runs is lost: each run id stored there before the update is in the run list afterwards,
+    with its records unchanged'
+  needs_test: true
+  reason: Every run id and its records must survive byte-equal, which a before-and-after comparison of the files
+    catches.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []
@@ -61,3 +103,9 @@ notes: |
   OPEN FOR THE IT PO: whether take-over moves the run records or reads the old location once and
   copies them, and what happens to the emptied custom location; the criteria fix only that no run
   is lost and every waiting one stays answerable.
+  IT PO DECISION (2026-12-22): take-over copies, verifies and marks; it never moves or deletes
+  the custom location. Full reasoning on DK-1000e-2. Recommended for the user: confirm that the
+  old folder is left in place with a marker and removed by the person, not by the kernel.
+  CAVEAT: a custom location shared by several projects would be taken over whole into this
+  project's store, because the criteria require every run id there to appear; if run records do
+  not name their project, the test designer should confirm whether that is acceptable.

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,11 +28,33 @@ doc_links:
   status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: scripts/ci/check_instruction_text_answer_paths.py
+  state: to_be_created
+it_requirements:
+- A question-tool marker inside a text that starts a graph run is reported with its line; a missing wait or pointer is reported as a named missing part, one finding per part.
+- The verdict for one text depends only on that text and the data file, so changing the text alone turns the finding green.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: it fails, naming the finalize instruction text and the line that asks the person
+  needs_test: true
+  reason: The failing finding with the text and line is what a cutover author acts on.
+- clause: it names the missing wait and pointer if they are absent
+  needs_test: true
+  reason: A missing wait or pointer must be named, or the author cannot tell what to add.
+- clause: after the text is changed to wait and point the person to where to answer, the check passes for that text
+  needs_test: true
+  reason: A corrected text that still fails would block every route cutover.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000b-2
+  contract: 'The check''s finding list: text path, line number, marker or missing part.'
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -41,9 +41,33 @@ doc_links:
   relationship: related
   status: planned
   relevance: DK-900f-3's guide links here for decision answer kinds (DK-1000c-4).
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+  relevance: 2.4 the terminal answer command is always a place to answer.
 assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  state: existing
+it_requirements:
+- Rewrite docs/how-to/answer-the-decision-kernel-questions.md in place (keep path, title slot and INDEX entry);
+  no second answer guide and no redirect page.
+- Every example (terminal screens and the recorded answer) is captured from a real run of the terminal answer command
+  against a real decision run, not typed by hand; the answer kinds and their effects are taken from leafcutter.human_answer.v1,
+  leafcutter.split_answer.v1 and the kernel's behaviour as built.
+- Remove the by-hand path (resume file, python -m kernel resume) and the sentence that the /leafcutter skill asks
+  the question or writes the answer file; state that the assistant only says where to answer (user decision 2026-12-22,
+  'Entfernen').
+- Follow the how-to convention (frontmatter type how-to, last_updated set, related_code updated to the terminal
+  answer command's modules) and link the graph-run how-to of DK-900f-3 / DK-1000c-4 instead of repeating listing
+  and carrying on.
 delivers_to: null
 expects_from: null
+test_required: false
+test_rationale: The deliverable is the rewritten answer guide, a Markdown page whose examples are captured from
+  real terminal runs; no executable test can observe whether its prose explains each answer kind correctly, which
+  the documentation review checks.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by:

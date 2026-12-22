@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -32,8 +32,34 @@ doc_links:
   status: exists
   relevance: '2.4: the terminal prints the full question.'
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_render.py
+  state: to_be_created
+it_requirements:
+- Long text is wrapped at the terminal's width and never truncated or elided; ids are never split across lines.
+  When the width cannot be read, a fixed default width is used, never a shorter cut.
+- The answer prompt is printed only after the last line of the question; a re-show command at the prompt prints
+  the same rendering again and records nothing.
+- 'Must not depend on a pager or on the terminal height: everything is written to stdout in one pass so scrollback
+  holds the whole question.'
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000d-1
+  contract: The full-question rendering of a decision's HumanQuestion packet as plain text lines.
+test_intent:
+- clause: every option id and title, every criterion id and question, and every evidence line appear in full in
+    what the terminal shows, none cut short or replaced by "..."
+  needs_test: true
+  reason: Truncating or eliding any id or evidence line in a small window is the exact failure this record forbids.
+- clause: the terminal asks for the answer only after the whole question has been shown
+  needs_test: true
+  reason: A prompt printed before the end of the question lets the person answer what they have not seen.
+- clause: from the answer prompt the person can have the whole question shown again without answering
+  needs_test: true
+  reason: The re-show command must print the question again without sending or recording anything.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

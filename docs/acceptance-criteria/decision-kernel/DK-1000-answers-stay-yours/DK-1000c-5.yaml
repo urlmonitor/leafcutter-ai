@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -44,11 +44,23 @@ doc_links:
   status: exists
   relevance: The answer modes a decision question accepts today.
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+- path: docs/reference/graph-run-control.md
+  state: to_be_created
+it_requirements:
+- The answer kinds are taken from kernel/schemas/leafcutter.human_answer.v1.schema.json and the split answer schema as built, and the run kinds from kernel/graphs/routes.py, so the page invents no value.
+- Extends the reference DK-900e-4 creates; follows the reference-doc convention and stays listed in docs/INDEX.md.
+test_required: false
+test_rationale: DK-1000c-5 adds the decision run kind, the decision answer kinds and the carry-on rule to the run-control reference page; a lookup page has no behaviour a test could run.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -29,18 +29,52 @@ doc_links:
 - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
   relationship: constrains
   status: exists
-  relevance: '2.4: every run is answerable while Atlas is not running; Operational: Atlas is not yet shipped
-    to adopters.'
+  relevance: '2.4: every run is answerable while Atlas is not running; Operational: Atlas is not yet shipped to adopters.'
 - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-3.yaml
   relationship: related
   status: exists
   relevance: The wake-up names where the person can answer; same rule.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- 'One function builds the where-to-answer block for any waiting person interaction, graph run or decision run: always the terminal answer command with the exact text to type, Atlas only when the install''s Atlas-can-answer fact is true. Status, the wait''s wake-up, the kernel''s own waiting_human answer and the terminal answer command all take the block from that function; no caller composes its own.'
+- Whether Atlas can take answers is read from one install-level fact that Atlas's run-endpoint tree will provide; an absent fact means it cannot, which is today's state for every install. The value is never hard-coded true; tests set the fact with a fixture.
+- The block names no agent session and carries no field or command a session could use to answer.
+- Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  needs_test: true
+  reason: Naming Atlas where it cannot take answers sends the person to a dead end.
+- clause: in case B the terminal answer command is named with the exact command to type, and Atlas is named as a second place with how to open it
+  needs_test: true
+  reason: Where Atlas can answer, leaving it out or giving no way to open it hides the second place.
+- clause: in neither case is an agent session named as a place to answer
+  needs_test: true
+  reason: An agent session named as a place to answer would invite exactly the relay this goal removes.
+delivers_to:
+- agent: llm-expert
+  ac_id: DK-1000a-2
+  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} carried in the kernel''s waiting_human answer and in status.'
+- agent: python-coder
+  ac_id: DK-1000e-3
+  contract: 'The one where-to-answer text per install: the terminal answer command always, Atlas only where it can take answers.'
+expects_from:
+- ac_id: DK-1000c-1
+  contract: Decision runs in the run list and status, with pending interactions and their packets.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -52,3 +86,5 @@ notes: |
   endpoints are their own tree, so case B becomes reachable when those land; case A is today's
   state for every install. The same rule applies to the pointer the installed skill gives
   (DK-1000a); this L3 holds the run command's status answer and the answer command to it.
+
+  IT PO (2026-12-22) CONFLICT FOR THE CALLER: DK-900e-2 (criteria: 'where it can be answered: Atlas or the terminal answer command') and DK-900e-3 (it_requirement: the wake-up names Atlas and the terminal answer command) name Atlas unconditionally; the user decision 'Nur wenn Atlas kann' contradicts them. This AC's one function must be used there too, which needs an amendment of those two approved records.

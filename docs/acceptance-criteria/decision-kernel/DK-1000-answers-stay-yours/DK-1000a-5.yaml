@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,11 +42,24 @@ doc_links:
   status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
+declared_files:
+- path: docs/architecture/diagrams/c3-decision-answer-channel-sequence.md
+  state: to_be_created
+- path: docs/architecture/components/decision-kernel.md
+  state: existing
+it_requirements:
+- Follows the write-c4-diagram skill; the component doc links the new diagram, and c3-019 is linked as context rather than redrawn.
+- 'Participants use the names the code uses: the session, the run command (wait), the terminal answer command, the interaction core (DK-900f-5) and the run store under <operational_log_root>/runs/.'
+test_required: false
+test_rationale: DK-1000a-5 adds a Mermaid sequence diagram of the answer channel and links it from the decision-kernel component page; a diagram has no behaviour a test could run.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

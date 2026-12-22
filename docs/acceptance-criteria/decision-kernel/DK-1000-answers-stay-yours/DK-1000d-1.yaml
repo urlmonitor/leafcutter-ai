@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -37,8 +37,7 @@ doc_links:
 - path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
   relationship: implements
   status: exists
-  relevance: 'Flow node approve-proposals (screen decision-approve-proposals): the person''s approval
-    question.'
+  relevance: 'Flow node approve-proposals (screen decision-approve-proposals): the person''s approval question.'
 - path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
   relationship: implements
   status: exists
@@ -46,13 +45,12 @@ doc_links:
 - path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
   relationship: specified-by
   status: exists
-  relevance: 'Record dec-5e7445182eaec1f2 (run-7c7d6474612b438b): question, options and criteria used
-    as fixtures.'
+  relevance: 'Record dec-5e7445182eaec1f2 (run-7c7d6474612b438b): question, options and criteria used as fixtures.'
 - path: kernel/adapters/claude_code/SKILL.md
   relationship: describes
   status: exists
-  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
-    the same in Codex.
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter the same
+    in Codex.
 - path: docs/how-to/answer-the-decision-kernel-questions.md
   relationship: describes
   status: exists
@@ -65,9 +63,89 @@ doc_links:
   relationship: specified-by
   status: exists
   relevance: What the ranked-choice question shows.
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: 2.1 the question shown is the persisted interaction payload; 2.4 the terminal prints the full question.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/answer_render.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+it_requirements:
+- 'What the terminal shows is built from the recorded interaction alone (the HumanQuestion packet in the run''s
+  interactions/ file, ADR-085 2.1): question text verbatim, every option and criterion with its id, origin and priority,
+  every choice with label and consequences, why_research_cannot_settle, and the answers the question''s declared
+  answer kind allows. No field is dropped, reordered against the packet or reworded; labels and layout are the terminal''s
+  only additions.'
+- The rendering is a pure function of the packet (no I/O, no model call), so the same packet always renders the
+  same text and a test can compare the output with the packet field by field.
+- The answer kind shown is taken from the packet's declared response schema id (leafcutter.human_answer.v1 by default,
+  leafcutter.split_answer.v1 at the split gate), never assumed; the same lookup drives DK-1000d-4.
+- Rendering a question of the size of the mock record dec-ef8ddcb79d668a67 must take under 100 ms.
+- The terminal answer command only shows the recorded question and lets the person give each answer the question
+  declares; which answers are valid stays with the kernel's one answer check (DK-900f-5, kernel/interaction/core.py).
+  The terminal never re-implements that check and never changes a refusal into an acceptance.
+- 'Must ship install-relative: every module and data file the terminal answer command reads is carried by the graph-run
+  deploy phase (DK-900g-1) and covered by the intra-package closure guard; the rendering and answering modules import
+  nothing from kernel.scheduler, kernel.capabilities or kernel.service.'
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000d-1-i
+  agent: python-coder
+  contract: The full-question rendering of a decision's HumanQuestion packet as plain text lines, wrapped to the
+    terminal width with no truncation.
+- ac_id: DK-1000d-2
+  agent: python-coder
+  contract: 'The rendered question plus the parsed offer list: option ids, choice ids with labels, free_text_allowed
+    and the declared answer kind.'
+- ac_id: DK-1000d-3
+  agent: python-coder
+  contract: 'The rendered approval question plus the pending proposals: option ids and criterion ids with priority,
+    as listed in the packet.'
+- ac_id: DK-1000d-4
+  agent: python-coder
+  contract: The declared answer kind (response schema id) read from the packet, and the full rendering usable for
+    a question of an unknown kind.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: The terminal answer command lists waiting kernel decision questions from the project's run list and
+    hands the selected interaction (run id, interaction id, state revision, packet) to the renderer.
+test_intent:
+- clause: it shows the question text exactly as the run recorded it
+  needs_test: true
+  reason: The terminal must show the recorded text unchanged, and a rendering that rewrites or drops part of it
+    changes what the person decides on.
+- clause: every option with its id and title and where it came from, and every criterion with its id, its question
+    and whether it is required or supporting
+  needs_test: true
+  reason: Ids, origins and priorities come from different packet fields, so a wrong mapping silently drops or mislabels
+    one.
+- clause: each offered choice with its label and its consequences, and the reason research cannot settle the question
+  needs_test: true
+  reason: Consequences and the reason research cannot settle the question are what the skill showed before, and
+    losing them is the regression the L1 forbids.
+- clause: 'the answers this question accepts, here: approve all, approve some, reword or add a criterion, add an
+    option, and approve with a condition'
+  needs_test: true
+  reason: The offered answers are derived from the declared answer kind, and a wrong derivation hides an answer
+    the person could give.
+- clause: when run-7c7d6474612b438b later waits on its ranked-choice question, the terminal shows each option with
+    its rank, how many of the three required criteria it likely meets, its required-criteria mean, one line per
+    criterion with the evidence it cites, and that the ranking is evidence and not the decision
+  needs_test: true
+  reason: The ranked-choice layout is built from the ranking fields, and a wrong reader drops a rank, mean or evidence
+    line.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []
@@ -84,3 +162,7 @@ notes: |
   where the person answers, or the change is a regression (DK-1000d notes).
   The terminal shows what the run recorded; it adds no wording of its own to the question and
   drops nothing. The split gate's display is DK-400d-1-ii, amended by DK-1000d.
+  IT PO (2026-12-22): rendering and answering are split over two new modules under kernel/graphs/
+  (answer_render.py shows, answer_prompt.py collects and sends), next to the terminal answer
+  command in kernel/graphs/cli.py (DK-900e-1 layout). The parallel IT PO for DK-1000c decides where
+  the listing of kernel decisions lives; this record only consumes the selected interaction.

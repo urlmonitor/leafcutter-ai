@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -27,18 +27,50 @@ doc_links:
 - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5-v.yaml
   relationship: related
   status: exists
-  relevance: An answer recorded just before a graph run's process stops is kept; same rule for decision
-    runs.
+  relevance: An answer recorded just before a graph run's process stops is kept; same rule for decision runs.
 - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
   relationship: constrains
   status: exists
   relevance: '5.1: continue carries no decision, so a session may continue.'
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/decision_runs.py
+  state: to_be_created
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- The ledger entry is written before the continuation starts, so stopping the command (Ctrl-C, a closed terminal, the Windows console close event) can never lose it.
+- After an interrupted continuation the run is never shown as waiting on the answered interaction; the run command's continue operation (DK-900e-4) resumes from the recorded answer, from a terminal or a session.
+- Continuing writes no second ledger entry for the answered interaction (first write wins, DK-900f-5).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the answer stays recorded once for q-approve-7c7d with the channel "terminal"
+  needs_test: true
+  reason: Losing the recorded answer when the terminal stops would make the person answer twice.
+- clause: the run list no longer shows run-7c7d6474612b438b as waiting on q-approve-7c7d
+  needs_test: true
+  reason: Showing the run as still waiting on an answered question sends the person back to a done question.
+- clause: continuing run-7c7d6474612b438b with the run command's continue operation, from the terminal or from an agent session, carries the run on from the recorded answer
+  needs_test: true
+  reason: Continue must carry the run on from the recorded answer from either caller.
+- clause: q-approve-7c7d is not asked again and no second answer entry is written for it
+  needs_test: true
+  reason: A second answer entry would break first-write-wins and the audit of who answered.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000c-2
+  contract: The continuation that starts only after the ledger entry is written.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

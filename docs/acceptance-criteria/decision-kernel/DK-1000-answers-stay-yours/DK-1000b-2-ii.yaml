@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -27,11 +27,35 @@ doc_links:
   status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: scripts/ci/check_instruction_text_answer_paths.py
+  state: to_be_created
+- path: config/instruction_text_answer_paths.json
+  state: to_be_created
+it_requirements:
+- '''Not yet a graph route'' is derived from data: the ADR-086 route list in config/instruction_text_answer_paths.json (each route with the entry its old-engine text invokes) minus the routes registered in kernel/graphs/routes.py; no route name is written in the check''s code.'
+- Listed texts appear in their own output section, are not failures and are not counted as checked.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the fast-lane instruction text appears in the check's output as "not yet a graph route"
+  needs_test: true
+  reason: A route still on the old engine must stay visible instead of disappearing from the output.
+- clause: the check neither fails nor counts it as checked for that reason
+  needs_test: true
+  reason: Counting or failing an unmoved route would either hide the gap or block the suite before the cutover.
+- clause: once the fast-lane route is registered as a graph route, the same text is checked like any other and fails until it waits and points to where to answer
+  needs_test: true
+  reason: Registering the route must switch the check on for its text with no code change.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000b-2
+  contract: The check's route resolution against kernel/graphs/routes.py and the ADR-086 route list in config/instruction_text_answer_paths.json.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

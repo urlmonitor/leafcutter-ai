@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -35,12 +35,59 @@ doc_links:
   relationship: extends
   status: exists
   relevance: The one run list and its durable run location.
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+- path: kernel/bootstrap.py
+  state: existing
+- path: config/kernel_config.default.json
+  state: existing
+- path: config/kernel_config.schema.json
+  state: existing
+- path: kernel/adapters/claude_code/install.py
+  state: existing
+- path: kernel/adapters/codex/install.py
+  state: existing
+- path: docs/how-to/run-the-decision-kernel.md
+  state: existing
+it_requirements:
+- LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root are no longer read to locate runs; the location comes only from the resolver of DK-1000c-1.
+- 'Left-over setting (IT PO recommendation, see notes): when either is still present, each kernel command prints one line on stderr, once per invocation, naming the setting and its source (the environment, or the config file path) and saying it no longer applies and where runs are now stored. Stdout keeps its one JSON object and the exit code does not change.'
+- paths.run_root stays accepted by config/kernel_config.schema.json, marked as retired and ignored, so an existing override file does not fail with config_invalid; it is removed from config/kernel_config.default.json.
+- 'Nothing is created under the retired location: no directory, no file.'
+- install-skill renders its path rules from the resolved durable location instead of paths.run_root; the deny rules themselves are DK-1000e-4's.
+- The guide edit removes the setting from run-the-decision-kernel.md (Step 2 example and run-root resolution order) and states where runs are stored.
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  needs_test: true
+  reason: A run stored anywhere but the durable location is invisible to the run list.
+- clause: no record of run-5e1f0a2b9c3d4e6f is written under D:/kernel-runs
+  needs_test: true
+  reason: A record written at the retired location means the setting is still read.
+- clause: the terminal answer command started in the main checkout lists q-approve-5e1f with the run id run-5e1f0a2b9c3d4e6f and the run kind "decision"
+  needs_test: true
+  reason: The run must be answerable from the main checkout, which proves the shared location end to end.
+- clause: the guide for running the decision kernel no longer describes a setting for choosing where decision runs are stored
+  needs_test: false
+  reason: Removing the setting from the guide is a wording change in a Markdown page with no executable behaviour; the diff review shows it.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000e-2-i
+  contract: Decision runs are stored under the project's durable run location; the custom setting is retired.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: The one root resolver over the ADR-069 location query used by the kernel service.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -55,3 +102,5 @@ notes: |
   one-line notice that it no longer applies; the criteria only fix where the run is stored.
   The guide clause is a documentation change to run-the-decision-kernel.md that rides with this
   behaviour; split it off if the IT PO assigns it to documentation-expert.
+
+  IT PO (2026-12-22) LEFT-OVER SETTING, RECOMMENDATION: print a one-line notice rather than ignore silently. Reason: a person with D:/kernel-runs in their settings looks there for runs; a silent ignore hides that the runs are now elsewhere, while one stderr line costs nothing and keeps stdout's JSON intact. The guide clause stays on this AC (python-coder) as a small companion edit; if the rule check's specialist-versus-surface family objects, split it to documentation-expert.

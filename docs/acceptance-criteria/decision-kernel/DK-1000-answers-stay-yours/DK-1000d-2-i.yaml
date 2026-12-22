@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,11 +31,40 @@ doc_links:
 - path: kernel/adapters/claude_code/SKILL.md
   relationship: describes
   status: exists
-  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
-    the same in Codex.
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter the same
+    in Codex.
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- On a question whose packet sets free text not allowed, input is accepted only when it names one offered choice
+  (by id or by its label as shown); anything else is not sent and the prompt repeats with the offered choices.
+- If the precedent question in the mock data allows free text, tests use any packet with free text not allowed (BA
+  assumption in notes); the rule is driven by the packet flag, never by the question's name.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000d-2
+  contract: The answer composer for leafcutter.human_answer.v1 that restricts input to the packet's offered choices
+    when free text is not allowed.
+test_intent:
+- clause: the terminal offers the two choices and neither a condition nor an answer in own words
+  needs_test: true
+  reason: Offering a condition or own words on a choice-only question invites an answer the kernel refuses.
+- clause: 'text the person types that names neither choice is not sent: the terminal names the two choices and asks
+    again'
+  needs_test: true
+  reason: Typed text that names no choice must not be sent, and a composer that sends it as free text breaks the
+    choice-only rule.
+- clause: no answer is recorded until the person names one of the two choices
+  needs_test: true
+  reason: Recording before a valid choice is named would store an answer the person did not give.
+- clause: the run stays waiting on the question meanwhile
+  needs_test: true
+  reason: The run must stay at the same waiting point while input is rejected, which a test reads from the run records.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,11 +31,24 @@ doc_links:
   relevance: Installed /plan-feature instructions; today relay plan-feature gates through the session.
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: templates/skills/plan-feature/SKILL.md
+  state: existing
+it_requirements:
+- The text tells the session that an approval typed into the chat while a gate waits is never submitted; the reply names the run id and the gate from the wake-up it holds.
+- Edit the template only; the deployed copy comes from build.py (ADR-001).
+test_required: false
+test_rationale: DK-1000b-1-i is the /plan-feature prose for replying to an approval typed into the chat during a planning run; the reply is live model behaviour that no deterministic test can drive.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000b-1
+  contract: 'The /plan-feature text section that handles a gate waiting for the person: pointer, re-wait, no relay.'
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

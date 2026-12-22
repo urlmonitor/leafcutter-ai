@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -44,11 +44,65 @@ doc_links:
 - path: kernel/adapters/claude_code/SKILL.md
   relationship: describes
   status: exists
-  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter
-    the same in Codex.
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter the same
+    in Codex.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: The standard answer kind.
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+it_requirements:
+- The answer composer is chosen from the question's declared response schema id through one table (leafcutter.human_answer.v1
+  to DK-1000d-2 and DK-1000d-3, leafcutter.split_answer.v1 to DK-400d-1-ii); a schema id missing from the table
+  is shown in full with a notice naming that id, and nothing is sent.
+- 'An unknown answer kind ends the terminal answer command for that question without an error exit and without touching
+  the run: the interaction stays pending and stays in the list.'
+- Adding an answer kind means adding one table entry and its composer; no answer kind is special-cased by question
+  id or gate name.
+- The terminal answer command only shows the recorded question and lets the person give each answer the question
+  declares; which answers are valid stays with the kernel's one answer check (DK-900f-5, kernel/interaction/core.py).
+  The terminal never re-implements that check and never changes a refusal into an acceptance.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000d-4-i
+  agent: python-coder
+  contract: The answer loop that submits a composed answer, shows the kernel's refusal reason and returns to the
+    same question with the entries kept.
+expects_from:
+- ac_id: DK-1000d-1
+  contract: The declared answer kind (response schema id) read from the packet, and the full rendering usable for
+    a question of an unknown kind.
+- ac_id: DK-400d-1-ii
+  contract: The split-gate rendering and the composer for leafcutter.split_answer.v1 (approve, reword a part, leave
+    parts out, reject, note).
+test_intent:
+- clause: for q-approve-7c7d it offers the answers of DK-1000d-1 to DK-1000d-3
+  needs_test: true
+  reason: The standard kind must route to the standard composer, and a wrong lookup offers the wrong answers.
+- clause: for the split gate it offers approve, reword a part, leave parts out and reject, each with a note, as
+    DK-400d-1-ii requires
+  needs_test: true
+  reason: The split kind must route to the split composer, or the split gate is answered in the standard shape and
+    refused.
+- clause: for q-future-01 it shows the question in full, tells the person that this question cannot be answered
+    with this version and names the answer kind it declares, and sends nothing
+  needs_test: true
+  reason: An unknown kind must be shown and named but never answered, or an older terminal sends an answer in the
+    wrong shape.
+- clause: q-future-01 stays waiting and is still listed
+  needs_test: true
+  reason: A question the terminal cannot answer must stay pending and listed, which the run records show.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

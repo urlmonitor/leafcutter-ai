@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -27,8 +27,32 @@ doc_links:
   status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/interaction/core.py
+  state: to_be_created
+it_requirements:
+- 'A refused submission never counts as the first answer: first-write-wins (DK-900f-1-iii) considers ledger entries
+  only, and refusals write none.'
+- A repeated refused submission gets the identical code, message and mark; it is not treated as a replay of an accepted
+  answer.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000e-3
+  contract: The channel_unverified refusal with message, where-to-answer, install command and the not-resubmittable
+    mark, recorded as a session refusal without a ledger entry.
+test_intent:
+- clause: it is refused with the same reason and message and nothing is recorded
+  needs_test: true
+  reason: A second relay getting a different code or being recorded would let an old copy wear the refusal down.
+- clause: run-7c7d6474612b438b stays waiting on q-approve-7c7d
+  needs_test: true
+  reason: The decision must stay at the same waiting point after repeated refusals.
+- clause: the person's answer "approve" given afterwards with `leafcutter answer` is accepted as the first answer
+    to that question
+  needs_test: true
+  reason: If a refused relay counted as first, the person would be locked out of their own question.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

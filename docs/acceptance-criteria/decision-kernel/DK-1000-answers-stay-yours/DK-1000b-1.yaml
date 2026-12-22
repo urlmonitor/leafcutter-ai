@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -48,13 +48,44 @@ doc_links:
   relevance: DK-900f-3's guide (start, follow, answer a run); extended here, not forked.
 assigned_agent: llm-expert
 estimated_complexity: M
-delivers_to: null
+declared_files:
+- path: templates/skills/plan-feature/SKILL.md
+  state: existing
+- path: templates/commands/plan-feature.md
+  state: existing
+it_requirements:
+- 'Written against the planning-route cutover that does not exist yet (kernel/graphs/plan_feature.py, DK-900d-1 and DK-900d-2) and the run command (DK-900e-1, DK-900e-3): this text change lands in the same change as the planning route''s cutover, never before it; until then the old workflow path stays as it is (ADR-086 section 8).'
+- The re-wait after pointing the person to a gate uses the anchored wait (DK-1000a-1), so it ends at the run's next stop and not at once on the gate already shown.
+- The pointer quotes the run command's where-to-answer block as given; no approve, edit or cancel choice is collected in the chat and no submission or cancel is sent.
+- The result is read through the run command's result operation, not from files the text names.
+- Edit the templates only (templates/skills, templates/commands); the deployed .claude copies come from build.py (ADR-001).
+- The resulting text must pass DK-1000b-2's instruction-text check.
+test_required: false
+test_rationale: DK-1000b-1 rewrites the /plan-feature instruction prose to start a planning graph run, wait and point to the gate; a live session following that prose is model behaviour, and the static shape is held by DK-1000b-2's check.
+delivers_to:
+- agent: llm-expert
+  ac_id: DK-1000b-1-i
+  contract: 'The /plan-feature text section that handles a gate waiting for the person: pointer, re-wait, no relay.'
+- agent: python-coder
+  ac_id: DK-1000b-2
+  contract: The /plan-feature texts (templates/skills/plan-feature/SKILL.md, templates/commands/plan-feature.md) that start the planning graph run, wait and point; the check passes them once the planning route is registered.
 expects_from:
-  ac_id: DK-900e-3
+- ac_id: DK-900d-1
+  contract: The planning route as a graph (kernel/graphs/plan_feature.py) registered in kernel/graphs/routes.py.
+- ac_id: DK-900d-2
+  contract: The planning graph's approval gates pausing as person interactions in the run store (the 'product-owner' gate among them).
+- ac_id: DK-900e-1
+  contract: The one run command's start operation returning the run id at once.
+- ac_id: DK-900e-3
   contract: The run command's one blocking wait, naming where the person answers.
+- ac_id: DK-1000a-1
+  contract: The anchored wait, so a re-wait after a shown gate ends at the next stop.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by:
 - DK-1000b-1-i
@@ -72,3 +103,5 @@ notes: |
   SCOPE AT AUTHORING (2026-12-22). No route runs as a graph yet (kernel/graphs/ does not exist in
   this branch); the installed text that will start the planning graph is templates/skills/plan-feature
   (plus the /plan-feature command). Codex has no installed planning instructions today.
+
+  IT PO (2026-12-22): expects_from names the DK-900 records that deliver the cutover this text is written against (DK-900d-1, DK-900d-2, DK-900e-1, DK-900e-3). The .js workflow (templates/workflows-js/plan-feature.js) is not edited here: it is the E2 path ADR-086 retires at the cutover.

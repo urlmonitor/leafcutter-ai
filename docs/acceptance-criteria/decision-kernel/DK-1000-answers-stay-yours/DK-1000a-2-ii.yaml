@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -30,11 +30,26 @@ doc_links:
     the relay this goal removes.
 assigned_agent: llm-expert
 estimated_complexity: S
+declared_files:
+- path: kernel/adapters/claude_code/SKILL.md
+  state: existing
+it_requirements:
+- On a wake-up with the state cancelled the text has the session report the cancel and stop; it runs no status, resume, wait or cancel for that run id afterwards.
+- 'The resulting text must pass DK-1000b-2''s instruction-text check: it starts a kernel decision, so it also runs the wait and points to where to answer, and it names no answer path except to forbid it.'
+test_required: false
+test_rationale: DK-1000a-2-ii is the /leafcutter prose for the cancelled wake-up; whether the session then stays quiet is live model behaviour, while the cancel and its single wake-up are tested under DK-1000c-3.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000a-2
+  contract: The /leafcutter text section that handles each wake-up state, including cancelled.
+- ac_id: DK-1000c-3
+  contract: A terminal cancel that sets the run state to cancelled and wakes the waiting session once with that state.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

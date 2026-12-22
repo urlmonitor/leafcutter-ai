@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_kernel_1_founding
 criteria: |
@@ -31,104 +31,7 @@ criteria: |
     each part with its outcome and its link.
 depends_on:
   - DK-400d-1
-doc_links:
-  - path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
-    relationship: implements
-    status: exists
-    relevance: Flow v5 node(s) split-approve, split-report, with their acceptance scenarios (split-approve is asked
-      through claude_code).
-  - path: docs/product-truth/mockups/leafcutter/decision-split-approve.mockup.json
-    relationship: specified-by
-    status: exists
-    relevance: 'Screen decision-split-approve: the subject, each part with quote, dependencies and capability, read-only
-      set-aside and not-covered entries, the four answers.'
-  - path: docs/product-truth/mockups/leafcutter/decision-split-progress.mockup.json
-    relationship: specified-by
-    status: exists
-    relevance: 'Screen decision-split-progress: what the status view shows for each part.'
-  - path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
-    relationship: specified-by
-    status: exists
-    relevance: v5 record dcp-decision-records-seven-parts (parts p1 to p5, not_covered p6 and p7); gate_by human:<name>,
-      never a model.
-  - path: kernel/adapters/claude_code/SKILL.md
-    relationship: describes
-    status: exists
-    relevance: 'The /leafcutter skill for Claude Code: transport only; routes on the envelope status.'
-  - path: kernel/adapters/codex/SKILL.md
-    relationship: describes
-    status: exists
-    relevance: 'The $leafcutter skill for Codex: transport only, explicit-only policy.'
-  - path: docs/how-to/run-the-decision-kernel-from-codex.md
-    relationship: context
-    status: exists
-    relevance: How the Codex skill is installed and used.
-  - path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
-    relationship: constrains
-    status: exists
-    relevance: Only a person answers a gate; the skill may relay but never answer.
-  - path: docs/analysis/2026-09-30-decision-kernel-design-5-client-observability.md
-    relationship: describes
-    status: exists
-    relevance: RunService resume validation, the RunEnvelope, report.md, tracing and redaction.
-  - path: docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md
-    relationship: describes
-    status: exists
-    relevance: 'ADR-067 (Accepted): the kernel splits a bundled request into parts a person approves; binding source
-      for the four schema ids (goal_decomposition_request.v1, goal_decomposition.v1, split_answer.v1, decomposition.v1).'
-  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
-    relationship: describes
-    status: exists
-    relevance: 'What the host LLM and the human receive from the kernel: the HumanQuestion and HostWorkRequest packets.'
-  - path: docs/how-to/run-the-decision-kernel.md
-    relationship: context
-    status: exists
-    relevance: 'Step 7: install-skill renders the /leafcutter skill; reinstall after a template change.'
-assigned_agent: llm-expert
-estimated_complexity: M
-delivers_to: null
-expects_from:
-  ac_id: DK-400d-1
-  contract: The split-gate HumanQuestion in the waiting_human envelope (subject_text verbatim; offered parts with
-    id, text, covers, depends_on and child_capability in proposed order; dropped[] and not_covered[] read-only with
-    reasons; the four answers) and leafcutter.split_answer.v1, which the gate declares as its response schema (answer
-    approved | rejected; parts one per offered part on approval, empty on rejection; note | null). The status progress
-    block comes from DK-400f-1.
-change_target: prompt
 risk_surface: contract_boundary
-it_requirements:
-  - 'Edits only the two transport skill templates, kernel/adapters/claude_code/SKILL.md (/leafcutter) and kernel/adapters/codex/SKILL.md
-    ($leafcutter), in one change so they stay in parity. Installed copies are rendered from these templates by python
-    -m kernel install-skill (install.py; --force replaces an existing different file); there is no build.py output,
-    no copy under templates/, and no entry in config/agent_registry.json, config/skill_registry.json or another
-    watched package registry, so this AC declares package_surface: false.'
-  - 'The skills stay transport only (ADR-053, ADR-060): they show what the split-gate interaction holds and relay
-    what the person says. They never answer the gate, never choose a default, and never decide, merge, reorder or
-    reword a part, a note or the answer.'
-  - 'The split gate is presented from the packet alone: the subject verbatim, every offered part with its quote,
-    dependencies and capability, and every set-aside and not-covered entry read-only with its reason. When the host''s
-    question widget cannot hold every part or answer (Claude Code AskUserQuestion has a small option limit), the
-    skill shows all of them in the question text and collects the answer over more than one question; it never drops,
-    merges or summarises a part to fit.'
-  - 'The relayed answer uses leafcutter.split_answer.v1 (ADR-067 §4.4, DK-400d-1) exactly: response_schema_id leafcutter.split_answer.v1;
-    answer approved or rejected; parts with exactly one {id, review kept | edited | left_out, text only when edited,
-    in the person''s own words} per offered part on approval and an empty list on rejection; the note verbatim;
-    no other field; actor {kind: human, id: human:<name>}, relayed_by the host id. Not-covered and set-aside entries
-    are never named in the answer.'
-  - Each skill takes response_schema_id from the pending HumanQuestion's declared response schema (leafcutter.split_answer.v1
-    at the split gate; leafcutter.human_answer.v1, the default, everywhere else) instead of hard-coding leafcutter.human_answer.v1
-    for every human answer.
-  - Each skill carries one complete split-answer submission example (JSON) that a test validates against leafcutter.split_answer.v1,
-    so the prompt and the contract cannot drift apart.
-  - On a kernel refusal of a split answer (exit 3), the skill shows the kernel's message to the person and asks
-    again; it never repairs a human answer on the person's behalf (the one-repair rule is for host work only).
-  - 'For status, the skill shows the envelope''s split progress block (DK-400f-1): each part with its outcome and
-    link, and that a decided part''s record is staged and published by the person with the publish command, which
-    the skill never runs.'
-  - 'Host work for decompose_goal needs no new skill text: the skills follow the packet''s goal, output_requirements
-    and output_json_schema as for every host operation; no operation-specific host instructions are added.'
-  - 'Both skills keep their existing allowed-tools and command scope: no new kernel command is pre-approved (resume
-    and status already are), and the Codex prefix rules are unchanged.'
 package_surface: false
 test_required: true
 test_spec:
@@ -174,33 +77,152 @@ test_rationale: This is a prompt-only change, so its executable proof is a skill
   install-skill renders them (the installed artifact, not the template source) plus a seam test that the skill's
   own example answer validates against leafcutter.split_answer.v1. Whether a live host obeys the text cannot be
   asserted offline; that stays a manual check with a real /leafcutter run.
+doc_links:
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: Flow v5 node(s) split-approve, split-report, with their acceptance scenarios (split-approve is asked
+    through claude_code).
+- path: docs/product-truth/mockups/leafcutter/decision-split-approve.mockup.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Screen decision-split-approve: the subject, each part with quote, dependencies and capability, read-only
+    set-aside and not-covered entries, the four answers.'
+- path: docs/product-truth/mockups/leafcutter/decision-split-progress.mockup.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Screen decision-split-progress: what the status view shows for each part.'
+- path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
+  relationship: specified-by
+  status: exists
+  relevance: v5 record dcp-decision-records-seven-parts (parts p1 to p5, not_covered p6 and p7); gate_by human:<name>,
+    never a model.
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: 'The /leafcutter skill for Claude Code: transport only; routes on the envelope status.'
+- path: kernel/adapters/codex/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: 'The $leafcutter skill for Codex: transport only, explicit-only policy.'
+- path: docs/how-to/run-the-decision-kernel-from-codex.md
+  relationship: context
+  status: exists
+  relevance: How the Codex skill is installed and used.
+- path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
+  relationship: constrains
+  status: exists
+  relevance: Only a person answers a gate; the skill may relay but never answer.
+- path: docs/analysis/2026-09-30-decision-kernel-design-5-client-observability.md
+  relationship: describes
+  status: exists
+  relevance: RunService resume validation, the RunEnvelope, report.md, tracing and redaction.
+- path: docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md
+  relationship: describes
+  status: exists
+  relevance: 'ADR-067 (Accepted): the kernel splits a bundled request into parts a person approves; binding source
+    for the four schema ids (goal_decomposition_request.v1, goal_decomposition.v1, split_answer.v1, decomposition.v1).'
+- path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+  relationship: describes
+  status: exists
+  relevance: 'What the host LLM and the human receive from the kernel: the HumanQuestion and HostWorkRequest packets.'
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: 'Step 7: install-skill renders the /leafcutter skill; reinstall after a template change.'
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: constrains
+  status: exists
+  relevance: 2.3 no session carries a question or an answer; 2.4 the terminal answer command; 5.3 the skill stops
+    relaying.
+assigned_agent: python-coder
+estimated_complexity: M
+change_target: code
+declared_files:
+- path: kernel/graphs/answer_render.py
+  state: to_be_created
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- 'The split gate is rendered in the terminal answer command from the packet alone: the subject verbatim, every
+  offered part with its quote, dependencies and capability in proposed order, and every set-aside and not-covered
+  entry read-only with its reason. No part is dropped, merged or summarised; the terminal has no option limit, so
+  nothing is split over several prompts.'
+- 'The answer is composed in leafcutter.split_answer.v1 exactly (ADR-067 4.4): answer approved or rejected; on approval
+  exactly one {id, review kept | edited | left_out, text only when edited} per offered part; an empty parts list
+  on rejection; the note verbatim; no other field. Not-covered and set-aside entries are never named in the answer.'
+- The answer is submitted only through the one answer operation with the terminal channel proof (DK-900f-1) and
+  recorded with channel terminal; the response schema id is the one the gate declares (DK-1000d-4 table).
+- The skill clauses (point to where to answer on the gate's waiting_human envelope, never answer, show the split
+  progress block on status) are delivered by the rewritten skill templates of DK-1000a-2 (Claude Code) and DK-1000a-3
+  (Codex); this record writes no skill text and checks the rendered skills only.
+- On a kernel refusal of a split answer the terminal shows the reason and offers the gate again with the person's
+  entries kept (DK-1000d-4-i); it never repairs an answer on the person's behalf.
+- 'Everything the person types (conditions, own words, reworded or added criteria, added option titles and descriptions,
+  notes) reaches the decision word for word: no trimming beyond the line ending, no re-casing, no rewording, no
+  summarising.'
+- The terminal answer command only shows the recorded question and lets the person give each answer the question
+  declares; which answers are valid stays with the kernel's one answer check (DK-900f-5, kernel/interaction/core.py).
+  The terminal never re-implements that check and never changes a refusal into an acceptance.
+- 'Must ship install-relative: every module and data file the terminal answer command reads is carried by the graph-run
+  deploy phase (DK-900g-1) and covered by the intra-package closure guard; the rendering and answering modules import
+  nothing from kernel.scheduler, kernel.capabilities or kernel.service.'
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000d-4
+  agent: python-coder
+  contract: The split-gate rendering and the composer for leafcutter.split_answer.v1 (approve, reword a part, leave
+    parts out, reject, note).
+expects_from:
+- ac_id: DK-400d-1
+  contract: The split-gate HumanQuestion in the waiting_human envelope (subject_text verbatim; offered parts with
+    id, text, covers, depends_on and child_capability in proposed order; dropped[] and not_covered[] read-only with
+    reasons; the four answers) and leafcutter.split_answer.v1 as its declared response schema. The status progress
+    block comes from DK-400f-1.
+- ac_id: DK-1000a-2
+  contract: The /leafcutter skill text that on any waiting_human envelope, the split gate included, points to the
+    terminal answer command (Atlas only where it can take answers), takes no answer, and on status shows the split
+    progress block.
+- ac_id: DK-1000a-3
+  contract: The $leafcutter skill text with the same pointer, no answer and the split progress block on status.
 origin_agent: business-analyst
 created: 2026-10-05
-amended_by:
-  - reason: it-po-final-gate-re-enrichment
-    date: '2026-10-05'
-    by: it-po
-    summary: 'Full technical enrichment of the new skills AC: estimated_complexity, it_requirements, contracts,
-      doc_links, package_surface false and a skill-contract test contract; change_target prompt and risk_surface
-      contract_boundary confirmed; readiness and priority untouched.'
-  - reason: it-po-adr067-alignment
-    date: '2026-10-05'
-    by: it-po
-    summary: 'Aligned with ADR-067 (Accepted, docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md):
-      named leafcutter.split_answer.v1; skills take response_schema_id from the question''s declared schema; ADR-067
-      doc_link set to exists.'
-  - reason: amended-by-dk-1000d
-    date: '2026-12-22'
-    by: business-analyst
-    amended_by_ac: DK-1000d
-    summary: 'Show-in-full moves from the skills to the terminal answer command; the skills stop
-      relaying the split answer and point to where the person answers (ADR-085 2.3, 5.3; DK-1000).
-      Title and criteria changed; id kept. it_requirements, test_spec, assigned_agent and
-      change_target still describe the old skill-relay design and need IT PO re-enrichment;
-      readiness set back to draft for that reason.'
 superseded_by: null
 covered_by: []
 implemented_by: []
+amended_by:
+- reason: it-po-final-gate-re-enrichment
+  date: '2026-10-05'
+  by: it-po
+  summary: 'Full technical enrichment of the new skills AC: estimated_complexity, it_requirements, contracts, doc_links,
+    package_surface false and a skill-contract test contract; change_target prompt and risk_surface contract_boundary
+    confirmed; readiness and priority untouched.'
+- reason: it-po-adr067-alignment
+  date: '2026-10-05'
+  by: it-po
+  summary: 'Aligned with ADR-067 (Accepted, docs/architecture/adrs/ADR-067-kernel-splits-bundled-requests-into-approved-parts.md):
+    named leafcutter.split_answer.v1; skills take response_schema_id from the question''s declared schema; ADR-067
+    doc_link set to exists.'
+- reason: amended-by-dk-1000d
+  date: '2026-12-22'
+  by: business-analyst
+  amended_by_ac: DK-1000d
+  summary: Show-in-full moves from the skills to the terminal answer command; the skills stop relaying the split
+    answer and point to where the person answers (ADR-085 2.3, 5.3; DK-1000). Title and criteria changed; id kept.
+    it_requirements, test_spec, assigned_agent and change_target still describe the old skill-relay design and need
+    IT PO re-enrichment; readiness set back to draft for that reason.
+- reason: it-po-re-enrichment-after-dk-1000d
+  date: '2026-12-22'
+  by: it-po
+  summary: 'Re-enriched for the amended criteria: assigned_agent llm-expert -> python-coder, change_target prompt
+    -> code, declared_files, it_requirements, contracts (delivers to DK-1000d-4; expects DK-400d-1, DK-1000a-2,
+    DK-1000a-3) and doc_links; readiness draft -> reviewed. test_spec and test_rationale untouched (test-designer''s;
+    both still describe the old skill relay and must be redesigned).'
 notes: |
   User approval at the final gate (2026-10-05), from the IT PO's recommended follow-up on
   DK-400d-1: presenting the split gate and relaying the answer is skill-template work
@@ -231,6 +253,17 @@ notes: |
   here). readiness set back from approved to draft so the scanner does not build the old design.
   The product-truth flow node split-approve still says the gate is asked through claude_code;
   the flow owner must update it.
+  IT PO RE-ENRICHMENT (2026-12-22, DK-1000). Assigned to python-coder: the first three clauses (show
+  the gate, show set-aside and not-covered entries, take and record the answer with channel
+  terminal) are terminal answer command work and carry the behaviour. The three skill clauses
+  are not a second surface of this record: the rewritten skill templates of DK-1000a-2/a-3 point
+  on every waiting_human envelope, the split gate included, so this record writes no skill text;
+  the split progress block on status must be named in DK-1000a-2/a-3's it_requirements (handed to
+  the IT PO of DK-1000a). Alternative not taken: split into DK-400d-1-iia (terminal, python-coder)
+  and DK-400d-1-iib (skills, llm-expert); not done because DK-1000d-4 depends on this id and the
+  skill text is already owned by DK-1000a. STALE: test_spec (relay tests over skill text) and
+  test_rationale ("prompt-only change") belong to the test designer and must be redesigned; this
+  run left them untouched by rule.
 product_truth:
   - flow: leafcutter/decision-forming
     node: split-approve

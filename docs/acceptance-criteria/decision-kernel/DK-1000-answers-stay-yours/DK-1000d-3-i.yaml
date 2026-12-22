@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -29,8 +29,38 @@ doc_links:
   status: exists
   relevance: Today's answer shapes per question; every one must be possible in the terminal.
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- The answer being built never holds approved_criterion_ids and edited_criteria at the same time; when the person
+  enters the second, the terminal asks which to keep before anything is sent.
+- The kernel's refusal of an answer carrying both (schema_invalid) stays in the kernel unchanged; this guard only
+  keeps the person from building that answer.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000d-3
+  contract: The approval composer that holds either approved ids or edited criteria in the answer being built, with
+    the decline preview.
+test_intent:
+- clause: the terminal tells the person that approving some criteria and rewording criteria are alternatives and
+    asks which of the two to send
+  needs_test: true
+  reason: The alternatives notice must appear at the moment the second mode is entered, or the person builds an
+    answer the kernel refuses.
+- clause: when the person picks rewording, crit.end_to_end is offered to be kept as a listed criterion
+  needs_test: true
+  reason: Switching to rewording must offer the already approved criterion for keeping, or it is declined without
+    the person seeing it.
+- clause: the answer sent holds only the one the person picked
+  needs_test: true
+  reason: Sending both modes is what the kernel refuses, so the composer must hold only the picked one.
+- clause: the decision never receives an answer for q-approve-7c7d that carries both
+  needs_test: true
+  reason: No submission carrying both fields may reach the answer operation, which a spy on that operation shows.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

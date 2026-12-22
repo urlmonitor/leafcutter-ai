@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -39,19 +39,71 @@ doc_links:
 - path: docs/how-to/run-the-decision-kernel.md
   relationship: related
   status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+it_requirements:
+- The one blocking wait of DK-900e-3 gains an optional anchor argument, the state revision the caller last saw. With an anchor the wait ends only on a stop (waiting for a person, waiting for a host node, completed, failed, cancelled) whose recorded state revision is greater than the anchor; without an anchor DK-900e-3 and DK-900e-3-i hold unchanged.
+- Every start, status and wake-up JSON object carries the run's state revision exactly as the run-store files record it, so a session can anchor on what it was shown; the revision is never derived by counting events or files.
+- The wait gains an optional time limit in seconds, accepted at least up to 300. At the limit it returns one JSON object marking 'no new stop' with the run id, the unchanged state and revision, and a documented exit code distinct from every refusal; it leaves no watcher, lock or child process behind. Codex needs this (DK-1000a-3).
+- Writes between the anchor and the next stop (the answer recorded, the run marked running, research steps) never end an anchored wait; one wait call ends at most once.
+- 'Works for kernel decision runs exactly as for graph runs: one reader over <operational_log_root>/runs/<run-id>/ (DK-1000c-1), with no decision-only branch in the wait loop.'
+- The wait reads only run-store files, calls no model and no network, and uses a file-change notification or a poll of at most 1 second, never a busy loop.
+- Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the wait does not return at once with the pause the session already knows about
+  needs_test: true
+  reason: Returning at once on the pause the session already showed would spend the turn this goal removes.
+- clause: when the person answers "approve" in the terminal and the answer command carries the run on to a host-work pause at revision 5 (DK-1000c-2), the wait ends exactly once, at that pause, naming the run id, the state "waiting for a host node", the host operation and revision 5
+  needs_test: true
+  reason: Ending exactly once at the host-work pause with the right state, operation and revision is the one wake-up the session gets.
+- clause: the wait did not end when the answer was recorded, nor for any research step the decision ran between revision 3 and revision 5
+  needs_test: true
+  reason: An intermediate write ending the wait would wake the session for nothing, which a test over the run files shows.
+- clause: no model was called on the session's behalf while the wait was open
+  needs_test: true
+  reason: A model call during the wait costs tokens and shows as a usage record or provider call in the test.
+- clause: a wait from revision 3 ends the same way, exactly once, when the decision instead pauses on a second question for the person (naming that question) or ends (naming the final state)
+  needs_test: true
+  reason: The other two kinds of next stop must end the wait the same way, or the session misses a second question or the result.
 delivers_to:
-  agent: llm-expert
-  contract: The run command's wait anchored on the last seen state revision, usable for kernel decision
-    runs.
+- agent: llm-expert
+  ac_id: DK-1000a-2
+  contract: 'Wait invocation ''wait <run-id> --after-revision <n>'' ending once at the next stop; wake-up JSON {run_id: str, state: one of the six run states, state_revision: int, pending: [{interaction_id: str, addressee: str}] (empty unless waiting for a person), host_operation: str|null, answer_places: object (DK-1000c-1-i)}.'
+- agent: llm-expert
+  ac_id: DK-1000a-3
+  contract: 'The same wait with ''--timeout <seconds>'' (up to at least 300); at the limit one JSON object {run_id, state, state_revision, no_new_stop: true} with its documented exit code.'
+- agent: llm-expert
+  ac_id: DK-1000b-1
+  contract: The anchored wait for graph runs, so the re-wait after pointing the person to a gate ends at the run's next stop and not at once.
+- agent: python-coder
+  ac_id: DK-1000a-1-i
+  contract: The anchored wait that evaluates the current recorded state and revision on entry.
 expects_from:
-  ac_id: DK-1000c-2
-  contract: The terminal answer command records the person's answer and carries the decision on to its
-    next stop.
+- ac_id: DK-900e-3
+  contract: The one blocking wait over run-store files, ending on a change into a state that needs someone or ends the run.
+- ac_id: DK-1000c-1
+  contract: Kernel decision runs stored and listed under <operational_log_root>/runs/<run-id>/ with the six run states and their state revision.
+- ac_id: DK-1000c-2
+  contract: The terminal answer command records the person's answer and carries the decision on to its next stop, writing each state change to run.json.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by:
 - DK-1000a-1-i
@@ -71,3 +123,5 @@ notes: |
   terminal, the answer command itself carries the decision on until it needs host work, asks again
   or ends; the waiting session wakes once. That continuation is DK-1000c-2's. Where-to-answer text
   and the Atlas condition ("Nur wenn Atlas kann"): DK-1000c-1-i, not restated.
+
+  IT PO (2026-12-22): the anchor and the time limit are two optional arguments of DK-900e-3's wait, not a second wait command. The anchor also fixes DK-1000b-1's re-wait (without it DK-900e-3-i returns at once on the gate the session already showed).

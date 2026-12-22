@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -28,8 +28,35 @@ doc_links:
   status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: kernel/adapters/claude_code/install.py
+  state: existing
+it_requirements:
+- The deny rule is written from the computed key path whether or not the key file exists; install never creates
+  the key.
+- Key creation stays with DK-900f-1 (first run of leafcutter answer or leafcutter atlas) at the same computed path,
+  owner-only.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000e-4
+  contract: The Claude Code install that writes the Read deny rule for the answer key path whether or not the key
+    exists.
+- ac_id: DK-900f-1
+  contract: The one function that locates the per-install answer key and creates it on first use.
+test_intent:
+- clause: the installed settings already deny reading the answer key's path
+  needs_test: true
+  reason: A deny rule written only when the key exists leaves the first answers unprotected.
+- clause: when the person then runs `leafcutter answer` for the first time, the key is created in the person's user
+    configuration folder, outside the repository, every workspace, the durable log root and the run root
+  needs_test: true
+  reason: The key must be created at the path the deny rule names and outside every repository and run location.
+- clause: a session that tries to read the key afterwards is stopped by the denial installed before the key existed
+  needs_test: true
+  reason: The rule written before the key existed must match the key's path afterwards, which comparing the rule
+    with the created path shows.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

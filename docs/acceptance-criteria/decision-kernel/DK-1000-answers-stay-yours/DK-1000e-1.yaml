@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -42,13 +42,88 @@ doc_links:
 - path: docs/architecture/components/decision-kernel.md
   relationship: describes
   status: exists
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5.yaml
+  relationship: related
+  status: exists
+  relevance: The guarded kernel-side parity test this record switches on.
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+declared_files:
+- path: kernel/interaction/ledger.py
+  state: existing
+- path: kernel/interaction/submissions.py
+  state: existing
+- path: kernel/interaction/core.py
+  state: to_be_created
+- path: kernel/service.py
+  state: existing
+it_requirements:
+- 'The guard of DK-900f-5 (KERNEL_CHANNEL_ENFORCED and its skip) is deleted, not set to True: after this change
+  no constant, setting or environment value can turn the refusal off, and the kernel-side parity test runs unconditionally.'
+- The kernel decision adapter (ledger.py / submissions.py over kernel/interaction/core.py) passes the verified channel
+  of the entry point to the core; a human answer reaching the kernel through its own resume command without a valid
+  channel proof gets channel session when a host-CLI marker is present and unverified otherwise (the marker constant
+  of DK-900e-1), and the core refuses both for a person-addressed waiting point with channel_unverified. No refusal
+  code or check is added outside the core.
+- 'Joint delivery: this record ships in the same change as DK-1000a-2, DK-1000a-3, DK-1000c-1, DK-1000c-2, DK-1000e-3,
+  DK-1000e-4 and DK-1000b-2 (user decision 2026-12-21, ''Zusammen ausliefern''). The suite holds one joint invariant:
+  the refusal is on, the installed kernel skill texts pass the instruction-text check of DK-1000b-2, and the terminal
+  answer command lists kernel decisions; any one of the three missing fails the suite.'
+- Only answers to a person's question and cancels are refused; host work, start, status and wait from a session
+  keep their behaviour (ADR-085 5.1, DK-1000e-1-i).
+- Must not rename an existing refusal code (ADR-085 3.2).
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000e-1-i
+  agent: python-coder
+  contract: The kernel decision adapter that applies channel_unverified only to person-addressed waiting points,
+    leaving host-work submissions and start/status/wait unchanged.
+- ac_id: DK-1000e-2
+  agent: python-coder
+  contract: Kernel decision runs that accept a terminal answer through the shared core and honour ledger entries
+    recorded before the update.
+- ac_id: DK-1000e-3
+  agent: python-coder
+  contract: The channel_unverified refusal for a session-relayed human answer in a kernel decision run, returned
+    as a stable code before any write.
 expects_from:
-  ac_id: DK-1000c-1
-  contract: The terminal answer command lists and answers kernel decision questions through the shared
-    answer check.
+- ac_id: DK-1000c-1
+  contract: The terminal answer command lists and answers kernel decision questions through the shared answer check.
+- ac_id: DK-1000b-2
+  contract: The instruction-text check that fails for any installed kernel skill text telling a session to submit
+    a person's answer; used as the skill-side leg of the joint invariant and shipped in the same change (b-2 is
+    delivered with DK-1000e).
+- ac_id: DK-900f-5
+  contract: The interaction core with channel_unverified and its kernel-side parity test, guarded until this change.
+test_intent:
+- clause: the kernel refuses it with the same refusal reason DK-900f-5 gives a route graph for an answer from an
+    agent session, and the decision keeps waiting with no answer recorded
+  needs_test: true
+  reason: The kernel must give the same refusal code as a route graph, and a copied check would drift from the core's
+    code.
+- clause: the same answer given by the person with `leafcutter answer` is accepted and recorded with the channel
+    "terminal"
+  needs_test: true
+  reason: The terminal path must still be accepted with channel terminal, or nobody can answer after the switch.
+- clause: the kernel-side check of DK-900f-5 runs in the test suite and is no longer skipped
+  needs_test: true
+  reason: A skipped parity test is what let the refusal stay off unnoticed, so the test must run unconditionally.
+- clause: the test suite fails for any version of the code in which this refusal is on while the installed kernel
+    skill texts still tell a session to submit a person's answer, or while the terminal answer command does not
+    list kernel decisions
+  needs_test: true
+  reason: Refusal on while skills still relay or the terminal cannot list decisions is the day on which nobody can
+    answer, which the joint invariant must catch.
+- clause: it fails equally for a version in which the skills no longer relay and the terminal answers kernel decisions
+    but the refusal is still off
+  needs_test: true
+  reason: Refusal off while the other two are on leaves relayed answers counted as the person's, which the parity
+    test must catch.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []
@@ -65,3 +140,7 @@ notes: |
   and DK-1000c. The refusal rule itself is DK-900f-5 and DK-900f-1-i; nothing of it is restated.
   The last two clauses make "one step" checkable: refusal, non-relaying skills and terminal answers
   for kernel decisions are on together or not at all.
+  IT PO (2026-12-22): b-2 (the instruction-text check, assigned and enriched under DK-1000b) is
+  shipped with this switch-over; it is the skill-side leg of the joint invariant and is wired here
+  as expects_from only. The matching delivers_to on DK-1000b-2 is for the IT PO of DK-1000b to add
+  (this run does not edit b files).

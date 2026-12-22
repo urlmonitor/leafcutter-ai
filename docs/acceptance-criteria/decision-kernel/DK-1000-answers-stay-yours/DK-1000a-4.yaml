@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -41,13 +41,30 @@ doc_links:
 - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
   relationship: related
   status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+declared_files:
+- path: docs/how-to/run-the-decision-kernel.md
+  state: existing
+- path: docs/how-to/run-the-decision-kernel-from-codex.md
+  state: existing
+it_requirements:
+- Every command shown must be one the installed tools offer, with output captured from a real run (an offline scripted run counts); follows the how-to convention (docs/how-to/documentation/write-how-to.md) and stays listed in docs/INDEX.md.
+- The Step 4 routing table's waiting_human row in both guides changes from 'ask them, then resume' to 'tell them where to answer, wait'; the allowed-tools table no longer lists AskUserQuestion.
+- The Codex guide states the wait limit with the same numbers as the $leafcutter text (290-second waits, 6 waits) and states the residual risk that Codex cannot forbid reading the answer key (ADR-085 section 3.7).
+test_required: false
+test_rationale: DK-1000a-4 edits two existing Markdown how-to guides for Claude Code and Codex users; they are prose for a person to read and contain no code path a test could execute.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -55,3 +72,5 @@ change_target: docs
 risk_surface: internal
 notes: |
   documentation_triggers: how-to (DK-1000a). Changes the two existing guides (Step 4 routing table: waiting_human no longer reads 'Ask them, then resume'); no new guide. The answering guide itself is DK-1000d's.
+
+  IT PO (2026-12-22): the residual-risk sentence for Codex is an IT PO addition from the user decision 'Codex kann Dateilesen nicht verbieten: als Restrisiko festhalten'.

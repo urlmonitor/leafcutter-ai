@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -34,8 +34,37 @@ doc_links:
   status: exists
   relevance: AddedOption.title has minLength 1.
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- A refusal from the answer operation is shown with the kernel's stable reason code and plain-words reason as returned,
+  unchanged; the terminal does not translate or re-check it.
+- After a refusal the same question is offered again with every entry the person had made kept, and nothing is recorded
+  until an answer is accepted.
+- An accepted retry is submitted once; a second submission of the same accepted answer is never sent by the terminal.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
 delivers_to: null
-expects_from: null
+expects_from:
+- ac_id: DK-1000d-4
+  contract: The answer loop that submits a composed answer, shows the kernel's refusal reason and returns to the
+    same question with the entries kept.
+test_intent:
+- clause: the terminal shows that reason to the person
+  needs_test: true
+  reason: The refusal reason is the only way the person learns what to fix, so it must reach the screen unchanged.
+- clause: no answer is recorded for q-approve-7c7d and run-7c7d6474612b438b stays waiting on it
+  needs_test: true
+  reason: A refused answer must leave no ledger entry and the run at the same waiting point.
+- clause: the terminal returns to q-approve-7c7d with the approval of opt.parent_with_subflows still entered, so
+    the person only gives the missing title
+  needs_test: true
+  reason: Losing the entries already made after a refusal forces the person to rebuild the whole answer.
+- clause: the answer the person then sends is recorded once
+  needs_test: true
+  reason: The retried answer must be recorded exactly once, which the ledger shows.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by: []

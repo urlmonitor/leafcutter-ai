@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -31,9 +31,7 @@ doc_links:
 - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
   relationship: constrains
   status: exists
-  relevance: 2.1 questions read from the run records; 2.4 the terminal answer command lists, prints the
-    full question, reads the answer and submits through the one entry point; 3 person channels atlas and
-    terminal; 5.1 a session may start and continue.
+  relevance: 2.1 questions read from the run records; 2.4 the terminal answer command lists, prints the full question, reads the answer and submits through the one entry point; 3 person channels atlas and terminal; 5.1 a session may start and continue.
 - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-1-iv.yaml
   relationship: extends
   status: exists
@@ -42,12 +40,58 @@ doc_links:
   relationship: context
   status: exists
   relevance: 'Today: cancel with python -m kernel cancel --actor human:<id>, a free-text flag.'
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+- path: kernel/graphs/cli.py
+  state: to_be_created
+- path: kernel/graphs/decision_runs.py
+  state: to_be_created
+it_requirements:
+- 'Cancelling a decision run goes through the same cancel operation as a graph run (DK-900f-1-iv): a person gate needing the verified terminal channel, recorded in CancelInfo with channel, by and at. The decision-specific part (no decision record staged, open interactions closed) uses the kernel''s existing cancel through the adapter, not a re-implementation.'
+- One confirmation prompt serves graph and decision runs; its default is decline, so Enter, end of input or Ctrl-C leave the run unchanged.
+- The waiting session wakes once from the cancelled state written to run.json; nothing else signals it.
+- A cancel never deletes the run directory or any drafted file.
+- Refusing a session's cancel of a decision run is switched on with DK-1000e, not here.
+- Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the state of run-7c7d6474612b438b becomes "cancelled", recorded with the channel "terminal", the person as the one who cancelled and the time
+  needs_test: true
+  reason: The cancelled state with its channel, person and time is what every reader sees afterwards.
+- clause: no decision record is staged for run-7c7d6474612b438b
+  needs_test: true
+  reason: A staged record after a cancel would let a cancelled decision be published.
+- clause: q-approve-7c7d is no longer listed as waiting
+  needs_test: true
+  reason: A cancelled question still listed as waiting invites an answer to a dead run.
+- clause: the waiting agent session is woken exactly once, with the state "cancelled"
+  needs_test: true
+  reason: The session must learn of the cancel exactly once or it keeps waiting.
+- clause: when the person declines the confirmation instead, run-7c7d6474612b438b stays waiting on q-approve-7c7d, unchanged
+  needs_test: true
+  reason: A declined confirmation that still cancels throws the decision's work away.
+delivers_to:
+- agent: llm-expert
+  ac_id: DK-1000a-2-ii
+  contract: A terminal cancel that sets the run state to cancelled and wakes the waiting session once with that state.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: A waiting decision run found through the run list, with its run kind 'decision'.
+- ac_id: DK-900f-1-iv
+  contract: The cancel operation as a person gate with the terminal confirmation, recording the channel in CancelInfo.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
