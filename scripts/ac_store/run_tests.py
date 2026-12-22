@@ -49,7 +49,7 @@ from _rt_outcomes import (  # noqa: E402
     replay_exc_types,
 )
 import _rt_environment as env  # noqa: E402
-from _rt_layout import check_layout  # noqa: E402
+from _rt_layout import LayoutVerdict, check_layout  # noqa: E402
 
 logger = logging.getLogger("run_tests")
 _PLUGIN_FILES = ("_rt_plugin.py", "_rt_outcomes.py")
@@ -206,7 +206,10 @@ def _prepare_plugin(workdir: Path) -> None:
 
 def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[int | None, bool, dict | None]:
     """Start the pytest session for *request*; fill command, interpreter and rootdir facts."""
-    verdict = check_layout(request.test_root, request.refresh_layout)  # before any session (TQ-700d-3)
+    if request.code_root is not None:  # a named altered copy is never judged stale (TQ-700d-4)
+        verdict = LayoutVerdict("fresh")
+    else:
+        verdict = check_layout(request.test_root, request.refresh_layout)  # before any session (TQ-700d-3)
     answer["layout"], answer["prepared_copy"] = verdict.layout, verdict.prepared_copy
     if verdict.reason is not None:
         answer["stale_sources"] = verdict.stale_sources
@@ -235,6 +238,8 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         env_vars = {**os.environ, "AC_ENFORCE_STRICT": "1", "RT_RESULTS_FILE": str(results_file),
                "RT_ONLY_IDS": json.dumps(only_ids),
                "PYTHONPATH": str(workdir) + (os.pathsep + old if old else "")}
+        if request.code_root is not None:
+            env_vars["RT_CODE_ROOT"] = str(request.code_root.resolve())
         exit_code, completed, output = _launch(cmd, env_vars, cwd, answer["budget_seconds"])
         answer["refusal"] = env.import_refusal(request.test_root, judge, output)
         results = _read_results(results_file)
@@ -275,7 +280,8 @@ def execute(request: rq.Request, answer: dict) -> dict:
     started = time.monotonic()
     selected = rq.selection(request)
     root = request.test_root.resolve()
-    answer.update(scope=rq.scope_of(request, []), code_root=str(root), rootdir=str(root),
+    named = request.code_root.resolve() if request.code_root is not None else root
+    answer.update(scope=rq.scope_of(request, []), code_root=str(named), rootdir=str(root),
                   whole_suite=rq.scope_kind(request) == "full",
                   budget_seconds=rq.budget_for(request, rq.sc.file_count(selected)))
     if request.ac_ids and not selected:

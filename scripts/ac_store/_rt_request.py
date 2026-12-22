@@ -50,6 +50,7 @@ class Request:
     paths: list[str] = field(default_factory=list)
     budget_seconds: float | None = None
     refresh_layout: bool = False  # TQ-700d-3-i: rebuild a stale prepared copy instead of refusing
+    code_root: Path | None = None  # TQ-700d-4: a named altered copy whose scripts/ the tests import
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -61,6 +62,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--paths", nargs="+", default=[])
     parser.add_argument("--budget-seconds", type=float)
     parser.add_argument("--refresh-layout", action="store_true")
+    parser.add_argument("--code-root")
     return parser
 
 
@@ -78,8 +80,11 @@ def parse_request(argv: list[str]) -> Request:
     test_root = Path(ns.test_root)
     if not test_root.is_dir():
         raise RequestError("request_invalid", f"invalid request: --test-root {test_root} is not a directory")
+    code_root = Path(ns.code_root) if ns.code_root else None
+    if code_root is not None and not code_root.is_dir():
+        raise RequestError("request_invalid", f"invalid request: --code-root {code_root} is not a directory")
     return Request(test_root, Path(ns.ac_root) if ns.ac_root else None, ns.ac_ids, ns.paths,
-                   ns.budget_seconds, ns.refresh_layout)
+                   ns.budget_seconds, ns.refresh_layout, code_root)
 
 
 def check_ac_store(ac_root: Path) -> None:

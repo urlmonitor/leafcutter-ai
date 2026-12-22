@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import re
+import sys
 
 import pytest
 from _rt_outcomes import build_results
@@ -27,6 +28,7 @@ from _rt_outcomes import build_results
 _LOG = logging.getLogger("run_tests.plugin")
 _STREAM = None
 _COVERS_RE = re.compile(r"(?:#|//)\s*covers:\s*([^\n]+)")
+_ADDRESS_RE = re.compile(r"(\bat )0x[0-9a-fA-F]+")
 _REPORTS: dict[str, list[tuple[str, str, str | None]]] = {}
 _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
@@ -41,6 +43,9 @@ def pytest_configure(config):
     the results reached so far (TQ-700e-2).
     """
     global _STREAM
+    altered = os.environ.get("RT_CODE_ROOT")
+    if altered:  # TQ-700d-4: after pytest's own pythonpath ini entries, so the named copy wins
+        sys.path.insert(0, os.path.join(altered, "scripts"))
     path = os.environ.get("RT_RESULTS_FILE")
     if not path or hasattr(config, "workerinput"):
         return
@@ -142,7 +147,9 @@ def _record(report) -> None:
         (when, report.outcome, None if wasxfail is None else str(wasxfail)))
     if report.outcome == "failed" and report.nodeid not in _MESSAGES:
         crash = getattr(getattr(report, "longrepr", None), "reprcrash", None)
-        _MESSAGES[report.nodeid] = getattr(crash, "message", None) or str(report.longrepr)
+        text = getattr(crash, "message", None) or str(report.longrepr)
+        # Object memory addresses differ run to run; fix them so one request repeats exactly (TQ-700d-4).
+        _MESSAGES[report.nodeid] = _ADDRESS_RE.sub(r"\g<1>0x0", text)
     elif report.outcome == "skipped" and wasxfail is None and report.nodeid not in _MESSAGES:
         # A skip's longrepr is (file, line, "Skipped: <reason>"); keep the reason (TQ-700e-1-i).
         longrepr = report.longrepr
