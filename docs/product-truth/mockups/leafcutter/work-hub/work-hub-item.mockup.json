@@ -1,0 +1,37 @@
+{
+  "id": "leafcutter/work-hub-item",
+  "component": "ux-prototyping",
+  "screen": "work-hub-item",
+  "title": "Atlas work dashboard: human single-item view",
+  "summary": "Stage 2. The central place where a person picks up work a run waits for: an inbox of open items in queue order with a 'Work next' action, and a two-column work view with the context produced by earlier steps next to the action (decide a question with choices and consequences, approve/edit/cancel a gate, review, or send feedback aimed at one earlier step). Answering resumes the run and opens the next item. Builds on DK-900a (answer a question and the run carries on), DK-900f (only you answer or cancel; a stopped run resumes) and DK-1000 (answer every question yourself in one trusted place). In the mockup the answer write path is local page state only.",
+  "entities": [
+    "HumanItem",
+    "WorkflowRun",
+    "RunGraphLevel"
+  ],
+  "source": "mock",
+  "realization": "spec",
+  "renders": "work-hub-item.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 1,
+  "shape_version": 1,
+  "tags": [
+    "atlas",
+    "work-hub",
+    "langgraph",
+    "human-items",
+    "inbox",
+    "stage-2"
+  ],
+  "mock_data_ref": "leafcutter/work-hub",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/hub. Mock data: leafcutter/work-hub."
+    }
+  ]
+}

@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leafcutter Atlas — Work hub (mockup)</title>
+<style>
+/* ------------------------------------------------------------------
+ * Tokens: copied from leafcutter-web/app/globals.css (:root, same HSL channel
+ * triples, same names). Radius from --radius. Fonts: IBM Plex Sans/Mono per
+ * app/layout.tsx (next/font/google there; here the installed font is used if
+ * present, else the same system fallbacks globals.css/tailwind.config.ts name).
+ * ------------------------------------------------------------------ */
+:root{
+  --background:158 16% 7%; --foreground:150 6% 98%;
+  --card:158 12% 13%; --card-foreground:150 6% 98%;
+  --primary:150 64% 56%; --primary-foreground:160 40% 6%;
+  --secondary:156 12% 19%; --secondary-foreground:150 6% 97%;
+  --muted:156 12% 18%; --muted-foreground:155 7% 80%;
+  --accent:168 55% 46%; --accent-foreground:150 14% 96%;
+  --destructive:356 78% 64%; --warning:38 94% 60%; --warning-foreground:40 60% 8%;
+  --success:150 62% 52%; --info:205 82% 64%;
+  --border:155 10% 30%; --input:155 10% 32%; --ring:150 64% 56%;
+  --chart-1:150 64% 52%; --chart-2:168 60% 46%; --chart-3:38 92% 58%; --chart-4:265 60% 66%;
+  --chart-5:200 78% 60%; --chart-6:20 80% 60%; --chart-7:320 55% 62%;
+  --radius:.75rem;
+  --font-sans:"IBM Plex Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+*{box-sizing:border-box;border-color:hsl(var(--border))}
+html{color-scheme:dark}
+body{margin:0;background-color:hsl(var(--background));color:hsl(var(--foreground));
+  font-family:var(--font-sans);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(1200px 800px at 85% -10%,hsl(150 64% 52% / .06),transparent 60%),radial-gradient(900px 700px at -10% 110%,hsl(168 60% 46% / .05),transparent 55%);
+  background-attachment:fixed;font-feature-settings:"cv11","ss01"}
+::selection{background:hsl(var(--primary) / .28)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:hsl(var(--border));border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,p{margin:0}
+.mono{font-family:var(--font-mono)}
+.muted{color:hsl(var(--muted-foreground))}
+.sm{font-size:.875rem}.xs{font-size:.75rem}.t11{font-size:11px}
+.fw5{font-weight:500}.fw6{font-weight:600}
+.tnum{font-variant-numeric:tabular-nums}
+.flex{display:flex}.col{flex-direction:column}.wrap{flex-wrap:wrap}.ic{align-items:center}.ib{align-items:baseline}.jb{justify-content:space-between}
+.g1{gap:.25rem}.g2{gap:.5rem}.g3{gap:.75rem}.g4{gap:1rem}.g6{gap:1.5rem}
+.mt1{margin-top:.25rem}.mt2{margin-top:.5rem}.mt3{margin-top:.75rem}.mt4{margin-top:1rem}.mt6{margin-top:1.5rem}.mb2{margin-bottom:.5rem}.mb4{margin-bottom:1rem}.ml-a{margin-left:auto}
+.min0{min-width:0}.grow{flex:1}.shrink0{flex-shrink:0}.trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* kit.tsx + globals.css @layer components */
+.panel{border-radius:var(--radius);border:1px solid hsl(var(--border));background:hsl(var(--card) / .95);backdrop-filter:blur(4px);
+  box-shadow:0 1px 0 0 hsl(150 40% 90% / .04) inset,0 20px 40px -24px hsl(0 0% 0% / .6);padding:1.25rem}
+.panel-hover{transition:all .2s}.panel-hover:hover{border-color:hsl(var(--primary) / .5);background:hsl(var(--card))}
+.eyebrow{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.16em;color:hsl(var(--muted-foreground))}
+.badge{display:inline-flex;align-items:center;gap:.375rem;border-radius:999px;border:1px solid hsl(var(--border));padding:.125rem .5rem;font-size:.75rem;font-weight:500;line-height:1.25;white-space:nowrap;
+  background:hsl(var(--muted) / .4);color:hsl(var(--muted-foreground))}
+.badge.tn,.tn{color:hsl(var(--t));background:hsl(var(--t) / .1);border-color:hsl(var(--t) / .3)}
+.badge .dot{width:6px;height:6px;border-radius:999px;background:hsl(var(--t))}
+.meter{height:6px;width:100%;overflow:hidden;border-radius:999px;background:hsl(var(--muted) / .6)}
+.meter>i{display:block;height:100%;border-radius:999px;background:hsl(var(--t,var(--chart-1)))}
+.statcard{position:relative;overflow:hidden}
+.statcard .glow{position:absolute;right:-1.5rem;top:-2rem;height:6rem;width:6rem;border-radius:999px;opacity:.2;filter:blur(24px);background:hsl(var(--t,var(--chart-1)));pointer-events:none}
+.statcard .val{margin-top:.5rem;font-size:1.875rem;font-weight:600;letter-spacing:-.025em;line-height:1.1}
+.pageheader{margin-bottom:2rem}
+.pageheader .eyebrow{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.pageheader .eyebrow:before{content:"";display:inline-block;height:1px;width:1.5rem;background:hsl(var(--primary) / .6)}
+.pageheader h1{font-size:1.875rem;font-weight:600;letter-spacing:-.025em;line-height:1.2}
+.pageheader p{margin-top:.5rem;max-width:42rem;font-size:.875rem;color:hsl(var(--muted-foreground))}
+.sechead{margin-bottom:1.25rem;display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
+.sechead .eyebrow{margin-bottom:.375rem}
+.sechead h2{font-size:1.125rem;font-weight:600;letter-spacing:-.025em}
+.sechead p{margin-top:.25rem;max-width:42rem;font-size:.875rem;color:hsl(var(--muted-foreground))}
+.empty{display:flex;flex-direction:column;align-items:center;border-radius:var(--radius);border:1px dashed hsl(var(--border) / .7);padding:3.5rem 1rem;text-align:center}
+
+/* buttons (the Atlas has few; quiet, rounded-lg, primary = chlorophyll) */
+.btn{display:inline-flex;align-items:center;gap:.5rem;border-radius:.5rem;border:1px solid hsl(var(--border));background:hsl(var(--secondary) / .6);padding:.5rem .875rem;font-size:.875rem;font-weight:500;transition:background .15s,border-color .15s}
+.btn:hover{background:hsl(var(--secondary))}
+.btn.pri{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.btn.pri:hover{background:hsl(var(--primary) / .88)}
+.btn.ghost{background:transparent;border-color:transparent;color:hsl(var(--muted-foreground))}
+.btn.ghost:hover{background:hsl(var(--secondary) / .6);color:hsl(var(--foreground))}
+.btn[disabled],.btn.dis{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.row:focus-visible,.choice:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.inp{width:100%;border-radius:.5rem;border:1px solid hsl(var(--input));background:hsl(var(--background) / .6);padding:.5rem .75rem;font:inherit;font-size:.875rem;color:hsl(var(--foreground))}
+textarea.inp{min-height:5.5rem;resize:vertical}
+select.inp{appearance:auto}
+
+/* shell: components/shell/sidebar.tsx + nav-links.tsx */
+.shell{display:flex;min-height:100svh}
+aside.side{position:sticky;top:0;height:100svh;width:16rem;flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid hsl(var(--border) / .7);background:hsl(var(--card) / .4);backdrop-filter:blur(4px);overflow:auto}
+.brand{display:flex;align-items:center;gap:.625rem;padding:1.25rem}
+.brand .nm{font-size:.875rem;font-weight:600;letter-spacing:-.025em;line-height:1.25}.brand .nm b{color:hsl(var(--primary));font-weight:600}
+.brand .sub{font-size:11px;color:hsl(var(--muted-foreground))}
+nav.links{margin-top:.5rem;flex:1;padding:0 .75rem;display:flex;flex-direction:column;gap:.25rem}
+.navgrp{padding:.75rem .75rem .25rem}
+.nl{display:flex;align-items:flex-start;gap:.75rem;border-radius:.5rem;padding:.625rem .75rem;font-size:.875rem;color:hsl(var(--muted-foreground));transition:background .15s,color .15s}
+.nl:hover{background:hsl(var(--secondary) / .6);color:hsl(var(--foreground))}
+.nl.active{background:hsl(var(--primary) / .1);color:hsl(var(--foreground))}
+.nl svg{margin-top:.125rem;height:1rem;width:1rem;flex-shrink:0}
+.nl.active svg{color:hsl(var(--primary))}
+.nl .l1{font-weight:500}.nl .l2{display:block;font-size:11px;color:hsl(var(--muted-foreground) / .8)}
+.nl .pulse{margin-left:auto;margin-top:.25rem;height:6px;width:6px;border-radius:999px;background:hsl(var(--primary));animation:pulse-ring 2s cubic-bezier(.4,0,.6,1) infinite;flex-shrink:0}
+.nl.static{opacity:.45;cursor:default}.nl.static:hover{background:transparent;color:hsl(var(--muted-foreground))}
+.navcount{margin-left:auto;align-self:center;border-radius:999px;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-size:11px;font-weight:700;min-width:1.25rem;height:1.25rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .35rem}
+.mockbadge{margin:0 .75rem .75rem;display:flex;align-items:center;gap:.5rem;border-radius:.5rem;border:1px solid hsl(var(--warning) / .3);background:hsl(var(--warning) / .1);padding:.625rem .75rem}
+.mockbadge i{height:8px;width:8px;border-radius:999px;background:hsl(var(--warning));animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
+.mockbadge span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:hsl(var(--warning))}
+.sidefoot{border-top:1px solid hsl(var(--border) / .7);padding:1rem 1.25rem;font-size:11px;color:hsl(var(--muted-foreground))}
+.sidefoot button{background:none;border:0;padding:0;text-decoration:underline;color:hsl(var(--muted-foreground));font-size:11px}
+.mobnav{display:none;position:sticky;top:0;z-index:30;align-items:center;gap:.25rem;overflow-x:auto;border-bottom:1px solid hsl(var(--border) / .7);background:hsl(var(--card) / .7);backdrop-filter:blur(8px);padding:.5rem .75rem}
+.mobnav a{white-space:nowrap;border-radius:.375rem;padding:.25rem .625rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
+.mobnav a.active{background:hsl(var(--primary) / .15);color:hsl(var(--foreground))}
+.content{min-width:0;flex:1;display:flex;flex-direction:column}
+main{margin:0 auto;width:100%;max-width:1400px;flex:1;padding:2rem 2rem}
+.fade{animation:fade-in .4s ease-out both}
+@keyframes fade-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pulse{50%{opacity:.5}}
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 hsl(var(--primary) / .5)}70%{box-shadow:0 0 0 8px hsl(var(--primary) / 0)}100%{box-shadow:0 0 0 0 hsl(var(--primary) / 0)}}
+@media (max-width:1023px){aside.side{display:none}.mobnav{display:flex}main{padding:1.25rem}}
+
+/* grids */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:2rem}
+@media (max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.25rem;align-items:start}
+@media (max-width:1100px){.work{grid-template-columns:1fr}}
+.sticky{position:sticky;top:1rem}
+
+/* inbox rows */
+.list{padding:0;overflow:hidden}
+.row{display:grid;grid-template-columns:.9rem 2rem 5.5rem minmax(0,1fr) auto 3.5rem;align-items:center;gap:.75rem;padding:.75rem 1rem;border-bottom:1px solid hsl(var(--border) / .6);cursor:pointer;transition:background .15s;position:relative}
+.row:last-child{border-bottom:0}
+.row:hover{background:hsl(var(--secondary) / .5)}
+.row.unseen{background:hsl(var(--primary) / .06)}
+.row.unseen:hover{background:hsl(var(--primary) / .1)}
+.row.unseen:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:hsl(var(--primary))}
+.row.disabled .ttl{color:hsl(var(--muted-foreground))}
+.row.closed{opacity:.7}
+.row .udot{height:8px;width:8px;border-radius:999px}
+.row.unseen .udot{background:hsl(var(--primary))}
+.row .q{font-size:.75rem;text-align:right}
+.row .ttl{font-size:.875rem;font-weight:500}
+.row .sub{font-size:.75rem;color:hsl(var(--muted-foreground))}
+.row .why{font-size:.75rem;color:hsl(var(--warning))}
+.row .stale{font-size:.75rem;color:hsl(var(--warning))}
+@media (max-width:760px){.row{grid-template-columns:.9rem 5.5rem minmax(0,1fr)}.row .q,.row .prio,.row .age{display:none}}
+
+/* callouts */
+.callout{border-radius:.5rem;border:1px solid hsl(var(--t) / .3);background:hsl(var(--t) / .08);padding:.75rem 1rem;font-size:.875rem}
+.callout .eyebrow{color:hsl(var(--t));margin-bottom:.25rem}
+.callout p{color:hsl(var(--foreground))}
+
+/* work view */
+.crumb{display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem;font-size:.875rem;color:hsl(var(--muted-foreground))}
+.crumb a:hover{color:hsl(var(--foreground))}
+.workhead h1{font-size:1.5rem;font-weight:600;letter-spacing:-.025em;line-height:1.25}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.875rem}
+.tl li{position:relative;padding-left:1.25rem;border-left:1px solid hsl(var(--border))}
+.tl li:before{content:"";position:absolute;left:-4px;top:.45rem;height:7px;width:7px;border-radius:999px;background:hsl(var(--success))}
+.tl .lbl{font-size:.875rem;font-weight:500}
+.tl .prod{font-size:.875rem;color:hsl(var(--muted-foreground));margin-top:.125rem}
+.refs{font-family:var(--font-mono);font-size:.75rem;color:hsl(var(--muted-foreground) / .9);word-break:break-all}
+.refs a{color:hsl(var(--info))}.refs a:hover{text-decoration:underline}
+.kv{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:.375rem .75rem;font-size:.875rem}
+.kv dt{color:hsl(var(--muted-foreground));font-size:.75rem;padding-top:.125rem}
+.kv dd{margin:0;min-width:0}
+.choice{display:block;width:100%;text-align:left;border-radius:.5rem;border:1px solid hsl(var(--border));background:hsl(var(--background) / .35);padding:.75rem 1rem;transition:border-color .15s,background .15s}
+.choice:hover:not(.off){border-color:hsl(var(--primary) / .5);background:hsl(var(--card))}
+.choice.sel{border-color:hsl(var(--primary));background:hsl(var(--primary) / .08)}
+.choice.off{cursor:not-allowed;background:hsl(var(--muted) / .25)}
+.choice .h{display:flex;align-items:center;gap:.625rem;font-size:.875rem;font-weight:500}
+.choice .radio{height:14px;width:14px;border-radius:999px;border:1.5px solid hsl(var(--muted-foreground));flex-shrink:0}
+.choice.sel .radio{border-color:hsl(var(--primary));background:radial-gradient(circle,hsl(var(--primary)) 45%,transparent 50%)}
+.choice.off .h{color:hsl(var(--muted-foreground))}
+.choice .cons,.choice .dr{display:block}
+.choice .cons{margin:.25rem 0 0 1.5rem;font-size:.75rem;color:hsl(var(--muted-foreground))}
+.choice .cons b{color:hsl(var(--foreground) / .8);font-weight:500}
+.choice .dr{margin:.25rem 0 0 1.5rem;font-size:.75rem;color:hsl(var(--warning))}
+.sep{border:0;border-top:1px solid hsl(var(--border) / .7);margin:1.25rem 0}
+.fbtargets{display:flex;flex-direction:column;gap:.375rem}
+.fbt{display:flex;align-items:flex-start;gap:.625rem;border-radius:.5rem;border:1px solid hsl(var(--border));padding:.5rem .75rem;font-size:.875rem;cursor:pointer;background:transparent;text-align:left;width:100%}
+.fbt.sel{border-color:hsl(var(--chart-6));background:hsl(var(--chart-6) / .08)}
+.fbt .radio{margin-top:.25rem;height:12px;width:12px;border-radius:999px;border:1.5px solid hsl(var(--muted-foreground));flex-shrink:0}
+.fbt.sel .radio{border-color:hsl(var(--chart-6));background:radial-gradient(circle,hsl(var(--chart-6)) 45%,transparent 50%)}
+.actions{display:flex;align-items:center;gap:.75rem;margin-top:1.25rem}
+
+/* runs table */
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
+.chip{border-radius:999px;border:1px solid hsl(var(--border));background:transparent;padding:.25rem .75rem;font-size:.75rem;font-weight:500;color:hsl(var(--muted-foreground))}
+.chip:hover{color:hsl(var(--foreground));border-color:hsl(var(--primary) / .5)}
+.chip.on{background:hsl(var(--primary) / .12);border-color:hsl(var(--primary) / .5);color:hsl(var(--foreground))}
+.chip .n{opacity:.7;margin-left:.25rem}
+.rh,.rr{display:grid;grid-template-columns:3.5rem minmax(130px,1.5fr) minmax(90px,.9fr) 5.75rem minmax(130px,1fr) 6.25rem minmax(105px,.9fr) minmax(120px,1.2fr) minmax(100px,.9fr) 5.25rem;gap:.75rem;align-items:center;padding:.75rem 1rem}
+.rh{border-bottom:1px solid hsl(var(--border));background:hsl(var(--muted) / .3)}
+.rr{border-bottom:1px solid hsl(var(--border) / .6);cursor:pointer;transition:background .15s}
+.rr:last-child{border-bottom:0}.rr:hover{background:hsl(var(--secondary) / .5)}
+.rr .nm{font-size:.875rem;font-weight:500}
+.rr .sub{font-size:.75rem;color:hsl(var(--muted-foreground))}
+@media (max-width:1100px){.rh{display:none}.rr{grid-template-columns:1fr 1fr}}
+.rank{display:flex;align-items:center;gap:.25rem;font-size:.75rem;color:hsl(var(--muted-foreground))}
+.handle{cursor:grab;display:inline-flex;padding:.25rem .125rem;border-radius:.25rem;color:hsl(var(--muted-foreground))}
+.handle:hover{color:hsl(var(--foreground));background:hsl(var(--secondary))}
+.handle:active{cursor:grabbing}
+.rr.dragging{opacity:.4}
+.rr.over-top{box-shadow:0 3px 0 0 hsl(var(--primary)) inset,0 -1px 12px 0 hsl(var(--primary) / .35)}
+.rr.over-bot{box-shadow:0 -3px 0 0 hsl(var(--primary)) inset,0 1px 12px 0 hsl(var(--primary) / .35)}
+.rr.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:hsl(var(--primary) / .25)}100%{background:transparent}}
+.psel{width:100%;appearance:auto;border-radius:.5rem;border:1px solid hsl(var(--t) / .4);background:hsl(var(--t) / .1);color:hsl(var(--t));font:inherit;font-size:.75rem;font-weight:600;padding:.25rem .375rem;cursor:pointer}
+.psel option,.psel optgroup{background:hsl(var(--card));color:hsl(var(--foreground))}
+.divider{padding:.5rem 1rem;border-bottom:1px solid hsl(var(--border) / .6);background:hsl(var(--muted) / .3)}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;height:28px;width:28px;border-radius:.375rem;border:1px solid hsl(var(--border));background:hsl(var(--secondary) / .5);color:hsl(var(--foreground));padding:0}
+.ibtn:hover{background:hsl(var(--secondary));border-color:hsl(var(--primary) / .5)}
+.ibtn.del:hover{border-color:hsl(var(--destructive) / .7);color:hsl(var(--destructive))}
+.ibtn.off{opacity:.4;cursor:not-allowed}.ibtn.off:hover{background:hsl(var(--secondary) / .5);border-color:hsl(var(--border));color:inherit}
+.btn.danger{background:hsl(var(--destructive));border-color:hsl(var(--destructive));color:hsl(0 0% 98%)}
+.btn.danger:hover{background:hsl(var(--destructive) / .85)}
+.ovl.top{z-index:70}
+.chk{display:flex;align-items:flex-start;gap:.5rem;font-size:.875rem;opacity:.55}
+.rk{align-self:stretch;margin:-.75rem 0 -.75rem -1rem;padding:.75rem .5rem .75rem 1rem;position:relative;display:flex;align-items:center;gap:.5rem;font-size:.875rem;
+  background:hsl(var(--t) / var(--a));cursor:grab;user-select:none;transition:background .15s}
+.rk:hover{background:hsl(var(--t) / calc(var(--a) + .14))}
+.rk:active{cursor:grabbing}
+.rk svg{color:hsl(var(--muted-foreground));flex-shrink:0;transition:color .15s,transform .15s}
+.rk:hover svg{color:hsl(var(--foreground));transform:scale(1.15)}
+.rk b{color:hsl(var(--foreground));font-weight:700}
+.rk:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--w);background:hsl(var(--t))}
+.rk.plain{background:transparent;cursor:default}.rk.plain:after{display:none}
+.rr.dragging{opacity:.35}
+body.dnd .rr[data-queued="1"]{transition:none}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;font-size:.8125rem}
+.crumbb{background:none;border:0;padding:.125rem .25rem;border-radius:.25rem;color:hsl(var(--info));max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumbb:hover{background:hsl(var(--secondary))}.crumbb.here{color:hsl(var(--foreground));font-weight:600;cursor:default}
+.stepl.scroll{max-height:30rem;overflow:auto;padding-right:.25rem}
+.stepl li.drillable{cursor:pointer;transition:background .15s}.stepl li.drillable:hover{background:hsl(var(--secondary) / .6)}
+.stepl li.drillable .si{border-radius:3px}
+.sc.nested{text-decoration:none}.sc.nested:hover{background:hsl(var(--t) / .2)}
+.sumbar{position:sticky;bottom:0;z-index:20;margin-top:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.5rem;border-radius:var(--radius);border:1px solid hsl(var(--primary) / .4);background:hsl(var(--card));padding:.75rem 1.25rem;box-shadow:0 -12px 24px -12px hsl(0 0% 0% / .6)}
+.sumbar b{font-size:1.125rem}.sumbar .k{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:hsl(var(--muted-foreground));display:block}
+.utab{width:100%;border-collapse:collapse;font-size:.8125rem}.utab th{text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:hsl(var(--muted-foreground));padding:.25rem .5rem;border-bottom:1px solid hsl(var(--border))}.utab th:first-child,.utab td:first-child{text-align:left}
+.utab td{text-align:right;padding:.25rem .5rem;border-bottom:1px solid hsl(var(--border) / .5)}.utab tr.tot td{font-weight:600;border-bottom:0}
+.rr.fin{opacity:.8;cursor:pointer}
+.tipw{position:relative;display:inline-flex}
+.tipb{display:none;position:absolute;z-index:40;left:0;top:calc(100% + 6px);width:20rem;border-radius:.5rem;border:1px solid hsl(var(--border));background:hsl(var(--popover,var(--card)));box-shadow:0 12px 32px -8px hsl(0 0% 0% / .7);padding:.625rem .75rem;font-size:.75rem;color:hsl(var(--foreground));white-space:normal;text-align:left;font-weight:400;cursor:default}
+.tipw:hover .tipb,.tipw:focus-within .tipb{display:block}
+.tipb b{display:block;color:hsl(var(--muted-foreground));font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.125rem}
+.tipb div+div{margin-top:.375rem}
+.badge.btnlike{cursor:help}
+
+/* modal */
+.ovl{position:fixed;inset:0;z-index:60;background:hsl(0 0% 0% / .6);backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding:4vh 1rem;overflow:auto}
+.modal{width:100%;max-width:46rem;padding:0}
+.modal .mh{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1.25rem 1.25rem 1rem;border-bottom:1px solid hsl(var(--border) / .7)}
+.modal .mb{padding:1.25rem}
+.stepl{list-style:none;margin:0;padding:0}
+.stepl li{display:grid;grid-template-columns:1.25rem minmax(0,1fr) auto;gap:.75rem;align-items:start;padding:.5rem .5rem;border-radius:.5rem}
+.stepl li.cur{background:hsl(var(--t) / .08);outline:1px solid hsl(var(--t) / .3)}
+.stepl .si{margin-top:.3rem;height:10px;width:10px;border-radius:999px;border:2px solid hsl(var(--t));background:hsl(var(--t))}
+.stepl li.pending .si,.stepl li.skipped .si{background:transparent}
+.stepl .lbl{font-size:.875rem;font-weight:500}
+.stepl .note{font-size:.75rem;color:hsl(var(--muted-foreground))}
+.stepl li.pending .lbl,.stepl li.skipped .lbl{color:hsl(var(--muted-foreground));font-weight:400}
+
+/* blueprints */
+.bp{padding:1.25rem}
+.bp.hl{border-color:hsl(var(--primary) / .7)}
+.strip{display:flex;flex-wrap:wrap;gap:.375rem;align-items:center}
+.sc{display:inline-flex;align-items:center;gap:.375rem;border-radius:.375rem;border:1px solid hsl(var(--t) / .25);background:hsl(var(--t) / .07);padding:.125rem .5rem;font-size:.75rem;color:hsl(var(--foreground))}
+.sc .d{height:6px;width:6px;border-radius:999px;background:hsl(var(--t))}
+.sc.gate{border-color:hsl(var(--t) / .8);background:hsl(var(--t) / .18);font-weight:600}
+.sc.cond{border-style:dashed}
+.arrow{color:hsl(var(--muted-foreground) / .6);font-size:.75rem}
+details.more summary{cursor:pointer;font-size:.875rem;color:hsl(var(--muted-foreground));list-style:none}
+details.more summary:hover{color:hsl(var(--foreground))}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary:before{content:"+ "}details.more[open] summary:before{content:"– "}
+table.st{width:100%;border-collapse:collapse;font-size:.875rem;margin-top:.75rem}
+table.st th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:hsl(var(--muted-foreground));padding:.375rem .5rem;border-bottom:1px solid hsl(var(--border))}
+table.st td{padding:.4rem .5rem;border-bottom:1px solid hsl(var(--border) / .5);vertical-align:top}
+.legend{display:flex;flex-wrap:wrap;gap:.25rem 1rem}
+.legend span{display:inline-flex;align-items:center;gap:.375rem;font-size:.75rem;color:hsl(var(--muted-foreground))}
+.legend i{height:10px;width:10px;border-radius:3px;background:hsl(var(--t))}
+
+.toast{position:fixed;right:1.25rem;bottom:1.25rem;z-index:80;max-width:26rem;border-radius:.75rem;border:1px solid hsl(var(--primary) / .4);background:hsl(var(--card));padding:.75rem 1rem;font-size:.875rem;box-shadow:0 12px 32px -8px hsl(0 0% 0% / .7);animation:fade-in .3s ease-out both}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side"></aside>
+  <div class="content">
+    <div class="mobnav" id="mobnav"></div>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="layer"></div>
+<div id="layer2"></div>
+<script>
+/* Data comes from the canonical store dataset (docs/product-truth/mock-data/leafcutter/work-hub.mock.json), fetched at load. */
+const STORE_URL = "../../../mock-data/leafcutter/work-hub.mock.json";
+fetch(STORE_URL).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(start, err => {
+  document.getElementById("main").innerHTML = '<div style="padding:2rem;max-width:40rem;line-height:1.6"><h2>Could not load the mock data</h2><p>' + String(err && err.message || err).replace(/</g, "&lt;") + '</p><p>This page reads <code>' + STORE_URL + '</code> with fetch(), which browsers block on file:// pages. Open it through a local server: run <code>python -m http.server</code> from <code>docs/product-truth</code>, then open <code>http://localhost:8000/mockups/leafcutter/work-hub/work-hub.html</code>.</p></div>';
+});
+function start(STORE) {
+"use strict";
+const rec = n => ((STORE.entities[n] || {}).records) || [];
+const clone = x => JSON.parse(JSON.stringify(x));
+
+/* ---------- data access: everything on screen is read from the store entities ---------- */
+const items = clone(rec("HumanItem"));   // local session copy
+const runs = clone(rec("WorkflowRun"));   // local session copy (pause/delete edit it)
+const bps = rec("WorkflowBlueprint");
+// The store carries no top-level snapshot time; items carry created_at and age_minutes (derived from it), so the snapshot is created_at + age_minutes.
+const AS_OF = new Date(Math.max(...items.map(i => new Date(i.created_at).getTime() + i.age_minutes * 60000)));
+const levelById = Object.fromEntries(rec("RunGraphLevel").map(l => [l.id, l]));
+// one graph node per step; a sub-graph step with a recorded RunGraphLevel gets that level's children (recursively)
+function nodeOf(s) {
+  const n = { id: s.id, label: s.label, actor_kind: s.actor_kind, status: s.status, note: s.note, usage: s.usage };
+  if (s.is_subgraph) {
+    const lv = s.level_id && levelById[s.level_id];
+    if (lv) { n.children = lv.children.map(nodeOf); n.unit = lv.graph_label || "steps"; n.ref_blueprint = lv.blueprint_id; n.usage = null; }
+    else { n.unrecorded = true; n.sub_progress = s.progress; n.ref_blueprint = s.blueprint_id || null; }
+  }
+  return n;
+}
+runs.forEach(r => { r.tree = r.steps.map(nodeOf); });
+const runById = Object.fromEntries(runs.map(r => [r.id, r]));
+const bpById = Object.fromEntries(bps.map(b => [b.id, b]));
+const PRICES = (() => { const m = rec("ModelPrice"); return { source: m.length ? m[0].source : "missing in dataset", fetched: m.length ? m[0].fetched : "missing", verified: m.length > 0 && m.every(x => x.verified), models: Object.fromEntries(m.map(x => [x.id, { name: x.name, input: x.input, output: x.output, cache_write: x.cache_write_5m, cache_read: x.cache_read }])) }; })();
+const itemById = Object.fromEntries(items.map(i => [i.id, i]));
+
+const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mm = (n) => n < 60 ? n + " min" : n < 1440 ? Math.floor(n / 60) + " h" : Math.floor(n / 1440) + " d";
+const ageOf = (iso) => mm(Math.max(0, Math.floor((AS_OF - new Date(iso)) / 60000)));
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtT = (iso) => { const d = new Date(iso); const p = n => String(n).padStart(2, "0"); return d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + "Z"; };
+const PR_URL = n => "https://github.com/urlmonitor/leafcutter-ai/pull/" + n;   // pattern taken from the evidence refs in the data
+
+/* ---------- vocabularies (tone = CSS custom property carrying HSL channels, like lib/status.ts Tone) ---------- */
+const KIND = { decide: ["--chart-4", "Decide"], approve: ["--primary", "Approve"], review: ["--chart-5", "Review"], feedback: ["--chart-6", "Feedback"] };
+const PRIO = { critical: "--destructive", high: "--warning", medium: "--info", low: "--muted-foreground" };
+const RUNST = {
+  running: ["--warning", "Running"], waiting_human: ["--info", "Waiting for human"], waiting_host: ["--chart-4", "Waiting for host"],
+  paused: ["--chart-6", "Paused"], blocked: ["--destructive", "Blocked"], failed: ["--destructive", "Failed"], completed: ["--success", "Completed"]
+};
+const STEPST = { done: "--success", running: "--warning", waiting_human: "--info", waiting_host: "--chart-4", pending: "--muted-foreground", skipped: "--muted-foreground", failed: "--destructive" };
+const ACTOR = { human: ["--primary", "Human"], llm: ["--chart-5", "LLM"], jev: ["--chart-7", "Jev"], deterministic: ["--muted-foreground", "Deterministic"] };
+const PRST = { open: ["--info", "open"], draft: ["--warning", "draft"], merged: ["--chart-4", "merged"] };
+const BPKIND = { workflow_script: "Workflow script", kernel_route: "Kernel route", sub_graph: "Sub-graph" };
+
+const badge = (tone, text, extra = "") => `<span class="badge tn ${extra}" style="--t:var(${tone})">${text}</span>`;
+const dotBadge = (tone, text, extra = "") => `<span class="badge tn ${extra}" style="--t:var(${tone})"><span class="dot"></span>${text}</span>`;
+const kindBadge = k => badge(KIND[k][0], KIND[k][1]);
+const prioBadge = p => p ? `<span class="badge tn" style="--t:var(${PRIO[p] || "--muted-foreground"})">${E(p[0].toUpperCase() + p.slice(1))}</span>` : `<span class="badge" title="The run has no ACs, so there is no AC priority (null in the dataset)">No priority</span>`;
+const actorChip = a => `<span class="badge tn" style="--t:var(${ACTOR[a][0]})">${ACTOR[a][1]}</span>`;
+const prBadge = r => r.pr_number ? `<a class="badge tn" href="${PR_URL(r.pr_number)}" target="_blank" rel="noopener" style="--t:var(${PRST[r.pr_state][0]})" onclick="event.stopPropagation()">PR #${r.pr_number} · ${PRST[r.pr_state][1]}</a>` : "";
+
+/* ---------- icons (lucide paths, as in nav-links.tsx) ---------- */
+const ICONS = {
+  nest: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  chev: '<path d="m9 18 6-6-6-6"/>',
+  grip: '<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  workflow: '<rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  dot: '<circle cx="12" cy="12" r="3"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+};
+const ico = (n, cls = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" class="${cls}" aria-hidden="true">${ICONS[n]}</svg>`;
+const LEAF = `<svg viewBox="0 0 32 32" fill="none" width="28" height="28" aria-hidden="true"><defs><linearGradient id="leaf-g" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse"><stop stop-color="hsl(150 64% 58%)"/><stop offset="1" stop-color="hsl(168 60% 42%)"/></linearGradient></defs><path d="M26 6C14 6 6 14 6 26c0 0 0-.2 0 0 12 0 20-8 20-20z" fill="url(#leaf-g)"/><path d="M16 16c-2.4 2.4-5.2 3.6-8.4 3.9" stroke="hsl(160 40% 8%)" stroke-width="1.6" stroke-linecap="round"/><path d="M25 7 8.5 23.5" stroke="hsl(160 40% 8%)" stroke-width="1.4" stroke-linecap="round" opacity="0.55"/></svg>`;
+
+/* ---------- derived state ---------- */
+const stepInfo = (bpId, stepId) => {
+  const b = bpById[bpId]; let s = b && b.steps.find(x => x.id === stepId);
+  if (!s) for (const sb of bps) if (sb.kind === "sub_graph" && (s = sb.steps.find(x => x.id === stepId))) break;
+  return s || { id: stepId, label: stepId, actor_kind: "deterministic" };
+};
+/* ---------- graphs inside graphs: tree of nodes, status rolled up from the children ---------- */
+const ACTIVE = ["waiting_human", "running", "waiting_host", "failed"];
+const treeOf = r => r.tree;
+const nodeStatus = n => n.children ? derive(tally(n), n.children.length) : n.status;
+const tally = n => { const c = {}; n.children.forEach(k => { const t = nodeStatus(k); c[t] = (c[t] || 0) + 1; }); return c; };
+function derive(c, total) {
+  if (c.waiting_human) return "waiting_human"; if (c.running) return "running"; if (c.waiting_host) return "waiting_host"; if (c.failed) return "failed";
+  const done = (c.done || 0) + (c.skipped || 0); if (done === total) return "done"; return done ? "running" : "pending";
+}
+const doneOf = c => (c.done || 0) + (c.skipped || 0);
+const leaves = (n, f) => n.children ? n.children.reduce((a, k) => a + leaves(k, f), 0) : (f(n) ? 1 : 0);
+const treeLeaves = (r, st) => treeOf(r).reduce((a, n) => a + leaves(n, x => x.status === st), 0);
+function runProgress(r) {
+  const h = r.headline_subgraph;
+  return { done: r.progress.done, total: r.progress.total, unit: r.progress.unit, head: h ? { done: h.done, total: h.total, unit: h.unit, label: h.label } : null };
+}
+function itemPath(r, i) {   // node path from the item's graph_path (store field); falls back to a search by step id
+  if (i.graph_path && i.graph_path.length) {
+    const path = []; let nodes = treeOf(r);
+    for (const id of i.graph_path) { const n = nodes.find(x => x.id === id); if (!n) break; path.push(n); nodes = n.children || []; }
+    if (path.length) return path;
+  }
+  return findPath(r, i.step_id);
+}
+function findPath(r, stepId) {   // path of nodes to the step an item waits at; exact id first, then '<ac>.<step>'; prefer the active one
+  const ex = [], suf = [];
+  (function walk(nodes, path) { nodes.forEach(n => { const q = path.concat(n); if (n.id === stepId) ex.push(q); else if (n.id.endsWith("." + stepId)) suf.push(q); if (n.children) walk(n.children, q); }); })(treeOf(r), []);
+  const c = ex.length ? ex : suf; return c.find(q => ACTIVE.includes(nodeStatus(q[q.length - 1]))) || c[0] || [];
+}
+const pathHash = (r, path) => "#/runs/" + r.id + (path.length ? "/" + path.map(n => n.id).join("~") : "");
+/* ---------- tokens and cost: leaves carry usage; sub-graphs and runs sum their children ---------- */
+const ZERO = () => ({ input: 0, output: 0, cache_read: 0, cache_write: 0, cost: 0, models: {}, n: 0 });
+function addU(t, u) {
+  t.input += u.input; t.output += u.output; t.cache_read += u.cache_read; t.cache_write += u.cache_write; t.cost += u.cost_usd; t.n++;
+  const mk = u.model || "?"; const m = t.models[mk] || (t.models[mk] = { input: 0, output: 0, cache_read: 0, cache_write: 0, cost: 0 });
+  m.input += u.input; m.output += u.output; m.cache_read += u.cache_read; m.cache_write += u.cache_write; m.cost += u.cost_usd;
+}
+function usageOf(n, t) {
+  t = t || ZERO();
+  if (n.children) n.children.forEach(k => usageOf(k, t)); else if (n.usage) addU(t, n.usage);
+  return t;
+}
+const usageRun = r => { const t = ZERO(); treeOf(r).forEach(n => usageOf(n, t)); return t; };
+const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + "k" : String(n);
+const fmtUSD = c => "$" + (c >= 100 ? c.toFixed(0) : c.toFixed(2));
+const totTok = t => t.input + t.output + t.cache_read + t.cache_write;
+const usageTip = t => `in ${fmtTok(t.input)} · out ${fmtTok(t.output)} · cache read ${fmtTok(t.cache_read)} · cache write ${fmtTok(t.cache_write)}`;
+const modelName = id => id == null || id === "?" ? "mixed or unrecorded model" : (PRICES.models[id] || { name: id }).name;
+const unverified = () => PRICES.verified ? "" : badge("--warning", "prices unverified");
+const COUNT_ORDER = [["done", "done", null], ["running", "running", "--warning"], ["waiting_human", "waiting for you", "--info"], ["waiting_host", "waiting for host", "--chart-4"], ["failed", "failed", "--destructive"], ["pending", "pending", null], ["skipped", "skipped", null]];
+const countsLine = c => COUNT_ORDER.filter(([k]) => c[k]).map(([k, l, t]) => `<span ${t ? `style="color:hsl(var(${t}))"` : ""}>${c[k]} ${l}</span>`).join(" · ");
+const isOpen = i => i.status === "open";
+const openItems = () => items.filter(isOpen).sort((a, b) => a.queue_position - b.queue_position);
+const mainAction = i => i.actions[0];
+const T0 = Date.now();
+const nowIso = () => new Date(AS_OF.getTime() + (Date.now() - T0)).toISOString().replace(/\.\d+Z$/, "Z");
+const ME = "you (this session)";
+const PAUSABLE = ["running", "waiting_human", "waiting_host"];
+const live = () => runs.filter(r => !r.deleted);
+const runPaused = i => { const r = runById[i.run_id]; return !!(r && r.pausedByUser); };
+const workable = i => isOpen(i) && mainAction(i).enabled && !runPaused(i);
+const nextWorkable = (exceptId) => openItems().find(i => i.id !== exceptId && workable(i)) || null;
+const rank = i => openItems().findIndex(x => x.id === i.id) + 1;
+const runOpenItems = r => items.filter(i => i.run_id === r.id && isOpen(i));
+
+/* ---------- session state for the work view ---------- */
+let S = { itemId: null, sel: null, text: "", fbIdx: 0, fbText: "" };
+const resetS = id => { S = { itemId: id, sel: null, text: "", fbIdx: 0, fbText: "" }; };
+let filter = "all", pfilter = "all", flashId = null;
+const PORDER = ["critical", "high", "medium", "low"];
+const TERMINAL = ["completed", "failed", "blocked"];
+const runPrio = Object.fromEntries(runs.map(r => [r.id, r.priority]));            // session-editable
+let queue = runs.filter(r => r.queue_position != null).sort((a, b) => a.queue_position - b.queue_position).map(r => r.id);
+const prank = id => runPrio[id] == null ? PORDER.length : PORDER.indexOf(runPrio[id]);   // no priority sorts after low
+// Raised priority: END of the new group (CD2: queues behind the existing ones). Lowered: TOP of the new group. Always the smallest move.
+function setPriority(id, p) {
+  const lowered = PORDER.indexOf(p) > prank(id);   // lowered: top of the new group; raised: end of it
+  queue = queue.filter(x => x !== id); runPrio[id] = p;
+  let at = queue.length;
+  for (let k = 0; k < queue.length; k++) if (lowered ? prank(queue[k]) >= PORDER.indexOf(p) : prank(queue[k]) > PORDER.indexOf(p)) { at = k; break; }
+  queue.splice(at, 0, id); flashId = id;
+}
+function moveEdge(id, top) {   // "Move to top/bottom": adopt the priority of the run it takes the place of
+  const rest = queue.filter(x => x !== id); if (!rest.length) return;
+  runPrio[id] = runPrio[top ? rest[0] : rest[rest.length - 1]];
+  queue = top ? [id, ...rest] : [...rest, id]; flashId = id;
+}
+function dropOn(id, targetId, before) {   // drag & drop: take the target's slot and its priority
+  if (id === targetId) return;
+  queue = queue.filter(x => x !== id); runPrio[id] = runPrio[targetId];
+  const t = queue.indexOf(targetId); queue.splice(before ? t : t + 1, 0, id); flashId = id;
+}
+const NEEDS_COMMENT = ["edit", "request-changes", "send-back"];
+
+/* ---------- shell ---------- */
+const NAV_NEW = [
+  { href: "#/hub", key: "hub", label: "Work hub", desc: "Everything waiting for you", icon: "inbox" },
+  { href: "#/runs", key: "runs", label: "Running workflows", desc: "One list across all run kinds", icon: "workflow" },
+  { href: "#/blueprints", key: "blueprints", label: "Blueprints", desc: "Templates and where humans come in", icon: "grid" }
+];
+const NAV_OLD = [
+  ["Pulse", "Project health at a glance"], ["Now & Next", "In flight + what builds next"], ["AC Atlas", "How acceptance criteria connect"],
+  ["Flows", "Product truth, coloured by build status"], ["Roadmap", "Phases & what's next"], ["Coverage", "How many tests guard each AC"],
+  ["About", "What leafcutter is & how it works"], ["Pipeline", "How leafcutter builds software"], ["Architecture", "The component map"]
+];
+function renderShell(active) {
+  const n = openItems().length;
+  const link = it => `<a class="nl ${active === it.key ? "active" : ""}" href="${it.href}">${ico(it.icon)}<span><span class="l1">${it.label}</span><span class="l2">${it.desc}</span></span>${it.key === "hub" ? `<span class="navcount" id="navcount" title="Open human items">${n}</span>` : (active === it.key ? '<span class="pulse"></span>' : "")}</a>`;
+  document.getElementById("side").innerHTML = `
+    <a class="brand" href="#/hub">${LEAF}<div><div class="nm">Leafcutter <b>Atlas</b></div><div class="sub">Project intelligence</div></div></a>
+    <nav class="links">
+      <div class="eyebrow navgrp">Human work (proposed)</div>
+      ${NAV_NEW.map(link).join("")}
+      <div class="eyebrow navgrp" style="margin-top:.5rem">Existing views</div>
+      ${NAV_OLD.map(([l, d]) => `<span class="nl static" title="Existing Atlas view, not part of this mockup">${ico("dot")}<span><span class="l1">${l}</span><span class="l2">${d}</span></span></span>`).join("")}
+    </nav>
+    <div class="mockbadge"><i></i><span>Mock mode</span></div>
+    <div class="sidefoot"><div class="flex ic g2"><span style="height:6px;width:6px;border-radius:999px;background:hsl(var(--warning))"></span>Mock data · store dataset leafcutter/work-hub</div>
+      <div class="mt2">Snapshot ${E(fmtT(AS_OF.toISOString()))} · <button id="aboutbtn">about this data</button></div></div>`;
+  document.getElementById("mobnav").innerHTML = `${LEAF.replace('width="28" height="28"', 'width="24" height="24"')}<span class="fw6 sm" style="margin-right:.5rem">Atlas</span>` +
+    NAV_NEW.map(it => `<a class="${active === it.key ? "active" : ""}" href="${it.href}">${it.label}${it.key === "hub" ? " (" + n + ")" : ""}</a>`).join("");
+  const ab = document.getElementById("aboutbtn"); if (ab) ab.onclick = showAbout;
+}
+function refreshCount() { const c = document.getElementById("navcount"); if (c) c.textContent = openItems().length; }
+
+const pageHeader = (eyebrow, title, desc, right = "") => `<header class="pageheader"><div class="eyebrow">${E(eyebrow)}</div><div class="flex wrap jb ic g4" style="align-items:flex-end"><div><h1>${title}</h1>${desc ? `<p>${desc}</p>` : ""}</div>${right ? `<div class="shrink0">${right}</div>` : ""}</div></header>`;
+const statCard = (label, value, sub, tone) => `<div class="panel statcard" style="--t:var(${tone})"><div class="glow"></div><div class="eyebrow">${label}</div><div class="val tnum">${value}</div><div class="xs muted mt1">${sub}</div></div>`;
+
+/* ---------- 1. work hub: inbox ---------- */
+function refLink(ref) {
+  if (!ref) return "";
+  return /^https?:\/\//.test(ref) ? `<a href="${E(ref)}" target="_blank" rel="noopener">${E(ref)}</a>` : E(ref);
+}
+function inboxRow(i) {
+  const r = runById[i.run_id]; const st = stepInfo(i.blueprint_id, i.step_id);
+  const open = isOpen(i); const dis = open && !mainAction(i).enabled;
+  const a = mainAction(i);
+  return `<div class="row ${open && !i.seen ? "unseen" : ""} ${dis ? "disabled" : ""} ${open ? "" : "closed"}" tabindex="0" role="link" data-open="${i.id}">
+    <span class="udot" title="${open && !i.seen ? "Unseen" : "Seen"}"></span>
+    <span class="q muted tnum" title="Queue position">${open ? "#" + rank(i) : "–"}</span>
+    <span>${kindBadge(i.kind)}</span>
+    <div class="min0"><div class="ttl trunc">${E(i.title)}</div>
+      <div class="sub trunc">${E(r.name)} · <span class="mono">${E(i.run_id)}</span> · ${(() => { const u = usageRun(r); return u.n ? "run " + fmtUSD(u.cost) : "no tokens"; })()} · ${(() => { const q = itemPath(r, i); return q.length > 1 ? "at " + q.map(n => E(n.label)).join(" › ") : "step " + E(st.label); })()}</div>
+      ${open && runPaused(i) ? `<div class="why">${ico("pause")} Workflow paused by you${runById[i.run_id].last_status_change.why ? ": " + E(runById[i.run_id].last_status_change.why.replace(/^paused by you:? ?/, "")) : ""}. Skipped by “Work next”.</div>` : ""}
+      ${dis ? `<div class="why">${ico("lock", "")} ${E(a.label)} disabled: ${E(a.disabled_reason)} Skipped by “Work next”.</div>` : ""}
+      ${i.stale_suspect && open ? `<div class="stale">Possibly stale: ${E(i.stale_reason.split(";")[0])}.</div>` : ""}
+      ${!open ? `<div class="sub">${i.status === "resolved" ? "Resolved" : "Answered"} ${E(fmtT(i.answer.at))} by ${E(i.answer.by)}: ${E(i.actions.find(x => x.id === i.answer.action_id)?.label || i.answer.action_id)}</div>` : ""}
+    </div>
+    <span class="prio">${prioBadge(i.priority)}</span>
+    <span class="age xs muted tnum" style="text-align:right" title="Created ${E(fmtT(i.created_at))}">${ageOf(i.created_at)}</span></div>`;
+}
+function viewInbox() {
+  const open = openItems(); const closed = items.filter(i => !isOpen(i)).sort((a, b) => new Date(b.answer.at) - new Date(a.answer.at));
+  const nxt = nextWorkable(null);
+  const unseen = open.filter(i => !i.seen).length;
+  const blocked = open.filter(i => !workable(i)).length;
+  const stale = open.filter(i => i.stale_suspect).length;
+  return `<div class="fade">
+    ${pageHeader("Work hub", "Everything waiting for you", "Kernel questions, workflow gates, pull requests and decisions that agents have handed to a human, in one queue. Open the next item and the context sits next to the choice.",
+      nxt ? `<a class="btn pri" href="#/hub/${nxt.id}">Work next ${ico("arrow")}</a>` : `<span class="badge">Nothing workable</span>`)}
+    <div class="stats">
+      ${statCard("Open items", open.length, "of " + items.length + " in the dataset", "--primary")}
+      ${statCard("Unseen", unseen, "tinted in the list", "--info")}
+      ${statCard("Waiting on CI or a draft", blocked, "main action disabled, kept visible", "--warning")}
+      ${statCard("Possibly stale", stale, "pause record without a live run", "--chart-6")}
+    </div>
+    <div class="sechead"><div><div class="eyebrow">Inbox</div><h2>Open · in queue order</h2>
+      <p>${nxt ? `“Work next” opens <b>${E(nxt.id)}</b> (${E(nxt.title)}). Items whose main action is disabled stay here but are skipped.` : "All remaining items have a disabled main action."}</p></div>
+      <div class="legend">${Object.entries(KIND).map(([k, v]) => `<span><i style="--t:var(${v[0]})"></i>${v[1]}</span>`).join("")}</div></div>
+    <div class="panel list">${open.length ? open.map(inboxRow).join("") : `<div class="empty"><p class="sm fw5">Inbox clear</p><p class="xs muted mt1">Nothing is waiting for you.</p></div>`}</div>
+    <div class="sechead mt6" style="margin-top:2.5rem"><div><div class="eyebrow">History</div><h2>Answered and resolved</h2><p>Closed items stay readable, including what the human wrote.</p></div></div>
+    <div class="panel list">${closed.map(inboxRow).join("")}</div>
+  </div>`;
+}
+
+/* ---------- 1b. work view ---------- */
+function evidenceList(i) {
+  return `<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.5rem">${i.evidence.map(ev =>
+    `<li class="flex g2 ib">${badge("--muted-foreground", E(ev.kind))}<span class="sm min0"><span class="fw5">${E(ev.label)}</span><div class="refs">${refLink(ev.ref)}</div></span></li>`).join("")}</ul>`;
+}
+function contextPanel(i) {
+  const r = runById[i.run_id]; const b = bpById[i.blueprint_id];
+  const st = stepInfo(i.blueprint_id, i.step_id);
+  return `<div class="panel">
+    <div class="eyebrow mb2">Context · what you are being asked</div>
+    <p class="sm" style="line-height:1.6">${E(i.prompt)}</p>
+    ${i.stale_suspect && isOpen(i) ? `<div class="callout mt4" style="--t:var(--warning)"><div class="eyebrow">Possibly stale</div><p>${E(i.stale_reason)}</p>
+      <p class="xs muted mt1">Source: pause record, ${E(fmtT(i.created_at))}. Nothing here proves the run is still alive; check the run before answering.</p></div>` : ""}
+    <hr class="sep">
+    <div class="eyebrow mb4">Information from earlier steps</div>
+    ${i.context_from_earlier_steps.length ? `<ol class="tl">${i.context_from_earlier_steps.map(c => {
+      const s = stepInfo(i.blueprint_id, c.step_id);
+      return `<li><div class="flex ic g2 wrap"><span class="lbl">${E(c.label || s.label)}</span>${actorChip(s.actor_kind)}<span class="mono xs muted">${E(c.step_id)}</span></div>
+        <div class="prod">${E(c.produced)}</div>${c.ref ? `<div class="refs mt1">${refLink(c.ref)}</div>` : ""}</li>`;
+    }).join("")}</ol>` : `<p class="sm muted">No earlier step produced anything for this item.</p>`}
+    <hr class="sep">
+    <div class="eyebrow mb2">Evidence</div>${evidenceList(i)}
+    <hr class="sep">
+    <div class="eyebrow mb2">Where it lives</div>
+    <dl class="kv" style="margin:0">
+      <dt>Run</dt><dd><a class="fw5" href="#/runs/${E(r.id)}" style="color:hsl(var(--info))">${E(r.name)}</a><div class="refs">${E(r.id)}</div></dd>
+      <dt>Blueprint</dt><dd><a href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))">${E(b.name)}</a> · step <span class="fw5">${E(st.label)}</span> ${actorChip(st.actor_kind)}</dd>
+      ${(() => { const q = itemPath(r, i); const hp = k => pathHash(r, q.slice(0, k)); return `<dt>Position in run</dt><dd class="sm"><a href="${hp(0)}" style="color:hsl(var(--info))">Run</a>${q.map((n, k) => ` <span class="muted">›</span> <a href="${hp(k + 1)}" style="color:hsl(var(--info))">${E(n.label)}</a>`).join("")}<div class="mt1"><a class="btn" href="${hp(q.length ? Math.max(q.length - 1, 0) : 0)}" style="padding:.25rem .625rem">${ico("nest")} Open in run</a></div></dd>`; })()}
+      ${(() => { const q = itemPath(r, i); const ru = usageRun(r); const pu = q.length > 1 ? usageOf(q[q.length - 2]) : null;
+        return `<dt>Cost so far</dt><dd class="sm tnum">${ru.n ? `<b>${fmtUSD(ru.cost)}</b> <span class="muted xs">this run · ${E(usageTip(ru))}</span>` : '<span class="muted">—</span>'}${pu && pu.n ? `<div class="xs"><b>${fmtUSD(pu.cost)}</b> <span class="muted">in ${E(q[q.length - 2].label)}</span></div>` : ""} ${unverified()}</dd>`; })()}
+      <dt>Stored in</dt><dd class="refs">${E(i.source_store)}</dd>
+      ${i.ac_ids.length ? `<dt>ACs</dt><dd class="flex wrap g1">${i.ac_ids.map(a => `<span class="badge mono">${E(a)}</span>`).join("")}</dd>` : ""}
+      ${i.pr_number ? `<dt>Pull request</dt><dd><a class="badge tn" href="${PR_URL(i.pr_number)}" target="_blank" rel="noopener" style="--t:var(--chart-4)">PR #${i.pr_number}</a></dd>` : ""}
+      <dt>Realness</dt><dd class="xs muted">${E(i.realness)}</dd>
+    </dl></div>`;
+}
+function choiceCard(a, selected, interactive) {
+  const off = !a.enabled;
+  return `<button class="choice ${selected ? "sel" : ""} ${off ? "off" : ""}" ${interactive && !off ? `data-act="${E(a.id)}"` : ""} ${off || !interactive ? 'aria-disabled="true"' : ""} type="button">
+    <span class="h"><span class="radio"></span>${E(a.label)}${off ? ` ${ico("lock")}` : ""}</span>
+    <span class="cons"><b>What happens:</b> ${E(a.consequences)}</span>
+    ${off ? `<span class="dr">Disabled: ${E(a.disabled_reason)}</span>` : ""}</button>`;
+}
+function actionPanel(i) {
+  const interactive = isOpen(i);
+  if (!interactive) {
+    const a = i.answer; const chosen = i.actions.find(x => x.id === a.action_id);
+    return `<div class="panel sticky"><div class="eyebrow mb2">Closed</div>
+      <div class="callout" style="--t:var(--${i.status === "resolved" ? "success" : "info"})"><div class="eyebrow">${i.status === "resolved" ? "Resolved" : "Answered"}</div>
+        <p><b>${E(chosen ? chosen.label : a.action_id)}</b> · ${E(a.by)} · ${E(fmtT(a.at))}</p>${a.comment ? `<p class="mt1" style="font-style:italic">“${E(a.comment)}”</p>` : ""}</div>
+      ${i.feedback_target ? `<p class="xs muted mt3">Sent back to step <b>${E(stepInfo(i.blueprint_id, i.feedback_target.step_id).label)}</b> · output <span class="mono">${E(i.feedback_target.output_ref)}</span></p>` : ""}
+      ${i.priority_choice ? `<p class="xs muted mt3">Priority chosen at the gate: <b>${E(i.priority_choice.selected)}</b> (options: ${i.priority_choice.options.map(E).join(", ")})</p>` : ""}
+      ${i.resolution ? `<div class="callout mt3" style="--t:var(--success)"><div class="eyebrow">Outcome</div><p>${E(i.resolution.outcome)}</p><p class="xs muted mt1">${E(i.resolution.by)} · ${E(fmtT(i.resolution.at))}</p></div>` : ""}
+      <hr class="sep"><div class="eyebrow mb2">Choices that were offered</div>
+      <div class="flex col g2">${i.actions.map(x => choiceCard(x, x.id === a.action_id, false)).join("")}</div>
+      <div class="actions"><a class="btn" href="#/hub">Back to inbox</a></div></div>`;
+  }
+  const selAct = i.actions.find(a => a.id === S.sel);
+  const needC = selAct && NEEDS_COMMENT.includes(selAct.id);
+  const kindWord = { decide: "Your decision", approve: "Your approval", review: "Your review", feedback: "Your feedback" }[i.kind];
+  const submitLabel = selAct ? `${selAct.label} and open next` : (i.free_text_allowed && S.text.trim() ? "Answer in my own words and open next" : "Choose an option");
+  return `<div class="panel sticky"><div class="eyebrow mb2">${kindWord}</div>
+    ${i.why_research_cannot_settle ? `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Why research can't settle it</div><p>${E(i.why_research_cannot_settle)}</p></div>` : ""}
+    <div class="flex col g2">${i.actions.map(a => choiceCard(a, S.sel === a.id, true)).join("")}</div>
+    ${i.free_text_allowed ? `<div class="mt4"><label class="xs muted fw5" for="txt">${i.kind === "decide" ? "Or say it in your own words" : "Comment"}${needC ? " (required for this choice)" : " (optional)"}</label>
+      <textarea id="txt" class="inp mt1" placeholder="${needC ? "Say what should change." : ""}">${E(S.text)}</textarea></div>` : ""}
+    <div class="actions"><button class="btn pri" id="submit" type="button" ${selAct || (i.free_text_allowed && S.text.trim()) ? "" : "disabled"}>${E(submitLabel)}</button>
+      <button class="btn ghost" id="skip" type="button">Skip for now</button></div>
+    ${composer(i)}</div>`;
+}
+function composer(i) {
+  if (!i.feedback_targets.length) return `<hr class="sep"><div class="eyebrow mb2">Send work back</div><p class="xs muted">This item has no upstream output you can target; use the choices above or “Comment”.</p>`;
+  const t = i.feedback_targets;
+  return `<hr class="sep"><div class="eyebrow mb2">Send work back to one step</div>
+    <p class="xs muted mb2">Point at one earlier output and say what is wrong. That step restarts with your comment; later steps roll back.</p>
+    <div class="fbtargets">${t.map((x, k) => { const s = stepInfo(i.blueprint_id, x.step_id);
+      return `<button class="fbt ${S.fbIdx === k ? "sel" : ""}" type="button" data-fb="${k}"><span class="radio"></span><span><span class="fw5">${E(x.label)}</span> <span class="muted">→ step ${E(s.label)}</span><div class="refs">${E(x.output_ref)}</div></span></button>`; }).join("")}</div>
+    <textarea id="fbtxt" class="inp mt2" placeholder="Comment for ${E(stepInfo(i.blueprint_id, t[Math.min(S.fbIdx, t.length - 1)].step_id).label)}">${E(S.fbText)}</textarea>
+    <div class="actions" style="margin-top:.75rem"><button class="btn" id="fbsend" type="button" ${S.fbText.trim() ? "" : "disabled"}>Send back with comment</button>
+      <span class="tipw"><button class="btn dis" type="button" aria-disabled="true" tabindex="0">Reply without changes</button><span class="tipb"><b>Disabled</b>Only the receiving step can choose this: the receiver may answer your comment and roll forward unchanged.</span></span></div>`;
+}
+function viewWork(id) {
+  const i = itemById[id];
+  if (!i) return `<div class="empty"><p class="sm fw5">No such item</p><p class="xs muted mt1"><a href="#/hub" style="color:hsl(var(--info))">Back to the inbox</a></p></div>`;
+  if (S.itemId !== id) resetS(id);
+  if (isOpen(i)) i.seen = true;
+  const r = runById[i.run_id]; const st = stepInfo(i.blueprint_id, i.step_id);
+  const open = openItems(); const nxt = nextWorkable(i.id);
+  const dis = isOpen(i) && !mainAction(i).enabled;
+  return `<div class="fade">
+    <div class="crumb"><a href="#/hub">${ico("inbox")} Inbox</a><span>/</span>
+      <span>${isOpen(i) ? `Queue #${rank(i)} of ${open.length} open` : "Closed item"}</span>
+      ${nxt && isOpen(i) ? `<a class="ml-a" href="#/hub/${nxt.id}" style="color:hsl(var(--info))">Skip to next: ${E(nxt.id)} →</a>` : ""}</div>
+    <div class="workhead mb4"><div class="flex ic g2 wrap mb2">${kindBadge(i.kind)}${prioBadge(i.priority)}${isOpen(i) ? "" : badge("--muted-foreground", i.status)}
+      ${i.stale_suspect ? badge("--warning", "possibly stale") : ""}<span class="xs muted">created ${E(fmtT(i.created_at))} · ${ageOf(i.created_at)} ago</span></div>
+      <h1>${E(i.title)}</h1><p class="sm muted mt1">${E(r.name)} · waiting at <b>${E(st.label)}</b></p></div>
+    ${isOpen(i) && runPaused(i) ? `<div class="callout mb4" style="--t:var(--chart-6)"><div class="eyebrow">Workflow paused</div><p>You paused <b>${E(r.name)}</b> (${E(fmtT(r.last_status_change.at))}). “Work next” skips its items. You can still answer here; resume the run on the <a href="#/runs/${E(r.id)}" style="color:hsl(var(--info))">Running workflows</a> page.</p></div>` : ""}
+    ${dis ? `<div class="callout mb4" style="--t:var(--warning)"><div class="eyebrow">Main action disabled</div><p>${E(mainAction(i).label)}: ${E(mainAction(i).disabled_reason)} “Work next” skips this item; it stays in the inbox. Comment and request-changes still work.</p></div>` : ""}
+    <div class="work">${contextPanel(i)}${actionPanel(i)}</div></div>`;
+}
+function complete(i, actionId, comment, target) {
+  i.status = i.kind === "feedback" ? "resolved" : "answered";
+  i.answer = { action_id: actionId, by: "you (this session)", at: nowIso(), comment: comment || null };
+  if (target) i.feedback_target = target;
+  i.seen = true; i.queue_position = null;
+  const n = nextWorkable(i.id);
+  toast(`${i.id} closed (${(i.actions.find(a => a.id === actionId) || { label: actionId }).label}). ${n ? "Next: " + n.id + "." : "No workable item left."}`);
+  S = { itemId: null, sel: null, text: "", fbIdx: 0, fbText: "" };
+  location.hash = n ? "#/hub/" + n.id : "#/hub";
+  if (!n) route();
+}
+let toastT;
+function toast(msg) {
+  const el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el);
+  clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 3500); setTimeout(() => el.remove(), 3600);
+}
+function bindWork(id) {
+  const i = itemById[id]; if (!i || !isOpen(i)) return;
+  const main = document.getElementById("main");
+  const rerender = () => { main.innerHTML = viewWork(id); bindWork(id); refreshCount(); };
+  main.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { S.sel = b.dataset.act; rerender(); });
+  main.querySelectorAll("[data-fb]").forEach(b => b.onclick = () => { S.fbIdx = +b.dataset.fb; rerender(); });
+  const t = document.getElementById("txt"), f = document.getElementById("fbtxt");
+  const sync = () => {
+    const sel = i.actions.find(a => a.id === S.sel); const need = sel && NEEDS_COMMENT.includes(sel.id);
+    const ok = sel ? (!need || S.text.trim()) : (i.free_text_allowed && S.text.trim());
+    const sb = document.getElementById("submit"); if (sb) sb.disabled = !ok;
+    const fs = document.getElementById("fbsend"); if (fs) fs.disabled = !S.fbText.trim();
+  };
+  if (t) t.oninput = () => { S.text = t.value; sync(); };
+  if (f) f.oninput = () => { S.fbText = f.value; sync(); };
+  sync();
+  const sb = document.getElementById("submit");
+  if (sb) sb.onclick = () => complete(i, S.sel || "free-text", S.text.trim());
+  const fs = document.getElementById("fbsend");
+  if (fs) fs.onclick = () => { const tg = i.feedback_targets[S.fbIdx]; complete(i, "send-back", S.fbText.trim(), tg); };
+  document.getElementById("skip").onclick = () => { const n = nextWorkable(i.id); location.hash = n ? "#/hub/" + n.id : "#/hub"; };
+}
+
+/* ---------- 2. running workflows ---------- */
+function statusBadge(r) {
+  const [tone, label] = RUNST[r.status]; const c = r.last_status_change;
+  return `<span class="tipw" tabindex="0">${dotBadge(tone, label, "btnlike")}<span class="tipb"><b>Who</b>${E(c.by)}<div><b>When</b>${E(fmtT(c.at))} · ${ageOf(c.at)} ago</div><div><b>Why</b>${E(c.why)}</div></span></span>`;
+}
+function progressCell(r) {
+  const p = runProgress(r); const pct = p.total ? 100 * p.done / p.total : 0; const failed = r.failed_leaf_count || 0;
+  const tone = r.status === "completed" ? "--success" : r.status === "failed" || r.status === "blocked" ? "--destructive" : "--warning";
+  return `<div><div class="sm tnum fw5">${p.done}/${p.total} <span class="muted xs" style="font-weight:400">${E(p.unit)}</span></div><div class="meter mt1" style="--t:var(${tone})"><i style="width:${pct}%"></i></div>
+    ${p.head ? `<div class="xs muted tnum mt1" title="Rolled up from the sub-graph “${E(p.head.label)}”">${ico("nest")} ${p.head.done}/${p.head.total} ${E(p.head.unit)}</div>` : ""}
+    ${failed ? `<div class="mt1"><span class="badge tn" style="--t:var(--destructive)">${failed} failed</span></div>` : ""}</div>`;
+}
+function waitingCell(r) {
+  const open = runOpenItems(r);
+  const dw = treeLeaves(r, "waiting_human");
+  const wf = r.waiting_for || (dw ? "you: " + dw + " step" + (dw > 1 ? "s" : "") + " waiting for you" : null);
+  if (!wf) return `<span class="xs muted">${r.status === "completed" ? "finished" : "nothing for a human"}</span>`;
+  const you = /^you:/.test(wf);
+  const txt = wf.replace(/^you:\s*/, "");
+  return `<div class="sm">${you ? `<span class="badge tn" style="--t:var(--primary)">you</span> ` : `<span class="badge">machine</span> `}${E(txt)}</div>
+    ${open.length ? `<a class="xs" style="color:hsl(var(--info))" href="#/hub/${open[0].id}" onclick="event.stopPropagation()">${open.length} open ${open.length > 1 ? "items" : "item"} in the hub →</a>` : ""}`;
+}
+function actState(r) {
+  const fin = TERMINAL.includes(r.status);
+  let p;
+  if (r.pausedByUser) p = { kind: "resume", label: "Resume", ok: true, tip: "Resume: back to “" + RUNST[r.pausedFrom][1] + "”" };
+  else if (r.status === "paused") { const o = runOpenItems(r)[0]; p = { kind: "resume", label: "Resume", ok: false, tip: "Paused at a gate, not by you: answer the open item" + (o ? " (" + o.id + ")" : "") + " to continue." }; }
+  else if (fin) p = { kind: "pause", label: "Pause", ok: false, tip: "Finished run (" + RUNST[r.status][1].toLowerCase() + "): nothing to pause or start." };
+  else p = { kind: "pause", label: "Pause", ok: true, tip: "Pause this workflow" };
+  return { p, d: { label: fin ? "Remove from overview" : "Delete", tip: fin ? "Remove this finished run from the overview (asks first)" : "Delete this workflow (asks first)" } };
+}
+function actBtns(r, text) {
+  const a = actState(r);
+  const b1 = `<button class="${text ? "btn" : "ibtn"} ${a.p.ok ? "" : "off"}" type="button" data-ract="${a.p.kind}" data-rid="${E(r.id)}" aria-disabled="${!a.p.ok}" title="${E(a.p.tip)}" aria-label="${E(a.p.label)}">${ico(a.p.kind === "pause" ? "pause" : "play")}${text ? a.p.label : ""}</button>`;
+  const b2 = `<button class="${text ? "btn" : "ibtn"} del" type="button" data-ract="delete" data-rid="${E(r.id)}" title="${E(a.d.tip)}" aria-label="${E(a.d.label)}">${ico("trash")}${text ? a.d.label + "…" : ""}</button>`;
+  return b1 + b2;
+}
+function setChange(r, why) { r.last_status_change = { by: ME, at: nowIso(), why }; r.updated_at = r.last_status_change.at; }
+function doPause(r, reason) { r.pausedFrom = r.status; r.pausedByUser = true; r.status = "paused"; setChange(r, reason ? "paused by you: " + reason : "paused by you (no reason given)"); }
+function doResume(r) { const to = r.pausedFrom; r.status = to; r.pausedByUser = false; delete r.pausedFrom; setChange(r, "resumed by you; back to “" + RUNST[to][1] + "”"); }
+function deleteRun(r) {
+  const snap = { qi: queue.indexOf(r.id), items: items.filter(i => i.run_id === r.id && isOpen(i)).map(i => ({ i, status: i.status, answer: i.answer, qp: i.queue_position })) };
+  r.deleted = true; queue = queue.filter(x => x !== r.id);
+  snap.items.forEach(x => { x.i.status = "answered"; x.i.answer = { action_id: "cancelled", by: ME, at: nowIso(), comment: "Workflow deleted: item cancelled with the run" }; x.i.queue_position = null; });
+  return snap;
+}
+function undoDelete(r, snap) {
+  r.deleted = false; if (snap.qi >= 0) queue.splice(snap.qi, 0, r.id);
+  snap.items.forEach(x => { x.i.status = x.status; x.i.answer = x.answer; x.i.queue_position = x.qp; });
+}
+const layer2 = () => document.getElementById("layer2");
+function closeDlg() { layer2().innerHTML = ""; }
+function dlg(inner, label) { layer2().innerHTML = `<div class="ovl top" id="dlgovl"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(label)}" style="max-width:36rem">${inner}</div></div>`; const o = document.getElementById("dlgovl"); o.onclick = e => { if (e.target === o) closeDlg(); }; const c = document.getElementById("dlgCancel"); if (c) { c.onclick = closeDlg; } }
+function refreshRuns() { closeDlg(); route(); refreshCount(); }
+function pauseDialog(r) {
+  const sug = ["Waiting for CI to finish", "I want to look at it first", "Higher-priority work comes first"];
+  dlg(`<div class="mh"><div><div class="eyebrow mb2">Pause workflow</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2></div></div>
+    <div class="mb"><p class="sm muted">The run keeps its place in the queue and its steps stay as they are. Its open items stay in the hub, marked “workflow paused”, and “Work next” skips them.</p>
+    <label class="xs muted fw5 mt3" for="pr" style="display:block">Reason (optional)</label><textarea id="pr" class="inp mt1" placeholder="Why are you pausing it?"></textarea>
+    <div class="flex wrap g2 mt2">${sug.map(x => `<button class="chip" type="button" data-sug="${E(x)}">${E(x)}</button>`).join("")}</div>
+    <div class="actions"><button class="btn pri" id="dlgOk" type="button">Pause workflow</button><button class="btn ghost" id="dlgCancel" type="button">Cancel</button></div></div>`, "Pause workflow");
+  document.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { document.getElementById("pr").value = b.dataset.sug; });
+  document.getElementById("dlgOk").onclick = () => { doPause(r, document.getElementById("pr").value.trim()); toast(`${r.name} paused.`); refreshRuns(); };
+  document.getElementById("pr").focus();
+}
+function deleteDialog(r) {
+  const fin = TERMINAL.includes(r.status); const w = r.workspace; const open = runOpenItems(r);
+  dlg(`<div class="mh"><div><div class="eyebrow mb2" style="color:hsl(var(--destructive))">${fin ? "Remove from overview" : "Delete workflow"}</div><h2 style="font-size:1.125rem;font-weight:600">${E(r.name)}</h2><div class="refs mt1">${E(r.id)}</div></div></div>
+    <div class="mb"><p class="sm">${fin ? `This ${E(RUNST[r.status][1].toLowerCase())} run is removed from the overview.` : `The run is <b>cancelled</b> and removed from the overview.`}</p>
+    <div class="eyebrow mt4 mb2">What happens to its human items</div>
+    ${open.length ? `<ul class="sm" style="margin:0;padding-left:1.1rem">${open.map(i => `<li>${E(i.id)} · ${E(i.title)}: closes as <b>cancelled</b></li>`).join("")}</ul>` : `<p class="sm muted">It has no open items.</p>`}
+    <div class="eyebrow mt4 mb2">What stays untouched</div>
+    <dl class="kv" style="margin:0"><dt>Branch</dt><dd class="mono xs">${E(r.branch || "none")}</dd>
+      <dt>Pull request</dt><dd class="sm">${r.pr_number ? `<a href="${PR_URL(r.pr_number)}" target="_blank" rel="noopener" style="color:hsl(var(--info))">#${r.pr_number}</a> (${E(r.pr_state)}), stays as it is on GitHub` : "none"}</dd>
+      <dt>Worktree</dt><dd class="refs">${E(w.path || "none")}${w.exists === false ? " <span style=\"color:hsl(var(--warning))\">(not found here)</span>" : ""}</dd></dl>
+    <label class="chk mt3" title="Needs the workspace maker, only if clean and merged"><input type="checkbox" disabled> <span>Also clear the worktree <span class="xs" style="color:hsl(var(--warning))">· disabled: needs the workspace maker, and only if the worktree is clean and merged</span></span></label>
+    <p class="xs muted mt3">You get 10 seconds to undo after deleting.</p>
+    <div class="actions"><button class="btn danger" id="dlgOk" type="button">${fin ? "Remove from overview" : "Delete workflow"}</button><button class="btn ghost" id="dlgCancel" type="button">Cancel</button></div></div>`, "Delete workflow");
+  document.getElementById("dlgOk").onclick = () => {
+    const snap = deleteRun(r);
+    history.replaceState(null, "", "#/runs"); refreshRuns();
+    toastUndo(`${fin ? "Removed" : "Deleted"} “${r.name}”.` + (snap.items.length ? ` ${snap.items.length} item(s) cancelled.` : ""), () => { undoDelete(r, snap); route(); refreshCount(); toast("Restored " + r.name + "."); });
+  };
+  document.getElementById("dlgCancel").focus();
+}
+let undoT;
+function toastUndo(msg, fn) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const el = document.createElement("div"); el.className = "toast"; el.innerHTML = `<span>${E(msg)}</span> <button class="btn" type="button" style="margin-left:.75rem;padding:.25rem .625rem">Undo</button>`;
+  document.body.appendChild(el); clearTimeout(undoT);
+  el.querySelector("button").onclick = () => { clearTimeout(undoT); el.remove(); fn(); };
+  undoT = setTimeout(() => el.remove(), 10000);
+}
+function bindRunActions(root) {
+  root.querySelectorAll("[data-ract]").forEach(b => {
+    b.onclick = e => {
+      e.stopPropagation(); const r = runById[b.dataset.rid]; const st = actState(r);
+      if (b.dataset.ract === "delete") return deleteDialog(r);
+      if (!st.p.ok) return toast(st.p.tip);
+      if (b.dataset.ract === "pause") return pauseDialog(r);
+      doResume(r); toast(`${r.name} resumed: back to “${RUNST[r.status][1]}”.`); refreshRuns();
+    };
+    b.onkeydown = e => e.stopPropagation();
+  });
+}
+function prioCell(r, queued) {
+  const p = runPrio[r.id]; const pt = PRIO[p] || "--muted-foreground";
+  if (!queued) return `<span title="Finished runs are outside the queue">${prioBadge(p)}</span>`;
+  const o = x => `<option value="${x}" ${x === p ? "selected" : ""}>${x[0].toUpperCase() + x.slice(1)}</option>`;
+  return `<select class="psel" style="--t:var(${pt})" data-prio="${E(r.id)}" aria-label="Priority of ${E(r.name)}" title="Raise a priority: the run joins the END of the new group. Lower it: it becomes the TOP of the new group."><optgroup label="Priority (raise: end · lower: top)">${p == null ? '<option value="" selected disabled>No priority</option>' : ""}${PORDER.map(o).join("")}</optgroup><optgroup label="Move in the whole list"><option value="@top">Move to top</option><option value="@bottom">Move to bottom</option></optgroup></select>`;
+}
+function runRow(r) {
+  const b = bpById[r.blueprint_id]; const queued = !TERMINAL.includes(r.status); const qi = queue.indexOf(r.id);
+  return `<div class="rr ${queued ? "" : "fin"} ${flashId === r.id ? "flash" : ""}" tabindex="0" role="button" data-run="${E(r.id)}" data-queued="${queued ? 1 : 0}">
+    ${queued ? `<div class="rk tnum" draggable="true" data-handle="${E(r.id)}" style="--t:var(${PRIO[runPrio[r.id]] || "--muted-foreground"});--a:${{ critical: .26, high: .19, medium: .12, low: .06 }[runPrio[r.id]] || .03};--w:${{ critical: 100, high: 75, medium: 50, low: 25 }[runPrio[r.id]] || 10}%" title="Drag anywhere in this cell to reorder (rank ${qi + 1}, ${E(runPrio[r.id] || "no priority")})" aria-label="Drag to reorder, rank ${qi + 1}">${ico("grip")}<b>${qi + 1}</b></div>` : `<div class="rk plain muted" title="Not in the queue">–</div>`}
+    <div class="min0"><div class="nm trunc">${E(r.name)}</div><div class="sub trunc" title="${E(r.subject)}">${E(r.subject)}</div></div>
+    <div><a class="sm" href="#/blueprints/${E(b.id)}" style="color:hsl(var(--info))" onclick="event.stopPropagation()">${E(b.name)}</a><div class="xs muted">${E(r.kind)}${r.route ? " · " + E(r.route) : ""}</div></div>
+    <div>${prioCell(r, queued)}</div>
+    <div>${statusBadge(r)}<div class="xs muted mt1">changed ${ageOf(r.last_status_change.at)} ago</div></div>
+    ${progressCell(r)}
+    <div>${waitingCell(r)}</div>
+    <div class="min0">${r.branch ? `<div class="mono xs trunc" title="${E(r.workspace.path)}">${E(r.branch)}</div>` : `<div class="xs muted" title="${E(r.workspace.path || "")}">${r.workspace.kind === "run-root" ? "kernel run root" : "no branch"}</div>`}<div class="mt1">${prBadge(r)}${r.workspace.exists === false ? ` <span class="xs" style="color:hsl(var(--warning))" title="Folder not found on this machine">folder missing</span>` : ""}</div></div>
+    <div class="sm tnum" title="${E(usageTip(usageRun(r)))}">${(() => { const u = usageRun(r); return u.n ? `${fmtTok(totTok(u))} tok<div class="fw6">${fmtUSD(u.cost)}</div>` : '<span class="muted">—</span>'; })()}</div>
+    <div class="flex g1">${actBtns(r)}</div></div>`;
+}
+function sumBar() {
+  const t = ZERO(); queue.forEach(id => { const u = usageRun(runById[id]); t.input += u.input; t.output += u.output; t.cache_read += u.cache_read; t.cache_write += u.cache_write; t.cost += u.cost; t.n += u.n; });
+  const cell = (k, v, tip) => `<div title="${E(tip || "")}"><span class="k">${k}</span><span class="tnum fw6">${v}</span></div>`;
+  return `<div class="sumbar" id="sumbar"><div><span class="k">Active runs</span><b class="tnum">${queue.length}</b></div>
+    ${cell("Input", fmtTok(t.input))}${cell("Output", fmtTok(t.output))}${cell("Cache read", fmtTok(t.cache_read))}${cell("Cache write", fmtTok(t.cache_write))}
+    <div><span class="k">Cost so far</span><b class="tnum" id="sumcost" data-cost="${t.cost.toFixed(4)}">${fmtUSD(t.cost)}</b></div>
+    <div class="xs muted ml-a" style="max-width:22rem">Sum of the runs in the queue (not finished runs). Cost = tokens × API price per model, cache read and write priced separately. ${unverified()} <span title="${E(PRICES.source)}">prices: ${E(PRICES.fetched)}</span></div></div>`;
+}
+function viewRuns() {
+  const counts = {}; live().forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
+  const pc = {}; live().forEach(r => pc[runPrio[r.id]] = (pc[runPrio[r.id]] || 0) + 1);
+  const ok = r => (filter === "all" || r.status === filter) && (pfilter === "all" || (pfilter === "none" ? runPrio[r.id] == null : runPrio[r.id] === pfilter));
+  const queued = queue.map(id => runById[id]).filter(ok);
+  const fin = live().filter(r => TERMINAL.includes(r.status) && ok(r)).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+  return `<div class="fade">
+    ${pageHeader("Running workflows", "What is running, and who is it waiting for", "Kernel runs, plan-feature, fast-lane, build and finalize runs in one list, ordered as a priority queue. Hover a status to see who changed it, when and why. Click a row for every step.",
+      `<span class="badge tn" style="--t:var(--warning)"><span class="dot"></span>${queue.length} in the queue · ${live().length} total</span>`)}
+    <div class="flex wrap g6 mb4" style="align-items:flex-start">
+      <div><div class="eyebrow mb2">Status</div><div class="chips" style="margin:0"><button class="chip ${filter === "all" ? "on" : ""}" data-f="all">All<span class="n">${live().length}</span></button>
+      ${Object.keys(RUNST).filter(s => counts[s]).map(s => `<button class="chip ${filter === s ? "on" : ""}" data-f="${s}">${RUNST[s][1]}<span class="n">${counts[s]}</span></button>`).join("")}</div></div>
+      <div><div class="eyebrow mb2">Priority</div><div class="chips" style="margin:0"><button class="chip ${pfilter === "all" ? "on" : ""}" data-pf="all">All</button>
+      ${PORDER.map(p => `<button class="chip ${pfilter === p ? "on" : ""}" data-pf="${p}">${p[0].toUpperCase() + p.slice(1)}<span class="n">${pc[p] || 0}</span></button>`).join("")}<button class="chip ${pfilter === "none" ? "on" : ""}" data-pf="none">No priority<span class="n">${pc["null"] || 0}</span></button></div></div></div>
+    <div class="panel list" id="runlist"><div class="rh eyebrow"><span>Rank</span><span>Workflow</span><span>Blueprint</span><span>Priority</span><span>Status</span><span>Progress</span><span>Waiting for</span><span>Branch / PR</span><span>Tokens · cost</span><span>Actions</span></div>
+      ${queued.map(runRow).join("") || `<div class="divider xs muted">No queued run matches the filters.</div>`}
+      ${fin.length ? `<div class="divider eyebrow">Finished · completed, failed or blocked · outside the queue</div>${fin.map(runRow).join("")}` : ""}</div>
+    ${sumBar()}
+    <p class="xs muted mt3">Order = priority, then queue position. A run that changes priority joins the end of that priority; a new run queues behind the others of its priority. Drag the handle to reorder: dropping on a row takes that row's slot and priority. Use the dropdown for big jumps. Edits live only in this page session. Priority is the highest priority of the run\'s ACs (no ACs, no priority); run names are generated; progress counts top-level steps.</p>
+  </div>`;
+}
+function wsBlock(r) {
+  const w = r.workspace; const t = w.exists === true ? "--success" : w.exists === false ? "--warning" : "--muted-foreground";
+  const st = w.exists === true ? "folder exists" : w.exists === false ? "folder not found on this machine" : "no folder";
+  return `<div class="panel mb4" style="padding:1rem;background:hsl(var(--background) / .4)"><div class="flex ic jb g2 wrap"><div class="eyebrow">Working in</div>${dotBadge(t, st)}</div>
+    <div class="flex ic g3 wrap mt2"><span class="mono fw6" style="font-size:1.05rem" id="wsShort">${E(w.short)}</span>${badge("--muted-foreground", w.kind === "worktree" ? "worktree" : w.kind === "run-root" ? "kernel run root" : "none")}</div>
+    ${w.path ? `<div class="flex ic g2 mt2"><span class="refs min0 grow" id="wsPath">${E(w.path)}</span><button class="btn" id="copyPath" type="button" data-path="${E(w.path)}">Copy path</button></div>` : `<p class="sm muted mt2">This run has no workspace of its own.</p>`}
+    <dl class="kv mt2" style="margin-bottom:0"><dt>Branch</dt><dd class="mono xs">${E(w.branch || "none (kernel runs do not use a branch)")}</dd></dl></div>`;
+}
+function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(() => fb(t));
+  fb(t); return Promise.resolve();
+  function fb(x) { const a = document.createElement("textarea"); a.value = x; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); }
+}
+let drill = [];
+function levelOf(r) {
+  let nodes = treeOf(r); const trail = [];
+  for (const id of drill) { const n = nodes.find(x => x.id === id); if (!n || !n.children) break; trail.push(n); nodes = n.children; }
+  drill = trail.map(n => n.id); return { nodes, trail, cur: trail[trail.length - 1] || null };
+}
+const stLabel = t => t === "waiting_human" ? "waiting for you" : t === "waiting_host" ? "waiting for host" : t.replace("_", " ");
+function usagePanel(nodes, cur) {
+  const t = ZERO(); nodes.forEach(n => usageOf(n, t));
+  if (!t.n) return `<p class="xs muted mb2">Tokens and cost: — (no model step at this level).</p>`;
+  const rows = Object.entries(t.models).map(([m, u]) => `<tr><td>${E(modelName(m))}</td><td>${fmtTok(u.input)}</td><td>${fmtTok(u.output)}</td><td>${fmtTok(u.cache_read)}</td><td>${fmtTok(u.cache_write)}</td><td>${fmtUSD(u.cost)}</td></tr>`).join("");
+  return `<div class="panel mb4" style="padding:.75rem 1rem;background:hsl(var(--background) / .4)" id="usagePanel" data-cost="${t.cost.toFixed(4)}"><div class="flex ic jb mb2"><div class="eyebrow">Tokens and cost · ${cur ? E(cur.label) : "whole run"}</div><span class="xs muted">${unverified()} invented token counts, real prices</span></div>
+    <table class="utab tnum"><thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th><th>Cost</th></tr></thead><tbody>${rows}<tr class="tot"><td>Total</td><td>${fmtTok(t.input)}</td><td>${fmtTok(t.output)}</td><td>${fmtTok(t.cache_read)}</td><td>${fmtTok(t.cache_write)}</td><td>${fmtUSD(t.cost)}</td></tr></tbody></table></div>`;
+}
+function nodeUsageLine(n) {
+  if (!n.children && !n.usage) return `<div class="note tnum">tokens: — ${n.actor_kind === "human" || n.actor_kind === "deterministic" ? "(no model)" : "(not run yet)"}</div>`;
+  const t = usageOf(n);
+  return `<div class="note tnum" data-ucost="${t.cost.toFixed(4)}">${fmtTok(t.input)} in · ${fmtTok(t.output)} out · cache ${fmtTok(t.cache_read)} r / ${fmtTok(t.cache_write)} w · <b style="color:hsl(var(--foreground))">${fmtUSD(t.cost)}</b>${!n.children ? " · " + E(modelName(n.usage.model)) : ""}</div>`;
+}
+function stepsSection(r) {
+  const { nodes, trail, cur } = levelOf(r); const b = bpById[r.blueprint_id];
+  const c = {}; nodes.forEach(n => { const t = nodeStatus(n); c[t] = (c[t] || 0) + 1; });
+  const unit = cur ? (cur.unit || cur.graph_label || "steps") : "steps";
+  const firstActive = nodes.find(n => ACTIVE.includes(nodeStatus(n)));
+  const crumbs = [`<button class="crumbb ${trail.length ? "" : "here"}" type="button" data-crumb="0">${E(r.name)}</button>`].concat(trail.map((n, k) => `<button class="crumbb ${k === trail.length - 1 ? "here" : ""}" type="button" data-crumb="${k + 1}">${E(n.label)}</button>`)).join('<span class="muted">›</span>');
+  const ref = cur && cur.ref_blueprint ? bpById[cur.ref_blueprint] : null;
+  return `<div id="stepsTop" class="eyebrow mb2">Steps · ${doneOf(c)}/${nodes.length} ${E(unit)}</div>
+    <div class="flex ic jb g2 wrap mb2"><nav class="crumbs" aria-label="Graph path">${crumbs}</nav>
+      <span class="flex ic g3">${trail.length ? `<button class="btn ghost" type="button" data-crumb="${trail.length - 1}" style="padding:.25rem .625rem">↑ Up one level</button>` : ""}<a class="xs" style="color:hsl(var(--info))" href="#/blueprints/${E(ref ? ref.id : b.id)}">${ref ? "Sub-graph blueprint " + E(ref.name) : "Blueprint " + E(b.name)} →</a></span></div>
+    <div class="xs muted mb2 tnum">${countsLine(c)}</div>
+    ${usagePanel(nodes, cur)}
+    <ol class="stepl ${nodes.length > 12 ? "scroll" : ""}">${nodes.map(n => { const t = nodeStatus(n); const tone = STEPST[t]; const sub = !!n.children; const sg = sub || n.unrecorded; const cc = sub ? tally(n) : null;
+      return `<li class="${t} ${n === firstActive ? "cur" : ""} ${sub ? "drillable" : ""}" style="--t:var(${tone})" ${sub ? `data-drill="${E(n.id)}" tabindex="0" role="button"` : ""}><span class="si"></span>
+        <div><div class="lbl">${E(n.label)} ${n === firstActive ? `<span class="xs muted">· current</span>` : ""}</div>${n.note ? `<div class="note">${E(n.note)}</div>` : ""}
+          ${nodeUsageLine(n)}
+          ${sub ? `<div class="note tnum">${doneOf(cc)}/${n.children.length} ${E(n.unit || n.graph_label || "steps")} · ${countsLine(cc)}</div>` : ""}${n.unrecorded ? `<div class="note tnum">${n.sub_progress ? n.sub_progress.done + "/" + n.sub_progress.total + " steps · " : ""}steps of this level are not recorded in the dataset${n.ref_blueprint && bpById[n.ref_blueprint] ? ", it follows blueprint " + E(bpById[n.ref_blueprint].name) : ""}</div>` : ""}</div>
+        <div class="flex ic g2">${sg ? `<span class="badge tn" style="--t:var(--chart-5)">${ico("nest")} sub-graph</span>` : actorChip(n.actor_kind)}${badge(tone, E(stLabel(t)))}${sub ? ico("chev") : ""}</div></li>`; }).join("")}</ol>`;
+}
+function bindDrill(o) {
+  const rid = o.dataset.runid; if (!rid) return; const r = runById[rid];
+  const go = path => { drill = path; history.replaceState(null, "", "#/runs/" + rid + (path.length ? "/" + path.join("~") : "")); document.getElementById("layer").innerHTML = runModal(r); bindClose(); const t = document.getElementById("stepsTop"); if (t && path.length) t.scrollIntoView({ block: "start" }); };
+  o.querySelectorAll("[data-drill]").forEach(li => { const f = () => go(drill.concat(li.dataset.drill)); li.onclick = f; li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }; });
+  o.querySelectorAll("[data-crumb]").forEach(b => b.onclick = () => go(drill.slice(0, +b.dataset.crumb)));
+}
+function openRunModal(id, path) { drill = path || []; document.getElementById("layer").innerHTML = runModal(runById[id]); bindClose(); }
+function runModal(r) {
+  const b = bpById[r.blueprint_id]; const cur = r.current_step_id; const c = r.last_status_change;
+  const its = items.filter(i => i.run_id === r.id);
+  const [tone, label] = RUNST[r.status];
+  return `<div class="ovl" id="ovl" data-runid="${E(r.id)}"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(r.name)}">
+    <div class="mh"><div class="min0"><div class="flex ic g2 wrap mb2">${dotBadge(tone, label)}${prBadge(r)}<span class="badge">${E(r.kind)}</span></div>
+      <h2 style="font-size:1.25rem;font-weight:600;letter-spacing:-.02em">${E(r.name)}</h2><div class="xs muted mt1">${E(r.subject)}</div><div class="refs mt1">${E(r.id)}</div></div>
+      <button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
+    <div class="mb">
+      <div class="flex wrap ic g2 mb4">${actBtns(r, true)}${(() => { const a = actState(r); return a.p.ok ? "" : `<span class="xs" style="color:hsl(var(--warning))">${E(a.p.tip)}</span>`; })()}</div>
+      ${wsBlock(r)}
+      <div class="callout mb4" style="--t:var(${tone})"><div class="eyebrow">Last status change</div><p>${E(c.why)}</p><p class="xs muted mt1">${E(c.by)} · ${E(fmtT(c.at))} · ${ageOf(c.at)} ago</p></div>
+      ${stepsSection(r)}
+      ${its.length ? `<hr class="sep"><div class="eyebrow mb2">Human items of this run</div><div class="flex col g2">${its.map(i => `<a class="flex ic g2 sm" href="#/hub/${i.id}">${kindBadge(i.kind)}<span class="trunc">${E(i.title)}</span>${isOpen(i) ? badge("--primary", "open") : badge("--muted-foreground", i.status)}</a>`).join("")}</div>` : ""}
+      <hr class="sep"><div class="eyebrow mb2">Facts</div>
+      <dl class="kv" style="margin:0">
+        <dt>Started</dt><dd>${E(fmtT(r.started_at))}</dd><dt>Updated</dt><dd>${E(fmtT(r.updated_at))}</dd>
+        ${r.branch ? `<dt>Branch</dt><dd class="mono xs">${E(r.branch)}</dd>` : ""}
+        ${r.ac_ids.length ? `<dt>ACs (sample)</dt><dd class="flex wrap g1">${r.ac_ids.map(a => `<span class="badge mono">${E(a)}</span>`).join("")}</dd>` : ""}
+        ${Object.entries(r.links).map(([k, v]) => `<dt>${E(k)}</dt><dd class="refs">${refLink(v)}</dd>`).join("")}
+        <dt>Realness</dt><dd class="xs muted">${E(r.realness)}</dd></dl>
+    </div></div></div>`;
+}
+
+/* ---------- 3. blueprints ---------- */
+function stepChip(s) {
+  const t = ACTOR[s.actor_kind][0];
+  if (s.sub_blueprint) { const sb = bpById[s.sub_blueprint]; return `<a class="sc nested" href="#/blueprints/${E(sb.id)}" style="--t:var(${t})" title="${E(ACTOR[s.actor_kind][1])} · opens sub-graph ${E(sb.name)}"><span class="d"></span>${E(s.label)} ${ico("nest")}<span class="xs muted">${E(sb.name)}</span></a>`; }
+  return `<span class="sc ${s.human_gate ? "gate" : ""} ${s.conditional ? "cond" : ""}" style="--t:var(${t})" title="${E(ACTOR[s.actor_kind][1])}${s.conditional ? " · condition: " + E(s.conditional) : ""}${s.human_gate ? " · human gate: " + s.gate_options.map(E).join(", ") : ""}"><span class="d"></span>${E(s.label)}</span>`;
+}
+function bpCard(b, hl) {
+  const humans = b.steps.filter(s => s.actor_kind === "human" || s.human_gate);
+  const used = b.usage.count == null ? `<span class="muted">usage not derivable</span>` : `<b>${b.usage.count}</b> <span class="muted">runs · ${E(b.usage.window)}</span>`;
+  const act = b.active_run_ids.map(id => runById[id]).filter(Boolean);
+  const all = b.kind === "sub_graph" ? b.active_run_ids.map(id => runById[id]).filter(r => r && !r.deleted) : runs.filter(r => r.blueprint_id === b.id && !r.deleted);
+  return `<section class="panel bp ${hl ? "hl" : ""}" id="${E(b.id)}">
+    <div class="flex wrap jb g4"><div class="min0"><div class="flex ic g2 wrap mb2">${badge("--chart-5", BPKIND[b.kind])}${b.flow_ref ? `<span class="badge mono" title="product-truth flow">${E(b.flow_ref)}</span>` : `<span class="badge">no product-truth flow</span>`}</div>
+      <h2 style="font-size:1.125rem;font-weight:600;letter-spacing:-.02em"><span class="mono" style="font-size:1rem">${E(b.name)}</span> <span class="muted fw5" style="font-size:.9rem">· ${E(b.title)}</span></h2>
+      <p class="sm muted mt1" style="max-width:48rem">${E(b.description)}</p></div>
+      <div class="xs" style="text-align:right"><div class="tipw"><span class="sm">${used}</span><span class="tipb" style="left:auto;right:0"><b>How this was counted</b>${E(b.usage.method)}</span></div>
+        <div class="muted mt1">${b.steps.length} steps · ${b.human_step_count} with a human</div></div></div>
+    ${b.used_by && b.used_by.length ? `<div class="callout mt4" style="--t:var(--chart-5)"><div class="eyebrow">Runs inside another blueprint</div><p class="sm">One instance per acceptance criterion inside ${b.used_by.map(n => { const o = bps.find(x => x.name === n); return o ? `<a href="#/blueprints/${E(o.id)}" style="color:hsl(var(--info))">${E(n)}</a>` : E(n); }).join(", ")}. In a run it appears as a sub-graph you can open.</p></div>` : ""}
+    ${b.sub_blueprints && b.sub_blueprints.length ? `<p class="xs muted mt3">${ico("nest")} Contains sub-graphs: ${b.sub_blueprints.map(i => `<a href="#/blueprints/${E(i)}" style="color:hsl(var(--info))">${E(bpById[i].name)}</a>`).join(", ")}</p>` : ""}
+    <div class="mt4"><div class="eyebrow mb2">Steps in order (dashed = conditional, bold = human gate)</div><div class="strip">${b.steps.map((s, k) => (k ? '<span class="arrow">›</span>' : "") + stepChip(s)).join("")}</div></div>
+    <div class="mt4"><div class="eyebrow mb2">Where humans come in</div>
+      ${humans.length ? `<div class="flex col g2">${humans.map(s => `<div class="flex wrap ic g2 sm">${actorChip("human")}<span class="fw5">${E(s.label)}</span>${s.gate_options.map(o => `<span class="badge">${E(o)}</span>`).join("")}${s.conditional ? `<span class="xs muted">condition: ${E(s.conditional)}</span>` : ""}</div>`).join("")}</div>` : `<p class="sm muted">No human step: this blueprint runs unattended.</p>`}</div>
+    <div class="mt4 flex wrap g6"><div><div class="eyebrow mb2">Runs in this dataset</div>${all.length ? `<div class="flex wrap g1">${all.map(r => `<a class="badge tn" href="#/runs/${E(r.id)}" style="--t:var(${RUNST[r.status][0]})" title="${E(r.id)}">${E(r.name)}</a>`).join("")}</div>` : `<span class="sm muted">none</span>`}</div>
+      <div><div class="eyebrow mb2">Started with</div><span class="mono xs">${E(b.start_command)}</span></div></div>
+    <details class="more mt4" ${hl ? "open" : ""}><summary>Step details${Object.keys(b.routes || {}).length ? " and routes" : ""}</summary>
+      ${Object.keys(b.routes || {}).length ? `<div class="mt3"><div class="eyebrow mb2">Routes</div>${Object.entries(b.routes).map(([k, v]) => `<div class="sm"><span class="badge mono">${E(k)}</span> <span class="muted">${E(v)}</span></div>`).join("")}</div>` : ""}
+      <table class="st"><thead><tr><th>Step</th><th>Actor</th><th>Condition</th><th>Gate options</th></tr></thead><tbody>${b.steps.map(s => `<tr><td><div class="fw5">${E(s.label)}</div>${s.sub_blueprint ? `<div class="xs"><a href="#/blueprints/${E(s.sub_blueprint)}" style="color:hsl(var(--info))">↳ sub-graph: ${E(bpById[s.sub_blueprint].name)}</a></div>` : ""}<div class="mono xs muted">${E(s.id)}</div>${s.note ? `<div class="xs muted">${E(s.note)}</div>` : ""}</td><td>${actorChip(s.actor_kind)}</td><td class="xs">${s.conditional ? E(s.conditional) : '<span class="muted">always</span>'}</td><td class="xs">${s.gate_options.length ? s.gate_options.map(E).join(", ") : '<span class="muted">–</span>'}</td></tr>`).join("")}</tbody></table>
+      <p class="xs muted mt2">Source: <span class="mono">${E(b.source_path)}</span></p></details></section>`;
+}
+function viewBlueprints(focus) {
+  return `<div class="fade">
+    ${pageHeader("Blueprints", "How work is meant to flow", "The templates Leafcutter runs: workflow scripts and kernel routes, each with its steps, who does each step, and where a human has to come in. Read-only; editing stays agent- and PR-driven.",
+      `<div class="legend">${Object.entries(ACTOR).map(([k, v]) => `<span><i style="--t:var(${v[0]})"></i>${v[1]}</span>`).join("")}</div>`)}
+    <div class="flex col g4">${bps.map(b => bpCard(b, b.id === focus)).join("")}</div></div>`;
+}
+
+/* ---------- about-the-data modal ---------- */
+function showAbout() {
+  const l = document.getElementById("layer");
+  l.innerHTML = `<div class="ovl" id="ovl"><div class="panel modal"><div class="mh"><div><div class="eyebrow mb2">About this data</div><h2 style="font-size:1.25rem;font-weight:600">Real state of ${E(fmtT(AS_OF.toISOString()))}, plus invented parts</h2></div><button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
+    <div class="mb"><p class="sm muted mb4">${E(items.length)} items, ${E(runs.length)} runs, ${E(bps.length)} blueprints. Source: store dataset ${E(STORE.id)} (version ${E(STORE.version)}). Its provenance says what is real and what is invented:</p>
+    <p class="xs muted mb4">Prices (USD per million tokens, ${E(PRICES.fetched)}): ${Object.values(PRICES.models).map(m => E(m.name) + " in " + m.input + " / out " + m.output + " / cache write " + m.cache_write + " / cache read " + m.cache_read).join("; ")}. Source: ${E(PRICES.source)}.</p>${(STORE.provenance || []).map(p => `<p class="xs muted mb2"><b>${E(p.action)}</b> · ${E(p.date)} · ${E(p.by)}: ${E(p.note)}</p>`).join("")}</div></div></div>`;
+  bindClose();
+}
+function bindClose() {
+  const o = document.getElementById("ovl"); if (!o) return;
+  const close = () => { document.getElementById("layer").innerHTML = ""; if (/^#\/runs\/./.test(location.hash)) { history.replaceState(null, "", "#/runs"); drill = []; } };
+  o.onclick = e => { if (e.target === o) close(); };
+  const c = document.getElementById("closeM"); if (c) { c.onclick = close; c.focus(); }
+  bindRunActions(o); bindDrill(o);
+  const cp = document.getElementById("copyPath"); if (cp) cp.onclick = () => copyText(cp.dataset.path).then(() => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy path"; }, 1500); });
+}
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (layer2().innerHTML) { closeDlg(); return; } if (document.getElementById("ovl")) document.getElementById("closeM").click(); });
+
+/* ---------- router ---------- */
+function route() {
+  const h = location.hash || "#/hub"; const p = h.replace(/^#\//, "").split("/");
+  const main = document.getElementById("main"); const layer = document.getElementById("layer");
+  layer.innerHTML = "";
+  if (p[0] === "hub" && p[1]) {
+    renderShell("hub"); main.innerHTML = viewWork(p[1]); bindWork(p[1]); refreshCount(); window.scrollTo(0, 0);
+  } else if (p[0] === "runs") {
+    renderShell("runs"); main.innerHTML = viewRuns();
+    main.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; route(); });
+    bindRunActions(main);
+    main.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { pfilter = b.dataset.pf; route(); });
+    main.querySelectorAll("[data-prio]").forEach(sel => {
+      sel.onclick = e => e.stopPropagation(); sel.onkeydown = e => e.stopPropagation();
+      sel.onchange = () => { const v = sel.value; if (v === "@top") moveEdge(sel.dataset.prio, true); else if (v === "@bottom") moveEdge(sel.dataset.prio, false); else setPriority(sel.dataset.prio, v); route(); };
+    });
+    let dragId = null;
+    main.querySelectorAll("[data-handle]").forEach(h => {
+      h.onclick = e => e.stopPropagation();
+      h.ondragstart = e => { dragId = h.dataset.handle; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); const row = h.closest(".rr"); row.classList.add("dragging"); document.body.classList.add("dnd"); try { e.dataTransfer.setDragImage(row, 20, 20); } catch (x) {} };
+      h.ondragend = () => document.body.classList.remove("dnd") || main.querySelectorAll(".rr").forEach(r => r.classList.remove("dragging", "over-top", "over-bot"));
+    });
+    main.querySelectorAll('.rr[data-queued="1"]').forEach(row => {
+      const before = e => e.clientY < row.getBoundingClientRect().top + row.getBoundingClientRect().height / 2;
+      row.ondragover = e => { if (!dragId) return; e.preventDefault(); const b = before(e); row.classList.toggle("over-top", b); row.classList.toggle("over-bot", !b); };
+      row.ondragleave = () => row.classList.remove("over-top", "over-bot");
+      row.ondrop = e => { if (!dragId) return; e.preventDefault(); const id = dragId; dragId = null; dropOn(id, row.dataset.run, before(e)); route(); };
+    });
+    main.querySelectorAll("[data-run]").forEach(row => {
+      const open = () => { history.replaceState(null, "", "#/runs/" + row.dataset.run); openRunModal(row.dataset.run); };
+      row.onclick = open; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    });
+    if (p[1] && runById[p[1]] && !runById[p[1]].deleted) openRunModal(p[1], p[2] ? p[2].split("~") : []);
+  } else if (p[0] === "blueprints") {
+    renderShell("blueprints"); main.innerHTML = viewBlueprints(p[1]);
+    if (p[1]) { const el = document.getElementById(p[1]); if (el) el.scrollIntoView({ block: "start" }); }
+  } else {
+    renderShell("hub"); main.innerHTML = viewInbox();
+    main.querySelectorAll("[data-open]").forEach(row => {
+      const go = () => { location.hash = "#/hub/" + row.dataset.open; };
+      row.onclick = go; row.onkeydown = e => { if (e.key === "Enter") go(); };
+    });
+    window.scrollTo(0, 0);
+  }
+}
+window.addEventListener("hashchange", route);
+route();
+window.__WORK_HUB_READY = true;
+}
+</script>
+</body>
+</html>

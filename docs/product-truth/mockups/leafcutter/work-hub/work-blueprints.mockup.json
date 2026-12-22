@@ -1,0 +1,41 @@
+{
+  "id": "leafcutter/work-blueprints",
+  "component": "ux-prototyping",
+  "screen": "work-blueprints",
+  "title": "Atlas work dashboard: workflow blueprint catalogue",
+  "summary": "Stage 3 (later). A read-only catalogue of workflow templates (plan-feature, fast-lane ship, build-feature and the sub-graph blueprints build-ac and fast-lane-ac) with step strips coloured by actor, 'where humans come in', and links between a blueprint and the graphs it runs inside. Token usage and cost per step, sub-graph and run, and pause/resume/delete are Stage 3 and only where DK-900c/DK-900f do not already provide them.",
+  "entities": [
+    "WorkflowBlueprint",
+    "WorkflowRun",
+    "RunGraphLevel",
+    "ModelPrice",
+    "RunControlEvent",
+    "PriorityChange"
+  ],
+  "source": "mock",
+  "realization": "spec",
+  "renders": "work-blueprints.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 1,
+  "shape_version": 1,
+  "tags": [
+    "atlas",
+    "work-hub",
+    "langgraph",
+    "blueprints",
+    "token-usage",
+    "cost",
+    "stage-3"
+  ],
+  "mock_data_ref": "leafcutter/work-hub",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/blueprints. Mock data: leafcutter/work-hub."
+    }
+  ]
+}

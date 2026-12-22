@@ -1749,6 +1749,118 @@
         "token-usage",
         "langgraph"
       ]
+    },
+    {
+      "id": "leafcutter/work-runs-overview",
+      "type": "mockup",
+      "title": "Atlas work dashboard: running workflows overview",
+      "summary": "Stage 1 (read-only). One Atlas view listing every LangGraph workflow run that is running and recently finished: generated name, status, x/y top-level step progress, a 'waiting for ...' line, branch and worktree folder, and priority shown as the highest priority of the run's ACs with its queue rank, with status filters. Builds on DK-900e (one way to start, follow and read a run) and DK-900c (cost). The CD2 mockup's priority dropdown, drag reordering, pause/resume/delete and token columns belong to Stage 3 and are shown for review but are deferred; Stages 1 and 2 ship priority read-only.",
+      "screen": "work-runs-overview",
+      "source": "mock",
+      "component": "ux-prototyping",
+      "path": "mockups/leafcutter/work-hub/work-runs-overview.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "WorkflowRun",
+        "RunGraphLevel"
+      ],
+      "mock_data_ref": "leafcutter/work-hub",
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "run-overview",
+        "stage-1",
+        "read-only-priority",
+        "worktree"
+      ]
+    },
+    {
+      "id": "leafcutter/work-run-detail",
+      "type": "mockup",
+      "title": "Atlas work dashboard: run detail modal",
+      "summary": "Stage 1 (read-only). The run detail modal opened from a run row: working-in block (branch, worktree path), every top-level step with status, and drill-down into nested sub-graphs (per-AC build loops, e.g. Build ACs > AC > Code > attempts) with a breadcrumb, 'up one level' and status rolled up from children (waiting for you > running > waiting for host > failed > done > pending). The URL carries the graph path.",
+      "screen": "work-run-detail",
+      "source": "mock",
+      "component": "ux-prototyping",
+      "path": "mockups/leafcutter/work-hub/work-run-detail.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "WorkflowRun",
+        "RunGraphLevel"
+      ],
+      "mock_data_ref": "leafcutter/work-hub",
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "run-detail-modal",
+        "sub-graphs",
+        "roll-up",
+        "stage-1"
+      ]
+    },
+    {
+      "id": "leafcutter/work-hub-item",
+      "type": "mockup",
+      "title": "Atlas work dashboard: human single-item view",
+      "summary": "Stage 2. The central place where a person picks up work a run waits for: an inbox of open items in queue order with a 'Work next' action, and a two-column work view with the context produced by earlier steps next to the action (decide a question with choices and consequences, approve/edit/cancel a gate, review, or send feedback aimed at one earlier step). Answering resumes the run and opens the next item. Builds on DK-900a (answer a question and the run carries on), DK-900f (only you answer or cancel; a stopped run resumes) and DK-1000 (answer every question yourself in one trusted place). In the mockup the answer write path is local page state only.",
+      "screen": "work-hub-item",
+      "source": "mock",
+      "component": "ux-prototyping",
+      "path": "mockups/leafcutter/work-hub/work-hub-item.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "HumanItem",
+        "WorkflowRun",
+        "RunGraphLevel"
+      ],
+      "mock_data_ref": "leafcutter/work-hub",
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "human-items",
+        "inbox",
+        "stage-2"
+      ]
+    },
+    {
+      "id": "leafcutter/work-blueprints",
+      "type": "mockup",
+      "title": "Atlas work dashboard: workflow blueprint catalogue",
+      "summary": "Stage 3 (later). A read-only catalogue of workflow templates (plan-feature, fast-lane ship, build-feature and the sub-graph blueprints build-ac and fast-lane-ac) with step strips coloured by actor, 'where humans come in', and links between a blueprint and the graphs it runs inside. Token usage and cost per step, sub-graph and run, and pause/resume/delete are Stage 3 and only where DK-900c/DK-900f do not already provide them.",
+      "screen": "work-blueprints",
+      "source": "mock",
+      "component": "ux-prototyping",
+      "path": "mockups/leafcutter/work-hub/work-blueprints.mockup.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "WorkflowBlueprint",
+        "WorkflowRun",
+        "RunGraphLevel",
+        "ModelPrice",
+        "RunControlEvent",
+        "PriorityChange"
+      ],
+      "mock_data_ref": "leafcutter/work-hub",
+      "tags": [
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "blueprints",
+        "token-usage",
+        "cost",
+        "stage-3"
+      ]
     }
   ],
   "by_component": {
@@ -1849,7 +1961,11 @@
         "fern-and-fig/plant-listing",
         "fern-and-fig/shipment-tracking",
         "leafcutter/atlas-flows-canonical-url",
-        "leafcutter/atlas-flows-finder"
+        "leafcutter/atlas-flows-finder",
+        "leafcutter/work-blueprints",
+        "leafcutter/work-hub-item",
+        "leafcutter/work-run-detail",
+        "leafcutter/work-runs-overview"
       ]
     }
   },
