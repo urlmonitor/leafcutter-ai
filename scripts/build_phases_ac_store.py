@@ -176,6 +176,8 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/pytest_outcome_reader.py", "pytest_outcome_reader.py"),  # TQ-500g-4
     # TQ-700e-1 / TQ-700g-1: the shared test-run step and its four siblings.
     ("scripts/ac_store/run_tests.py", "run_tests.py"),
+    ("scripts/ac_store/_rt_baseline.py", "_rt_baseline.py"),  # TQ-700b-1: base checkout
+    ("scripts/ac_store/_rt_compare.py", "_rt_compare.py"),  # TQ-700b-1: before-and-after sorting
     ("scripts/ac_store/_rt_environment.py", "_rt_environment.py"),  # TQ-700d-1: interpreter + rootdir
     ("scripts/ac_store/_rt_layout.py", "_rt_layout.py"),  # TQ-700d-3: stale prepared copy refused/refreshed
     ("scripts/ac_store/_rt_outcomes.py", "_rt_outcomes.py"),

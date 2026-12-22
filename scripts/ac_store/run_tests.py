@@ -9,7 +9,8 @@ BUSINESS CONTEXT: Every route, gate and helper that runs tests must read one
     short is incomplete, and a step that cannot do its job still answers with a
     named reason instead of a traceback or silence.
 ARCHITECTURE: Command line ``run_tests.py --test-root DIR [--ac-root DIR]
-    [--ac-ids ID ...] [--paths PATH ...] [--budget-seconds N] [--refresh-layout]``; also
+    [--ac-ids ID ...] [--paths PATH ...] [--budget-seconds N] [--refresh-layout]
+    [--compare-base REF]`` (TQ-700b-1: run base and current, print one comparison); also
     importable (``main``). pytest starts as a subprocess with an argument list
     and no shell, under the project interpreter (project_python), with
     AC_ENFORCE_STRICT=1 and its working directory at the test root. Results come
@@ -23,6 +24,7 @@ ARCHITECTURE: Command line ``run_tests.py --test-root DIR [--ac-root DIR]
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
@@ -41,6 +43,8 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 import _rt_request as rq  # noqa: E402
+from _rt_baseline import checkout_base  # noqa: E402
+from _rt_compare import compare_runs  # noqa: E402
 from _rt_outcomes import (  # noqa: E402
     EXIT_STATUS,
     attach_work_status,
@@ -322,6 +326,20 @@ def execute(request: rq.Request, answer: dict) -> dict:
     return answer
 
 
+def run_request(request: rq.Request) -> dict:
+    """The answer for *request*: one run, or a before-and-after comparison (TQ-700b-1)."""
+    if request.compare_base is None:
+        return execute(request, base_answer(uuid.uuid4().hex))
+    with tempfile.TemporaryDirectory(prefix="rt_base_") as tmp:
+        dest = Path(tmp) / "base"
+        checkout_base(request.test_root, request.compare_base, dest)
+        base_run = execute(dataclasses.replace(request, test_root=dest, compare_base=None),
+                           base_answer(uuid.uuid4().hex))
+    current_run = execute(dataclasses.replace(request, compare_base=None),
+                          base_answer(uuid.uuid4().hex))
+    return compare_runs(base_run, current_run)
+
+
 def failure(base: dict, reason: str, cause: str) -> dict:
     """The answer for a step that could not carry the request out (no session started)."""
     answer = dict(base)
@@ -348,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="[run_tests] %(message)s")
     base = base_answer(uuid.uuid4().hex)
     try:
-        answer = execute(rq.parse_request(sys.argv[1:] if argv is None else argv), dict(base))
+        answer = run_request(rq.parse_request(sys.argv[1:] if argv is None else argv))
     except rq.RequestError as exc:
         logger.warning("%s: %s", exc.reason, exc.cause)
         answer = failure(base, exc.reason, exc.cause)
