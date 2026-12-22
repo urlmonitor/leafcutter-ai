@@ -170,6 +170,18 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     )
     cp2.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
 
+    # --- dispatch_plan (BO-3500a-1) ---
+    dp = subparsers.add_parser(
+        "dispatch_plan",
+        help=(
+            "Print the per-member craft dispatch plan as JSON (BO-3500a-1). "
+            "Exits 1 with a refusal JSON when a member's craft is off-roster."
+        ),
+    )
+    dp.add_argument("--ac-ids", required=True, metavar="IDS", help="Comma-separated AC ids.")
+    dp.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
+    dp.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
+
     # --- claim ---
     claim_p = subparsers.add_parser(
         "claim",

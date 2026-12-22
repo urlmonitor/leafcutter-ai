@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "fast_lane_roster",
+  "type": "object",
+  "required": ["producers", "default_producer"],
+  "additionalProperties": false,
+  "properties": {
+    "producers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "self_name", "prompt", "proof_obligation"],
+        "properties": {
+          "id": {"type": "string", "description": "An agents[].id in config/agent_registry.json"},
+          "self_name": {"type": "string", "description": "Canonical self-name used in the dispatch (ADR-035 Decision 1)"},
+          "prompt": {"type": "string", "description": "Repo-relative path of the hand-written prompt template"},
+          "proof_obligation": {"type": "string", "description": "The proof this producer's output owes"}
+        }
+      }
+    },
+    "default_producer": {
+      "type": "string",
+      "description": "Producer for a member with no assigned_agent; must be one of producers[].id"
+    }
+  }
+}
