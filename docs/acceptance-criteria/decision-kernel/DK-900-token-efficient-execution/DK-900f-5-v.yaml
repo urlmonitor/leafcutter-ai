@@ -45,7 +45,7 @@ it_requirements:
   - When a run is loaded whose checkpoint is paused at an interrupt and that waiting point already has a ledger entry, the run resumes with the entry's value without presenting the question again.
   - The lookup reads only the run's own files; no in-memory state of the stopped process is assumed.
   - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
-  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 1 A1.5).
+  - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 2 A2.5).
 test_intent:
   - clause: the new process finds the ledger entry in gr-plan-0203's run files, with the same answer, channel and time
     needs_test: true

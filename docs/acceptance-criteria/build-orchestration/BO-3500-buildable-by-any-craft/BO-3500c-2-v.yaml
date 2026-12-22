@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a member whose artifact is a configuration setting,
@@ -29,9 +29,45 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Configuration is one of the deliverable kinds a requirement may declare, so this proof is the build-side counterpart of a declaration the store already supports."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The configuration proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing. §4.1 requires one Python module callable from a graph node and from a CLI."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_config.py
+    state: to_be_created
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
+  config_schema_fragment:
+    config_proof_result:
+      type: object
+      required: [ac_id, kind, consumer, passed, receipt]
+      properties:
+        ac_id:
+          type: string
+        kind:
+          const: config
+        consumer:
+          type: [string, "null"]
+          description: "The derived component that reads the key; null means nothing reads it"
+        passed:
+          type: boolean
+        receipt:
+          type: object
+          required: [instrument, invocation, outcome, at, condition_a, condition_b, difference]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The configuration proof is importable Python under scripts/ac_store/, reachable from the ac_proof CLI (JSON result and receipt candidate) and callable unchanged from a future graph node (ADR-086 §2.2 stage D). It runs the derived consuming component itself, in-process or as a subprocess, with each value. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
+  - "Both runs of the consuming component must be isolated from each other and from the real project config: the proof supplies each value in a scratch copy or through the component's own override, and leaves the working tree's config file byte-identical afterwards."
   - "COMPARING CLASS, AND THE DIFFERENTIAL IS THE WHOLE PROOF. Run the reading component twice, with two different values for the setting, and require the observable behaviour to differ. Running once with the value in place proves nothing: a component with the value hard-coded, or one that ignores the setting and happens to do the right thing by default, passes."
   - "THE DIFFERENTIAL MUST BE OBSERVED IN BEHAVIOUR, NEVER IN THE LOADED VALUE. Asserting that the config loader returned the new value proves the loader works, not that the setting is honoured. This project has paid for exactly that distinction three times — a gate defined and never reached, an allowlist read from the wrong root so every entry was ignored, a hook whose dependency was not deployed so it never ran. Each was correct, present, reviewed and had no effect; each would have been caught by a behavioural differential and by nothing weaker."
   - "THE READING COMPONENT IS DERIVED, NOT NAMED BY THE RECORD (user decision D4). Resolve the setting's consumer through BO-3500c-2's table: the hooks_manifest in templates/scripts/commit_guardian/commit_guardian.json for a hook-read key, AC_STORE_DEPLOY_MAP in scripts/build_phases.py or components[].primary_code in docs/components.json for a module-read key. A record may not nominate its own consumer — that is the same by-declaration escape D4 forbids for the proof class."
@@ -44,45 +80,112 @@ expects_from:
   ac_id: BO-3500c-2
   contract: "derive_proof_kind(path) resolving a config/** or repo-root settings file to kind `config`, class `comparing`, at position 8 of the resolution table, together with the claiming registry entry that identifies WHICH component reads the key — the component this proof runs twice."
 test_spec:
+  - name: test_consuming_component_is_run_with_the_setting_in_place
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The proof runs the derived consuming component with the setting in place and the working tree's config file is byte-identical afterwards."
+    proves_clause: "Then the component the setting configures is run as part of establishing the proof, with that setting in place,"
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_honoured_setting_produces_different_behaviour_for_two_values
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "Run the resolved consuming component with value A and value B and assert the observed behaviour differs in the direction the requirement describes."
+    proves_clause: "And the component behaves as the requirement says the setting makes it behave,"
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_component_ignoring_the_setting_fails_the_differential
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A consumer with the behaviour hard-coded behaves identically for both values; assert the proof fails and the member is not finished."
+    proves_clause: "And running the same component with a different value for that setting produces different behaviour — so a setting that is read and ignored does not pass."
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_loader_returning_the_value_is_not_accepted_as_the_differential
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
-    angle: failure
+    angle: discrimination
     description: "A consumer that loads the setting correctly and then does nothing with it fails; asserting the loaded value is explicitly not sufficient evidence."
+    proves_clause: "And running the same component with a different value for that setting produces different behaviour — so a setting that is read and ignored does not pass."
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - accept the loaded value as the differential
+      - drop the second value run condition
+      - run the component once with the value in place only
+      - the gate always allows
   - name: test_setting_with_no_resolvable_consumer_fails_naming_it
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A key no registry entry claims fails with 'nothing reads it'; a key mentioned only in a comment or in unreachable code must not rescue it."
+    proves_clause: "Then the proof fails, and the reason given is that nothing reads it."
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_consumer_is_derived_not_nominated_by_the_record
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
     description: "A record nominating a different consumer than the registries claim is proved against the derived one, and the nomination is reported as a defective declaration."
+    proves_clause: "Then the component the setting configures is run as part of establishing the proof, with that setting in place,"
+    code_file: scripts/ac_store/_ap_config.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_config_receipt_with_identical_conditions_is_rejected
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: failure
     description: "NO RUN. A config-proof receipt whose two value-runs produced the same observed behaviour is refused at write time."
+    proves_clause: "And running the same component with a different value for that setting produces different behaviour — so a setting that is read and ignored does not pass."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_config_proof_is_reachable_from_its_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI"
+    description: "Run the ac_proof CLI as a subprocess for one config member whose key a registered component honours; assert it prints JSON with kind config, a derived consumer, passed true and a receipt whose condition_a and condition_b differ. For an unread key assert passed false with consumer null."
+    proves_clause: "Then the component the setting configures is run as part of establishing the proof, with that setting in place,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

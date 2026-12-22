@@ -26,15 +26,31 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The current lane's finish step requires a passing covering test before any member is marked finished, which is precisely why a group with no code in it has no path through today."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "NOT BUILDABLE NOW. A code-free group reaching a pull request is route behaviour that §7.1 freezes in fast-lane-ship.js and §2.2 places on the AC-driven build graph, whose stage A does not exist yet."
 assigned_agent: python-coder
 estimated_complexity: M
 it_requirements:
+  config_schema_fragment:
+    code_gate_outcome:
+      type: string
+      enum: [passed, failed, not_applicable]
+      description: "Recorded outcome of verify_red_baseline / verify_green_and_coverage; not_applicable when the group has no code member"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+  - "NOT BUILDABLE NOW: DEPENDS ON ADR-086 §2.2 STAGE A. Opening the pull request for a code-free group and stating 'delivered' as the run's ending need a route. The JS route is frozen (ADR-086 §7.1) and its graph replacement (stage A) has no acceptance criteria yet. Implement on the stage-A graph once it exists, not by editing templates/workflows-js/fast-lane-ship.js. Readiness stays draft until stage A is authored and this record's depends_on carries it. The not_applicable recording inside verify_red_baseline / verify_green_and_coverage is Python, but it is only observable end to end through that route, so it is built with it."
   - "SKIPPED-AS-NOT-APPLICABLE MUST BE A DISTINCT RECORDED OUTCOME FROM PASSED. With no code member, verify_red_baseline and verify_green_and_coverage (scripts/build_orchestration/fast_lane.py) have nothing to check. They must record `not_applicable` with the reason, never `passed` — a gate that passes because there was nothing to check reports the same green as a gate that checked something, and BO-3500c-1's receipt cannot tell them apart either if the run does not."
-  - "DO NOT REUSE THE EMPTY-SET NO-OP ENDING. fast-lane-ship.js already has a clean no-op path for an empty resolved set. A docs-and-diagram group is NOT that path; its ending must state that it delivered the group. Assert the two ending values differ — a run that produces both artifacts and reports 'nothing to build' is worse than a refusal, because the operator concludes the area is empty and stops looking."
+  - "DO NOT REUSE THE EMPTY-SET NO-OP ENDING. The route has a clean no-op path for an empty resolved set (today in fast-lane-ship.js; the stage-A graph must keep it). A docs-and-diagram group is NOT that path; its ending must state that it delivered the group. Assert the two ending values differ — a run that produces both artifacts and reports 'nothing to build' is worse than a refusal, because the operator concludes the area is empty and stops looking."
   - "The run must not require a code member to proceed: no precondition, no early return, no 'at least one testable member' guard anywhere on the path."
   - "This is the common case, not an edge: 152 not-yet-done records declare the documentation craft and 119 declare the diagram craft, so a group drawn from either area contains no code by construction."
   - "BOUNDARY: this record takes no position on what PROVES the page and the diagram — that is BO-3500c. Do not implement a proof here, and do not let the not_applicable red/green outcome be read as 'nothing needs proving'."
   - "NO PRESENCE-ONLY ASSERTIONS. Execute the run over a code-free fixture group and assert on the recorded gate outcomes and the ending value."
+hold_reason: reference file pending
 delivers_to: null
 expects_from:
   ac_id: BO-3500b-1

@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a backlog in which some requirements are individually buildable but sit in a
@@ -42,9 +42,42 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-016 is why the second scenario is written as a constraint rather than left to implementation: working each starting point's group out separately means one full reading of the backlog per starting point, at tens of seconds each."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 keeps fast_lane.py's connected-set resolution as the build graph's input rule, so the report's notion of a starting point stays valid across the move. The report itself is a framework-neutral Python step (§4.1)."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  config_schema_fragment:
+    buildability_report_starting_points:
+      type: object
+      required: [startable, buildable_records, operator_facing_figure, blockers]
+      properties:
+        startable:
+          type: object
+          required: [count, share]
+        buildable_records:
+          type: object
+          required: [count, share]
+        operator_facing_figure:
+          const: startable
+        blockers:
+          type: array
+          items:
+            type: object
+            required: [ac_id, starting_points_blocked]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
   - "BUILD THE GRAPH ONCE FROM THE ONE READ, THEN COMPUTE REACHABILITY OVER IT IN MEMORY. Never call resolve_connected_build_set per starting point: at the measured cost of a full store read (27-39 s after BO-2400c-6, per KI-BO-016) a few thousand starting points is not a slow report, it is a report nobody will ever run. Reach over a graph already in hand is cheap; obtaining the graph is the expensive part and it is already paid for."
   - "ASSERT THE NUMBER OF READS, NEVER A DURATION — the same rule as BO-3500d-1-i, and for the same reason: KI-BO-016's own fix was tested with a parse-count assertion because a wall-clock bound is flaky by construction. The read count must be independent of the number of starting points covered."
   - "BOTH FIGURES ARE PRESENT AND LABELLED, and the report states WHICH describes what an operator experiences: the starting-point figure. A single number hiding the difference is the failure this record exists to prevent, and it understates the problem by an unknown amount."
@@ -52,9 +85,8 @@ it_requirements:
   - "THE FALLBACK IS DOCUMENTED AND DELIBERATE, NOT SILENT. If whole-backlog reach proves infeasible, report the starting-point figure over a STATED sample and say so on the report. Dropping the figure and letting the record count stand in for it is not an option — that is the understatement this record forbids."
   - "The graph edges are the same relations the resolver uses (depends_on plus subtree containment). Do not invent a second notion of connectedness, or the report's starting-point figure and the lane's actual behaviour will disagree."
   - "NO PRESENCE-ONLY ASSERTIONS. Every test produces a real report over a fixture store and instruments the read count."
-delivers_to:
-  agent: python-coder
-  contract: "Extends the report structure with {startable: {count, share}, buildable_records: {count, share}, operator_facing_figure: 'startable', blockers: [{ac_id, starting_points_blocked: int}]} — all derived from the same single store read that produced the other figures."
+  - "REPORT EXTENSION SHAPE. The report structure gains {startable: {count, share}, buildable_records: {count, share}, operator_facing_figure: 'startable', blockers: [{ac_id, starting_points_blocked: int}]}, all derived from the same single store read that produced the other figures. The operator reads it; no automation consumes it (BO-3500d-4)."
+delivers_to: null
 expects_from:
   ac_id: BO-3500d-1
   contract: "The single store-reading pass and the record-level buildability verdict. This record adds the graph build and the reachability computation over it, and must add no further read (BO-3500d-1-i)."
@@ -65,45 +97,101 @@ test_spec:
     type: integration
     angle: criterion
     description: "In a fixture where buildable records sit in a group containing an unbuildable one, assert the startable count is strictly lower than the buildable-record count."
+    proves_clause: "And the second figure is lower than the first whenever an unbuildable requirement is reachable from a buildable one,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_both_figures_present_and_labelled
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "The report carries both figures under distinct labels rather than one number."
+    proves_clause: "And the report presents both figures rather than a single number that hides the difference between them,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_names_which_figure_describes_operator_experience
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "operator_facing_figure identifies the startable figure, as a field a reader and a caller can both use."
+    proves_clause: "And it says which of the two is the one that describes what an operator experiences."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_startable_figure_derived_from_a_single_read
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
     description: "Instrument the store read; produce the report covering every starting point in a multi-thousand-record fixture and assert the read count is 1."
+    proves_clause: "Then it is derived from the same single reading of the backlog that the other figures come from,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_read_count_independent_of_starting_point_count
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: boundary
     description: "Reports over fixtures with 10 and 1,000 starting points perform the same number of reads."
+    proves_clause: "And no requirement's connected group is worked out by a separate reading — reporting on every possible starting point costs the same reading as reporting on one."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_blocker_reach_attribution_identifies_the_worst_record
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "With one unbuildable record reachable from many buildable ones, assert blockers ranks it first with the correct starting_points_blocked count."
+    proves_clause: "Then the gap between the two figures reflects that reach, so the requirement whose unbuildability costs the most starting points is identifiable."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_graph_edges_match_the_resolvers_notion_of_connectedness
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
     description: "For a sample of starting points, assert the in-memory graph's reachable set equals resolve_connected_build_set's output for the same id — one notion of connectedness, checked behaviourally on a sample rather than assumed."
+    proves_clause: "Then the report states, separately from the count of buildable requirements, how many requirements an operator could point at and get a build from,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_report_subcommand_states_both_figures_as_a_subprocess
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the fast_lane.py buildability report subcommand as a real subprocess over a fixture store and read startable, buildable_records and operator_facing_figure from the printed JSON."
+    proves_clause: "Then the report states, separately from the count of buildable requirements, how many requirements an operator could point at and get a build from,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module exposed through fast_lane.py CLI subcommands, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

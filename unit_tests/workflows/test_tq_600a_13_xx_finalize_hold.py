@@ -61,7 +61,7 @@ GATE_READ = "read-pause-record"
 _PERSON_OK = {"gate_id": _MERGE_GATE, "type": "single_choice", "action": "ok", "channel": "person"}
 _AFTER_HOLD_FORBIDDEN_LABELS = (
     _MERGE_GATE, GATE_READ, "pause-persist", _MERGE, "step-5-sync-main", "step-6-scope-detect",
-    "step-7-worktree-probe", "step-7-remove-worktree",
+    "step-7-worktree-probe", "step-7-pr-state", "step-7-clear-workspace",
 )
 _FORBIDDEN_PROMPT_FRAGMENTS = (
     "git push", "git commit", "--allow-empty", "gh run rerun", "--watch",
@@ -77,8 +77,9 @@ _PRE_CHANGE_LABELS = [
     "step-2-merge-main", "step-3-test-run", "step-3.5-closure-probe",
     "pre-step-4-sync-check", "step-4-pr-state", _MERGE_GATE, _MERGE,
     "step-5-sync-main", "step-6-scope-detect", "step-7-worktree-probe",
-    "step-7-pr-merged-probe", "step-7-unpublished-learnings",
-    "step-7-remove-worktree",
+    # BO-4300g-3-ii: step 7 reads the PR state with one shell command and clears through one maker command.
+    "step-7-pr-state", "step-7-unpublished-learnings",
+    "step-7-clear-workspace",
 ]
 _PRE_CHANGE_STEP4_OUTCOME = "PR #7 merged to main"
 
@@ -124,8 +125,9 @@ def _responses(checks_reply: Any) -> dict[str, Any]:
         "step-6-scope-detect": {"scope": "single-ticket", "tickets_in_scope": [],
                                 "tickets_done": [], "tickets_not_done": [], "skipped": False},
         "step-7-worktree-probe": {"exists": True},
-        "step-7-pr-merged-probe": {"state": "MERGED"},
-        "step-7-remove-worktree": {"removed": True, "conflict_pids": []},
+        "step-7-pr-state": shell_step_reply("MERGED\n"),
+        "step-7-clear-workspace": shell_step_reply({"status": "ok", "code": "OK",
+                                                    "removed_path": "/tmp/tq600a13xx-wt"}),
     }
 
 

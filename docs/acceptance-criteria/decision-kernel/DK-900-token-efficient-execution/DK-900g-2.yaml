@@ -35,10 +35,10 @@ depends_on:
   - DK-900g
   - DK-900g-1
 doc_links:
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
-    relevance: 'A1.4: start, run, resume, list and answer work with no Neo4j configured or reachable.'
+    relevance: 'A2.4: start, run, resume, list and answer work with no Neo4j configured or reachable.'
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: describes
     status: exists

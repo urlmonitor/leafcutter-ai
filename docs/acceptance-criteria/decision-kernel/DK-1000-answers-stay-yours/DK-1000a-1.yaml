@@ -42,7 +42,7 @@ doc_links:
 - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
   relationship: describes
   status: exists
-- path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+- path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
   relationship: describes
   status: exists
 assigned_agent: python-coder

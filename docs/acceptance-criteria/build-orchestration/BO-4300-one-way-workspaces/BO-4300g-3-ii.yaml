@@ -1,0 +1,141 @@
+id: BO-4300g-3-ii
+title: "Finalize clears its workspace through one maker remove command, and only once GitHub reports the pull request merged"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: critical
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: safety
+declares_side_effect: false
+criteria: |
+  Given finalize is run for the branch "feature/eta", whose workspace is
+    "<landing root>/feature/eta",
+  And GitHub reports its pull request as MERGED,
+  When finalize reaches step 7,
+  Then it reads the pull request state with one shell command before anything else
+    in step 7 touches the workspace,
+  And it clears the workspace with exactly one workspace-maker "remove --path" command
+    for that workspace, sent without a discard token, without --force and without
+    deleting the hub branch,
+  And it reports the workspace as removed only when the maker's own answer says ok.
+
+  Given GitHub reports the pull request as OPEN or CLOSED, or its state cannot be read,
+  When finalize reaches step 7,
+  Then it sends no removal at all,
+  And it reports the workspace as kept, naming the state or why it could not be read.
+
+  Given the maker refuses the removal (UNSENT_WORK, PROCESS_HOLDS_FILES or NOT_FOUND),
+  When finalize reaches step 7,
+  Then it reports the workspace as kept with the maker's code and message,
+  And it sends no second removal request.
+
+  Given finalize reaches step 5,
+  When it brings origin/main up to date,
+  Then the workspace stays on its own branch (no checkout, switch or pull there).
+depends_on: [BO-4300g-3]
+doc_links:
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+- path: templates/workflows-js/finalize-feature.js
+  relationship: modifies
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+  - path: unit_tests/workflows/test_bo_4300g_3_ii_finalize_clears_through_maker.py
+    state: to_be_created
+it_requirements:
+  - >-
+    User decisions of 2026-12-21: D1 automatic removal only when provably safe; D2 the hub branch
+    is deleted only when its work is merged (finalize never deletes it); D3 no answer means pause
+    and change nothing. The maker's own unsent-work check stays the last line of defence.
+  - >-
+    Interim fix inside today's finalize-feature.js, chosen 2026-12-22 over the BO-4300g-3 /
+    BO-4300g-3-i removal_authorization design, which is left untouched for the LangGraph finalize
+    graph. No new maker verb, no new agent.
+  - >-
+    Step 5 used to run git checkout main inside the workspace. The maker's remove answers NOT_FOUND
+    for a workspace that is not on its marker's branch, so that checkout made every step-7 clearing
+    fail. Step 5 now only fetches.
+expects_from:
+- ac_id: BO-4300e-1
+  contract: >-
+    The maker's remove answer: one JSON object with status "ok" and removed_path for a cleared
+    workspace, or status "refused" with a code (UNSENT_WORK, PROCESS_HOLDS_FILES, NOT_FOUND) and a
+    message.
+test_required: true
+test_intent:
+  - clause: it clears the workspace with exactly one workspace-maker "remove --path" command for that workspace
+    needs_test: true
+    reason: The removal path is the destructive step; it must be the maker command and nothing else.
+  - clause: it sends no removal at all
+    needs_test: true
+    reason: A removal for an unmerged pull request discards the person's work.
+  - clause: the workspace stays on its own branch
+    needs_test: true
+    reason: A checkout in step 5 silently turns every step-7 clearing into NOT_FOUND.
+origin_agent: BrainCandy
+test_spec:
+  - name: test_merged_pr_clears_the_workspace_through_one_maker_remove_command
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      Runs finalize-feature.js under the E2 engine harness with the PR state read answering MERGED;
+      asserts one shell-runner state read before one shell-runner maker remove --path command for
+      the run's workspace, no --discard-token / --force / --delete-remote-branch, no worktree-agent
+      dispatch, worktree_removed true, workspace_clearing status removed and one step-7 outcome.
+    proves_clause: it clears the workspace with exactly one workspace-maker "remove --path" command for that workspace
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_unmerged_or_unreadable_pr_state_keeps_the_workspace_and_says_why
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: >-
+      OPEN, CLOSED, a failed gh call, a prose reply and unexpected text each produce no removal
+      dispatch, worktree_removed false, workspace_clearing kept with the reason in the run message.
+    proves_clause: it sends no removal at all
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_maker_refusal_keeps_the_workspace_and_passes_on_the_code
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      UNSENT_WORK (with a discard token), PROCESS_HOLDS_FILES and NOT_FOUND refusals each leave
+      worktree_removed false with the maker's code in workspace_clearing, and the token is never
+      sent back.
+    proves_clause: it reports the workspace as kept with the maker's code and message
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_step_5_never_takes_the_workspace_off_its_branch
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      The step-5 dispatch fetches origin in the workspace and none of its command lines checks
+      out, switches or pulls.
+    proves_clause: the workspace stays on its own branch
+    code_file: templates/workflows-js/finalize-feature.js
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/workflows/test_bo_4300g_3_ii_finalize_clears_through_maker.py]
+implemented_by: [templates/workflows-js/finalize-feature.js]
+notes: |
+  ORIGIN: user request 2026-12-22 ("C -> lets do this now") after the workspace-lifecycle product
+  truth showed finalize never clears workspaces: its step 7 sent a free-text removal to
+  worktree-agent and reported ok regardless, and its step 5 checkout made the maker refuse.

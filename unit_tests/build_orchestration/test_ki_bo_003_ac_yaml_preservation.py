@@ -209,7 +209,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_work_status_value_is_updated(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """After the call, work_status parses to the new value on disk."""
         _require_impl(self)
@@ -224,7 +224,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         )
 
     def test_diff_is_exactly_one_changed_line(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The strong assertion: before/after content differs on EXACTLY the
         work_status line -- not "the values still parse equal" but a literal
@@ -259,7 +259,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         )
 
     def test_authored_key_order_preserved(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """Top-level key order in the file must match the authored order --
         never alphabetised by yaml.safe_dump.
@@ -282,7 +282,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         )
 
     def test_block_scalars_survive_byte_identically(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The `criteria: |` and `notes: |` block scalars -- including their
         indentation and internal blank lines -- must be byte-identical after
@@ -318,7 +318,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         )
 
     def test_amended_by_list_survives_byte_identically(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The amended_by list (a list of dicts holding a long, hand-authored
         `reason` string) must be byte-identical after the update.
@@ -345,7 +345,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(unittest.TestCase):
         )
 
     def test_round_trip_twice_still_one_line_diff(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """Round-tripping twice (todo -> in_progress -> done, mirroring
         claim_build_set then mark_done_built_acs -- both of which route
@@ -418,7 +418,7 @@ class TestUpdateAcWorkStatusPreservesComments(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_inline_comment_survives(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The inline trailing comment on child_limit_override must survive
         verbatim after a work_status-only update (KI-BO-003 -- yaml.safe_dump
@@ -500,7 +500,7 @@ class TestUpdateAcWorkStatusHandlesEdgeCaseFormatting(unittest.TestCase):
         return path
 
     def test_unusual_spacing_around_colon_still_updates_correctly(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """A work_status line with extra spaces after the colon (still valid
         YAML) must still be found and updated correctly, without corrupting
@@ -530,7 +530,7 @@ class TestUpdateAcWorkStatusHandlesEdgeCaseFormatting(unittest.TestCase):
         )
 
     def test_quoted_work_status_value_still_updates_correctly(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """A work_status line whose value is quoted (e.g. work_status: "done")
         must still be found and updated correctly.
@@ -613,7 +613,7 @@ class TestWorkStatusKeyAbsent(unittest.TestCase):
         return target
 
     def test_absent_work_status_is_added_not_raised(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The key is created, and the call does not raise."""
         fixture = self._fixture_without_work_status()
@@ -630,7 +630,7 @@ class TestWorkStatusKeyAbsent(unittest.TestCase):
         )
 
     def test_adding_the_key_changes_exactly_one_line(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """Creating the key is still a minimal, formatting-preserving edit."""
         fixture = self._fixture_without_work_status()
@@ -649,7 +649,7 @@ class TestWorkStatusKeyAbsent(unittest.TestCase):
         )
 
     def test_every_other_byte_survives_when_the_key_is_added(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """The rest of the real record is untouched by the insertion."""
         fixture = self._fixture_without_work_status()
@@ -667,7 +667,7 @@ class TestWorkStatusKeyAbsent(unittest.TestCase):
             )
 
     def test_ambiguous_multiple_matches_still_raise(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """Two column-0 work_status lines remain a hard error.
 
@@ -698,7 +698,7 @@ class TestDocstringHonesty(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_docstring_claims_the_tested_preservation_guarantee(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         """Whatever the final implementation, the docstring's preservation
         claim must be the ACTUALLY tested one.

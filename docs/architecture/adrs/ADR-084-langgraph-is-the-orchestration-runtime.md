@@ -1,10 +1,10 @@
 ---
 title: "ADR-084: LangGraph Is Leafcutter's Orchestration Runtime; Host CLIs Do the LLM Work"
-description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals."
+description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals. Amendment 1 (2026-12-22) adds §9: how a failed node is handled and how a stopped run is restarted."
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 deciders:
   - BrainCandy
 components:
@@ -24,7 +24,8 @@ related_docs:
   - docs/architecture/adrs/ADR-033-agent-model-tiers.md
   - docs/architecture/adrs/ADR-006-flatten-supervisor-chain.md
   - docs/architecture/adrs/ADR-055-capability-registry-starts-empty.md
-  - docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+  - docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
 related_code:
   - kernel/standalone_agent/runner.py
   - kernel/standalone_agent/cli.py
@@ -49,7 +50,8 @@ related_code:
 | **Author** | adr-author, recording BrainCandy's decision |
 | **Deciders** | BrainCandy |
 | **Supersedes** | None as a whole. As [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) moves each route, this ADR supersedes ADR-030, ADR-070 and ADR-024 for that route (see Consequences). |
-| **Amended** | 2026-12-21 — Amendment 1 (§5 run state stays in SQLite and is visible across all worktrees through the shared root; Neo4j is a derived, rebuildable run index no run needs; the checkpointer sits behind one port; Accepted). See [Amendment 1](amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md). |
+| **Amended** | 2026-12-22 — Amendment 1 (adds §9, node failure and restart: no failure ends a run for good; a WAITING result with a routable addressee continues the same specialist run; resume is refused by name, changing nothing, when the route fingerprint differs; Accepted). See [Amendment 1](amendments/ADR-084/amendment-1-node-failure-and-restart.md). |
+| **Amended** | 2026-12-21 — Amendment 2 (numbered 2 because Amendment 1 reached main first; §5 run state stays in SQLite and is visible across all worktrees through the shared root; Neo4j is a derived, rebuildable run index no run needs; the checkpointer sits behind one port; Accepted). See [Amendment 2](amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md). |
 | **Implementation** | Planned. Only the items marked "exists" in the Context table are built. Everything else here is planned work that needs its own ACs. |
 
 ## Context
@@ -221,6 +223,15 @@ or the scheduler belongs to `phase_kernel_3_workflows` and MUST be recorded in i
 8.2 Langfuse tracing (`LangfuseTracer`) MUST be used only when Langfuse is installed and configured.
 Otherwise the run MUST use `NoOpTracer` (`tracer.py:77`). A missing or unreachable Langfuse MUST NOT
 fail or block a run, and `langfuse` MUST NOT appear in the required graph requirements file.
+
+### 9. Node failure and restart *(Amendment 1, 2026-12-22; planned)*
+
+Added by [Amendment 1](amendments/ADR-084/amendment-1-node-failure-and-restart.md), which holds the
+full text of rules 9.1–9.10. No node failure ends a run for good: each one is a typed `NodeFailure`
+handled by automatic retry, a failure gate or a restartable stop. A WAITING result that names a
+routable addressee is not a failure; its answer continues the same specialist run.
+`leafcutter resume <run-id>` is the only restart verb, and it refuses by name, changing nothing, when
+the run's route fingerprint differs from the installed graph's.
 
 ## Consequences
 
