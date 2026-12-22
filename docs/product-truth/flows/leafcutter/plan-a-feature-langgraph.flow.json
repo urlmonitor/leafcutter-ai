@@ -119,7 +119,7 @@
       "id": "startRun",
       "label": "Start the run in its workspace",
       "description": "The plan-feature graph starts a planning run with its own run folder and saved checkpoint, then asks the workspace maker for the workspace that every later step reads and writes in.",
-      "agent": "plan-feature graph, a plain Python process started by `leafcutter run plan-feature` (resumed by `leafcutter resume <run-id>`, checked by `leafcutter status <run-id>`); checkpoints through `kernel.persistence.checkpointer.open_checkpointer` with thread_id = run id; run folder `<operational_log_root>/runs/<run-id>/` holding checkpoints.sqlite, run.json, interactions/ and submissions/; records route and graph_version on run.json (ADR-084 §9.5, §9.7); then the ensureWorkspace node runs `templates/scripts/worktree.py ensure --kind ac --slug <slug> --repo-root <project root>` as a subprocess (argument list, no shell) and branches on the status of its one JSON answer, and every path the run uses comes from that answer, never from the current checkout; resume runs that node again before any other (ADR-084 §9.4); traces through the kernel Tracer (Langfuse only when installed and configured, else NoOpTracer; tracing never blocks a run). Embedded as a sub-graph, both parts are skipped (see embeddedRun)",
+      "agent": "plan-feature graph, a plain Python process started by `leafcutter run plan-feature` (resumed by `leafcutter resume <run-id>`, checked by `leafcutter status <run-id>`); checkpoints through `kernel.persistence.checkpointer.open_checkpointer` with thread_id = run id; run folder `<operational_log_root>/runs/<run-id>/` holding checkpoints.sqlite, run.json, interactions/ and submissions/; records route and route_fingerprint (a hash over the graph's nodes, node kinds and edges; prompt-only edits do not change it) on run.json (ADR-084 §9.5, §9.7); then the ensureWorkspace node runs `templates/scripts/worktree.py ensure --kind ac --slug <slug> --repo-root <project root>` as a subprocess (argument list, no shell) and branches on the status of its one JSON answer, and every path the run uses comes from that answer, never from the current checkout; resume runs that node again before any other (ADR-084 §9.4); traces through the kernel Tracer (Langfuse only when installed and configured, else NoOpTracer; tracing never blocks a run). Embedded as a sub-graph, both parts are skipped (see embeddedRun)",
       "actor_kind": "deterministic",
       "order": 2,
       "reads": [
@@ -184,9 +184,9 @@
                 "required": true
               },
               {
-                "path": "/graph_version",
+                "path": "/route_fingerprint",
                 "types": [
-                  "integer"
+                  "string"
                 ],
                 "required": true
               },
@@ -385,7 +385,7 @@
               "id": "pf-20261025-7c1e",
               "request_id": "req-20261025-1",
               "graph": "plan_feature",
-              "graph_version": 1,
+              "route_fingerprint": "sha256:4be1d07a",
               "thread_id": "pf-20261025-7c1e",
               "mode": "standalone",
               "status": "running",
@@ -462,7 +462,7 @@
         "planning_run/id: string (required)",
         "planning_run/request_id: string (required)",
         "planning_run/graph: string (required)",
-        "planning_run/graph_version: integer (required)",
+        "planning_run/route_fingerprint: string (required)",
         "planning_run/thread_id: string (required)",
         "planning_run/mode: string (optional)",
         "planning_run/status: string (required)",
@@ -6764,7 +6764,7 @@
       "condition": "An answer arrives for a gate the run is no longer waiting at, or for a gate already answered",
       "label": "Late answer refused",
       "description": "The answer is refused with a named reason and the run's current state, and nothing in the run changes.",
-      "agent": "`leafcutter answer` (and Atlas through the CLI) checking the answer against the run's pending question before recording it in the ledger; a refused answer is not recorded and starts no resume (decision 12; BO-4600d, narrowed by DK-900f-1, DK-900f-5 and DK-1000e, which own the shared answer core)",
+      "agent": "`leafcutter answer` (and Atlas through the CLI) checking the answer against the run's pending question before recording it in the ledger; a refused answer is not recorded and starts no resume (decision 12; the shared interaction core of DK-900f-5 refuses an answer to a gate the run is not waiting at, and DK-900f-1 is the person's answer path)",
       "actor_kind": "deterministic",
       "outcome_kind": "failure",
       "reads": [
@@ -7780,9 +7780,9 @@
                 "required": true
               },
               {
-                "path": "/graph_version",
+                "path": "/route_fingerprint",
                 "types": [
-                  "integer"
+                  "string"
                 ],
                 "required": true
               },
@@ -7849,7 +7849,7 @@
             "label": "Output: illustrative restartable stop because the configured provider is unavailable; not a stored record",
             "value": {
               "status": "failed",
-              "graph_version": 1,
+              "route_fingerprint": "sha256:4be1d07a",
               "failure": {
                 "node": "author-ba",
                 "kind": "provider_unavailable",
@@ -7872,7 +7872,7 @@
             "label": "Output: illustrative run after leafcutter resume on the same route, running again with the failure closed; not a stored record",
             "value": {
               "status": "running",
-              "graph_version": 1,
+              "route_fingerprint": "sha256:4be1d07a",
               "failure": null
             }
           }
@@ -7881,7 +7881,7 @@
           {
             "name": "Run record fields and route fingerprint",
             "direction": "produces",
-            "reason": "ADR-084 section 9.7 adds route, graph_version and failure to the kernel run record and section 9.5 requires resume to refuse a changed graph; decision 34 judges a change by a route fingerprint (nodes, kinds, edges) rather than an exact version. Neither the run-record fields nor the fingerprint exist yet, so the run schema here carries graph_version and failure as a design proposal only.",
+            "reason": "ADR-084 section 9.7 adds route, route_fingerprint and failure to the kernel run record, and section 9.5 requires resume to refuse a run whose route fingerprint (a hash over the graph's nodes, node kinds and edges; prompt-only edits do not count) differs from the one recorded at start. Neither the run-record fields nor the fingerprint function exist yet, so the run schema here carries route_fingerprint and failure as a design proposal only.",
             "source": "docs/product-truth/schemas/plan-feature-run.schema.json"
           }
         ]
@@ -7889,7 +7889,7 @@
       "consumes": [],
       "produces": [
         "planning_run/status: string (required)",
-        "planning_run/graph_version: integer (required)",
+        "planning_run/route_fingerprint: string (required)",
         "planning_run/failure: null|object (optional)",
         "planning_run/failure/kind: string (required)",
         "planning_run/failure/code: string (required)",
@@ -8660,7 +8660,7 @@
       "action": "extended",
       "by": "flow-author (plan-feature LangGraph flow v3)",
       "date": "2026-12-22",
-      "note": "v3, from the 2026-12-22 planning decisions 3, 6-8, 11-15 and 24-27 (with the round-10 decisions 33 and 34 applied where they touch the same nodes), the sizing-audit gaps G1-G6 and ADR-084 section 9 (Node failure and restart, PR #1554). Flow relation: new deterministic step lookupFlows before classifyPt; classifyPt sets flow_relation none, cite, extend or create with reference_flow and nodes; new citeGate; the business analyst's input depends on the relation; new reconcileFlowLinks runs whenever any stage wrote a flow file or the run cites one, keyed by (flow id, node id). G1 screenlessFlow; G2 one flow draft per flow and flow_ids on the run. Failure handling replaces agentNodeFails with agentRetry (M1), failureGate (M2: retry, redraft, accept_partial, cancel), restartableStop (M3, leafcutter resume) and interruptedAttempt; commitFails and approvalFails map to M2 and M3. The run schema gains the NodeFailure shape and the optional mode, flow_relation, reference_flow, flow_nodes and flow_ids fields; failed is non-terminal while restartable; paused_awaiting_input is renamed waiting_human; gate_decision gains retry, redraft and accept_partial. Final gate: defer keeps the run waiting, a missing priority keeps the gate open, an invalid priority is refused. G5: ruleCheckFails has its own bounded, listed repair budget and then goes to the failure gate; gateEdit counts edits and new editBudgetUsed keeps the gate open with approve, redraft and cancel (ADR-084 section 9.8). New lateAnswer, workspaceMissingOnResume and branchMovedOnResume. G3 treeSplit and a tree plan shown at gatePo; G4 authorBa and designTests fan out per planned unit with unitReplyLost; G6 contradicted criteria via retireContradicted. Decision 3: new embeddedRun. To stay within the 20-step journey bound, ensureWorkspace is merged into startRun (its node still runs first and again on every resume). ADR-083 citation corrected to Accepted. The illustrative kernel/plan_feature path in the design pre-pass examples is moved to kernel/graphs per decision 33. New design schemas: plan-feature-flow-candidates, -unit, -contradictions, -answer-refusal, -subgraph-result and -flow-backlinks. Dataset leafcutter/plan-feature-runs v4; implements left empty for the business-analyst."
+      "note": "v3, from the 2026-12-22 planning decisions 3, 6-8, 11-15 and 24-27 (with the round-10 decisions 33 and 34 applied where they touch the same nodes), the sizing-audit gaps G1-G6 and ADR-084 section 9 (Node failure and restart, PR #1554). Flow relation: new deterministic step lookupFlows before classifyPt; classifyPt sets flow_relation none, cite, extend or create with reference_flow and nodes; new citeGate; the business analyst's input depends on the relation; new reconcileFlowLinks runs whenever any stage wrote a flow file or the run cites one, keyed by (flow id, node id). G1 screenlessFlow; G2 one flow draft per flow and flow_ids on the run. Failure handling replaces agentNodeFails with agentRetry (M1), failureGate (M2: retry, redraft, accept_partial, cancel), restartableStop (M3, leafcutter resume) and interruptedAttempt; commitFails and approvalFails map to M2 and M3. The run schema gains the NodeFailure shape and the optional mode, flow_relation, reference_flow, flow_nodes and flow_ids fields; failed is non-terminal while restartable; paused_awaiting_input is renamed waiting_human; gate_decision gains retry, redraft and accept_partial. Final gate: defer keeps the run waiting, a missing priority keeps the gate open, an invalid priority is refused. G5: ruleCheckFails has its own bounded, listed repair budget and then goes to the failure gate; gateEdit counts edits and new editBudgetUsed keeps the gate open with approve, redraft and cancel (ADR-084 section 9.8). New lateAnswer, workspaceMissingOnResume and branchMovedOnResume. G3 treeSplit and a tree plan shown at gatePo; G4 authorBa and designTests fan out per planned unit with unitReplyLost; G6 contradicted criteria via retireContradicted. Decision 3: new embeddedRun. To stay within the 20-step journey bound, ensureWorkspace is merged into startRun (its node still runs first and again on every resume). ADR-083 citation corrected to Accepted. The illustrative code path in the design pre-pass examples is kernel/graphs per decision 33. New design schemas: plan-feature-flow-candidates, -unit, -contradictions, -answer-refusal, -subgraph-result and -flow-backlinks. Dataset leafcutter/plan-feature-runs v4; implements left empty for the business-analyst."
     }
   ],
   "contract_definitions": {

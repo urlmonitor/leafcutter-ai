@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "PROPOSED plan-feature late-answer refusal illustrative design",
-  "description": "What leafcutter answer (or Atlas through the CLI) reports when an answer arrives for a gate the run is no longer waiting at: it refuses by name, states the run's current state, and changes nothing (decision 12 of the 2026-12-22 plan-feature graph planning round; BO-4600d). No answer core, ledger entry model or runtime validation exists for it yet; the authority is design only.",
+  "description": "What leafcutter answer (or Atlas through the CLI) reports when an answer arrives for a gate the run is no longer waiting at: it refuses by name, states the run's current state, and changes nothing (decision 12 of the 2026-12-22 plan-feature graph planning round; the refusal belongs to the shared interaction core in kernel/interaction/core.py, DK-900f-5). That module does not exist on this branch yet (DK-900 creates it), and no refusal model or runtime validation exists for it; the authority is design only.",
   "type": "object",
   "additionalProperties": false,
   "required": [

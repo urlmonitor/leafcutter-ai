@@ -8,7 +8,7 @@
     "id",
     "request_id",
     "graph",
-    "graph_version",
+    "route_fingerprint",
     "thread_id",
     "route",
     "pt_outcome",
@@ -38,9 +38,9 @@
         "plan_feature"
       ]
     },
-    "graph_version": {
-      "type": "integer",
-      "minimum": 1
+    "route_fingerprint": {
+      "type": "string",
+      "description": "string — hash over the graph's nodes, each node's kind and the edges, recorded when the run starts; prompts and other node content never enter it, so a prompt-only edit does not change it. Resume continues only when the installed graph's fingerprint equals it (ADR-084 §9.5, §9.7)"
     },
     "thread_id": {
       "type": "string",
@@ -194,7 +194,7 @@
     "node_failure": {
       "type": "object",
       "additionalProperties": false,
-      "description": "NodeFailure (ADR-084 §9.2): one typed record per node failure. Edges branch on its typed fields, never on error text. PROPOSED, not implemented: no graph_runtime module defines it yet.",
+      "description": "NodeFailure (ADR-084 §9.2): one typed record per node failure. Edges branch on its typed fields, never on error text. PROPOSED, not implemented: nothing under kernel/graphs/ defines it yet.",
       "required": [
         "node",
         "kind",
