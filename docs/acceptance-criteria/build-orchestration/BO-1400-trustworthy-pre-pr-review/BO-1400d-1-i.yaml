@@ -1,0 +1,126 @@
+id: BO-1400d-1-i
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "A review that asked nothing about a changed runnable part cannot report that no question went unanswered"
+component: build-orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d-1.yaml"
+criteria: |
+  Given a change under pre-merge review that adds the commit check "check-widget-names"
+  And the review output carries no switch-on record and no real-way-in record for
+    "check-widget-names"
+  When the review composes its verdict
+  Then the review reports "check-widget-names" as INCONCLUSIVE with the reason that the
+    questions were not asked
+  And the review output lists, for every changed runnable part, the questions it asked, so a
+    reader can count them
+  And in the same verification run, a second change whose runnable part has every question
+    answered is reported without INCONCLUSIVE, so the absence of INCONCLUSIVE is shown to
+    depend on answers rather than on the review asking nothing
+depends_on:
+  - BO-1400d-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d-1.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f.yaml"
+    relationship: related
+    status: exists
+    relevance: "The pairing rule: an asserted absence is proven in the same run as a case that is reported."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- The per-part question list is printed for every changed runnable part, including fully answered parts, so the
+  questions can be counted in every review.
+- An absence of INCONCLUSIVE is only claimed together with a case in the same run that is reported (the pairing
+  rule GE-120f records).
+delivers_to: null
+expects_from:
+  ac_id: BO-1400d-1
+  contract: "The INCONCLUSIVE verdict; this case closes the vacuous path where nothing was asked."
+test_intent:
+- clause: the review reports "check-widget-names" as INCONCLUSIVE with the reason that the questions were not asked
+  needs_test: true
+  reason: A part with no records reported INCONCLUSIVE closes the vacuous path where nothing was asked.
+- clause: the review output lists, for every changed runnable part, the questions it asked, so a reader can count
+    them
+  needs_test: true
+  reason: Listing the questions asked per part is what lets a reader count them.
+- clause: in the same verification run, a second change whose runnable part has every question answered is reported
+    without INCONCLUSIVE, so the absence of INCONCLUSIVE is shown to depend on answers rather than on the review
+    asking nothing
+  needs_test: true
+  reason: The paired answered case proves the absence of INCONCLUSIVE depends on answers, not on asking nothing.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: internal
+test_spec:
+  - name: test_bo_1400d_1_i_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires check-widget-names to be reported INCONCLUSIVE with the reason that the questions were not asked. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review reports \"check-widget-names\" as INCONCLUSIVE with the reason that the questions were not asked"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the output to list, for every changed runnable part, the questions asked, so a reader can count them. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output lists, for every changed runnable part, the questions it asked, so a reader can count them"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires a second change with every question answered to be reported without INCONCLUSIVE in the same run. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "in the same verification run, a second change whose runnable part has every question answered is reported without INCONCLUSIVE, so the absence of INCONCLUSIVE is shown to depend on answers rather than on the review asking nothing"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_1_i_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review reports \"check-widget-names\" as INCONCLUSIVE with the reason that the questions were not asked"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

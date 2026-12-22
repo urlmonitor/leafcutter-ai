@@ -1,0 +1,166 @@
+id: ACS-1800f-1
+title: "A landed change names its parent record by id and by location"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary store holding frozen byte copies of the real records ACS-1100a-4
+    and its child ACS-1100a-4-i at their store-relative locations, once LF and once
+    CRLF,
+  When the writer sets work_status to in_progress on ACS-1100a-4-i,
+  Then the answer reports the change landed,
+  And the answer names the parent as found, with id ACS-1100a-4 and the parent file's
+    store-relative location,
+  And the answer names the changed record's own store-relative location,
+  And the ACS-1100a-4 file is byte-identical to before.
+
+  Given the same store,
+  When the writer sets notes on ACS-1100a-4-i, a field that does not concern the tree,
+  Then the answer again names the parent ACS-1100a-4 with its location.
+depends_on: [ACS-1800f]
+doc_links:
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: specifies
+    status: exists
+  - path: templates/scripts/commit_step_parents.py
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: architecture-diagram-author
+    contract: >-
+      The parent step of a change: after the read-back, the writer derives the parent (an
+      explicit parent field first, else ac_parent_id.derive_parent_id), looks it up by
+      loaded id in the store, and returns parent {outcome, id, path, reason} plus stage
+      [record path, parent path when found] in the answer. The writer never stages,
+      commits or edits the parent; the commit step stages the files named in stage.
+      Drawn by ACS-1800f-5.
+  - agent: llm-expert
+    contract: >-
+      The answer's parent object ({outcome: "found" | "top_level" | "not_determinable",
+      id, path (store-relative), reason}) and stage list (repository-relative paths, only
+      on landed), which the migrated stage instructions read to report the parent and
+      hand both files to the commit step (ACS-1800g-4).
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE DERIVATION. The parent id comes from the record's explicit parent field when it
+    has one (ACS-1800f-1-i), otherwise from scripts/ac_store/ac_parent_id.derive_parent_id
+    imported from its one home (the module commit_step_parents.py already uses); no copy of
+    the derivation exists in the writer
+    (KI-ACS-20250925-derive-parent-id-copies-disagree records why).
+  - >-
+    The parent's file is found with the writer's own id lookup (ACS-1800a-1), so the same
+    loaded-id rule decides it; a parent id carried by two files is not_determinable naming
+    both.
+  - >-
+    The parent is computed whenever the record was found and named on every landed change
+    whatever the field; stage holds the record and the found parent only for landed
+    (ACS-1800f-4). Parent derivation reads only; it never takes the parent's lock.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The parent fields are only meaningful on a landed change, which this baseline establishes for the real family.
+  - clause: the answer names the parent as found, with id ACS-1100a-4 and the parent file's store-relative location
+    needs_test: true
+    reason: The parent id and its file location are computed by derivation plus lookup, and either step can produce a wrong file.
+  - clause: the answer names the changed record's own store-relative location
+    needs_test: true
+    reason: The commit step stages from this path, so a wrong or absolute path would stage the wrong file.
+  - clause: the ACS-1100a-4 file is byte-identical to before
+    needs_test: true
+    reason: Naming the parent must never write it, which a byte comparison proves.
+  - clause: the answer again names the parent ACS-1100a-4 with its location
+    needs_test: true
+    reason: A writer that names the parent only for tree-shaped fields would omit it here, which the notes field case catches.
+test_spec:
+  - name: test_cli_landed_change_on_a_child_names_its_parent_in_the_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess for work_status in_progress on ACS-1100a-4-i in a temporary store holding frozen real ACS-1100a-4 and ACS-1100a-4-i at their store-relative locations (LF and CRLF); outcome landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_answer_parent_is_found_with_id_and_store_relative_path
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: answer.parent equals outcome found, id ACS-1100a-4, path the parent's store-relative POSIX location; no absolute path anywhere in the answer.
+    proves_clause: the answer names the parent as found, with id ACS-1100a-4 and the parent file's store-relative location
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_answer_record_path_is_the_changed_records_store_relative_location
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: answer.record_path equals the child's store-relative POSIX path and does not start with a slash or a drive letter.
+    proves_clause: the answer names the changed record's own store-relative location
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_parent_file_is_byte_identical_after_naming_it
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: ACS-1100a-4 bytes equal before and after; derivation reads only and never takes the parent's lock.
+    proves_clause: the ACS-1100a-4 file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_parent_is_named_for_a_notes_change_too
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Set notes on ACS-1100a-4-i; the answer again names parent ACS-1100a-4 with its location. A writer naming the parent only for tree-shaped fields fails here.
+    proves_clause: the answer again names the parent ACS-1100a-4 with its location
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - name the parent only when a tree-shaped field changes
+      - derive the parent with a private copy of the derivation instead of ac_parent_id.derive_parent_id
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800f-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The parent is derived the store's one way (ac_parent_id.derive_parent_id, or the
+  explicit parent field, ACS-1800f-1-i), not by a new derivation. KI-ACS-20260925-
+  derive-parent-id-copies-disagree records that copies of that derivation already
+  disagree; the writer imports the canonical one. The parent is named on every
+  landed change, not only on tree-shape fields (ACS-1800f). Whether the parent's own
+  content needs changing is the caller's concern.

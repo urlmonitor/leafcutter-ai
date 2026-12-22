@@ -1,0 +1,180 @@
+id: ACS-1800c-1
+title: "The answer reports the value read back from disk after the swap, never the value requested"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose work_status is todo,
+    once LF and once CRLF,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change landed,
+  And the answer's value before the change is todo and its value after the change is
+    in_progress, as loaded from the file after the swap.
+
+  Given the same copy and a fault injected so that the swap puts the original bytes
+    back in place instead of the new content,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change did not land,
+  And the answer's value after the change is todo.
+
+  Given the same copy and a fault injected so that, after the swap and before the read
+    back, a tool that bypasses the writer sets work_status in the file to done,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change did not land,
+  And the answer's value after the change is done.
+depends_on: [ACS-1800c]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    READ-BACK IS A FRESH READ OF THE FILE FROM DISK after the rename, through a new open
+    of the record path (never the candidate bytes held in memory, never a cached parse),
+    loaded with the shared store loader. value_after in the answer is that loaded value;
+    value_before is the value loaded from the bytes the candidate was built from. The
+    requested value never appears in value_after unless it was read back.
+  - >-
+    LANDED REQUIRES A FULL MATCH: the read-back field equals the intended value AND every
+    other top-level field equals the candidate's. Anything else is
+    not_landed_read_back_mismatch with differing_fields (ACS-1800c-1-i owns what happens
+    to the file then). The read-back runs while the lock is still held (ACS-1800b-3).
+  - >-
+    IT PO HANDBACK DECISION 2, THE TWO FAULTS OF THIS RECORD use the seams named on
+    ACS-1800b-1 and ACS-1800b-3. (1) "The swap puts the original bytes back": the test
+    replaces _ac_record_guard.replace_record with a wrapper that calls the real function
+    and then writes the original bytes, captured before the run, to the record path. (2)
+    "After the swap and before the read-back a tool changes the file": the test sets
+    _ac_record_guard.STAGE_HOOK so that at STAGE_AFTER_SWAP it writes the file with
+    work_status done. The read-back must use _ac_record_guard.read_record_bytes, so neither
+    fault can be hidden by bytes held in memory. Reason: both faults then act on the real
+    file between the real swap and the real read-back, which is exactly the window the
+    criteria test.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The landed outcome is the baseline the two fault scenarios are measured against, and it is produced by the read-back comparison.
+  - clause: the answer's value before the change is todo and its value after the change is in_progress, as loaded from the file after the swap
+    needs_test: true
+    reason: Both values must come from disk reads, which only a test that also runs the fault scenarios can tell apart from echoing the request.
+  - clause: the answer reports the change did not land
+    needs_test: true
+    reason: The two injected faults are the only way to show the writer reports what is on disk instead of what it intended, the core goal test.
+  - clause: the answer's value after the change is todo
+    needs_test: true
+    reason: A writer that echoes the requested value would report in_progress here although the original bytes are back on disk.
+  - clause: the answer's value after the change is done
+    needs_test: true
+    reason: The interfering write shows value_after is read from the file, because neither the request nor the old value says done.
+test_spec:
+  - name: test_cli_landed_answer_reports_landed_for_work_status_in_progress
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real set-field command as a subprocess on the frozen real ACS-200e (todo; LF and CRLF) with work_status in_progress; outcome landed and exit status 0.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_value_before_and_after_come_from_disk_reads
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: In the landed run value_before is todo and value_after is in_progress; the same assertions in the two fault runs below prove neither value is echoed from the request.
+    proves_clause: the answer's value before the change is todo and its value after the change is in_progress, as loaded from the file after the swap
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_swap_that_restores_the_original_bytes_is_reported_not_landed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) _ac_record_guard.replace_record is replaced by a wrapper that calls the real function and then writes the original bytes (captured before the run) to the record path; the read-back goes through _ac_record_guard.read_record_bytes; outcome not_landed_read_back_mismatch, exit status 5, and the answer says the change did not land.
+    proves_clause: the answer reports the change did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - revert the fix
+      - echo the requested value as value_after
+      - compare against the candidate bytes held in memory instead of a fresh read of the file
+      - report landed after the rename without reading the file back
+  - name: test_value_after_is_todo_when_the_original_is_back_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: In the restore-original fault run value_after is todo, not in_progress.
+    proves_clause: the answer's value after the change is todo
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - echo the requested value as value_after
+  - name: test_bypassing_tool_setting_done_after_the_swap_is_reported_with_value_after_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Through the seam runner _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP writes the record file with work_status done (between the swap and the read-back); the answer is not landed and value_after is done (neither requested nor original).
+    proves_clause: the answer reports the change did not land
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - echo the requested value as value_after
+      - read back only the target field and ignore the answer's differing value
+  - name: test_value_after_is_done_when_the_file_says_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The same bypass run asserts value_after equals done.
+    proves_clause: the answer's value after the change is done
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800c-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The core goal test of ACS-1800: no tool can report a field written when it was not.
+  The two fault scenarios are the discriminating ones. A writer that echoes the
+  requested value passes the first scenario and fails both of the others. What the
+  writer does with the file after a mismatch is ACS-1800c-1-i.

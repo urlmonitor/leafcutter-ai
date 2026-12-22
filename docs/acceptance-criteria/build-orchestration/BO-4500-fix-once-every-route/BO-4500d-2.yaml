@@ -1,0 +1,325 @@
+id: BO-4500d-2
+title: "A branch behind the shared line catches up through one checked two-parent merge commit -- never a rebase, a squash or a fast-forward, and never a push"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml"
+criteria: |
+  Given origin is a local bare repository whose main is at M2, two commits (M1, M2) ahead of the
+    merge base M0,
+  And the workspace is on branch feature/x with its own commits F1 and F2 on top of M0, a clean
+    working tree, and the workspace's commit checks installed with a fixture check that records
+    each run,
+  When the catch-up step is called,
+  Then feature/x gains exactly one new commit, whose first parent is F2 and whose second parent
+    is M2,
+  And F1 and F2 keep their commit ids and remain ancestors of the new commit,
+  And the new commit's tree contains every change made by M1, M2, F1 and F2,
+  And the fixture check recorded one run for the new commit,
+  And the new commit's message names the shared line origin/main and the id of M2,
+  And the answer is merged, with merge_sha equal to the new commit's id, judged_against equal to
+    M2 and head_before equal to F2,
+  And every ref in origin is identical before and after the call.
+
+  Given origin's main is at M2 and branch feature/y has no commits of its own and sits at M0,
+  When the step is called,
+  Then feature/y gains one new commit with parents M0 and M2, instead of being moved to M2,
+  And the fixture check recorded one run for it, and the answer is merged.
+
+  Given any call of the step, whatever its outcome,
+  When it finishes,
+  Then every commit that was on the branch before the call is still on the branch with the same
+    id,
+  And no ref in origin has changed.
+depends_on: [BO-4500d, BO-4500d-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "Coverage point 2 (MERGE COMMIT ONLY) and 'keeps a full record of the catch-up'; PO challenges 1 and 3."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "Step 2 :796-824 runs a throw-away test merge with --no-commit --no-ff, the merge itself run by a general-purpose agent (:823); Step 2 never commits it (:783-784, 'no merge commit is written to the feature branch'), and Step 3.5 sub-step A aborts it (:1209-1217). The catch-up step instead always records a merge commit (corrected per independent review S1). Not the hardened source for how the merge is recorded (BO-4500d-5 notes)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction says 'rebase onto origin/main'. Overridden here: the step never rebases (PO challenge 1)."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261012-merge-precommit-checks-conflicts-only-and-file-size-times-out.md
+    relationship: related
+    status: exists
+    relevance: "Neighbour: on a merge commit pre-commit hands filename-driven checks only the conflicted files. The step runs the normal checks unchanged and does not re-scope them."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ORDER INSIDE ONE CALL, binding on every sibling. First the local refusals that need no network:
+    outside the workspace, unknown option, configuration unreadable, detached head, branch main,
+    foreign operation in progress, changes to tracked files. Then read the default branch from
+    origin and refuse on it. Then fetch. Then the merge-needed checks: unrelated history, checks not
+    installed, untracked files in the way. Then merge without committing, and answer conflict if it
+    conflicts. Then audit the merged result, and answer deletions_found if anything is lost. Then
+    record the merge commit with the checks running, and answer hook_failed if they refuse. Only
+    then merged. The audit always runs before the merge commit, so a merge that loses shared-line
+    content is never recorded.
+  - >-
+    ALWAYS A TWO-PARENT MERGE COMMIT (gate-BA decision): first parent is the branch tip, second
+    parent the fetched shared-line tip, even when a fast-forward would be possible. The step never
+    rebases, squashes or fast-forwards, and never asks git to allow unrelated histories.
+  - >-
+    THE STEP RECORDS THE MERGE COMMIT ITSELF, with the workspace's installed commit checks running,
+    NOT through commit_changes.py. The commit step builds "HEAD plus named paths" in a private index
+    and would drop the shared line's side of a merge (BA notes, PO challenge 3). No option, input or
+    environment value can switch a check off for the merge commit.
+  - >-
+    MERGE COMMIT MESSAGE: generated, never typed in an editor. It names the shared line (e.g.
+    origin/main) and the full 40-hex id of the merged tip, so the record is the same whoever calls
+    the step. It uses the workspace's configured committer identity. A missing identity is refused
+    with a step_ code naming it, never committed under an invented identity.
+  - >-
+    NEVER PUSHES. The only ref the step writes besides the branch is the workspace's own
+    remote-tracking ref for the shared line, updated by the fetch. No ref in origin changes, and no
+    pre-existing commit on the branch is rewritten.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Merge behaviour for the regression record BO-4500d-5. On status merged the branch gains one
+    two-parent merge commit (first parent the branch tip, head_before; second parent the fetched
+    tip, judged_against), recorded with the workspace's commit checks running, never a fast-forward.
+    Its 40-hex id is in merge_sha and merge_commits, and its message names the shared line and the
+    merged tip's id. No ref in origin changes on any outcome.
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "One-answer contract (merged, merge_sha, merge_commits, judged_against, head_before)."
+test_intent:
+  - clause: "feature/x gains exactly one new commit, whose first parent is F2 and whose second parent is M2"
+    needs_test: true
+    reason: Parent order decides what first-parent history and later audits see, and a swapped or squashed commit looks fine otherwise.
+  - clause: "F1 and F2 keep their commit ids and remain ancestors of the new commit"
+    needs_test: true
+    reason: A rebase would rewrite ids that other workspaces or an open PR already hold, which the step must never do.
+  - clause: "the new commit's tree contains every change made by M1, M2, F1 and F2"
+    needs_test: true
+    reason: A merge built from named paths only, the commit step's model, would silently drop one side.
+  - clause: "the fixture check recorded one run for the new commit"
+    needs_test: true
+    reason: A commit made with checks bypassed looks exactly like a checked one unless the check's own run is observed.
+  - clause: "the new commit's message names the shared line origin/main and the id of M2"
+    needs_test: true
+    reason: The message is the lasting record of which shared-line commit was judged, and it is generated, not fixed text.
+  - clause: "the answer is merged, with merge_sha equal to the new commit's id, judged_against equal to M2 and head_before equal to F2"
+    needs_test: true
+    reason: Each id is read at a different moment of the call, so one read too early or too late reports the wrong commit.
+  - clause: "every ref in origin is identical before and after the call"
+    needs_test: true
+    reason: The step must never push, and only a comparison of origin's refs proves no push happened.
+  - clause: "feature/y gains one new commit with parents M0 and M2, instead of being moved to M2"
+    needs_test: true
+    reason: git fast-forwards by default, so the no-fast-forward rule fails silently unless it is tested.
+  - clause: "the fixture check recorded one run for it, and the answer is merged"
+    needs_test: true
+    reason: The branch with no commits of its own is the case where skipping the checks would be easiest to miss.
+  - clause: "every commit that was on the branch before the call is still on the branch with the same id"
+    needs_test: true
+    reason: History rewriting on any outcome path, including refusals, would lose commits the answer does not mention.
+  - clause: "no ref in origin has changed"
+    needs_test: true
+    reason: The never-push rule has to hold on every outcome, not only on merged.
+test_spec:
+  - name: test_catch_up_makes_one_two_parent_merge_commit_f2_then_m2
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Scratch repo with a local bare origin, M1 and M2 pushed from a second clone, F1 and F2 on feature/x, a recording pre-commit hook installed; runs sync_with_main.py as a subprocess and asserts exactly one new commit whose parents are F2 then M2."
+    proves_clause: "feature/x gains exactly one new commit, whose first parent is F2 and whose second parent is M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - swap the parent order
+      - squash the catch-up into one commit
+      - rebase onto the shared line
+  - name: test_own_commits_keep_their_ids_and_stay_ancestors
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same fixture; asserts F1 and F2 ids are unchanged and both are ancestors of the new commit."
+    proves_clause: "F1 and F2 keep their commit ids and remain ancestors of the new commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rebase onto the shared line
+      - revert the fix
+  - name: test_merge_tree_holds_every_change_of_both_sides
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Each of M1, M2, F1, F2 touches a distinct file; asserts all four changes are present in the new commit's tree."
+    proves_clause: "the new commit's tree contains every change made by M1, M2, F1 and F2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - build the merge from named paths only
+      - drop the shared line side of the merge
+  - name: test_fixture_check_ran_once_for_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "The fixture pre-commit hook appends a line to a log; asserts exactly one line after the call."
+    proves_clause: "the fixture check recorded one run for the new commit"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - drop the installed checks condition
+      - the gate always allows
+  - name: test_merge_message_names_shared_line_and_m2_id
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts the new commit's message contains origin/main and the full 40-hex id of M2, and that a second run against a different M2 produces a different message."
+    proves_clause: "the new commit's message names the shared line origin/main and the id of M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_answer_ids_are_merge_sha_m2_and_f2
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Asserts status merged, merge_sha equal to the new HEAD, judged_against equal to M2, head_before equal to F2, and merge_commits equal to the one id."
+    proves_clause: "the answer is merged, with merge_sha equal to the new commit's id, judged_against equal to M2 and head_before equal to F2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_origin_refs_identical_after_a_merged_call
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: real_artifact
+    description: "Records git for-each-ref in the bare origin before and after the real call and asserts equality; the workspace ref for the shared line is allowed to move."
+    proves_clause: "every ref in origin is identical before and after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - push the merge commit to origin
+  - name: test_branch_with_no_own_commits_gets_a_merge_commit_not_a_fast_forward
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "feature/y sits at M0 with no commits of its own; asserts a new commit with parents M0 then M2 and that HEAD is not simply M2."
+    proves_clause: "feature/y gains one new commit with parents M0 and M2, instead of being moved to M2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fast-forward the branch
+      - drop the no-fast-forward condition
+  - name: test_fast_forward_case_still_runs_the_check_and_answers_merged
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Same feature/y run; asserts the recording hook log has one line and status is merged."
+    proves_clause: "the fixture check recorded one run for it, and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit with --no-verify
+      - fast-forward the branch
+  - name: test_every_outcome_keeps_every_prior_commit_with_the_same_id
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Runs merged, conflict, deletions_found, hook_failed and refused outcomes; after each asserts every pre-call branch commit id is still reachable from the branch and unchanged."
+    proves_clause: "every commit that was on the branch before the call is still on the branch with the same id"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - rebase on any outcome path
+      - reset the branch on a refusal
+  - name: test_no_origin_ref_changes_on_any_outcome
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same five outcomes; compares origin's for-each-ref output before and after each call."
+    proves_clause: "no ref in origin has changed"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - push the merge commit to origin
+      - push on the success path only
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [BO-4500d-2-i, BO-4500d-2-ii, BO-4500d-2-iii, BO-4500d-2-iv, BO-4500d-2-v]
+implemented_by: []
+notes: |
+  ORDER INSIDE ONE CALL (so siblings compose): refusals that need no network (protected line,
+  detached head, dirty tree, foreign operation in progress, no checks installed) -> fetch
+  (BO-4500d-3-i) -> merge without committing -> conflict? answer conflict (BO-4500d-4) -> additive
+  audit of the merged result (BO-4500d-3) -> deletions? answer deletions_found -> record the merge
+  commit with the checks running -> checks refuse? answer hook_failed (BO-4500d-2-iii) -> merged.
+  The audit runs BEFORE the merge commit, so a merge that loses main's lines is never recorded.
+
+  PO CHALLENGE 1 -- RESOLVED: the step never rebases, never squashes, and never fast-forwards. A
+  "private branch, rebase is safe" test is a judgement the step cannot make reliably, and a rebase
+  rewrites commit ids other workspaces or an open PR may already hold. KI-BO-20260909's fix direction
+  ("rebase onto origin/main") and C6's "rebase/merge" are overridden by the request; record the
+  override on the KI when it is closed. --rebase as an option is refused (BO-4500d-1).
+
+  NO FAST-FORWARD, EVEN WHEN POSSIBLE (second scenario). The L1 promises "keeps a full record of the
+  catch-up". A fast-forward leaves no commit, so the checks never run on it and nothing records
+  which shared-line commit was judged. ASSUMPTION; risk if wrong: one extra merge commit on a branch
+  with no own work. The user can drop the second scenario at the gate.
+
+  PO CHALLENGE 3 -- RESOLVED: THE STEP RECORDS THE MERGE COMMIT ITSELF, with the workspace's normal
+  commit checks running (git's own commit with the hooks enabled), NOT through commit_changes.py.
+  Reason, verified against the commit step's design (templates/scripts/commit_changes.py
+  ARCHITECTURE): commit_changes builds every commit as "HEAD plus the named paths" in a private
+  index. A merge commit's content is the whole merged tree plus a second parent; built that way it
+  would carry only the named paths over HEAD and silently drop the shared line's side -- the exact
+  loss this L1 exists to prevent. It also refuses without an explicit path list, which a merge does
+  not have. "Checks never skipped" still holds (BO-4500d-2-iii, -iv), and the answer separates a
+  refused check (hook_failed) from a step failure (refused + step_), as BO-4500a does.
+
+  NEVER PUSHES: third scenario. Pushing stays with the caller and BO-4500's PR sibling slot.
+
+  FINALIZE DIFFERS IN KIND, NOT ONLY IN ORDER (independent review S1, 2026-12-21). finalize Step 2
+  makes a throw-away test merge (--no-commit --no-ff, the merge run by a general-purpose agent) that
+  it never commits; Step 3.5 sub-step A aborts it. This step always records a merge commit. A
+  finalize route that adopts the step therefore records a merge commit where it used to leave none,
+  and Step 3.5's abort no longer has a test merge to undo. That is for the finalize route L1 to
+  decide (BO-4500d CONSUMERS note), not a criterion here.
+
+  REAL-REPO TEST SHAPE (for the IT PO): a scratch repository with a local bare origin; M1/M2 made
+  in a second clone and pushed to the bare origin; the fixture check is a pre-commit hook script
+  that appends to a log file. Behavioural only -- no test may read the step's source to pass.

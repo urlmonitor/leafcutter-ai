@@ -1,0 +1,110 @@
+id: BO-4500d-4-vi
+title: "State diagram: the catch-up's states and every transition between them"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+  - documentation_system
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given a reader wants to know what state a workspace is in after any call and what the next call
+    does from there,
+  When they open the state diagram,
+  Then it shows the states fetched, up to date, merged, conflicted with the merge in progress,
+    stopped on lost shared-line content with the merge in progress, stopped on lost shared-line
+    content with no merge in progress (found when the branch already contained the shared line),
+    stopped on a refused check with the merge in progress, and refused,
+  And it shows each transition labelled with the event that causes it, including: a second call
+    from each in-progress state, markers or unmerged paths still present, the shared line having
+    moved between calls, the lost lines restored in an ordinary commit followed by a new call from
+    the no-merge stopped state, and a person aborting the merge,
+  And it shows, from the refused-check state, that when the check fails on the shared line's own
+    content the way out is the person aborting the merge, the fix landing on the shared line first,
+    and a new call,
+  And it shows that refused leaves the branch, the index, the working tree and any merge in progress
+    as they were before the call, and that a refusal made after the fetch has moved the workspace's
+    remote-tracking ref for the shared line,
+  And every state on it maps to one of the step's six answer statuses or to the workspace's state
+    between calls.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "Link the diagram from the component page."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/components/build-orchestration.md
+    state: existing
+  - path: docs/architecture/components/build-orchestration-catch-up-step.md
+    state: to_be_created
+it_requirements:
+  - >-
+    A state diagram in the write-c4-diagram conventions, inline on the child page
+    docs/architecture/components/build-orchestration-catch-up-step.md, linked from
+    docs/architecture/components/build-orchestration.md. Amended 2026-12-21: moved off the component
+    page to keep it under the doc-length limit (see BO-4500d-1-vi). Inline diagrams carry no number
+    from scripts/next_diagram_seq.py.
+  - >-
+    Label each state with the answer status it corresponds to (config/sync_step.json's six
+    statuses) or, for a state between calls, with the merge_in_progress value a caller sees. The
+    "person aborts the merge" transition is drawn as an action outside the step.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-4
+  contract: "D2 states and transitions as built."
+test_required: false
+test_rationale: >-
+  This record delivers one state diagram of the catch-up's in-progress and terminal states and the
+  events that move between them, including the lost-content stop with no merge in progress, the way
+  out of a check that fails on the shared line's own content, and what a refusal after the fetch
+  leaves moved. The transitions are proved by the real-repository tests of BO-4500d-2-iii, -2-iv,
+  -2-v, -3, -3-iii, -4 and -4-iii. A drawing has no executable behaviour of its own and is reviewed
+  against the six statuses in config/sync_step.json.
+file_findings:
+  - file: docs/architecture/components/build-orchestration.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component page whose children front-matter list links the diagrams that this diagram must be linked from.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/build-orchestration.md
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-states-and-way-out
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+  - reason: doc-length-2026-12-21-diagrams-moved-to-child-page
+    by: user
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-4500d's documentation trigger state-diagram ("fresh / up to date / merged /
+  conflicted-in-progress / halted-on-deletion / refused, with explicit transitions (D2)"). The
+  hook_failed in-progress state is added to the L1's list because BO-4500d-2-iii leaves the merge in
+  progress there too. Diagram id: run the next-free-number allocator immediately before publishing.
+
+  CHANGED AFTER THE INDEPENDENT REVIEW (2026-12-21):
+  - Nit: added the deletions_found state with no merge in progress (the up_to_date path,
+    BO-4500d-3-iii), whose way forward is an ordinary commit, not a second call into a merge.
+  - Nit: "refused leaves the workspace in the state it was in before the call" was false after the
+    fetch (BO-4500d-2-iv and -2-v refuse after it, and the remote-tracking ref has moved). The
+    clause now names what a refusal leaves alone and what it does not.
+  - S6: the way out of the refused-check state when the check fails on the shared line's own
+    content (abort by a person, fix on the shared line first, new call). Fixing that content inside
+    the merge leads to the lost-content state, not to merged (BO-4500d-2-iii notes).

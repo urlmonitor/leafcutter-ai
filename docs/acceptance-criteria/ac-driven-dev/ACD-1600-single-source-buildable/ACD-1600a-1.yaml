@@ -6,11 +6,18 @@ priority: medium
 title: "Generated ticket references its AC by id instead of copying the criteria"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and at the top of the notes. The text below is kept verbatim.
+
   Given a leaf AC ACS-100a-1 with a non-empty Gherkin criteria block exists in the store,
   When the ticket generator produces the ticket for ACS-100a-1,
   Then the ticket frontmatter carries source_ac: ACS-100a-1 as the reference to the requirement,
@@ -40,30 +47,25 @@ delivers_to:
   agent: python-coder
   contract: "Thin generated ticket carrying source_ac frontmatter pointer to the store record and NO verbatim criteria copy; consumed by the phase-agent spec resolver (ACD-1600b-1) and constrained by the unresolvable-source edge case (ACD-1600a-1-i)."
 expects_from: null
-test_spec:
-  - name: test_ticket_frontmatter_carries_source_ac
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "Running the generator for a stored leaf AC produces a ticket whose frontmatter carries source_ac: <id>."
-  - name: test_ticket_body_omits_verbatim_criteria
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The generated ticket body does not contain the AC's Gherkin criteria text reproduced verbatim."
-  - name: test_reader_directed_to_store_record_path
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "The ticket body directs a reader to the store record path docs/acceptance-criteria/{component}/<feature-folder>/{id}.yaml."
-  - name: test_store_remains_single_copy_of_criteria
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "After generation the criteria text is present only in the store record, not duplicated in the ticket (single-source invariant)."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the thin generated ticket (no verbatim criteria, reader sent to the store record) will not be built. Its four former unit tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its four descriptors
+      moved to notes) and test_required: false added. superseded_by stays null;
+      roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1600a and its
+      child ACD-1600a-1-i.
 superseded_by: null
 covered_by:
   - ACD-1600a-1-i
@@ -71,6 +73,36 @@ implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json, the descriptions of
+  phase_acbuild_2a_unit_of_work and phase_langgraph_migration). There is no ticket left
+  to thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and
+  one AC-driven build graph, grown from the fast lane, builds from acceptance criteria
+  with no ticket. Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO
+  RETIRE AN AC"). superseded_by stays null because what replaces this record is a
+  mechanism, not a criterion. roadmap_phase is left as is: it records where the record
+  came from.
+  The first Then clause (source_ac in the ticket frontmatter) already holds without this
+  record: the generator writes source_ac today (scripts/ac_store/_gtfa_frontmatter.py).
+  ACD-1600b-1 keeps a non-blocking expects_from on this record and still stands on that
+  ground.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  All four were unit tests under unit_tests/ac_store/ (unittest), against
+  scripts/ac_store/generate_ticket_from_ac.py:
+    (1) test_ticket_frontmatter_carries_source_ac: running the generator for a stored
+        leaf AC produces a ticket whose frontmatter carries source_ac: <id>.
+    (2) test_ticket_body_omits_verbatim_criteria: the generated ticket body does not
+        contain the AC's Gherkin criteria text reproduced verbatim.
+    (3) test_reader_directed_to_store_record_path: the ticket body directs a reader to
+        docs/acceptance-criteria/{component}/<feature-folder>/{id}.yaml.
+    (4) test_store_remains_single_copy_of_criteria: after generation the criteria text
+        is present only in the store record, not duplicated in the ticket.
+
+  BELOW THIS LINE: THE NOTES AS THEY STOOD BEFORE RETIREMENT.
+
   REVERSES inherited ACD-400b ("the ticket body contains the AC's Gherkin criteria
   verbatim") and ACD-400b-1 ("the ## Acceptance Criteria section contains the AC's
   criteria field verbatim"). If ACD-1600 is approved, ACD-400b and ACD-400b-1 must

@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -43,8 +43,10 @@ amended_by:
     at: 2026-06-24
     note: "Confirmed BA flag #5: no-config default = report-only (not exclude-unbuilt). Added it_requirements pinning report-only when neither the commit_guardian.json key nor the env override is set; fresh install never blocked/excluded until opt-in. Confirmed python-coder / S."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100e_1_ii_default_mode.py
+implemented_by:
+  - scripts/ac_store/enforcement_mode.py
 notes: |
   DESIGN DECISION CONFIRMED (IT-PO): the no-config default is report-only — the
   most conservative of the two non-blocking options, guaranteeing a fresh

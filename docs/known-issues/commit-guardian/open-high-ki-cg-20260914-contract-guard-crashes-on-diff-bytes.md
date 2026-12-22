@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-10-10'
+last_updated: '2026-12-22'
 components:
   - commit_guardian
 related_docs:
@@ -25,8 +25,8 @@ related_docs:
 
 - **Severity:** high on Windows. Any commit whose staged diff contains a byte that cp1252 cannot decode is refused, and no content change fixes it. In practice that means most large merges, and any diff touching UTF-8 text such as `…`, `—` or `✓`. The failure also contradicts the guard's own documented disposition: a could-not-check outcome should fail open and announce itself (GE-120a-1).
 - **Status:** open
-- **Occurrences:** 2 (2026-09-14: concluding a merge of `origin/main` into `feature/uxp-700-tranche-2`, 104 staged paths; 2026-10-10: concluding a merge of `origin/main` into `ki/bo4300-drive-findings`, 6.4 MB staged diff; see "Observed again" below)
-- **First seen:** 2026-09-14 · **Last seen:** 2026-10-10
+- **Occurrences:** 3 (2026-09-14: concluding a merge of `origin/main` into `feature/uxp-700-tranche-2`, 104 staged paths; 2026-10-10: concluding a merge of `origin/main` into `ki/bo4300-drive-findings`, 6.4 MB staged diff; 2026-12-22: concluding a merge of `origin/main` into `fix/retrieval-query-eligibility` (PR #1135), about 13 MB staged diff; see "Observed again" below)
+- **First seen:** 2026-09-14 · **Last seen:** 2026-12-22
 - **Where:** `templates/scripts/commit_guardian/check_contract_shrinking.py`. Its `subprocess.run(..., capture_output=True, text=True, ...)` calls (around lines 274, 311 and 352) set no `encoding`. `main()` (around line 528) then calls `diff.strip()` on the result without a guard.
 
 **Symptom.**
@@ -108,3 +108,33 @@ commit `9f314c1b1`, :873). The entry does not say which hook needed it.
 main (`status: todo`, priority high). Its scope is the fix direction above, and it moves this entry
 to `resolved/`. The repo-wide form of the same defect is
 `KI-CG-20260927-subprocess-text-decode-uses-locale-codec-repo-wide`.
+
+---
+
+## Observed again, 2026-12-22
+
+**Where:** concluding the merge of `origin/main` `3c7739948` into `fix/retrieval-query-eligibility`
+(PR #1135, worktree `worktrees/retrieval-query-eligibility-v01`), with 5,622 staged paths and a
+staged diff of about 13 MB. The person committed by hand from PowerShell with a message file,
+because the shared commit step cannot record a merge commit.
+
+**What happened.** The same two-step failure, at a later byte offset:
+
+```text
+Check Contract Shrinking (TDD Guard).......Failed
+Exception in thread Thread-1 (_readerthread):
+UnicodeDecodeError: 'charmap' codec can't decode byte 0x90 in position 13645246: character maps to <undefined>
+AttributeError: 'NoneType' object has no attribute 'strip'
+```
+
+The code is unchanged on `origin/main` `3c7739948`. `_git_diff` still calls
+`subprocess.run(cmd, capture_output=True, text=True, ...)` with no `encoding` (around :421-422), and
+`main()` still calls `diff.strip()` unguarded (around :598).
+
+**Workaround, verified again.** Running the guard alone (`pre-commit run check-contract-shrinking`)
+with `PYTHONUTF8=1` set reached a verdict and passed on the same staged merge. In PowerShell, set
+`$env:PYTHONUTF8=1` in the same line before the commit command.
+
+**Why it keeps recurring.** Every hand-run merge commit on Windows meets it, and the shared commit
+step cannot make merge commits, so the hand-run path is exactly where this guard gets its largest
+input. The fix ticket `TICKET-20261007-ContractShrinkingHookDecodesUtf8` is still `todo`.

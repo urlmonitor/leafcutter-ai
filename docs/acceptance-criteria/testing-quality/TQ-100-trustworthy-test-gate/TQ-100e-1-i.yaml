@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -43,8 +43,11 @@ amended_by:
     at: 2026-06-24
     note: "Added it_requirements (non-failing outcome despite a would-block test; results still surfaced; determinism). Confirmed python-coder / S."
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100e_1_i_report_only.py
+implemented_by:
+  - scripts/ac_store/enforcement_mode.py
+  - scripts/ac_store/pytest_ac_enforcement.py
 notes: |
   Report-only is the safest stage: full visibility, zero blocking. It is also the
   chosen no-config default (see TQ-100e-1-ii).

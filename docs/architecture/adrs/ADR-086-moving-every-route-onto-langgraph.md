@@ -234,11 +234,11 @@ consumer.
 7.3 BO-4500a-5-i (fast lane) and BO-4500a-5-iii (quick-fix) MUST NOT be built by inlining COMMIT-ANSWER. Their
 criteria move to the commit node of the tier-3 graphs.
 
-7.4 **PR #1509** (`fastlane/acd-1300e-3`, open, +3,282/−782) sends plan-feature's pause-record steps to
+7.4 **PR #1509** (`fastlane/acd-1300e-3`, merged, +3,282/−782) sends plan-feature's pause-record steps to
 `shell-runner` through a new `_shared/pause-store.js`, so §7.1 covers it. It qualifies under §7.2:
 KI-BO-20261022 (high) leaves runs unresumable with drafts at risk, and /plan-feature authors every migration
-AC (§9) until tier 1 cuts over. If merged, `pause-store.js` MUST stay plan-feature-only, and ACD-1300e-3-i..vi
-become tier-1 parity inputs under §5.2.
+AC (§9) until tier 1 cuts over. Now that it is merged, `pause-store.js` MUST stay plan-feature-only, and
+ACD-1300e-3-i..vi are tier-1 parity inputs under §5.2.
 
 ### 8. Paused runs (ADR-078 Q4)
 
@@ -310,11 +310,12 @@ Frontmatter lists every related ADR and source. §8 winds down the [ADR-024](ADR
 ### Open questions
 
 1. **Order.** Resolved 2026-12-21: BrainCandy confirmed §2, including that tier 3 does not wait for tier 2.
-2. **PR #1509.** Resolved 2026-12-21: BrainCandy confirmed the §7.4 exception. PR #1509 may merge under
-   §7.4's conditions.
-3. **Roadmap.** Building without tickets makes phase_acbuild_2b (ticket demotion) and the ticket half of
-   phase_acbuild_3 largely moot. `docs/roadmap.json` needs a PO review; not done here.
+2. **PR #1509.** Resolved 2026-12-21: BrainCandy confirmed the §7.4 exception, and the PR is merged.
+3. **Roadmap.** Resolved 2026-12-21 (BrainCandy): `phase_acbuild_2b_ticket_demotion` is dropped,
+   `phase_acbuild_3_migration` is rewritten as moving consumers onto the graph runtime and retiring the
+   ticket build routes, and a new `phase_langgraph_migration` carries tiers 1-4 of §2 as exit criteria.
 4. **Pause-record route identity.** Finalize run ids are `finalize-<branch>` (finalize-feature.js:1269). Not
    checked: whether plan-feature's records name their route, which §8.2 needs.
-5. **BA adapter.** Commit `b56395a3d` (standalone-cli-role-generation.md:51) is not in this clone. "BA only"
-   rests on that document.
+5. **BA adapter.** Resolved 2026-12-21: PR #1517 put the Claude Code adapter on main.
+   `kernel/standalone_agent/runner.py:38` sets `SUPPORTED_ROLES = ("business-analyst",)`, so "BA only" is
+   checked in code, not in a document.

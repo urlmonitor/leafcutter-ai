@@ -521,8 +521,8 @@ function buildCancelMessage(committedAcs, draftAcs, cancelledAt, acStorePath, au
 async function scanOrphanedAcDrafts(acStoreDir, authoringWorktreePath) {
   // Build the git status command, conditionally inserting -C.
   const gitStatusCmd = authoringWorktreePath
-    ? `git -C ${makerQuote(authoringWorktreePath)} status --porcelain --untracked-files=all -- ${acStoreDir}`
-    : `git status --porcelain --untracked-files=all -- ${acStoreDir}`;
+    ? `git -C ${makerQuote(authoringWorktreePath)} status --porcelain --untracked-files=all -- ${makerQuote(acStoreDir)}`
+    : `git status --porcelain --untracked-files=all -- ${makerQuote(acStoreDir)}`;
   // Run git status to discover modified/untracked YAML files in the AC store.
   let statusOutput;
   try {
@@ -1497,15 +1497,7 @@ async function resolveGateInner(gateId, liveGateFn, args, context, descriptor, r
     }
     // Why shape-valid is not person-authored (ACD-2100c-4): docs/reference/plan-feature-workflow-rationale.md
     if (args.resume_answer.channel !== "person") {
-      return {
-        status: "paused_awaiting_input",
-        run_id: runId,
-        gate_id: gateId,
-        reason:
-          "This answer did not come from the person running the route, " +
-          "so it was not treated as their decision and the choice it " +
-          "named was not carried out.",
-      };
+      return { status: "paused_awaiting_input", run_id: runId, gate_id: gateId, reason: "This answer did not come from the person running the route, so it was not treated as their decision and the choice it named was not carried out." };
     }
     // Shape valid and person-attributed: consult the durable record via agent dispatch (body has no fs access per ADR-024).
     const recCheck = await readPauseRecordWithRetry(runId, "read-pause-record", gateId);
@@ -1564,32 +1556,7 @@ async function resolveGateInner(gateId, liveGateFn, args, context, descriptor, r
  *
  * @type {string[]}
  */
-const AGENT_REFUSAL_MARKERS = [
-  "defined scope",
-  "out of scope",
-  "outside the scope",
-  "outside its scope",
-  "outside my scope",
-  "outside your scope",
-  "no defined process",
-  "has no process for",
-  "recommend routing",
-  "routing this approval",
-  "not responsible for",
-  "not the right agent",
-  "not the agent responsible",
-  "cannot approve",
-  "can not approve",
-  "unable to approve",
-  "cannot make this decision",
-  "not authorized to",
-  "no authority to",
-  "beyond my remit",
-  "i decline",
-  "declines to",
-  "refuses to",
-  "was provided for this dispatch",
-];
+const AGENT_REFUSAL_MARKERS = ["defined scope", "out of scope", "outside the scope", "outside its scope", "outside my scope", "outside your scope", "no defined process", "has no process for", "recommend routing", "routing this approval", "not responsible for", "not the right agent", "not the agent responsible", "cannot approve", "can not approve", "unable to approve", "cannot make this decision", "not authorized to", "no authority to", "beyond my remit", "i decline", "declines to", "refuses to", "was provided for this dispatch"];
 
 /**
  * Detect a dispatched-agent REFUSAL masquerading as a gate decision (AC BO-2300a-1).
@@ -1691,29 +1658,38 @@ function _buildRepoRootResolutionSnippet(targetDescription) {
   );
 }
 
+// BO-4300 follow-up: the repository root the script steps' scripts live under; set once the maker's location is resolved (absolute).
+let scriptRepoRoot = "";
+
+/** One plain script-step command: python "<absolute repo root>/<script>" <args>. No shell compounds, no root resolution inside the command (ADR-070). */
+function scriptStepCommand(target, argText) {
+  return "python \"" + scriptRepoRoot.replace(/[\\/]+$/, "") + "/" + target + "\" " + argText;
+}
+
+/** Read a shell-runner reply to a script step as {output, exit_code, stderr}; a declined, empty or exit-less reply throws (callers fail closed). */
+function scriptStepResult(raw, label) {
+  const reply = shellStepReply(raw, label);
+  if (!reply.ok) { throw new Error(reply.reason); }
+  return { output: reply.stdout, exit_code: reply.exit_status, stderr: reply.stderr };
+}
+
 /**
  * ACD-2500a-1: run requirement_rule_check.py for one authoring stage. Dispatches
- * label `rule-check-<stage>` to `agentType` (a shell-permitted agent). The agent
+ * label `rule-check-<stage>` to shell-runner as one plain command (ADR-070). The agent
  * relay carries stdout and exit code only; the verdict is read fail-closed from
  * those, never from prose: passed iff exit_code === 0, report.verdict === "passed"
  * and report.records_checked > 0. Every other outcome (dispatch error, unreadable
  * reply, exit/verdict disagreement) is `passed: false`.
  * @returns {Promise<{passed: boolean, toCommit: string[], report: object, summary: string}>} toCommit = report.records_to_commit (every record file changed against HEAD, repaired parents included)
  */
-async function runRuleCheck(stage, acStoreDir, worktreePath, agentType) {
+async function runRuleCheck(stage, acStoreDir, worktreePath) {
   const target = ".leafcutter/scripts/ac_store/requirement_rule_check.py";
   const label = "rule-check-" + stage;
   const failed = (why, report) => ({ passed: false, toCommit: [], report: report || { verdict: "failed", reason: why }, summary: "Rule check failed: " + why });
-  const cmd = _buildRepoRootResolutionSnippet(target) +
-    "python \"$REPO_ROOT/" + target + "\" --stage " + stage + " --changed-since HEAD" +
-    " --store-root \"" + acStoreDir + "\" --repo-root \"" + worktreePath + "\" --before-ref HEAD";
+  const cmd = scriptStepCommand(target, "--stage " + stage + " --changed-since HEAD" +
+    " --store-root " + makerQuote(acStoreDir) + " --repo-root " + makerQuote(worktreePath) + " --before-ref HEAD");
   try {
-    const raw = await agent(
-      "Run the following command and return ONLY the raw stdout output:\n" + cmd + "\n" +
-      "Return JSON: { \"output\": \"<raw stdout>\", \"exit_code\": <number>, \"stderr\": \"<stderr or empty>\" }",
-      { agentType: agentType, label: label }
-    );
-    const reply = parseAgentJson(raw, { stage: label, agent: agentType });
+    const reply = scriptStepResult(await shellStepDispatch(cmd, label, "Stage " + stage), label);
     const report = JSON.parse(reply.output);
     const findings = Array.isArray(report.findings) ? report.findings : [];
     if (reply.exit_code === 0 && report.verdict === "passed" && report.records_checked > 0) {
@@ -1726,19 +1702,14 @@ async function runRuleCheck(stage, acStoreDir, worktreePath, agentType) {
 }
 
 // ACD-2500c-2: one deterministic ac_store CLI via the shell agent; ok only on exit 0 with JSON stdout (fail closed, like runRuleCheck).
-async function runStageScript(label, script, ids, acStoreDir, worktreePath, agentType, tail) {
+async function runStageScript(label, script, ids, acStoreDir, worktreePath, tail) {
   const target = ".leafcutter/scripts/ac_store/" + script;
   const bad = ids.filter((id) => !/^[A-Za-z0-9._-]+$/.test(id));
   if (bad.length > 0) { return { ok: false, why: label + " refused unsafe ids " + bad.join(",") }; }
-  const cmd = _buildRepoRootResolutionSnippet(target) + "python \"$REPO_ROOT/" + target + "\" --ids " + ids.join(",") +
-    (tail || " --store-root \"" + acStoreDir + "\" --repo-root \"" + worktreePath + "\"");
+  const cmd = scriptStepCommand(target, "--ids " + ids.join(",") +
+    (tail || " --store-root " + makerQuote(acStoreDir) + " --repo-root " + makerQuote(worktreePath)));
   try {
-    const raw = await agent(
-      "Run the following command and return ONLY the raw stdout output:\n" + cmd + "\n" +
-      "Return JSON: { \"output\": \"<raw stdout>\", \"exit_code\": <number>, \"stderr\": \"<stderr or empty>\" }",
-      { agentType: agentType, label: label }
-    );
-    const reply = parseAgentJson(raw, { stage: label, agent: agentType });
+    const reply = scriptStepResult(await shellStepDispatch(cmd, label, "Stage " + label), label);
     if (reply.exit_code !== 0) { let partial = null; try { partial = JSON.parse(reply.output); } catch (_) { partial = null; } return { ok: false, report: partial, why: label + " exited " + reply.exit_code + " " + (reply.stderr || "") }; }
     return { ok: true, report: JSON.parse(reply.output) };
   } catch (err) {
@@ -1747,10 +1718,10 @@ async function runStageScript(label, script, ids, acStoreDir, worktreePath, agen
 }
 
 // ACD-2500c-2: the test-design step. No pre-pass report, no designer dispatch. Returns {ruleCheck} to stand in for the stage check, or {ruleCheck: null} to run it.
-async function dispatchTestDesign(agentType, ids, feedback, acStoreDir, worktreePath, shellAgent, fromHandback) {
+async function dispatchTestDesign(agentType, ids, feedback, acStoreDir, worktreePath, fromHandback) {
   const stop = (passed, why) => ({ ruleCheck: { passed: passed, toCommit: [], report: { verdict: passed ? "passed" : "failed", reason: why }, summary: "Test-design step: " + why } });
   if (fromHandback) { log("[plan-feature] resumed from the hand-back design commit (TEST-DESIGN-HANDBACK); continuing with the hand-back round and the final gate."); return stop(true, "resumed from the hand-back design commit (its test-design check passed before it was made)."); }
-  const pre = await runStageScript("design-prepass", "design_prepass.py", ids, acStoreDir, worktreePath, shellAgent);
+  const pre = await runStageScript("design-prepass", "design_prepass.py", ids, acStoreDir, worktreePath);
   if (!pre.ok) { return stop(false, "the pre-pass produced no report: " + pre.why); }
   if (!Array.isArray(pre.report.records) || pre.report.records.length === 0) { return stop(true, "nothing to design (no record needs a design)."); }
   try {
@@ -1772,18 +1743,18 @@ async function dispatchTestDesign(agentType, ids, feedback, acStoreDir, worktree
 }
 
 // ACD-2500c-2: the records the approval-hold report holds back; an unreadable report holds every id (fail closed).
-async function approvalHolds(ids, acStoreDir, worktreePath, shellAgent) {
-  const out = await runStageScript("approval-holds", "approval_hold_report.py", ids, acStoreDir, worktreePath, shellAgent);
+async function approvalHolds(ids, acStoreDir, worktreePath) {
+  const out = await runStageScript("approval-holds", "approval_hold_report.py", ids, acStoreDir, worktreePath);
   return out.ok && Array.isArray(out.report.held) && Array.isArray(out.report.approved) ? [...out.report.held, ...ids.filter((id) => !out.report.approved.includes(id) && !out.report.held.some((h) => h.id === id)).map((id) => ({ id: id, reason: "not in the hold report" }))] : ids.map((id) => ({ id: id, reason: "unreadable" }));
 }
 
 // ACD-300c-4: approve through the store's one approval step (approve_acs.py, deployed copy; why: docs/reference/plan-feature-workflow-rationale-gates.md): its --dry-run reports the holds, the apply gets only the released ids; ok:false on any failure (fail closed).
-async function approveBatch(ids, priority, acStoreDir, worktreePath, shellAgent) {
-  const json = " --json --ac-root \"" + acStoreDir + "\"";
-  const dry = await runStageScript("approval-holds", "approve_acs.py", ids, acStoreDir, worktreePath, shellAgent, " --dry-run" + json);
+async function approveBatch(ids, priority, acStoreDir, worktreePath) {
+  const json = " --json --ac-root " + makerQuote(acStoreDir);
+  const dry = await runStageScript("approval-holds", "approve_acs.py", ids, acStoreDir, worktreePath, " --dry-run" + json);
   if (!dry.ok) { return dry; }
   const released = [...(dry.report.approved || []), ...(dry.report.already_approved || [])];
-  const done = released.length === 0 ? { ok: true, report: {} } : await runStageScript("approval-apply", "approve_acs.py", released, acStoreDir, worktreePath, shellAgent, " --priority " + priority + json);
+  const done = released.length === 0 ? { ok: true, report: {} } : await runStageScript("approval-apply", "approve_acs.py", released, acStoreDir, worktreePath, " --priority " + priority + json);
   const part = done.report || {}, got = [...(part.approved || []), ...(part.already_approved || [])], failed = part.failed || [];
   const held = [...(dry.report.held || []), ...(part.held || []).filter((h) => !(dry.report.held || []).some((d) => d.id === h.id))];
   return done.ok ? { ok: true, held: held, approved: got, already: part.already_approved || [] } : { ...done, held: held, approved: got, failed: failed, untouched: released.filter((id) => !got.includes(id) && !failed.includes(id)) };
@@ -1807,7 +1778,7 @@ async function recoverHandbackIds(acs, worktreePath) {
 }
 
 // ACD-2500d-3-i / ACD-2500a-2-ix: hand undecided file findings back to it-po (max 2 rounds, docs/reference/code-aware-step.md); what stays undecided is shown held. Round 1 first commits the test-design output as test-design-handback (the check's before-state; why that label: docs/reference/plan-feature-workflow-rationale-gates.md); each round is checked as itpo-handback and a failure is `stopped`.
-async function handBackFindings(held, ruleCheck, allAcs, acStoreDir, worktreePath, shellAgent, commitDesign, resumed) {
+async function handBackFindings(held, ruleCheck, allAcs, acStoreDir, worktreePath, commitDesign, resumed) {
   const undecided = (list) => list.filter((h) => h.reason === "file finding undecided").map((h) => h.id);
   let stopped = null, checked = false;
   for (let round = 1; round <= 2 && ruleCheck.passed && undecided(held).length > 0; round++) {
@@ -1824,12 +1795,12 @@ async function handBackFindings(held, ruleCheck, allAcs, acStoreDir, worktreePat
       log("[plan-feature] findings hand-back round " + round + " failed: " + (err && err.message ? err.message : String(err)));
       break;
     }
-    ruleCheck = await runRuleCheck("itpo-handback", acStoreDir, worktreePath, shellAgent);
+    ruleCheck = await runRuleCheck("itpo-handback", acStoreDir, worktreePath);
     checked = true;
     if (!ruleCheck.passed) { stopped = "The hand-back stage (itpo-handback) is not complete, so the run stops before the final gate.\n" + ruleCheck.summary; }
-    held = await approvalHolds(allAcs, acStoreDir, worktreePath, shellAgent);
+    held = await approvalHolds(allAcs, acStoreDir, worktreePath);
   }
-  if (resumed && !checked && ruleCheck.passed) { ruleCheck = await runRuleCheck("itpo-handback", acStoreDir, worktreePath, shellAgent); if (!ruleCheck.passed) { stopped = "The hand-back stage (itpo-handback) is not complete, so the run stops before the final gate.\n" + ruleCheck.summary; } }
+  if (resumed && !checked && ruleCheck.passed) { ruleCheck = await runRuleCheck("itpo-handback", acStoreDir, worktreePath); if (!ruleCheck.passed) { stopped = "The hand-back stage (itpo-handback) is not complete, so the run stops before the final gate.\n" + ruleCheck.summary; } }
   return { held: held, ruleCheck: ruleCheck, stopped: stopped };
 }
 
@@ -1838,7 +1809,7 @@ async function readCoveringTitles(ids, acStoreDir) {
   if (ids.length === 0 || ids.some((id) => !/^[A-Za-z0-9._-]+$/.test(id))) { log("[plan-feature] covering AC titles not read (an id is unsafe or none given); listing ids only."); return {}; }
   const py = "import sys,json,glob,yaml; d={}; [d.__setitem__(i,yaml.safe_load(open(p,encoding=\"utf-8\")).get(\"title\")) for i in sys.argv[2:] for p in glob.glob(sys.argv[1]+\"/**/\"+i+\".yaml\",recursive=True)]; print(json.dumps(d))";
   try {
-    const reply = parseAgentJson(await agent("Run the following command and return ONLY the raw stdout:\npython -c '" + py + "' \"" + acStoreDir + "\" " + ids.join(" ") + "\nReturn JSON: { \"output\": \"<raw stdout>\", \"exit_code\": <number> }", { agentType: scriptStepAgentId, label: "read-covering-ac-titles" }), { stage: "read-covering-ac-titles", agent: scriptStepAgentId });
+    const reply = scriptStepResult(await shellStepDispatch("python -c '" + py + "' " + makerQuote(acStoreDir) + " " + ids.join(" "), "read-covering-ac-titles", "Stage 0"), "read-covering-ac-titles");
     if (reply.exit_code !== 0) { log("[plan-feature] covering AC titles not read (command exit " + reply.exit_code + "); listing ids only."); }
     const titles = reply.exit_code === 0 ? JSON.parse(reply.output) : {};
     return titles && typeof titles === "object" && !Array.isArray(titles) ? titles : {};
@@ -1906,10 +1877,8 @@ const sessionSlug = component
 // The workspace-setup step runs repository-mutating commands and goes only to an agent whose charter permits shell; the verdict
 // arrives as `args.workspace_setup_permission` (the pre-flight check runs outside this body) for a start without the maker's answer; with neither, the run fails closed.
 const workspaceSetupAgentId = (args && args.workspace_setup_agent) || "shell-runner";
-// Stage-end script steps (rule-check, test design, approval holds and apply, hand-back findings) send compound commands the
-// one-command shell-runner declines, so they stay on worktree-agent until the follow-up ticket
-// tickets/00_inbox/TICKET-20261021-PlanFeatureScriptStepsToShellRunner.md rewrites them for shell-runner (ADR-070).
-const scriptStepAgentId = "worktree-agent";
+// Stage-end script steps (rule-check, test design, approval holds and apply, hand-back findings, covering titles) are single
+// plain commands dispatched to shell-runner (ADR-070); see scriptStepCommand().
 const workspaceSetupPermission = args && args.workspace_setup_permission;
 
 // Why a missing pre-flight verdict fails closed: docs/reference/plan-feature-workflow-rationale.md
@@ -1927,44 +1896,14 @@ if (!makersAnswerSupplied && workspaceSetupPermission.permits !== true) {
     : "unknown";
   const outcomeMessages = {
     // Why absent versus permission-refused registry reports (ACD-2100b-1): docs/reference/plan-feature-workflow-rationale-gates.md
-    read_failure:
-      "The workspace-setup permission pre-flight could not read the agent registry" +
-      (typeof workspaceSetupPermission.location === "string"
-        ? " at '" + workspaceSetupPermission.location + "'"
-        : " (config/agent_registry.json)") +
-      ". " +
-      (typeof workspaceSetupPermission.reason === "string"
-        ? workspaceSetupPermission.reason + " "
-        : "") +
-      "Halting before any authoring agent is dispatched.",
-    parse_failure:
-      "The workspace-setup permission pre-flight read the agent registry successfully " +
-      "but its contents could not be interpreted as valid JSON. Halting before any " +
-      "authoring agent is dispatched.",
-    agent_not_found:
-      "The isolated-workspace setup step 'worktree-setup' was configured to dispatch to agent '" +
-      workspaceSetupAgentId + "', but that agent was not found in the registry " +
-      "(config/agent_registry.json). Halting before any authoring agent is dispatched. " +
-      "Report this mis-assignment to the operator: step='worktree-setup', agent='" +
-      workspaceSetupAgentId + "'.",
-    no_entries_collection:
-      "The agent registry (config/agent_registry.json) could not be used: its 'agents' field is " +
-      "not a list of agent entries. Halting before any authoring agent is dispatched. Fix " +
-      "config/agent_registry.json so that 'agents' is a list of agent entries.",
+    read_failure: "The workspace-setup permission pre-flight could not read the agent registry" + (typeof workspaceSetupPermission.location === "string" ? " at '" + workspaceSetupPermission.location + "'" : " (config/agent_registry.json)") + ". " + (typeof workspaceSetupPermission.reason === "string" ? workspaceSetupPermission.reason + " " : "") + "Halting before any authoring agent is dispatched.",
+    parse_failure: "The workspace-setup permission pre-flight read the agent registry successfully but its contents could not be interpreted as valid JSON. Halting before any authoring agent is dispatched.",
+    agent_not_found: "The isolated-workspace setup step 'worktree-setup' was configured to dispatch to agent '" + workspaceSetupAgentId + "', but that agent was not found in the registry (config/agent_registry.json). Halting before any authoring agent is dispatched. Report this mis-assignment to the operator: step='worktree-setup', agent='" + workspaceSetupAgentId + "'.",
+    no_entries_collection: "The agent registry (config/agent_registry.json) could not be used: its 'agents' field is not a list of agent entries. Halting before any authoring agent is dispatched. Fix config/agent_registry.json so that 'agents' is a list of agent entries.",
     // Why the denied report names permits_shell (ACD-2100b-3): docs/reference/plan-feature-workflow-rationale-gates.md
-    permission_denied:
-      "The isolated-workspace setup step 'worktree-setup' was configured to dispatch to agent '" +
-      workspaceSetupAgentId + "', which is listed in the agent registry (config/agent_registry.json) " +
-      "but is not permitted to run repository-mutating shell commands. Halting before any authoring " +
-      "agent is dispatched. Fix config/agent_registry.json's permits_shell field for agent '" +
-      workspaceSetupAgentId + "' to true, or report this mis-assignment to the operator: " +
-      "step='worktree-setup', agent='" + workspaceSetupAgentId + "'.",
+    permission_denied: "The isolated-workspace setup step 'worktree-setup' was configured to dispatch to agent '" + workspaceSetupAgentId + "', which is listed in the agent registry (config/agent_registry.json) but is not permitted to run repository-mutating shell commands. Halting before any authoring agent is dispatched. Fix config/agent_registry.json's permits_shell field for agent '" + workspaceSetupAgentId + "' to true, or report this mis-assignment to the operator: step='worktree-setup', agent='" + workspaceSetupAgentId + "'.",
   };
-  const deniedMessage = outcomeMessages[outcome] || (
-    "The workspace-setup permission pre-flight denied permission for agent '" +
-    workspaceSetupAgentId + "' (outcome='" + outcome + "'). Halting before any authoring " +
-    "agent is dispatched."
-  );
+  const deniedMessage = outcomeMessages[outcome] || ("The workspace-setup permission pre-flight denied permission for agent '" + workspaceSetupAgentId + "' (outcome='" + outcome + "'). Halting before any authoring agent is dispatched.");
   log("[plan-feature][WARNING] " + deniedMessage);
   return { status: "error", message: deniedMessage };
 }
@@ -1984,7 +1923,14 @@ if (!authoringWorkspace.accepted) return workspaceFailure(authoringWorkspace);
 const authoringWorktreePath = authoringWorkspace.workspace_path;
 const workingLocationNote = `Working location (the maker's workspace): ${authoringWorktreePath}\n` +
   "Do all work and write every file inside that folder only.\n";
-const acStoreDir = (typeof authoringWorkspace.answer.ac_store_path === "string" && authoringWorkspace.answer.ac_store_path) || "docs/acceptance-criteria";
+scriptRepoRoot = makerPath.root;
+// Every path a command carries is absolute: a relative store path (the answer's, or the default) is anchored on the authoring workspace.
+// acStoreShown keeps the path as given, for the user-facing cancel text only (the `git -C <workspace>` instructions there read it workspace-relative).
+const acStoreShown = (typeof authoringWorkspace.answer.ac_store_path === "string" && authoringWorkspace.answer.ac_store_path) || "docs/acceptance-criteria";
+const acStoreDir = (() => {
+  const anchored = resolvePathOntoRoot(authoringWorktreePath, acStoreShown);
+  return anchored.ok ? anchored.path : acStoreShown;
+})();
 
 // ACD-1300e-3-vi: the rest of the body runs inside this one closure so every result it returns passes through noteClear below.
 const _planOutcome = await (async () => {
@@ -2513,7 +2459,7 @@ for (const step of pipeline) {
       resumedHandback = committedStageKeys.has("test-design-handback") && editRetries === 0;
       if (resumedHandback) { resumedHandback = await recoverHandbackIds(allAcsWritten, authoringWorktreePath); }
       written = [...allAcsWritten];
-      designOutcome = await dispatchTestDesign(step.agent, allAcsWritten, acFeedback, acStoreDir, authoringWorktreePath, scriptStepAgentId, resumedHandback);
+      designOutcome = await dispatchTestDesign(step.agent, allAcsWritten, acFeedback, acStoreDir, authoringWorktreePath, resumedHandback);
     } else {
       // Dispatch the authoring agent, directing AC writes to the dedicated
       // authoring worktree's AC store path (AC BO-1500a-1).
@@ -2572,7 +2518,7 @@ for (const step of pipeline) {
     }
 
     // ACD-2500a-1: rule check at stage end (resume path: run after the gate).
-    let ruleCheck = skipAuthorOnResume ? null : ((designOutcome && designOutcome.ruleCheck) || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath, scriptStepAgentId));
+    let ruleCheck = skipAuthorOnResume ? null : ((designOutcome && designOutcome.ruleCheck) || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath));
     // Present gate to the user. ADR-024: resolveGate checks args.resume_answer first.
     if (step.gate !== "final") {
       const _midGateResult = (step.gate === "auto" || (reapprove && !ruleCheck.passed)) ? { action: "approve" } : await resolveGate(
@@ -2606,11 +2552,7 @@ for (const step of pipeline) {
       if (!_midGateResult) {
         return {
           status: "undetermined",
-          message:
-            `The confirmation gate after ${step.agent} returned no usable ` +
-            `answer, so no decision was recorded. This is a gate failure, NOT a ` +
-            `user cancellation. Committed ACs are preserved and drafted ACs are ` +
-            `left on disk — re-run /plan-feature and answer the gate.`,
+          message: `The confirmation gate after ${step.agent} returned no usable answer, so no decision was recorded. This is a gate failure, NOT a user cancellation. Committed ACs are preserved and drafted ACs are left on disk — re-run /plan-feature and answer the gate.`,
           stage: `gate-${step.stage}`,
           committed_acs: committedAcs,
           acs_as_drafts: written,
@@ -2623,7 +2565,7 @@ for (const step of pipeline) {
         allAcsWritten.push(...written);
       }
 
-      ruleCheck = ruleCheck || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath, scriptStepAgentId);
+      ruleCheck = ruleCheck || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath);
       let action = gateDecision.action.toLowerCase();
       if (!ruleCheck.passed && action !== "cancel") { gateDecision.feedback = (action === "edit" && gateDecision.feedback ? gateDecision.feedback + "\n" : "") + ruleCheck.summary; if (action !== "edit") reapprove = true; action = "edit"; skipAuthorOnResume = false; }
 
@@ -2635,7 +2577,7 @@ for (const step of pipeline) {
           status: "cancelled",
           cancelled_at: `gate-${step.stage}`,
           cancelled_by: "person",
-          message: buildCancelMessage(committedAcs, written, cancelLabel, acStoreDir, authoringWorktreePath, ruleCheck && ruleCheck.report && ruleCheck.report.records_to_commit),
+          message: buildCancelMessage(committedAcs, written, cancelLabel, acStoreShown, authoringWorktreePath, ruleCheck && ruleCheck.report && ruleCheck.report.records_to_commit),
           committed_acs: committedAcs,
           acs_as_drafts: written,
         };
@@ -2650,7 +2592,7 @@ for (const step of pipeline) {
           status: "error",
           message:
             `${step.agent} failed to produce satisfactory ACs after ${MAX_EDIT_RETRIES + 1} attempts. Pipeline aborted.\n` +
-            buildCancelMessage(committedAcs, written, `max-retries abort for ${step.agent}`, acStoreDir, authoringWorktreePath, ruleCheck.report.records_to_commit),
+            buildCancelMessage(committedAcs, written, `max-retries abort for ${step.agent}`, acStoreShown, authoringWorktreePath, ruleCheck.report.records_to_commit),
           failed_check: ruleCheck.passed ? null : ruleCheck.report,
           committed_acs: committedAcs,
           acs_as_drafts: written,
@@ -2686,8 +2628,8 @@ for (const step of pipeline) {
     } else {
       // Final gate: IT PO v3 has enriched ACs and set readiness: reviewed.
       // ADR-024: resolveGate checks args.resume_answer before the live agent call.
-      let heldPre = skipAuthorOnResume ? [] : await approvalHolds(allAcsWritten, acStoreDir, authoringWorktreePath, scriptStepAgentId);
-      if (!skipAuthorOnResume) { let stopped; ({ held: heldPre, ruleCheck, stopped } = await handBackFindings(heldPre, ruleCheck, allAcsWritten, acStoreDir, authoringWorktreePath, scriptStepAgentId, (rc) => commitStageOutput(allAcsWritten, "test-design-handback", component, false, runId, acStoreDir, authoringWorktreePath, rc.toCommit), resumedHandback)); written = [...new Set(allAcsWritten)]; if (stopped) { return { status: "error", message: stopped, stage: "itpo-handback", committed_acs: committedAcs, acs_as_drafts: written }; } }
+      let heldPre = skipAuthorOnResume ? [] : await approvalHolds(allAcsWritten, acStoreDir, authoringWorktreePath);
+      if (!skipAuthorOnResume) { let stopped; ({ held: heldPre, ruleCheck, stopped } = await handBackFindings(heldPre, ruleCheck, allAcsWritten, acStoreDir, authoringWorktreePath, (rc) => commitStageOutput(allAcsWritten, "test-design-handback", component, false, runId, acStoreDir, authoringWorktreePath, rc.toCommit), resumedHandback)); written = [...new Set(allAcsWritten)]; if (stopped) { return { status: "error", message: stopped, stage: "itpo-handback", committed_acs: committedAcs, acs_as_drafts: written }; } }
       const approvablePre = allAcsWritten.filter((id) => !heldPre.some((h) => h.id === id));
       const _finalGateResult = (reapprove && !ruleCheck.passed) ? { action: "approve" } : await resolveGate(
         "final-gate",
@@ -2723,11 +2665,7 @@ for (const step of pipeline) {
       if (!_finalGateResult) {
         return {
           status: "undetermined",
-          message:
-            "The final gate (test-design stage) returned no usable answer, so " +
-            "no decision was recorded. This is a gate failure, NOT a user " +
-            "cancellation. Committed ACs are preserved and drafted ACs are " +
-            "left on disk -- re-run /plan-feature and answer the gate.",
+          message: "The final gate (test-design stage) returned no usable answer, so no decision was recorded. This is a gate failure, NOT a user cancellation. Committed ACs are preserved and drafted ACs are left on disk -- re-run /plan-feature and answer the gate.",
           stage: "final-gate",
           committed_acs: committedAcs,
           acs_as_drafts: written,
@@ -2749,7 +2687,7 @@ for (const step of pipeline) {
         }
       }
 
-      ruleCheck = ruleCheck || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath, scriptStepAgentId);
+      ruleCheck = ruleCheck || await runRuleCheck(step.stage, acStoreDir, authoringWorktreePath);
       let finalAction = finalDecision.action.toLowerCase();
       if (!ruleCheck.passed && finalAction !== "cancel") { acFeedback = ruleCheck.summary; if (finalAction !== "edit") reapprove = true; finalAction = "edit"; skipAuthorOnResume = false; }
       const priority = VALID_PRIORITIES.includes(finalDecision.priority)
@@ -2762,7 +2700,7 @@ for (const step of pipeline) {
           status: "cancelled",
           cancelled_at: "final-gate",
           cancelled_by: "person",
-          message: buildCancelMessage(committedAcs, written, "final gate (test design)", acStoreDir, authoringWorktreePath, ruleCheck.report.records_to_commit),
+          message: buildCancelMessage(committedAcs, written, "final gate (test design)", acStoreShown, authoringWorktreePath, ruleCheck.report.records_to_commit),
           committed_acs: committedAcs,
           acs_as_drafts: written,
         };
@@ -2775,7 +2713,7 @@ for (const step of pipeline) {
           status: "error",
           message:
             `test-design failed to produce satisfactory ACs after ${MAX_EDIT_RETRIES + 1} attempts. Pipeline aborted.\n` +
-            buildCancelMessage(committedAcs, written, "max-retries abort for test-design (final gate)", acStoreDir, authoringWorktreePath, ruleCheck.report.records_to_commit),
+            buildCancelMessage(committedAcs, written, "max-retries abort for test-design (final gate)", acStoreShown, authoringWorktreePath, ruleCheck.report.records_to_commit),
           failed_check: ruleCheck.passed ? null : ruleCheck.report,
           committed_acs: committedAcs,
           acs_as_drafts: written,
@@ -2788,7 +2726,7 @@ for (const step of pipeline) {
         };
       } else if (finalAction === "approve") {
         // Why a failed step stops before the commit (ACD-300c-4-ii): docs/reference/plan-feature-workflow-rationale-gates.md
-        const approval = await approveBatch(allAcsWritten, priority, acStoreDir, authoringWorktreePath, scriptStepAgentId);
+        const approval = await approveBatch(allAcsWritten, priority, acStoreDir, authoringWorktreePath);
         if (!approval.ok) {
           const gotIds = approval.approved || [], failedIds = approval.failed || [], untouchedIds = approval.untouched || allAcsWritten;
           return {
@@ -2858,7 +2796,7 @@ for (const step of pipeline) {
           status: "error",
           message:
             `Final gate returned unrecognized action: ${JSON.stringify(finalAction)}. Pipeline aborted without committing.\n` +
-            buildCancelMessage(committedAcs, written, "final gate (unrecognized action)", acStoreDir, authoringWorktreePath, ruleCheck.report.records_to_commit),
+            buildCancelMessage(committedAcs, written, "final gate (unrecognized action)", acStoreShown, authoringWorktreePath, ruleCheck.report.records_to_commit),
           committed_acs: committedAcs,
           acs_as_drafts: written,
         };

@@ -1,0 +1,296 @@
+id: ACS-1800a-3-i
+title: "Adding one item to a list is idempotent and keeps the list's own layout"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-3.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose implemented_by list has
+    its dashes at column 0, once LF and once CRLF,
+  When the writer adds the single item "scripts/c.py" to implemented_by,
+  Then loading the file afterwards gives the two old items followed by "scripts/c.py",
+  And the new item's dash sits at column 0 like its siblings,
+  And every byte outside the implemented_by lines is unchanged.
+
+  Given the file as it stands after that first add,
+  When the writer is asked again to add "scripts/c.py" to implemented_by,
+  Then the answer reports the value already set,
+  And the file is byte-identical to how it stood after the first add.
+
+  Given a frozen byte copy of the real record ACS-1800, whose covered_by is a one-line
+    flow list of seven ids,
+  When the writer adds "ACS-1800h" to covered_by,
+  Then loading the file afterwards gives the seven ids followed by ACS-1800h,
+  And covered_by is still written on one line as a flow list,
+  And every other line is byte-identical.
+
+  Given a frozen byte copy of the real record ACS-200e, whose covered_by is the empty
+    flow list [],
+  When the writer adds "ACS-200e-1" to covered_by,
+  Then loading the file afterwards gives covered_by equal to ["ACS-200e-1"],
+  And every other line is byte-identical.
+
+  Given a request to add an item to work_status, whose value is not a list,
+  When the writer runs,
+  Then the answer is a refusal naming work_status as not a list,
+  And the file is byte-identical to before.
+
+  Given a store parent whose covered_by list has column-0 dashes, the shape recorded
+    in KI-ACS-20260925-fix-ac-orphans-flush-left-lists,
+  When the regression test for that known issue adds one child id through the writer,
+  Then the file still loads, and the child id follows the existing items at column 0.
+depends_on: [ACS-1800a-3]
+doc_links:
+  - path: docs/known-issues/ac-store/open-low-ki-acs-20260925-fix-ac-orphans-flush-left-lists.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      ac_record.add_item(ac_id, field, item, *, evidence=None, wait_limit_seconds=10.0)
+      and the command add-item --id <ID> --field <F> --item-json <JSON>. item is any JSON
+      value (string or mapping; amended_by entries are mappings). Returns the ACS-1800c-2
+      answer: landed with value_after the whole list as read back, already_set (exit 0,
+      nothing written) when an item equal to the given one is already present, or
+      refused_not_a_list when the field's current value is not a list. Consumed by the
+      approval step (ACS-1800g-2) and the store scripts (ACS-1800g-3).
+  - agent: llm-expert
+    contract: >-
+      The same add-item command, used by agent steps for the parent covered_by update and
+      implemented_by (ACS-1800g-4). The agent reads outcome, value_after and parent from the
+      one JSON answer on stdout; exit 0 means landed or already_set.
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE PATH. add_item builds the new whole list (current items plus the given item) and
+    hands it to the same replace, lock, authority, candidate check, swap, read-back and
+    answer path as set_field. No second edit routine exists for appends.
+  - >-
+    IDEMPOTENCE COMPARES THE ITEM EXACTLY AS GIVEN (loaded-value equality, mappings
+    included). The writer does not canonicalise paths or ids; that stays the caller's job
+    (test_acd_1200a_13 absolute-versus-relative paths).
+  - >-
+    An empty flow list [] is treated as a flow list: the result stays a one-line flow
+    list. A covered_by or implemented_by field absent from the record is a list with no
+    previous layout and is inserted per ACS-1800a-2-ii.
+  - >-
+    THE KI REGRESSION TEST IS CREATED, named
+    unit_tests/ac_store/test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py (the
+    BA's proposed name is kept), over a frozen byte copy of a real column-0 parent, and it
+    drives add_item. ACS-1800g-3 reuses it for the orphan fixer.
+test_intent:
+  - clause: loading the file afterwards gives the two old items followed by "scripts/c.py"
+    needs_test: true
+    reason: The appended list is computed from the record and the request, and an append that replaced or reordered items would still look plausible.
+  - clause: the new item's dash sits at column 0 like its siblings
+    needs_test: true
+    reason: The append must adopt the list's existing layout, which only a look at the new line's bytes shows.
+  - clause: every byte outside the implemented_by lines is unchanged
+    needs_test: true
+    reason: An append routine that rewrote the whole record would still load equal, so a byte comparison is needed.
+  - clause: the answer reports the value already set
+    needs_test: true
+    reason: Idempotence is a decision branch, and a writer that appends a duplicate would answer landed instead.
+  - clause: the file is byte-identical to how it stood after the first add
+    needs_test: true
+    reason: An already-set answer over a rewritten file is the exact false report the tree forbids.
+  - clause: loading the file afterwards gives the seven ids followed by ACS-1800h
+    needs_test: true
+    reason: The flow-list append on the real ACS-1800 record is a separate rendering branch from the block-list append.
+  - clause: covered_by is still written on one line as a flow list
+    needs_test: true
+    reason: Converting a flow list to a block list loads equal but changes layout, which only a look at the line shows.
+  - clause: every other line is byte-identical
+    needs_test: true
+    reason: Both flow-list cases must touch only the covered_by line, which a byte comparison proves.
+  - clause: >-
+      loading the file afterwards gives covered_by equal to ["ACS-200e-1"]
+    needs_test: true
+    reason: The empty flow list is an edge where a naive append produces an invalid or nested value.
+  - clause: the answer is a refusal naming work_status as not a list
+    needs_test: true
+    reason: Appending to a scalar would corrupt the value, and only an executed request shows the refusal branch.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: The not-a-list refusal must happen before any write.
+  - clause: the file still loads, and the child id follows the existing items at column 0
+    needs_test: true
+    reason: This is the KI regression on a real column-0 parent, and it must run against the writer to count.
+test_spec:
+  - name: test_cli_add_item_appends_after_the_two_old_implemented_by_items
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run `ac_record.py add-item --id ACS-200e --field implemented_by --item-json '"scripts/c.py"'` as a subprocess on the frozen real ACS-200e (LF and CRLF) and load; the two old items then scripts/c.py.
+    proves_clause: loading the file afterwards gives the two old items followed by "scripts/c.py"
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_appended_item_dash_sits_at_column_zero_like_its_siblings
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read the written bytes; the new item line starts with "- " at column 0.
+    proves_clause: the new item's dash sits at column 0 like its siblings
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_bytes_outside_the_implemented_by_lines_are_unchanged_by_add_item
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Remove the implemented_by lines from both versions; the rest is byte-equal (LF and CRLF).
+    proves_clause: every byte outside the implemented_by lines is unchanged
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_second_add_of_the_same_item_answers_already_set
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Add scripts/c.py twice; the second answer has outcome already_set and exit status 0.
+    proves_clause: the answer reports the value already set
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_already_set_add_item_leaves_the_file_byte_identical_to_after_the_first_add
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Bytes after the second call equal the bytes after the first call.
+    proves_clause: the file is byte-identical to how it stood after the first add
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - append the item again without checking for an equal item
+      - answer already_set after rewriting the file
+  - name: test_flow_list_covered_by_on_acs_1800_gains_acs_1800h
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: On the frozen real ACS-1800 (covered_by is a one-line flow list of seven ids) add ACS-1800h and load; the seven ids then ACS-1800h.
+    proves_clause: loading the file afterwards gives the seven ids followed by ACS-1800h
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_covered_by_stays_a_one_line_flow_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: The covered_by key line in the written bytes is a single line starting "covered_by" and ending "]", and no "- " line follows it.
+    proves_clause: covered_by is still written on one line as a flow list
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - convert the flow list into a block list
+  - name: test_every_other_line_of_acs_1800_is_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Compare all lines except the covered_by line of ACS-1800 before and after; equal. Also asserted for the empty-flow-list case on ACS-200e.
+    proves_clause: every other line is byte-identical
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_empty_flow_list_covered_by_takes_one_item
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: On the frozen real ACS-200e (covered_by is []) add ACS-200e-1; covered_by loads equal to ["ACS-200e-1"] and stays a flow list.
+    proves_clause: >-
+      loading the file afterwards gives covered_by equal to ["ACS-200e-1"]
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_add_item_on_a_scalar_field_is_refused_as_not_a_list
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: add-item on work_status; outcome refused_not_a_list naming work_status.
+    proves_clause: the answer is a refusal naming work_status as not a list
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_not_a_list_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Bytes before equal bytes after the refused add-item.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_ki_acs_20260925_fix_ac_orphans_flush_left_lists_regression_through_add_item
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: New file test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py. Over a frozen byte copy of a real column-0 parent, call ac_record.add_item for a child id; the file still loads and the child id follows the existing items at column 0. ACS-1800g-3 reuses it for the orphan fixer.
+    proves_clause: the file still loads, and the child id follows the existing items at column 0
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - indent the new child under column-0 dashes
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Scope decision asked of the BA by ACS-1800a (list fields): BOTH whole-value replace
+  (ACS-1800a-3) and an idempotent add-one-item, through the same write, validation and
+  answer path. Not a second code path. The parent covered_by update every authoring
+  agent performs and _gtfa_implemented_by's append are add-one-item calls; amended_by
+  entries are mappings, so an added item may be a mapping as well as a string.
+  Idempotence compares the item exactly as given. Canonicalising first (for example
+  test_acd_1200a_13's absolute-versus-relative implemented_by paths) is the caller's
+  job, not the writer's.
+  REGRESSION TEST FOR KI-ACS-20260925-fix-ac-orphans-flush-left-lists: no test file
+  exists today (the KI records "no AC"). One is created against the writer, proposed
+  name unit_tests/ac_store/test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py
+  (the IT PO may rename it). It uses a frozen copy of a real column-0 parent.

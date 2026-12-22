@@ -4,13 +4,20 @@ components:
 title: "No consumer cutover until the model is proven on the self-host project"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 readiness: reviewed
 priority: medium
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given the new model has not yet been proven on the self-host project (no recorded
     full self-host epic driven end-to-end thin + AC-side sign-off),
   When a consumer cutover to the new model is attempted,
@@ -34,22 +41,46 @@ it_requirements:
   - "The precondition must be evaluated from a real recorded signal (e.g. an epic completion record), not a hard-coded boolean."
   - "Test must EXECUTE the cutover-readiness check with no self-host-epic record (expect blocked) and with one recorded (expect satisfied) -- never grep-only."
   - "Must follow the project error handling policy (Ruff E722/BLE001/TRY): wrap file I/O in typed try/except and log-or-reraise; no bare except."
-test_spec:
-  - name: test_cutover_blocked_without_selfhost_epic_record
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "A consumer cutover attempted with no recorded full self-host epic is blocked."
-  - name: test_dogfood_precondition_satisfied_with_recorded_epic
-    target_dir: unit_tests/ac_driven_dev/
-    framework: unittest
-    type: behavioral
-    description: "Once a completed self-host epic is on record, the dogfood precondition for consumer cutover is satisfied."
+test_required: false
+test_spec: null
+test_rationale: "Retired 2026-12-22 (phase_acbuild_2b_ticket_demotion dropped 2026-12-21): the dogfood precondition that blocks a consumer cutover onto thin tickets will not be built. Its two former behavioral tests are kept in notes as history, not as work. See the RETIRED banner and amended_by."
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_spec cleared to null (its two descriptors
+      moved to notes) and test_required: false added. superseded_by stays null;
+      roadmap_phase is left as is. Criteria text kept verbatim below a retirement
+      banner. Reason: phase_acbuild_2b_ticket_demotion was dropped on 2026-12-21 by the
+      user's decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket
+      left to thin, because the routes move onto LangGraph and the AC-driven build graph
+      builds from ACs with no ticket. Retired together with its parent ACD-1900g.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary
+notes: |
+  RETIRED 2026-12-22. This record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket. The consumer
+  cutover this record gated (onto thin tickets with AC-side sign-off) will not happen;
+  proving a graph route before cutover is ADR-086 section 5.3's real-run rule.
+  Retirement shape per cce88564561 (see INF-600b-2's notes, "HOW TO RETIRE AN AC").
+  superseded_by stays null because what replaces this record is a mechanism, not a
+  criterion. roadmap_phase is left as is: it records where the record came from.
+
+  THE RETIRED TEST CONTRACT (moved here from test_spec, 2026-12-22).
+  NONE OF THIS IS WORK WAITING TO BE DONE. DO NOT AUTHOR ANY OF THESE TESTS.
+  Both were behavioral tests under unit_tests/ac_driven_dev/ (unittest), executing a
+  cutover-readiness check:
+    (1) test_cutover_blocked_without_selfhost_epic_record: a consumer cutover attempted
+        with no recorded full self-host epic is blocked.
+    (2) test_dogfood_precondition_satisfied_with_recorded_epic: once a completed
+        self-host epic is on record, the dogfood precondition is satisfied.

@@ -1,0 +1,200 @@
+id: ACS-1800a-2
+title: "Only the real top-level key changes, never a look-alike inside prose; a duplicated key is refused"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a.yaml"
+criteria: |
+  Given a frozen byte copy of the real record BO-202, whose criteria prose contains the
+    literal text "work_status: todo" on lines above the real top-level work_status key,
+    and whose notes prose, below that key, contains "work_status: done", once LF and
+    once CRLF,
+  When the writer sets work_status to in_progress on BO-202,
+  Then the top-level work_status line reads "work_status: in_progress",
+  And every prose line containing the text "work_status", above and below the key, is
+    byte-identical to before,
+  And loading the file afterwards gives work_status "in_progress" and criteria and
+    notes values equal to the values loaded before.
+
+  Given the same copy with a second column-0 line "work_status: done" added after
+    the real key,
+  When the writer sets work_status to in_progress,
+  Then the answer is a refusal that names the duplicated key work_status,
+  And the file is byte-identical to before.
+
+  Given both cases above,
+  When the regression test file test_acs200f_3_mark_ac_done_anchored_write.py for
+    KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key is pointed at
+    the writer, as "pointed at the writer" is defined in this record's notes,
+  Then every test in it passes.
+depends_on: [ACS-1800a]
+doc_links:
+  - path: docs/known-issues/ac-store/open-high-ki-acs-20260925-mark-ac-done-reports-success-without-writing-the-key.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    BUILT ON ACS-1800a-1's ENTRY. The byte-level locating and editing lives in the sibling
+    module scripts/ac_store/_ac_record_text.py (deployed flat, entry owned by ACS-1800c-3)
+    and is reached only through ac_record.set_field / add_item; no caller imports the text
+    module to write.
+  - >-
+    TOP-LEVEL KEYS COME FROM THE YAML PARSER, NOT FROM A LINE PATTERN. Which lines are a
+    top-level key, and where each value's lines end, are read from the composed document
+    of the same shared YAML loader the store readers use (scripts/ac_store/yaml_safe_loader.py).
+    A key-shaped text inside a block scalar, a quoted scalar, a comment or prose is never a
+    key. A duplicated top-level key is detected on the composed mapping (the plain loader
+    keeps only the last one) and answered refused_duplicate_key naming the key, keeping the
+    starting copy's rule (_fl_lifecycle._update_ac_work_status) as an answer, not an
+    exception.
+  - >-
+    The value after the change is proved by loading the result; the bytes outside the
+    field's own lines are proved by byte comparison. Both checks belong to the candidate
+    check of ACS-1800b-2 and run before the swap.
+  - >-
+    REGRESSION PARITY. unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    is pointed at the writer exactly as this record's notes define, with no assertion
+    deleted, loosened or skipped (BO-4500 standing rule, ADR-086 section 4.2).
+test_intent:
+  - clause: >-
+      the top-level work_status line reads "work_status: in_progress"
+    needs_test: true
+    reason: Writing the real key while a prose look-alike sits above it is the defect KI-ACS-20260925 recorded, and only a run on the real BO-202 bytes shows which line changed.
+  - clause: >-
+      every prose line containing the text "work_status", above and below the key, is byte-identical to before
+    needs_test: true
+    reason: An unanchored replace edits the first look-alike in prose, which a byte comparison of those lines catches and a loaded-value check does not.
+  - clause: >-
+      loading the file afterwards gives work_status "in_progress" and criteria and notes values equal to the values loaded before
+    needs_test: true
+    reason: The loaded values show the change landed on the real key and did not alter the two prose fields as parsed data.
+  - clause: the answer is a refusal that names the duplicated key work_status
+    needs_test: true
+    reason: A duplicated key is silently collapsed by the plain loader, so only a run on a record with two real keys shows the refusal happens.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: A refusal that wrote one of the two keys first would leave a changed file behind a refusal answer.
+  - clause: every test in it passes
+    needs_test: true
+    reason: The KI regression file pointed at the writer is the parity proof the BO-4500 rule demands, and it is executed, not asserted.
+test_spec:
+  - name: test_cli_sets_the_real_top_level_work_status_on_frozen_bo_202
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run `ac_record.py set-field --id BO-202 --field work_status --value-json '"in_progress"'` as a subprocess over the frozen real BO-202 bytes (LF and CRLF, prose "work_status=todo" above the key and "work_status=done" in notes below it) and assert the top-level line reads work_status=in_progress.
+    proves_clause: >-
+      the top-level work_status line reads "work_status: in_progress"
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_prose_lines_naming_work_status_are_byte_identical_after_the_change
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Compare every line containing the text work_status other than the one top-level key line, before versus after, as raw bytes (LF and CRLF); only the key line differs. This is the KI-ACS-20260925 bug-fix guard.
+    proves_clause: >-
+      every prose line containing the text "work_status", above and below the key, is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - revert the fix
+      - replace the first work_status text in the file instead of the top-level key
+      - match the key by substring instead of the parsed top-level key
+  - name: test_criteria_and_notes_load_equal_and_work_status_loads_in_progress
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Load the BO-202 file from disk with the shared store loader before and after; criteria and notes values are equal and work_status loads in_progress (LF and CRLF).
+    proves_clause: >-
+      loading the file afterwards gives work_status "in_progress" and criteria and notes values equal to the values loaded before
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_second_column_zero_work_status_key_is_refused_naming_the_key
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Append a second column-0 "work_status=done" line to the BO-202 copy; the answer is refused_duplicate_key naming work_status and is delivered as an answer, not a ValueError.
+    proves_clause: the answer is a refusal that names the duplicated key work_status
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_duplicate_key_refusal_leaves_the_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: read_bytes of the duplicated-key copy equals the bytes before the request (LF and CRLF).
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_ki_acs_20260925_anchored_write_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acs200f_3_mark_ac_done_anchored_write.py, adapted as ACS-1800a-2's notes define, under pytest in a subprocess with a plugin that counts ac_record.set_field calls; it exits 0, collects the same number of tests as the committed original, skips or xfails none, and the writer was called at least once per test.
+    proves_clause: every test in it passes
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800a-2-i, ACS-1800a-2-ii]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  DEFINITION, used here and in ACS-1800a-4, ACS-1800a-5, ACS-1800b-1, ACS-1800b-2 and
+  ACS-1800c-2-i. A regression test is "pointed at the writer" when the call that is its
+  subject (the old writing code) is replaced by a call to the writer's entry point, and
+  no assertion is deleted, loosened or skipped. Only these adaptations are allowed:
+  (1) a fault seam where the test injects a fault (for example a failing write);
+  (2) accepted authority or approval evidence where the writer requires it
+  (ACS-1800d); (3) reading the writer's answer where the test read the old tool's
+  printed line or exit status; (4) a permission-fault case that, run as root, uses an
+  injected fault instead. Anything else counts as weakening the test.
+  KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key: 22 store records
+  carry a "work_status: todo" or "readiness: reviewed" literal in prose before the real
+  key; BO-202 is one. The duplicated-key refusal keeps the starting copy's ValueError
+  rule (_fl_lifecycle._update_ac_work_status) but delivers it as an answer, not an
+  exception (ACS-1800c-2-i). Valid records that a line-based count misreads as
+  duplicated are ACS-1800a-2-i; an absent key is ACS-1800a-2-ii.

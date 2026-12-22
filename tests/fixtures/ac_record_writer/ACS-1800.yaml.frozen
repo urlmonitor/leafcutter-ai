@@ -1,0 +1,167 @@
+id: ACS-1800
+title: "Every change to a requirement lands exactly as reported, or not at all"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Requirement changes land exactly as reported, or nothing changes.
+
+  Today a requirement record can be changed by many different tools and by agents
+  editing the file by hand. Some of them report success when nothing landed, change
+  words they were never asked to touch, or leave a half-written record behind. With
+  this goal there is one trusted way to change a detail on a requirement. It changes
+  exactly that detail, never leaves a broken record, tells every caller what is really
+  recorded afterwards, refuses changes that need an authority the caller does not
+  have, and never records work as finished without proof.
+depends_on: []
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800a, ACS-1800b, ACS-1800c, ACS-1800d, ACS-1800e, ACS-1800f, ACS-1800g]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  WHAT THIS IS (product-owner, 2026-12-21, /plan-feature strategic route). One
+  hardened writer for AC YAML records ("the writer" below): set one field of one
+  record by id, byte-exact, atomic, re-parse-verified, authority-checked, one JSON
+  answer. It replaces the per-stage agent edits (ADR-078 §1.3) and the eight-plus
+  unhardened writers (ADR-086 §4.1-4.2, analysis cluster C1 :54-82, which names it
+  `ac_record.set_field`). ADR-078, ADR-084 and ADR-086 are on the unpushed branch
+  feature/langgraph-base-runtime-adrs; cite them by name, they are not on main yet.
+
+  GOAL TEST. After this tree is built, no tool can report a field written when it
+  was not, and no tool can corrupt a record while writing it. Every criterion in this
+  tree is tested against a REAL on-disk store record (a copied store file, column-0
+  block lists exactly as yaml.safe_dump writes them, in both an LF and a CRLF
+  variant), never a hand-indented fixture (CLAUDE.md "Real-artifact behavioral
+  spot-check"; the files_touched column-0 no-op precedent).
+
+  STARTING COPY (BO-4500 standing rule, ADR-086 §4.2). The writer starts from
+  scripts/build_orchestration/_fl_lifecycle.py:170 `_update_ac_work_status`
+  (column-0 match, per-line ending kept, atomic temp + os.replace via
+  `_atomic_write_text` at :65, ValueError on a duplicate key). It does NOT re-parse
+  after writing, returns no answer and checks no authority; ACS-1800c/d/e add those.
+
+  L1 MAP.
+    a  set one field of one record by id; column-0 lists; byte-exact endings and
+       every surrounding byte untouched
+    b  atomic: original unchanged on any failure, no partial file, no stray temp
+    c  re-parse after writing; the answer reports what is on disk; exactly one
+       JSON answer for every outcome; callable as module and as command
+    d  protected fields refused without the stated authority
+    e  THE DONE DECISION (own L1, see below)
+    f  the parent record is named for staging (the commit step stages it)
+    g  every replaced writer migrated or retired; every replaced KI's regression
+       test runs against the writer; no second write path left
+
+  DONE DECISION (ACS-1800e, PO recommendation taken from the user's request; the
+  user may amend at the gate). The writer never sets work_status: done on a caller's
+  say-so. It writes done only when it has itself obtained a passing verdict, for that
+  record at write time, from the same done-proof oracle check_done_proof uses
+  (scripts/ac_store/done_proof.py; composite rule via _done_proof_composite: a
+  composite with any unfinished child is refused). No option, flag or environment
+  variable skips it. A failed or unavailable verdict is a refusal with the file
+  unchanged. It must not become a new phantom-done path.
+
+  WRITERS REPLACED (verified file:line in this workspace, 2026-12-21; detail in
+  ACS-1800g notes):
+     1. scripts/ac_store/mark_ac_done.py:305 _set_work_status (already anchored,
+        atomic and re-parsed by ACS-200f-3) BUT :189 runs the done-proof gate only
+        when the test-root option is given; five of six callers omit it.
+     2. scripts/ac_store/approve_acs.py:221-238 _write_approved (write_bytes at :230
+        truncates in place; line ending guessed once per file at :194) and
+        scripts/ac_store/_approve_support.py:32 set_top_level.
+     3. scripts/ac_store/_xref_apply.py:75-87 (yaml.dump round-trip through a
+        truncating open(w) at :80; sets work_status done at :77 with no proof).
+     4. scripts/ac_store/_gtfa_implemented_by.py:126-164, :259 (called from
+        generate_ticket_from_ac.py:386).
+     5. scripts/ac_store/epic_ac_store.py:148  6. scripts/ac_store/epic_assembly.py:346
+     7. scripts/ac_store/fix_ac_orphans.py:148  8. scripts/ac_store/backfill_readiness.py:136
+     9. plan-feature PO / BA / IT PO agents editing records with Write/Edit (ADR-078 §1.3).
+    10. templates/agents/ac-fulfillment-gate.md:243-249 hand-edits implemented_by.
+  Also a caller to migrate, not a weak writer: _fl_lifecycle.py:520 (fast lane
+  mark_done writes done after its own green gate, not the done-proof oracle).
+
+  KNOWN ISSUES MAPPED.
+    - KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key (open,
+      high; partially fixed by ACS-200f-3) -> a (anchored match), b (atomic),
+      c (read-back answer), g (approve_acs and the other writers it lists).
+    - KI-ACS-017 (resolved blocker; multi-line value / blank line inside a scalar,
+      success reported over a broken file) -> b (candidate must read back valid
+      before it replaces the original), c (never success over a broken file).
+    - KI-BO-003 (AC YAML preservation) -> a.
+    - KI-BO-022 (line endings rewritten) -> a.
+    - KI-BO-023 (ValueError escapes call sites) -> c.
+    - KI-ACS-20260925-fix-ac-orphans-flush-left-lists (open, low) -> a.
+  Regression tests that must run against the writer (ACS-1800g):
+  unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py,
+  unit_tests/ac_store/test_acd_1200b_5_ii.py (KI-ACS-017),
+  unit_tests/ac_store/test_acd_300c_4*.py, unit_tests/ac_store/test_acd_1200a_13.py,
+  unit_tests/build_orchestration/test_ki_bo_003_ac_yaml_preservation.py,
+  test_bo2400e_3_durable_write.py, test_bo2400e_3_i_unwritable_store.py,
+  test_bo2400e_4_crlf_preservation.py, test_ki_bo_023_valueerror_escapes_call_sites.py.
+
+  NEIGHBOURS (cite, do not duplicate).
+    - ACS-400 owns WHO may change a requirement definition (ACS-400a write-lock on
+      criteria; ACS-400b progress without scope change; ACS-400e commit-time
+      catch). ACS-1800d ENFORCES that rule at the write; it does not redefine it.
+    - Done-proof gate (check_done_proof / done_proof.py; BO-2500 mark-time proof;
+      TQ-400 proof over time). ACS-1800e CONSUMES the verdict; it never re-specifies
+      the verdict rule.
+    - templates/scripts/commit_step_parents.py and CLAUDE.md "AC-store commits —
+      stage the parent alongside the child". The writer NAMES the parent
+      (ACS-1800f); the commit step STAGES it.
+    - ACS-1300 / ACS-1400 / ACS-1500 own what links MEAN and which are trustworthy.
+      The writer is mechanics only; it adds no link semantics.
+    - ACS-200f-3 already hardened mark_ac_done's own write; ACS-1800 is its
+      generalisation, not a second fix of the same lines.
+  OUT OF SCOPE. ADR-078 §1.2 (the stage-set script) and the commit step itself.
+  Creating a NEW record file (agents author new records); this tree covers changing
+  a field of an existing record. Ticket status writes (set_ticket_status.py, C1).
+
+  RELATION TO ADR-086 §9. ADR-086 §9 recommends a build_orchestration L0 whose L1
+  slot (a) includes the "AC-record writer". On the user's instruction the writer is
+  authored HERE, as ACS-1800. When the ADR-086 migration L0 is authored, its slot (a)
+  MUST depend_on ACS-1800 and MUST NOT author the writer a second time (the same rule
+  ADR-086 §4.3 sets for open_pr.py and sync_with_main.py).
+
+  ADR-064 CONSUMERS (agent roles stand in as proxies; no human interviews held).
+  Shared question: "did my field land, and exactly what is on disk now?"
+    - fast lane: scripts/build_orchestration/fast_lane.py, _fl_lifecycle
+      mark_done_built_acs and claim_build_set (work_status in_progress / done).
+    - finalize: scripts/build_orchestration/_fcs_close.py:101 via mark_ac_done.
+    - build-ac agent: templates/agents/build-ac.md:548, :602.
+    - ac-fulfillment-gate agent: templates/agents/ac-fulfillment-gate.md:236, :243.
+    - plan-feature workflow: approve_acs at plan-feature.js:1984-1990, and the PO /
+      BA / IT PO stage records (parent covered_by updates, readiness).
+    - /build-ac ticket generator: generate_ticket_from_ac.py implemented_by.
+    - cross_reference_audit backfill: _xref_apply.
+    - the future LangGraph plan-feature graph and AC-driven build graph nodes
+      (ADR-084, ADR-086 §3-4), which must call it as a module and as a command.
+
+  ID. ACS-1800 was checked free on origin/main 7794562 and on every ref by the
+  requester, and re-checked free in this workspace's store on 2026-12-21. It is the
+  next free hundred after ACS-1700. Seven L1s = the L0->L1 cap; do not add an eighth
+  (split per the ac-tree-split skill instead). L1->L2 cap is five.

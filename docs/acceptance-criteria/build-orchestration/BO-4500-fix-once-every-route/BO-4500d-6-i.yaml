@@ -1,0 +1,449 @@
+id: BO-4500d-6-i
+title: "finalize tests and merges only a branch that holds main's latest work: a stale ref no longer passes for up to date, and a refused, garbled or unrecognised answer halts Step 2"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: [code, prompt]
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml"
+criteria: |
+  Given a real repository with a local bare origin where feature/x was cut from origin's main at
+    commit A, origin's main has since gained commit B adding tests/test_new_guard.py, and the
+    workspace's origin/main ref still points at A, so that A is an ancestor of the branch head,
+  When finalize-feature runs Step 2,
+  Then Step 2 is not recorded as skipped for being already up to date,
+  And the step's answer is merged with judged_against equal to B,
+  And Step 3's tests run on a tree that contains tests/test_new_guard.py,
+  And the branch head that finalize sends to origin before Step 4 has B as an ancestor.
+
+  Given origin's main at B and feature/x already containing B,
+  When finalize-feature runs Step 2,
+  Then the step's answer is up_to_date with judged_against equal to B,
+  And Step 2 is recorded as skipped, already up to date with origin/main, and the branch gains no
+    commit.
+
+  Given the step's reply at Step 2 is each of, in turn: empty standard output; the text "merge
+    done" (not JSON); {"status": "already_up_to_date"}; a refused answer with reason_code
+    step_fetch_failed; a refused answer with reason_code policy_checks_not_installed,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 with reason step_refused for each refused answer and
+    unrecognised_step_status for each unrecognised reply, and the halt carries the reader's
+    reason,
+  And Step 3's tests do not run, the pull request is not merged and origin's copy of feature/x is
+    unchanged.
+
+  Given the step answers conflict with reason_code conflict_unmerged_paths naming src/app.py and
+    docs/guide.md,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 with reason merge_conflict, naming src/app.py and docs/guide.md,
+  And afterwards the merge is still in progress with both files still on git's unmerged list:
+    finalize has not aborted it and has not reached Step 3.5's merge reset,
+  And once a person has resolved and staged both files, running finalize-feature again reaches
+    Step 2 and the step's second call records the merge and answers merged.
+
+  Given the step answers deletions_found naming templates/workflows-js/finalize-feature.js with 12
+    deleted lines,
+  When finalize-feature reads it,
+  Then finalize halts at Step 2 naming that file and the count 12,
+  And Step 3's tests do not run and the pull request is not merged.
+depends_on: [BO-4500d-6]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml
+    relationship: parent
+    status: exists
+    relevance: "Route-common criteria and the ADR-086 §7.2 limits this leaf works within."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: modifies
+    status: exists
+    relevance: "Step 2 (:780-882) is replaced by the call. Defects removed: ancestry check (:800-804) before the fetch (:806-807); fail-open default to already_up_to_date (:827-828, and the || default at :830 and :882); abort on conflict (:817-819). Kept: FIN-100h halt (:845-867) with its reasons step_refused and unrecognised_step_status; merge_conflict halt (:832-843). Neighbours: Step 3.5 sub-step A merge reset (:1210-1226); pre-merge push check (:1326-1375)."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "up_to_date, merged, conflict and deletions_found: what each leaves behind; a second call continues the step's own merge."
+  - path: unit_tests/workflows/test_finalize_pre_merge_safety_gate.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100b-1/-2/-3 JS-body tests. FIN-100b-2 and -3 are superseded (BO-4500d-5 fourth scenario); replaced here by behavioural tests."
+  - path: unit_tests/workflows/test_fin_100h_refusal_not_success.py
+    relationship: related
+    status: exists
+    relevance: "FIN-100h JS-body tests; the behaviour survives and is re-proved by running Step 2 (third scenario)."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: exists
+    relevance: "§7.1 freezes routing more steps through shell-runner; this change to finalize's Step 2 is allowed only under §7.2 (KI-BO-20260909, open high) and must give no E2 block a second consumer; §5.2 grep-only tests do not count."
+  - path: docs/how-to/get-a-workspace.md
+    relationship: describes
+    status: exists
+    relevance: "ensure versus verify. A plain finalize re-run asks the maker to ensure, which re-readies the workspace; a handed-in location is only verified (read-only). This decides whether a merge left in progress survives the re-run (it_requirements RE-RUN)."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+  - path: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-1.yaml
+    state: existing
+  - path: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-2.yaml
+    state: existing
+  - path: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-3.yaml
+    state: existing
+it_requirements:
+  - >-
+    REPLACE STEP 2, DO NOT PATCH IT. The Step 2 body (finalize-feature.js :780-882) becomes the
+    catch-up call of BO-4500d-6, two shell-runner dispatches and one reading of the reader's
+    decision. Removed with the old body: the general-purpose agent recipe (:796-824), the ancestry
+    check before the fetch (:800-804), the merge --abort on conflict (:817-819), the fail-open
+    parsedOr default (:826-828) and the "already_up_to_date" fallbacks (:830, :882). Kept: the halt
+    shape (status "halted", halted_at_step 2, ...haltRefs(), step_summary), cleanupBaselineWorktree
+    before every halt, and the halt reason names step_refused, unrecognised_step_status and
+    merge_conflict.
+  - >-
+    HALT REASONS COME FROM THE READER, NOT FROM FINALIZE READING THE STEP'S STATUS. A reader stop
+    whose reason_code is unrecognised_answer or step_config_unreadable halts with
+    unrecognised_step_status. A refused answer, and a dispatch of the step or the reader that came
+    back with no usable result, halt with step_refused (the existing refusedHalt meaning, :586-592).
+    A conflict (hand_off_resolver, or a stop whose payload carries conflicted_files) halts with
+    merge_conflict naming every conflicted file. deletions_found halts naming every path with its
+    deleted-line count. hook_failed (hand_off_check) halts carrying hook_name and failing_files.
+    Every halt carries the reader's reason and reason_code verbatim. Any reader output finalize
+    cannot place halts and never continues.
+  - >-
+    SKIPPED OR COMPLETED. On continue, Step 2 is recorded once. It is skipped, already up to date
+    with origin/main (skippedSteps plus the existing "skipped:" outcome), when the step recorded no
+    merge (the continue payload's merge_sha is null). Otherwise it is completed, recording
+    judged_against and merge_sha. The choice comes from the reader's continue payload, never from
+    finalize matching the step's status word. One outcome per path (CLAUDE.md "Skip-Branch
+    Side-Effects").
+  - >-
+    The run summary's merge_strategy (:1829) reports the reader's payload facts (judged_against,
+    merge_sha), with no translation into the old words merged_main or already_up_to_date.
+  - >-
+    RE-RUN WITH A MERGE IN PROGRESS (the BA's open point, checked against the code). Today
+    finalize neither refuses nor protects a merge in progress at pre-flight, and its only MERGE_HEAD
+    handling is Step 3.5's abort (:1210-1226). A plain re-run gets its workspace from the maker's
+    ensure (finalize-feature.js :482, then workspace-answer.js :343-348). For an existing workspace
+    ensure re-readies it (templates/scripts/worktree.py :176-204, then :127-129). Re-readying sets
+    the work's tracked changes aside with path-limited reset and checkout
+    (templates/scripts/worktree_ensure_state.py :349-376). It then runs the commit canaries
+    (templates/scripts/worktree_readiness.py :417-421), which commit and then reset --hard
+    (templates/scripts/worktree_canaries.py :169-176, :207, :231, :239). With MERGE_HEAD present
+    that canary commit consumes the merge state and the reset drops it, so the person's resolution
+    comes back staged but no merge is in progress. The step's second call therefore cannot record
+    "its" merge. Only a handed-in location (args.worktree_path or workspace_path, confirmed by the
+    maker's verify, workspace-answer.js :327-338) is read-only: verify never fetches, builds or
+    commits, and reports tree_clean without refusing on it (templates/scripts/worktree_admin.py
+    :174-204). REQUIRED: every Step 2 halt that leaves a merge in progress (the step's
+    merge_in_progress is true: conflict, hook_failed, deletions_found on a started merge) carries
+    the workspace path and the exact re-run invocation that hands that workspace in. The fourth
+    scenario's re-run is proved through that invocation, and nothing finalize runs before Step 2
+    on the re-run touches that workspace's index, working tree or MERGE_HEAD. Step 0 runs in a
+    separate scratch workspace, and Step 1 opens a pull request only when none exists (the first
+    run opened it). The hazard of a bare re-run through ensure belongs to the workspace maker and
+    is logged as a caveat, not fixed here.
+  - >-
+    EXISTING JS-BODY TESTS THAT PIN THE OLD STEP 2 fail once the body changes and are replaced in
+    the same change. In unit_tests/workflows/test_finalize_pre_merge_safety_gate.py these
+    assertions fail: FIN-100b-1 at :241-257 ("--no-commit" and "--no-ff", "merged_main"),
+    FIN-100b-2 at :276-283 ("merge --abort") and FIN-100b-3 at :319-349 ("merge-base
+    --is-ancestor", "already_up_to_date"). The rest of the class (:259-266, :285-309) greps
+    strings that may survive but still proves nothing about the route (ADR-086 §5.2). In
+    unit_tests/workflows/test_fin_100h_refusal_not_success.py: :118-160 (`if (mergeStatus ===
+    "merged"` and "Merged origin/main cleanly"), :173-235 (isRefusalStatus(mergeStatus)) and
+    :336-351 (the step-2-merge-main dispatch label). FIN-100h's "# covers:" tags move onto this
+    record's behavioural tests of the third scenario. FIN-100b-1/-2/-3 are done records whose
+    criteria describe the old body. A "# covers:" tag for one of them is kept only on a test that
+    proves what that record still says. DECIDED at the IT PO gate (2026-12-22, user): the same
+    change that replaces Step 2 sets superseded_by: BO-4500d-6-i on each of FIN-100b-1, -2 and -3
+    whose criteria the new Step 2 no longer meets (with an amended_by entry naming this record),
+    so no done record is left with no covering test. Those records are not touched before the code
+    changes. A done record left with no covering test fails the CI pytest gate.
+  - >-
+    SIZE. finalize-feature.js is over its .js limit (1298 measured lines against 1000, check-file-size
+    and its growth ratchet). After the change its measured length is no larger than before (Step 2
+    shrinks), with no SKIP=check-file-size.
+  - >-
+    NEIGHBOURS UNCHANGED. Step 3.5 sub-step A (:1210-1226) stays. The pre-Step-4 sync check
+    (:1325-1380) stays as it is: it is what sends the recorded merge commit to origin before Step
+    4, so the merged pull request holds main's latest work.
+  - >-
+    DECISION (b) for finalize: a workspace without commit checks is refused by the step
+    (policy_checks_not_installed) and finalize halts at Step 2. The remedy (ask the workspace maker
+    for the workspace again) reaches the person through the reader's reason; finalize adds no
+    bypass.
+  - >-
+    ADR-086 §7.2 applies (see BO-4500d-6). No new _shared block, no new adoption of COMMIT-ANSWER,
+    and the call reuses only the WORKSPACE-ANSWER block finalize already inlines (:478-479).
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1-ii
+    contract: "Answer reader decision; only continue lets Step 2 succeed."
+  - ac_id: BO-4500d-6
+    contract: "The two-command catch-up call (the step's stdout written to a reply file under the workspace's git directory, then sync_with_main_answer.py --reply-file) and its one decision object {decision, reason, reason_code, payload}; Step 2 goes on only on decision continue."
+test_intent:
+  - clause: "Step 2 is not recorded as skipped for being already up to date"
+    needs_test: true
+    reason: A stale ref read as up to date is the first Step 2 defect, and the skipped record is what it produced.
+  - clause: "the step's answer is merged with judged_against equal to B"
+    needs_test: true
+    reason: judged_against shows that the decision was made against the freshly fetched tip and not the stale ref.
+  - clause: "Step 3's tests run on a tree that contains tests/test_new_guard.py"
+    needs_test: true
+    reason: Tests run on the unmerged tree are how an unintegrated branch was judged safe to merge.
+  - clause: "the branch head that finalize sends to origin before Step 4 has B as an ancestor"
+    needs_test: true
+    reason: Step 4 merges origin's copy, so a merge commit kept local would leave main's work out of the merged pull request.
+  - clause: "the step's answer is up_to_date with judged_against equal to B"
+    needs_test: true
+    reason: The up-to-date verdict must come from the fresh fetch for the skip to be trustworthy.
+  - clause: "Step 2 is recorded as skipped, already up to date with origin/main, and the branch gains no commit"
+    needs_test: true
+    reason: Recording the skip exactly once and adding no commit is the up-to-date path's observable behaviour.
+  - clause: "finalize halts at Step 2 with reason step_refused for each refused answer and unrecognised_step_status for each unrecognised reply, and the halt carries the reader's reason"
+    needs_test: true
+    reason: Each of these replies once reached success through a fail-open default, so every one needs its own halt check.
+  - clause: "Step 3's tests do not run, the pull request is not merged and origin's copy of feature/x is unchanged"
+    needs_test: true
+    reason: Going past an unrecognised or refused reply would test and merge an unintegrated branch.
+  - clause: "finalize halts at Step 2 with reason merge_conflict, naming src/app.py and docs/guide.md"
+    needs_test: true
+    reason: The halt must name every conflicted file the step reported so a person can resolve them.
+  - clause: "afterwards the merge is still in progress with both files still on git's unmerged list: finalize has not aborted it and has not reached Step 3.5's merge reset"
+    needs_test: true
+    reason: The old Step 2 aborted the merge and Step 3.5's reset would also abort it, so either would lose the conflict state.
+  - clause: "once a person has resolved and staged both files, running finalize-feature again reaches Step 2 and the step's second call records the merge and answers merged"
+    needs_test: true
+    reason: A plain re-run goes through the workspace maker's re-ready, which can drop a merge in progress, so the resume must be proved end to end.
+  - clause: "finalize halts at Step 2 naming that file and the count 12"
+    needs_test: true
+    reason: Lost shared-line content must stop the route with the evidence a person needs to act.
+  - clause: "Step 3's tests do not run and the pull request is not merged"
+    needs_test: true
+    reason: Merging after deletions_found would land the lost shared-line content on main.
+test_spec:
+  - name: test_stale_origin_ref_is_not_recorded_as_skipped_up_to_date
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Guards the first Step 2 defect (ancestry checked before the fetch, so a stale ref read as already up to date). World with a branch feature/x cut at A, origin main moved to B adding tests/test_new_guard.py, workspace origin/main still A (sc_merged-shaped, _sync_step_support.py:391, with that file). Drive finalize-feature.js (handed args.worktree_path = World.ws, with workspace-verify and the maker-location probes scripted, and a source-patched copy that replaces the config.output_root placeholder by the absolute path of a make_layout install, _sync_step_support.py:339) through the catch-up replay executor. The route's terminal or halt payload carries no skipped_steps entry for step 2 and no 'skipped: already up-to-date' outcome in step_outcomes (haltRefs, finalize-feature.js:583, carries both on every halt, so end the run with an unscripted Step 3 dispatch if the full run is not scripted). Concern kept on record: the old body was a prose agent recipe, so the test must run the dispatched step command for real; scripting the agent reply would prove nothing."
+    proves_clause: "Step 2 is not recorded as skipped for being already up to date"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - check ancestry against the stale origin/main ref before fetching
+      - skip Step 2 whenever the local origin/main ref is an ancestor of HEAD
+  - name: test_finalize_step_2_is_reachable_and_merges_against_the_fetched_tip
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run finalize-feature.js through run_workflow_under_e2 (unit_tests/_workflow_engine_harness.py:917) on the A/B world with the replay executor; the second shell-runner dispatch at Step 2 is sync_with_main_answer.py --reply-file, its real output parsed shows decision continue and payload judged_against equal to World.tip() (B, _sync_step_support.py:258) and a non-null merge_sha equal to World.head()."
+    proves_clause: "the step's answer is merged with judged_against equal to B"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_step_3_tests_run_on_a_tree_holding_the_new_guard_test
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the replay run reaches finalize's Step 3 dispatches (phase_name 'Step 3', harness :541), the workspace working tree contains tests/test_new_guard.py (Path(World.ws) / 'tests/test_new_guard.py' is_file) and World.show('HEAD', 'tests/test_new_guard.py') returns B's content. The Step 3 dispatch must come after the reader's dispatch in call order."
+    proves_clause: "Step 3's tests run on a tree that contains tests/test_new_guard.py"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_branch_head_pushed_before_step_4_has_b_as_an_ancestor
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The pre-Step-4 push is a prose status-checker agent (label pre-step-4-sync-check, finalize-feature.js:1338-1383), so the test plays that agent: when the dispatch with that label appears, run git push origin <branch> from World.ws for real and script the reply {status: pushed}. Then git merge-base --is-ancestor B <origin's feature/x> succeeds in the bare origin (World.origin). Concern kept on record: the push is simulated, so this proves the head the route leaves in the workspace carries B, not the agent's own behaviour."
+    proves_clause: "the branch head that finalize sends to origin before Step 4 has B as an ancestor"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_up_to_date_answer_is_judged_against_the_fresh_tip
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "World from sc_up_to_date(tmp, stale_ref=False) (_sync_step_support.py:381): origin main at B and feature/x already holds B. Replay finalize Step 2; the real reader output has decision continue with payload judged_against equal to World.tip() and merge_sha null."
+    proves_clause: "the step's answer is up_to_date with judged_against equal to B"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_up_to_date_is_recorded_as_one_skipped_step_and_adds_no_commit
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same world as the up_to_date entry. After Step 2 the payload has skipped_steps containing step 2 with the reason 'already up to date with origin/main' exactly once, step_outcomes holds exactly one 'Step 2 of 9' entry beginning 'skipped:' and completed_steps does not contain 2 (CLAUDE.md Skip-Branch Side-Effects: one outcome per path); World.commits() (:294) has the same length and head as before the route."
+    proves_clause: "Step 2 is recorded as skipped, already up to date with origin/main, and the branch gains no commit"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_refused_and_unrecognised_replies_halt_step_2_with_the_readers_reason
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrised over the five replies. Empty standard output, the text 'merge done' and {status: already_up_to_date} are written by a stand-in sync_with_main.py in a make_layout install (the real reader then reads the file) and must halt with reason unrecognised_step_status; a refused answer with reason_code step_fetch_failed (real: a Wrapper, _sync_step_wrapper.py:17, with a fail rule for sub fetch, or origin removed) and policy_checks_not_installed (real: World(tmp, hook=None), _sync_step_support.py:156) must halt with step_refused. Every halt message contains the reader's reason text, taken from the real reader run on the same file, and halted_at_step is 2. Replaces the JS-body assertions of unit_tests/workflows/test_fin_100h_refusal_not_success.py:118-160, 173-235, 336-351, keeping the FIN-100h covers tag."
+    proves_clause: "finalize halts at Step 2 with reason step_refused for each refused answer and unrecognised_step_status for each unrecognised reply, and the halt carries the reader's reason"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - default an unrecognised reply to already_up_to_date
+      - map the reader's stop decision to continue
+      - report every halt as step_refused
+  - name: test_halted_step_2_runs_no_tests_merges_no_pr_and_leaves_origin_feature_branch_alone
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Same five replies. After each halt no AgentCall has phase_name 'Step 3', 'Step 3.5' or 'Step 4'; the only call after the catch-up dispatches is cleanup-baseline-worktree (finalize-feature.js:536); origin's refs/heads/feature/x (read with git for-each-ref in World.origin) is identical before and after."
+    proves_clause: "Step 3's tests do not run, the pull request is not merged and origin's copy of feature/x is unchanged"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - drop the decision is continue condition
+      - drop the step dispatch usable result condition
+      - drop the reader dispatch usable result condition
+      - the gate always allows
+  - name: test_conflict_halts_step_2_with_merge_conflict_naming_both_files
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A World (files src/app.py and docs/guide.md, each changed on origin main and on feature/x on the same line, built like sc_conflict _sync_step_support.py:371 with those paths) answers conflict with conflict_unmerged_paths. The halt has reason merge_conflict, halted_at_step 2 and its message names src/app.py and docs/guide.md (every file the real step answer lists in conflicted_files)."
+    proves_clause: "finalize halts at Step 2 with reason merge_conflict, naming src/app.py and docs/guide.md"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_conflict_halt_leaves_the_merge_in_progress_and_never_reaches_the_merge_reset
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Guards the old defect (merge --abort on conflict, finalize-feature.js:817-819). After the conflict halt World.merge_head() (:265) is not None and World.unmerged() (:291) equals the sorted two conflicted paths; no AgentCall carries phase_name 'Step 3.5' (the merge reset at :1210-1226 is not reached); no git merge --abort in the recording Wrapper log after the step's process."
+    proves_clause: "afterwards the merge is still in progress with both files still on git's unmerged list: finalize has not aborted it and has not reached Step 3.5's merge reset"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - abort the merge when the step answers conflict
+      - continue to Step 3.5 after a merge_conflict halt
+  - name: test_rerun_after_resolving_reaches_step_2_and_the_second_call_records_the_merge
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Continue the conflict world: the halt payload must carry the workspace path and the exact re-run invocation that hands the workspace in (it_requirements RE-RUN); apply the keep-both resolution with resolve_keep_both-style writes and stage both files (_sync_step_support.py:362 pattern), then run finalize-feature.js again with args.worktree_path set to that workspace through the replay executor (the workspace-verify reply is read-only, _workflow_engine_workspace.py:260). The second real step call answers merged: decision continue, merge_sha equals World.head(), World.parents('HEAD') has two entries and MERGE_HEAD is gone. Nothing dispatched before Step 2 on the re-run touches the workspace (snapshot equal before and after the pre-Step-2 dispatches, which the test only scripts)."
+    proves_clause: "once a person has resolved and staged both files, running finalize-feature again reaches Step 2 and the step's second call records the merge and answers merged"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_deletions_found_halts_step_2_naming_the_file_and_the_count_12
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A sc_lossy-shaped World (_sync_step_support.py:398) with the shared card path set to templates/workflows-js/finalize-feature.js and the earlier lossy merge dropping exactly 12 lines (confirm the step answers deletions_found by running World.run() first; if the step's shared-path config does not count that path, use the configured path and say so). The halt names the file and the number 12, both taken from the real answer's deleted_shared_content."
+    proves_clause: "finalize halts at Step 2 naming that file and the count 12"
+    code_file: templates/workflows-js/finalize-feature.js
+  - name: test_deletions_halt_runs_no_tests_and_merges_no_pr
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "After the deletions_found halt no AgentCall has phase_name 'Step 3', 'Step 3.5' or 'Step 4' and the PR is never merged; the workspace snapshot (_sync_step_support.py:278) equals the one taken right after the step."
+    proves_clause: "Step 3's tests do not run and the pull request is not merged"
+    code_file: templates/workflows-js/finalize-feature.js
+    must_catch:
+      - revert the fix
+      - drop the decision is continue condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - templates/workflows-js/_shared/workspace-answer.js
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_workspace.py
+  - unit_tests/scripts/sync_with_main/_sync_step_support.py
+  - unit_tests/scripts/sync_with_main/_sync_step_wrapper.py
+  - unit_tests/workflows/test_fin_100h_refusal_not_success.py
+  - unit_tests/workflows/test_finalize_pre_merge_safety_gate.py
+file_findings:
+  - file: templates/workflows-js/finalize-feature.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds Step 2 (lines 780-882) with the ancestry-before-fetch check, the fail-open parsedOr default, the merge --abort on conflict and the FIN-100h halt that the criteria change.
+    decision: null
+  - file: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-1.yaml
+    verdict: describes, does not implement
+    line_range: 11-27
+    found_in: null
+    reason: It is an AC record whose criteria describe the old --no-commit --no-ff merge of Step 2 and implement nothing itself.
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
+  - file: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-2.yaml
+    verdict: describes, does not implement
+    line_range: 11-29
+    found_in: null
+    reason: It is an AC record whose criteria describe the old merge --abort on conflict and implement nothing itself.
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
+  - file: docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-3.yaml
+    verdict: describes, does not implement
+    line_range: 11-28
+    found_in: null
+    reason: It is an AC record whose criteria describe the old merge-base --is-ancestor skip and implement nothing itself.
+    decision:
+      choice: assignment stands
+      reason: The record is declared only for the superseded_by and amended_by entries the user decided at the IT PO gate, a record-metadata edit made in the same python-coder change that replaces Step 2, so no other agent owns any of the work.
+      by: it-po
+file_findings_opened_files:
+  - templates/workflows-js/finalize-feature.js
+  - docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-1.yaml
+  - docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-2.yaml
+  - docs/acceptance-criteria/build_pipeline/FIN-100-pre-merge-safety-gate/FIN-100b-3.yaml
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  REGRESSION OF THE TWO STEP 2 DEFECTS, run against the route. First scenario: the old Step 2 ran
+  merge-base --is-ancestor origin/main HEAD before fetching, so a stale ref read as
+  already_up_to_date and Step 3's tests and Step 4's merge judged an unintegrated branch. Third
+  scenario: a malformed reply defaulted to already_up_to_date (fail open). Both are proved by
+  running Step 2 in real repositories (workflow-engine harness, real step, real reader), never by
+  reading finalize-feature.js.
+
+  FIN-100h SURVIVES. A refused or unrecognised status never reaches success; the two halt reasons
+  finalize already reports (step_refused, unrecognised_step_status) stay, and the decision comes
+  from the reader rather than finalize's own status list. "already_up_to_date" is finalize's old
+  status word: the reader treats it as unrecognised, so a half-migrated finalize cannot pass it.
+
+  BEHAVIOUR CHANGE THE L1 FLAGGED (BO-4500d notes CONSUMERS, review S1). The old Step 2 made a
+  throw-away --no-commit --no-ff merge that Step 3.5 sub-step A later aborted. The step always
+  records a merge commit, so after this change Step 2 leaves a recorded merge commit on feature/x,
+  Step 3.5's merge reset normally finds no merge in progress, and finalize's existing pre-merge
+  push check (:1326-1375) sends the merge commit to origin, so the pull request merged at Step 4
+  holds main's latest work. On any Step 2 halt the route stops before Step 3.5, so the reset never
+  aborts a merge the step left for a person (fourth scenario).
+
+  DECISION (a) as written: halt naming the files and leave the merge for a person; re-running
+  finalize resumes through the step's continuation. Alternative: dispatch conflict-resolver on
+  hand_off_resolver and call the step a second time within the same run. The fourth scenario's
+  last clause assumes finalize's pre-flight lets a re-run reach Step 2 with a merge in progress;
+  the IT PO checks that against the pre-flight before the record is approved.
+
+  DECISION (b) consequence for finalize: the old Step 2 made no commit, so a workspace without
+  commit checks installed went through; the step refuses it (policy_checks_not_installed) and
+  finalize halts at Step 2 (third scenario). Remedy named in the reference doc: ask the workspace
+  maker for the workspace again.

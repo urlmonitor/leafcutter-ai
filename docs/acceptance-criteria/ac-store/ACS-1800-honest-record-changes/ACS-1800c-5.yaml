@@ -1,0 +1,118 @@
+id: ACS-1800c-5
+title: "A how-to shows each kind of caller how to change a requirement field and act on the answer"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml"
+criteria: |
+  Given the writer and its reference document (ACS-1800c-4),
+  When the how-to guide for changing a field on an existing requirement is written,
+  Then it shows, as runnable steps, a script caller, an agent step and an in-process
+    graph node each setting work_status and adding one item to covered_by,
+  And for each outcome it states what the caller does next, including when a retry is
+    and is not appropriate,
+  And it shows how to read the parent named in the answer and pass it to the commit
+    step for staging,
+  And it shows a caller that used to parse the done-marking tool's
+    "marked <id> work_status=done" text line reading the JSON answer instead,
+  And it states that creating a new requirement file is out of the writer's scope and
+    names the path that does it.
+
+  Given the finished guide,
+  When each runnable step in it is run against frozen byte copies of the real records
+    ACS-200e and ACS-1100a-4-i in a temporary store,
+  Then each step produces the outcome the guide says it produces.
+depends_on: [ACS-1800c, ACS-1800c-4]
+doc_links:
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: specifies
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800c-4
+    contract: >-
+      The reference's outcome table, wait limit and evidence section, linked from the
+      how-to's per-outcome next steps instead of being restated.
+declared_files:
+  - path: docs/how-to/change-a-requirement-field.md
+    state: to_be_created
+it_requirements:
+  - >-
+    Every runnable step uses the deployed command path a consumer has
+    (python3 .leafcutter/scripts/ac_store/ac_record.py ...) or, for the in-process graph
+    node, the module import the writer supports; steps are written so they can be run
+    verbatim from the repository root against a temporary store.
+  - >-
+    The retry guidance follows the writer's outcomes: refused_busy and
+    refused_changed_after_read may be retried after re-reading; every other refusal needs
+    a different request or evidence; not_landed_read_back_mismatch needs a person to look
+    at the file, never an automatic retry.
+  - >-
+    The step for protected fields states honestly that evidence comes only from a person
+    channel or the plan-feature graph (ACS-1800d-2 / d-3) and that an agent step cannot
+    produce it.
+  - >-
+    The new-record path named is the authoring agents' own file creation (the writer only
+    changes existing records); the guide does not invent a creation tool.
+test_intent:
+  - clause: it shows, as runnable steps, a script caller, an agent step and an in-process graph node each setting work_status and adding one item to covered_by
+    needs_test: false
+    reason: The presence of the three caller kinds is checked by review, and the steps themselves are executed by the last clause of this record.
+  - clause: for each outcome it states what the caller does next, including when a retry is and is not appropriate
+    needs_test: false
+    reason: Next-step guidance is prose judged by review against the reference's outcome table.
+  - clause: it shows how to read the parent named in the answer and pass it to the commit step for staging
+    needs_test: false
+    reason: The staging hand-off is prose checked by review against ACS-1800f-4, and the answer shape it reads is proven there.
+  - clause: >-
+      it shows a caller that used to parse the done-marking tool's "marked <id> work_status=done" text line reading the JSON answer instead
+    needs_test: false
+    reason: The migration example is prose checked by review against ACS-1800g-1.
+  - clause: it states that creating a new requirement file is out of the writer's scope and names the path that does it
+    needs_test: false
+    reason: A scope statement is checked by review.
+  - clause: each step produces the outcome the guide says it produces
+    needs_test: true
+    reason: Running every step against frozen copies of real records is the only proof the guide's commands and stated outcomes match the shipped writer.
+test_spec:
+  - name: test_each_runnable_step_in_the_how_to_produces_the_outcome_the_guide_states
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Extract the fenced runnable steps of docs/how-to/change-a-requirement-field.md and run each verbatim (the deployed command, and the in-process graph-node import) from a temporary repository root over frozen byte copies of the real ACS-200e and ACS-1100a-4-i; each step's JSON outcome equals the outcome the guide states next to it.
+    proves_clause: each step produces the outcome the guide says it produces
+    code_file: docs/how-to/change-a-requirement-field.md
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the how-to trigger on ACS-1800c. The migration step for
+  text-parsing callers serves ACS-1800g. FIREWALL: this AC delivers the guide only. No
+  behavioural AC in this tree may be closed by pointing at it.

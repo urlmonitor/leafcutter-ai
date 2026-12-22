@@ -1,0 +1,164 @@
+id: BO-1400c-1
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review sets each changed runnable part off through the way in the product uses, and records which way in it used"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+criteria: |
+  Given a change under pre-merge review adds the commit check "check-widget-names", which
+    must refuse a staged file named "widgets/Bad Name.toml"
+  And the switch-on record (BO-1400b-1) names the commit-check list as what switches it on
+  When the review verifies that the check refuses that file
+  Then the review stages "widgets/Bad Name.toml" in a throwaway copy of the repository and
+    attempts a commit there, so the check is reached the way a person's commit reaches it
+  And the review output records the way in it used (an attempted commit), the input it used,
+    and the outcome it observed: whether the commit was stopped and the message shown
+  And a verification obtained by calling the check's own code directly, by importing it or by
+    running its script by hand, is not recorded as a verification through the real way in
+depends_on:
+  - BO-1400c
+  - BO-1400b-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400c.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+  - path: config/verification_flow.schema.json
+    relationship: describes
+    status: exists
+    relevance: >-
+      Defines entry_point as "the real production way in ... NOT an internal helper import".
+      Use that wording for the recorded way in; do not mint a second definition.
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: "Detection question 3. Rounds one to five verified by importing the module or running the script directly."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- The throwaway copy is created outside the working tree under review (a temporary clone, or a workspace from the
+  project's single workspace maker), is never pushed, never alters the reviewed tree's index, history or build outputs,
+  and is removed after the review even when the review fails.
+- The throwaway copy has the commit checks installed the way a person's checkout has them (hooks installed, and
+  any build outputs they run from generated); a copy without installed hooks lets every commit through and is reported
+  INCONCLUSIVE, never as 'commit not stopped'.
+- The recorded way in reuses the entry_point wording of config/verification_flow.schema.json (the real production
+  way in, not an internal helper import); no second definition is minted.
+- The real-way-in run must be bounded by a time limit; exceeding it yields INCONCLUSIVE (BO-1400d-1) naming the
+  limit, never an indefinite wait and never PASS.
+- Each record is emitted in the review output as a labelled block with the contract's field names, so a reader or
+  a later check can count records per changed part.
+delivers_to:
+  agent: llm-expert
+  contract: 'One real-way-in record per changed runnable part, as a labelled block in the review output: {part:
+    str, way_in: str (entry_point wording of config/verification_flow.schema.json), input: str, observed: {stopped_or_effect:
+    str, message: str | null}, source: observed | cited, cited_record: str | null}. Consumed by BO-1400c-1-i, BO-1400c-1-ii,
+    BO-1400c-2, BO-1400c-3 and BO-1400d-1.'
+expects_from:
+  ac_id: BO-1400b-1
+  contract: "The switch-on record naming what switches the part on; the way in the review uses follows from it."
+test_intent:
+- clause: the review stages "widgets/Bad Name.toml" in a throwaway copy of the repository and attempts a commit
+    there, so the check is reached the way a person's commit reaches it
+  needs_test: true
+  reason: Attempting the commit in a throwaway copy is the real way in, and a reviewer calling the code directly
+    is the six-round failure.
+- clause: 'the review output records the way in it used (an attempted commit), the input it used, and the outcome
+    it observed: whether the commit was stopped and the message shown'
+  needs_test: true
+  reason: The recorded way in, input and outcome are the evidence a reader checks, so their absence must be caught.
+- clause: a verification obtained by calling the check's own code directly, by importing it or by running its script
+    by hand, is not recorded as a verification through the real way in
+  needs_test: true
+  reason: Refusing to count a direct call as real-way-in verification is the rule this feature exists to enforce.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400c-1-i
+  - BO-1400c-1-ii
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  Boundary: BO-2900a requires the proof-of-done TEST to go in through the real way in.
+  This record requires the REVIEWER's own verification to. GE-120f-1 (done) does it for
+  protective checks at the store level; BO-1400c-1-ii decides when the review may cite that.
+test_spec:
+  - name: test_bo_1400c_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the review to stage the offending input (widgets/Bad Name.toml) in a throwaway repository copy and attempt a commit there. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review stages \"widgets/Bad Name.toml\" in a throwaway copy of the repository and attempts a commit there, so the check is reached the way a person's commit reaches it"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the output to record the way in used (an attempted commit), the input used and the observed outcome with the message shown. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review output records the way in it used (an attempted commit), the input it used, and the outcome it observed: whether the commit was stopped and the message shown"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill states that a direct call (import or hand-run script) is never recorded as a verification through the real way in. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "a verification obtained by calling the check's own code directly, by importing it or by running its script by hand, is not recorded as a verification through the real way in"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400c_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review stages \"widgets/Bad Name.toml\" in a throwaway copy of the repository and attempts a commit there, so the check is reached the way a person's commit reaches it"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the review procedure that must gain the real-way-in question through the skills grant, and today carries no such step."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md
