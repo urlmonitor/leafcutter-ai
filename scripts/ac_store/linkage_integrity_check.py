@@ -190,7 +190,7 @@ def _report_tree_violations(records: list[dict], cache: dict[str, str], args: ar
     scope = _linkage_scope.load_ac_scope(args.ac_store_root)
     gaps = find_zero_coverage(records, cache, scope)
     baseline = _linkage_scope.load_baseline(args.baseline) if args.baseline else set()
-    covered = {r.get("covers_tag") for r in records}
+    covered = {str(r["covers_tag"]) for r in records if r.get("covers_tag")}
     new, tolerated, stale = _linkage_scope.split_by_baseline(gaps, baseline, covered)
     for ac_id in new:
         print(
