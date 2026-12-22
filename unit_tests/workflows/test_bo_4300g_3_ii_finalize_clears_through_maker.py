@@ -22,6 +22,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
 from _workflow_engine_harness import (  # noqa: E402
+    catch_up_continue_responses,
     finalize_baseline_responses,
     run_workflow_under_e2,
     shell_step_reply,
@@ -55,7 +56,7 @@ def _responses(pr_state: Any, clear: Any = None) -> dict[str, Any]:
         "gh-config": {"gh_target_account": None, "gh_repo": None},
         **finalize_baseline_responses(),
         "step-1-pr-probe": {"found": True, "number": 7, "url": "https://example.invalid/pull/7"},
-        "step-2-merge-main": {"status": "merged", "merge_strategy": "merged_main"},
+        **catch_up_continue_responses(merge_sha="abc1234"),
         "step-3-test-run": {"passed": True, "output": "ok", "failing_tests": []},
         "step-3.5-closure-probe": {"already_committed": True},
         "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "def5678", "origin_sha": "def5678"},

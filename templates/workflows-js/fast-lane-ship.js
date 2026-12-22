@@ -1844,6 +1844,34 @@ if (!commitOk) {
   };
 }
 
+// Phase 5b — Catch up with origin/main through the shared step (BO-4500d-6-ii): one call, one reading, one halt.
+// Placed after the commit (the step refuses a dirty tree) and before anything is sent to origin.
+phase("Catch-up");
+const catchUpMaker = await resolveRepoAnchoredMakerPath("Catch-up", "{{config.output_root}}");
+const catchUpScripts = catchUpMaker.ok ? catchUpMaker.path.replace(/\/worktree\.py$/, "") : "";
+const catchUpReply = `${worktreePath}/.git/leafcutter-sync-with-main-reply.json`;
+const catchUpLog = `${worktreePath}/.git/leafcutter-sync-with-main.log`;
+const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...extra });
+const catchUpRun = catchUpMaker.ok ? shellStepReply(await shellStepDispatch(
+  `python3 ${makerQuote(catchUpScripts + "/sync_with_main.py")} --workspace ${makerQuote(worktreePath)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`,
+  "catch-up-step", "Catch-up"), "the catch-up step") : catchUpMaker;
+if (!catchUpRun.ok) return catchUpHalt(`Catch-up with origin/main gave no usable result: ${catchUpRun.reason}. Received: ${catchUpRun.received}. No pull request was opened. Diagnostics: ${catchUpLog}`);
+const catchUpRead = shellStepReply(await shellStepDispatch(
+  `python3 ${makerQuote(catchUpScripts + "/sync_with_main_answer.py")} --reply-file ${makerQuote(catchUpReply)}`,
+  "catch-up-reader", "Catch-up"), "the catch-up answer reader");
+if (!catchUpRead.ok) return catchUpHalt(`The catch-up answer reader gave no usable result: ${catchUpRead.reason}. Received: ${catchUpRead.received}. No pull request was opened. Diagnostics: ${catchUpLog}`);
+const catchUpVerdict = parseStepJson(catchUpRead.stdout) || {};
+const catchUpPayload = catchUpVerdict.payload || {};
+if (catchUpVerdict.decision !== "continue" || typeof catchUpPayload.judged_against !== "string") {
+  const conflicted = catchUpPayload.conflicted_files || [];
+  const deleted = (catchUpPayload.deleted_shared_content || []).map((d) => `${d.path} (${d.deleted_lines} deleted lines)`);
+  return catchUpHalt(
+    `Catch-up with origin/main stopped before the pull request: ${catchUpVerdict.reason || "the answer reader gave no decision"}. ` +
+    (conflicted.length ? `Conflicted files: ${conflicted.join(", ")}. ` : "") + (deleted.length ? `Deleted shared content: ${deleted.join(", ")}. ` : "") +
+    `Nothing was sent to origin; any merge is left in progress in ${worktreePath}. Diagnostics: ${catchUpLog}`,
+    { reason: catchUpVerdict.reason || null, reason_code: catchUpVerdict.reason_code || null, conflicted_files: conflicted, payload: catchUpPayload });
+}
+
 // Phase 6 — Pull Request: open against main (gh + EMU fallback) (BO-2400f-4)
 
 phase("Pull Request");

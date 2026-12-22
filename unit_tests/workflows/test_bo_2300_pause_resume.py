@@ -37,7 +37,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
 
 from _pause_shell_reply import absent_reply, pause_reply, written_record  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
 from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
-from _workflow_engine_harness import HarnessResult, finalize_baseline_responses, run_workflow_under_e2, workspace_ensure_reply  # noqa: E402
+from _workflow_engine_harness import HarnessResult, catch_up_continue_responses, finalize_baseline_responses, run_workflow_under_e2, workspace_ensure_reply  # noqa: E402
 from workflows._bo2300_step35_replies import STEP35_RESPONSES  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -62,16 +62,10 @@ _FINALIZE_PREFLIGHT_RESPONSES = {
         "number": 99,
         "url": "https://github.com/test/test/pull/99",
     },
-    # FIN-100h: step 2 must now be stubbed explicitly. It used to be omitted
-    # because the old control flow routed ANY unrecognised status onto the
-    # success path, so the harness's generic fallback happened to "work".
-    # Step 2 now halts on a status outside its contract (that catch-all else
-    # was recording refused merges as clean ones), so steering the run to
-    # step 4 — which is what this dict exists to do — requires a real status.
-    "step-2-merge-main": {
-        "status": "already_up_to_date",
-        "merge_strategy": "already_up_to_date",
-    },
+    # FIN-100h: step 2 must be stubbed explicitly -- an unrecognised or missing reply halts it, so steering
+    # the run to step 4 (what this dict exists to do) requires a real answer. BO-4500d-6: step 2 is the
+    # shared catch-up; "already up to date" is a continue with no merge commit.
+    **catch_up_continue_responses(),
     "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "abc1234", "origin_sha": "abc1234", "ahead_count": 0, "behind_count": 0},
     **STEP35_RESPONSES,
 }
