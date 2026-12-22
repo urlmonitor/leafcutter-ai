@@ -15,6 +15,7 @@ ARCHITECTURE: ``parse_request`` raises ``RequestError`` carrying the closed
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +53,8 @@ class Request:
     refresh_layout: bool = False  # TQ-700d-3-i: rebuild a stale prepared copy instead of refusing
     code_root: Path | None = None  # TQ-700d-4: a named altered copy whose scripts/ the tests import
     compare_base: str | None = None  # TQ-700b-1: compare the current tree against this base ref
+    base_answer: Path | None = None  # TQ-700b-2: a recorded base run answer to compare against
+    interpreter_root: Path | None = None  # TQ-700b-2: resolve the interpreter here, not in test_root
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -65,7 +68,21 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--refresh-layout", action="store_true")
     parser.add_argument("--code-root")
     parser.add_argument("--compare-base")
+    parser.add_argument("--base-answer")
     return parser
+
+
+def load_recorded(path: Path) -> dict:
+    """The recorded base run answer in *path* (one JSON object), or ``request_invalid``."""
+    try:
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("recorded base answer %s cannot be read: %s", path, exc)
+        raise RequestError("request_invalid",
+                           f"invalid request: --base-answer {path} cannot be read: {exc}") from exc
+    if not isinstance(recorded, dict):
+        raise RequestError("request_invalid", f"invalid request: --base-answer {path} is not one object")
+    return recorded
 
 
 def parse_request(argv: list[str]) -> Request:
@@ -85,8 +102,12 @@ def parse_request(argv: list[str]) -> Request:
     code_root = Path(ns.code_root) if ns.code_root else None
     if code_root is not None and not code_root.is_dir():
         raise RequestError("request_invalid", f"invalid request: --code-root {code_root} is not a directory")
+    if ns.base_answer and ns.compare_base:
+        raise RequestError("request_invalid",
+                           "invalid request: give --compare-base or --base-answer, not both")
     return Request(test_root, Path(ns.ac_root) if ns.ac_root else None, ns.ac_ids, ns.paths,
-                   ns.budget_seconds, ns.refresh_layout, code_root, ns.compare_base or None)
+                   ns.budget_seconds, ns.refresh_layout, code_root, ns.compare_base or None,
+                   Path(ns.base_answer) if ns.base_answer else None)
 
 
 def check_ac_store(ac_root: Path) -> None:

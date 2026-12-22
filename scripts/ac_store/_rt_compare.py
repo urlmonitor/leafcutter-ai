@@ -8,8 +8,11 @@ BUSINESS CONTEXT: A new breakage must be told apart from one that was already th
     missing at the base is marked absent without discarding the rest of the baseline, and
     a comparison of runs that judged nothing is refused instead of misleading.
 ARCHITECTURE: ``compare_runs(base, current)`` is pure: it reads only the two answers' own
-    per-test entries and outcomes, embeds both answers unchanged and returns
-    ``{comparable, outcome, reason, differing, base, current, tests}``. Refusals
+    facts, per-test entries and outcomes, embeds both answers unchanged and returns
+    ``{comparable, outcome, reason, differing, base, current, tests}``. Runs made differently
+    (interpreter path or version, strict, requested selection as a set, layout refused or a
+    prepared copy on one side only; TQ-700b-2, TQ-700b-2-i) are refused first as
+    runs_not_comparable naming every differing fact. Refusals
     (run_incomplete, run_not_judgeable) are decided before any test is sorted and carry no
     sorted entries. The sorting is table driven (``_BASE_STATE``, ``_CURRENT_STATE``,
     ``_CATEGORY``); when unsure whether a failure pre-existed the result is newly_failing.
@@ -100,11 +103,61 @@ def _refusal(base: dict, current: dict) -> dict | None:
     return None
 
 
+def _requested(run: dict) -> set[str]:
+    """The ids a run was asked for, as a set of normalised node ids (order never matters)."""
+    ids = (run.get("scope") or {}).get("requested") or []
+    return {i[2:] if i.startswith("./") else i for i in ids}
+
+
+def _layout_state(run: dict) -> dict:
+    """The layout facts that matter: its verdict and whether a prepared copy was imported."""
+    return {"layout": run.get("layout"), "prepared_copy": run.get("prepared_copy")}
+
+
+def _layout_differs(base: dict, current: dict) -> bool:
+    """True when either layout was refused or only one side imported a prepared copy."""
+    if "refused" in (base.get("layout"), current.get("layout")):
+        return True
+    return bool(base.get("prepared_copy")) != bool(current.get("prepared_copy"))
+
+
+def _differing_facts(base: dict, current: dict) -> list[dict]:
+    """Every run fact that differs between the two runs, each with both sides' values.
+
+    Judged on interpreter path and version, strict, the requested selection as a set and the
+    layout state; never on interpreter_source and never on fresh versus rebuilt.
+    """
+    out = []
+    pair = (base.get("interpreter") or {}, current.get("interpreter") or {})
+    if any(pair[0].get(k) != pair[1].get(k) for k in ("path", "version")):
+        out.append({"fact": "interpreter", "base": pair[0], "current": pair[1]})
+    if base.get("strict") != current.get("strict"):
+        out.append({"fact": "strict", "base": base.get("strict"), "current": current.get("strict")})
+    wanted = (_requested(base), _requested(current))
+    if wanted[0] != wanted[1]:
+        out.append({"fact": "selection", "base": sorted(wanted[0] - wanted[1]),
+                    "current": sorted(wanted[1] - wanted[0])})
+    if _layout_differs(base, current):
+        out.append({"fact": "layout", "base": _layout_state(base), "current": _layout_state(current)})
+    return out
+
+
+def _not_comparable(base: dict, current: dict, differing: list[dict]) -> dict:
+    """The refusal naming every differing run fact: not comparable, no sorted test."""
+    names = ", ".join(d["fact"] for d in differing)
+    return {"comparable": False, "outcome": "error", "reason": "runs_not_comparable",
+            "cause": f"the two runs were not made the same way; they differ in: {names}",
+            "differing": differing, "base": base, "current": current, "tests": []}
+
+
 def compare_runs(base: dict, current: dict) -> dict:
     """Compare two run answers and return the comparison answer (both embedded unchanged)."""
     refused = _refusal(base, current)
     if refused is not None:
         return refused
+    differing = _differing_facts(base, current)
+    if differing:
+        return _not_comparable(base, current, differing)
     tests = _sort_tests(base, current)
     outcome = "failed" if any(t["category"] == "newly_failing" for t in tests) else "passed"
     return {"comparable": True, "outcome": outcome, "reason": None, "differing": [],

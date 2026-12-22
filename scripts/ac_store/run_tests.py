@@ -10,7 +10,8 @@ BUSINESS CONTEXT: Every route, gate and helper that runs tests must read one
     named reason instead of a traceback or silence.
 ARCHITECTURE: Command line ``run_tests.py --test-root DIR [--ac-root DIR]
     [--ac-ids ID ...] [--paths PATH ...] [--budget-seconds N] [--refresh-layout]
-    [--compare-base REF]`` (TQ-700b-1: run base and current, print one comparison); also
+    [--compare-base REF | --base-answer FILE]`` (TQ-700b-1/-2: compare current with a base run
+    made in a checkout of REF under the workspace's interpreter, or with a recorded one); also
     importable (``main``). pytest starts as a subprocess with an argument list
     and no shell, under the project interpreter (project_python), with
     AC_ENFORCE_STRICT=1 and its working directory at the test root. Results come
@@ -225,7 +226,7 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         answer["stale_sources"] = verdict.stale_sources
         answer["refusal"] = (verdict.reason, verdict.cause)
         return None, True, None
-    judge, warnings = env.resolve_interpreter(request.test_root)
+    judge, warnings = env.resolve_interpreter(request.interpreter_root or request.test_root)
     answer["interpreter"] = {"path": judge.display, "version": env.version_of(judge.argv)}
     answer["interpreter_source"] = judge.source
     answer["warnings"].extend(warnings)
@@ -328,15 +329,19 @@ def execute(request: rq.Request, answer: dict) -> dict:
 
 def run_request(request: rq.Request) -> dict:
     """The answer for *request*: one run, or a before-and-after comparison (TQ-700b-1)."""
-    if request.compare_base is None:
+    if request.compare_base is None and request.base_answer is None:
         return execute(request, base_answer(uuid.uuid4().hex))
-    with tempfile.TemporaryDirectory(prefix="rt_base_") as tmp:
-        dest = Path(tmp) / "base"
-        checkout_base(request.test_root, request.compare_base, dest)
-        base_run = execute(dataclasses.replace(request, test_root=dest, compare_base=None),
-                           base_answer(uuid.uuid4().hex))
-    current_run = execute(dataclasses.replace(request, compare_base=None),
-                          base_answer(uuid.uuid4().hex))
+    plain = dataclasses.replace(request, compare_base=None, base_answer=None)
+    if request.base_answer is not None:  # a recorded base run (TQ-700b-2)
+        base_run = rq.load_recorded(request.base_answer)
+    else:
+        with tempfile.TemporaryDirectory(prefix="rt_base_") as tmp:
+            dest = Path(tmp) / "base"
+            checkout_base(request.test_root, request.compare_base, dest)
+            # the base checkout has no .venv of its own: use the workspace's interpreter
+            base_run = execute(dataclasses.replace(plain, test_root=dest, interpreter_root=request.test_root),
+                               base_answer(uuid.uuid4().hex))
+    current_run = execute(plain, base_answer(uuid.uuid4().hex))
     return compare_runs(base_run, current_run)
 
 
