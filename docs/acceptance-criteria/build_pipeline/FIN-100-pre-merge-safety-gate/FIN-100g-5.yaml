@@ -1,0 +1,80 @@
+id: FIN-100g-5
+title: "Pre-flight finds the work's existing workspace with one maker locate, never ensures a new one"
+component: finalize
+components:
+  - finalize
+  - build_pipeline
+status: active
+level: L2
+parent: FIN-100g
+req_status: active
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: pipeline
+risk_surface: safety
+criteria: |
+  Given /finalize-feature is invoked with a branch-or-name argument
+  And no workspace location is handed in (args.workspace, args.worktree_path and
+  args.workspace_path are all absent)
+  When the pre-flight resolves which workspace to operate on
+  Then it sends exactly one read-only maker 'locate' command through the existing
+  workspace step, naming the work by kind and slug: an argument "<kind>/<slug>" with a
+  maker kind names that kind's workspace, any other argument is a feature slug
+  And when the maker answers ok it finalizes that existing workspace, its branch
+  taken from the maker's answer
+  And when the maker refuses (NOT_FOUND, INCOMPLETE) or the reply is unusable, the
+  workflow stops with status error naming the argument and quoting the maker's
+  answer, and creates nothing
+  And finalize never sends the maker's ensure command for the work's workspace when
+  no location is handed in (Step 0's throwaway baseline copy, kind scratch, is unchanged)
+  And the bug symptom ("/finalize-feature <branch-or-name> run without a handed-in
+  workspace asks the maker to ENSURE a new feature workspace, so it creates an empty
+  fresh workspace off origin/main instead of finalizing the work's own existing
+  workspace; the real workspace is never finalized or cleared and workspaces pile
+  up.") must not occur
+depends_on:
+  - FIN-100g
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements: |
+  - SURFACE: templates/workflows-js/finalize-feature.js, the pre-flight workspace
+    resolution (was workspaceEnsure with kind 'feature' and a slug derived from the
+    argument).
+  - LOOKUP: when no location is handed in, ONE maker 'locate --kind <k> --slug <s>'
+    dispatched through workspaceDispatch (label workspace-ensure, unchanged), accepted
+    with workspaceAcceptAnswer like any maker answer.
+  - REFUSE: a refused or unusable answer -> status error naming the argument; no
+    fallback to ensure.
+  - HANDED IN: a handed-in location is still confirmed with the maker's verify,
+    unchanged.
+test_spec:
+  - name: test_fin_100g_5_bare_argument_locates_the_feature_workspace_without_ensure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    description: "Run finalize with a bare argument and no handed-in workspace; assert exactly one maker locate command (kind feature, that slug) is sent, no ensure command is sent, and the run operates on the located workspace."
+  - name: test_fin_100g_5_kind_prefixed_argument_locates_that_kind
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    description: "An argument 'epic/<slug>' or 'feature/<slug>' locates that kind with the bare slug."
+  - name: test_fin_100g_5_not_found_stops_with_error_naming_the_argument
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: unit
+    description: "A NOT_FOUND refusal from locate ends the run with status error naming the argument and quoting the refusal; no ensure is sent and no later step runs."
+test_rationale: "The defect is a control-flow choice in the workflow body (ensure vs locate), so the tests drive the real pre-flight through the E2 harness and assert on the commands actually sent and the workspace actually used, not on source text."
+doc_links:
+  - path: "templates/workflows-js/finalize-feature.js"
+    relevance: "Pre-flight workspace resolution: one read-only maker locate instead of ensure"
+  - path: "docs/how-to/get-a-workspace.md"
+    relevance: "Workspace maker commands (locate, ensure) and their JSON answers"
+origin_agent: "BrainCandy"
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/workflows/test_fin_100g_5_finalize_finds_existing_workspace.py]
+implemented_by: [templates/workflows-js/finalize-feature.js]
+notes: "Authored by /quick-fix. Root cause: Pre-flight always called workspaceEnsure with kind 'feature' and a slug derived from the argument, which creates rather than finds. Fix: when no location is handed in, send ONE read-only maker 'locate --kind --slug' through the same workspace step, so the answer shape and dispatch label stay unchanged; a refusal stops the run."

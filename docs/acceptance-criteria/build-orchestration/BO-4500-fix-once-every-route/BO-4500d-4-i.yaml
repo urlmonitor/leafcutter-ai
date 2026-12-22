@@ -1,0 +1,201 @@
+id: BO-4500d-4-i
+title: "A second call that finds conflict markers or unmerged paths left behind answers conflict again and records nothing -- a markdown heading underline is not a marker"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given the step's previous call answered conflict on [docs/x.md, src/a.py],
+  And src/a.py has since been staged but still contains a line starting with "<<<<<<< " and a
+    line starting with ">>>>>>> ",
+  And docs/x.md has been cleanly resolved and staged,
+  When the catch-up step is called again,
+  Then the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that
+    conflict markers remain in it,
+  And reason_code is conflict_markers_remain,
+  And the published answer reader decides stop for this answer, for a person, carrying the reason
+    and src/a.py, and never decides a hand-off to the conflict resolver,
+  And no merge commit exists after the call, and the merge is still in progress.
+
+  Given the step's previous call answered conflict on [docs/x.md, src/a.py], and only docs/x.md has
+    since been resolved and staged, leaving src/a.py unmerged,
+  When the step is called again,
+  Then the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists
+    after the call.
+
+  Given the step's previous call answered conflict on [docs/guide.md], which has since been
+    resolved and staged, and whose resolved content contains a heading underlined by a line
+    "=======" with no "<<<<<<< " or ">>>>>>> " line anywhere in the file,
+  When the step is called again,
+  Then docs/guide.md is not reported as holding conflict markers, and the answer is merged.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: templates/agents/conflict-resolver.md
+    relationship: describes
+    status: exists
+    relevance: "The resolver checks for leftover markers only in Python source files (:132-133); for every other file the step's check is the only one."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The marker scan covers every file in the recorded conflicted set of the merge in progress (the
+    continuation record), and only those files. A marker is a line that starts with "<<<<<<< " or
+    ">>>>>>> ". A "=======" line is not a marker on its own. Binary files in the set are judged by
+    git's unmerged status only.
+  - >-
+    On a second conflict answer, conflicted_files is the sorted union of the paths still unmerged
+    and the paths still holding markers. reason_code is conflict_markers_remain when any file holds
+    markers, and conflict_unmerged_paths otherwise. Nothing is recorded, and the merge stays in
+    progress.
+  - >-
+    The reader decision in the first scenario is the published reader's own (BO-4500d-1-ii,
+    templates/scripts/sync_with_main_answer.py) applied to the step's real answer; this record adds
+    no second mapping and does not change the reader.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500d-1
+    contract: "conflict + conflict_markers_remain / conflict_unmerged_paths."
+  - ac_id: BO-4500d-1-ii
+    contract: "The reader's decision for conflict + conflict_markers_remain: {decision: \"stop\", reason: the answer's reason, reason_code: \"conflict_markers_remain\", payload: {conflicted_files}}, never hand_off_resolver."
+test_intent:
+  - clause: "the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that conflict markers remain in it"
+    needs_test: true
+    reason: Staging clears git's unmerged flag, so "only git's unmerged list is checked", the named wrong version, misses a staged file with markers.
+  - clause: "reason_code is conflict_markers_remain"
+    needs_test: true
+    reason: The reader routes conflict by reason_code, so answering conflict_unmerged_paths here would send staged files to a resolver that finds nothing to do.
+  - clause: "the published answer reader decides stop for this answer, for a person, carrying the reason and src/a.py, and never decides a hand-off to the conflict resolver"
+    needs_test: true
+    reason: Only feeding the step's real answer to the reader proves the step and the reader agree, and a hand-off here makes a graph loop.
+  - clause: "no merge commit exists after the call, and the merge is still in progress"
+    needs_test: true
+    reason: Committing a file with markers in it would ship broken content to the branch.
+  - clause: "the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists after the call"
+    needs_test: true
+    reason: A partly resolved merge is a separate path from leftover markers, and git refuses the commit with a generic error unless the step catches it first.
+  - clause: "docs/guide.md is not reported as holding conflict markers, and the answer is merged"
+    needs_test: true
+    reason: '"A lone ======= line is a marker", the named wrong version, false-halts on every setext heading in markdown.'
+test_spec:
+  - name: test_staged_file_with_markers_is_reported_as_still_conflicted
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "After a conflict answer on [docs/x.md, src/a.py], src/a.py is staged but still has a line starting with seven less-than signs and one with seven greater-than signs while docs/x.md is cleanly resolved; runs the step as a subprocess; asserts conflict, conflicted_files exactly [src/a.py] and reason_code conflict_markers_remain."
+    proves_clause: "the answer is conflict, with conflicted_files exactly [src/a.py] and a reason stating that conflict markers remain in it"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check only git's unmerged list
+      - drop the marker scan condition
+  - name: test_marker_answer_carries_reason_code_conflict_markers_remain
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; asserts reason_code is conflict_markers_remain. A second run where src/a.py is left unmerged and docs/x.md still holds markers asserts the code is still conflict_markers_remain, and a run with only an unmerged file asserts conflict_unmerged_paths."
+    proves_clause: "reason_code is conflict_markers_remain"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer conflict_unmerged_paths for a staged file that holds markers
+      - drop the marker scan condition
+  - name: test_answer_reader_decides_stop_for_the_real_markers_answer
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same fixture; pipes the step's real stdout into the published answer reader CLI (templates/scripts/sync_with_main_answer.py, declared by BO-4500d-1-ii) as a subprocess; asserts decision stop with the answer's reason and payload conflicted_files [src/a.py], and never hand_off_resolver."
+    proves_clause: "the published answer reader decides stop for this answer, for a person, carrying the reason and src/a.py, and never decides a hand-off to the conflict resolver"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - map conflict to a hand-off to the resolver by status alone
+      - hand a staged file with markers to the conflict resolver
+  - name: test_marker_refusal_records_nothing_and_keeps_the_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts HEAD is unchanged, no new commit exists and MERGE_HEAD is still present."
+    proves_clause: "no merge commit exists after the call, and the merge is still in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - commit a file that still holds markers
+  - name: test_partly_resolved_merge_reports_the_unmerged_file_only
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Only docs/x.md resolved and staged, src/a.py left unmerged; asserts conflict with conflicted_files exactly [src/a.py] and reason_code conflict_unmerged_paths and no new commit."
+    proves_clause: "the answer is conflict with conflicted_files exactly [src/a.py], and no merge commit exists after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_setext_heading_underline_is_not_a_conflict_marker
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "docs/guide.md resolved with a heading underlined by a line of equals signs and no less-than or greater-than marker lines; asserts it is not reported as holding markers and the answer is merged."
+    proves_clause: "docs/guide.md is not reported as holding conflict markers, and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - treat a lone equals line as a marker
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-markers-remain-stops
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 4: "conflict markers left in a file the resolver claims resolved" is a named answer,
+  never clean. Staging a file clears git's unmerged flag even when the markers are still in it, so
+  git's own unmerged list cannot catch the first scenario; the step must look at the content.
+
+  Which files are checked for markers: every file that was in the merge's conflicted set (the
+  step's own record of the first call). A whole-tree scan would flag fixture files that legitimately
+  contain marker text; a scan of only git's current unmerged list misses staged files.
+
+  WHY conflict_markers_remain IS STOP, NOT A HAND-OFF (independent review S2, 2026-12-21). The
+  conflict resolver works from git's own unmerged list; the caller's list is a hint only
+  (conflict-resolver.md :68-72). Once src/a.py is staged, git's unmerged list is empty, so a
+  resolver handed this answer would find nothing to do, and a graph that hands it off again on the
+  next call loops. The answer reader (BO-4500d-1-ii) therefore maps conflict + conflict_markers_remain
+  to stop, for a person, who removes the markers, stages the file and calls again. conflict +
+  conflict_unmerged_paths (second scenario) still maps to a hand-off, because those paths are on
+  git's unmerged list. When both kinds are present the code is conflict_markers_remain and the
+  decision is stop.
+
+  The third scenario is the false positive a naive "=======" match produces on a markdown setext
+  heading. Named wrong versions: "only git's unmerged list is checked" (fails 1); "a lone ======= line
+  is a marker" (fails 3).

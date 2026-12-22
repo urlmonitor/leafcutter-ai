@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -40,9 +40,9 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/graph.py
+- path: kernel/standalone_agent/graph/factory.py
   state: to_be_created
-- path: kernel/standalone_agent/graph_hooks.py
+- path: kernel/standalone_agent/graph/hooks.py
   state: to_be_created
 it_requirements:
 - Hooks must be resolved only through the trusted callable registry the caller supplies in code; template data may name hooks only by dotted registry identifier.
@@ -67,7 +67,7 @@ test_spec:
     angle: discrimination
     description: "Preparation, pre-node, provider call, post-validator, validate, publish appear in that order in the trace."
     proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -81,7 +81,7 @@ test_spec:
     angle: criterion
     description: "Same declared order for the catalog role and the injected fake-specialist role."
     proves_clause: "the same declared order holds whether the role is the real catalog role or the injected fake role, so hook ordering is role-independent"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_injected_fake_role_is_never_admitted_as_cli_role
@@ -91,7 +91,7 @@ test_spec:
     angle: criterion
     description: "The injected fake role does not appear in the catalog or the CLI admitted role set."
     proves_clause: "the injected fake role is never admitted as a CLI-invocable role"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_hook_graph_runs_through_factory_with_trusted_registry
@@ -101,7 +101,7 @@ test_spec:
     angle: reachability
     description: "Runs the factory with a trusted registry and the three hooks, asserting the real trace."
     proves_clause: "the hooks fire in declared phase order around the single provider call — preparation, pre-node, provider call, post-validator, validate, publish —"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:

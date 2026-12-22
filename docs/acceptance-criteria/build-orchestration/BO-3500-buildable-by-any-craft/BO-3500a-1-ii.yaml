@@ -7,9 +7,9 @@ component: build-orchestration
 level: L3
 status: active
 req_status: draft
-work_status: todo
-readiness: draft
-priority: medium
+work_status: done
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a build set containing a member that declares no producing craft at all,
@@ -27,14 +27,37 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The producing-craft field is optional on a requirement, so an absent declaration is a legitimate and common state rather than a defect — roughly three hundred records in the store carry none."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "Stage C (§2.2) picks each AC's producer from assigned_agent; this record fixes the answer when the field is absent. Built in the framework-neutral dispatch step (§4.1), not in the frozen JS route (§7.1)."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_dispatch_plan.py
+    state: to_be_created
+  - path: config/fast_lane_roster.json
+    state: to_be_created
 it_requirements:
-  - "Undeclared means `assigned_agent` absent or null on the record. compute_producibility_verdict in scripts/build_orchestration/fast_lane.py already treats absence as producible — preserve that default rather than re-deciding it here; roughly 312 records depend on it."
-  - "DISTINGUISHABILITY MUST BE A FIELD, NOT A WORDING. The dispatch plan entry carries `source: 'declared'|'default'` and the run's outcome record reproduces it, so a caller can branch on it. A prose difference in the log does not satisfy the criterion — same rule as BO-3500a-2's machine-distinguishability clause, and for the same downstream reason: BO-3500d must not count three hundred unstated intentions as declared code work."
-  - "The default producer is read from ONE declared place (the run's roster/default configuration), not restated at each dispatch site. A default duplicated across call sites is a config value with two sources, which is the same defect shape as a duplicated enum."
-  - "Absence is not a refusal: the run proceeds. Do not route an undeclared member into the BO-3500a-2 defective-declaration path — an absent declaration and an unresolvable one have different owners and different remedies."
-  - "NO PRESENCE-ONLY ASSERTIONS. The distinguishability test must read the `source` value out of the run's own output and assert two members that route to the SAME craft still differ in it."
+  config_schema_fragment:
+    dispatch_plan_member_source:
+      type: string
+      enum: [declared, default]
+      description: "Carried on every dispatch plan entry and reproduced on the step's per-member account"
+  n_location_rule: "1"
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+    - "Undeclared means assigned_agent absent or null on the record. compute_producibility_verdict in scripts/build_orchestration already treats absence as producible. Preserve that default rather than re-deciding it here; roughly 312 records depend on it."
+    - "DISTINGUISHABILITY MUST BE A FIELD, NOT A WORDING. The dispatch plan entry carries source 'declared' or 'default', and the step's returned per-member account reproduces it, so a caller (the CLI, a graph node) can branch on it. A prose difference in a log does not satisfy the criterion. Same rule as BO-3500a-2's machine-distinguishability clause, and for the same downstream reason: BO-3500d must not count three hundred unstated intentions as declared code work."
+    - "The default producer is read from ONE declared place: the default_producer key of the roster file BO-3500a-1 introduces. It must not be restated at any call site. A default duplicated across call sites is a config value with two sources, the same defect shape as a duplicated enum."
+    - "The run's account here is the dispatch step's returned value (BO-3500a-1). Relaying it into a route's outcome record is ADR-086 stage-A wiring and is out of scope; templates/workflows-js/fast-lane-ship.js is not edited (ADR-086 §7.1)."
+    - "Absence is not a refusal: the run proceeds. Do not route an undeclared member into the BO-3500a-2 defective-declaration path — an absent declaration and an unresolvable one have different owners and different remedies."
+    - "NO PRESENCE-ONLY ASSERTIONS. The distinguishability test must read the source value out of the step's own output and assert that two members routed to the SAME craft still differ in it."
 delivers_to: null
 expects_from:
   ac_id: BO-3500a-1
@@ -45,28 +68,71 @@ test_spec:
     framework: pytest
     type: integration
     angle: criterion
-    description: "A member with assigned_agent absent is dispatched to the configured default craft and the run reaches its normal ending; absence alone never stops the run."
+    description: "A member with assigned_agent absent (key omitted) is dispatched to the configured default craft through a stub dispatcher and the step reaches its normal ending; absence alone never stops the run or yields a refusal."
+    proves_clause: "the member is routed by the project's standing default for an undeclared producer, and the run proceeds — an absent declaration is not by itself a reason to stop,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_run_account_records_routed_by_default
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "The outcome entry for the undeclared member carries source == 'default'."
+    description: "The per-member account entry for the undeclared member carries source == 'default'."
+    proves_clause: "the run's account of what it did records that this member was routed by default rather than by declaration,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_declared_and_undeclared_members_routing_to_the_same_craft_remain_distinguishable
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
-    description: "Two members, one declaring python-coder and one declaring nothing, both dispatch to python-coder; assert their `source` values differ and that a consumer branching on the field separates them."
+    description: "Two members, one declaring python-coder and one declaring nothing, both dispatch to python-coder; assert their source values differ and that a consumer branching on the field separates them."
+    proves_clause: "a member routed by default is distinguishable, in that account, from a member that declared the same craft explicitly."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_default_craft_read_from_one_configured_place
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
-    description: "Change the configured default in the run's roster input and assert every undeclared member's routing changes with it — a second hard-coded default at any call site fails."
+    description: "Change default_producer in the run's roster input and assert every undeclared member's routing changes with it; a second hard-coded default at any call site fails."
+    proves_clause: "the member is routed by the project's standing default for an undeclared producer, and the run proceeds — an absent declaration is not by itself a reason to stop,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_cli_marks_undeclared_member_as_default_in_json
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run fast_lane.py with the dispatch-plan subcommand as a subprocess over a store holding one undeclared and one python-coder-declaring member; assert exit 0 and JSON members entries with source default and declared respectively."
+    proves_clause: "the run's account of what it did records that this member was routed by default rather than by declaration,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a sibling _fl_ step module in the same area, a pure Python function exposed through a fast_lane.py CLI subcommand, the shape the new dispatch module must follow
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -116,7 +116,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         self.fixture_path = self.write("BO-2400a-3-i.yaml", _AC_FIXTURE_SOURCE.read_bytes())
 
     def test_work_status_value_is_updated(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """After the call, work_status parses to the new value on disk."""
@@ -130,7 +130,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         )
 
     def test_diff_is_exactly_one_changed_line(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """Before/after content differs on EXACTLY the work_status line (a literal one-line diff)."""
@@ -157,7 +157,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         )
 
     def test_authored_key_order_preserved(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """Top-level key order in the file must match the authored order."""
@@ -178,7 +178,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         )
 
     def test_block_scalars_survive_byte_identically(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """The `criteria: |` and `notes: |` block scalars must be byte-identical after the update."""
@@ -211,7 +211,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         )
 
     def test_amended_by_list_survives_byte_identically(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """The amended_by list must be byte-identical after the update."""
@@ -236,7 +236,7 @@ class TestUpdateAcWorkStatusPreservesFormatting(_StoreCase):
         )
 
     def test_round_trip_twice_still_one_line_diff(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """Two sequential updates (todo -> in_progress -> done) still leave a one-line diff."""
@@ -280,7 +280,7 @@ class TestUpdateAcWorkStatusPreservesComments(_StoreCase):
         self.fixture_path = self.write("BO-2400a.yaml", _AC_FIXTURE_SOURCE_WITH_COMMENT.read_bytes())
 
     def test_inline_comment_survives(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """The inline trailing comment on child_limit_override survives verbatim."""
@@ -337,7 +337,7 @@ class TestUpdateAcWorkStatusHandlesEdgeCaseFormatting(_StoreCase):
         return path
 
     def test_unusual_spacing_around_colon_still_updates_correctly(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: boundary
         """A work_status line with extra spaces after the colon is still found and updated."""
@@ -364,7 +364,7 @@ class TestUpdateAcWorkStatusHandlesEdgeCaseFormatting(_StoreCase):
         )
 
     def test_quoted_work_status_value_still_updates_correctly(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: boundary
         """A work_status line whose value is quoted is still found and updated."""
@@ -411,7 +411,7 @@ class TestWorkStatusKeyAbsent(_StoreCase):
         return self.write(source.name, source.read_bytes())
 
     def test_absent_work_status_is_added_not_raised(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: boundary
         """The key is created, and the call does not raise."""
@@ -429,7 +429,7 @@ class TestWorkStatusKeyAbsent(_StoreCase):
         )
 
     def test_adding_the_key_changes_exactly_one_line(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: boundary
         """Creating the key is still a minimal, formatting-preserving edit."""
@@ -449,7 +449,7 @@ class TestWorkStatusKeyAbsent(_StoreCase):
         )
 
     def test_every_other_byte_survives_when_the_key_is_added(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: boundary
         """The rest of the real record is untouched by the insertion."""
@@ -468,7 +468,7 @@ class TestWorkStatusKeyAbsent(_StoreCase):
             )
 
     def test_ambiguous_multiple_matches_still_raise(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: failure
         """Two column-0 work_status lines remain a hard error (here: the answer refused_duplicate_key)."""
@@ -488,7 +488,7 @@ class TestDocstringHonesty(_StoreCase):
     """The preservation claim in the subject's docstring must match what is guaranteed."""
 
     def test_docstring_claims_the_tested_preservation_guarantee(self) -> None:
-        # covers: KI-BO-003
+        # refs: KI-BO-003
         # covers: BO-2400e-4
         # angle: criterion
         """The writer's docstring names byte/format/comment/order preservation AND the claim is true."""

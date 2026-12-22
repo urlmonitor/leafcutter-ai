@@ -169,6 +169,44 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         help="Comma-separated AC ids to check.",
     )
     cp2.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
+    cp2.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
+
+    # --- dispatch_plan (BO-3500a-1) ---
+    dp = subparsers.add_parser(
+        "dispatch_plan",
+        help=(
+            "Print the per-member craft dispatch plan as JSON (BO-3500a-1). "
+            "Exits 1 with a refusal JSON when a member's craft is off-roster."
+        ),
+    )
+    dp.add_argument("--ac-ids", required=True, metavar="IDS", help="Comma-separated AC ids.")
+    dp.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
+    dp.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
+
+    # --- roster (BO-3500a-3) ---
+    ro = subparsers.add_parser(
+        "roster",
+        help="Print the crafts this run can dispatch as JSON {crafts}; builds nothing (BO-3500a-3).",
+    )
+    ro.add_argument("--roster", default=None, metavar="JSON", help="Roster file (default: config/fast_lane_roster.json).")
+
+    # --- buildability-report (BO-3500d-1) ---
+    # allow_abbrev=False: "--ac" must not abbreviate to "--ac-root"; the report
+    # accepts no component / craft / id argument, defaulted or inferred.
+    br = subparsers.add_parser(
+        "buildability-report",
+        allow_abbrev=False,
+        help=(
+            "Print the whole-backlog buildability report as JSON (BO-3500d-1). "
+            "Read-only; takes no component, craft or AC id."
+        ),
+    )
+    br.add_argument(
+        "--ac-root",
+        default="docs/acceptance-criteria",
+        metavar="DIR",
+        help="Root of AC YAML store (default: docs/acceptance-criteria).",
+    )
 
     # --- claim ---
     claim_p = subparsers.add_parser(

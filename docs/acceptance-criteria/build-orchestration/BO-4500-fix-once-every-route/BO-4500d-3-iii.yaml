@@ -1,0 +1,166 @@
+id: BO-4500d-3-iii
+title: "'Already up to date' is still compared with the shared line, so content lost in an earlier merge is caught, not blessed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given origin's main at M1 grew docs/agents/cards/card.md from 1 to 43 lines,
+  And feature/x already carries a committed merge of M1 in which card.md was left at 1 line,
+  And origin's main is still M1, so feature/x already contains it,
+  When the catch-up step is called,
+  Then the answer is deletions_found, not up_to_date,
+  And deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines,
+  And judged_against is M1, and no new commit is made and no merge is started.
+
+  Given origin's main at M1 has src/a.py with the 12 lines "L1" to "L12",
+  And feature/x carries a committed merge of M1 that kept all 12 lines, after which feature/x's own
+    ordinary commit F3 deleted the line "L7" from src/a.py,
+  And feature/x holds every other line and file M1 has, and origin's main is still M1,
+  When the step is called,
+  Then the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal
+    to M1,
+  And own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty,
+    and HEAD is unchanged.
+depends_on: [BO-4500d-3]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "2026-09-07: git restore mid-merge reverted main's side of docs/agents/cards/ (a file went from 43 lines to 1) and the merge was committed; the later audit was the only remaining defence."
+  - path: templates/workflows-js/finalize-feature.js
+    relationship: describes
+    status: exists
+    relevance: "Step 2 :800-804 returns already_up_to_date on 'merge-base --is-ancestor' alone, with no audit -- the weaker copy this record replaces."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    up_to_date is never decided by ancestry alone. When the fetched tip is already contained in
+    HEAD, the step still runs the full audit of HEAD's tree against the fetched tip (BO-4500d-3
+    rules, own-deletion attribution included). It answers up_to_date only when nothing of the
+    shared line is lost.
+  - >-
+    On this path the step makes no commit and starts no merge. A deletions_found here therefore
+    carries merge_in_progress false, merge_sha null and merge_commits []. The person restores the
+    lines in an ordinary commit and calls again.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "up_to_date / deletions_found with audit figures; merge_in_progress false on this path."
+test_intent:
+  - clause: "the answer is deletions_found, not up_to_date"
+    needs_test: true
+    reason: Answering up_to_date on ancestry alone is finalize Step 2 today and would have blessed the 2026-09-07 loss.
+  - clause: "deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines"
+    needs_test: true
+    reason: The 42-line count is the incident reproduced, and it proves the audit really ran on the up-to-date path.
+  - clause: "judged_against is M1, and no new commit is made and no merge is started"
+    needs_test: true
+    reason: Starting a merge on an up-to-date branch would leave a no-op merge in progress for the next call to mistake as its own.
+  - clause: "the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal to M1"
+    needs_test: true
+    reason: The clean up-to-date case must still carry audit figures, proving the audit ran and was not skipped.
+  - clause: "own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty, and HEAD is unchanged"
+    needs_test: true
+    reason: Without line-by-line attribution on this path, F3's removal of "L7" would either halt the branch as shared loss or vanish from own_deletions.
+test_spec:
+  - name: test_committed_lossy_merge_is_not_blessed_as_up_to_date
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "feature/x already carries a merge of M1 that left card.md at 1 line while M1 has 43; origin main is still M1; runs the step as a subprocess; asserts deletions_found and not up_to_date."
+    proves_clause: "the answer is deletions_found, not up_to_date"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - answer up_to_date on ancestry alone
+      - the gate always allows
+  - name: test_up_to_date_path_counts_forty_two_deleted_lines
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines on the already-contained path."
+    proves_clause: "deleted_shared_content lists docs/agents/cards/card.md with 42 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - skip the audit when the shared line is an ancestor
+  - name: test_up_to_date_path_makes_no_commit_and_starts_no_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Asserts judged_against is M1, HEAD is unchanged, no MERGE_HEAD, merge_in_progress false, merge_sha null and merge_commits empty."
+    proves_clause: "judged_against is M1, and no new commit is made and no merge is started"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - start a no-op merge on an up to date branch
+  - name: test_clean_up_to_date_answer_still_carries_audit_figures
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "F3 fixture: M1's src/a.py has L1..L12; feature/x carries a committed merge of M1 that kept all 12 lines, after which ordinary commit F3 deleted L7; feature/x holds every other line and file of M1 and origin is still M1. Asserts status up_to_date, judged_against and audit.compared_against equal M1, and audit.result_tree and audit.shared_tree present, with files_differing greater than 0."
+    proves_clause: "the answer is up_to_date with judged_against equal to M1 and audit.compared_against equal to M1"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_own_removals_are_listed_and_head_unchanged_on_the_up_to_date_path
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Same F3 / L7 fixture; asserts own_deletions equals exactly one entry for src/a.py with deleted_lines 1 and whole_file false, deleted_shared_content is an empty list, and HEAD is unchanged after the call (no new commit, no MERGE_HEAD)."
+    proves_clause: "own_deletions lists exactly src/a.py with 1 deleted line, deleted_shared_content is empty, and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the own ordinary commit condition
+      - every deletion halts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: independent-review-2026-12-21-concrete-up-to-date-values
+    by: business-analyst
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  PO CHALLENGE 2 -- CONFIRMED. The 2026-09-07 loss was in an already-committed merge. An
+  "up to date" answer that skips the audit would have blessed it. The first scenario is that
+  incident as a fixture (43 -> 1 lines, 42 deleted).
+
+  Named wrong version: "if the shared line is an ancestor of HEAD, answer up_to_date without
+  comparing" (finalize Step 2 today).
+
+  No merge is started on this path, so nothing is left in progress; the person restores the lines
+  in an ordinary commit and calls again.
+
+  INDEPENDENT REVIEW S7 (2026-12-21): the second scenario now has a concrete history (F3, an
+  ordinary commit after the merge, deletes "L7" of a 12-line file) and concrete expected values.

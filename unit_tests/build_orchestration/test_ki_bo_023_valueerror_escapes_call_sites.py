@@ -256,7 +256,7 @@ class TestClaimBuildSetDoesNotLeakValueError(_RealAcStoreMixin, unittest.TestCas
 
     @unittest.expectedFailure
     def test_claim_build_set_does_not_leak_valueerror(self) -> None:
-        # covers: KI-BO-023
+        # refs: KI-BO-023
         """claim_build_set must not propagate ValueError to its caller.
 
         A malformed record (two column-0 work_status: lines) sits in the
@@ -313,7 +313,7 @@ class TestClaimedRecordsAreNotStrandedWhenClaimAborts(_RealAcStoreMixin, unittes
 
     @unittest.expectedFailure
     def test_records_already_flipped_are_not_stranded_when_claim_aborts(self) -> None:
-        # covers: KI-BO-023
+        # refs: KI-BO-023
         """No AC may be left work_status: in_progress on disk without being
         named in the returned `claimed` list.
 
@@ -388,7 +388,7 @@ class TestReleaseClaimCompletesDespiteOneBadRecord(_RealAcStoreMixin, unittest.T
 
     @unittest.expectedFailure
     def test_release_claim_completes_every_record_despite_one_bad_record(self) -> None:
-        # covers: KI-BO-023
+        # refs: KI-BO-023
         """release_claim must still release every OTHER record even when one
         record in the middle of the list cannot be updated.
 
@@ -452,7 +452,7 @@ class TestMarkDoneBuiltAcsDoesNotLeakValueError(_RealAcStoreMixin, unittest.Test
 
     @unittest.expectedFailure
     def test_mark_done_built_acs_does_not_leak_valueerror(self) -> None:
-        # covers: KI-BO-023
+        # refs: KI-BO-023
         """mark_done_built_acs must not propagate ValueError to its caller.
 
         All three records were built and all three passed their coverage

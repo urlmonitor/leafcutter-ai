@@ -1,0 +1,188 @@
+id: DK-1000e-2
+title: A decision already waiting on you when the update arrives can be answered from the terminal without
+  restarting it
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3
+    before the update was installed, started by a session using the old relaying skill,
+  And the decision recorded an earlier answer "approve" to question q-scope-7c7d, relayed by that
+    session before the update,
+  When the person runs `leafcutter answer` after the update,
+  Then the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text
+    exactly as recorded before the update,
+  And the person's answer "approve" is accepted, recorded with the channel "terminal", and the
+    decision continues as the same run from revision 3 without repeating research it had finished,
+  And the earlier relayed answer to q-scope-7c7d stays as it was recorded, is not asked again and does
+    not stop the decision.
+depends_on:
+- DK-1000e
+- DK-1000e-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/persistence/run_takeover.py
+  state: to_be_created
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+- path: kernel/adapters/cli.py
+  state: existing
+it_requirements:
+- 'Take-over of runs stored at the old default location (the run root inside a checkout, default .leafcutter/kernel)
+  covers the main checkout and every worktree of the project that git lists at take-over time, and carries everything
+  a decision needs to resume at its recorded revision: its run directory (run.json, interactions/, submissions/,
+  artifacts) and its checkpoint state, wherever the old run root keeps it.'
+- 'Take-over copies, verifies and then marks; it never deletes (decision in notes): each run is copied into <operational_log_root>/runs/<run-id>/
+  through a temporary directory and renamed into place only after every file''s content is verified equal, then
+  a marker file in the old run root names the destination and the time. A run id already present at the destination
+  with equal content is skipped; with different content it is not overwritten and is reported as a conflict naming
+  both paths.'
+- 'Idempotent and cheap: take-over runs before any run list, status or answer read while an old location without
+  its marker exists; a second run changes nothing and costs no more than a marker check, so the 1-second list budget
+  of DK-900e-2 holds.'
+- 'Ledger entries recorded before the update (no channel field) are honoured as recorded: they count as the answer
+  to their question, are never re-checked against the channel rule and are never asked again (DK-900f-5 optional
+  channel field).'
+- Take-over logs one line per run taken over and per conflict at INFO / WARNING and writes nothing outside the durable
+  run location and the old location's marker.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000e-2-i
+  agent: python-coder
+  contract: The run take-over routine (copy, verify, rename into place, marker in the old location, conflict report)
+    for one old run location.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: The terminal answer command lists kernel decision questions from the kernel's run store.
+- ac_id: DK-1000e-1
+  contract: Kernel decision runs that accept a terminal answer through the shared core and honour ledger entries
+    recorded before the update.
+test_intent:
+- clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded
+    before the update
+  needs_test: true
+  reason: A run left behind in the old location is invisible to the list, which a take-over test over a pre-update
+    run directory catches.
+- clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and the decision continues
+    as the same run from revision 3 without repeating research it had finished
+  needs_test: true
+  reason: Resuming from the recorded revision proves the checkpoint state came along, and a missing checkpoint repeats
+    finished research.
+- clause: the earlier relayed answer to q-scope-7c7d stays as it was recorded, is not asked again and does not stop
+    the decision
+  needs_test: true
+  reason: An old relayed answer that is re-checked or asked again would stop or rewind a decision the person already
+    answered.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-1000e-2-i
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Gap 1 of the L1. Runs stored at a custom run location before the update: DK-1000e-2-i
+  (user decision 2026-12-22, "Immer Projekt-Ablage"). Runs are durable (resumable kernel decision runs); an update must not strand them. Rewriting or re-checking answers recorded before the update is out of scope: they keep their recorded provenance.
+  IT PO DECISION (2026-12-22, open point of DK-1000e-2-i): take-over COPIES, verifies and marks;
+  it never moves or deletes. Reasons: (1) a move is a copy plus a delete anyway when the old
+  location is on another volume (D:/kernel-runs to the durable root on C:), and an interrupted move
+  can leave a run in neither place; copy-verify-rename cannot lose a run. (2) The old location is a
+  folder the person chose, possibly outside the project; deleting data there is irreversible and
+  outside the kernel's authority. (3) An install not yet updated in another workspace may still
+  read the old location; deleting under it breaks its run mid-flight. The marker file in the old
+  run root names where the runs went and when; after it exists the kernel never reads or writes
+  the old location again. The emptied-or-not old location is the person's to remove; the
+  switch-over note (DK-1000e-5) says so. Recorded also on DK-1000e-2-i.
+test_spec:
+- name: test_pre_update_waiting_decision_in_the_old_run_root_is_listed_with_its_recorded_text
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Temporary git repo with a worktree; old default run root .leafcutter/kernel holds run-7c7d6474612b438b at revision 3 (run.json, interactions/q-approve-7c7d.json, ledger entry for q-scope-7c7d without channel field, checkpoint state). After take-over the list shows q-approve-7c7d with the exact stored question text.
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_answer_after_takeover_continues_from_revision_3_without_repeating_research
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Answer "approve": recorded with channel "terminal"; scripted provider counter shows no call for finished research steps; same run id.'
+  proves_clause: the person's answer "approve" is accepted, recorded with the channel "terminal", and the decision continues as the same run from revision 3 without repeating research it had finished
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/test_cancel.py
+- name: test_earlier_relayed_answer_stays_recorded_is_not_asked_again_and_does_not_stop_the_run
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: Ledger file of q-scope-7c7d byte-equal after take-over and continuation; no re-check against the channel rule; no second entry.
+  proves_clause: the earlier relayed answer to q-scope-7c7d stays as it was recorded, is not asked again and does not stop the decision
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_takeover_copies_verifies_and_marks_and_a_second_run_changes_nothing
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Read the copied run directory in the durable root: every file byte-equal, old location untouched except the marker (destination and time); second take-over adds nothing and only checks the marker; an interrupted copy leaves no half run.'
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/persistence/run_takeover.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_kernel_status_triggers_the_takeover_through_the_real_cli
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: main(["status", "--run-id", "run-7c7d6474612b438b"]) in process with an old location present; the run is found via the durable root and the marker exists.
+  proves_clause: the list shows q-approve-7c7d with run id run-7c7d6474612b438b and its question text exactly as recorded before the update
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/adapters/cli.py
+- kernel/config.py
+- kernel/persistence/gap_store.py
+- tests/kernel/adapters/test_install_skill.py
+- tests/kernel/integration/test_cancel.py
+- tests/kernel/persistence/test_run_store.py
+file_findings:
+- file: kernel/adapters/cli.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: main dispatches run, resume, status, cancel and install-skill and prints one JSON object with the exit codes; it has no answer or take-over handling.
+  decision: null
+file_findings_opened_files:
+- kernel/adapters/cli.py

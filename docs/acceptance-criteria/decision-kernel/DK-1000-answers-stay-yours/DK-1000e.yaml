@@ -1,0 +1,82 @@
+id: DK-1000e
+title: "Only your own answers count, switched on in one step so daily decisions never break"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Answers from an assistant are refused from the day you can answer for yourself.
+
+  A decision accepts an answer to your question only when it comes from you, and
+  that protection arrives in the same update that sends you to answer for
+  yourself, so there is never a day on which you cannot answer. Decisions already
+  waiting on you when the update arrives can still be answered, and an assistant
+  still trying to answer for you is told where you answer instead.
+depends_on:
+  - DK-1000
+  - DK-1000a
+  - DK-1000c
+  - DK-1000d
+  - DK-900f-5
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 3.2 (channel_unverified refusal for a human answer without a verified
+      person channel), 5.2 (a session cannot answer a person gate or cancel a run),
+      3.7 (residual risk: a determined same-user agent; out of scope).
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000e-1
+  - DK-1000e-2
+  - DK-1000e-3
+  - DK-1000e-4
+  - DK-1000e-5
+implemented_by: []
+change_target: code
+risk_surface: auth
+documentation_triggers:
+  - reference-doc
+notes: |
+  Carries the user's delivery constraint (2026-12-21, "Zusammen ausliefern",
+  recorded on DK-900f-5): the kernel refuses a person's answer relayed by an agent
+  session only in the same change as DK-1000a (skill stops relaying) and DK-1000c
+  (terminal answers kernel decisions). DK-900f-5's kernel-side test is guarded by
+  KERNEL_CHANNEL_ENFORCED = False; this L1 is where the guard is switched on, in the
+  same change. The refusal rule itself is DK-900f-5 (parity with route graphs);
+  restate nothing of it here.
+
+  GAPS THE BRIEF DID NOT NAME (each needs its own L2).
+  1. Decisions already waiting on a person's question when the update is installed:
+     they must be answerable from the terminal after the update without restarting
+     the decision.
+  2. An older installed copy of the kernel skill (not yet reinstalled) still relays:
+     its answer is refused, and the refusal tells the session where the person
+     answers so it can say so, instead of a bare error code the session shows or
+     retries.
+  3. Reinstalling the skill after the update yields the new, non-relaying skill in
+     both hosts (Claude Code, Codex), and the installed settings keep the session
+     away from the answer command and its key (ADR-085 5.3).
+
+  NOT A SECURITY BOUNDARY. ADR-085 3.7: a same-user agent set on defeating the
+  channel proof can still do so; this L1 makes relaying a visible breach and
+  records the channel of every answer. Stating that limit is part of the reference.
+
+  DOCUMENTATION. Reference: the kernel's refusal reasons and the switch-over note
+  (what changes for an existing install) go into DK-900e-4's reference, extended,
+  not forked.

@@ -1,0 +1,215 @@
+id: DK-900c-3-ii
+title: "A session-driven baseline is captured from the session transcripts, counting each model reply once and each wake-up separately, and stored as a new fixed record"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the Claude Code session transcripts (JSONL) of this project in the user's
+    Claude Code projects folder, in which, for the window 2026-12-22T00:00:00Z to
+    2026-12-22T12:00:00Z:
+    - assistant message "msg_A" with request "req_1", served by claude-opus-5-5, with
+      usage input 1,200, output 300, cache-creation 5,000 and cache-read 0, is written
+      on two lines carrying the same message id and request id,
+    - a user turn whose content is a background-task notification, not text typed by
+      the person, is answered by assistant message "msg_B" with request "req_2",
+      served by claude-opus-5-5, with usage input 10, output 200, cache-creation 1,000
+      and cache-read 600,000,
+    - assistant message "msg_D" carries no usage counts,
+    - assistant message "msg_C" with usage input 50 and output 40 is dated
+      2026-12-22T13:05:00Z, outside the window,
+  And the person capturing the baseline gives the id gr-baseline-0400, that window and
+    2 fresh restarts,
+  When the baseline is captured,
+  Then msg_A is counted once, msg_C is not counted, and msg_D is not summed and is
+    listed in the record as 1 assistant message without usage counts,
+  And the record's totals are input 1,210, output 500, cache-write 6,000, cache-read
+    600,000 and total 607,710 tokens, with cache-creation stored as cache-write,
+  And the record counts 1 wake-up costing 601,210 tokens, the four counts of the
+    assistant messages answering the notification turn,
+  And the record names the model ids seen ("claude-opus-5-5"), the transcript files it
+    read and the window, has usage kind "session-transcript" and execution mode
+    "session-driven-baseline", and carries the 2 fresh restarts labelled as given at
+    capture, not measured from the transcripts,
+  And it is stored as a new fixed baseline record under gr-baseline-0400 as
+    DK-900c-3-i defines, with no existing baseline record changed.
+depends_on:
+  - DK-900c-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: 'GraphRun gr-baseline-0300: the shape a captured baseline takes (totals, baseline_observations with window, orchestration_wakeups, wakeup_tokens, avg_context_tokens_per_wakeup, fresh_session_restarts, source).'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-3-i.yaml
+    relationship: related
+    status: exists
+    relevance: A new measurement is a new fixed record; existing baselines and the runs naming them are unchanged.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-1.yaml
+    relationship: related
+    status: exists
+    relevance: The four counts and their names (input_tokens, output_tokens, cache_write_tokens, cache_read_tokens) the baseline totals use.
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/agent-health/capture_session_baseline.py
+    state: to_be_created
+  - path: kernel/observability/run_usage.py
+    state: to_be_created
+it_requirements:
+  - The transcript reader lives with the agent-telemetry read-side tools (scripts/agent-health/capture_session_baseline.py, run by the person in this repository); the shipped runtime does not import it, and it stores the record only through the baseline writer of DK-900c-3.
+  - The transcripts folder defaults to Claude Code's per-project folder for this repository and can be given as an argument; the reader only reads it and never writes, moves or deletes a transcript.
+  - A model reply is identified by the pair (message id, request id); repeated lines of one streamed reply are counted once.
+  - A wake-up is recognised from the structural marker of a background-task notification in the user turn, never by guessing from the person's prose; its tokens are all four counts of the assistant messages answering it, up to the next user turn.
+  - The window filter compares timestamps in UTC and includes the start and excludes the end.
+  - The record stores only counts, model ids, message counts, file names and the window; no transcript content is stored or logged.
+  - Capturing twice from the same files, window and inputs must give the same figures; capturing under an existing id is refused (DK-900c-3-i).
+  - Must run offline on the local machine; tests use synthetic JSONL fixtures, never real transcripts.
+test_intent:
+  - clause: msg_A is counted once, msg_C is not counted, and msg_D is not summed and is listed in the record as 1 assistant message without usage counts
+    needs_test: true
+    reason: Deduplicating streamed lines and filtering by window are what keep the baseline from being multiplied or padded, and a wrong key would silently change it.
+  - clause: the record's totals are input 1,210, output 500, cache-write 6,000, cache-read 600,000 and total 607,710 tokens, with cache-creation stored as cache-write
+    needs_test: true
+    reason: The four totals and the cache-creation to cache-write mapping are arithmetic a wrong field mapping would silently change.
+  - clause: the record counts 1 wake-up costing 601,210 tokens, the four counts of the assistant messages answering the notification turn
+    needs_test: true
+    reason: Recognising the notification turn and summing its answering messages decides the wake-up figure, the largest cost in the comparison.
+  - clause: the record names the model ids seen ("claude-opus-5-5"), the transcript files it read and the window, has usage kind "session-transcript" and execution mode "session-driven-baseline", and carries the 2 fresh restarts labelled as given at capture, not measured from the transcripts
+    needs_test: true
+    reason: The model ids, file names, window, usage kind, execution mode and the given-not-measured label are what make the baseline traceable and honest.
+  - clause: it is stored as a new fixed baseline record under gr-baseline-0400 as DK-900c-3-i defines, with no existing baseline record changed
+    needs_test: true
+    reason: Storing under the new id without touching an existing baseline protects every earlier comparison.
+delivers_to: null
+expects_from:
+  ac_id: DK-900c-3
+  contract: Baseline records stored by id with the session-transcript usage kind.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  ORIGIN. User decision at the IT-PO gate of run wf_799e0215-411 (open gap 3, "how the
+  session baseline is captured and stored"): add it as an L3 under DK-900c-3.
+
+  WHY DEDUPLICATE BY MESSAGE ID AND REQUEST ID. A streamed reply is written as several
+  transcript lines that repeat the same usage; summing lines would multiply the
+  baseline. The pair identifies one model reply.
+
+  ASSUMPTIONS.
+  - Fresh restarts cannot be told apart from ordinary new sessions in the transcripts,
+    so the count is given by the person and labelled as given. Risk if wrong: if a
+    rule can derive them (e.g. sessions started for the same request), the label
+    changes to measured.
+  - A wake-up's tokens are all four counts of every assistant message answering the
+    notification turn, up to the next user turn. Risk if wrong: wakeup_tokens of
+    gr-baseline-0300 (68,000,000 of 72,000,000) may have been counted differently;
+    the existing record is not recomputed either way (DK-900c-3).
+  - avg_context_tokens_per_wakeup is wake-up tokens divided by wake-ups; not asserted
+    here.
+  - Reading transcripts is a local, offline operation on the user's machine; the
+    transcript content itself is never stored in the record, only counts, ids and file
+    names.
+test_spec:
+  - name: test_streamed_lines_counted_once_window_filtered_and_no_usage_message_listed
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Synthetic JSONL: msg_A/req_1 on two lines counted once; msg_C (13:05Z) excluded; msg_D listed as 1 message without usage counts and not summed. Also window start is included and end excluded, compared in UTC (a +02:00 timestamp is converted)."
+    proves_clause: "msg_A is counted once, msg_C is not counted, and msg_D is not summed and is listed in the record as 1 assistant message without usage counts"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_totals_and_cache_creation_stored_as_cache_write
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Totals input 1,210, output 500, cache_write 6,000, cache_read 600,000, total 607,710; the stored record has no cache_creation key."
+    proves_clause: "the record's totals are input 1,210, output 500, cache-write 6,000, cache-read 600,000 and total 607,710 tokens, with cache-creation stored as cache-write"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_wakeup_recognised_from_the_notification_marker_and_costs_601210
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "One wake-up of 601,210 tokens (all four counts of msg_B); a user turn typed by the person that merely mentions 'background task' in prose is not a wake-up."
+    proves_clause: "the record counts 1 wake-up costing 601,210 tokens, the four counts of the assistant messages answering the notification turn"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_record_names_models_files_window_kind_mode_and_given_restarts
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Record lists model ids ['claude-opus-5-5'], transcript file names, the window, usage_kind 'session-transcript', execution_mode 'session-driven-baseline', fresh_restarts 2 labelled as given at capture; no transcript text appears in the record or in logs."
+    proves_clause: "the record names the model ids seen (\"claude-opus-5-5\"), the transcript files it read and the window, has usage kind \"session-transcript\" and execution mode \"session-driven-baseline\", and carries the 2 fresh restarts labelled as given at capture, not measured from the transcripts"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_baseline_is_stored_under_the_new_id_and_existing_baselines_are_untouched
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Capture as gr-baseline-0400 into a run store that already holds gr-baseline-0300: both present, 0300 unchanged; capturing again under gr-baseline-0400 is refused; capturing twice into fresh stores from the same files gives identical figures."
+    proves_clause: "it is stored as a new fixed baseline record under gr-baseline-0400 as DK-900c-3-i defines, with no existing baseline record changed"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_capture_cli_runs_as_a_subprocess_over_synthetic_transcripts
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: python scripts/agent-health/capture_session_baseline.py with real argv (id, window, --fresh-restarts 2, transcripts dir) against tmp JSONL fixtures; exit 0, one JSON record on stdout with the 607,710 total."
+    proves_clause: "the record's totals are input 1,210, output 500, cache-write 6,000, cache-read 600,000 and total 607,710 tokens, with cache-creation stored as cache-write"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+  - name: test_baseline_record_file_is_written_to_the_run_store_and_read_back_and_transcripts_unchanged
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Real artifact: the capture writes the baseline run directory under a tmp operational log root, a fresh reader loads it, and the transcript files' hashes are the same before and after (read-only)."
+    proves_clause: "it is stored as a new fixed baseline record under gr-baseline-0400 as DK-900c-3-i defines, with no existing baseline record changed"
+    code_file: scripts/agent-health/capture_session_baseline.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/agent-health/capture_session_baseline.py
+  - kernel/observability/run_usage.py
+  - unit_tests/agent_health/test_weekly_health.py
+  - scripts/agent-health/agent_telemetry.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

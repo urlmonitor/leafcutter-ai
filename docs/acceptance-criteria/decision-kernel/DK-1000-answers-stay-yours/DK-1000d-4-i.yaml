@@ -1,0 +1,142 @@
+id: DK-1000d-4-i
+title: When the decision refuses an answer, the terminal shows the reason, records nothing and asks the
+  same question again with the person's entries kept
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d,
+  And the person, in the terminal answer command, approves opt.parent_with_subflows and adds an
+    option whose title is left empty,
+  When the answer is sent and the decision refuses it with the reason that an added option needs a
+    title,
+  Then the terminal shows that reason to the person,
+  And no answer is recorded for q-approve-7c7d and run-7c7d6474612b438b stays waiting on it,
+  And the terminal returns to q-approve-7c7d with the approval of opt.parent_with_subflows still
+    entered, so the person only gives the missing title,
+  And the answer the person then sends is recorded once.
+depends_on:
+- DK-1000d-4
+doc_links:
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: AddedOption.title has minLength 1.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- A refusal from the answer operation is shown with the kernel's stable reason code and plain-words reason as returned,
+  unchanged; the terminal does not translate or re-check it.
+- After a refusal the same question is offered again with every entry the person had made kept, and nothing is recorded
+  until an answer is accepted.
+- An accepted retry is submitted once; a second submission of the same accepted answer is never sent by the terminal.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000d-4
+  contract: The answer loop that submits a composed answer, shows the kernel's refusal reason and returns to the
+    same question with the entries kept.
+test_intent:
+- clause: the terminal shows that reason to the person
+  needs_test: true
+  reason: The refusal reason is the only way the person learns what to fix, so it must reach the screen unchanged.
+- clause: no answer is recorded for q-approve-7c7d and run-7c7d6474612b438b stays waiting on it
+  needs_test: true
+  reason: A refused answer must leave no ledger entry and the run at the same waiting point.
+- clause: the terminal returns to q-approve-7c7d with the approval of opt.parent_with_subflows still entered, so
+    the person only gives the missing title
+  needs_test: true
+  reason: Losing the entries already made after a refusal forces the person to rebuild the whole answer.
+- clause: the answer the person then sends is recorded once
+  needs_test: true
+  reason: The retried answer must be recorded exactly once, which the ledger shows.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The rule for which answers are valid stays with the kernel (DK-1000d notes); the terminal does
+  not re-check it but must turn a refusal into a second try, not a dead end. Today the skill shows
+  a refused human answer and asks again (SKILL.md section 4); the same now happens where the
+  person answers.
+test_spec:
+- name: test_refusal_reason_is_shown_to_the_person_unchanged
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Approve opt.parent_with_subflows and add an option with an empty title; the kernel answer operation refuses (code and message as returned); terminal prints both unchanged.
+  proves_clause: the terminal shows that reason to the person
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_refused_answer_records_nothing_and_the_run_stays_waiting
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: No ledger file for q-approve-7c7d, run.json unchanged.
+  proves_clause: no answer is recorded for q-approve-7c7d and run-7c7d6474612b438b stays waiting on it
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_question_is_offered_again_with_the_entries_kept
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: The prompt returns to q-approve-7c7d with opt.parent_with_subflows still entered; only the title is asked for.
+  proves_clause: the terminal returns to q-approve-7c7d with the approval of opt.parent_with_subflows still entered, so the person only gives the missing title
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_corrected_answer_is_sent_and_recorded_once
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: After the title is given exactly one ledger entry exists and the terminal never resends it.
+  proves_clause: the answer the person then sends is recorded once
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_refusal_and_retry_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess with an empty added-option title then a title; stdout shows the reason then success.
+  proves_clause: the terminal shows that reason to the person
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

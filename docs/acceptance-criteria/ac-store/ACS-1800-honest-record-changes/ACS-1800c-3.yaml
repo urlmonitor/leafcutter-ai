@@ -26,7 +26,7 @@ criteria: |
     work_status to done with no linked test, are each made through both entries,
   Then each pair of answers is equal by the same comparison,
   And all four record files are byte-identical to before.
-depends_on: [ACS-1800c]
+depends_on: [ACS-1800c, ACS-1800d, ACS-1800e]
 doc_links:
   - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c.yaml
     relationship: describes
@@ -151,6 +151,14 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: main-loop (user decision)
+  date: '2026-12-22'
+  reason: >-
+    depends_on adds ACS-1800d and ACS-1800e. The refusal pair this requirement compares
+    across both entries (refused_no_authority, refused_done_proof) comes from the
+    authority and done gates those areas build. User decision 2026-12-22: split
+    ACS-1800c and finish this requirement with ACS-1800e. Criteria unchanged.
 superseded_by: null
 covered_by: []
 implemented_by: []

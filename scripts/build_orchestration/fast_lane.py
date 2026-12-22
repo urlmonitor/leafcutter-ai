@@ -44,7 +44,8 @@ ARCHITECTURE: select_batch reuses scan_ac_store filter/sort helpers so readiness
     resolved connected build set, whether this run's roster can produce it —
     positive-declaration-only (BO-2400f-12-ii): unproducible only on an
     explicit ``test_required: false`` or an ``assigned_agent`` naming an agent
-    outside ``_ROSTER_BUILD_AGENTS``; an unannotated record defaults to
+    outside the run's roster (config/fast_lane_roster.json or ``--roster``,
+    BO-3500a-3); an unannotated record defaults to
     producible and readiness/priority/req_status/status are never read.  It
     performs no writes, so it never mutates the store (BO-2400f-12-i).
     Exposed via the check_producibility CLI subcommand, which fast-lane-ship.js
@@ -128,7 +129,9 @@ from _fl_lifecycle import (
     mark_done_leaves_then_composites,
     release_claim,
 )
+from _fl_dispatch_plan import _roster_ids, compute_dispatch_plan, load_roster
 from _fl_producibility import compute_producibility_verdict
+from _fl_backlog_report import build_buildability_report
 from _fl_red_baseline_support import (
     _RedBaselineGitError,
     _classify_declared_reds,
@@ -468,6 +471,48 @@ def _run_python_tests(tags: list[dict], ac_root: Path | None) -> tuple[dict, dic
 # ---------------------------------------------------------------------------
 
 
+def _split_ids(raw: str) -> list[str]:
+    """Comma-separated AC ids, stripped, empties dropped."""
+    return [i.strip() for i in raw.split(",") if i.strip()]
+
+
+def _cmd_check_producibility(args) -> int:
+    """``check_producibility``: 0 when every member is producible, else 1."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    verdict = compute_producibility_verdict(_split_ids(args.ac_ids), ac_root=Path(args.ac_root), roster=roster)
+    print(json.dumps(verdict))
+    return 0 if verdict["producible"] else 1
+
+
+def _cmd_dispatch_plan(args) -> int:
+    """``dispatch_plan`` (BO-3500a-1): 0 with the plan, 1 with the refusal JSON."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    plan = compute_dispatch_plan(_split_ids(args.ac_ids), ac_root=Path(args.ac_root), roster=roster)
+    print(json.dumps(plan))
+    return 1 if plan.get("refused") else 0
+
+
+def _cmd_roster(args) -> int:
+    """``roster`` (BO-3500a-3): print the run's dispatchable crafts; read-only."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    print(json.dumps({"crafts": _roster_ids(roster)}))
+    return 0
+
+
+def _cmd_buildability_report(args) -> int:
+    """``buildability-report`` (BO-3500d-1): print the whole-backlog report; read-only."""
+    print(json.dumps(build_buildability_report(Path(args.ac_root))))
+    return 0
+
+
+_SUBCOMMAND_HANDLERS = {
+    "buildability-report": _cmd_buildability_report,
+    "roster": _cmd_roster,
+    "check_producibility": _cmd_check_producibility,
+    "dispatch_plan": _cmd_dispatch_plan,
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the fast-lane pipeline gates.
 
@@ -552,11 +597,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(green_verdict))
         return 0 if (green_verdict["green"] and green_verdict["coverage_ok"]) else 1
 
-    if args.subcommand == "check_producibility":
-        ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
-        verdict = compute_producibility_verdict(ac_ids, ac_root=Path(args.ac_root))
-        print(json.dumps(verdict))
-        return 0 if verdict["producible"] else 1
+    handler = _SUBCOMMAND_HANDLERS.get(args.subcommand)
+    if handler is not None:
+        return handler(args)
 
     if args.subcommand == "claim":
         ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]

@@ -6,21 +6,25 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
-readiness: draft
+work_status: done
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 created_by: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c.yaml
 criteria: |
   Given the linkage integrity check (TQ-100c-2) runs in CI in report-only mode,
-  When the store and test tree carry no dangling covers tag and no done leaf
-    code AC without a covering test,
-  Then the CI step runs the check without --report-only, so any new violation
-    fails the job
+  When the CI step is switched to blocking,
+  Then the step runs the check without --report-only, so a new violation fails
+    the job
   And the 21 AC ids that covers tags name but the store does not hold (166 tags
-    on 2026-12-21) are fixed or retagged before the switch
-  And the zero-covering-tests rule applies only to done leaf ACs whose change
-    is code, so L0/L1 parents and docs/prompt ACs are not reported.
+    on 2026-12-21) are fixed or retagged first, so no dangling tag remains
+  And the zero-covering-tests rule applies only to done leaf ACs (L2/L3) whose
+    change is code, so L0/L1 parents and docs, prompt, config and pipeline ACs
+    are not reported
+  And the done leaf code ACs that have no covering test today are listed in a
+    committed baseline file; a listed AC is reported but does not fail the job,
+    any unlisted one fails it, and a listed AC that has gained a covering test
+    fails the job until its entry is removed, so the baseline can only shrink.
 depends_on:
   - TQ-100c-2
 doc_links:
@@ -31,6 +35,11 @@ doc_links:
     relationship: modifies
     status: exists
 assigned_agent: python-coder
+it_requirements:
+  - "Baseline file: config/linkage_integrity_baseline.json, a sorted list of AC ids with a one-line comment field explaining it is shrink-only coverage debt owned by BO-2500f. Generate it from the scoped check on the real tree after the dangling tags are fixed; do not hand-pick entries."
+  - "Dangling tags: for each of the 21 ids, read the tagged tests and either correct the id to the AC the test actually covers, or remove the tag when no AC fits (for example a test-fixture string that the reader wrongly counts). Record each id's resolution in the commit message. Do not create new ACs to absorb tags."
+  - "Change-target scope: treat change_target code and schema as code (a list value counts as code if it contains either). An AC with test_required false is never reported."
+  - "Keep the CI step in the existing proof-of-done job; drop --report-only and keep --report-only working as a CLI flag. Measure the step's runtime on the real tree before and after and state both in the PR."
 estimated_complexity: M
 delivers_to: null
 expects_from:
@@ -38,10 +47,21 @@ expects_from:
   contract: "The linkage integrity check CLI with --report-only, wired as a report-only CI step."
 origin_agent: product-owner
 created: 2026-12-21
-amended_by: []
+amended_by:
+  - reason: "approved for the fast lane; test contract added"
+    date: '2026-12-22'
+    by: user
+  - reason: "user decision 2026-12-22: about 80 done leaf code ACs have no covering test (old coverage debt, backfill owned by BO-2500f); switch to blocking with a shrink-only baseline instead of waiting for a clean store"
+    date: '2026-12-22'
+    by: user
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100c_3_blocking_check.py
+implemented_by:
+  - scripts/ac_store/linkage_integrity_check.py
+  - scripts/ac_store/_linkage_scope.py
+  - config/linkage_integrity_baseline.json
+  - .github/workflows/ci.yml
 notes: |
   Split off from TQ-100c-2 on 2026-12-21 by user decision: wire the check
   report-only first, then switch it to blocking here. On 2026-12-21 the real
@@ -51,4 +71,31 @@ notes: |
   also takes minutes on the full store because it parses every AC YAML in pure
   Python; that cost belongs here too before it gates every PR.
 change_target: code
+test_spec:
+  - name: test_zero_coverage_reports_only_done_leaf_code_acs
+    target_dir: unit_tests/ac_store
+    framework: pytest
+    type: unit
+    description: "A fixture store with a done L1 parent, a done docs L2, a done prompt L2 and a done code L2, none with a covering test: only the code L2 is reported as zero-coverage."
+  - name: test_ci_step_runs_the_check_without_report_only
+    target_dir: unit_tests/ac_store
+    framework: pytest
+    type: unit
+    description: "The CI linkage integrity step invokes linkage_integrity_check without --report-only, so a violation fails the job; run the CLI on a fixture tree with one dangling tag and assert exit 1."
+  - name: test_baseline_lets_listed_debt_pass_and_blocks_new_debt
+    target_dir: unit_tests/ac_store
+    framework: pytest
+    type: unit
+    description: "Fixture store with two untested done code L2s, one listed in the baseline: exit 1 naming only the unlisted one; with both listed, exit 0 and both still printed."
+  - name: test_baseline_entry_that_gained_a_test_must_be_removed
+    target_dir: unit_tests/ac_store
+    framework: pytest
+    type: unit
+    description: "A baseline entry whose AC now has a covering test makes the check exit 1 with a message naming the entry to remove."
+  - name: test_real_tree_passes_the_blocking_check
+    target_dir: unit_tests/ac_store
+    framework: pytest
+    type: integration
+    description: "The check run on the repository's own test tree, AC store and committed baseline exits 0: no dangling tag and no untested done leaf code AC outside the baseline."
+test_rationale: "The scope rule, the baseline and the blocking switch are behaviour of the check and its CLI exit code, so they are tested by running it on fixture trees; that the real tree passes is tested by running it on the real tree."
 risk_surface: internal

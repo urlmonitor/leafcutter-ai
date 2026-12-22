@@ -1,0 +1,143 @@
+id: DK-900
+title: "Get the same work done for a fraction of the model usage"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Pay the model only for real thinking, never for waiting or starting over.
+
+  When Leafcutter carries out work for you, the model is used only where a step
+  genuinely needs judgement, such as writing tests or writing code. Routine steps,
+  waiting for checks and watching for a merge cost no model usage at all, and
+  answering a question picks the work up where it paused instead of starting it
+  again from scratch. Every step reports what it used, so you can see the saving
+  against how work was run before, rather than having to take it on trust.
+depends_on: []
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      Approved product-truth dataset v6 (commit e70fac606). Entities RunCheckpoint,
+      GraphRun, GraphNodeRun and NodeTokenUsage hold the concrete records the three
+      children refer to, including the measured session-driven baseline
+      gr-baseline-0300.
+  - path: docs/architecture/adrs/ADR-054-process-representation-and-maturity-model.md
+    relationship: related
+    status: exists
+    relevance: >-
+      A process whose sequence is known is held as a workflow, not as instructions
+      an LLM re-reads. The orchestration child (DK-900b) applies this to the steps
+      around specialist work.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: >-
+      The single-specialist execution boundary, the one-node graph wrapper and the
+      offline/live separation this goal builds on.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-900a
+  - DK-900b
+  - DK-900c
+  - DK-900d
+  - DK-900e
+  - DK-900f
+  - DK-900g
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  RENUMBERED (2026-12-22): this tree was authored as DK-800 on branch
+  ac/langgraph-token-efficient-execution; main meanwhile received an unrelated
+  DK-800-jev-first-host-fallback, so every id here moved from DK-800* to DK-900*
+  (exact-token rename, same suffixes). Commit messages on the branch before the
+  rename still say DK-800.
+
+  ORIGIN (2026-12-21, product-owner, PO stage of /plan-feature run
+  wf_799e0215-411, dispatched directly after the workflow stopped at its first
+  gate on the known pause-record defect). Strategic L0/L1 framing only; L2/L3,
+  technical constraints, agent assignment and test design are BA / IT PO work.
+
+  WHY THIS GOAL EXISTS (measured, not estimated). The session-driven baseline
+  gr-baseline-0300 (2026-12-20T00:00Z .. 2026-12-21T08:00Z) used 72 million
+  tokens in one orchestrating session; 68 million of them came from 107 wake-ups
+  on background-task notifications, each re-reading about 635,514 tokens of
+  conversation, and the specialist-cli-roles planning was restarted four times
+  as fresh sessions. The comparison graph run gr-build-0301 did a full
+  test-first build (10 steps, 2 of them model steps) for 70,100 tokens.
+
+  WHY A NEW L0 (DK-900) AND NOT MORE CHILDREN UNDER DK-700.
+  - DK-700 is "put one specialist to work standalone with the context you choose"
+    and already has seven L1 children (a..g), the authoring cap. An eighth to
+    tenth child would overcrowd it.
+  - The customer outcome here is different: lower model usage across multi-step
+    work (planning and building), not single-specialist standalone execution.
+    Two of the three capabilities (orchestration as code steps, per-step usage
+    measurement) have no home in DK-700 at all.
+  - Altitude check: the title names no workflow, tool or surface; it still matters
+    if the engine behind it were swapped for any other automation.
+
+  SEVEN L1s, EACH SEPARATELY BUILDABLE AND APPROVABLE (user request; DK-900d for
+  planning runs added at the BA gate, 2026-12-21; DK-900e, one shared way for
+  agents and a frontend to start, follow, answer and read runs, added at the IT PO
+  gate, 2026-12-21; DK-900f, answering, cancelling and continuing a run, split out of
+  DK-900e at the BA gate, 2026-12-21, because DK-900e exceeded five L2s). No L1
+  depends on a sibling;
+  build order is a planning choice, not a hard edge. A natural order is b (code
+  steps) before c (per-step measurement needs steps to measure), with a
+  independent of both; d applies b's rule to planning runs; e is the way in to
+  the runs b and d define and shows c's costs; f is where the person answers
+  (a's answers), cancels and continues those runs through e's way in.
+
+  OVERLAP CHECKED (2026-12-21) AND HOW EACH IS HANDLED.
+  - DK-700c (in-run context requests pause and resume in the same session):
+    covers only a request for more context. Question and handback pauses are not
+    covered -> DK-900a is new; see DK-900a notes.
+  - DK-200a-2 (kernel decision runs keep their gathered context on resume):
+    covers decision-kernel research/decision runs, not specialist runs -> no
+    duplicate; DK-900a should reuse the same resume promise shape.
+  - DK-100 / DK-102 are superseded by DK-200a / DK-200b and do not cover
+    specialist resume.
+  - DK-700f / DK-700f-1 (one-node graph wrapper gives the same result as a direct
+    run): a single node. DK-900b is the multi-step graph around it -> extends,
+    not duplicates.
+  - BO-4500 (one shared commit/deliver/setup step for every route): DK-900b's
+    commit and push steps must BE those shared steps, not new copies.
+  - BO-2400c (fast-lane prompt-prefix reuse) is complementary: it makes each model
+    step cheaper; DK-900b removes the model from steps that need none.
+  - BO-2400d / BO-2400d-1 (fast-lane telemetry: duration, input, output and
+    cache-read tokens per agent invocation; fast lane vs heavy pipeline report):
+    partial overlap with DK-900c. DK-900c adds cache-write and model id, scopes
+    to every step of any graph run (planning too), excludes the offline stand-in
+    from live figures and compares against the session-driven baseline. The BA
+    should reuse BO-2400d's record shape where the fields agree rather than
+    invent a second telemetry format.
+
+  RISK SURFACE. cost: the whole point is model spend; a wrong measurement or a
+  silent fresh restart directly misstates or inflates cost.
+
+  ROADMAP. phase_1 ("Stable MVP ... reliable enough to use across multiple
+  repos"). No vision or roadmap change proposed: lower and visible cost is part
+  of being reliable enough to use across repos.
+
+  IDENTIFIER. DK-900, confirmed free on origin/main and all remote branches by
+  the caller (2026-12-21); no DK-900 folder or reference existed in this
+  workspace before this record.
+
+  PRIORITY. medium by authoring default; the user sets priority at approval.

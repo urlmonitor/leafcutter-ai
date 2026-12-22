@@ -1,0 +1,165 @@
+id: BO-4500d-4-ii
+title: "A merge, rebase or cherry-pick in progress that the step did not start is refused and left exactly as it was"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4.yaml"
+criteria: |
+  Given a person ran a merge of branch topic/y into feature/x by hand and it stopped on a conflict
+    in src/a.py, and the catch-up step has not been called on this merge,
+  When the catch-up step is called,
+  Then the answer is refused with a reason stating that a merge the step did not start is in
+    progress and naming the commit being merged,
+  And the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and
+    HEAD is unchanged.
+
+  Given the step's previous call answered conflict while merging M1, and a person has since
+    aborted that merge and started a merge of topic/y by hand,
+  When the step is called,
+  Then the answer is the same refusal, naming topic/y's commit, not a continuation.
+
+  Given a rebase that stopped on a conflict is in progress in the workspace,
+  When the step is called,
+  Then the answer is refused with a reason stating a rebase is in progress, and the rebase state is
+    unchanged.
+
+  Given a cherry-pick that stopped on a conflict is in progress in the workspace,
+  When the step is called,
+  Then the answer is refused with a reason stating a cherry-pick is in progress, and the
+    cherry-pick state is unchanged.
+depends_on: [BO-4500d-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "PO challenge 4: 'a merge already in progress that the step did not start' is a named refusal."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A merge in progress is foreign when there is no continuation record, or when the record's merged
+    commit differs from the commit git is merging. A foreign merge, and any rebase (either backend),
+    cherry-pick, revert or patch application in progress, is refused +
+    policy_foreign_operation_in_progress before any fetch. The reason names the operation and, for a
+    merge, the full id of the commit being merged. merge_in_progress is false in this answer
+    (BO-4500d-1 contract).
+  - >-
+    The step does not abort, finish, skip or clear the other operation's state, and does not delete
+    a stale continuation record while a foreign operation is in progress. The person decides.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_foreign_operation_in_progress."
+test_intent:
+  - clause: "the answer is refused with a reason stating that a merge the step did not start is in progress and naming the commit being merged"
+    needs_test: true
+    reason: '"Any merge in progress is treated as the step''s continuation", the named wrong version, would commit a person''s hand-made merge.'
+  - clause: "the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and HEAD is unchanged"
+    needs_test: true
+    reason: Cleaning up someone else's merge is exactly the kind of quiet loss this step exists to prevent.
+  - clause: "the answer is the same refusal, naming topic/y's commit, not a continuation"
+    needs_test: true
+    reason: A stale record from an aborted merge must not make a different merge look like the step's own.
+  - clause: "the answer is refused with a reason stating a rebase is in progress, and the rebase state is unchanged"
+    needs_test: true
+    reason: git keeps rebase state in a different place from merge state, so a check that looks only for a merge misses it.
+  - clause: "the answer is refused with a reason stating a cherry-pick is in progress, and the cherry-pick state is unchanged"
+    needs_test: true
+    reason: A cherry-pick has its own state marker, which a merge-only or rebase-only check misses.
+test_spec:
+  - name: test_hand_made_merge_in_progress_is_refused_naming_its_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "A person merges topic/y into feature/x by hand and it stops on a conflict in src/a.py; runs the step as a subprocess; asserts refused with policy_foreign_operation_in_progress and a reason stating a merge the step did not start is in progress and naming topic/y's full commit id."
+    proves_clause: "the answer is refused with a reason stating that a merge the step did not start is in progress and naming the commit being merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - treat any merge in progress as the step's continuation
+      - drop the continuation record condition
+      - the gate always allows
+  - name: test_foreign_merge_state_is_left_exactly_as_it_was
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Compares MERGE_HEAD, src/a.py bytes, the index and HEAD before and after the refusal."
+    proves_clause: "the merge is still in progress, src/a.py's content is unchanged, the index is unchanged and HEAD is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - abort the foreign merge
+  - name: test_stale_record_from_an_aborted_merge_is_not_a_continuation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "The step answers conflict on M1, the test aborts that merge and starts a merge of topic/y by hand; asserts the same refusal naming topic/y's commit and that the stale record is not deleted."
+    proves_clause: "the answer is the same refusal, naming topic/y's commit, not a continuation"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match the record without comparing the merged commit
+      - treat any merge in progress as the step's continuation
+  - name: test_rebase_in_progress_is_refused_and_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A real rebase stopped on a conflict; asserts refused naming a rebase and that the rebase-merge or rebase-apply directory is unchanged."
+    proves_clause: "the answer is refused with a reason stating a rebase is in progress, and the rebase state is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check for a merge only
+  - name: test_cherry_pick_in_progress_is_refused_and_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A real cherry-pick stopped on a conflict; asserts refused naming a cherry-pick and that CHERRY_PICK_HEAD is unchanged."
+    proves_clause: "the answer is refused with a reason stating a cherry-pick is in progress, and the cherry-pick state is unchanged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - check for a merge and a rebase only
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The other side of the D2 continuation rule: the step finishes only the merge it started. The
+  second scenario is the stale-record case -- the step's own record still exists, but the merge in
+  progress is a different one; recognising "a merge is in progress" alone would wrongly continue it.
+  Named wrong version: "any merge in progress is treated as the step's continuation".
+
+  The step never aborts, finishes or skips another operation; the person decides.
+
+  Proposed code: policy_foreign_operation_in_progress (the reason names which operation).

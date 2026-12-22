@@ -46,9 +46,11 @@ _PUBLISHED = "memory/inf700a5i_teardown_published.md"
 _UNPUBLISHED = "memory/inf700a5i_teardown_unpublished.md"
 _WT = "/tmp/inf700a5i-finalize-wt"
 _OBSERVE_LABEL = "step-7-unpublished-learnings"
-_REMOVE_LABEL = "step-7-remove-worktree"
+# BO-4300g-3-ii: step 7 clears through ONE workspace-maker `remove` command (no free-text agent prompt), and
+# reads the PR state with ONE shell command; the announcement is carried in the run's own result.
+_REMOVE_LABEL = "step-7-clear-workspace"
 _THIRD = "memory/inf700a5i_teardown_third.md"
-_MERGED_PROBE_LABEL = "step-7-pr-merged-probe"
+_MERGED_PROBE_LABEL = "step-7-pr-state"
 _NOT_MERGED_HEADING = "branch not merged — every routed learning here is unpublished"
 
 
@@ -227,8 +229,8 @@ def _finalize_responses(observe: Any) -> dict[str, Any]:
         "step-6-scope-detect": {"scope": "single-ticket", "tickets_in_scope": [],
                                 "tickets_done": [], "tickets_not_done": [], "skipped": False},
         "step-7-worktree-probe": {"exists": True},
-        _MERGED_PROBE_LABEL: {"state": "MERGED"},
-        _REMOVE_LABEL: {"removed": True, "conflict_pids": []},
+        _MERGED_PROBE_LABEL: shell_step_reply("MERGED\n"),
+        _REMOVE_LABEL: shell_step_reply({"status": "ok", "code": "OK", "removed_path": _WT}),
     }
     if observe is not None:
         # BO-4300a-1-ia: the observation is a shell step -- the CLI prints the JSON, the executor relays it.
@@ -272,16 +274,17 @@ class TestFinalizeAnnouncesBeforeTheRemovalAndStillRemoves(unittest.TestCase):
             f"completion_routing_cli.py observe --working-dir {_WT} --commit-status ok --all-stages",
             str(observes[0].prompt),
         )
-        removal_prompt = str(removals[0].prompt)
-        self.assertNotIn(_NOT_MERGED_HEADING, removal_prompt)
-        for record in (_ELIGIBLE, _SPENT):
-            self.assertIn(record["destination"], removal_prompt)
-            self.assertIn(record["text"], removal_prompt)
-            self.assertIn(record["reason"], removal_prompt)
-        self.assertIn("still eligible", removal_prompt)
-        self.assertIn("NOT eligible", removal_prompt)
-        self.assertNotIn(_PUBLISHED, removal_prompt, "a published learning is not named")
+        # BO-4300g-3-ii: the removal is one maker command, so the announcement is carried in the run's result.
         payload = result.result
+        announced = str(payload["message"])
+        self.assertNotIn(_NOT_MERGED_HEADING, announced)
+        for record in (_ELIGIBLE, _SPENT):
+            self.assertIn(record["destination"], announced)
+            self.assertIn(record["text"], announced)
+            self.assertIn(record["reason"], announced)
+        self.assertIn("still eligible", announced)
+        self.assertIn("NOT eligible", announced)
+        self.assertNotIn(_PUBLISHED, announced, "a published learning is not named")
         self.assertEqual(payload["status"], "ok", payload)
         self.assertIs(payload["worktree_removed"], True, payload)
         self.assertEqual(
@@ -312,16 +315,17 @@ class TestFinalizeAnnouncesBeforeTheRemovalAndStillRemoves(unittest.TestCase):
                 self.assertIs(result.result["worktree_removed"], True)
                 self.assertEqual(result.result["unpublished_learnings"], [])
 
-    def test_an_unmerged_pr_announces_every_staged_write_as_unpublished_and_still_removes(
+    def test_an_unmerged_pr_announces_every_staged_write_as_unpublished_and_keeps_the_workspace(
         self,
     ) -> None:
         # covers: INF-700a-5-i
         # angle: failure
         # Step 4's `gh pr merge --auto` can leave the PR open; the branch head is then NOT merged.
+        # BO-4300g-3-ii: an unmerged (or unreadable) PR keeps the workspace; the announcement is still made.
         stopped = {**_ELIGIBLE, "reason": "stopped_before_publication"}
         carried_on_head = {"destination": _PUBLISHED, "text": "on the branch, not on main",
                            "reason": "stopped_before_publication", "eligible": True}
-        for probe in ({"state": "OPEN"}, "no json here at all"):
+        for probe in (shell_step_reply("OPEN\n"), "no json here at all"):
             with self.subTest(probe=probe):
                 responses = _finalize_responses(_observed(stopped, carried_on_head, _SPENT))
                 responses[_MERGED_PROBE_LABEL] = probe
@@ -329,18 +333,18 @@ class TestFinalizeAnnouncesBeforeTheRemovalAndStillRemoves(unittest.TestCase):
                 probes = self.calls(result, _MERGED_PROBE_LABEL)
                 observes = self.calls(result, _OBSERVE_LABEL)
                 removals = self.calls(result, _REMOVE_LABEL)
-                self.assertEqual((len(probes), len(observes), len(removals)), (1, 1, 1))
+                self.assertEqual((len(probes), len(observes), len(removals)), (1, 1, 0))
                 self.assertLess(probes[0].call_index, observes[0].call_index)
-                self.assertLess(observes[0].call_index, removals[0].call_index)
                 self.assertIn("--commit-status not_run --all-stages", str(observes[0].prompt))
-                removal_prompt = str(removals[0].prompt)
-                self.assertIn(_NOT_MERGED_HEADING, removal_prompt)
-                for record in (stopped, carried_on_head, _SPENT):
-                    self.assertIn(record["destination"], removal_prompt)
-                    self.assertIn(record["text"], removal_prompt)
                 payload = result.result
+                announced = str(payload["message"])
+                self.assertIn(_NOT_MERGED_HEADING, announced)
+                for record in (stopped, carried_on_head, _SPENT):
+                    self.assertIn(record["destination"], announced)
+                    self.assertIn(record["text"], announced)
                 self.assertEqual(payload["status"], "ok", payload)
-                self.assertIs(payload["worktree_removed"], True)
+                self.assertIs(payload["worktree_removed"], False)
+                self.assertEqual(payload["workspace_clearing"]["status"], "kept")
                 self.assertEqual(
                     [r["reason"] for r in payload["unpublished_learnings"]],
                     ["branch_not_merged", "branch_not_merged", "conflicts_with_merged_tree"],

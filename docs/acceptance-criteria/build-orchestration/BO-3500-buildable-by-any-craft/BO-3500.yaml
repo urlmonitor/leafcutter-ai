@@ -8,8 +8,8 @@ level: L0
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Point at any requirement, not only the code ones, and it gets built.
@@ -31,13 +31,20 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 is the documentation-shaped instance of this goal, and names 'give the lane a documentation phase' as its first fix direction — the only one that makes 'point at an id, get a PR' true for a subtree containing docs. That entry is scoped to documentation; this goal is the general case it is one instance of."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "ADR-086 §2.2 places this goal on the AC-driven build graph: BO-3500a and BO-3500b are its stage C (producer chosen by assigned_agent) and BO-3500c its stage D (non-code deliverables). §7.1 freezes route work in fast-lane-ship.js, so only framework-neutral Python steps are buildable before stage A exists. When ADR-086's L1 slot (d) is authored, it should link this tree rather than re-author it."
 assigned_agent: null
 estimated_complexity: null
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500a, BO-3500b, BO-3500c, BO-3500d]
 implemented_by: []

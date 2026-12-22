@@ -1,0 +1,72 @@
+id: DK-1000b
+title: "Every planning or build run an assistant starts for you is handed to you the same way"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Assistants follow your runs quietly and send you to answer, never ask for you.
+
+  Whatever instructions tell an assistant how to start a planning or build run for
+  you, they have it start the run, wait for it without being woken at every step,
+  and tell you where to answer when the run needs you, so no assistant ever
+  carries a run's question to you or your answer back.
+depends_on:
+  - DK-1000
+  - DK-900e-1
+  - DK-900e-3
+  - DK-900f-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: >-
+      Section 2.3: no LLM session, host-CLI node or orchestrating agent carries a
+      question or an answer between the run store and the person.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000b-1
+  - DK-1000b-2
+  - DK-1000b-3
+implemented_by: []
+change_target: code
+risk_surface: auth
+documentation_triggers:
+  - how-to
+notes: |
+  Capability 1 of the brief, for graph runs ("and the agent-facing run
+  instructions"). DK-900e-3's IT PO note (2026-12-21) recommends exactly this
+  follow-up: the installed kernel and plan-feature skill text runs the wait in the
+  background, points the person to Atlas or `leafcutter answer`, and lists no answer
+  path. DK-900e-3 holds the behaviour of one session as a companion clause; this L1
+  holds the installed instruction texts to it.
+
+  SCOPE. Every installed instruction text that starts a graph run on the person's
+  behalf (skills and agent definitions that call the run command). Which texts that
+  is today depends on which routes ADR-086 has moved onto graphs; the BA should list
+  them at L2 and include a check that no installed instruction text names an answer
+  path for a person's question. E2 routes still pausing through the old pause store
+  are not changed here (ADR-086 migrates them).
+
+  The coordinator's 2026-12-21 list of missing pieces ("Skill-Text fuer
+  wait/answer") is covered here and in DK-1000a.
+
+  DOCUMENTATION. The how-to is DK-900f-3's guide (start, follow, answer a run);
+  extend it with "what your assistant tells you", do not write a second guide.

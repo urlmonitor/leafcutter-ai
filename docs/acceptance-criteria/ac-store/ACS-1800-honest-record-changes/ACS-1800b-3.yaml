@@ -6,7 +6,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -68,9 +68,12 @@ it_requirements:
     check, the pre-swap check, the rename and the read-back (ACS-1800c-1-i); it is
     released only after the read-back. The lock is an operating-system advisory lock
     (flock-style on POSIX, the platform byte-range lock on Windows) on a lock file that
-    lives outside the store and outside the working tree, in a per-user directory under
-    the system temporary directory, named from a hash of the record file's resolved
-    absolute path. The OS releases it when the holder dies, so a killed run never leaves
+    lives outside the store and outside the working tree, in a per-user directory whose
+    location no per-process temporary-directory setting can change (TMPDIR, TEMP and TMP
+    are never consulted): on POSIX the user's cache directory under the home directory
+    (~/.cache/leafcutter/ac-record-locks), on Windows under LOCALAPPDATA. Two invocations
+    by the same user with different TMPDIR values therefore contend for the same lock
+    file. The lock file is named from a hash of the record file's resolved absolute path. The OS releases it when the holder dies, so a killed run never leaves
     the record locked. The writer never deletes lock files (deleting one races a waiter)
     and never creates any file in the store directory except its temporary copy.
   - >-
@@ -256,6 +259,15 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: main-loop (user decision)
+  date: '2026-12-22'
+  reason: >-
+    Lock directory no longer under the system temporary directory. Python resolves that
+    through TMPDIR, so two writers with different TMPDIR values (an agent sandbox and a
+    plain shell or git hook) locked different files and could both answer landed while
+    one change was lost. Found by independent review of the ACS-1800b build; user chose
+    a per-user location TMPDIR cannot change.
 superseded_by: null
 covered_by: []
 implemented_by: []
