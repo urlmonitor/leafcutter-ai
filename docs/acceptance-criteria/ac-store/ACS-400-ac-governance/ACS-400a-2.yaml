@@ -8,7 +8,7 @@ component: ac-store
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given an existing AC YAML file has its criteria field changed in the staged diff,
   When the committing agent's identity is one of:

@@ -1,0 +1,125 @@
+id: DK-1000a-1-i
+title: A wait started after the person has already answered returns at once with the decision's current
+  stop
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d at revision 3,
+  And the person answered "approve" in the terminal and the answer command carried the decision on
+    to a host-work pause at revision 5 before the session started its wait,
+  When the session asks the run command to tell it when the run moves on from revision 3,
+  Then the wait returns at once with the state "waiting for a host node", the host operation
+    and revision 5,
+  And a wait from revision 3 on the same decision after it has completed returns at once with the
+    state "completed",
+  And neither wait stays open afterwards.
+depends_on:
+- DK-1000a-1
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+- path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+it_requirements:
+- 'No lost wake-up: the anchored wait reads the current recorded state and revision after it starts watching; when a stop with a revision greater than the anchor is already recorded, or the run has ended, it returns at once with that stop.'
+- After returning, the command's process exits and leaves no watcher, lock or child process behind.
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the wait returns at once with the state "waiting for a host node", the host operation and revision 5
+  needs_test: true
+  reason: A wait that misses a stop recorded before it started would never return, which is the lost wake-up.
+- clause: a wait from revision 3 on the same decision after it has completed returns at once with the state "completed"
+  needs_test: true
+  reason: A wait on an ended decision must return at once, or the session hangs on a finished run.
+- clause: neither wait stays open afterwards
+  needs_test: true
+  reason: A watcher or child process left behind is visible in the process table after the call.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000a-1
+  contract: The anchored wait (--after-revision) and its wake-up JSON with state, host_operation and state_revision.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Lost wake-up guard for the anchored wait: the person can answer between the session showing the pointer and the session starting its wait. Without this the session waits forever or falls back to polling.
+test_spec:
+- name: test_anchored_wait_returns_at_once_with_the_stop_recorded_before_it_started
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: run run-7c7d6474612b438b paused on q-approve-7c7d at revision 3; before the wait starts the answer is recorded and run.json is moved to waiting_host (host operation set) at revision 5. wait --after-revision 3 returns within 1 second with one JSON object: state "waiting for a host node", the host operation and state_revision 5.'
+  proves_clause: the wait returns at once with the state "waiting for a host node", the host operation and revision 5
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_anchored_wait_on_a_completed_run_returns_at_once_with_completed
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same run, run.json status completed at revision 7; wait --after-revision 3 returns at once with state "completed" and the final revision.
+  proves_clause: a wait from revision 3 on the same decision after it has completed returns at once with the state "completed"
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_returned_wait_leaves_no_watcher_lock_or_child_process
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Run the wait as a subprocess for both cases above; after exit assert the process is gone, no child process is left, the run.lock of the run directory can be taken without waiting (file_lock) and no extra thread exists in an in-process call.
+  proves_clause: neither wait stays open afterwards
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_anchored_wait_is_reachable_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Runs the installed bin/leafcutter launcher as a subprocess (nearest existing production entry; kernel/graphs/cli.py is built by this record and routed by the launcher) with `wait run-7c7d6474612b438b --after-revision 3` against the stop recorded at revision 5; asserts one JSON object on stdout, state "waiting for a host node", exit code 0.
+  proves_clause: the wait returns at once with the state "waiting for a host node", the host operation and revision 5
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/standalone_agent/cli.py
+- tests/kernel/persistence/test_run_store.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

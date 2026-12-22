@@ -1,0 +1,119 @@
+id: DK-1000b-2-ii
+title: Instruction texts of routes still on the old pause store are listed as not yet moved, not passed
+  silently and not failed
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the fast-lane route has not been moved onto a graph and its instruction text starts it
+    through the old workflow engine,
+  When the instruction-text check runs,
+  Then the fast-lane instruction text appears in the check's output as "not yet a graph route",
+  And the check neither fails nor counts it as checked for that reason,
+  And once the fast-lane route is registered as a graph route, the same text is checked like any
+    other and fails until it waits and points to where to answer.
+depends_on:
+- DK-1000b-2
+doc_links:
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: scripts/ci/check_instruction_text_answer_paths.py
+  state: to_be_created
+- path: config/instruction_text_answer_paths.json
+  state: to_be_created
+it_requirements:
+- '''Not yet a graph route'' is derived from data: the ADR-086 route list in config/instruction_text_answer_paths.json (each route with the entry its old-engine text invokes) minus the routes registered in kernel/graphs/routes.py; no route name is written in the check''s code.'
+- Listed texts appear in their own output section, are not failures and are not counted as checked.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: the fast-lane instruction text appears in the check's output as "not yet a graph route"
+  needs_test: true
+  reason: A route still on the old engine must stay visible instead of disappearing from the output.
+- clause: the check neither fails nor counts it as checked for that reason
+  needs_test: true
+  reason: Counting or failing an unmoved route would either hide the gap or block the suite before the cutover.
+- clause: once the fast-lane route is registered as a graph route, the same text is checked like any other and fails until it waits and points to where to answer
+  needs_test: true
+  reason: Registering the route must switch the check on for its text with no code change.
+delivers_to: null
+expects_from:
+- ac_id: DK-1000b-2
+  contract: The check's route resolution against kernel/graphs/routes.py and the ADR-086 route list in config/instruction_text_answer_paths.json.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  ADR-086 section 8: E2 routes keep their pause store until their cutover. Listing them keeps the gap visible instead of hiding it behind a green check.
+test_spec:
+- name: test_old_engine_route_text_is_listed_as_not_yet_a_graph_route
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Data file lists fast-lane with the entry its old-engine text invokes; routes registered by the injected routes module do not contain it. Output has a separate section naming the fast-lane text as "not yet a graph route".
+  proves_clause: the fast-lane instruction text appears in the check's output as "not yet a graph route"
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_listed_text_neither_fails_nor_counts_as_checked
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: The fast-lane text violates every rule; exit stays 0 for it and the checked-texts count excludes it.
+  proves_clause: the check neither fails nor counts it as checked for that reason
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+  must_catch:
+  - drop the registered-route condition
+  - the gate always allows
+- name: test_once_registered_the_same_text_is_checked_and_fails_until_it_waits_and_points
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Add fast-lane to the injected routes module; the same text now counts as checked and fails with the missing wait/pointer findings; after the text is fixed it passes.
+  proves_clause: once the fast-lane route is registered as a graph route, the same text is checked like any other and fails until it waits and points to where to answer
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+- name: test_not_yet_a_graph_route_section_is_printed_by_the_script_subprocess
+  target_dir: unit_tests/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Subprocess run of the check script on the synthetic tree and routes data; stdout contains the "not yet a graph route" section. kernel/graphs/routes.py (DK-900e-1) does not exist yet, so the registered set is injected the way the script documents.
+  proves_clause: the fast-lane instruction text appears in the check's output as "not yet a graph route"
+  code_file: scripts/ci/check_instruction_text_answer_paths.py
+  to_be_created: true
+  convention_test_file: unit_tests/test_check_skill_refs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- unit_tests/test_check_skill_refs.py
+file_findings: []
+file_findings_opened_files: []

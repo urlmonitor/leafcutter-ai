@@ -1626,7 +1626,7 @@ class TestADR015NoqaBLE001Suppression(unittest.TestCase):
     """ADR-015: # noqa: BLE001 on the except line must suppress the violation."""
 
     def test_noqa_ble001_qualified_suppresses_violation(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """A blind handler with '# noqa: BLE001' on the except line must NOT be flagged.
 
         The guard must exit 0 when the except line carries a code-qualified
@@ -1651,7 +1651,7 @@ class TestADR015NoqaBLE001Suppression(unittest.TestCase):
         )
 
     def test_noqa_multi_code_including_ble001_suppresses_violation(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """A blind handler with '# noqa: E501, BLE001' must NOT be flagged for BLE001.
 
         When BLE001 appears in a comma-separated noqa code list alongside other
@@ -1675,7 +1675,7 @@ class TestADR015NoqaBLE001Suppression(unittest.TestCase):
         )
 
     def test_noqa_different_code_does_not_suppress_ble001(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """A '# noqa: SOMEOTHER' comment that does NOT include BLE001 must NOT suppress.
 
         Per ADR-015: suppression is per-violation-code. A noqa comment for a
@@ -1705,7 +1705,7 @@ class TestADR015NoqaBLE001Suppression(unittest.TestCase):
         )
 
     def test_no_noqa_no_logging_still_flagged(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """Regression guard: a blind handler with no noqa and no log/reraise must still be flagged.
 
         The noqa feature must not accidentally suppress genuinely non-compliant
@@ -1735,7 +1735,7 @@ class TestADR015NoqaBLE001Suppression(unittest.TestCase):
         )
 
     def test_proper_logging_still_clears_handler(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """Positive case: a blind handler with WARNING-level logging is still cleared (exit 0).
 
         Regression guard to confirm the pre-existing WARNING-or-higher clearing
@@ -1767,7 +1767,7 @@ class TestADR015BareNoqaNotHonored(unittest.TestCase):
     """ADR-015 Decision 3: bare '# noqa' (no code list) must NOT suppress BLE001."""
 
     def test_bare_noqa_does_not_suppress_ble001(self) -> None:
-        # covers: ADR-015 Decision 3, GE-108b-regression
+        # refs: ADR-015 Decision 3, GE-108b-regression
         """A blind handler with bare '# noqa' (no code list) must still be flagged.
 
         ADR-015 Decision 3 explicitly prohibits bare # noqa from suppressing
@@ -1801,7 +1801,7 @@ class TestADR015NoqaScopePerLine(unittest.TestCase):
     """ADR-015: noqa suppression is per-line — it must not suppress other lines."""
 
     def test_noqa_on_one_handler_does_not_suppress_other_handler(self) -> None:
-        # covers: ADR-015, GE-108b-regression
+        # refs: ADR-015, GE-108b-regression
         """A noqa: BLE001 on one except line must only suppress that one handler.
 
         A second blind handler without noqa on the SAME file must still be
@@ -1842,7 +1842,7 @@ class TestADR015NoqaScopePerLine(unittest.TestCase):
         )
 
     def test_noqa_ble001_does_not_suppress_io001(self) -> None:
-        # covers: ADR-015 (per-code scope), GE-108b-regression
+        # refs: ADR-015 (per-code scope), GE-108b-regression
         """A '# noqa: BLE001' must NOT suppress an IO-001 violation on a different line.
 
         The noqa suppression is per-violation-code: BLE001 suppression must not

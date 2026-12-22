@@ -1,0 +1,209 @@
+id: DK-1000d-3
+title: In the terminal the person approves all or only some proposals, or rewords and adds criteria, and
+  sees before sending which proposals the answer declines
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given decision run run-7c7d6474612b438b waits on its approval question q-approve-7c7d with the options and
+    criteria of DK-1000d-1,
+  When the person, in the terminal answer command, approves only the options
+    opt.parent_with_subflows and opt.four_flows and only the criteria crit.end_to_end,
+    crit.schema_fit and crit.decision_points,
+  Then before sending, the terminal shows that the answer approves those five and declines
+    opt.single_flow_decision_points, crit.stage_actors_visible and crit.small_to_maintain,
+  And on the person's confirmation the answer recorded approves exactly those option and
+    criterion ids,
+  And when the person instead rewords crit.schema_fit to "Can it be expressed with the current
+    flow schema and validator unchanged?" and adds the supporting criterion "Does it keep the
+    Atlas flow view unchanged?", the terminal shows before sending every proposed criterion the
+    answer would decline because it is not listed, and lets the person keep any of them,
+  And the answer recorded then holds the reworded and the added criterion with their priorities,
+    word for word, and every criterion the person kept,
+  And when the person instead approves everything, with or without a condition, the answer
+    recorded is approve, with the condition word for word when one was given.
+depends_on:
+- DK-1000d
+- DK-1000d-1
+- DK-1000c-2
+doc_links:
+- path: docs/product-truth/flows/leafcutter/decision-forming.flow.json
+  relationship: implements
+  status: exists
+  relevance: 'Flow node approve-proposals (screen decision-approve-proposals): the person''s approval question.'
+- path: docs/product-truth/mock-data/leafcutter/decisions.mock.json
+  relationship: specified-by
+  status: exists
+  relevance: 'Record dec-5e7445182eaec1f2 (run-7c7d6474612b438b): question, options and criteria used as fixtures.'
+- path: kernel/adapters/claude_code/SKILL.md
+  relationship: describes
+  status: exists
+  relevance: What /leafcutter shows and accepts today on waiting_human (sections 2 and 3); $leafcutter the same
+    in Codex.
+- path: docs/how-to/answer-the-decision-kernel-questions.md
+  relationship: describes
+  status: exists
+  relevance: Today's answer shapes per question; every one must be possible in the terminal.
+- path: kernel/schemas/leafcutter.human_answer.v1.schema.json
+  relationship: describes
+  status: exists
+  relevance: approved_option_ids, approved_criterion_ids, edited_criteria (CriterionEdit with priority).
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/graphs/answer_prompt.py
+  state: to_be_created
+it_requirements:
+- Before sending, the terminal shows which pending proposals the answer approves and which it declines, computed
+  from the packet's pending option and criterion ids and the answer being built; the preview is a pure function
+  and the decline rule it shows is the kernel's (edited_criteria replaces the whole proposed criteria set), never
+  a rule of its own.
+- Nothing is sent until the person confirms the preview; an answer that is not confirmed is not sent and nothing
+  is recorded.
+- Builds approve (choice_id approve, with free_text when a condition is given), approved_option_ids and approved_criterion_ids,
+  and edited_criteria with priority required or supporting exactly as leafcutter.human_answer.v1 defines them.
+- 'Everything the person types (conditions, own words, reworded or added criteria, added option titles and descriptions,
+  notes) reaches the decision word for word: no trimming beyond the line ending, no re-casing, no rewording, no
+  summarising.'
+- The terminal answer command only shows the recorded question and lets the person give each answer the question
+  declares; which answers are valid stays with the kernel's one answer check (DK-900f-5, kernel/interaction/core.py).
+  The terminal never re-implements that check and never changes a refusal into an acceptance.
+- Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
+delivers_to:
+- ac_id: DK-1000d-3-i
+  agent: python-coder
+  contract: The approval composer that holds either approved ids or edited criteria in the answer being built, with
+    the decline preview.
+expects_from:
+- ac_id: DK-1000d-1
+  contract: 'The rendered approval question plus the pending proposals: option ids and criterion ids with priority,
+    as listed in the packet.'
+- ac_id: DK-1000c-2
+  contract: After an accepted answer the terminal answer command carries the decision on to its next stop.
+test_intent:
+- clause: before sending, the terminal shows that the answer approves those five and declines opt.single_flow_decision_points,
+    crit.stage_actors_visible and crit.small_to_maintain
+  needs_test: true
+  reason: The decline list is computed from the pending proposals, and a wrong set difference hides a proposal the
+    answer declines.
+- clause: on the person's confirmation the answer recorded approves exactly those option and criterion ids
+  needs_test: true
+  reason: The recorded ids must equal the confirmed ones, and an off-by-one in the composer approves the wrong proposals.
+- clause: when the person instead rewords crit.schema_fit to "Can it be expressed with the current flow schema and
+    validator unchanged?" and adds the supporting criterion "Does it keep the Atlas flow view unchanged?", the terminal
+    shows before sending every proposed criterion the answer would decline because it is not listed, and lets the
+    person keep any of them
+  needs_test: true
+  reason: Rewording replaces the whole criteria set, so the preview of criteria it would decline is what keeps the
+    person from losing one unseen.
+- clause: the answer recorded then holds the reworded and the added criterion with their priorities, word for word,
+    and every criterion the person kept
+  needs_test: true
+  reason: Reworded and added criteria must keep their text and priority, and a dropped kept criterion is declined
+    silently.
+- clause: when the person instead approves everything, with or without a condition, the answer recorded is approve,
+    with the condition word for word when one was given
+  needs_test: true
+  reason: Approve with and without a condition map to different payloads, and the condition must arrive unchanged.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - DK-1000d-3-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Covers approve all, approve with a condition, approve a subset, reword a criterion and add a
+  criterion (answer guide Step 2). The answer guide's own rule is the reason for the preview: a
+  rewording answer replaces the whole proposed criteria set, so a criterion not listed is
+  declined; in the skill a person could see that only by reading the guide. The decline rule
+  itself stays with the kernel.
+test_spec:
+- name: test_preview_shows_which_proposals_the_answer_approves_and_declines
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Pure preview: approving opt.parent_with_subflows, opt.four_flows, crit.end_to_end, crit.schema_fit, crit.decision_points shows five approved and declines opt.single_flow_decision_points, crit.stage_actors_visible, crit.small_to_maintain.'
+  proves_clause: before sending, the terminal shows that the answer approves those five and declines opt.single_flow_decision_points, crit.stage_actors_visible and crit.small_to_maintain
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_nothing_is_sent_until_the_person_confirms_the_preview
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Declining, empty input or end of input at the preview: no submission, no ledger file; on yes the answer approves exactly those ids.'
+  proves_clause: on the person's confirmation the answer recorded approves exactly those option and criterion ids
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+  must_catch:
+  - drop the person confirmation condition
+  - the gate always allows
+- name: test_rewording_and_adding_criteria_shows_declined_ones_and_lets_the_person_keep_them
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Reword crit.schema_fit and add the supporting criterion; preview lists every unlisted proposed criterion as declined (edited_criteria replaces the whole set) and lets the person keep any.
+  proves_clause: when the person instead rewords crit.schema_fit to "Can it be expressed with the current flow schema and validator unchanged?" and adds the supporting criterion "Does it keep the Atlas flow view unchanged?", the terminal shows before sending every proposed criterion the answer would decline because it is not listed, and lets the person keep any of them
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_reworded_added_and_kept_criteria_are_recorded_word_for_word_with_priority
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: Ledger entry on disk holds edited_criteria with the two texts verbatim, priorities required/supporting and every kept criterion.
+  proves_clause: the answer recorded then holds the reworded and the added criterion with their priorities, word for word, and every criterion the person kept
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_approve_everything_with_or_without_a_condition
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: real_artifact
+  description: approve alone, and approve with condition text word for word as free_text.
+  proves_clause: when the person instead approves everything, with or without a condition, the answer recorded is approve, with the condition word for word when one was given
+  code_file: kernel/graphs/answer_prompt.py
+  to_be_created: true
+  convention_test_file: tests/kernel/contracts/test_human_answer_condition.py
+- name: test_approve_some_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: bin/leafcutter `answer` subprocess with scripted entries and confirmation; stdout preview names five approved and three declined ids.
+  proves_clause: before sending, the terminal shows that the answer approves those five and declines opt.single_flow_decision_points, crit.stage_actors_visible and crit.small_to_maintain
+  code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- docs/product-truth/mock-data/leafcutter/decisions.mock.json
+- kernel/standalone_agent/cli.py
+- tests/kernel/contracts/test_human_answer_condition.py
+- unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings: []
+file_findings_opened_files: []

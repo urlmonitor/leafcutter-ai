@@ -1,0 +1,17 @@
+{
+  "producers": [
+    {
+      "id": "python-coder",
+      "self_name": "python-coder",
+      "prompt": "templates/agents/python-coder.md",
+      "proof_obligation": "A passing covering test for every acceptance criterion the member declares."
+    },
+    {
+      "id": "test-writer",
+      "self_name": "test-writer",
+      "prompt": "templates/agents/test-writer.md",
+      "proof_obligation": "Failing tests written before the coder runs (red baseline)."
+    }
+  ],
+  "default_producer": "python-coder"
+}

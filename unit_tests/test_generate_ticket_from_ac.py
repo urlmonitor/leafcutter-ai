@@ -654,8 +654,8 @@ class TestEndToEndGeneratorComputedMap:
     """
 
     def test_ac1_ac6_generated_ticket_has_architect_review_for_code_production(self) -> None:
-        # covers: AC-1
-        # covers: AC-6
+        # refs: AC-1
+        # refs: AC-6
         """AC-1 / AC-6: A ticket generated from a code/production AC must have
         architect-review in its agents: frontmatter block.
 
@@ -764,7 +764,7 @@ class TestComputedMapTestRequirementsGating:
     """
 
     def test_ac3_test_requirements_emitted_when_computed_map_has_coder(self) -> None:
-        # covers: AC-3
+        # refs: AC-3
         """AC-3: When the computed agent map for a (change_target, risk_surface) pair
         includes a production_code producer (e.g. python-coder via guardrails), the
         ## Test Requirements block must be emitted in the ticket body even if the
@@ -846,7 +846,7 @@ class TestFlowChangeSequencing:
     """
 
     def test_ac4_flow_change_code_production_includes_documentation_expert(self) -> None:
-        # covers: AC-4
+        # refs: AC-4
         """AC-4: For the code/production flow-change pair, documentation-expert must
         appear in the computed map with status 'needed'.
 
@@ -931,7 +931,7 @@ class TestDeterministicOrdering:
     """
 
     def test_ac5_non_canonical_agent_not_after_commit_pull_request(self, tmp_path: Path) -> None:
-        # covers: AC-5
+        # refs: AC-5
         """AC-5: An agent that is NOT in _CANONICAL_PHASE_ORDER (e.g. 'status-checker')
         must appear BEFORE commit and pull-request in the output map.
 
@@ -995,7 +995,7 @@ class TestDeterministicOrdering:
         )
 
     def test_ac5_deterministic_ordering_across_hash_seeds(self) -> None:
-        # covers: AC-5
+        # refs: AC-5
         """AC-5: _build_agents_map key ordering must be stable across interpreter runs.
 
         The intermediate 'all_needed' is a Python set, whose iteration order varies

@@ -8,7 +8,7 @@ component: ac-store
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given an existing AC YAML file has its implemented_by list changed
     (e.g. a file path appended) or its covered_by list changed

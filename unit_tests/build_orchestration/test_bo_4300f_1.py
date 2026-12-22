@@ -192,6 +192,10 @@ class RealMakerCase(WorkspaceCase):
         command = maker_command_line(calls[0].prompt)
         self.assertIsNotNone(command, msg=f"{name}: workspace dispatch carries no maker command")
         assert isinstance(command, str)
+        if " locate " in command:
+            # finalize FINDS the work's existing workspace (FIN-100g-5): make it first, as the build did.
+            made = self.exec_maker_command(command.replace(" locate ", " ensure ", 1))
+            self.assertEqual(made["answer"].get("status"), "ok", msg=f"{name}: making the workspace failed: {made['res']}")
         real = self.exec_maker_command(command)
         self.assertEqual(real["answer"].get("status"), "ok", msg=f"{name}: real maker said {real['res']}")
         result = scenario(name, real["reply"], args_extra=args_extra, extra_labels=extra_labels)

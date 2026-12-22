@@ -64,7 +64,7 @@ from pathlib import Path
 from _file_size_measure import UnmeasurableContentError, counted_line_keys, extension_of, measure_lines
 from _file_size_measure.rule_statement import describe
 
-_SUBPROCESS_TIMEOUT_SECONDS = 15
+_SUBPROCESS_TIMEOUT_SECONDS = 120  # GE-127b-1-ii: only a hung git refuses, not a slow one
 
 # A measurement rule: full file text in, line count out. Passed explicitly by
 # callers whose notion of "a line that counts" differs from this module's own

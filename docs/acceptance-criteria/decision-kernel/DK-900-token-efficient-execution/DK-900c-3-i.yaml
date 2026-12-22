@@ -1,0 +1,110 @@
+id: DK-900c-3-i
+title: "A new baseline is a new record; earlier comparisons keep the baseline they named"
+component: decision-kernel
+components:
+  - decision_kernel
+  - agent_telemetry
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given live runs gr-plan-0201 and gr-build-0301 name baseline gr-baseline-0300,
+  When a second session-driven measurement over a different time window is recorded,
+  Then it is stored as a new baseline record with its own id and window, and
+    gr-baseline-0300's figures and window are unchanged,
+  And gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their
+    comparisons show its figures.
+depends_on:
+  - DK-900c-3
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+    relationship: related
+    status: exists
+    relevance: "baseline_ref points each live run at one baseline record by id."
+  - path: docs/architecture/components/agent-telemetry.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/observability/run_usage.py
+    state: to_be_created
+it_requirements:
+  - Baseline ids must be unique, and a write that would change an existing baseline must be refused.
+  - A run's baseline reference must never be rewritten when a newer baseline is added.
+test_intent:
+  - clause: it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged
+    needs_test: true
+    reason: A new measurement overwriting the old baseline would silently change every earlier comparison.
+  - clause: gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures
+    needs_test: true
+    reason: Runs must keep the baseline they named, which a 'latest baseline' lookup would break.
+delivers_to: null
+expects_from:
+  ac_id: DK-900c-3
+  contract: "Live runs that name a baseline record by id."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - reason: it-po-technical-enrichment-kernel-reuse
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+test_spec:
+  - name: test_second_baseline_is_a_new_record_and_the_first_is_unchanged
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Store gr-baseline-0300, then a second baseline with a different id and window: both exist, gr-baseline-0300 figures and window are byte-identical; writing under an existing id is refused and changes nothing."
+    proves_clause: "it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_runs_keep_the_baseline_they_named_after_a_newer_baseline_is_added
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures after a newer baseline exists (guards against a 'latest baseline' lookup)."
+    proves_clause: "gr-plan-0201 and gr-build-0301 still name gr-baseline-0300 and their comparisons show its figures"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_recording_tracer.py
+  - name: test_capture_cli_run_twice_adds_a_second_baseline_and_leaves_the_first
+    target_dir: unit_tests/agent_health/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Reachability: run scripts/agent-health/capture_session_baseline.py as a subprocess twice with different ids over synthetic transcripts; second exit 0, first record byte-identical, comparisons of existing runs unchanged."
+    proves_clause: "it is stored as a new baseline record with its own id and window, and gr-baseline-0300's figures and window are unchanged"
+    code_file: kernel/observability/run_usage.py
+    to_be_created: true
+    convention_test_file: unit_tests/agent_health/test_weekly_health.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - kernel/observability/run_usage.py
+  - scripts/agent-health/capture_session_baseline.py
+  - tests/kernel/observability/test_recording_tracer.py
+  - unit_tests/agent_health/test_weekly_health.py
+  - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
+file_findings: []
+file_findings_opened_files: []

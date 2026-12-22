@@ -6,7 +6,7 @@ BUSINESS CONTEXT: BO-2400f-12 / -i / -ii — compute_producibility_verdict is a
     connected build set, whether this run's roster can produce it —
     positive-declaration-only (BO-2400f-12-ii): unproducible only on an
     explicit ``test_required: false`` or an ``assigned_agent`` naming an
-    agent outside ``_ROSTER_BUILD_AGENTS``; an unannotated record defaults to
+    agent outside the run's roster (BO-3500a-3); an unannotated record defaults to
     producible and readiness/priority/req_status/status are never read.  It
     performs no writes, so it never mutates the store (BO-2400f-12-i).
     Extracted verbatim from fast_lane.py (NO behaviour change) as part of
@@ -21,40 +21,93 @@ ARCHITECTURE: Exposed via the check_producibility CLI subcommand (wired in
 
 from __future__ import annotations
 
+import json
+import logging
 from pathlib import Path
 
 from _fl_common import _load_ac
+from _fl_dispatch_plan import _roster_ids, load_roster
 from _fl_lifecycle import _build_ac_id_to_path_index
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Producibility guard (BO-2400f-12 / -i / -ii)
 # ---------------------------------------------------------------------------
 
-# The set of agent types this lane's roster actually dispatches to produce
-# source-and-test work. An assigned_agent naming anything outside this set
-# declares a producer no phase in the roster can satisfy (BO-2400f-12).
-# Kept as a plain module-level constant (not read from the workflow) so the
-# CLI subcommand and any future workflow-side check share one definition.
-#
-# This set must equal the agentTypes fast-lane-ship.js dispatches from its two
-# producing phases, and nothing more:
-#
-#   * Test Writer phase -> agentType: "test-writer"
-#   * Coder phase       -> agentType: "python-coder"
-#
-# It deliberately does NOT contain sql-coder or frontend-coder. Those two are
-# real agents, but only build-feature.js / build-ticket.js ever dispatch them;
-# this lane hardcodes python-coder at every Coder-phase dispatch and would
-# silently hand frontend work to python-coder regardless of what the record
-# declares. Listing them here was the shipped-and-caught defect: it made the
-# guard judge 29 not-done frontend-coder records "producible" and wave them
-# through to exactly the late failure BO-2400f-12 exists to pre-empt. If this
-# lane ever grows a phase that routes by assigned_agent, widen this set in the
-# same commit that adds the dispatch — never ahead of it.
-_ROSTER_BUILD_AGENTS: frozenset[str] = frozenset({"python-coder", "test-writer"})
+# BO-3500a-3: the crafts this run can dispatch are DATA — the roster the run
+# reads (config/fast_lane_roster.json by default, or a run-scoped roster the
+# caller passes in).  There is deliberately no literal craft-name set here:
+# a craft is available iff the run's roster contains it, so adding a craft to
+# a run flips the verdict with no code edit.
 
 
-def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
+DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "agent_registry.json"
+
+
+def _registered_agent_ids(registry_path: Path | None) -> frozenset[str]:
+    """Read the agents[].id set from the agent registry (BO-3500a-2)."""
+    path = Path(registry_path) if registry_path else DEFAULT_REGISTRY_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("Cannot read agent registry %s: %s", path, exc)
+        raise
+    return frozenset(a["id"] for a in data.get("agents", []) if isinstance(a, dict) and "id" in a)
+
+
+def _malformed_declarations(record: dict) -> list[str]:
+    """Names of declared fields holding a value of the wrong type (BO-3500d-2-i).
+
+    Absent (or null) is not malformed: it is the standing producible default.
+    """
+    bad: list[str] = []
+    agent = record.get("assigned_agent")
+    if agent is not None and not isinstance(agent, str):
+        bad.append("assigned_agent")
+    required = record.get("test_required")
+    if required is not None and not isinstance(required, bool):
+        bad.append("test_required")
+    return bad
+
+
+def _record_for(
+    ac_id: str, records: dict[str, dict] | None, id_to_path: dict[str, Path]
+) -> dict | None:
+    """The record for *ac_id*: from *records* when given, else loaded from disk.
+
+    ``None`` means the id is unknown to the store.
+    """
+    if records is not None:
+        return records.get(ac_id)
+    yaml_path = id_to_path.get(ac_id)
+    if yaml_path is None:
+        return None
+    return _load_ac(yaml_path) or {}
+
+
+def _unclassifiable_entry(ac_id: str, malformed: list[str], run_crafts: frozenset[str]) -> dict:
+    """Verdict entry for a record whose declaration cannot be read (fail-closed)."""
+    return {
+        "ac_id": ac_id,
+        "declared_producer": None,
+        "declared_proof": None,
+        "reason": f"declaration cannot be classified: malformed {', '.join(malformed)}",
+        "reason_code": "unclassifiable",
+        "remedy": "fix-record",
+        "malformed_fields": malformed,
+        "roster": sorted(run_crafts),
+    }
+
+
+def compute_producibility_verdict(
+    ac_ids: list[str],
+    *,
+    ac_root: Path,
+    registry_path: Path | None = None,
+    roster: dict | None = None,
+    records: dict[str, dict] | None = None,
+) -> dict:
     """Decide, for each id in *ac_ids*, whether this run's roster can produce it.
 
     Positive-declaration-only (BO-2400f-12-ii): an AC is unproducible only when
@@ -65,8 +118,7 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
           covering test only, so a member that has declared it cannot be
           proved that way is unproducible; or
         * ``assigned_agent`` naming an agent outside
-          :data:`_ROSTER_BUILD_AGENTS` — the roster has no phase that
-          dispatches that agent.
+          the run's roster (BO-3500a-3) — the run has no place for that craft.
 
     Absence of either field defaults to producible — most of the store
     predates both fields, and defaulting to unproducible would refuse nearly
@@ -82,6 +134,19 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
     Args:
         ac_ids: The resolved connected build set to check, in any order.
         ac_root: Root directory of the AC YAML store.
+        roster: Run-scoped roster in :func:`load_roster` shape; ``None`` reads
+            config/fast_lane_roster.json. A craft is available iff it is in here.
+        registry_path: Agent registry JSON; defaults to config/agent_registry.json.
+            An ``assigned_agent`` absent from its ``agents[].id`` is a defective
+            declaration (``unresolvable_craft`` / ``fix-record``, BO-3500a-2);
+            a registered but off-roster one is ``capability_gap`` /
+            ``add-capability``. A record whose ``assigned_agent`` or
+            ``test_required`` has the wrong type is ``unclassifiable`` /
+            ``fix-record`` (fail-closed, BO-3500d-2-i).
+        records: Optional ``{ac_id: record}`` already read from the store
+            (BO-3500d-1-i). When given, no store read happens here, so a caller
+            classifying the whole backlog reads it once; ``None`` keeps the
+            index-and-load behaviour.
 
     Returns:
         Dict with keys:
@@ -91,23 +156,31 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
 
         ``unproducible`` (list[dict])
             One entry per unproducible member, each
-            ``{"ac_id", "declared_producer", "declared_proof", "reason"}``,
+            ``{"ac_id", "declared_producer", "declared_proof", "reason",
+            "reason_code", "remedy", "roster"}``,
             in *ac_ids* order. Empty when ``producible`` is True.
     """
-    id_to_path = _build_ac_id_to_path_index(ac_root)
+    id_to_path = _build_ac_id_to_path_index(ac_root) if records is None else {}
+    run_crafts = frozenset(_roster_ids(roster if roster is not None else load_roster()))
     unproducible: list[dict] = []
+    # Read lazily: a set with no off-roster agent never touches the registry.
+    registered: frozenset[str] = frozenset()
 
     for ac_id in ac_ids:
-        yaml_path = id_to_path.get(ac_id)
-        if yaml_path is None:
+        record = _record_for(ac_id, records, id_to_path)
+        if record is None:
             # Unknown AC — resolution/existence is the resolver's concern,
             # not this guard's; nothing to declare, so treat as producible.
             continue
-        record = _load_ac(yaml_path) or {}
+
+        malformed = _malformed_declarations(record)
+        if malformed:
+            unproducible.append(_unclassifiable_entry(ac_id, malformed, run_crafts))
+            continue
 
         test_required_false = record.get("test_required") is False
         assigned_agent = record.get("assigned_agent")
-        agent_outside_roster = bool(assigned_agent) and assigned_agent not in _ROSTER_BUILD_AGENTS
+        agent_outside_roster = bool(assigned_agent) and assigned_agent not in run_crafts
 
         if not (test_required_false or agent_outside_roster):
             continue
@@ -117,16 +190,24 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
         # assigned_agent) — declared_producer/declared_proof are never
         # dropped just because the OTHER declaration happened to be checked
         # first.
+        if agent_outside_roster and not registered:
+            registered = _registered_agent_ids(registry_path)
+        unresolvable = agent_outside_roster and assigned_agent not in registered
         reasons: list[str] = []
+        if unresolvable:
+            reasons.append(
+                f"requirement declares craft {assigned_agent!r} but no craft of that "
+                "name exists here (fix the record, not wait for a capability)"
+            )
         if test_required_false:
             reasons.append(
                 "no phase in this run's roster produces a passing covering "
                 "test for a test_required: false criterion"
             )
-        if agent_outside_roster:
+        if agent_outside_roster and not unresolvable:
             reasons.append(
                 f"no phase in this run's roster produces work assigned to "
-                f"{assigned_agent!r} (roster: {sorted(_ROSTER_BUILD_AGENTS)})"
+                f"{assigned_agent!r} (roster: {sorted(run_crafts)})"
             )
 
         unproducible.append(
@@ -135,6 +216,9 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
                 "declared_producer": assigned_agent if agent_outside_roster else None,
                 "declared_proof": "test_required: false" if test_required_false else None,
                 "reason": "; ".join(reasons),
+                "reason_code": "unresolvable_craft" if unresolvable else "capability_gap",
+                "remedy": "fix-record" if unresolvable else "add-capability",
+                "roster": sorted(run_crafts),
             }
         )
 
@@ -144,6 +228,11 @@ def compute_producibility_verdict(ac_ids: list[str], *, ac_root: Path) -> dict:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-22 [python-coder]: BO-3500a-3 — removed the literal
+#   _ROSTER_BUILD_AGENTS frozenset; availability is now roster membership
+#   (run-scoped ``roster`` argument, default load_roster()), so adding a craft
+#   to a run flips capability_gap with no code edit. Entries carry ``roster``.
+#   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
 # - 2026-08-25 [python-coder]: Added compute_producibility_verdict() and the
 #   check_producibility CLI subcommand (BO-2400f-12/-i/-ii). Positive-
 #   declaration-only: an AC is unproducible when it declares

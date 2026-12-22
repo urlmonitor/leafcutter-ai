@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -42,9 +42,9 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/graph.py
+- path: kernel/standalone_agent/graph/factory.py
   state: to_be_created
-- path: kernel/standalone_agent/graph_hooks.py
+- path: kernel/standalone_agent/graph/hooks.py
   state: to_be_created
 it_requirements:
 - All configuration checks (resolution, duplicates, required presence and rights) must complete before any provider call and before any write.
@@ -69,7 +69,7 @@ test_spec:
     angle: criterion
     description: "Each defect is rejected before any provider call with a reason naming hook id and cause, all rejected hooks reported in one pass."
     proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_hook_admitted_only_when_caller_and_invocation_rights_both_permit
@@ -79,7 +79,7 @@ test_spec:
     angle: discrimination
     description: "A hook is admitted only when both rights hold; either one alone is refused."
     proves_clause: "a known hook is admitted only when both the effective caller's rights and the invocation's rights permit it — the right held by only one of them is refused"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -96,7 +96,7 @@ test_spec:
     angle: criterion
     description: "Provider-call and publish counts are zero for every rejected configuration."
     proves_clause: "the provider-call count is zero and the publish count is zero for the rejected configuration"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_rejected_configuration_is_refused_at_factory_entry
@@ -106,7 +106,7 @@ test_spec:
     angle: reachability
     description: "Calls the real factory with a bad configuration and asserts the rejection surfaces."
     proves_clause: "it is rejected before any provider call with a reason naming the offending hook id and the cause"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:

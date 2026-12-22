@@ -38,9 +38,36 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The standing constraint this criterion enforces: 'Do not simply skip untestable ACs — that reintroduces phantom-done through the front door.' Skipping at run time, after the group was accepted, is the harder version to notice."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "NOT BUILDABLE NOW. Gating the pull request and the done-marking on the whole-group verdict is route behaviour that §7.1 freezes in fast-lane-ship.js and §2.2 places on the AC-driven build graph, whose stage A does not exist yet."
 assigned_agent: python-coder
 estimated_complexity: M
 it_requirements:
+  config_schema_fragment:
+    group_failure_outcome:
+      type: object
+      required: [reason_code, ac_id, craft, phase, produced_members]
+      properties:
+        reason_code:
+          const: member_not_produced
+        ac_id:
+          type: string
+        craft:
+          type: string
+        phase:
+          const: attempted
+        produced_members:
+          type: array
+          items:
+            type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+  - "NOT BUILDABLE NOW: DEPENDS ON ADR-086 §2.2 STAGE A. The group verdict must gate the route's done-marking and its pull-request step, which needs the route. The JS route is frozen (ADR-086 §7.1) and its graph replacement (stage A) has no acceptance criteria yet. Implement on the stage-A graph once it exists, not by editing templates/workflows-js/fast-lane-ship.js. Readiness stays draft until stage A is authored and this record's depends_on carries it."
   - "ATOMICITY IS PER GROUP, NOT PER MEMBER. mark_done_built_acs (scripts/build_orchestration/fast_lane.py) must be called ONCE, after every member's artifact is produced and every proof established, or not at all. A per-member done-marking loop satisfies the happy path and fails this criterion silently."
   - "GATE THE PR-OPEN STEP ON THE GROUP VERDICT. Do not open the pull request and then annotate it with a warning about the missing member — that is a partial delivery reported as a success, and afterwards the store cannot distinguish the missing page from a page nobody asked for."
   - "DO NOT DELETE THE PRODUCED ARTIFACTS. The criterion says the run does not CLAIM them as the delivery, not that the work is thrown away. An operator inspecting the worktree afterwards must still find them — assert their continued presence explicitly, so a future 'tidy up on failure' change cannot pass."
@@ -48,6 +75,7 @@ it_requirements:
   - "THIRD SCENARIO IS THE ONE AN IMPLEMENTATION EVADES. A run can satisfy the two failure scenarios and never fail, by reducing the group as soon as a craft looks unlikely to deliver. So the success path must compare its delivered member set against resolve_connected_build_set's output, not against the set that was dispatched; success is available only for the group AS RESOLVED."
   - "The failure must name the member AND the craft that did not produce it, as fields on the outcome, not only in prose."
   - "NO PRESENCE-ONLY ASSERTIONS. Execute a run with one craft stubbed to produce nothing and assert on the store, the working tree and the absence of a PR."
+hold_reason: reference file pending
 delivers_to:
   agent: python-coder
   contract: "Group failure outcome: {reason_code: 'member_not_produced', ac_id, craft, phase: 'attempted', produced_members: [...]} — distinct in reason_code from the pre-work refusals of BO-3500a-2 / BO-3500a-3 / BO-3500c-4. Consumed by the run's ending and by BO-3500d-2's grouping vocabulary."

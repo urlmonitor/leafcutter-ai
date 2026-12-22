@@ -1,0 +1,68 @@
+id: GE-127b-1-ii
+title: "A git lookup that is only slow does not count as git being unreachable, so a large merge on a busy machine is not refused for a timeout"
+component: guardrail-engine
+components:
+  - commit_guardian
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a commit whose staged set holds many covered files, such as concluding a merge of
+    origin/main with thousands of staged paths on a Windows machine under heavy filesystem load
+  When the file-size check reads a previous length and one git lookup for it takes longer than
+    15 seconds but finishes well inside the check's per-call budget of 120 seconds
+  Then the check uses that lookup's answer and reaches its normal verdict for the file
+  And the commit is not refused with "INDETERMINATE: reason=the previous lengths could not be
+    read: git could not be invoked (... timed out after 15 seconds)"
+  And a git call that does not finish inside the per-call budget still ends in the
+    could-not-be-read INDETERMINATE verdict of GE-127b-1-i, unchanged
+depends_on:
+  - GE-127b-1
+  - GE-127b-1-i
+doc_links:
+  - path: templates/scripts/commit_guardian/_file_size_ratchet.py
+    relationship: modifies
+    status: exists
+  - path: docs/acceptance-criteria/guardrail-engine/GE-127-files-stay-workable/GE-127b-1-i.yaml
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: quick-fix
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/commit_guardian/test_ge_127b_1_ii_slow_git_lookup.py
+implemented_by:
+  - templates/scripts/commit_guardian/_file_size_ratchet.py
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_ge_127b_1_ii_a_git_lookup_slower_than_15s_inside_the_budget_is_used
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: unit
+    angle: boundary
+    description: >-
+      _run_git passes a per-call timeout of at least 120 seconds to subprocess.run, so a lookup
+      that takes longer than 15 seconds but less than the budget returns its result instead of
+      raising PreviousLengthSourceError.
+  - name: test_ge_127b_1_ii_a_git_call_past_the_budget_still_refuses_as_could_not_be_read
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: unit
+    angle: failure
+    description: >-
+      When subprocess.run raises TimeoutExpired, _run_git still raises PreviousLengthSourceError
+      with the could-not-be-read reason, so the INDETERMINATE path of GE-127b-1-i is unchanged.
+notes: |
+  Found 2026-12-22: check-file-size refused the hand-run merge commit of PR #1135 (5,622 staged
+  paths) after 327s because one `git cat-file -e` exceeded the fixed 15-second per-call timeout
+  while the machine was under heavy load; no file was over its limit.
