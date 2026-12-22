@@ -1,10 +1,10 @@
 ---
 title: "ADR-084: LangGraph Is Leafcutter's Orchestration Runtime; Host CLIs Do the LLM Work"
-description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals."
+description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals. Amended 2026-12-22: §9 says how a failed node is handled and how a run is restarted."
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 deciders:
   - BrainCandy
 components:
@@ -43,12 +43,20 @@ related_code:
 
 | Field | Value |
 |---|---|
-| **Status** | Accepted |
-| **Date** | 2026-12-21 |
+| **Status** | Accepted 2026-12-21, with §9 added on 2026-12-22 (see "Amendment 2026-12-22") |
+| **Date** | 2026-12-21 (accepted); 2026-12-22 (§9 added) |
 | **Author** | adr-author, recording BrainCandy's decision |
 | **Deciders** | BrainCandy |
 | **Supersedes** | None as a whole. As [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) moves each route, this ADR supersedes ADR-030, ADR-070 and ADR-024 for that route (see Consequences). |
 | **Implementation** | Planned. Only the items marked "exists" in the Context table are built. Everything else here is planned work that needs its own ACs. |
+
+### Amendment 2026-12-22
+
+§1-§8 said that graphs own retries (§1.4, §2.5) but not what happens when a node fails for a reason a
+retry cannot fix, or how a stopped run is started again. While planning the plan-feature graph,
+BrainCandy asked for a named failure with its own handling per kind, and said that a person must be
+able to restart a run. BrainCandy accepted the failure model on 2026-12-22. It is added as §9. §1-§8
+are unchanged.
 
 ## Context
 
@@ -219,6 +227,76 @@ or the scheduler belongs to `phase_kernel_3_workflows` and MUST be recorded in i
 8.2 Langfuse tracing (`LangfuseTracer`) MUST be used only when Langfuse is installed and configured.
 Otherwise the run MUST use `NoOpTracer` (`tracer.py:77`). A missing or unreachable Langfuse MUST NOT
 fail or block a run, and `langfuse` MUST NOT appear in the required graph requirements file.
+
+### 9. Node failure and restart *(added 2026-12-22; planned)*
+
+This section builds on ADR-083 §3 and on §2.5 above: the five result statuses are routed
+distinctly, BLOCKED names its prerequisite, only a FAILED result with explicit retry permission is
+retried automatically, and retries use `attempt`, `input_fingerprint` and `Continuation`.
+
+9.1 No node failure MUST end a run for good. Every failure MUST be handled in exactly one of three
+modes:
+
+- **M1, automatic retry.** Only for a FAILED result with `retryable=true`, up to the retry limit
+  (9.9). When the limit is used up, the failure MUST move to M2.
+- **M2, failure gate.** A gate node (§4) lets the person decide: `retry`, `redraft`,
+  `accept_partial` or `cancel`. The gate MUST offer only the answers 9.3 allows for the kind.
+- **M3, restartable stop.** The run stops with status `failed` and `restartable=true`. The person
+  fixes the environment, configuration or install, then runs `leafcutter resume <run-id>`.
+
+9.2 Every failure MUST be recorded as one typed `NodeFailure` with the fields `node`, `kind`,
+`code`, `attempt`, `input_fingerprint`, `handling`, `restartable`, `remedy`, `artifact_paths`,
+`step_answer` and `provider`. Edges MUST branch on its typed fields (§1.4), never on error text.
+
+9.3 The mode MUST follow from the failure kind:
+
+| Failure | Mode |
+|---|---|
+| FAILED result, `retryable=true` | M1, then M2 once the retries run out |
+| FAILED result, not retryable | M2 |
+| PARTIAL result | M2, offering `accept_partial` |
+| WAITING result | M2, offering only `redraft` or `cancel` |
+| Admission `prerequisite_missing` | M2 |
+| Output rejected for its content | M2, after one automatic redraft |
+| Commit `hook_failed` | M2 |
+| Rule check still failing after its redraft | M2 |
+| Admission `role_unavailable`, `assignment_invalid` or `limit_exceeded` | M3 |
+| Provider unavailable | M3, with no automatic retry and no fallback (§2.2); the person may switch provider in configuration |
+| BLOCKED result | M3, naming its prerequisite |
+| Commit `refused` (any `step_*` or `policy_*` code) | M3 |
+| Unparseable or error answer from the worktree, approve, open-PR or rule-check step | M3 |
+| Crash during a call: status `running` while the run lock is free | Resume re-runs the node (9.6) |
+
+9.4 `leafcutter resume <run-id>` MUST be the only restart verb. It MUST NOT take `--from <step>` or
+any other way to choose where to restart; it continues from the checkpoint (§5.3). Resume MUST run
+`worktree ensure` again before any node. Before resuming, the person MAY change provider, model
+tier, limits or environment, and MUST NOT change graph state.
+
+9.5 A run MUST record the `graph_version` it started on. Resume MUST refuse by name, changing
+nothing, unless the installed graph's version is exactly the recorded one.
+
+9.6 Each agent-node attempt MUST write into its own folder `<stage>/attempt-<n>/` under the run
+directory (§5.2) and MUST finish by writing `result.json` there atomically, as the completion
+marker. The attempt number MUST be read from disk. On resume, an attempt whose `result.json` holds a
+COMPLETED result MUST be adopted without running the agent again. An attempt without a marker MUST
+be run again as the next attempt.
+
+9.7 The run record (`run.json`, `RunRecord` in `kernel/persistence/base.py:52`) MUST gain the
+fields `route`, `graph_version` and `failure` (the open `NodeFailure`, or none). A new `RunStatus`
+value MUST NOT be added: a restartable stop is status `failed` with `failure.restartable=true`, and
+it is not terminal.
+
+9.8 When a gate's edit budget is used up, the gate MUST stay open and offer `approve`, `redraft`
+and `cancel`. It MUST NOT end the run. This deliberately differs from the JS route, which aborts.
+
+9.9 The M1 retry limit MUST be read from one configuration key, default 2. Graph code MUST NOT
+hard-code it.
+
+9.10 These runner prerequisites are owned by the runner ACs (DK-700), not by this ADR: stable error
+codes on the three runner error types (`AdmissionError`, `ProviderUnavailableError`,
+`OutputRejectedError`, `kernel/standalone_agent/errors.py`); `run_assignment()` returning typed
+results other than COMPLETED, and publishing PARTIAL batches; `build_invocation` taking `attempt` and
+`continuation`; and the runner's output folder allowed under the run directory (9.6).
 
 ## Consequences
 
