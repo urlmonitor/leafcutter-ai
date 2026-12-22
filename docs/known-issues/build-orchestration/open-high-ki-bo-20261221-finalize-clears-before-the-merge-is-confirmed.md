@@ -18,7 +18,7 @@ related_docs:
 # KI-BO-20261221-finalize-clears-before-the-merge-is-confirmed — the workspace goes whether or not the PR merged
 
 - **Severity:** high. Nothing is lost while the branch stays on GitHub, but the run reports a merge that may never happen, and the workspace to fix a red PR in is gone.
-- **Status:** open. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
+- **Status:** open, **partly fixed 2026-12-22** by PR #1559 (AC `BO-4300g-3-ii`): Step 7 now reads the PR state (`gh pr view <n> --json state`) and removes the workspace only when it is `MERGED`; an open, closed or unreadable state keeps the workspace and the run says why. Still open: Step 4 still only queues the merge with `--auto` and records "merged" without reading the reply (point 1 and 2 under "What happens"). Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
 - **Occurrences:** structural. Found by reading the code on 2026-12-21. Not yet seen in a run.
 - **First seen:** 2026-12-21 · **Last seen:** 2026-12-21
 - **Where:** `templates/workflows-js/finalize-feature.js` on `origin/main` `3c7739948`: step 4 `:1673-1682`, step 7 PR probe `:141-163`, step 7 removal `:1771-1818`.

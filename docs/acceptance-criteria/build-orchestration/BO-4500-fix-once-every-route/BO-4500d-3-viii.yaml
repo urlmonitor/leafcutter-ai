@@ -1,0 +1,287 @@
+id: BO-4500d-3-viii
+title: "Attribution fails closed: a repeated line, lines added after the branch deleted or renamed a file, and a newer binary from the shared line all count as shared loss unless an ordinary commit removed exactly that content"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml"
+criteria: |
+  Given a merge base M0 in which src/b.js has the 4 lines "a() {", "}", "b() {", "}",
+  And feature/x's own ordinary commit F1 deleted lines 3 and 4 ("b() {" and "}"),
+  And origin's main at M1 appended the lines "c() {" and "}", so M1's src/b.js has 6 lines,
+  And feature/x carries an earlier merge commit of M1 whose src/b.js is "a() {", "}", "c() {",
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists src/b.js with 1 deleted line, the "}" that M1 appended,
+  And own_deletions lists src/b.js with 2 deleted lines.
+
+  Given a merge base M0 in which tools/old.sh has 30 lines,
+  And feature/x's own ordinary commit F1 deleted tools/old.sh,
+  And origin's main at M1 appended 5 lines to tools/old.sh,
+  And feature/x carries an earlier merge commit of M1 that resolved the modify/delete conflict by
+    keeping the deletion, so its tree has no tools/old.sh,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists tools/old.sh with 5 deleted lines and whole_file true,
+  And own_deletions lists tools/old.sh with 30 deleted lines and whole_file true.
+
+  Given a merge base M0 in which docs/a.md has 20 lines,
+  And feature/x's own ordinary commit F1 renamed docs/a.md to docs/b.md without changing a line,
+  And origin's main at M1 appended 4 lines to docs/a.md,
+  And feature/x carries an earlier merge commit of M1 whose tree has docs/b.md with its 20 lines and
+    no docs/a.md,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists docs/a.md with 4 deleted lines and whole_file true,
+  And own_deletions lists docs/a.md with 20 deleted lines and whole_file true.
+
+  Given a merge base M0 in which the binary file assets/logo.png has content P0,
+  And feature/x's own ordinary commit F1 replaced assets/logo.png with content P1,
+  And origin's main at M1 replaced assets/logo.png with content P2,
+  And feature/x carries an earlier merge commit of M1 that kept P1,
+  And origin's main has since moved to M2, which changed only src/d.py,
+  When the catch-up step is called and git merges M2 without a conflict,
+  Then the answer is deletions_found,
+  And deleted_shared_content lists assets/logo.png with deleted_lines "binary",
+  And own_deletions does not list assets/logo.png, because F1 replaced P0, not P2.
+depends_on: [BO-4500d-3, BO-4500d-3-vii]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3.yaml
+    relationship: parent
+    status: exists
+    relevance: "D1 attribution, line by line and fail-closed (BO-4500d-3 notes)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3-vi.yaml
+    relationship: related
+    status: exists
+    relevance: "Whole-file reporting. Its second scenario (a file the branch deleted and the shared line never changed) stays own; scenarios 2 and 3 here are the case where the shared line changed the file afterwards."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-3-iv.yaml
+    relationship: related
+    status: exists
+    relevance: "Binary files are reported as \"binary\", never 0. Scenario 4 here adds which binary change is the branch's own."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Attribution fails closed per the D1 attribution rule of BO-4500d-3: a deletion is the branch's
+    own only when it is matched uniquely to the removal of that same occurrence by an ordinary
+    commit; equal line text, a file-level "the branch touched this path" judgement, or an ambiguous
+    match never makes a deletion own. When the step cannot decide, the deletion is shared loss.
+  - >-
+    A path deleted or renamed by an ordinary commit is owned only up to the content it had at that
+    commit. Lines the shared line added to the path afterwards are shared loss; a path absent from
+    the result carries whole_file true in each list that receives a share of its lines, and the two
+    shares add up to the path's line count in the shared tree (BO-4500d-3-vi).
+  - >-
+    A binary is attributed by content identity: it is own only when an ordinary commit replaced or
+    deleted exactly the content judged_against has; otherwise it is listed once, in
+    deleted_shared_content, with deleted_lines "binary" and never 0.
+  - >-
+    Rename detection must not move the shared line's later additions on the old path into the
+    branch's own list; the attribution of a renamed path is the same whether or not git reports the
+    change as a rename.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "deletions_found, deleted_shared_content and own_deletions entries {path, deleted_lines, whole_file}."
+test_intent:
+  - clause: "the answer is deletions_found"
+    needs_test: true
+    reason: Each of the four fail-open shortcuts (text match, whole-file ownership by deletion or by rename, per-file binary ownership) answers merged here and loses the shared line's content silently.
+  - clause: "deleted_shared_content lists src/b.js with 1 deleted line, the \"}\" that M1 appended"
+    needs_test: true
+    reason: Matching by line text treats both missing "}" lines as the branch's own and reports no shared loss.
+  - clause: "own_deletions lists src/b.js with 2 deleted lines"
+    needs_test: true
+    reason: The branch's two real removals must still be listed when one of their texts repeats elsewhere in the file.
+  - clause: "deleted_shared_content lists tools/old.sh with 5 deleted lines and whole_file true"
+    needs_test: true
+    reason: Owning a whole file because an ordinary commit deleted it drops the 5 lines the shared line added afterwards.
+  - clause: "own_deletions lists tools/old.sh with 30 deleted lines and whole_file true"
+    needs_test: true
+    reason: The branch's share of a split whole-file loss must be its own line count, not the file's full size in the shared tree.
+  - clause: "deleted_shared_content lists docs/a.md with 4 deleted lines and whole_file true"
+    needs_test: true
+    reason: Owning the old path because an ordinary commit renamed it drops the 4 lines the shared line added after the rename.
+  - clause: "own_deletions lists docs/a.md with 20 deleted lines and whole_file true"
+    needs_test: true
+    reason: The lines the path had at the rename are the branch's own and must be listed with their count.
+  - clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\""
+    needs_test: true
+    reason: Judging a binary as own because the branch ever changed it lets the earlier merge drop the shared line's newer content.
+  - clause: "own_deletions does not list assets/logo.png, because F1 replaced P0, not P2"
+    needs_test: true
+    reason: Listing the binary in both lists would show the content match was not made against the fetched tip's content.
+test_spec:
+  - name: test_all_four_fail_closed_fixtures_answer_deletions_found
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Four real repositories with a local bare origin, one per scenario (repeated brace in src/b.js; tools/old.sh deleted by F1 then extended by M1; docs/a.md renamed by F1 then extended by M1; assets/logo.png replaced by F1 with P1 and by M1 with P2); each has an earlier merge commit of M1 on feature/x and origin then moves to M2 changing only src/d.py. Runs sync_with_main.py as a subprocess in each and asserts status deletions_found, never merged."
+    proves_clause: "the answer is deletions_found"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+      - a binary the branch ever changed is the branch's own
+      - the gate always allows
+  - name: test_repeated_brace_appended_by_main_is_one_shared_loss_line
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 1 fixture; asserts deleted_shared_content has src/b.js with deleted_lines 1 (the closing brace M1 appended)."
+    proves_clause: "deleted_shared_content lists src/b.js with 1 deleted line, the \"}\" that M1 appended"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+      - subtract the branch's own deletion count from the total
+  - name: test_branch_own_two_lines_of_src_b_js_are_still_listed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 1 fixture; asserts own_deletions has src/b.js with deleted_lines 2 (b() { and the brace F1 removed)."
+    proves_clause: "own_deletions lists src/b.js with 2 deleted lines"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match own deletions by line text, ignoring which occurrence
+  - name: test_lines_main_added_to_a_deleted_file_are_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 2 fixture; asserts deleted_shared_content has tools/old.sh with deleted_lines 5 and whole_file true."
+    proves_clause: "deleted_shared_content lists tools/old.sh with 5 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_branch_share_of_the_deleted_file_is_its_thirty_lines
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 2 fixture; asserts own_deletions has tools/old.sh with deleted_lines 30 and whole_file true, not the 35 lines of the shared tree."
+    proves_clause: "own_deletions lists tools/old.sh with 30 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - give the branch the whole file's line count in the shared tree
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_lines_main_added_to_a_renamed_path_are_shared_loss
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 3 fixture; asserts deleted_shared_content has docs/a.md with deleted_lines 4 and whole_file true, the same whether or not git reports the change as a rename."
+    proves_clause: "deleted_shared_content lists docs/a.md with 4 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+  - name: test_lines_the_old_path_had_at_the_rename_are_the_branch_own
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 3 fixture; asserts own_deletions has docs/a.md with deleted_lines 20 and whole_file true."
+    proves_clause: "own_deletions lists docs/a.md with 20 deleted lines and whole_file true"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - attribute a whole missing file to the branch because an ordinary commit deleted or renamed it
+      - drop the own ordinary commit condition
+  - name: test_newer_binary_from_main_is_shared_loss_reported_as_binary
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 4 fixture; asserts deleted_shared_content has assets/logo.png with deleted_lines \"binary\" (a string, never 0)."
+    proves_clause: "deleted_shared_content lists assets/logo.png with deleted_lines \"binary\""
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - a binary the branch ever changed is the branch's own
+  - name: test_binary_replaced_by_f1_from_p0_is_not_an_own_deletion
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Scenario 4 fixture; asserts own_deletions does not list assets/logo.png, since F1 replaced P0 and the fetched tip has P2."
+    proves_clause: "own_deletions does not list assets/logo.png, because F1 replaced P0, not P2"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - a binary the branch ever changed is the branch's own
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  INDEPENDENT REVIEW B2 (2026-12-21), the three neighbour cases of BO-4500d-3-vii. One behaviour:
+  attribution fails closed. A line (or a binary's content) of the fetched tip that is missing from
+  the result is the branch's own ONLY when it can be matched, uniquely, to the removal of that same
+  line by an ordinary commit of the branch. Anything that cannot be matched that way is shared loss.
+
+  SCENARIO 1, REPEATED CONTENT. Matching by line text ("is '}' among the lines F1 deleted?") calls
+  both missing "}" lines own and answers merged. F1 removed the "}" on line 4; the "}" M1 appended on
+  line 6 was never removed by an ordinary commit. Named wrong version: "match own deletions by line
+  text, ignoring which occurrence".
+
+  SCENARIOS 2 AND 3, WHOLE FILES. "A file the branch deleted or renamed in an ordinary commit is the
+  branch's own" is true only for the lines the file had when the branch removed it. Lines the shared
+  line added to that path afterwards were never removed by an ordinary commit: a modify/delete
+  resolution that keeps the deletion, or a rename that leaves the shared line's new lines behind on
+  the old path, loses them inside a merge, and under D1 that is never the branch's own. The path is
+  absent from the result, so both entries carry whole_file true, each with its own share of the
+  lines. Named wrong version: "attribute a whole missing file to the branch because an ordinary
+  commit deleted or renamed it".
+
+  SCENARIO 4, BINARIES. A binary has no lines, so it is judged by content: it is the branch's own
+  only when an ordinary commit of the branch replaced or deleted exactly the content the fetched tip
+  has. "Changed by an ordinary commit" judged per file would let the earlier merge drop the shared
+  line's newer P2. Named wrong version: "a binary the branch ever changed is the branch's own".
+
+  ESCAPE, UNCHANGED (BO-4500d-3-v): a branch that really wants its own version of any of these
+  restores the shared line's content so the catch-up completes, then replaces it in an ordinary
+  commit, which is explicit and reviewable.

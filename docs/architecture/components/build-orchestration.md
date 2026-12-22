@@ -5,9 +5,10 @@ flight_level: L3-Component
 status: active
 type: reference
 created: 2026-07-10
-last_updated: 2026-10-23
+last_updated: 2026-12-21
 components:
   - build_orchestration
+root: true
 related_docs:
   - docs/architecture/adrs/ADR-046-completion-demanded-set-is-record-only.md
   - docs/architecture/adrs/ADR-047-single-writer-ticket-close-path.md
@@ -17,6 +18,7 @@ children:
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
+  - docs/architecture/components/build-orchestration-catch-up-step.md
 ---
 
 # Build Orchestration
@@ -36,6 +38,7 @@ Build Orchestration governs how epics and tickets are dispatched to supervisors 
 
 - `templates/workflows-js/build-epic.js` — epic dispatch workflow
 - `templates/scripts/commit_changes.py` — the shared commit step every route calls; inputs and answer contract in [Shared Commit Step](../../reference/shared-commit-step.md)
+- `templates/scripts/sync_with_main.py` — planned (BO-4500d): the shared catch-up step that brings a branch up to date with the shared line; see [Catching Up With the Shared Line](#catching-up-with-the-shared-line--one-step-for-every-route-planned)
 
 ## Integration
 
@@ -241,3 +244,14 @@ time, but no route has adopted it yet.
 - [Shared Blocks — Install-Time Fill and Identity Check — Component Diagram](../diagrams/c3-037-shared-block-install-and-identity-check-components.md) — the block sources, route templates with empty marker pairs, the install step (one step, two blocks), the commit step's configuration feeding the install, the installed routes, COMMIT-ANSWER's planned consumers, and the identity check reading installed routes.
 - [Shared blocks reference](../../reference/shared-blocks.md) — the marker grammar.
 - [Shared block install failures](../../reference/shared-block-install-failures.md) — the text of each install failure.
+
+## Catching Up With the Shared Line — One Step for Every Route (planned)
+
+Every route will bring its branch up to date with the shared line through one step,
+`templates/scripts/sync_with_main.py`. It fetches first, records the catch-up as a merge commit
+with the workspace's commit checks running, stops when any of the shared line's content would be
+lost, and ends every call in one JSON answer with one of six statuses. It is not built yet
+(BO-4500d).
+
+- [Catching Up With the Shared Line — Diagrams](build-orchestration-catch-up-step.md) — the component diagram (the step, its configuration, its answer reader, its callers and the conflict resolver), the sequence of a conflict, the resolver and the second call, and the state diagram of every state a catch-up can end in.
+- [Sync-with-main step reference](../../reference/sync-with-main-step.md) — inputs, statuses, answer keys and reason codes.

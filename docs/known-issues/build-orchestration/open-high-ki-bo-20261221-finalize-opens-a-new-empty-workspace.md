@@ -18,7 +18,7 @@ related_docs:
 # KI-BO-20261221-finalize-opens-a-new-empty-workspace — finalize finalizes a workspace it just made, not the built work
 
 - **Severity:** high, a blocker in effect. Finalize cannot reach the workspace of any work a build workflow produced. Not yet seen in a run. Found by reading the code on 2026-12-21.
-- **Status:** open. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
+- **Status:** open, **partly mitigated 2026-12-22** by PR #1559 (AC `FIN-100g-5`): finalize's pre-flight no longer calls `ensure`. It sends one read-only `locate` (`<kind>/<slug>` names that kind's workspace, a bare argument a feature slug) and ends with an error naming the argument when the maker answers NOT_FOUND, so it can no longer finalize an empty workspace it just made. Still open: a bare argument such as `EPIC-FooBar` is looked up as a feature slug, so finalize reaches a build's workspace only when the person passes its kind (`epic/...`, `ticket/...`); one identity per piece of work (decision D4) is not built. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
 - **Occurrences:** structural. True of every finalize run against maker-built work.
 - **First seen:** 2026-12-21 · **Last seen:** 2026-12-21
 - **Where:** `templates/workflows-js/finalize-feature.js:481-486` on `origin/main` `3c7739948`.

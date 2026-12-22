@@ -1,0 +1,243 @@
+id: BO-1400e-2
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "A review that declares it gives a works-or-not verdict and does not load the question set is refused at commit"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given every review definition in the package declares either that it gives a verdict on
+    whether a change works, or that it does not, with a stated reason
+  And a commit adds a new review definition "release-readiness-review" that declares it gives
+    a verdict on whether a change works and does not load the question set
+  When the commit is attempted
+  Then the commit is refused with a message naming "release-readiness-review" and stating that
+    it gives a works-or-not verdict without loading the question set
+  And when "release-readiness-review" is changed to load the question set, the same commit is
+    accepted
+  And when a commit adds a review definition that declares it gives no such verdict, with the
+    reason "judges code structure only", the commit is accepted without the question set
+  And the population is read from what each review definition declares, so a review added
+    later is subject to this rule without anyone adding it to a list
+depends_on:
+  - BO-1400e
+  - BO-1400e-1
+  - BO-1400e-6
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+    relevance: "Already declares produces: review_verdict in its definition header; the declaration this rule reads may build on it."
+  - path: "docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f-4.yaml"
+    relationship: related
+    status: exists
+    relevance: "Same shape for checks: membership read from where it is declared, so the next one inherits the rule by existing."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: templates/scripts/commit_guardian/check_review_question_set.py
+  state: to_be_created
+- path: templates/scripts/commit_guardian/commit_guardian.json
+  state: existing
+it_requirements:
+  config_schema_fragment:
+    check_review_question_set:
+      type: object
+      description: Commit-time check that every review definition declaring a works-or-not verdict loads the review
+        question set (BO-1400e-2).
+      properties:
+        enabled:
+          type: boolean
+        postponement_phrases:
+          type: array
+          items:
+            type: string
+  n_location_rule: '1'
+  required_skills:
+  - python-coder
+  post_write_commands:
+  - python scripts/build.py
+  reference_file_path: templates/scripts/commit_guardian/_ac_side_effect_validators.py
+  constraints:
+  - 'Population membership comes from a declared data property of each agent template (for example produces: review_verdict,
+    or the registry role review), never a hard-coded list of names, so a new review definition is checked by existing.'
+  - The check reads the tracked package source (templates/agents/), never generated or deployed copies (.claude/,
+    .leafcutter/).
+  - Registered in the version-controlled commit-check list (commit_guardian.json hooks_manifest); template and deployed
+    copies stay in parity through the build.py round-trip (ADR-001).
+  - 'Must handle errors per the project error handling policy: an unreadable or unparsable definition is a named
+    refusal, never a silent skip.'
+  - The load declaration is the frontmatter skills grant of review-question-set (BO-1400e-1); the works-verdict
+    declaration is a new frontmatter key pair whose name is fixed at build time and documented in docs/reference/agent-template-frontmatter.md.
+  - Refusal messages name the review definition id and the specific missing element.
+  - Must complete in under 1 second for a package of up to 200 agent templates.
+  - Must not ship before every existing review definition carries the works-verdict declaration; that backfill edits
+    templates/agents/*.md (llm-expert surface) and is BO-1400e-6, not this record.
+delivers_to:
+  agent: python-coder
+  contract: 'The commit-time check templates/scripts/commit_guardian/check_review_question_set.py, registered in
+    commit_guardian.json. Per review definition it reads {id: str, works_verdict: bool | absent, works_verdict_reason:
+    str | absent, loads_question_set: bool (from the skills grant)} and prints {examined: int, examined_ids: list[str],
+    must_load: list[{id: str, loads: bool}]}; a refusal exits non-zero naming the definition. Consumed by BO-1400e-2-i
+    and BO-1400e-2-ii.'
+expects_from:
+  ac_id: BO-1400e-1
+  contract: "The question set as one loadable unit with a stable name a review definition declares it loads."
+test_intent:
+- clause: the commit is refused with a message naming "release-readiness-review" and stating that it gives a works-or-not
+    verdict without loading the question set
+  needs_test: true
+  reason: Refusing a works-verdict review that does not load the set is the enforcement that removes reliance on
+    memory.
+- clause: when "release-readiness-review" is changed to load the question set, the same commit is accepted
+  needs_test: true
+  reason: Accepting the same commit once the set is loaded proves the refusal is specific, not blanket.
+- clause: when a commit adds a review definition that declares it gives no such verdict, with the reason "judges
+    code structure only", the commit is accepted without the question set
+  needs_test: true
+  reason: Accepting a declared non-verdict review with a reason proves the rule is scoped to works-verdict reviews.
+- clause: the population is read from what each review definition declares, so a review added later is subject to
+    this rule without anyone adding it to a list
+  needs_test: true
+  reason: Reading the population from declarations is what makes a later review subject to the rule without a list
+    edit.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - by: plan-feature-approve
+    at: "2026-12-22"
+    reason: >-
+      Final gate 2026-12-22 (IT PO concerns): population note corrected to the six review definitions
+      in config/agent_registry.json (architect-review added; ac-validator, ac-fulfillment-gate and
+      documentation-verifier removed as role quality); three routes into pr-reviewer, not four. Backfill
+      of the declarations split out as BO-1400e-6 and added to depends_on. reference_file_path filled with
+      templates/scripts/commit_guardian/_ac_side_effect_validators.py (qualified pre-pass candidate) and the marker cleared. Criteria unchanged.
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400e-2-i
+  - BO-1400e-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  POPULATION, CORRECTED AT THE FINAL GATE 2026-12-22 TO MATCH config/agent_registry.json.
+  The registry holds six review definitions (role: review, produces: review_verdict); those
+  six are the population this check reads today:
+    IN  - pr-reviewer (pre-merge self-review), reached by three routes: the ticket build
+          (build-ticket.js, build-feature.js), the fast lane, and on-demand /pr-review.
+    OUT - architect-review: judges the structural impact of a planned ticket before it is
+          built; it gives no verdict on whether a built change works.
+    OUT - change-scope-reviewer: judges which files changed against the ticket's scope.
+    OUT - code-review-architect: writes a scored quality report and gates nothing. Its "dead
+          code" axis is near this question but makes no verified claim. Flag for the user: if
+          it should carry the set, it declares a works verdict and the rule picks it up.
+    OUT - find-structural-smells, find-design-smells (code-smell review, CR-100): judge
+          structure, give no works verdict.
+  NOT IN THE POPULATION (not review definitions in the registry): ac-validator,
+  ac-fulfillment-gate, documentation-verifier and user-surface-smoker are registered as
+  role: quality, produces: test_artifact. The earlier note listed the first three as reviews
+  and missed architect-review.
+  NOT YET PRESENT: the independent spot-check panel (BO-1300) is specified, not built, and
+  not in the registry; it must declare and load the set when it lands. The adversarial review
+  rounds KI-TQ-007 recorded have no packaged surface today.
+  The declarations for these six are backfilled by BO-1400e-6.
+test_spec:
+  - name: test_bo_1400e_2_c1
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Given a tree holding release-readiness-review that declares a works verdict and does not grant the question set, the check exits non-zero with a message naming it and stating a works-or-not verdict without loading the question set."
+    proves_clause: "the commit is refused with a message naming \"release-readiness-review\" and stating that it gives a works-or-not verdict without loading the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    must_catch:
+      - "drop the works_verdict condition"
+      - "drop the loads_question_set condition"
+      - "the gate always allows"
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c2
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "After release-readiness-review is changed to grant the question set, the same tree passes with exit 0."
+    proves_clause: "when \"release-readiness-review\" is changed to load the question set, the same commit is accepted"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c3
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A definition declaring no works verdict with the reason 'judges code structure only' passes without the question set."
+    proves_clause: "when a commit adds a review definition that declares it gives no such verdict, with the reason \"judges code structure only\", the commit is accepted without the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_c4
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A review definition added later with the declaration is checked with no list edited, because the population is read from each definition's declared property."
+    proves_clause: "the population is read from what each review definition declares, so a review added later is subject to this rule without anyone adding it to a list"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+  - name: test_bo_1400e_2_reachable_from_real_entry
+    target_dir: unit_tests/commit_guardian/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the check script as a subprocess over a temporary templates/agents tree exits non-zero naming release-readiness-review, and the script is registered in commit_guardian.json hooks_manifest."
+    proves_clause: "the commit is refused with a message naming \"release-readiness-review\" and stating that it gives a works-or-not verdict without loading the question set"
+    code_file: templates/scripts/commit_guardian/check_review_question_set.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/scripts/commit_guardian/check_review_question_set.py
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - unit_tests/commit_guardian/test_bo2500b_done_proof_hook.py
+file_findings:
+  - file: templates/scripts/commit_guardian/_ac_side_effect_validators.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Chosen as reference file from the qualified pre-pass candidates because it is the commit-guardian module that derives a value from what a record declares and refuses a disagreement by record id, the pattern the new check follows."
+    decision: null
+  - file: templates/scripts/commit_guardian/commit_guardian.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The file holds the hooks_manifest registry (line 424) where the new commit check is registered."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - templates/scripts/commit_guardian/_ac_side_effect_validators.py

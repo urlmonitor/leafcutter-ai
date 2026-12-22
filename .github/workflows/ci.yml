@@ -4,6 +4,35 @@
 # configured in the main-branch ruleset. The full pytest job is disabled by
 # owner request because of its runtime; other jobs retain their existing policy.
 #
+#   changes    — classifies the PR as CODE or DATA-ONLY (2026-12-22, user
+#                request: AC, product-truth and KI edits must go in fast).
+#                scripts/ci/data_only_changes.py; the data paths are listed in
+#                scripts/ci/data_only_changes.json. DATA-ONLY means every
+#                changed file is a .yaml/.yml/.json/.md/.html file under
+#                docs/acceptance-criteria/, docs/product-truth/{flows,mock-data,
+#                mockups}/, docs/known-issues/, changelogs/ or tickets/.
+#                Anything else is code (templates/**/*.md included: shipped agent
+#                text). Fails CLOSED: an empty or uncomputable diff is code, and
+#                every non-PR event (push to main) is code, so main always runs
+#                the whole suite after a merge. On a DATA-ONLY PR:
+#                  - test-shard (8 legs) is SKIPPED and data-guards runs instead;
+#                  - workspace-maker-windows is skipped;
+#                  - done-proof still runs (TQ-600a-13-xxiv keeps it
+#                    unconditional), so it bounds a data-only PR at ~3-5 min.
+#                A skipped job reports success to the ruleset, so the required
+#                `Test suite (pytest)` aggregator is what keeps this honest: it
+#                fails unless `changes` succeeded AND the branch it chose passed.
+#                Every other job runs exactly as before.
+#
+#   data-guards — DATA-ONLY PRs only: the real-store tests listed in
+#                data_only_changes.json (untagged-done ratchet, whole-store
+#                parse/derivation/numbering checks, product-truth counts) plus
+#                every test file whose `# covers:` tag names an AC the PR
+#                changed, under AC_ENFORCE_STRICT=1. BLOCKING through the `test`
+#                aggregator. Also runs beside the shards on a PR that changes
+#                data_only_changes.py/.json or this file (selftest), so the PR
+#                that edits the guard list is the one that proves it.
+#
 #   lint       — ruff, over the trees and by the rule sets declared in
 #                leafcutter-lint.json (rules configured in ruff.toml), run through
 #                check_lint_gate.py --mode full: the same runner the commit-time
@@ -81,15 +110,18 @@
 #
 #   test       — aggregator over test-shard, carrying the stable check name
 #                `Test suite (pytest)` that the required-check list used before
-#                2026-10-02. Green only when EVERY shard is green. Exists so
+#                2026-10-02. Green only when EVERY shard is green — or, on a
+#                DATA-ONLY PR, when the shards were skipped on purpose and
+#                data-guards is green. Exists so
 #                that re-promoting the suite to a required check is a ruleset
 #                checkbox rather than a workflow edit, and so a matrix resize
 #                never invalidates the required-check name. Still
 #                INFORMATIONAL until the owner promotes it.
 #
 #                Shard count is bounded by CONCURRENCY, not by arithmetic. A PR
-#                starts 21 slots from this file (13 non-shard jobs, since
-#                ac-store-valid-whole-store is push-only, plus the 8 shards)
+#                starts 22 slots from this file (14 non-shard jobs, since
+#                ac-store-valid-whole-store is push-only and data-guards runs
+#                only when the shards do not, plus the 8 shards)
 #                and 4 more from schema_diff, agent-evals and fixture-drift —
 #                25 at peak, against a per-account cap set by plan (20 on
 #                Free). Above the cap jobs QUEUE rather than fail, so the
@@ -190,6 +222,38 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Classify changes (code or data-only)
+    runs-on: ubuntu-latest
+    # See header. Every job that may be skipped for a data-only PR `needs:` this
+    # one; if it fails, they are skipped too, and the required `test` aggregator
+    # turns red because it checks needs.changes.result first.
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+      selftest: ${{ steps.classify.outputs.selftest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the diff is taken from the merge base with the PR base.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # No pip install step: data_only_changes.py classify is stdlib-only.
+      - name: Classify this change
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+          fi
+          python -m scripts.ci.data_only_changes classify --event "$EVENT_NAME" --base "origin/$BASE_REF" --github-output "$GITHUB_OUTPUT"
+
   lint:
     name: Lint (ruff)
     runs-on: ubuntu-latest
@@ -442,6 +506,10 @@ jobs:
     # Every test still runs exactly once: the shards partition the collected
     # set, they do not sample it. See
     # docs/analysis/2026-10-05-pytest-ten-minute-target-4-ci-sharding.md.
+    # Skipped on a DATA-ONLY PR (see `changes` in the header); data-guards runs
+    # instead and the `test` aggregator requires it.
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     strategy:
       # Do NOT let one shard's failure cancel its siblings. The default would
@@ -552,18 +620,76 @@ jobs:
     # ruleset checkbox with no workflow edit. The name is deliberately the one
     # the required-check list used before 2026-10-02.
     runs-on: ubuntu-latest
-    needs: [test-shard]
+    needs: [changes, test-shard, data-guards]
     # Required: without always() this job is SKIPPED when any shard fails, so
     # it would report nothing instead of failing — a green-looking absence.
     if: always()
     steps:
-      - name: Fail unless every shard succeeded
+      - name: Fail unless the suite this change needs succeeded
         # needs.<matrix-job>.result aggregates across all legs: it is
         # 'success' only when every leg succeeded, and 'failure' / 'cancelled'
         # otherwise. Echoed before the assertion so the log names the reason.
+        # The classifier must have succeeded: if it failed, the shards and the
+        # data guards were both skipped, and skipped must never read as green.
+        # CODE: every shard green. DATA-ONLY: shards skipped AND data guards green.
         run: |
+          echo "classifier: ${{ needs.changes.result }} (code=${{ needs.changes.outputs.code }})"
           echo "aggregate shard result: ${{ needs.test-shard.result }}"
-          test "${{ needs.test-shard.result }}" = "success"
+          echo "data guards result: ${{ needs.data-guards.result }}"
+          test "${{ needs.changes.result }}" = "success"
+          if [ "${{ needs.changes.outputs.code }}" = "false" ]; then
+            test "${{ needs.test-shard.result }}" = "skipped"
+            test "${{ needs.data-guards.result }}" = "success"
+          else
+            test "${{ needs.test-shard.result }}" = "success"
+            if [ "${{ needs.changes.outputs.selftest }}" = "true" ]; then
+              test "${{ needs.data-guards.result }}" = "success"
+            fi
+          fi
+
+  data-guards:
+    name: Data guards (data-only PRs)
+    # See header. Runs when test-shard is skipped, and ALSO beside the shards
+    # when the PR changes the data-guard machinery itself (selftest), so a
+    # broken guard list fails the PR that broke it. BLOCKING through the `test`
+    # aggregator, not by being a required check itself.
+    needs: [changes]
+    if: needs.changes.outputs.code == 'false' || needs.changes.outputs.selftest == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the diff names the changed ACs, and some guard tests
+          # read repository history (same reason as test-shard).
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dev dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Build — run install_shims to create scripts/ symlinks
+        # Same reason as test-shard: tests import through the shim paths (ADR-016).
+        run: python scripts/build.py --target-dir .
+
+      - name: List the guard tests (fixed real-store guards + tests covering changed ACs)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          python -m scripts.ci.data_only_changes guard-tests --base "origin/$BASE_REF" > /tmp/data-guard-tests.txt
+          cat /tmp/data-guard-tests.txt
+
+      - name: Run the data guards
+        env:
+          # Same as test-shard: no AC-enforcement xfail masking on a gate.
+          AC_ENFORCE_STRICT: "1"
+        run: |
+          mapfile -t GUARDS < /tmp/data-guard-tests.txt
+          python -m pytest -q -ra --durations=15 "${GUARDS[@]}"
 
   deployed-maker-family:
     name: Deployed workspace maker family, manual tests included (BO-4300f-4)
@@ -649,6 +775,9 @@ jobs:
 
   workspace-maker-windows:
     name: Workspace maker on Windows (BO-4300b-4, arm 1)
+    # Skipped on a DATA-ONLY PR (see `changes` in the header).
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     # BO-4300b-4 arm 1: the workspace maker is ready, with every installed tool
     # and protection a regular file/folder (no link), on a real Windows runner.
@@ -675,6 +804,8 @@ jobs:
 
   done-proof:
     name: Proof-of-done coverage check (BO-2500b)
+    # Deliberately NOT gated on `changes`: TQ-600a-13-xxiv requires this job
+    # (and its three databases) to run unconditionally on every pull request.
     runs-on: ubuntu-latest
     services:
       knowledge-retrieval:
@@ -760,11 +891,11 @@ jobs:
         # .next/ and dist/ are excluded by the scanner.
         run: python scripts/commit_guardian/check_done_proof.py --mode ci-changed --base origin/${{ github.base_ref }} --test-root .
 
-      - name: Linkage integrity check (TQ-100c-2, report-only)
+      - name: Linkage integrity check (TQ-100c-3, blocking)
         # Prints dangling covers tags, done ACs with zero covering tests and
-        # done -> not-done downgrades while a covering test fails. Report-only
-        # (exit 0) until TQ-100c-3 cleans the store and switches it to blocking.
-        run: python -m scripts.ac_store.linkage_integrity_check --test-root . --ac-store-root docs/acceptance-criteria --report-only
+        # done -> not-done downgrades while a covering test fails. Blocking; listed
+        # coverage debt in the shrink-only baseline is reported but tolerated.
+        run: python -m scripts.ac_store.linkage_integrity_check --test-root . --ac-store-root docs/acceptance-criteria --baseline config/linkage_integrity_baseline.json
 
   reachability-guard:
     name: Reachability guard (BO-2900b-1, forward direction)

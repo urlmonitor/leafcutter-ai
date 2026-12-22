@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-21'
-last_updated: '2026-12-21'
+last_updated: '2026-12-22'
 components:
   - worktree_manager
   - build_orchestration
@@ -17,7 +17,7 @@ related_docs:
 # KI-BO-20261221-remove-trusts-a-stale-hub-branch-ref — unmerged work deleted silently after its hub branch went away
 
 - **Severity:** high. Work is lost silently: the answer is `OK` with an empty `discarded` list, so neither the caller nor the person is told.
-- **Status:** open, reproduced. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
+- **Status:** **RESOLVED 2026-12-22** by PR #1559 (merge commit `7042cadb4`): the maker's `remove` fetch now runs `git fetch --prune --no-write-fetch-head origin`, and its fallback for older git runs `git fetch --prune origin`. AC `BO-4300e-2-xv`, covered by `unit_tests/build_orchestration/test_bo_4300e_2_xv.py` (a real bare hub with the branch deleted on it still reports the unpushed commit). Original line, preserved: open, reproduced. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)). The proposed read-only `check` verb in the Fix direction is not part of this fix; it stays a redesign item.
 - **Occurrences:** 1 reproduction (2026-12-21, throwaway repos under `/tmp/claude-scratch/repro-prune/`, built with the maker tests' own `make_project(layout="dev")` from `unit_tests/build_orchestration/_workspace_maker_fixtures.py`). Not yet seen in real use.
 - **First seen:** 2026-12-21 · **Last seen:** 2026-12-21
 - **Where:** `templates/scripts/worktree_remove.py` on `origin/main` `3c7739948`: `_fetch_origin` `:139-151` (the fetch at `:146` and its fallback at `:151`, neither prunes), `_unsent_commits` `:119-136`. Only `ensure`'s first sync prunes (`worktree_ensure_steps.py:194`).
@@ -46,6 +46,5 @@ Workspace lifecycle redesign, user decisions of 2026-12-21 (D1 automatic clearin
 
 | Covered by | Must deliver | State |
 |---|---|---|
-| planned: workspace-lifecycle flow, step `prove-safe` (and the proposed `check` verb) | "sent" judged against the hub's current branches (pruned fetch); the reproduction above refuses with UNSENT_WORK | not yet written |
-
-**Mark resolved when:** every AC in this table has `work_status: done` on `origin/main`. Then move this file to `resolved/` and rename `open-` to `resolved-`.
+| BO-4300e-2-xv | "sent" judged against the hub's current branches (pruned fetch); a branch deleted on the hub no longer hides unpushed commits | done (PR #1559) |
+| planned: workspace-lifecycle flow, step `prove-safe` (and the proposed `check` verb) | the same pruned view in the read-only `check` verb | not yet written (redesign item, not needed to resolve this entry) |

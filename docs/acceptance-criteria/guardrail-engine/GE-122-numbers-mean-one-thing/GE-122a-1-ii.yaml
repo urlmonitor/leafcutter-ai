@@ -111,6 +111,9 @@ covered_by: []
 implemented_by:
 - templates/scripts/commit_guardian/check_adr_collision.py
 - unit_tests/commit_guardian/test_ge_122a_1_ii.py
+- templates/scripts/commit_guardian/_adr_git.py
+- templates/scripts/commit_guardian/_adr_merge_import.py
+- unit_tests/commit_guardian/test_adr_merge_head_import.py
 change_target: code
 risk_surface: contract_boundary
 notes: |
@@ -132,3 +135,11 @@ notes: |
   accident. So the defect was intermittent by filename, which is exactly the kind of thing a
   single hand-picked fixture can pass over. The fix removes the lookup rather than reordering
   it, so the outcome no longer depends on path order at all.
+
+  FIX (2026-12-21): merging a branch other than origin/main brought its decision record in and the
+  guard called it "already claimed" against that same branch's in-flight copy, because only
+  origin/main was recognised as an upstream. A staged file identical to MERGE_HEAD:<path> and absent
+  from HEAD is now the import; its number stays contested only when a DIFFERENT file (other path, or
+  same path with another blob) claims it on origin/main, any remote branch or HEAD. Proven by
+  unit_tests/commit_guardian/test_adr_merge_head_import.py (real Git merges, hook run as a
+  separate process).

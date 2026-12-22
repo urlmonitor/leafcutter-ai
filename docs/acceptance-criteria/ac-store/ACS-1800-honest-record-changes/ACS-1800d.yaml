@@ -1,0 +1,60 @@
+id: ACS-1800d
+title: "Guarded details change only with the right authority"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Requirement wording and approvals change only with the stated authority.
+
+  Some details decide what the work is or whether it may start. The wording of a
+  requirement changes only for the roles allowed to define requirements, and a
+  requirement becomes approved only on a person's approval. Any other attempt is
+  refused with the reason, and the record is left as it was.
+documentation_triggers: [reference-doc]
+depends_on: [ACS-1800, ACS-400]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800d-1, ACS-1800d-2, ACS-1800d-3, ACS-1800d-4]
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  Load-bearing constraints for the BA / IT PO:
+    - PROTECTED FIELDS (initial set):
+        criteria             -> only the authorities ACS-400a names (product-owner,
+                                business-analyst, it-po, the human user). ACS-400
+                                owns WHO; this L1 enforces it at the write.
+        readiness: approved  -> only with a person's approval (the plan-feature
+                                final gate, approve_acs at plan-feature.js:1984-1990;
+                                ADR-078 §1.5 "accepts only a person's answer").
+        work_status: done    -> only per ACS-1800e (proof, not authority).
+      The BA confirms against ACS-400a/b whether other requirement-defining fields
+      (for example title) join the list. The list lives in ONE readable place, not
+      hard-coded in two.
+    - A caller's bare claim is not authority: no flag, environment variable or
+      agent-supplied role string alone unlocks a protected field.
+    - Refusal = one answer naming the field and the missing authority (ACS-1800c),
+      file unchanged (ACS-1800b).
+    - Defence in depth, not replacement: ACS-400e's commit-time check stays.
+  OPEN QUESTION (flagged to the gate): what evidence the writer accepts as "a
+  person's approval". Candidates: the gate-answer record, or the kernel interaction
+  ledger under ADR-078 §3 option C. The IT PO decides; the criterion only fixes that
+  without that evidence the write is refused.

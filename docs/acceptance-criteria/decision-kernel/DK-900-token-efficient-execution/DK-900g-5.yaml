@@ -1,0 +1,84 @@
+id: DK-900g-5
+title: "Component diagram: what an install carries for runs, where each part comes from in the build, and which services stay optional"
+component: decision-kernel
+components:
+  - build_pipeline
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the install of DK-900g-1 and the consumer check of DK-900g-2,
+  When the component diagram is produced,
+  Then it shows the source side (the run packages, the developer requirements, the run
+    requirements file) and the install side (the installed run packages, the installed run
+    requirements, the project's environment and the project's run location) as separate groups,
+  And it shows the run packages' build phase beside the standalone specialist's phase, the
+    closure check the build runs over the run packages, and the pin check against the developer
+    requirements,
+  And it shows Neo4j and Langfuse outside the install, each marked optional and not required to
+    start, pause, continue or read a run,
+  And it shows no dependency from the install on the Leafcutter source tree.
+depends_on:
+  - DK-900g-1
+  - DK-900g-2
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-5.yaml
+    relationship: related
+    status: exists
+    relevance: The build-run component diagram; this one shows how those components reach an adopter's install.
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 6: what ships and how.'
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-graph-run-install-components.md
+    state: to_be_created
+  - path: docs/architecture/components/decision-kernel.md
+    state: existing
+it_requirements:
+  - The diagram id must be re-measured with scripts/next_diagram_seq.py just before publishing.
+  - The interaction core, checkpointer, run store and tracer must appear as reused kernel pieces carried by the graph-run phase, not as new components.
+  - The diagram must be linked from the decision-kernel component doc.
+test_required: false
+test_rationale: DK-900g-5 is a Markdown component diagram of what an install carries for runs and where each part comes from; a diagram has no behaviour for a test to run.
+delivers_to: null
+expects_from:
+  ac_id: DK-900g-1
+  contract: "The run packages' build phase and the carried set."
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-21'
+    by: it-po
+    run_id: wf_799e0215-411
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  ORIGIN (2026-12-21, business-analyst, /plan-feature run wf_799e0215-411). Required by
+  DK-900g documentation_triggers "component-diagram".
+file_findings:
+  - file: docs/architecture/components/decision-kernel.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the root L2-Container component doc with front matter (related_docs, last_updated), so the diagram link goes into related_docs and the body, and last_updated is bumped."
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/decision-kernel.md

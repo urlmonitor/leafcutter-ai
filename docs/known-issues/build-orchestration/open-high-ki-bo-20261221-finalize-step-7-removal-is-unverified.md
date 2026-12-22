@@ -18,7 +18,7 @@ related_docs:
 # KI-BO-20261221-finalize-step-7-removal-is-unverified — a removal that did not happen ends the run ok
 
 - **Severity:** high. The run's own answer cannot be trusted on whether the workspace is gone or why not. A leftover workspace looks the same as a removed one, and a refusal that names unsent work is reduced to `removed: false`.
-- **Status:** open. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
+- **Status:** open, **partly fixed 2026-12-22** by PR #1559 (AC `BO-4300g-3-ii`): Step 7 now sends the maker's own `remove` command, only after the merge is confirmed, and reads the maker's JSON answer by code instead of a worktree-agent reply. Still open: the person-asked path for unsent work (decision D1) and the pause when nobody answers (decision D3), and the run's answer stating removed, kept and why. Mapped to the workspace lifecycle redesign (see [Resolved by](#resolved-by)).
 - **Occurrences:** structural. Found by reading the code on 2026-12-21.
 - **First seen:** 2026-12-21 · **Last seen:** 2026-12-21
 - **Where:** `templates/workflows-js/finalize-feature.js:1765-1818` on `origin/main` `3c7739948`.

@@ -1,0 +1,160 @@
+id: ACS-1800c-1-i
+title: "A read-back mismatch is reported, and the file is left as found rather than rolled back"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c-1.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, and a
+    fault injected so that, after the swap and before the read back, a tool that
+    bypasses the writer sets readiness in the file to reviewed,
+  When the writer sets work_status to in_progress,
+  Then the answer reports the change did not land because a field other than
+    work_status differs from what the writer wrote,
+  And the answer names readiness as the differing field,
+  And the file afterwards is byte-identical to the file as the bypassing tool left it.
+
+  Given the same copy and a second writer invocation started while the first is paused
+    after its swap and before its read back,
+  When both finish,
+  Then the first writer's read back happened before the second writer could change the
+    record, so the first answer reports its change landed,
+  And the second writer either waited for the first or was refused.
+depends_on: [ACS-1800c-1]
+doc_links:
+  - path: docs/known-issues/ac-store/resolved/resolved-blocker-ki-acs-017.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    NO ROLLBACK AFTER THE SWAP (this record's decision). On a read-back mismatch the writer
+    writes nothing more: no restore of the original, no second attempt. The answer names
+    every differing field in differing_fields and states that the file was left as found.
+  - >-
+    The lock is released only after the read-back and the answer's values are computed,
+    so a second writer invocation can never be the cause of a mismatch (ACS-1800b-3).
+  - >-
+    IT PO HANDBACK DECISION 2, SEAMS USED HERE. The bypassing tool and the pause both use
+    _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP ("after_swap", pause point iii, named
+    on ACS-1800b-3). For the first scenario the hook writes readiness reviewed into the
+    file and takes the snapshot the test compares against. For the second scenario the
+    hook blocks until the test releases it, while the second invocation runs as the real
+    command with a short --wait-limit. Reason: the lock is still held at that stage, so
+    the test shows that the second invocation cannot act before the read-back.
+test_intent:
+  - clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
+    needs_test: true
+    reason: A mismatch in a field other than the target is the case a target-only read-back would miss.
+  - clause: the answer names readiness as the differing field
+    needs_test: true
+    reason: Naming the differing field is computed from the comparison and tells the caller what changed under it.
+  - clause: the file afterwards is byte-identical to the file as the bypassing tool left it
+    needs_test: true
+    reason: A rollback after the swap would erase the other tool's change, which only a byte comparison with that tool's output shows.
+  - clause: the first writer's read back happened before the second writer could change the record, so the first answer reports its change landed
+    needs_test: true
+    reason: Releasing the lock before the read-back would let a second writer cause a false mismatch, and only a pause after the swap shows the order.
+  - clause: the second writer either waited for the first or was refused
+    needs_test: true
+    reason: The second invocation's outcome shows the exclusion still held during the first one's read-back.
+test_spec:
+  - name: test_mismatch_in_another_field_is_reported_not_landed_because_that_field_differs
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK at STAGE_AFTER_SWAP writing readiness reviewed into the record; outcome not_landed_read_back_mismatch, reason says a field other than work_status differs, exit status 5.
+    proves_clause: the answer reports the change did not land because a field other than work_status differs from what the writer wrote
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - compare only the target field in the read-back
+  - name: test_answer_names_readiness_as_the_differing_field
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: differing_fields equals ["readiness"].
+    proves_clause: the answer names readiness as the differing field
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_no_rollback_after_the_swap_leaves_the_bypassing_tools_bytes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Final bytes equal the file as the bypassing tool left it (readiness reviewed plus the writer's work_status line), compared with a snapshot the STAGE_AFTER_SWAP hook takes right after its own write. Guards the removed KI-ACS-017 restore-the-original behaviour.
+    proves_clause: the file afterwards is byte-identical to the file as the bypassing tool left it
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - revert the fix
+      - restore the original bytes after a read-back mismatch
+      - make a second write attempt after a read-back mismatch
+  - name: test_first_writer_reads_back_before_the_second_can_change_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Through the seam runner block A with STAGE_HOOK at STAGE_AFTER_SWAP (lock held, read-back not run) until a release file appears; start B as the real command with a short --wait-limit; release A; A answers landed.
+    proves_clause: the first writer's read back happened before the second writer could change the record, so the first answer reports its change landed
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - release the lock before the read-back
+  - name: test_second_writer_waits_or_is_refused_during_the_first_read_back
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: The second invocation finishes landed after A resumes (it waited) or answers refused_busy within a short wait limit; it never changes the file while A is blocked in the STAGE_AFTER_SWAP hook.
+    proves_clause: the second writer either waited for the first or was refused
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Decision: no rollback after the swap. KI-ACS-017's fix restores the original bytes,
+  but that was before the candidate was validated ahead of the swap (ACS-1800b-2).
+  Now a post-swap mismatch can only come from outside interference, and restoring
+  "the original" would erase the other writer's change, which ACS-1800b-3 forbids.
+  The honest act is to report what is on disk and touch nothing.
+  ORDERING: the read back happens BEFORE the writer releases ACS-1800b-3's exclusion,
+  so another writer invocation can never cause a mismatch. Only a tool that bypasses
+  the writer can, and such tools are policed by ACS-1800g-5, not by the writer.

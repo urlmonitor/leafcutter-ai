@@ -1,0 +1,220 @@
+id: DK-1000c-1-iii
+title: The setting for a custom decision run location is retired; a new decision run is stored under the
+  project's durable run location even where the setting is still present
+component: decision-kernel
+components:
+- decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given an install of the project whose kernel settings still name a custom decision run location
+    D:/kernel-runs outside the project, through the environment setting and through the settings
+    file,
+  When /leafcutter in Claude Code starts decision run run-5e1f0a2b9c3d4e6f from the worktree
+    ac/kernel-answer-channel and the run pauses for the person on q-approve-5e1f,
+  Then run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the
+    run list reads (DK-900e-2),
+  And no record of run-5e1f0a2b9c3d4e6f is written under D:/kernel-runs,
+  And the terminal answer command started in the main checkout lists q-approve-5e1f with the run
+    id run-5e1f0a2b9c3d4e6f and the run kind "decision",
+  And the guide for running the decision kernel no longer describes a setting for choosing where
+    decision runs are stored.
+depends_on:
+- DK-1000c-1
+doc_links:
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: describes
+  status: exists
+  relevance: Describes paths.run_root and LEAFCUTTER_KERNEL_RUN_ROOT today; both are retired here.
+- path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2.yaml
+  relationship: extends
+  status: exists
+  relevance: The one run list and its durable run location.
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/bootstrap.py
+  state: existing
+- path: config/kernel_config.default.json
+  state: existing
+- path: config/kernel_config.schema.json
+  state: existing
+- path: kernel/adapters/claude_code/install.py
+  state: existing
+- path: kernel/adapters/codex/install.py
+  state: existing
+- path: docs/how-to/run-the-decision-kernel.md
+  state: existing
+it_requirements:
+- LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root are no longer read to locate runs; the location comes only from the resolver of DK-1000c-1.
+- 'Left-over setting (IT PO recommendation, see notes): when either is still present, each kernel command prints one line on stderr, once per invocation, naming the setting and its source (the environment, or the config file path) and saying it no longer applies and where runs are now stored. Stdout keeps its one JSON object and the exit code does not change.'
+- paths.run_root stays accepted by config/kernel_config.schema.json, marked as retired and ignored, so an existing override file does not fail with config_invalid; it is removed from config/kernel_config.default.json.
+- 'Nothing is created under the retired location: no directory, no file.'
+- install-skill renders its path rules from the resolved durable location instead of paths.run_root; the deny rules themselves are DK-1000e-4's.
+- The guide edit removes the setting from run-the-decision-kernel.md (Step 2 example and run-root resolution order) and states where runs are stored.
+- Must be provable offline with the scripted provider and mock run records; no test may need live credentials, a running service, Atlas or Neo4j.
+- 'Test directories (the DK-900 rule, reused unchanged): graph-run and run-control library tests go to tests/kernel/integration/ or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests of the kernel adapters and install-skill go to tests/kernel/adapters/; tests that build or run an install go to unit_tests/standalone_agent/; tests of repository checks go to unit_tests/. No new test directory.'
+test_intent:
+- clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  needs_test: true
+  reason: A run stored anywhere but the durable location is invisible to the run list.
+- clause: no record of run-5e1f0a2b9c3d4e6f is written under D:/kernel-runs
+  needs_test: true
+  reason: A record written at the retired location means the setting is still read.
+- clause: the terminal answer command started in the main checkout lists q-approve-5e1f with the run id run-5e1f0a2b9c3d4e6f and the run kind "decision"
+  needs_test: true
+  reason: The run must be answerable from the main checkout, which proves the shared location end to end.
+- clause: the guide for running the decision kernel no longer describes a setting for choosing where decision runs are stored
+  needs_test: false
+  reason: Removing the setting from the guide is a wording change in a Markdown page with no executable behaviour; the diff review shows it.
+delivers_to:
+- agent: python-coder
+  ac_id: DK-1000e-2-i
+  contract: Decision runs are stored under the project's durable run location; the custom setting is retired.
+expects_from:
+- ac_id: DK-1000c-1
+  contract: The one root resolver over the ADR-069 location query used by the kernel service.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  USER DECISION at the BA gate (2026-12-22, "Immer Projekt-Ablage"): decision runs are always
+  stored under the project's durable run location; the setting LEAFCUTTER_KERNEL_RUN_ROOT /
+  paths.run_root is retired. Runs already stored at a custom location before the update are taken
+  over at the switch-over (DK-1000e-2-i), not here.
+  OPEN FOR THE IT PO: whether a still-present setting is silently ignored or also produces a
+  one-line notice that it no longer applies; the criteria only fix where the run is stored.
+  The guide clause is a documentation change to run-the-decision-kernel.md that rides with this
+  behaviour; split it off if the IT PO assigns it to documentation-expert.
+
+  IT PO (2026-12-22) LEFT-OVER SETTING, RECOMMENDATION: print a one-line notice rather than ignore silently. Reason: a person with D:/kernel-runs in their settings looks there for runs; a silent ignore hides that the runs are now elsewhere, while one stderr line costs nothing and keeps stdout's JSON intact. The guide clause stays on this AC (python-coder) as a small companion edit; if the rule check's specialist-versus-surface family objects, split it to documentation-expert.
+test_spec:
+- name: test_decision_run_is_stored_under_the_durable_location_even_with_the_retired_setting
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Set LEAFCUTTER_KERNEL_RUN_ROOT and, in a second case, paths.run_root in an override file to a temporary folder standing for D:/kernel-runs; build_environment and start a scripted run (run-5e1f0a2b9c3d4e6f, paused on q-approve-5e1f). run.json exists under <operational_log_root>/runs/<id>/, the one the run list reads.
+  proves_clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  code_file: kernel/bootstrap.py
+  must_catch:
+  - revert the fix
+  - keep reading the LEAFCUTTER_KERNEL_RUN_ROOT setting
+  - keep reading the paths.run_root setting
+- name: test_nothing_is_created_under_the_retired_location
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'After the run above list the retired folder from disk: it is not created, or if it pre-exists it holds no file or directory written by the run (before/after snapshot).'
+  proves_clause: no record of run-5e1f0a2b9c3d4e6f is written under D:/kernel-runs
+  code_file: kernel/bootstrap.py
+- name: test_leftover_setting_prints_one_stderr_line_once_and_stdout_stays_one_json
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: With either setting present each command prints one stderr line naming the setting, its source and where runs are stored now; stdout is still one JSON object.
+  proves_clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  code_file: kernel/bootstrap.py
+- name: test_retired_path_setting_stays_valid_in_the_schema_and_leaves_the_default_file
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: An override file with paths.run_root still validates against config/kernel_config.schema.json (marked retired) and load_kernel_config does not raise config_invalid; config/kernel_config.default.json no longer carries run_root.
+  proves_clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  code_file: config/kernel_config.schema.json
+- name: test_terminal_answer_listing_in_the_main_checkout_shows_the_decision_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: From the main checkout the pending-question listing of the run list shows q-approve-5e1f with run id run-5e1f0a2b9c3d4e6f and kind "decision".
+  proves_clause: the terminal answer command started in the main checkout lists q-approve-5e1f with the run id run-5e1f0a2b9c3d4e6f and the run kind "decision"
+  code_file: kernel/bootstrap.py
+- name: test_kernel_status_with_retired_setting_finds_the_run_in_the_durable_location
+  target_dir: tests/kernel/adapters/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Subprocess `python -m kernel status --run-id run-5e1f0a2b9c3d4e6f` with the retired environment setting pointing elsewhere; the run is found (not run_not_found) in the durable location and stderr carries the one retirement line.
+  proves_clause: run-5e1f0a2b9c3d4e6f is stored under the project's durable run location, the same one the run list reads (DK-900e-2)
+  code_file: kernel/adapters/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+- config/kernel_config.default.json
+- config/kernel_config.schema.json
+- docs/how-to/run-the-decision-kernel.md
+- kernel/adapters/claude_code/install.py
+- kernel/adapters/cli.py
+- kernel/adapters/codex/install.py
+- kernel/bootstrap.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- tests/kernel/adapters/test_install_skill.py
+file_findings:
+- file: kernel/bootstrap.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resolve_run_root reads LEAFCUTTER_KERNEL_RUN_ROOT then paths.run_root (default .leafcutter/kernel) and builds the run, gap and artifact stores and the telemetry spool on that root, which is the location logic the criteria replace.
+  decision: null
+- file: config/kernel_config.default.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It still holds paths.run_root ".leafcutter/kernel", the retired setting that must leave the defaults.
+  decision: null
+- file: config/kernel_config.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: PathsConfig lists run_root as required, so it must become accepted-but-retired here.
+  decision: null
+- file: kernel/adapters/claude_code/install.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: render_skill and install_skill render allowed-tools and the run-root rules from resolve_run_root and write only SKILL.md; they write no settings deny rules and report no per-file action, so the criteria change this module.
+  decision: null
+- file: kernel/adapters/codex/install.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: install_codex_skill renders SKILL.md, openai.yaml and the rules file and returns the written paths without actions; it takes the run root from resolve_run_root.
+  decision: null
+- file: docs/how-to/run-the-decision-kernel.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It describes paths.run_root and LEAFCUTTER_KERNEL_RUN_ROOT (run-root resolution) and the skill asking the human questions, which the criteria change.
+  decision: null
+file_findings_opened_files:
+- kernel/bootstrap.py
+- config/kernel_config.default.json
+- config/kernel_config.schema.json
+- kernel/adapters/claude_code/install.py
+- kernel/adapters/codex/install.py
+- docs/how-to/run-the-decision-kernel.md

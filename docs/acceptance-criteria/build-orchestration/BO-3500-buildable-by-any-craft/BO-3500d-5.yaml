@@ -1,0 +1,69 @@
+id: BO-3500d-5
+components:
+  - documentation_system
+  - build_orchestration
+title: "A how-to shows how to produce the buildability report and what each of its figures means"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: docs
+risk_surface: internal
+criteria: |
+  Given the buildability report is built,
+  When an operator reads the how-to for it,
+  Then it shows the one command that produces the report, with no other argument,
+  And it explains each figure the report states, including the count and share of buildable
+    and unbuildable requirements, the date and backlog size, and the measured duration,
+  And it explains the difference between the buildable-requirements figure and the
+    starting-points figure, and says which one describes what an operator experiences,
+  And it explains the reason groups, including the group of requirements that could not be
+    classified and how to work through it,
+  And it states that the report changes nothing and that no build, commit or check reads it.
+depends_on: [BO-3500d-1, BO-3500d-2, BO-3500d-3, BO-3500d-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500d.yaml
+    relationship: parent
+    status: exists
+    relevance: "documentation_triggers: how-to, reference-doc. The page carries the report's field reference so one page serves both triggers."
+  - path: docs/how-to/see-how-much-of-the-backlog-can-be-built.md
+    relationship: modifies
+    status: planned
+  - path: docs/how-to/fast-lane-build.md
+    relationship: related
+    status: exists
+    relevance: "Where the promise this report measures is described; the new page is linked from there."
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/see-how-much-of-the-backlog-can-be-built.md
+    state: to_be_created
+it_requirements:
+  - "Describe the report as built: the subcommand name and the field names as they appear in the code and in the report's JSON. If a name differs from this record's wording, the built name wins."
+  - "Give the measured cost honestly: the report reads the whole store once and states its own duration. Do not quote a fixed number of seconds as current."
+  - "Link the page from docs/how-to/fast-lane-build.md beside the description of the promise the report measures."
+  - "Follow the how-to genre and frontmatter conventions enforced by the doc hooks."
+delivers_to: null
+expects_from: null
+test_required: false
+test_rationale: >-
+  This record adds one operator how-to page for the buildability report and adds no
+  executable behaviour. The command, the figures and the read-only property it describes are
+  proved by the BO-3500d-1 to BO-3500d-4 tests. The page's structure and frontmatter are
+  checked at commit by the documentation hooks.
+origin_agent: it-po
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Satisfies BO-3500d's how-to and reference-doc documentation triggers. Authored by the IT PO
+  during the ADR-086 re-enrichment (2026-12-22).

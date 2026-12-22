@@ -8,7 +8,7 @@ component: ac-store
 level: L1
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   The criteria field is write-locked to authorized requirement agents only.
 

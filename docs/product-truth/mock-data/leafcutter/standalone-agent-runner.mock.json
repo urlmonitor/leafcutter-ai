@@ -4,7 +4,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 5,
+  "version": 6,
   "shape_version": 2,
   "reusable": true,
   "realization": "spec",
@@ -22,7 +22,11 @@
     "contract-group",
     "registry-coverage",
     "planning-crew",
-    "build-pair"
+    "build-pair",
+    "checkpoint-resume",
+    "graph-orchestration",
+    "token-usage",
+    "langgraph"
   ],
   "invariants": [
     "SpecialistResult.invocation resolves to a SpecialistInvocation.id (one result per invocation).",
@@ -60,7 +64,20 @@
     "restriction != null implies safe_equivalent != null: every restricted or proposal-only RoleContract names the safe thing to run instead to reach the goal (e.g. commit -> hand the patch to the commit agent's gate; it-po on free-floating criteria -> run product-owner then business-analyst first).",
     "The first delivery is two independently-buildable CLI slices with NO dependency in either direction: (a) the COMPLETE plan-feature planning crew — the nine roles the real templates/workflows-js/plan-feature.js stages dispatch: ac-triage (stage 0 route/duplicate classification), pt-classifier, mock-data-author, mockup-author, flow-author (the product-truth phase), product-owner, business-analyst (already shipped), it-po and test-designer (the AC pipeline + test-design stages) — carried by slice == 'planning-crew' plus the shipped business-analyst; and (b) the test-writer + python-coder build pair (slice == 'build-pair'), the two most-used build roles, separately selectable and buildable WITHOUT the planning crew and vice versa. Every planning-crew and build-pair binding is a separately selectable `leafcutter agent run <role>` contract sharing the business-analyst CLI plumbing (one role-binding, input/output, admission, provider and install mechanism), and carries at least one valid (exit 0) and one rejected (non-zero exit) SpecialistResult example where a concrete invocation is recorded. it-po and test-designer are workflow-only and run only with a verified caller handoff. Further contract groups reuse the same plumbing in follow-on slices; the previous product-owner/it-po/python-coder-only grouping is superseded and removed.",
     "The all-role coverage parent stays OPEN until every current registry role (61) has BOTH a RoleContract classification AND valid evidence; a role that becomes active in config/agent_registry.json without a RoleContract row surfaces as MISSING coverage (evalcase-M fails on the unmapped entry), never as silently covered. Valid evidence is a scripted success scored against its own independent on-disk golden under eval/standalone-agent/expected/ OR an explicitly-labelled live run; a bare rejection, or a scripted pass not scored against a golden (a no-op pass), is NOT proof of working support.",
-    "Only business-analyst currently has an on-disk scripted golden (eval/standalone-agent/expected/baseline.json). Each newly-exposed role's independent scripted golden — including every planning-crew role and both build-pair roles — is a deliverable of its slice; until it is built, a scripted success for that role carries reproducible_golden == null and says so in its diagnostics, and is never scored by analogy to another role's golden or to a live run."
+    "Only business-analyst currently has an on-disk scripted golden (eval/standalone-agent/expected/baseline.json). Each newly-exposed role's independent scripted golden — including every planning-crew role and both build-pair roles — is a deliverable of its slice; until it is built, a scripted success for that role carries reproducible_golden == null and says so in its diagnostics, and is never scored by analogy to another role's golden or to a live run.",
+    "RESUME: a langgraph-node SpecialistInvocation whose continuation.resume_reason == 'handback_answered' keeps the paused invocation's session_id and its RunCheckpoint's thread, carries continuation_state_id equal to the RunCheckpoint.continuation_state_id (which equals the WAITING SpecialistResult.continuation_state_id), and is listed in that checkpoint's resume_attempts.",
+    "RunCheckpoint.status == 'resumed' iff resumed_by != null; resumed_by appears in resume_attempts and its input_fingerprint equals the checkpoint's input_fingerprint. RunCheckpoint.status == 'refused-stale' iff refusal_reason != null, and the refused attempt's input_fingerprint differs from the checkpoint's.",
+    "A refused (stale) resume yields a SpecialistResult with status 'blocked' and zero model tokens; the runner never silently starts a fresh session in its place. A RunCheckpoint with status 'open' has resumed_by == null, resume_attempts == [] and its GraphRun is 'waiting'.",
+    "A resumed model node run (trigger 'resume') reads the checkpoint's completed_steps and never repeats them; its context is built from checkpoint state plus the answer, so its output_tokens are lower than the paused node run's.",
+    "RunCheckpoint.pause_ref appears in the paused SpecialistResult.requests; pause_kind 'handback' or 'question'.",
+    "GRAPH: GraphNodeRun.model_called == true iff node_kind == 'model' iff usage != null iff context_source == 'graph-state'. Steps red-gate, green-gate, wrong-version-check, commit, push, merge-watch, assemble-context and resume-check are always node_kind 'code'; author and code are always 'model'.",
+    "A GraphNodeRun with trigger 'background-notification' is a code node (merge-watch) and never calls a model — waking up on a notification costs zero model tokens, unlike the session-driven baseline's wake-ups.",
+    "A model GraphNodeRun's context_tokens <= context_budget_tokens and equals input_tokens + cache_write_tokens + cache_read_tokens of its NodeTokenUsage; a code node has context_tokens == 0 and context_budget_tokens == null.",
+    "GraphRun.node_runs lists exactly the GraphNodeRun records whose graph_run is that run, in execution order; model_node_runs and code_node_runs count them by node_kind. A failed red gate stops the run before any code, commit or push node.",
+    "MEASURE: every model GraphNodeRun has exactly one NodeTokenUsage; total_tokens == input_tokens + output_tokens + cache_write_tokens + cache_read_tokens. The node's SpecialistResult.usage.tokens_in == input + cache_write + cache_read and tokens_out == output_tokens.",
+    "NodeTokenUsage.reported_in_live_totals == true iff usage_kind == 'live' iff provider != 'scripted'. Scripted usage has model_id 'scripted-offline', all counts 0 and source 'scripted-fixture'; it is never reported as live usage, and its GraphRun has usage_kind 'offline-scripted' and baseline_ref == null.",
+    "GraphRun.totals of a graph run == the per-field sum of its NodeTokenUsage records with reported_in_live_totals == true (code nodes contribute 0). A live graph run carries baseline_ref to the session-driven-baseline GraphRun so its per-node cost can be compared against it.",
+    "The session-driven-baseline GraphRun has usage_kind 'session-transcript', node_runs == [], null node counts and non-null baseline_observations; its totals.total_tokens == the sum of its four token fields, and baseline_observations.wakeup_tokens <= totals.total_tokens."
   ],
   "entities": {
     "SpecialistInvocation": {
@@ -70,7 +87,7 @@
         "capability_version": "string — semver of the pinned capability",
         "role": "string — invoked specialist role whose permissions bound the run",
         "surface": "enum: cli | cli-claude-code | cli-codex | langgraph-node | eval-harness | scripted-offline — the invocation surface, all under one contract. 'cli' is the provider-agnostic `leafcutter agent run` command surface (first standalone journey), where the model host is chosen by the separate `provider` field rather than being baked into the surface.",
-        "provider": "enum: scripted | claude | codex — the CLI `--provider` selection, kept deliberately separate from `surface`. 'scripted' is the offline deterministic evaluator (no credentials, no model calls); 'claude' and 'codex' are live hosts, each invoked only under its own separate explicit authorization (one live host is sufficient to exercise the journey).",
+        "provider": "enum: scripted | claude | codex — the CLI `--provider` selection, kept deliberately separate from `surface`. 'scripted' is the offline deterministic evaluator (no credentials, no model calls); 'claude' and 'codex' are live hosts, each invoked only under its own separate explicit authorization (one live host is sufficient to exercise the journey). Also set on a langgraph-node run (the provider that served its model node); omitted on the older non-CLI fixtures that predate it.",
         "cli_command": "string | null — the literal command line as run from the installed consumer root, or null for a non-CLI surface.",
         "assignment_ref": "string | null — consumer-relative path to the validated outer assignment file passed as --input, or null when not a CLI run.",
         "runner_control": "object | null — the keys lifted from the outer assignment that govern the RUN and are NOT forwarded into the specialist payload: { role, goal, limits, role_policy }.",
@@ -82,7 +99,7 @@
         "input_schema_id": "string — declared input schema the payload is validated against",
         "input_fingerprint": "string — content hash of the validated input payload",
         "attempt": "integer — 1-based attempt counter",
-        "continuation": "object | null — { resume_reason, continuation_state_id } when resuming, else null. resume_reason is 'retry' (a new attempt that reconciles an interrupted write) or 'interaction_answered' (same-session continuation of a WAITING result after an in-session retrieval was authorized)",
+        "continuation": "object | null — { resume_reason, continuation_state_id } when resuming, else null. resume_reason is 'retry' (a new attempt that reconciles an interrupted write), 'interaction_answered' (same-session continuation of a WAITING result after an in-session retrieval was authorized) or 'handback_answered' (a langgraph-node run that paused on a question or handback continues from its saved RunCheckpoint in the same thread and session instead of a fresh session)",
         "session_id": "string — isolated session that cannot mutate shared run state",
         "versions": "object — pinned {registry_snapshot, role_template, input_schema} echoed into the result",
         "created_at": "string — ISO-8601 timestamp"
@@ -1252,6 +1269,172 @@
             "input_schema": "testwriter.propose-tests.input@1"
           },
           "created_at": "2026-12-20T15:17:33Z"
+        },
+        {
+          "id": "inv-graph-itpo-0201",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:5e81c0d3a7f24b9619d0e4c2b8a7f31650cc9a2e4d71b3f8a0e6c95d2b47f1a3",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-plan-0201",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-21T09:02:10Z"
+        },
+        {
+          "id": "inv-graph-itpo-0202",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:5e81c0d3a7f24b9619d0e4c2b8a7f31650cc9a2e4d71b3f8a0e6c95d2b47f1a3",
+          "attempt": 1,
+          "continuation": {
+            "resume_reason": "handback_answered",
+            "continuation_state_id": "cont-itpo-0201"
+          },
+          "session_id": "sess-graph-plan-0201",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-21T09:41:37Z"
+        },
+        {
+          "id": "inv-graph-td-0203",
+          "capability_id": "testdesigner.design-tests",
+          "capability_version": "1.0.0",
+          "role": "test-designer",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "testdesigner.design-tests.input@1",
+          "input_fingerprint": "sha256:2f6d8a1c9e4b7035a1c8e2f4d6b9073e5a2c7f1d8b4e6093c2a5f7d1e8b3c604",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-plan-0203",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "test-designer@3",
+            "input_schema": "testdesigner.design-tests.input@1"
+          },
+          "created_at": "2026-12-21T10:15:02Z"
+        },
+        {
+          "id": "inv-graph-itpo-0205",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-plan-0205",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-21T10:48:19Z"
+        },
+        {
+          "id": "inv-graph-itpo-0206",
+          "capability_id": "itpo.enrich-l2-l3",
+          "capability_version": "1.0.0",
+          "role": "it-po",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "itpo.enrich-l2-l3.input@1",
+          "input_fingerprint": "sha256:c4a90e7b2d35f1806e9c2b4a7d013f5e8b6c2a9d0f4e7b13c5a8d2e6f9b0a417",
+          "attempt": 1,
+          "continuation": {
+            "resume_reason": "handback_answered",
+            "continuation_state_id": "cont-itpo-0205"
+          },
+          "session_id": "sess-graph-plan-0205",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "it-po@4",
+            "input_schema": "itpo.enrich-l2-l3.input@1"
+          },
+          "created_at": "2026-12-21T11:32:44Z"
+        },
+        {
+          "id": "inv-graph-tw-0301",
+          "capability_id": "testwriter.propose-tests",
+          "capability_version": "1.0.0",
+          "role": "test-writer",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "testwriter.propose-tests.input@1",
+          "input_fingerprint": "sha256:7a1e4c9b2d6f0835e3b7a1c4d9f2e6083b5a7c1e4d8f2b6093a1c5e7d2f4b8c06",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-build-0301-tw",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "test-writer@9",
+            "input_schema": "testwriter.propose-tests.input@1"
+          },
+          "created_at": "2026-12-21T12:00:41Z"
+        },
+        {
+          "id": "inv-graph-coder-0302",
+          "capability_id": "coder.apply-patch",
+          "capability_version": "2.1.0",
+          "role": "python-coder",
+          "surface": "langgraph-node",
+          "provider": "claude",
+          "context_mode": "curated",
+          "input_schema_id": "coder.apply-patch.input@2",
+          "input_fingerprint": "sha256:e2b6f0a4c8d1357e9b2f6a0c4d8e1357f9a3b7c1e5d9f2468a0c4e8b2d6f1a35",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-build-0301-coder",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "python-coder@11",
+            "input_schema": "coder.apply-patch.input@2"
+          },
+          "created_at": "2026-12-21T12:04:12Z"
+        },
+        {
+          "id": "inv-graph-tw-0311",
+          "capability_id": "testwriter.propose-tests",
+          "capability_version": "1.0.0",
+          "role": "test-writer",
+          "surface": "langgraph-node",
+          "provider": "scripted",
+          "context_mode": "curated",
+          "input_schema_id": "testwriter.propose-tests.input@1",
+          "input_fingerprint": "sha256:0c4e8a2b6d1f3579b1d5f9a3c7e0246a8c2e6b0d4f8a1357c9e3b7d1f5a9c2e4",
+          "attempt": 1,
+          "continuation": null,
+          "session_id": "sess-graph-build-0311-tw",
+          "versions": {
+            "registry_snapshot": "reg-2026-12-21-01",
+            "role_template": "test-writer@9",
+            "input_schema": "testwriter.propose-tests.input@1"
+          },
+          "created_at": "2026-12-21T13:20:05Z"
         }
       ]
     },
@@ -1263,7 +1446,7 @@
         "output_schema_id": "string | null — schema of the produced payload, null when no artifact was produced",
         "output_payload_ref": "string | null — pointer to the validated produced artifact",
         "blocked_prerequisite": "string | null — the named unmet prerequisite; non-null only when status == blocked",
-        "requests": "array — pending authorization requests; non-empty only when status == waiting",
+        "requests": "array — pending items the run is paused on: authorization request ids (RetrievalRequest) or, for a langgraph-node run, the open question/handback id recorded on its RunCheckpoint; non-empty only when status == waiting",
         "continuation_state_id": "string | null — resumable state id; non-null iff status == waiting",
         "limitations": "array of string — named gaps; at least one when status == partial",
         "error": "object | null — { type, message, retryable }; non-null only when status == failed",
@@ -2074,6 +2257,220 @@
           "output_check": "Rejected at input admission; the specialist never ran, so there was no output to check.",
           "reproducible_golden": null,
           "finished_at": "2026-12-20T15:17:33Z"
+        },
+        {
+          "id": "res-graph-0201",
+          "invocation": "inv-graph-itpo-0201",
+          "status": "waiting",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [
+            "handback-itpo-0201"
+          ],
+          "continuation_state_id": "cont-itpo-0201",
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 31500,
+            "tokens_out": 2900,
+            "cost": 0.1617,
+            "cost_provenance": "reported",
+            "wall_ms": 41220
+          },
+          "evidence": [
+            "ev-l2-supplied",
+            "ev-l3-supplied"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T09:02:52Z"
+        },
+        {
+          "id": "res-graph-0202",
+          "invocation": "inv-graph-itpo-0202",
+          "status": "completed",
+          "output_schema_id": "ac.yaml-batch@2",
+          "output_payload_ref": "runs/gr-plan-0201/results/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 29600,
+            "tokens_out": 1800,
+            "cost": 0.0573,
+            "cost_provenance": "reported",
+            "wall_ms": 18930
+          },
+          "evidence": [
+            "ev-l2-supplied",
+            "ev-l3-supplied"
+          ],
+          "findings": [
+            "find-files-touched",
+            "find-test-plan"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T09:41:56Z"
+        },
+        {
+          "id": "res-graph-0203",
+          "invocation": "inv-graph-td-0203",
+          "status": "waiting",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [
+            "question-td-0203"
+          ],
+          "continuation_state_id": "cont-td-0203",
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 23900,
+            "tokens_out": 1500,
+            "cost": 0.1116,
+            "cost_provenance": "reported",
+            "wall_ms": 27410
+          },
+          "evidence": [
+            "ev-l2-supplied"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T10:15:30Z"
+        },
+        {
+          "id": "res-graph-0205",
+          "invocation": "inv-graph-itpo-0205",
+          "status": "waiting",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": null,
+          "requests": [
+            "handback-itpo-0205"
+          ],
+          "continuation_state_id": "cont-itpo-0205",
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 29900,
+            "tokens_out": 2600,
+            "cost": 0.146,
+            "cost_provenance": "reported",
+            "wall_ms": 38050
+          },
+          "evidence": [
+            "ev-l2-supplied"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T10:48:58Z"
+        },
+        {
+          "id": "res-graph-0206",
+          "invocation": "inv-graph-itpo-0206",
+          "status": "blocked",
+          "output_schema_id": null,
+          "output_payload_ref": null,
+          "blocked_prerequisite": "checkpoint ckpt-0205 is stale: the assignment fingerprint changed after the pause (UXP-920a-1-i was edited), so the saved state no longer matches the input. Start a new run explicitly; the runner never falls back to a silent fresh session.",
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 140
+          },
+          "evidence": [],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T11:32:44Z"
+        },
+        {
+          "id": "res-graph-0301",
+          "invocation": "inv-graph-tw-0301",
+          "status": "completed",
+          "output_schema_id": "test-proposal@1",
+          "output_payload_ref": "runs/gr-build-0301/tests/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 21000,
+            "tokens_out": 3900,
+            "cost": 0.1062,
+            "cost_provenance": "reported",
+            "wall_ms": 35770
+          },
+          "evidence": [
+            "ev-l1-anchor",
+            "ev-mock-snake-plant"
+          ],
+          "findings": [
+            "find-happy-l2"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T12:01:17Z"
+        },
+        {
+          "id": "res-graph-0302",
+          "invocation": "inv-graph-coder-0302",
+          "status": "completed",
+          "output_schema_id": "patch-proposal@1",
+          "output_payload_ref": "runs/gr-build-0301/patch/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 37800,
+            "tokens_out": 7400,
+            "cost": 0.1914,
+            "cost_provenance": "reported",
+            "wall_ms": 58210
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [
+            "find-happy-l2"
+          ],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T12:05:10Z"
+        },
+        {
+          "id": "res-graph-0311",
+          "invocation": "inv-graph-tw-0311",
+          "status": "completed",
+          "output_schema_id": "test-proposal@1",
+          "output_payload_ref": "runs/gr-build-0311/tests/",
+          "blocked_prerequisite": null,
+          "requests": [],
+          "continuation_state_id": null,
+          "limitations": [],
+          "error": null,
+          "usage": {
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost": 0.0,
+            "cost_provenance": "reported",
+            "wall_ms": 610
+          },
+          "evidence": [
+            "ev-l1-anchor"
+          ],
+          "findings": [],
+          "retry_permitted": false,
+          "finished_at": "2026-12-21T13:20:06Z"
         }
       ]
     },
@@ -3104,6 +3501,939 @@
           "example_invocation": null
         }
       ]
+    },
+    "RunCheckpoint": {
+      "fields": {
+        "id": "string — stable checkpoint id",
+        "thread_id": "string — the graph thread the checkpoint belongs to (one thread per run; a resume continues the same thread)",
+        "graph_run": "string — GraphRun.id the paused run belongs to",
+        "node_run": "string — GraphNodeRun.id of the model node that paused",
+        "paused_invocation": "string — SpecialistInvocation.id whose result is WAITING",
+        "continuation_state_id": "string — equals the WAITING SpecialistResult.continuation_state_id",
+        "pause_kind": "enum: question | handback — why the specialist stopped (a question to the user or a handback to the caller, e.g. IT PO or test-design handback)",
+        "pause_ref": "string — the question/handback id listed in the WAITING result's requests",
+        "pause_summary": "string — what the specialist is waiting for, in plain words",
+        "completed_steps": "array of string — work already done before the pause; a resume continues after these and never repeats them",
+        "state_ref": "string — install-relative pointer to the saved graph state",
+        "input_fingerprint": "string — fingerprint of the assignment the state was built from; a resume whose input fingerprint differs is refused as stale",
+        "status": "enum: open | resumed | refused-stale",
+        "resumed_by": "string | null — SpecialistInvocation.id that continued from this checkpoint; non-null iff status == resumed",
+        "resume_attempts": "array of string — every SpecialistInvocation.id that tried to continue from this checkpoint (accepted or refused)",
+        "refusal_reason": "string | null — why a resume was refused; non-null iff status == refused-stale",
+        "saved_at": "string — ISO-8601 timestamp",
+        "resumed_at": "string | null — ISO-8601 timestamp of the accepted resume, else null"
+      },
+      "records": [
+        {
+          "id": "ckpt-0201",
+          "thread_id": "thread-plan-0201",
+          "graph_run": "gr-plan-0201",
+          "node_run": "nr-0201-2",
+          "paused_invocation": "inv-graph-itpo-0201",
+          "continuation_state_id": "cont-itpo-0201",
+          "pause_kind": "handback",
+          "pause_ref": "handback-itpo-0201",
+          "pause_summary": "IT PO hands back: DK-700a-3 names no install-relative schema path for the test-designer input. Which schema file should files_touched point at?",
+          "completed_steps": [
+            "read the 4 supplied DK-700a L2/L3 criteria",
+            "drafted files_touched for DK-700a-1, DK-700a-2 and DK-700a-4",
+            "drafted the test plan for DK-700a-1 and DK-700a-2"
+          ],
+          "state_ref": ".leafcutter/runs/gr-plan-0201/checkpoints/ckpt-0201.json",
+          "input_fingerprint": "sha256:5e81c0d3a7f24b9619d0e4c2b8a7f31650cc9a2e4d71b3f8a0e6c95d2b47f1a3",
+          "status": "resumed",
+          "resumed_by": "inv-graph-itpo-0202",
+          "resume_attempts": [
+            "inv-graph-itpo-0202"
+          ],
+          "refusal_reason": null,
+          "saved_at": "2026-12-21T09:02:52Z",
+          "resumed_at": "2026-12-21T09:41:37Z"
+        },
+        {
+          "id": "ckpt-0203",
+          "thread_id": "thread-plan-0203",
+          "graph_run": "gr-plan-0203",
+          "node_run": "nr-0203-2",
+          "paused_invocation": "inv-graph-td-0203",
+          "continuation_state_id": "cont-td-0203",
+          "pause_kind": "question",
+          "pause_ref": "question-td-0203",
+          "pause_summary": "Test designer asks: should the provider-unavailable case (exit 3) be covered by an offline stub test or only by a labelled live run?",
+          "completed_steps": [
+            "read the approved DK-700a batch",
+            "designed the exit 0 and exit 2 cases for the planning crew"
+          ],
+          "state_ref": ".leafcutter/runs/gr-plan-0203/checkpoints/ckpt-0203.json",
+          "input_fingerprint": "sha256:2f6d8a1c9e4b7035a1c8e2f4d6b9073e5a2c7f1d8b4e6093c2a5f7d1e8b3c604",
+          "status": "open",
+          "resumed_by": null,
+          "resume_attempts": [],
+          "refusal_reason": null,
+          "saved_at": "2026-12-21T10:15:30Z",
+          "resumed_at": null
+        },
+        {
+          "id": "ckpt-0205",
+          "thread_id": "thread-plan-0205",
+          "graph_run": "gr-plan-0205",
+          "node_run": "nr-0205-2",
+          "paused_invocation": "inv-graph-itpo-0205",
+          "continuation_state_id": "cont-itpo-0205",
+          "pause_kind": "handback",
+          "pause_ref": "handback-itpo-0205",
+          "pause_summary": "IT PO hands back: the test plan for UXP-920a-1-i depends on whether the notify branch stays in scope.",
+          "completed_steps": [
+            "read the 2 supplied UXP-920a criteria",
+            "drafted files_touched for UXP-920a-1"
+          ],
+          "state_ref": ".leafcutter/runs/gr-plan-0205/checkpoints/ckpt-0205.json",
+          "input_fingerprint": "sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356",
+          "status": "refused-stale",
+          "resumed_by": null,
+          "resume_attempts": [
+            "inv-graph-itpo-0206"
+          ],
+          "refusal_reason": "inv-graph-itpo-0206 carries input fingerprint sha256:c4a90e7b2d35f1806e9c2b4a7d013f5e8b6c2a9d0f4e7b13c5a8d2e6f9b0a417 but the checkpoint was saved from sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356; UXP-920a-1-i was edited after the pause.",
+          "saved_at": "2026-12-21T10:48:58Z",
+          "resumed_at": null
+        }
+      ]
+    },
+    "GraphRun": {
+      "fields": {
+        "id": "string — stable run id",
+        "graph_id": "string | null — the multi-node graph that ran, or null for the session-driven baseline",
+        "execution_mode": "enum: graph | session-driven-baseline — a graph run, or the measured session-driven orchestration it is compared against",
+        "thread_id": "string | null — the checkpoint thread of a graph run; null for the baseline",
+        "goal": "string — what the run was for",
+        "provider": "enum: scripted | claude | codex — provider behind the model nodes",
+        "usage_kind": "enum: live | offline-scripted | session-transcript — live == measured from provider responses per node; offline-scripted == the scripted provider (zero tokens, never reported as live); session-transcript == totals read back from the orchestrating session's transcript",
+        "status": "enum: running | waiting | completed | blocked | failed",
+        "node_runs": "array of string — GraphNodeRun ids in execution order; [] for the baseline",
+        "model_node_runs": "integer | null — how many node runs called a model; null for the baseline",
+        "code_node_runs": "integer | null — how many node runs were deterministic code; null for the baseline",
+        "totals": "object — { input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, total_tokens }; for a graph run, the sum of its live NodeTokenUsage records",
+        "baseline_observations": "object | null — baseline only: { window_start, window_end, orchestration_wakeups, wakeup_tokens, avg_context_tokens_per_wakeup, fresh_session_restarts, source }",
+        "baseline_ref": "string | null — GraphRun.id of the session-driven baseline this run is compared against",
+        "started_at": "string — ISO-8601 timestamp",
+        "finished_at": "string | null — ISO-8601 timestamp, null while running or waiting"
+      },
+      "records": [
+        {
+          "id": "gr-baseline-0300",
+          "graph_id": null,
+          "execution_mode": "session-driven-baseline",
+          "thread_id": null,
+          "goal": "Session-driven orchestration of the specialist-cli-roles work since 2026-12-20 (one orchestrating session dispatching specialists and polling background tasks).",
+          "provider": "claude",
+          "usage_kind": "session-transcript",
+          "status": "completed",
+          "node_runs": [],
+          "model_node_runs": null,
+          "code_node_runs": null,
+          "totals": {
+            "input_tokens": 410000,
+            "output_tokens": 1190000,
+            "cache_write_tokens": 3400000,
+            "cache_read_tokens": 67000000,
+            "total_tokens": 72000000
+          },
+          "baseline_observations": {
+            "window_start": "2026-12-20T00:00:00Z",
+            "window_end": "2026-12-21T08:00:00Z",
+            "orchestration_wakeups": 107,
+            "wakeup_tokens": 68000000,
+            "avg_context_tokens_per_wakeup": 635514,
+            "fresh_session_restarts": 4,
+            "source": "orchestrating-session transcript usage, 2026-12-20/21 (wake-ups on background-task notifications; the specialist-cli-roles planning restarted four times as fresh sessions)"
+          },
+          "baseline_ref": null,
+          "started_at": "2026-12-20T00:00:00Z",
+          "finished_at": "2026-12-21T08:00:00Z"
+        },
+        {
+          "id": "gr-plan-0201",
+          "graph_id": "plan-feature.enrich",
+          "execution_mode": "graph",
+          "thread_id": "thread-plan-0201",
+          "goal": "Enrich the specialist-cli-roles batch (DK-700a L2/L3) with implementation truth via it-po; pause on a handback and resume from the checkpoint.",
+          "provider": "claude",
+          "usage_kind": "live",
+          "status": "completed",
+          "node_runs": [
+            "nr-0201-1",
+            "nr-0201-2",
+            "nr-0201-3"
+          ],
+          "model_node_runs": 2,
+          "code_node_runs": 1,
+          "totals": {
+            "input_tokens": 6600,
+            "output_tokens": 4700,
+            "cache_write_tokens": 28400,
+            "cache_read_tokens": 26100,
+            "total_tokens": 65800
+          },
+          "baseline_observations": null,
+          "baseline_ref": "gr-baseline-0300",
+          "started_at": "2026-12-21T09:02:04Z",
+          "finished_at": "2026-12-21T09:41:56Z"
+        },
+        {
+          "id": "gr-plan-0203",
+          "graph_id": "plan-feature.design-tests",
+          "execution_mode": "graph",
+          "thread_id": "thread-plan-0203",
+          "goal": "Design the test specification for the approved DK-700a batch; paused on a test-designer question that is not answered yet.",
+          "provider": "claude",
+          "usage_kind": "live",
+          "status": "waiting",
+          "node_runs": [
+            "nr-0203-1",
+            "nr-0203-2"
+          ],
+          "model_node_runs": 1,
+          "code_node_runs": 1,
+          "totals": {
+            "input_tokens": 4100,
+            "output_tokens": 1500,
+            "cache_write_tokens": 19800,
+            "cache_read_tokens": 0,
+            "total_tokens": 25400
+          },
+          "baseline_observations": null,
+          "baseline_ref": "gr-baseline-0300",
+          "started_at": "2026-12-21T10:14:58Z",
+          "finished_at": null
+        },
+        {
+          "id": "gr-plan-0205",
+          "graph_id": "plan-feature.enrich",
+          "execution_mode": "graph",
+          "thread_id": "thread-plan-0205",
+          "goal": "Enrich UXP-920a-1/-1-i via it-po; the answer arrives after the criteria were edited, so the resume is refused as stale.",
+          "provider": "claude",
+          "usage_kind": "live",
+          "status": "blocked",
+          "node_runs": [
+            "nr-0205-1",
+            "nr-0205-2",
+            "nr-0205-3"
+          ],
+          "model_node_runs": 1,
+          "code_node_runs": 2,
+          "totals": {
+            "input_tokens": 5000,
+            "output_tokens": 2600,
+            "cache_write_tokens": 24900,
+            "cache_read_tokens": 0,
+            "total_tokens": 32500
+          },
+          "baseline_observations": null,
+          "baseline_ref": "gr-baseline-0300",
+          "started_at": "2026-12-21T10:48:15Z",
+          "finished_at": "2026-12-21T11:32:44Z"
+        },
+        {
+          "id": "gr-build-0301",
+          "graph_id": "build-feature.test-first",
+          "execution_mode": "graph",
+          "thread_id": "thread-build-0301",
+          "goal": "Build UXP-920a-1 (availability badge) test-first: write failing tests, implement, gate, commit, push and watch the merge.",
+          "provider": "claude",
+          "usage_kind": "live",
+          "status": "completed",
+          "node_runs": [
+            "nr-0301-1",
+            "nr-0301-2",
+            "nr-0301-3",
+            "nr-0301-4",
+            "nr-0301-5",
+            "nr-0301-6",
+            "nr-0301-7",
+            "nr-0301-8",
+            "nr-0301-9",
+            "nr-0301-10"
+          ],
+          "model_node_runs": 2,
+          "code_node_runs": 8,
+          "totals": {
+            "input_tokens": 13300,
+            "output_tokens": 11300,
+            "cache_write_tokens": 33100,
+            "cache_read_tokens": 12400,
+            "total_tokens": 70100
+          },
+          "baseline_observations": null,
+          "baseline_ref": "gr-baseline-0300",
+          "started_at": "2026-12-21T12:00:30Z",
+          "finished_at": "2026-12-21T12:47:03Z"
+        },
+        {
+          "id": "gr-build-0311",
+          "graph_id": "build-feature.test-first",
+          "execution_mode": "graph",
+          "thread_id": "thread-build-0311",
+          "goal": "Offline scripted run of the same graph; the red gate fails because the proposed test already passes, so the run stops before any coding, commit or push.",
+          "provider": "scripted",
+          "usage_kind": "offline-scripted",
+          "status": "failed",
+          "node_runs": [
+            "nr-0311-1",
+            "nr-0311-2",
+            "nr-0311-3"
+          ],
+          "model_node_runs": 1,
+          "code_node_runs": 2,
+          "totals": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_write_tokens": 0,
+            "cache_read_tokens": 0,
+            "total_tokens": 0
+          },
+          "baseline_observations": null,
+          "baseline_ref": null,
+          "started_at": "2026-12-21T13:20:01Z",
+          "finished_at": "2026-12-21T13:20:09Z"
+        }
+      ]
+    },
+    "GraphNodeRun": {
+      "fields": {
+        "id": "string — stable node-run id",
+        "graph_run": "string — GraphRun.id",
+        "node_id": "string — the graph node that ran (a node can run more than once, e.g. on resume or on a second notification)",
+        "node_kind": "enum: code | model — code == deterministic step that never calls a model; model == real authoring or coding work",
+        "step": "enum: assemble-context | author | code | red-gate | green-gate | wrong-version-check | commit | push | merge-watch | resume-check",
+        "trigger": "enum: graph-edge | background-notification | resume — what started the node run",
+        "model_called": "boolean — true iff node_kind == model",
+        "context_source": "enum: graph-state | none — a model node's context is built fresh from graph state, never from a growing conversation; none for a code node",
+        "context_budget_tokens": "integer | null — the bounded context allowance of a model node; null for a code node",
+        "context_tokens": "integer — tokens of context the node sent to the model (input + cache write + cache read of its NodeTokenUsage); 0 for a code node",
+        "state_keys_read": "array of string — graph-state keys the node read",
+        "invocation": "string | null — SpecialistInvocation.id run by a model node (or the refused resume a resume-check judged); null otherwise",
+        "usage": "string | null — NodeTokenUsage.id; non-null iff node_kind == model",
+        "outcome": "enum: passed | failed | completed | waiting",
+        "detail": "string — what happened, in plain words",
+        "started_at": "string — ISO-8601 timestamp",
+        "finished_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "nr-0201-1",
+          "graph_run": "gr-plan-0201",
+          "node_id": "assemble_context",
+          "node_kind": "code",
+          "step": "assemble-context",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "assignment",
+            "criteria_refs",
+            "role_policy"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Built the it-po assignment from graph state: 4 DK-700a criteria, parent DK-700a, read roots docs/acceptance-criteria and docs/product-truth.",
+          "started_at": "2026-12-21T09:02:04Z",
+          "finished_at": "2026-12-21T09:02:09Z"
+        },
+        {
+          "id": "nr-0201-2",
+          "graph_run": "gr-plan-0201",
+          "node_id": "itpo_enrich",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 31500,
+          "state_keys_read": [
+            "assignment",
+            "criteria_text",
+            "flow_ref",
+            "mock_data_ref"
+          ],
+          "invocation": "inv-graph-itpo-0201",
+          "usage": "nu-0201-2",
+          "outcome": "waiting",
+          "detail": "it-po drafted 3 of 4 enrichments, then handed back on a missing schema path; state saved as ckpt-0201.",
+          "started_at": "2026-12-21T09:02:10Z",
+          "finished_at": "2026-12-21T09:02:52Z"
+        },
+        {
+          "id": "nr-0201-3",
+          "graph_run": "gr-plan-0201",
+          "node_id": "itpo_enrich",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "resume",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 29600,
+          "state_keys_read": [
+            "checkpoint.completed_steps",
+            "checkpoint.draft",
+            "handback_answer"
+          ],
+          "invocation": "inv-graph-itpo-0202",
+          "usage": "nu-0201-3",
+          "outcome": "completed",
+          "detail": "Resumed from ckpt-0201 with the user's answer; finished DK-700a-3 only and did not redo the 3 saved enrichments.",
+          "started_at": "2026-12-21T09:41:37Z",
+          "finished_at": "2026-12-21T09:41:56Z"
+        },
+        {
+          "id": "nr-0203-1",
+          "graph_run": "gr-plan-0203",
+          "node_id": "assemble_context",
+          "node_kind": "code",
+          "step": "assemble-context",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "assignment",
+            "approved_criteria",
+            "caller_handoff"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Built the test-designer assignment from the approved DK-700a batch and the verified plan-feature handoff.",
+          "started_at": "2026-12-21T10:14:58Z",
+          "finished_at": "2026-12-21T10:15:01Z"
+        },
+        {
+          "id": "nr-0203-2",
+          "graph_run": "gr-plan-0203",
+          "node_id": "design_tests",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 23900,
+          "state_keys_read": [
+            "assignment",
+            "approved_criteria_text",
+            "role_contract"
+          ],
+          "invocation": "inv-graph-td-0203",
+          "usage": "nu-0203-2",
+          "outcome": "waiting",
+          "detail": "Test designer asked how to cover the provider-unavailable case; state saved as ckpt-0203, waiting for the answer.",
+          "started_at": "2026-12-21T10:15:02Z",
+          "finished_at": "2026-12-21T10:15:30Z"
+        },
+        {
+          "id": "nr-0205-1",
+          "graph_run": "gr-plan-0205",
+          "node_id": "assemble_context",
+          "node_kind": "code",
+          "step": "assemble-context",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "assignment",
+            "criteria_refs",
+            "role_policy"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Built the it-po assignment for UXP-920a-1 and UXP-920a-1-i.",
+          "started_at": "2026-12-21T10:48:15Z",
+          "finished_at": "2026-12-21T10:48:18Z"
+        },
+        {
+          "id": "nr-0205-2",
+          "graph_run": "gr-plan-0205",
+          "node_id": "itpo_enrich",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 29900,
+          "state_keys_read": [
+            "assignment",
+            "criteria_text",
+            "flow_ref",
+            "mock_data_ref"
+          ],
+          "invocation": "inv-graph-itpo-0205",
+          "usage": "nu-0205-2",
+          "outcome": "waiting",
+          "detail": "it-po handed back on the notify-branch scope; state saved as ckpt-0205.",
+          "started_at": "2026-12-21T10:48:19Z",
+          "finished_at": "2026-12-21T10:48:58Z"
+        },
+        {
+          "id": "nr-0205-3",
+          "graph_run": "gr-plan-0205",
+          "node_id": "check_resume",
+          "node_kind": "code",
+          "step": "resume-check",
+          "trigger": "resume",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "checkpoint.input_fingerprint",
+            "resume.input_fingerprint"
+          ],
+          "invocation": "inv-graph-itpo-0206",
+          "usage": null,
+          "outcome": "failed",
+          "detail": "Compared the resume input fingerprint with ckpt-0205 and refused it as stale; no model was called and no fresh session was started.",
+          "started_at": "2026-12-21T11:32:44Z",
+          "finished_at": "2026-12-21T11:32:44Z"
+        },
+        {
+          "id": "nr-0301-1",
+          "graph_run": "gr-build-0301",
+          "node_id": "assemble_context",
+          "node_kind": "code",
+          "step": "assemble-context",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "ac_ref",
+            "flow_ref",
+            "mock_data_ref",
+            "target_files"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Built the test-writer assignment: UXP-920a-1 text, flow fern-and-fig/customer-buys-a-plant, mock data fern-and-fig/catalog, target tests/test_availability.py.",
+          "started_at": "2026-12-21T12:00:30Z",
+          "finished_at": "2026-12-21T12:00:40Z"
+        },
+        {
+          "id": "nr-0301-2",
+          "graph_run": "gr-build-0301",
+          "node_id": "write_failing_tests",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 21000,
+          "state_keys_read": [
+            "ac_text",
+            "flow_ref",
+            "mock_data_records",
+            "target_files"
+          ],
+          "invocation": "inv-graph-tw-0301",
+          "usage": "nu-0301-2",
+          "outcome": "completed",
+          "detail": "test-writer proposed 3 failing tests for in-stock, low-stock and out-of-stock badges.",
+          "started_at": "2026-12-21T12:00:41Z",
+          "finished_at": "2026-12-21T12:01:17Z"
+        },
+        {
+          "id": "nr-0301-3",
+          "graph_run": "gr-build-0301",
+          "node_id": "red_gate",
+          "node_kind": "code",
+          "step": "red-gate",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "proposed_tests"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran pytest tests/test_availability.py: 3 failed with AssertionError on the missing badge, 0 errors. Red for the right reason.",
+          "started_at": "2026-12-21T12:01:18Z",
+          "finished_at": "2026-12-21T12:01:31Z"
+        },
+        {
+          "id": "nr-0301-4",
+          "graph_run": "gr-build-0301",
+          "node_id": "implement",
+          "node_kind": "model",
+          "step": "code",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 37800,
+          "state_keys_read": [
+            "ac_text",
+            "failing_tests",
+            "red_gate_report",
+            "target_files"
+          ],
+          "invocation": "inv-graph-coder-0302",
+          "usage": "nu-0301-4",
+          "outcome": "completed",
+          "detail": "python-coder produced a patch to the availability badge component; context built from the red-gate report, not the test-writer conversation.",
+          "started_at": "2026-12-21T12:04:12Z",
+          "finished_at": "2026-12-21T12:05:10Z"
+        },
+        {
+          "id": "nr-0301-5",
+          "graph_run": "gr-build-0301",
+          "node_id": "green_gate",
+          "node_kind": "code",
+          "step": "green-gate",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "patch",
+            "affected_tests"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran pytest on the affected suite: 3 new tests pass, 412 existing tests pass.",
+          "started_at": "2026-12-21T12:05:11Z",
+          "finished_at": "2026-12-21T12:06:02Z"
+        },
+        {
+          "id": "nr-0301-6",
+          "graph_run": "gr-build-0301",
+          "node_id": "wrong_version_check",
+          "node_kind": "code",
+          "step": "wrong-version-check",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "patch",
+            "new_tests",
+            "base_sha"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Ran the 3 new tests against the pre-patch base: all fail there, so they catch the wrong version.",
+          "started_at": "2026-12-21T12:06:03Z",
+          "finished_at": "2026-12-21T12:06:40Z"
+        },
+        {
+          "id": "nr-0301-7",
+          "graph_run": "gr-build-0301",
+          "node_id": "commit",
+          "node_kind": "code",
+          "step": "commit",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "patch",
+            "commit_message"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Committed 2 files on ac/UXP-920a-1 after the pre-commit hooks passed.",
+          "started_at": "2026-12-21T12:06:41Z",
+          "finished_at": "2026-12-21T12:07:15Z"
+        },
+        {
+          "id": "nr-0301-8",
+          "graph_run": "gr-build-0301",
+          "node_id": "push",
+          "node_kind": "code",
+          "step": "push",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "branch",
+            "pr_body"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Pushed ac/UXP-920a-1 and opened the pull request.",
+          "started_at": "2026-12-21T12:07:16Z",
+          "finished_at": "2026-12-21T12:07:29Z"
+        },
+        {
+          "id": "nr-0301-9",
+          "graph_run": "gr-build-0301",
+          "node_id": "watch_merge",
+          "node_kind": "code",
+          "step": "merge-watch",
+          "trigger": "background-notification",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "pr_number",
+            "required_checks"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "waiting",
+          "detail": "CI notification: 4 of 6 required checks done, 2 pending. Handled in code; no model call, the run keeps waiting.",
+          "started_at": "2026-12-21T12:21:50Z",
+          "finished_at": "2026-12-21T12:21:51Z"
+        },
+        {
+          "id": "nr-0301-10",
+          "graph_run": "gr-build-0301",
+          "node_id": "watch_merge",
+          "node_kind": "code",
+          "step": "merge-watch",
+          "trigger": "background-notification",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "pr_number",
+            "required_checks"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "CI notification: 6 of 6 required checks green; the pull request merged.",
+          "started_at": "2026-12-21T12:47:02Z",
+          "finished_at": "2026-12-21T12:47:03Z"
+        },
+        {
+          "id": "nr-0311-1",
+          "graph_run": "gr-build-0311",
+          "node_id": "assemble_context",
+          "node_kind": "code",
+          "step": "assemble-context",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "ac_ref",
+            "flow_ref",
+            "mock_data_ref",
+            "target_files"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "passed",
+          "detail": "Built the test-writer assignment for UXP-920a-1 from the pinned offline fixture.",
+          "started_at": "2026-12-21T13:20:01Z",
+          "finished_at": "2026-12-21T13:20:04Z"
+        },
+        {
+          "id": "nr-0311-2",
+          "graph_run": "gr-build-0311",
+          "node_id": "write_failing_tests",
+          "node_kind": "model",
+          "step": "author",
+          "trigger": "graph-edge",
+          "model_called": true,
+          "context_source": "graph-state",
+          "context_budget_tokens": 40000,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "ac_text",
+            "flow_ref",
+            "mock_data_records",
+            "target_files"
+          ],
+          "invocation": "inv-graph-tw-0311",
+          "usage": "nu-0311-2",
+          "outcome": "completed",
+          "detail": "Scripted provider returned the pinned test proposal; zero model tokens.",
+          "started_at": "2026-12-21T13:20:05Z",
+          "finished_at": "2026-12-21T13:20:06Z"
+        },
+        {
+          "id": "nr-0311-3",
+          "graph_run": "gr-build-0311",
+          "node_id": "red_gate",
+          "node_kind": "code",
+          "step": "red-gate",
+          "trigger": "graph-edge",
+          "model_called": false,
+          "context_source": "none",
+          "context_budget_tokens": null,
+          "context_tokens": 0,
+          "state_keys_read": [
+            "proposed_tests"
+          ],
+          "invocation": null,
+          "usage": null,
+          "outcome": "failed",
+          "detail": "Ran pytest tests/test_availability.py: 1 of 3 proposed tests already passes on the unchanged code, so the red gate fails and the run stops.",
+          "started_at": "2026-12-21T13:20:07Z",
+          "finished_at": "2026-12-21T13:20:09Z"
+        }
+      ]
+    },
+    "NodeTokenUsage": {
+      "fields": {
+        "id": "string",
+        "node_run": "string — GraphNodeRun.id (a model node run)",
+        "graph_run": "string — GraphRun.id, so a run's cost breaks down per node",
+        "provider": "enum: scripted | claude | codex",
+        "model_id": "string — exact model id that served the call; 'scripted-offline' for the scripted provider",
+        "usage_kind": "enum: live | offline-scripted",
+        "input_tokens": "integer — uncached input tokens",
+        "output_tokens": "integer",
+        "cache_write_tokens": "integer",
+        "cache_read_tokens": "integer",
+        "total_tokens": "integer — input + output + cache write + cache read",
+        "reported_in_live_totals": "boolean — true iff usage_kind == live; scripted usage is never reported as live usage",
+        "source": "enum: provider-response | scripted-fixture",
+        "recorded_at": "string — ISO-8601 timestamp"
+      },
+      "records": [
+        {
+          "id": "nu-0201-2",
+          "node_run": "nr-0201-2",
+          "graph_run": "gr-plan-0201",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 5400,
+          "output_tokens": 2900,
+          "cache_write_tokens": 26100,
+          "cache_read_tokens": 0,
+          "total_tokens": 34400,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T09:02:52Z"
+        },
+        {
+          "id": "nu-0201-3",
+          "node_run": "nr-0201-3",
+          "graph_run": "gr-plan-0201",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 1200,
+          "output_tokens": 1800,
+          "cache_write_tokens": 2300,
+          "cache_read_tokens": 26100,
+          "total_tokens": 31400,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T09:41:56Z"
+        },
+        {
+          "id": "nu-0203-2",
+          "node_run": "nr-0203-2",
+          "graph_run": "gr-plan-0203",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 4100,
+          "output_tokens": 1500,
+          "cache_write_tokens": 19800,
+          "cache_read_tokens": 0,
+          "total_tokens": 25400,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T10:15:30Z"
+        },
+        {
+          "id": "nu-0205-2",
+          "node_run": "nr-0205-2",
+          "graph_run": "gr-plan-0205",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 5000,
+          "output_tokens": 2600,
+          "cache_write_tokens": 24900,
+          "cache_read_tokens": 0,
+          "total_tokens": 32500,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T10:48:58Z"
+        },
+        {
+          "id": "nu-0301-2",
+          "node_run": "nr-0301-2",
+          "graph_run": "gr-build-0301",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 6200,
+          "output_tokens": 3900,
+          "cache_write_tokens": 14800,
+          "cache_read_tokens": 0,
+          "total_tokens": 24900,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T12:01:17Z"
+        },
+        {
+          "id": "nu-0301-4",
+          "node_run": "nr-0301-4",
+          "graph_run": "gr-build-0301",
+          "provider": "claude",
+          "model_id": "claude-opus-5-5",
+          "usage_kind": "live",
+          "input_tokens": 7100,
+          "output_tokens": 7400,
+          "cache_write_tokens": 18300,
+          "cache_read_tokens": 12400,
+          "total_tokens": 45200,
+          "reported_in_live_totals": true,
+          "source": "provider-response",
+          "recorded_at": "2026-12-21T12:05:10Z"
+        },
+        {
+          "id": "nu-0311-2",
+          "node_run": "nr-0311-2",
+          "graph_run": "gr-build-0311",
+          "provider": "scripted",
+          "model_id": "scripted-offline",
+          "usage_kind": "offline-scripted",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_write_tokens": 0,
+          "cache_read_tokens": 0,
+          "total_tokens": 0,
+          "reported_in_live_totals": false,
+          "source": "scripted-fixture",
+          "recorded_at": "2026-12-21T13:20:06Z"
+        }
+      ]
     }
   },
   "used_by": {
@@ -3154,6 +4484,12 @@
       "by": "mock-data-author (plan-feature product-truth phase, DK-700a superseding product-owner scope)",
       "date": "2026-12-20",
       "note": "v5: the latest product-owner scope supersedes the earlier product-owner/it-po/python-coder-only (pair-only) grouping. The first delivery is now TWO independently-buildable CLI slices with no dependency in either direction, replacing the single 'initial' slice: (a) the COMPLETE plan-feature planning crew — the nine roles the real templates/workflows-js/plan-feature.js stages dispatch (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst [already shipped], it-po, test-designer), carried by the new slice 'planning-crew' plus the shipped business-analyst; and (b) the test-writer/python-coder build pair, carried by the new slice 'build-pair'. Added three RoleContract records on the existing one canonical dataset (no second file): ac-triage (classification-verdict, read-only route/duplicate verdict, the plan-feature stage-0 classifier), mockup-author (product-truth-artifact, same mechanism as flow-author/mock-data-author), and test-writer (NEW contract_group test-proposal, produces test_artifact, proposal-only failing-test batch with offline red evidence reported unavailable rather than invented). Re-sliced the existing records: product-owner and it-po initial->planning-crew; test-designer, pt-classifier, mock-data-author and flow-author follow-on->planning-crew; python-coder initial->build-pair. business-analyst stays 'shipped' and ALL existing BA fixtures (inv-cli-ba-* / res-cli-011x) are left intact. Added four linked CLI examples completing the two workflow-only planning handoffs and the build pair: test-designer with a verified caller handoff (exit 0) and without one (blocked, exit 2); test-writer selected directly (exit 0, red evidence unavailable offline) and with empty targets (blocked, exit 2). Updated evalcase-M (still the one installation.json golden — no new golden invented) to assert the all-role coverage parent stays OPEN until every current role has both a classification and valid evidence, that a newly-active registry role surfaces as missing coverage, and that the first delivery exposes the planning crew + build pair. Added invariants for the new first-delivery slices and their independence, and for valid evidence (a scripted pass scored against an on-disk golden or a labelled live run — a bare rejection or a scripted no-op pass is not proof); extended the contract_group enum with test-proposal and the slice enum with planning-crew/build-pair. Retained the separately-authored standalone-build-pair flow in used_by (it covers that pair only). Anchored the build-pair examples on the DK-700a plan (no new L0/L1). realization stays 'spec' (proposed, not implemented); registry-wide coverage of all 61 current roles remains the parent outcome after this first delivery; no ACs, approvals or tickets were authored or changed. Representative data kept small and pinned to registry IDs — not all 61 roles, not 60 ACs."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature product-truth phase, token-efficient LangGraph execution)",
+      "date": "2026-12-21",
+      "note": "v6: extended the one canonical decision-kernel dataset (no second file) for three separately-buildable capabilities on top of DK-700 (standalone execution, DK-700f-1 one-node wrapper). (1) Resume instead of restart: new entity RunCheckpoint plus resume_reason 'handback_answered' on SpecialistInvocation.continuation; fixtures show an IT PO handback resumed from ckpt-0201 in the same thread and session without redoing saved work, an open test-designer question (ckpt-0203), and a stale checkpoint whose resume is refused as blocked instead of silently restarting (ckpt-0205). DK-100/DK-102/DK-200 checkpoint the decision-kernel run's gathered context, not paused specialist runs, so there was no existing checkpoint dataset to extend. (2) Orchestration as a graph: new entities GraphRun and GraphNodeRun; a 10-node test-first build run where only the test-writer and python-coder nodes call a model (fresh bounded context from graph state) and red/green gates, wrong-version check, commit, push and two notification-triggered merge-watch steps are code nodes. (3) Tokens per node: new entity NodeTokenUsage (input, output, cache write, cache read, model id) per model node run, summed into GraphRun.totals, compared against a session-driven-baseline GraphRun (72M tokens since 2026-12-20, 68M from 107 notification wake-ups, 4 fresh-session restarts); an offline scripted run records zero usage and is never reported as live. Four entities admitted to entity_registry. Existing records unchanged except field descriptions (continuation, provider, requests). Token figures for the graph runs are illustrative; baseline figures are from the reported 2026-12-20/21 evidence. realization stays 'spec'; no ACs authored."
     }
   ]
 }

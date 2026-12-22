@@ -6,11 +6,18 @@ priority: medium
 title: "Reference doc for the thin-ticket (reference-not-copy) convention"
 component: ac-driven-dev
 level: L2
-status: active
-req_status: draft
+status: deprecated
+req_status: superseded
 work_status: todo
 roadmap_phase: phase_acbuild_2b_ticket_demotion
 criteria: |
+  RETIRED 2026-12-22. DO NOT BUILD THIS RECORD. It sits on roadmap phase
+    phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+    decision (ADR-086, open question 3; docs/roadmap.json). There is no ticket left to
+    thin: the routes move onto LangGraph (phase_langgraph_migration) and one AC-driven
+    build graph builds from acceptance criteria with no ticket. The reason is in the
+    amended_by entry and the notes. The text below is kept verbatim.
+
   Given the reference-only ticket convention (a ticket references its AC and does not copy the spec),
   When the reference documentation is authored,
   Then it documents that the ticket carries a source_ac pointer plus a checklist and no copied criteria,
@@ -34,15 +41,39 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - reason: retired-phase-2b-ticket-demotion-dropped
+    by: claude-opus-5-5
+    at: '2026-12-22'
+    note: >-
+      status active -> deprecated, req_status draft -> superseded, readiness stays
+      reviewed, work_status stays todo, test_required stays false, test_spec: null
+      added. superseded_by stays null; roadmap_phase is left as is. Criteria text kept
+      verbatim below a retirement banner. Reason: phase_acbuild_2b_ticket_demotion was
+      dropped on 2026-12-21 by the user's decision (ADR-086 open question 3;
+      docs/roadmap.json). There is no ticket left to thin, because the routes move onto
+      LangGraph and the AC-driven build graph builds from ACs with no ticket. Retired
+      together with its parent ACD-1600a.
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: docs
 risk_surface: internal
 test_required: false
+test_spec: null
 test_rationale: This record delivers a docs/reference/ page on the reference-not-copy ticket
   convention, including the note that it supersedes ACD-400b and ACD-400b-1. No test can tell
   whether someone holding only a ticket could follow the page from its source_ac pointer to
   the authoritative record. That is settled by a reviewer walking the page with a thin ticket
   in hand, with a verified_by inspection taking over once wave 2 lands.
+notes: |
+  RETIRED 2026-12-22. This reference-doc record belongs to roadmap phase
+  phase_acbuild_2b_ticket_demotion, which was dropped on 2026-12-21 by the user's
+  decision (ADR-086 open question 3; docs/roadmap.json). There is no ticket left to
+  thin: build-ticket, build-feature and build-epic are not ported to LangGraph, and one
+  AC-driven build graph builds from acceptance criteria with no ticket, so there is no
+  reference-not-copy ticket convention to document. Retirement shape per cce88564561
+  (see INF-600b-2's notes, "HOW TO RETIRE AN AC"). superseded_by stays null because what
+  replaces this record is a mechanism, not a criterion. roadmap_phase is left as is: it
+  records where the record came from. The test_rationale above describes the review the
+  page would have needed; it is not a pending review.

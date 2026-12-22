@@ -1,0 +1,151 @@
+id: ACS-1800g-4-i
+title: "The business-analyst stage run of ACS-1800g-4 is recorded once for real and replayed in the test suite"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-4.yaml"
+criteria: |
+  Given the migrated business-analyst stage instructions and a plan-feature BA stage
+    run that adds one child record under an existing L1, run either live or through a
+    recorded or replayed stage harness that runs the real migrated instructions end to
+    end against a temporary store,
+  When the stage finishes,
+  Then the parent's covered_by change is present on disk,
+  And the stage's report of that change is the writer's answer, naming the parent.
+depends_on: [ACS-1800g-4]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-4.yaml
+    relationship: describes
+    status: exists
+  - path: scripts/evals/README.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800g-4
+    contract: >-
+      The migrated templates/agents/business-analyst.md, whose parent covered_by step runs
+      the writer's add-item command and quotes the writer's JSON answer (outcome,
+      parent.id, parent.path) in its stage report. The recording made by this record is
+      tied to that file's SHA-256.
+declared_files:
+  - path: scripts/evals/stage_replay.py
+    state: to_be_created
+  - path: scripts/evals/sets/business-analyst-record-writer.jsonl
+    state: to_be_created
+  - path: scripts/evals/sets/business-analyst-record-writer/recorded/add-child-under-l1/recording.json
+    state: to_be_created
+it_requirements:
+  - >-
+    IT PO HANDBACK DECISION 5, THE HARNESS. scripts/evals/stage_replay.py has two
+    commands. "record --agent business-analyst --row add-child-under-l1" makes one real,
+    local run of the deployed migrated template through the existing launcher in
+    scripts/evals/agent_launch, in a throwaway sandbox that holds a temporary store and the
+    deployed writer. It needs model access and fails loudly without it, never scoring and
+    never skipping. It writes recording.json with: the template's SHA-256; every tool call
+    in order (tool name and full input); the stage's final report; and the sandbox store's
+    bytes before and after. "replay" makes no model call. It fails if the current
+    templates/agents/business-analyst.md hashes differently from the recording, or if the
+    recording holds any Edit or Write tool call whose target is an existing record file.
+    Otherwise it rebuilds a fresh temporary store from the frozen fixture, re-executes
+    every recorded writer command with the current writer, and returns the resulting store
+    and the recorded report for the test to assert on. Reason: CI has no model credential,
+    so a replay tied to the template hash is the only deterministic proof that still rests
+    on a real run of the exact instructions now in the repository.
+  - >-
+    The fixture is a byte-for-byte copy of a real store L1 with fewer than five children,
+    together with its children, once LF and once CRLF. The copies are stored with the
+    .recorded suffix under scripts/evals/sets/business-analyst-record-writer/ so that no
+    store walker reads them as records, and the harness removes the suffix when it builds
+    the temporary store at docs/acceptance-criteria. The eval-set row names the L1 and the
+    request that adds one child.
+  - >-
+    The replay is run by the test-writer's pytest test for ACS-1800g-4 in the ordinary
+    suite. A template hash mismatch fails that test with a message that names the record
+    command to run. It never skips.
+test_intent:
+  - clause: the parent's covered_by change is present on disk
+    needs_test: true
+    reason: Only re-executing the recorded writer commands against a fresh store shows that the real run produced the parent change through the writer.
+  - clause: the stage's report of that change is the writer's answer, naming the parent
+    needs_test: true
+    reason: A recorded run that edited the parent directly would carry no writer answer in its report, which the replay check exposes.
+test_spec:
+  - name: test_replay_command_rebuilds_the_store_and_the_parent_lists_the_new_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: Run the real python scripts/evals/stage_replay.py replay command as a subprocess against the committed recording (no model call, no network); it exits 0, rebuilds a fresh temp store at docs/acceptance-criteria from the frozen fixture (suffix .recorded removed, LF and CRLF variants), re-executes every recorded writer command with the current writer, and the parent L1 loaded from disk lists the new child id in covered_by and still loads.
+    proves_clause: the parent's covered_by change is present on disk
+    code_file: scripts/evals/stage_replay.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_replayed_store_holds_the_parent_change_in_the_bytes_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: real_artifact
+    description: After the replay read the parent record file back from the temp store the harness returned; only the covered_by entry and the writer's own fields differ from the frozen fixture bytes, the line endings are kept, and the child record file exists beside it.
+    proves_clause: the parent's covered_by change is present on disk
+    code_file: scripts/evals/stage_replay.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+  - name: test_replay_refuses_a_template_whose_hash_differs_or_a_direct_edit_of_a_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: discrimination
+    description: Three runs of the replay command on copies of the recording and the template in a temp tree. (1) Matching hash and writer-only tool calls pass. (2) One byte appended to the template copy fails with a message naming the record command and never skips. (3) A recording with an Edit tool call whose target is an existing record file fails. Each failure is a non-zero exit and no replayed store.
+    proves_clause: the parent's covered_by change is present on disk
+    code_file: scripts/evals/stage_replay.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+    must_catch:
+      - drop the template SHA-256 condition
+      - drop the no Edit or Write of an existing record condition
+      - the gate always allows
+  - name: test_replayed_report_is_the_writers_answer_naming_the_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: e2e
+    angle: criterion
+    description: The recorded report that replay returns quotes the writer's single JSON answer with outcome landed and the parent object (found, id and path) for the L1 whose covered_by the replayed store now lists; a recording whose report has only the stage's own claim and no writer answer is rejected by the same assertion.
+    proves_clause: the stage's report of that change is the writer's answer, naming the parent
+    code_file: scripts/evals/stage_replay.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_300c_4.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acd_300c_4.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: it-po
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Added by the IT PO in the test-design handback. ACS-1800g-4 is prompt work
+  (llm-expert), but the stage-run harness its second scenario allows is a .py file, which
+  the surface map gives to python-coder. The criteria are copied word for word from
+  ACS-1800g-4's second scenario. No behaviour is added; the BA may reword them. The
+  harness has no model access in CI, by owner decision (.github/workflows/agent-evals.yml),
+  so the real run is made locally with model access and replayed in CI.

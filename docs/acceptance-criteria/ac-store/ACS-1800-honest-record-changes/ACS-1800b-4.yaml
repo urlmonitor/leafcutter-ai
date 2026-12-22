@@ -1,0 +1,141 @@
+id: ACS-1800b-4
+title: "Asking for the value a record already holds does not open the record for writing"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, whose work_status is todo,
+    once LF and once CRLF,
+  When the writer sets work_status to todo,
+  Then the answer reports the value already set, with the value todo read from the
+    file,
+  And the file's bytes, modification time and inode number are unchanged,
+  And no temporary copy was created in the directory during the run.
+
+  Given the same copy, in the same test run,
+  When the writer then sets work_status to in_progress,
+  Then the answer reports the change landed,
+  And the file's inode number has changed, showing the record was replaced.
+depends_on: [ACS-1800b]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/ac_record.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ALREADY SET IS DECIDED UNDER THE LOCK BY LOADED-VALUE EQUALITY of the field's current
+    value with the requested value (for add_item, presence of an equal item). It answers
+    already_set with value_before and value_after both read from the file, creates no
+    temporary copy, performs no rename and does not touch the file's metadata.
+  - >-
+    The authority check (ACS-1800d) runs BEFORE the already-set comparison, so a protected
+    request without evidence is refused even when its value is already present. A done
+    request whose record already reads done is already_set without consulting the oracle,
+    because nothing is written.
+test_intent:
+  - clause: the answer reports the value already set, with the value todo read from the file
+    needs_test: true
+    reason: The already-set branch must report the value read from disk, which a writer echoing the request would fake.
+  - clause: the file's bytes, modification time and inode number are unchanged
+    needs_test: true
+    reason: Writing identical bytes still changes the inode and modification time, which is the written-the-same behaviour TQ-400e-1 rules out.
+  - clause: no temporary copy was created in the directory during the run
+    needs_test: true
+    reason: A writer that prepared a temporary copy before noticing the value was set would leave traces or race other writers.
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: This is the pairing control without which a writer that never writes passes the first scenario.
+  - clause: the file's inode number has changed, showing the record was replaced
+    needs_test: true
+    reason: The changed inode proves the landed path really swaps a new file in, which pairs with the unchanged inode above.
+test_spec:
+  - name: test_setting_the_current_value_answers_already_set_with_the_value_read_from_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field work_status todo as a subprocess on the frozen real ACS-200e (work_status todo; LF and CRLF); outcome already_set, exit 0, value_before and value_after both todo read from the file.
+    proves_clause: the answer reports the value already set, with the value todo read from the file
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_already_set_leaves_bytes_mtime_and_inode_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: os.stat st_mtime_ns and st_ino plus read_bytes before and after the already_set run are equal. Writing identical bytes would change the inode and mtime.
+    proves_clause: the file's bytes, modification time and inode number are unchanged
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - write the identical bytes back and report already_set
+      - swap a new file in before comparing the values
+  - name: test_already_set_creates_no_temporary_copy_during_the_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Poll the directory from a thread (or run with an in-process hook on temporary-file creation) during the call; no new entry ever appears.
+    proves_clause: no temporary copy was created in the directory during the run
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_pairing_control_setting_in_progress_afterwards_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: In the same test run, the next request work_status in_progress on the same copy answers landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_landed_change_replaces_the_file_so_its_inode_changes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: os.stat st_ino of the record differs after the landed change compared with before it.
+    proves_clause: the file's inode number has changed, showing the record was replaced
+    code_file: scripts/ac_store/ac_record.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Byte stability in TQ-400e-1's form: NOT WRITTEN, not written-the-same. The second
+  scenario is the pairing control the ac-store context requires: a writer that never
+  writes anything would pass the first scenario alone.

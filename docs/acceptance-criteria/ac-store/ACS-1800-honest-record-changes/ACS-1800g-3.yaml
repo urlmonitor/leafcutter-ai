@@ -1,0 +1,257 @@
+id: ACS-1800g-3
+title: "Every other store script that changes an existing record calls the writer or is retired"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given each of the six store scripts that today change fields of existing records
+    with their own writes (cross-reference audit apply, ticket generator
+    implemented_by, epic AC store, epic assembly, orphan fixer, readiness backfill),
+  When each is migrated,
+  Then it either changes existing records only through the writer, or it is removed
+    together with every caller and deploy entry that names it.
+
+  Given each script that is kept, and a frozen byte copy of a real record of the
+    shape it changes, once LF and once CRLF,
+  When the script performs its change,
+  Then every byte outside the changed field is unchanged,
+  And the script's own report of the change is taken from the writer's answer.
+
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e with no passing linked test,
+  When the cross-reference audit's apply step would mark ACS-200e done,
+  Then work_status does not read done afterwards.
+
+  Given a frozen byte copy of a real parent whose covered_by list has column-0 dashes,
+  When the orphan fixer adds a missing child id,
+  Then the file still loads and the child follows the existing items at column 0, as
+    asserted by the regression test for
+    KI-ACS-20260925-fix-ac-orphans-flush-left-lists.
+
+  Given the migration is complete,
+  When the regression test file test_acd_1200a_13.py (ticket generator implemented_by)
+    is run,
+  Then it exercises the writer itself, and every test in it passes.
+depends_on: [ACS-1800g, ACS-1800a-3-i, ACS-1800e-3]
+doc_links:
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: related
+    status: exists
+  - path: docs/known-issues/ac-store/open-low-ki-acs-20260925-fix-ac-orphans-flush-left-lists.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer and exit status per change; each migrated script
+      builds its own report from outcome, field, value_before, value_after and reason.
+  - ac_id: ACS-1800a-3-i
+    contract: >-
+      add_item(id, field, item) appends one item to a block list in the list's own layout
+      (column-0 dashes stay column-0), used by the orphan fixer for covered_by and by the
+      ticket generator for implemented_by.
+declared_files:
+  - path: scripts/ac_store/_xref_apply.py
+    state: existing
+  - path: scripts/ac_store/_gtfa_implemented_by.py
+    state: existing
+  - path: scripts/ac_store/epic_ac_store.py
+    state: existing
+  - path: scripts/ac_store/epic_assembly.py
+    state: existing
+  - path: scripts/ac_store/fix_ac_orphans.py
+    state: existing
+  - path: scripts/ac_store/backfill_readiness.py
+    state: existing
+it_requirements:
+  - >-
+    DECISION (cross-reference audit): _xref_apply LOSES its done write outright (the
+    ACS-1600b position); it reports a done candidate instead of writing it. Its other
+    field changes go through the writer. Reason: a done mark is the gate's job, and an
+    audit that writes done would only ever reach the writer's refusal.
+  - >-
+    All six scripts are kept and migrated; none is retired. Each changes existing records
+    only through set_field or add_item, one field per call, and keeps no truncating write,
+    yaml round-trip dump or per-file line-ending guess for an existing record. Code that
+    CREATES a new record file is out of scope and stays.
+  - >-
+    A script that changes many records continues past a refused or failed answer for one
+    record and reports it with the record id and reason (same tolerance as ACS-1800g-1-i).
+  - >-
+    Call-site audit: generate_ticket_from_ac.py's call into _gtfa_implemented_by and every
+    other caller of a changed function are checked in the same change; a changed
+    signature leaves no caller on the old path.
+test_intent:
+  - clause: it either changes existing records only through the writer, or it is removed together with every caller and deploy entry that names it
+    needs_test: true
+    reason: A write left in any of the six scripts keeps an unguarded path alive, which a scan of the six for own writes exposes.
+  - clause: every byte outside the changed field is unchanged
+    needs_test: true
+    reason: Several of these scripts round-trip the whole file today, which a byte comparison of real LF and CRLF copies catches.
+  - clause: the script's own report of the change is taken from the writer's answer
+    needs_test: true
+    reason: A report built from the script's intent would claim changes that the writer refused.
+  - clause: work_status does not read done afterwards
+    needs_test: true
+    reason: The audit wrote done with no proof today, which ACS-200e with no passing linked test exposes.
+  - clause: the file still loads and the child follows the existing items at column 0, as asserted by the regression test for KI-ACS-20260925-fix-ac-orphans-flush-left-lists
+    needs_test: true
+    reason: The orphan fixer indented the new child under column-0 dashes, which broke the real parent's YAML.
+  - clause: it exercises the writer itself, and every test in it passes
+    needs_test: true
+    reason: The ticket generator regression file must drive the real writer, or it stays green on deleted code.
+test_spec:
+  - name: test_none_of_the_six_scripts_opens_an_existing_record_for_writing_itself
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Parametrised over _xref_apply, _gtfa_implemented_by (through generate_ticket_from_ac), epic_ac_store, epic_assembly, fix_ac_orphans and backfill_readiness. Run each real entry in a subprocess on frozen real records of the shape it changes, with an audit hook (sys.addaudithook in a test-only sitecustomize) logging every open for writing of a path ending .yaml; no such open is logged for an existing record, and the writer's own temporary copies end in .tmp. Behavioural, not a text scan of the sources.
+    proves_clause: it either changes existing records only through the writer, or it is removed together with every caller and deploy entry that names it
+    code_file: scripts/ac_store/_xref_apply.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - keep a yaml.dump round trip through a truncating open
+      - keep a write_text of the whole record
+      - leave one of the six scripts on its own write path
+  - name: test_each_kept_script_changes_only_its_field_on_lf_and_crlf_copies
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: For each script run its change on a frozen real record of its shape (implemented_by, target_epic, covered_by, readiness and priority) in LF and CRLF; every byte outside the changed field equals the original. Several scripts round-trip the whole file today.
+    proves_clause: every byte outside the changed field is unchanged
+    code_file: scripts/ac_store/backfill_readiness.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+  - name: test_script_reports_are_built_from_the_writers_answer_not_the_scripts_intent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: With the in-process fault that makes the writer refuse one record, run each script's real entry as a subprocess; its printed report names that record with the writer's outcome and reason and does not claim the change.
+    proves_clause: the script's own report of the change is taken from the writer's answer
+    code_file: scripts/ac_store/fix_ac_orphans.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - report the intended change instead of the writer's answer
+      - abort the run on the first refused record
+  - name: test_cross_reference_apply_no_longer_marks_acs_200e_done_without_a_passing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository with the frozen real ACS-200e and no passing linked test; run the audit apply step (_xref_apply) with a matching ticket path; work_status is not done afterwards and the done candidate is reported instead. Today line 77 sets done and dumps the whole record.
+    proves_clause: work_status does not read done afterwards
+    code_file: scripts/ac_store/_xref_apply.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - revert the fix
+      - set work_status done in the apply step
+  - name: test_orphan_fixer_adds_a_child_at_column_zero_on_a_real_flush_left_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Reuse test_ki_acs_20260925_fix_ac_orphans_flush_left_lists.py created under ACS-1800a-3-i and run it against fix_ac_orphans.py main; the file still loads and the child follows the existing items at column 0.
+    proves_clause: the file still loads and the child follows the existing items at column 0, as asserted by the regression test for KI-ACS-20260925-fix-ac-orphans-flush-left-lists
+    code_file: scripts/ac_store/fix_ac_orphans.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+    must_catch:
+      - revert the fix
+      - indent the new child under column-0 dashes
+  - name: test_acd_1200a_13_regression_file_runs_against_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acd_1200a_13.py, adapted per ACS-1800a-2's notes (its calls to _write_implemented_by now reach ac_record.add_item), under pytest in a subprocess with the call-counting plugin; exit 0, same collected count, none skipped, writer called. The file's fixtures are hand-written minimal YAML; add the real-record variant in the new test above.
+    proves_clause: it exercises the writer itself, and every test in it passes
+    code_file: scripts/ac_store/_gtfa_implemented_by.py
+    convention_test_file: unit_tests/ac_store/test_acd_1200a_13.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_xref_apply.py
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/epic_ac_store.py
+  - scripts/ac_store/epic_assembly.py
+  - scripts/ac_store/fix_ac_orphans.py
+  - scripts/ac_store/backfill_readiness.py
+  - unit_tests/ac_store/test_acd_1200a_13.py
+file_findings:
+  - file: scripts/ac_store/_xref_apply.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the yaml.dump round trip through a truncating open and the done write that the criteria remove.
+    decision: null
+  - file: scripts/ac_store/_gtfa_implemented_by.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the implemented_by block splice and its own write that the criteria move onto add_item.
+    decision: null
+  - file: scripts/ac_store/epic_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its target_epic update reads and write_texts the whole record with a line regex, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/epic_assembly.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its implemented_by swap splices a yaml.dump block and write_texts the record, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/fix_ac_orphans.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its covered_by patch keeps a yaml.dump fallback and a write_text, the own write the criteria migrate.
+    decision: null
+  - file: scripts/ac_store/backfill_readiness.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It inserts readiness and priority lines and write_texts the record itself, the own write the criteria migrate.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_xref_apply.py
+  - scripts/ac_store/_gtfa_implemented_by.py
+  - scripts/ac_store/epic_ac_store.py
+  - scripts/ac_store/epic_assembly.py
+  - scripts/ac_store/fix_ac_orphans.py
+  - scripts/ac_store/backfill_readiness.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Writers 3-8 of ACS-1800g: _xref_apply.py:75-87 (yaml.dump round-trip through a
+  truncating open(w) at :80; done set at :77 with no proof), _gtfa_implemented_by.py
+  :126-164 / :259 (from generate_ticket_from_ac.py:386), epic_ac_store.py:148,
+  epic_assembly.py:346, fix_ac_orphans.py:148, backfill_readiness.py:136. ACS-1600b's
+  position is that the audit tool should LOSE the done write outright. Either way the
+  criterion holds, because the writer refuses done without proof, so the IT PO may
+  pick retire-the-write. Any part of these scripts that CREATES a new record file is
+  out of scope (ACS-1800 L0) and stays as it is; only changes to existing records
+  migrate. The flush-left regression test is created under ACS-1800a-3-i.

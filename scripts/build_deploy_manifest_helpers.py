@@ -204,6 +204,9 @@ def _manifest_build_orchestration_scripts(package_root: Path) -> set[str]:
         for f in src.glob("*.py"):
             if f.is_file():
                 result.add(f"scripts/build_orchestration/{f.name}")
+    # BO-3500a-1: _fl_dispatch_plan.py reads the roster; build_ac_store ships it.
+    if (package_root / "config" / "fast_lane_roster.json").is_file():
+        result.add("config/fast_lane_roster.json")
     return result
 
 

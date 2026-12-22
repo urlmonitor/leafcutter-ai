@@ -1,0 +1,80 @@
+id: ACS-1800g-5-i
+title: "A component diagram shows the one writer, every caller that uses it, and the old write paths it replaced"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g-5.yaml"
+criteria: |
+  Given the migration specified in ACS-1800g-1 to ACS-1800g-5,
+  When the component diagram for changing requirement records is drawn,
+  Then it shows the writer as the only component that writes existing record files,
+  And it shows each caller as a component that depends on the writer: the done-marking
+    tool, the finalize close step, the fast lane, the approval step, the cross-reference
+    audit, the ticket generator, the epic store and assembly steps, the orphan fixer,
+    the readiness backfill, the plan-feature stages, the build-ac and
+    ac-fulfillment-gate agents, and graph nodes,
+  And it shows the done-proof check, the protected-field list and the commit step as
+    the writer's collaborators,
+  And it shows the record-writer check (ACS-1800g-5) guarding the boundary.
+
+  Given the finished diagram,
+  When its caller list is compared with the remaining-writer list the record-writer
+    check prints,
+  Then every caller still present in the repository appears in the diagram.
+depends_on: [ACS-1800g-5]
+doc_links:
+  - path: docs/analysis/2026-09-25-duplication-clusters-that-produce-known-issues.md
+    relationship: related
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800g-5
+    contract: >-
+      The record-writer check's printed report (files examined, remaining old writers by
+      file and line) and its one list scripts/ci/ac_record_writer_check.json, used to
+      verify that every caller still present appears in the diagram.
+declared_files:
+  - path: docs/architecture/diagrams/c3-ac-record-writer-components.md
+    state: to_be_created
+it_requirements:
+  - >-
+    The diagram names the writer module scripts/ac_store/ac_record.py and its helper
+    modules (decision 5) as one component, the done-proof oracle child process, the
+    protected-field list config/ac_record_protected_fields.json and the commit step as
+    collaborators, and the record-writer check as the boundary guard.
+  - >-
+    The diagram follows the repository's diagram conventions; any sequence number is
+    allocated with scripts/next_diagram_seq.py immediately before publishing, and the
+    declared path is updated in the same change.
+test_required: false
+test_rationale: >-
+  This record delivers one component diagram of the writer and its callers. It is a
+  drawing with no executable behaviour, and its comparison against the record-writer
+  check's remaining-writer list is a review step: that list shrinks to empty as
+  ACS-1800g-1 to g-3 land, so a standing automated test of the comparison would pass
+  vacuously once the migration is done.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  DOCUMENTATION AC. Answers the component-diagram trigger on ACS-1800g. It sits under
+  ACS-1800g-5 because ACS-1800g holds five L2s, the cap. FIREWALL: this AC delivers
+  the diagram only. No behavioural AC may be closed by pointing at it.

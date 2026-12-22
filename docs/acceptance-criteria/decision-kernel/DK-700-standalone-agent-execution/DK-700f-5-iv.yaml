@@ -1,0 +1,134 @@
+id: DK-700f-5-iv
+title: "Replay an interrupted run idempotently and keep it distinct from a correction"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a run interrupted during the artifact write,
+  When the run is replayed,
+  Then it resumes reusing the same invocation identity and the same input
+  fingerprint as the round it replays, does not reapply the interrupted artifact
+  write, and reaches the same staged result,
+  And the replay is recorded with replay kind, distinct from a correction (which
+  is a new invocation identity carrying diagnostics),
+  And the replay does not consume the correction budget.
+depends_on:
+  - DK-700f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The interruptedReplay branch — resumes under a replay identity, kept distinct from a correction."
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      LintSubgraphRun run-interrupted-replay: a replay reuses the same ba_call_id
+      and fingerprint (ba_call_is_new_invocation false) so it never consumes the
+      2-call budget; replay identity and correction identity are distinct.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "DK-700a-2-iv safe-retry — a resume after an artifact write cannot reapply that write."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/ba_lint_loop.py
+  state: to_be_created
+it_requirements:
+- 'Replay must be idempotent: replaying twice yields byte-identical staged output and evidence.'
+- Replay must reuse the DK-700a-2-iv safe-retry semantics; no second resume mechanism may be introduced.
+- Round evidence must distinguish replay from correction by an explicit kind field, never by inference from identifiers.
+test_intent:
+- clause: it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result
+  needs_test: true
+  reason: Reusing identity and fingerprint without reapplying the write is resume logic a test can drive by interrupting the artifact write.
+- clause: the replay is recorded with replay kind, distinct from a correction (which is a new invocation identity carrying diagnostics)
+  needs_test: true
+  reason: The replay kind versus correction kind is a recorded field a mislabel would corrupt for later evaluation.
+- clause: the replay does not consume the correction budget
+  needs_test: true
+  reason: Not consuming the correction budget on replay is a count that a replay misclassified as a correction would change.
+test_spec:
+  - name: test_replay_reuses_identity_and_fingerprint_without_reapplying_write
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Interrupts the artifact write, replays, and gets the same invocation id, fingerprint and staged result without repeating the write."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_is_recorded_with_replay_kind_distinct_from_correction
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Evidence carries kind replay with the same id; a correction carries a new id and kind correction."
+    proves_clause: "the replay is recorded with replay kind, distinct from a correction (which is a new invocation identity carrying diagnostics)"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_does_not_consume_correction_budget
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A replay leaves the two-call budget and the correction count unchanged."
+    proves_clause: "the replay does not consume the correction budget"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replay_is_reachable_through_loop_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Drives the loop entry through an interrupted run and its replay."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_replayed_staged_output_is_written_and_read_back
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: "Replays twice and reads the staged output back, byte-identical."
+    proves_clause: "it resumes reusing the same invocation identity and the same input fingerprint as the round it replays, does not reapply the interrupted artifact write, and reaches the same staged result"
+    code_file: kernel/standalone_agent/ba_lint_loop.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-correction/interruptedReplay; the replay-vs-correction identity
+  invariants. The safe-retry promise (resume cannot reapply a write) is stated on
+  DK-700a-2-iv and reused here, not re-specified.

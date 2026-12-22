@@ -44,7 +44,8 @@ ARCHITECTURE: select_batch reuses scan_ac_store filter/sort helpers so readiness
     resolved connected build set, whether this run's roster can produce it —
     positive-declaration-only (BO-2400f-12-ii): unproducible only on an
     explicit ``test_required: false`` or an ``assigned_agent`` naming an agent
-    outside ``_ROSTER_BUILD_AGENTS``; an unannotated record defaults to
+    outside the run's roster (config/fast_lane_roster.json or ``--roster``,
+    BO-3500a-3); an unannotated record defaults to
     producible and readiness/priority/req_status/status are never read.  It
     performs no writes, so it never mutates the store (BO-2400f-12-i).
     Exposed via the check_producibility CLI subcommand, which fast-lane-ship.js
@@ -124,10 +125,13 @@ from _fl_lifecycle import (
     check_no_stale_todo,
     claim_build_set,
     filter_already_claimed,
-    mark_done_built_acs,
+    mark_done_built_acs,  # noqa: F401 — re-exported; main() now calls mark_done_leaves_then_composites
+    mark_done_leaves_then_composites,
     release_claim,
 )
+from _fl_dispatch_plan import _roster_ids, compute_dispatch_plan, load_roster
 from _fl_producibility import compute_producibility_verdict
+from _fl_backlog_report import build_buildability_report
 from _fl_red_baseline_support import (
     _RedBaselineGitError,
     _classify_declared_reds,
@@ -467,6 +471,48 @@ def _run_python_tests(tags: list[dict], ac_root: Path | None) -> tuple[dict, dic
 # ---------------------------------------------------------------------------
 
 
+def _split_ids(raw: str) -> list[str]:
+    """Comma-separated AC ids, stripped, empties dropped."""
+    return [i.strip() for i in raw.split(",") if i.strip()]
+
+
+def _cmd_check_producibility(args) -> int:
+    """``check_producibility``: 0 when every member is producible, else 1."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    verdict = compute_producibility_verdict(_split_ids(args.ac_ids), ac_root=Path(args.ac_root), roster=roster)
+    print(json.dumps(verdict))
+    return 0 if verdict["producible"] else 1
+
+
+def _cmd_dispatch_plan(args) -> int:
+    """``dispatch_plan`` (BO-3500a-1): 0 with the plan, 1 with the refusal JSON."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    plan = compute_dispatch_plan(_split_ids(args.ac_ids), ac_root=Path(args.ac_root), roster=roster)
+    print(json.dumps(plan))
+    return 1 if plan.get("refused") else 0
+
+
+def _cmd_roster(args) -> int:
+    """``roster`` (BO-3500a-3): print the run's dispatchable crafts; read-only."""
+    roster = load_roster(Path(args.roster) if args.roster else None)
+    print(json.dumps({"crafts": _roster_ids(roster)}))
+    return 0
+
+
+def _cmd_buildability_report(args) -> int:
+    """``buildability-report`` (BO-3500d-1): print the whole-backlog report; read-only."""
+    print(json.dumps(build_buildability_report(Path(args.ac_root))))
+    return 0
+
+
+_SUBCOMMAND_HANDLERS = {
+    "buildability-report": _cmd_buildability_report,
+    "roster": _cmd_roster,
+    "check_producibility": _cmd_check_producibility,
+    "dispatch_plan": _cmd_dispatch_plan,
+}
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the fast-lane pipeline gates.
 
@@ -488,7 +534,8 @@ def main(argv: list[str] | None = None) -> int:
       (whole set already in_progress) or an I/O error occurs.
     * ``release``: always 0 (idempotent; releasing a todo AC is a no-op).
     * ``mark_done``: 0 when all ACs are done (all_done=True); 1 when any
-      AC in the set is still not done (stale-todo guard).
+      AC in the set is still not done (stale-todo guard). A built parent
+      with an unfinished child is left todo and not counted (BO-2400f-9-ii).
 
     Args:
         argv: Argument list.  Defaults to ``sys.argv[1:]`` when ``None``.
@@ -550,11 +597,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(green_verdict))
         return 0 if (green_verdict["green"] and green_verdict["coverage_ok"]) else 1
 
-    if args.subcommand == "check_producibility":
-        ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
-        verdict = compute_producibility_verdict(ac_ids, ac_root=Path(args.ac_root))
-        print(json.dumps(verdict))
-        return 0 if verdict["producible"] else 1
+    handler = _SUBCOMMAND_HANDLERS.get(args.subcommand)
+    if handler is not None:
+        return handler(args)
 
     if args.subcommand == "claim":
         ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
@@ -609,12 +654,16 @@ def main(argv: list[str] | None = None) -> int:
             verdict = verify_done_eligible(ac_id, ac_root=ac_root, test_root=test_root)
             if verdict["eligible"]:
                 covered_ac_ids.append(ac_id)
-        mark_result = mark_done_built_acs(ac_ids, covered_ac_ids, ac_root=ac_root)
-        stale_result = check_no_stale_todo(ac_ids, ac_root=ac_root)
+        mark_result = mark_done_leaves_then_composites(
+            ac_ids, covered_ac_ids, ac_root=ac_root, test_root=test_root
+        )
+        # BO-2400f-9-ii: a deferred parent (unfinished child) stays todo and is not stale.
+        stale_result = check_no_stale_todo(mark_result["stale_checked"], ac_root=ac_root)
         mark_done_payload = {
             "marked_done": mark_result["marked_done"],
             "all_done": stale_result["all_done"],
             "stale": stale_result["stale"],
+            "deferred_composites": mark_result["deferred_composites"],
         }
         print(json.dumps(mark_done_payload))
         return 0 if stale_result["all_done"] else 1
@@ -672,4 +721,8 @@ if __name__ == "__main__":
 # - 2026-12-09 [python-coder/TQ-500f-3-vii]: _judge_red_baseline routes .ts/.tsx
 #   covers tags to vitest (_fl_vitest_red) and only .py tags to pytest (now via
 #   _run_python_tests); an unrunnable vitest is js_test_runner_unavailable.
+# - 2026-12-22 [python-coder/BO-2400f-9-ii]: mark_done calls
+#   mark_done_leaves_then_composites (the check-done-proof hook's composite rule)
+#   and runs the stale-todo guard over its stale_checked set; the payload gains
+#   deferred_composites. Fixes the BO-4500c-2 run that could not ship.
 # ====================================================================

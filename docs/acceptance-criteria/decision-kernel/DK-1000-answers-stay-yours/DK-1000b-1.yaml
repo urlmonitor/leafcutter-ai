@@ -1,0 +1,126 @@
+id: DK-1000b-1
+title: The installed planning instructions start a planning graph run, follow it without being woken per
+  step, and send the person to answer each gate
+component: decision-kernel
+components:
+- decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the planning route runs as a graph (ADR-086 tier 1),
+  And the person typed `/plan-feature add CSV export to the parts list` in Claude Code,
+  When the installed planning instructions run,
+  Then the session starts the run through the one run command (DK-900e-1) and gets run id
+    gr-plan-0203 back,
+  And it starts the run command's wait (DK-900e-3) as one background call and takes no turn for
+    any step that finishes without needing someone,
+  And when the wait ends with gr-plan-0203 waiting for the person at its "product-owner" gate, the
+    session tells the person in one message the run id, the gate, the question id and where to
+    answer exactly as the run command named it,
+  And it does not ask the gate's approve, edit or cancel question itself, offers no choices in the
+    chat, and submits no answer and no cancel,
+  And it starts the wait again, so that after the person answers it is woken once, at the run's
+    next stop,
+  And when the run ends it reads the run's result through the run command and shows it.
+depends_on:
+- DK-1000b
+- DK-900e-1
+- DK-900e-3
+doc_links:
+- path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  relationship: related
+  status: exists
+- path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+  relationship: related
+  status: exists
+- path: templates/skills/plan-feature/SKILL.md
+  relationship: related
+  status: exists
+  relevance: Installed /plan-feature instructions; today relay plan-feature gates through the session.
+- path: docs/how-to/drive-a-graph-run.md
+  relationship: related
+  status: planned
+  relevance: DK-900f-3's guide (start, follow, answer a run); extended here, not forked.
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: templates/skills/plan-feature/SKILL.md
+  state: existing
+- path: templates/commands/plan-feature.md
+  state: existing
+it_requirements:
+- 'Written against the planning-route cutover that does not exist yet (kernel/graphs/plan_feature.py, DK-900d-1 and DK-900d-2) and the run command (DK-900e-1, DK-900e-3): this text change lands in the same change as the planning route''s cutover, never before it; until then the old workflow path stays as it is (ADR-086 section 8).'
+- The re-wait after pointing the person to a gate uses the anchored wait (DK-1000a-1), so it ends at the run's next stop and not at once on the gate already shown.
+- The pointer quotes the run command's where-to-answer block as given; no approve, edit or cancel choice is collected in the chat and no submission or cancel is sent.
+- The result is read through the run command's result operation, not from files the text names.
+- Edit the templates only (templates/skills, templates/commands); the deployed .claude copies come from build.py (ADR-001).
+- The resulting text must pass DK-1000b-2's instruction-text check.
+test_required: false
+test_rationale: DK-1000b-1 rewrites the /plan-feature instruction prose to start a planning graph run, wait and point to the gate; a live session following that prose is model behaviour, and the static shape is held by DK-1000b-2's check.
+delivers_to:
+- agent: llm-expert
+  ac_id: DK-1000b-1-i
+  contract: 'The /plan-feature text section that handles a gate waiting for the person: pointer, re-wait, no relay.'
+- agent: python-coder
+  ac_id: DK-1000b-2
+  contract: The /plan-feature texts (templates/skills/plan-feature/SKILL.md, templates/commands/plan-feature.md) that start the planning graph run, wait and point; the check passes them once the planning route is registered.
+expects_from:
+- ac_id: DK-900d-1
+  contract: The planning route as a graph (kernel/graphs/plan_feature.py) registered in kernel/graphs/routes.py.
+- ac_id: DK-900d-2
+  contract: The planning graph's approval gates pausing as person interactions in the run store (the 'product-owner' gate among them).
+- ac_id: DK-900e-1
+  contract: The one run command's start operation returning the run id at once.
+- ac_id: DK-900e-3
+  contract: The run command's one blocking wait, naming where the person answers.
+- ac_id: DK-1000a-1
+  contract: The anchored wait, so a re-wait after a shown gate ends at the next stop.
+origin_agent: business-analyst
+created: '2026-12-22'
+amended_by:
+- reason: it-po-technical-enrichment
+  date: '2026-12-22'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+- DK-1000b-1-i
+implemented_by: []
+change_target: prompt
+risk_surface: auth
+notes: |
+  DK-900e-3 holds one session's behaviour as a companion clause; this AC holds the installed
+  instruction text to it, as DK-900e-3's IT PO note recommends. Routes are moved one at a time
+  (ADR-086 order: plan-feature, then finalize, then fast-lane-ship and quick-fix, then the AC-driven
+  build graph). This AC is written for the first graph route; each later route's instruction text
+  is held to the same behaviour by DK-1000b-2's check at that route's cutover, not by a new AC per
+  route. E2 routes still on the old pause store are not changed here (ADR-086 section 8).
+
+  SCOPE AT AUTHORING (2026-12-22). No route runs as a graph yet (kernel/graphs/ does not exist in
+  this branch); the installed text that will start the planning graph is templates/skills/plan-feature
+  (plus the /plan-feature command). Codex has no installed planning instructions today.
+
+  IT PO (2026-12-22): expects_from names the DK-900 records that deliver the cutover this text is written against (DK-900d-1, DK-900d-2, DK-900e-1, DK-900e-3). The .js workflow (templates/workflows-js/plan-feature.js) is not edited here: it is the E2 path ADR-086 retires at the cutover.
+file_findings:
+- file: templates/skills/plan-feature/SKILL.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its section RS resumes a paused run with the person's decision passed through the session (args.resume_answer), the instruction text the criteria rewrite.
+  decision: null
+- file: templates/commands/plan-feature.md
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts the plan-feature workflow through the Workflow tool and holds no wait or where-to-answer text, so it is the instruction text the criteria change.
+  decision: null
+file_findings_opened_files:
+- templates/skills/plan-feature/SKILL.md
+- templates/commands/plan-feature.md

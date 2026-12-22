@@ -1,0 +1,115 @@
+id: DK-700f-4-i
+title: "Keep the zero-hook baseline offline and independent of every live host, Jev and semantic evaluation"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the generic graph factory running its baseline cases with the scripted
+  offline provider,
+  When any baseline case executes,
+  Then it completes with no dependency on a live Claude or Codex host, no Jev
+  evaluator and no semantic evaluation,
+  And the run uses no credentials and makes zero external calls,
+  And each baseline round reports zero tokens and zero cost.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: "Every LintSubgraphRun uses provider scripted, offline true, zero tokens and zero cost; no four-arm comparison, no Jev dependency."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Offline and live stay separate; the offline suite never depends on a live host."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/standalone_agent/graph/factory.py
+  state: to_be_created
+it_requirements:
+- The offline baseline must pass with network access and every provider credential unset.
+- Running the baseline must not require any live-host adapter, Jev service or semantic-evaluation dependency to be installed or reachable.
+- Usage and cost for scripted rounds must be reported as explicit zero values, never as missing or estimated values.
+test_intent:
+- clause: it completes with no dependency on a live Claude or Codex host, no Jev evaluator and no semantic evaluation
+  needs_test: true
+  reason: Independence from live hosts, Jev and semantic evaluation is a dependency property that an accidental import or call would break.
+- clause: the run uses no credentials and makes zero external calls
+  needs_test: true
+  reason: Credential use and external calls are observable at run time and a regression would make the offline suite depend on the network.
+- clause: each baseline round reports zero tokens and zero cost
+  needs_test: true
+  reason: Zero tokens and zero cost per round are computed fields that a wrong usage mapping would misreport.
+test_spec:
+  - name: test_baseline_has_no_live_host_jev_or_semantic_dependency
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Baseline cases complete with live host, Jev and semantic evaluation modules blocked from import."
+    proves_clause: "it completes with no dependency on a live Claude or Codex host, no Jev evaluator and no semantic evaluation"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_uses_no_credentials_and_zero_external_calls
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "With credentials and network unset the baseline run makes zero external calls."
+    proves_clause: "the run uses no credentials and makes zero external calls"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_round_reports_zero_tokens_and_zero_cost
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Each baseline round reports explicit zero input and output tokens and zero cost."
+    proves_clause: "each baseline round reports zero tokens and zero cost"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_baseline_runs_through_graph_factory_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Runs a baseline case through the real factory entry with the scripted provider."
+    proves_clause: "it completes with no dependency on a live Claude or Codex host, no Jev evaluator and no semantic evaluation"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: ba-lint-subgraph scripted-offline invariants. The recorded Claude
+  boundary seam is DK-700d-3-ii and is kept separate from this offline baseline.

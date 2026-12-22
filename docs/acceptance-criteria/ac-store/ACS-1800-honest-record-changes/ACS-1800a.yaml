@@ -1,0 +1,74 @@
+id: ACS-1800a
+title: "Change one detail of one requirement and nothing else"
+component: ac-store
+components:
+  - ac_store
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Change one detail by requirement id; every other character stays put.
+
+  You name the requirement and the detail, and only that detail changes. The rest of
+  the record, down to its line endings, layout and wording, is exactly as it was,
+  whichever tool wrote the file before.
+documentation_triggers: [reference-doc]
+depends_on: [ACS-1800]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800a-1, ACS-1800a-2, ACS-1800a-3, ACS-1800a-4, ACS-1800a-5]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Load-bearing constraints for the BA / IT PO (must each be a testable L2/L3):
+    - Addressed BY ID. The writer finds the record from the AC id in the store; it
+      does not trust a caller-supplied path. Unknown id, or an id found in two
+      files, is a refusal (answer per ACS-1800c, file unchanged per ACS-1800b).
+    - TOP-LEVEL KEY ONLY, matched at column 0. Never a match inside a multi-line
+      value, a comment or prose. Regression: the 22 records whose prose contains a
+      literal "work_status: todo" or "readiness: reviewed" before the real key
+      (BO-202 is one), KI-ACS-20260925-mark-ac-done-reports-success-without-writing-
+      the-key. A duplicated top-level key is a refusal (the ValueError in
+      _fl_lifecycle._update_ac_work_status, :170).
+    - COLUMN-0 BLOCK LISTS. List values whose dashes sit at column 0 (as
+      yaml.safe_dump writes them) and indented lists are both read and replaced
+      correctly; the field's extent ends at the next top-level key, not at the first
+      column-0 dash (KI-ACS-20260925-fix-ac-orphans-flush-left-lists).
+    - BYTE-EXACT LINE ENDINGS. Each line keeps its own ending; LF, CRLF and mixed
+      files all round-trip (KI-BO-022; approve_acs.py:194 guesses one ending per
+      file, so a mixed file is not byte-exact today). The changed lines use the
+      ending of the line they replace.
+    - EVERY SURROUNDING BYTE UNTOUCHED. Bytes outside the field's own lines are
+      identical before and after: key order, comments, quoting, blank lines,
+      trailing newline (KI-BO-003). Proof is a byte comparison, not a re-parse
+      comparison.
+    - A VALUE THAT READS BACK. Multi-line strings and values with blank lines
+      inside a scalar are written so they parse back to exactly the value given
+      (KI-ACS-017). If they cannot, it is a refusal, never a broken file.
+  Scope questions the BA must decide explicitly (do not leave implicit):
+    - Absent key: backfill_readiness.py and old records need a key inserted. State
+      where it goes (deterministic position) or that insertion is refused.
+    - List fields (implemented_by, covered_by, amended_by): whole-value replace
+      only, or also an idempotent "add one item" that reuses the same write and
+      answer path. Not a second code path either way.
+    - Multi-field callers: approve_acs writes readiness, priority and amended_by.
+      One field per call. The BA states the order so a part-finished approval never
+      reads as approved (readiness last).
+  Test data: copies of real store records, an LF copy and a CRLF copy of each, and
+  one mixed-ending file. No hand-indented literals.

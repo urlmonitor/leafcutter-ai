@@ -7,9 +7,9 @@ component: build-orchestration
 level: L3
 status: active
 req_status: draft
-work_status: todo
-readiness: draft
-priority: medium
+work_status: done
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a build set containing a member whose declared craft the run cannot dispatch —
@@ -33,15 +33,45 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013's closing warning — 'Do not simply skip untestable ACs — that reintroduces phantom-done through the front door.' Substitution is the same failure wearing a different hat: an artifact exists, so the record looks satisfied, and nobody produced what was asked for."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "§2.2 requires the build graph to refuse by name any AC it cannot produce and never mark it done; §7.1 freezes JS route work, so this constraint is enforced in the framework-neutral dispatch step of BO-3500a-1, not in fast-lane-ship.js."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_dispatch_plan.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_fl_producibility.py
+    state: existing
 it_requirements:
-  - "THE SUBSTITUTION PATH IS CONCRETE, WHICH IS WHY THIS IS CHEAP TO GET WRONG. templates/workflows-js/fast-lane-ship.js dispatches `agentType: \"test-writer\"` and `agentType: \"python-coder\"` unconditionally, and pins RELEASE_EXECUTOR_AGENT_TYPE to python-coder. When a member's declared craft has no phase, the correct action is to STOP; falling through to those constants is the substitution this record forbids."
-  - "NO WRITE ON THAT MEMBER'S BEHALF. The run must not call claim_build_set, _update_ac_work_status or mark_done_built_acs for the member, and must not write its `assigned_agent`. compute_producibility_verdict is already read-only (BO-2400f-12-i) — preserve that property rather than adding a write beside it."
-  - "ASSERT THE NEGATIVE ON THE STORE AND THE FILESYSTEM, NOT ON THE LOG. After the run the member's YAML must be byte-identical to before (one hash comparison catches work_status, an in-progress marker and an assigned_agent rewrite together), and the member's declared output path must not exist."
-  - "REWRITING THE DECLARATION IS SUBSTITUTION WITH THE EVIDENCE REMOVED, and it is the variant nothing else in this tree detects: it destroys the very field BO-3500d counts, so the coverage figure improves while nothing improves. Treat any write to `assigned_agent` by the run as a defect, including a well-meant normalisation of case or spelling."
-  - "The ending must be the refusal report itself, not a success ending carrying a warning. Assert that the PR-open step did not execute — a stand-in artifact plus an opened pull request is the shape where every visible signal is green and nobody produced what was asked for."
-  - "NO PRESENCE-ONLY ASSERTIONS (check_presence_only_assertions.py is a live ratchet). Each test below executes a run and reads the store and the working tree afterwards."
+  config_schema_fragment:
+    dispatch_refusal:
+      type: object
+      required: [ac_id, declared_producer, reason_code]
+      properties:
+        ac_id:
+          type: string
+        declared_producer:
+          type: string
+          description: "The member's assigned_agent exactly as the record spells it"
+        reason_code:
+          type: string
+          enum: [unresolvable_craft, capability_gap]
+  n_location_rule: "1"
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+    - "THE SUBSTITUTION STOPS IN THE PYTHON DISPATCH STEP (BO-3500a-1), NOT IN A ROUTE. When any plan entry's craft is not on the run's roster, the step returns the refusal and calls the supplied dispatcher for no member at all. It never falls back to a constant agent. The fixed test-writer/python-coder pair in templates/workflows-js/fast-lane-ship.js is exactly the fallback that must not be copied into the step, and that route is not edited (ADR-086 §7.1)."
+    - "NO WRITE ON THAT MEMBER'S BEHALF. The step must not call claim_build_set, _update_ac_work_status or mark_done_built_acs for the member, and must not write its assigned_agent. compute_producibility_verdict is already read-only (BO-2400f-12-i); preserve that property rather than adding a write beside it."
+    - "ASSERT THE NEGATIVE ON THE STORE AND THE FILESYSTEM, NOT ON THE LOG. After the step, the member's YAML must be byte-identical to before (one hash comparison catches work_status, an in-progress marker and an assigned_agent rewrite together), and the member's declared output path must not exist."
+    - "REWRITING THE DECLARATION IS SUBSTITUTION WITH THE EVIDENCE REMOVED, and nothing else in this tree detects it: it destroys the field BO-3500d counts, so the coverage figure improves while nothing does. Treat any write to assigned_agent by the step as a defect, including a well-meant normalisation of case or spelling."
+    - "THE ENDING IS THE REFUSAL ITSELF. The step's result is the refusal report and carries no success value and no warning-on-success shape. Any publish callable handed to the step (commit, pull request) must never be invoked on this path. Whether a route then skips its own pull-request step is route wiring under ADR-086 stage A; this record asserts the step's outcome and that no publish callable ran."
+    - "NO PRESENCE-ONLY ASSERTIONS (check_presence_only_assertions.py is a live ratchet). Each test executes the step or the CLI and reads the store and the working tree afterwards."
 delivers_to: null
 expects_from:
   ac_id: BO-3500a-1
@@ -51,35 +81,93 @@ test_spec:
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
-    angle: failure
-    description: "Run over a store whose member declares architecture-diagram-author with that craft absent from the roster; assert no recorded dispatch pairs that member with python-coder, test-writer or any other craft."
+    angle: discrimination
+    description: "Run the dispatch step over a store whose member declares architecture-diagram-author with that craft absent from the roster and a recording stub dispatcher; assert the dispatcher was called for no member at all and no recorded dispatch pairs that member with python-coder, test-writer or any other craft. Guards the gate that refuses a plan entry whose craft is not on the roster."
+    proves_clause: "no other craft is handed that member,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the craft-on-roster condition
+      - fall back to python-coder for an off-roster craft
+      - the gate always allows
   - name: test_no_artifact_written_on_behalf_of_unavailable_craft
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: real_artifact
-    description: "After the run, the member's declared output path does not exist and no new file appears under it."
+    description: "After the step returns the refusal, the member's declared output path does not exist in the real tmp working tree and no new file appears under it."
+    proves_clause: "no craft produces an artifact on that member's behalf,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_member_yaml_byte_identical_after_refusal
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: real_artifact
-    description: "Hash the member's on-disk YAML before and after the run and assert equality — catches a done flip, an in-progress marker and an assigned_agent rewrite in one assertion."
+    description: "Hash the member's on-disk YAML before and after the step and assert equality; catches a done flip, an in-progress marker and an assigned_agent rewrite in one assertion."
+    proves_clause: "the member is not marked finished and is not marked as being worked on,"
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_declared_craft_is_never_rewritten_to_an_available_one
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
-    description: "Re-read the member after the run and assert assigned_agent still holds the original craft string exactly, including case."
-  - name: test_ending_is_the_refusal_and_no_pull_request_is_opened
+    description: "Re-read the member after the step and assert assigned_agent still holds the original craft string exactly, including case."
+    proves_clause: "the member's declared craft is left as the member declares it — the run does not rewrite the declaration to a craft it happens to have."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_ending_is_the_refusal_and_no_publish_callable_runs
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "Assert the run's terminal outcome is the refusal report and that the PR-open step recorded no execution."
+    description: "Assert the step's result is the refusal report (reason_code, ac_id, declared_producer) with no success value, and that a publish callable handed to the step was never invoked."
+    proves_clause: "the run's answer is the report that names the problem, and never a stand-in artifact produced by a craft that was available."
+    code_file: scripts/build_orchestration/_fl_dispatch_plan.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_cli_refuses_offroster_member_without_dispatch_or_writes
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run fast_lane.py with the dispatch-plan subcommand as a subprocess over a store with an off-roster member; assert the JSON is the refusal report, the exit is non-zero, and the store is byte-identical afterwards."
+    proves_clause: "the run's answer is the report that names the problem, and never a stand-in artifact produced by a craft that was available."
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_producibility.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its read-only compute_producibility_verdict is the surface whose no-write property the refusal must preserve
+    decision: null
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a sibling _fl_ step module in the same area, a pure Python function exposed through a fast_lane.py CLI subcommand, the shape the refusal step must follow
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_producibility.py
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

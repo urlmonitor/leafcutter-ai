@@ -1,0 +1,141 @@
+id: BO-2300e-4-iii
+components:
+  - build_orchestration
+title: "A record's own workflow field outranks the gate-id table"
+component: build-orchestration
+level: L3
+status: active
+req_status: active
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the paused-runs store holds a pause record "run-0005" carrying
+    "workflow": "finalize" and gate_id "gate-ba",
+  And the fixed gate-id table assigns "gate-ba" to "plan-feature",
+  When a person asks the pause store for the records of workflow "finalize",
+    and then for the records of workflow "plan-feature",
+  Then "run-0005" is listed under "finalize" with its workflow stated as
+    "recorded",
+  And "run-0005" is not listed under "plan-feature",
+  And the answer for "finalize" flags "run-0005" as a disagreement between its
+    recorded workflow "finalize" and the table's "plan-feature" for gate
+    "gate-ba".
+depends_on: [BO-2300e-4]
+assigned_agent: python-coder
+estimated_complexity: S
+declares_side_effect: false
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "The `disagreement` value on a listed record (BO-2300e-4 output); null when the table agrees or has no entry for the gate."
+    oneOf:
+      - type: "null"
+      - type: object
+        required: [recorded, table, gate_id]
+        properties:
+          recorded: {type: string, description: "the record's own workflow value"}
+          table: {type: string, description: "the workflow the gate-id table assigns to gate_id"}
+          gate_id: {type: string}
+  n_location_rule: "1"
+  reference_file_path: scripts/pause_store.py
+  required_skills:
+    - python-coder
+  post_write_commands: []
+  constraints:
+    - "Precedence: a record's own `workflow` value decides the workflow it is listed under; the gate-id table is consulted for such a record only to detect a disagreement, never to re-attribute it."
+    - "Each record appears in the `records` list of at most one workflow's listing."
+    - "The disagreement is reported on the listing of the record's recorded workflow; it is data in the JSON answer, not a failure: the command still exits 0."
+test_intent:
+  - clause: >-
+      "run-0005" is listed under "finalize" with its workflow stated as "recorded"
+    needs_test: true
+    reason: A table-first implementation would list it under plan-feature, which only a record whose own value contradicts the table reveals.
+  - clause: >-
+      "run-0005" is not listed under "plan-feature"
+    needs_test: true
+    reason: Consulting the table for every record would list the run under two workflows, and only the second listing shows it.
+  - clause: >-
+      the answer for "finalize" flags "run-0005" as a disagreement between its recorded workflow "finalize" and the table's "plan-feature" for gate "gate-ba"
+    needs_test: true
+    reason: The disagreement entry is computed from the record and the table, and a missing entry would hide a stale table.
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+delivers_to: null
+expects_from:
+  ac_id: BO-2300e-4
+  contract: "The read-only listing subcommand of scripts/pause_store.py, whose `records` entries carry attribution (\"recorded\" | \"classified by gate id\") and disagreement (null | { recorded: string, table: string, gate_id: string })."
+test_spec:
+  - name: test_recorded_workflow_outranks_gate_table
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      run-0005 with workflow finalize and gate_id gate-ba; the finalize listing has it in records with attribution
+      recorded. Catches a table-first implementation.
+    proves_clause: >-
+      "run-0005" is listed under "finalize" with its workflow stated as "recorded"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_record_is_listed_under_one_workflow_only
+    target_dir: unit_tests/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      The plan-feature listing has run-0005 neither in records nor re-attributed; across both listings it is in
+      records exactly once.
+    proves_clause: >-
+      "run-0005" is not listed under "plan-feature"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+  - name: test_disagreement_is_reported_as_data_with_exit_0
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs the listing subcommand as a subprocess for finalize; exit 0 and run-0005 carries disagreement equal to
+      recorded finalize, table plan-feature, gate_id gate-ba. A record whose table agrees has disagreement null.
+    proves_clause: >-
+      the answer for "finalize" flags "run-0005" as a disagreement between its recorded workflow "finalize" and the table's "plan-feature" for gate "gate-ba"
+    code_file: scripts/pause_store.py
+    to_be_created: true
+    convention_test_file: unit_tests/test_pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - unit_tests/test_pause_store.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the pause store CLI whose listing decides attribution precedence.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  The table is only a fallback for records written before the field existed.
+  If it were consulted for every record, a gate id reused or moved between
+  workflows would silently re-attribute records that state their own workflow.
+  Each record appears under exactly one workflow; the disagreement flag makes a
+  stale table visible instead of hiding it.

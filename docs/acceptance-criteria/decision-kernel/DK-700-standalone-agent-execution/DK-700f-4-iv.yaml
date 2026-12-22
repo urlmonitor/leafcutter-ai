@@ -1,0 +1,127 @@
+id: DK-700f-4-iv
+title: "Keep mandatory template-declared guards in the graph and admit no arbitrary code"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a configuration that tries to remove or disable a template-declared
+  mandatory preparation or post-validator, or supplies a hook as a shell command,
+  a filename, a path or a dynamic import target rather than a registered dotted
+  identifier,
+  When the factory configures the graph,
+  Then the configuration is refused before any provider call,
+  And the template-declared mandatory preparation and post-validators remain in
+  the run and cannot be stripped by the caller,
+  And no code is executed or imported outside the trusted callable registry.
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: docs/product-truth/mock-data/leafcutter/ba-lint-subgraph.mock.json
+    relationship: related
+    status: exists
+    relevance: >-
+      mandatory_graph_contract on every SpecialistGraphCase: caller_may_remove
+      _mandatory_checks false, dynamic_code_allowed false; a hook_id is always a
+      registry identifier, never a shell command, filename/path or import path.
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — trusted installed source; mandatory guards cannot be bypassed."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/standalone_agent/graph/factory.py
+  state: to_be_created
+- path: kernel/standalone_agent/graph/hooks.py
+  state: to_be_created
+it_requirements:
+- Hook identifiers from templates or configuration must be validated against a strict dotted-identifier form and resolved only by lookup in the trusted registry; no import, evaluation, shell or filesystem-path resolution may be performed from configuration data.
+- Mandatory guards declared by the trusted installed template must not be removable, disableable or movable out of their declared phase by caller configuration.
+- The shared runner's existing tool and caller restrictions must apply unchanged on the graph path.
+test_intent:
+- clause: the configuration is refused before any provider call
+  needs_test: true
+  reason: Refusing an unsafe or guard-stripping configuration before any call is validation logic a gap would let through.
+- clause: the template-declared mandatory preparation and post-validators remain in the run and cannot be stripped by the caller
+  needs_test: true
+  reason: That mandatory preparation and post-validators stay in the run is observable in the event trace and a caller override would remove them.
+- clause: no code is executed or imported outside the trusted callable registry
+  needs_test: true
+  reason: No execution or import outside the registry is a security property a test can probe with shell, path and import-target hooks.
+test_spec:
+  - name: test_configuration_removing_mandatory_or_dynamic_hook_is_refused_before_call
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Shell command, filename, path and import-target hook ids and mandatory-hook removal are refused before any provider call."
+    proves_clause: "the configuration is refused before any provider call"
+    code_file: kernel/standalone_agent/graph/hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "drop the mandatory hook removal condition"
+      - "drop the dotted identifier form condition"
+      - "drop the registry lookup condition"
+      - "the gate always allows"
+  - name: test_mandatory_preparation_and_post_validators_stay_in_the_trace
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Mandatory preparation and post-validators remain in the event trace and cannot be stripped."
+    proves_clause: "the template-declared mandatory preparation and post-validators remain in the run and cannot be stripped by the caller"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_no_code_executed_or_imported_outside_trusted_registry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Probes with shell, path and import-target ids and asserts nothing is executed or imported."
+    proves_clause: "no code is executed or imported outside the trusted callable registry"
+    code_file: kernel/standalone_agent/graph/hooks.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_unsafe_configuration_is_refused_at_factory_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Calls the real factory with an unsafe configuration and asserts refusal."
+    proves_clause: "the configuration is refused before any provider call"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: the mandatory_graph_contract invariant and the registry-identifier-only
+  hook invariant in the ba-lint-subgraph dataset.

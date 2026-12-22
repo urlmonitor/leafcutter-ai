@@ -174,7 +174,7 @@ class TestSiblingEdgeFromExpectsFromSurvivesRegardlessOfDeliversTo:
     def test_sibling_edge_from_expects_from_survives_when_delivers_to_is_null(
         self, tmp_path: Path
     ) -> None:
-        # covers: KI-ACD-20260921 (Defect 1)
+        # refs: KI-ACD-20260921 (Defect 1)
         # angle: criterion
         """BO-4100d-2 shape: producer AC 'ZZDEP-9200-1' is generated first (a
         real, standalone AC — its own delivers_to is populated, mirroring
@@ -238,7 +238,7 @@ class TestSiblingEdgeFromExpectsFromSurvivesRegardlessOfDeliversTo:
 
 class TestParentEdgeFromExpectsFromStillDropped:
     def test_parent_edge_from_expects_from_still_dropped(self, tmp_path: Path) -> None:
-        # covers: KI-ACD-20260921 (Defect 1) -- discriminator vs KI-ACD-021
+        # refs: KI-ACD-20260921 (Defect 1) -- discriminator vs KI-ACD-021
         # angle: boundary
         """BO-4100d-3-i shape: the CHILD's expects_from names its own
         structural PARENT ('ZZDEP-9201-1' is the parent of
@@ -291,7 +291,7 @@ class TestDependsOnAndExpectsFromNamingSameProducerDeduplicate:
     def test_same_producer_named_in_both_fields_appears_once(
         self, tmp_path: Path
     ) -> None:
-        # covers: KI-ACD-20260921 (Defect 1)
+        # refs: KI-ACD-20260921 (Defect 1)
         # angle: boundary
         """BO-4100d-3 shape: the consumer carries BOTH an authored
         `depends_on: [producer_id]` AND an `expects_from` naming the same

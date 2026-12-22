@@ -1,0 +1,221 @@
+id: BO-2300e-2
+components:
+  - build_orchestration
+title: "Every pause record plan-feature writes names plan-feature as its workflow"
+component: build-orchestration
+level: L2
+status: active
+req_status: active
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a /plan-feature run with run id "run-0001" reaches the "gate-ba" gate
+    with no answer supplied for it,
+  When the run pauses at that gate,
+  Then the pause record that is written to the paused-runs store for "run-0001"
+    carries a top-level field "workflow" with the exact string value
+    "plan-feature",
+  And that field sits alongside the record's existing run_id, gate_id,
+    question, context, status and created_at fields, none of which is removed
+    or renamed,
+  And the same holds for a pause at every other plan-feature gate (for example
+    "final-gate"): no plan-feature gate produces a pause record without
+    "workflow": "plan-feature",
+  And the field is not derived from context.route, which keeps holding the
+    triage category (for example "behavioral") unchanged.
+depends_on: [BO-2300e, BO-2300e-1]
+assigned_agent: python-coder
+estimated_complexity: M
+declares_side_effect: true
+declared_files:
+  - path: scripts/pause_store.py
+    state: existing
+  - path: templates/workflows-js/_shared/pause-store.js
+    state: existing
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+it_requirements:
+  config_schema_fragment:
+    description: "Shape of every pause record a plan-feature pause writes to .leafcutter/paused_runs/<run_id>.json after this change."
+    type: object
+    required: [run_id, gate_id, question, context, status, created_at, workflow]
+    properties:
+      workflow:
+        type: string
+        const: plan-feature
+  n_location_rule: "1"
+  reference_file_path: scripts/pause_store.py
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python scripts/build.py --target-dir ."
+  constraints:
+    - "STAMPING LOCATION (decided, ADR-086 §7.1/§7.4): the workflow name is stamped by scripts/pause_store.py, not composed by the JS. The `write` subcommand takes a REQUIRED workflow argument whose only accepted values are plan-feature and finalize, and the store writes that value as the record's top-level `workflow` key. Reason: §7.1 freezes new work in E2-only mechanisms but allows framework-neutral Python, so the validation, the closed value set and the refusal of a record without a workflow live in the store; the E2 side changes by one argument on the write command that already exists."
+    - "The only JS change allowed by this AC is adding the workflow argument (value plan-feature) to the existing write step in pauseAtGate in templates/workflows-js/_shared/pause-store.js. No new _shared block, no new adoption of the block, no additional shell-runner step, and no second consumer of pause-store.js (ADR-086 §7.4). Edit the _shared source only; plan-feature.js carries empty PAUSE-STORE markers that the build fills."
+    - "A write without the workflow argument, with a value outside the closed set, or whose record JSON already carries a `workflow` key that disagrees with the argument, must be refused: nothing written, non-zero exit, one JSON error object on stdout, a WARNING on stderr (project error-handling policy)."
+    - "The field must never be derived from context.route, the run id, or the gate id; context and every existing key (run_id, gate_id, question, context, status, created_at) are written unchanged."
+    - "THIS AC ALSO CHANGES THE FINALIZE WRITER (amended 2026-12-22, consistency review): once the argument is required, the finalize writer (finalize-feature.js pauseAtGate, the one persistCmd) fails every pause write until it passes the argument too. So this AC adds the workflow argument with value finalize to that persistCmd in the same change. Without it, building this AC alone (its build set does not include BO-2300e-3) breaks finalize's step-4-merge-gate pause (pause_persist_failed) and silently loses its step-3.5-closure-gate record (that gate does not confirm its write). The finalize change is one argument on the existing command: no new shell-runner step, no adoption of _shared/pause-store.js. BO-2300e-3 owns the tests proving both finalize gates' records carry workflow finalize."
+    - "Call-site audit required (CLAUDE.md 'Function Signature Extension'): every caller of the store's write path (both JS writers, the CLI, and any direct callers of the write function in tests) passes the workflow in the same change. A finalize pause driven under the harness must still be accepted by the real store after this AC alone."
+    - "The plan-feature persist read-back (pauseRecordDiff in pause-store.js) tolerates extra fields, so a store-stamped `workflow` must not make a confirmed pause read as pause_persist_failed; verify this on the real read-back path."
+    - "pause_store.py is already deployed through AGENT_SUPPORT_SCRIPT_FILES (scripts/build_phases_script_deploy.py); this AC adds no new deployed file."
+test_intent:
+  - clause: >-
+      the pause record that is written to the paused-runs store for "run-0001" carries a top-level field "workflow" with the exact string value "plan-feature"
+    needs_test: true
+    reason: The field is written by the store from the argument the plan-feature writer passes, so a missing argument or wrong value is computed behaviour a test catches.
+  - clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    needs_test: true
+    reason: Stamping a new key while rebuilding the record could drop or rename an existing key, which would break resume.
+  - clause: >-
+      the same holds for a pause at every other plan-feature gate (for example "final-gate"): no plan-feature gate produces a pause record without "workflow": "plan-feature"
+    needs_test: true
+    reason: All plan-feature gates share one write step, and a test across a second gate proves no gate bypasses it.
+  - clause: >-
+      the field is not derived from context.route, which keeps holding the triage category (for example "behavioral") unchanged
+    needs_test: true
+    reason: Reusing or overwriting context.route is a plausible wrong implementation that only a test comparing both values would catch.
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-024-interactive-pause-resume.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/workflow-constraints.md
+    relationship: describes
+    status: exists
+delivers_to:
+  agent: python-coder
+  contract: "(1) Every pause record written by a plan-feature pause carries top-level \"workflow\": \"plan-feature\" (string, non-null, exact) in .leafcutter/paused_runs/<run_id>.json; consumed by the workflow listing in BO-2300e-4. (2) scripts/pause_store.py `write` accepts a required workflow argument with values plan-feature | finalize and stamps it as the record's `workflow` key; consumed by the finalize writer in BO-2300e-3."
+expects_from:
+  ac_id: BO-2300e-1
+  contract: "The durable pause record at .leafcutter/paused_runs/<run_id>.json (JSON object: run_id string, gate_id string, question object, context object, status string, created_at int epoch seconds), written by scripts/pause_store.py write."
+test_spec:
+  - name: test_plan_feature_gate_ba_pause_record_carries_workflow
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Runs the built plan-feature.js through run_workflow_under_e2 headless to a gate-ba pause for run-0001, takes the
+      command of the pause-persist dispatch (unit_tests/_pause_shell_reply.py written_record shows how to read it), runs
+      that exact command for real against a tmp store with pause_store.py, and asserts the stored record has
+      workflow equal to plan-feature. Catches a JS writer that omits the workflow argument or passes finalize.
+    proves_clause: >-
+      the pause record that is written to the paused-runs store for "run-0001" carries a top-level field "workflow" with the exact string value "plan-feature"
+    code_file: templates/workflows-js/_shared/pause-store.js
+  - name: test_plan_feature_pause_record_keeps_existing_keys
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Same harness-driven write as the gate-ba test; asserts the stored record still has run_id, gate_id, question,
+      context, status and created_at (created_at an int) with the values the writer sent, plus workflow. Catches a
+      store that rebuilds the record from a fixed key list.
+    proves_clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    code_file: scripts/pause_store.py
+  - name: test_plan_feature_final_gate_pause_record_carries_workflow
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Drives a pause at final-gate (and at least one more gate id such as covered-route-gate) through the same
+      harness and store path; every stored record has workflow plan-feature. Catches a writer path that bypasses the
+      stamped write.
+    proves_clause: >-
+      the same holds for a pause at every other plan-feature gate (for example "final-gate"): no plan-feature gate produces a pause record without "workflow": "plan-feature"
+    code_file: templates/workflows-js/_shared/pause-store.js
+  - name: test_workflow_is_not_derived_from_context_route
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: >-
+      Pauses with context.route set to behavioral; asserts the stored record has workflow plan-feature and
+      context.route still behavioral. Also writes through the CLI with a record whose context.route is finalize and
+      asserts workflow is still the argument value. Catches a store that reuses or overwrites context.route.
+    proves_clause: >-
+      the field is not derived from context.route, which keeps holding the triage category (for example "behavioral") unchanged
+    code_file: scripts/pause_store.py
+  - name: test_pause_store_write_cli_requires_and_stamps_workflow
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: >-
+      Runs scripts/pause_store.py write as a subprocess with real argv: with the workflow argument the file under the
+      tmp store holds workflow plan-feature and exit is 0; without it, exit is non-zero, nothing is written, stdout
+      is one JSON error object and stderr has a WARNING. Existing callers in unit_tests/test_pause_store.py must pass
+      the argument too (call-site audit).
+    proves_clause: >-
+      the pause record that is written to the paused-runs store for "run-0001" carries a top-level field "workflow" with the exact string value "plan-feature"
+    code_file: scripts/pause_store.py
+  - name: test_stamped_record_file_read_back_from_real_store
+    target_dir: unit_tests/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Runs the write CLI into a tmp store directory, reads the .json file back from disk and compares its key set with
+      a real record shape (.leafcutter/paused_runs/EPIC-InFlightVisibility.json carries run_id, gate_id, question,
+      context, status, created_at); asserts those keys plus workflow. Also asserts the plan-feature persist read-back
+      (pauseRecordDiff) still confirms the pause with the extra field.
+    proves_clause: >-
+      that field sits alongside the record's existing run_id, gate_id, question, context, status and created_at fields, none of which is removed or renamed
+    code_file: scripts/pause_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/pause_store.py
+  - templates/workflows-js/_shared/pause-store.js
+  - templates/workflows-js/finalize-feature.js
+  - unit_tests/test_pause_store.py
+  - unit_tests/_pause_shell_reply.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_plan_feature_gate_harness.py
+file_findings:
+  - file: scripts/pause_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It owns write_record and the write CLI, which build and write the record the criteria add the workflow field to.
+    decision: null
+  - file: templates/workflows-js/_shared/pause-store.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its pauseAtGate builds the write command for plan-feature pauses, which must pass the workflow argument.
+    decision: null
+file_findings_opened_files:
+  - scripts/pause_store.py
+  - templates/workflows-js/_shared/pause-store.js
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: [BO-2300e-2-i]
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Why: ADR-086 §8.2 requires the retirement change for a JS route to name every
+  remaining pause record for that route by run id. Today nothing in a record
+  names the workflow (ADR-086 open question 4); context.route is the triage
+  category, not the workflow, so it must not be reused as the workflow name.
+
+  Freeze note for the IT PO (ADR-086 §7.1 / §7.4): the writer path for
+  plan-feature runs through the shared pause-store block. §7.1 freezes new work
+  in E2-only mechanisms; §7.4 keeps that block plan-feature-only. The behaviour
+  here can be met either in the JS writer or in the framework-neutral Python
+  pause store (which §7.1 still allows), for example by the store stamping the
+  field at write time. The criteria are deliberately silent on which.
