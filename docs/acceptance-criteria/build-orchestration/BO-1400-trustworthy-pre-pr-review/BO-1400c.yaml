@@ -1,0 +1,97 @@
+id: BO-1400c
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review tries the work the way the product really runs it"
+component: build-orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Checked through the real way in, with the result seen by whoever needs it.
+
+  The review sets the work off the same way the product does, rather than by calling
+  one piece of it directly, and confirms the visible result -- the refusal, the
+  message, the outcome -- actually reaches the person it is meant for instead of
+  quietly vanishing. A part that works on its own but does nothing in place can no
+  longer pass.
+depends_on:
+  - BO-1400
+doc_links:
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: >-
+      THE SOURCE. This L1 carries Detection questions 3 and 4: does the production
+      entry point produce the observable effect (not the function -- the entry
+      point), and is the output actually seen. Rounds one to five each verified by
+      importing the module or running the script directly; that method is what this
+      L1 rules out.
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-026.md
+    relationship: context
+    status: exists
+    relevance: >-
+      THE NAMED INSTANCE OF QUESTION 4. A passing commit check's printed output is
+      discarded, so "it printed the warning" is not "someone saw the warning".
+  - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120f.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      MECHANICAL COUNTERPART FOR GUARDS ONLY. GE-120f makes question 3 a standing
+      requirement for protective checks (each is seen to refuse a known-bad input
+      through its real way in). Its own notes record KI-TQ-007 as overlapped, not
+      discharged.
+  - path: docs/acceptance-criteria/build-orchestration/BO-2900-runtime-reachability-guard/BO-2900a.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      BOUNDARY -- THE TEST, NOT THE REVIEW. BO-2900a requires the proof-of-done test
+      to go in through the real way in. This L1 requires the reviewer's own
+      verification to.
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-11-05
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400c-1
+  - BO-1400c-2
+  - BO-1400c-3
+  - BO-1400c-4
+implemented_by: []
+documentation_triggers:
+  - sequence-diagram
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  BOUNDARIES -- carry them into decomposition so nothing closes as a duplicate.
+    - GE-120f: protective checks only, and only "can it refuse". This L1 covers
+      whatever is under review, including automation that is not a guard and never
+      refuses anything (a runner, a workflow step, a generator). Where GE-120f's
+      record already shows a guard refusing through its real way in, whether the
+      review may cite that instead of repeating it is a BA decision.
+    - BO-2900a / BP-1100c / BO-1300c: the proof-of-done test, epic-level outside-in
+      angle testing, and the spot-check panel hunting untested gaps. KI-TQ-007 draws
+      this line itself: those concern a TEST pointed at dead code; this concerns a
+      REVIEW METHOD that never leaves the source tree.
+    - BO-1400a-2: placement only. Placement is necessary for "the way the product
+      really runs it" in a fresh install, never sufficient.
+
+  QUESTION 4 IS NOT DECORATION. A component whose effect is real but unseen -- a
+  warning printed where no one reads it -- passes questions 1 to 3 and still protects
+  nobody. Keep "reaches the person it is meant for" in the L2 Then clauses.
+
+  documentation_triggers is [sequence-diagram]: the reviewer, the product's real way
+  in, and the output channel are three actors. BO-1400a-3 already draws the
+  BO-1400a review flow; extending that diagram is preferred over a second one.
+
+  Authored at the PO stage of /plan-feature; L1 only. BA decomposes to L2/L3.

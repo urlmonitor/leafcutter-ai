@@ -1,0 +1,70 @@
+{
+  "_comment": "BO-4500c-1: the ONE source of the shared review step's answer contract. The step (templates/scripts/open_pr.py) holds no copy of any of this except the single bootstrap answer printed when this file itself cannot be read. Adding a code or key is additive; renaming/removing a code or moving it between families is breaking and needs answer_version to change. Shape: config/open_pr_step.schema.json.",
+  "answer_version": 1,
+  "answer_keys": {
+    "status": null,
+    "reason_code": null,
+    "reason": null,
+    "pr_number": null,
+    "pr_url": null,
+    "path_used": null,
+    "head": null,
+    "base": null,
+    "account": null,
+    "detail": null,
+    "answer_version": null
+  },
+  "status_families": {
+    "opened": [],
+    "reused": [],
+    "refused": ["policy"],
+    "failed": ["step"]
+  },
+  "reason_codes": {
+    "policy": [
+      "policy_protected_branch",
+      "policy_detached_head",
+      "policy_no_remote",
+      "policy_base_is_head",
+      "policy_nothing_to_deliver",
+      "policy_title_missing",
+      "policy_body_file_missing",
+      "policy_body_file_not_found",
+      "policy_body_file_unreadable",
+      "policy_body_file_empty",
+      "policy_account_mismatch",
+      "policy_account_not_logged_in",
+      "policy_account_config_invalid",
+      "policy_unknown_option",
+      "policy_workspace_invalid"
+    ],
+    "step": [
+      "step_config_unreadable",
+      "step_gh_unavailable",
+      "step_git_unavailable",
+      "step_gh_output_unreadable",
+      "step_auth_status_unreadable",
+      "step_default_branch_unreadable",
+      "step_push_rejected",
+      "step_push_failed",
+      "step_probe_failed",
+      "step_probe_ambiguous",
+      "step_create_failed",
+      "step_rest_fallback_failed",
+      "step_repo_unresolved",
+      "step_unconfirmed",
+      "step_awaited_input",
+      "step_timed_out",
+      "step_internal_error"
+    ]
+  },
+  "cleared_environment_variables": ["GH_TOKEN", "GITHUB_TOKEN"],
+  "install_config": {
+    "derived": ".leafcutter/derived_skills_config.json",
+    "directories": [".claude", ".gemini", ".cursor", ".github", ".cline"],
+    "file": "skills_config.json"
+  },
+  "emu_block_marker": "createPullRequest",
+  "confirmation_attempts": 2,
+  "step_time_limit_seconds": 300
+}

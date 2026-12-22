@@ -23,7 +23,7 @@ criteria: |
     or renamed,
   And no pause record written by finalize carries the value "plan-feature" or
     lacks the "workflow" field.
-depends_on: [BO-2300e, BO-2300e-1]
+depends_on: [BO-2300e, BO-2300e-1, BO-2300e-2]
 assigned_agent: python-coder
 estimated_complexity: S
 declares_side_effect: true
@@ -46,10 +46,10 @@ it_requirements:
   post_write_commands:
     - "python scripts/build.py --target-dir ."
   constraints:
-    - "STAMPING LOCATION (same decision as BO-2300e-2): scripts/pause_store.py stamps the field from its required workflow argument. This AC's only change is passing that argument with value finalize on the one existing write command in finalize-feature.js pauseAtGate (the persistCmd). No new shell-runner step, no adoption of _shared/pause-store.js (ADR-086 §7.4 keeps that block plan-feature-only), no new _shared block (§7.1)."
+    - "STAMPING LOCATION (same decision as BO-2300e-2): scripts/pause_store.py stamps the field from its required workflow argument. The argument with value finalize on the one existing write command in finalize-feature.js pauseAtGate (the persistCmd) is added by BO-2300e-2 (amended 2026-12-22), so building either AC never leaves a writer failing. This AC owns proving it: both finalize gates' records carry workflow finalize. If BO-2300e-2 is already done when this AC is built, the code change may be empty and the tests below are the work; if the persistCmd lacks the argument, add it here. No new shell-runner step, no adoption of _shared/pause-store.js (ADR-086 §7.4 keeps that block plan-feature-only), no new _shared block (§7.1)."
     - "The one write command serves BOTH finalize gates, step-3.5-closure-gate and step-4-merge-gate; both must produce records carrying workflow finalize, not only the merge gate the criteria name."
     - "The value is the route name finalize, never the file name finalize-feature, and never inferred from the run id (finalize run ids are finalize-<branch> at the closure gate but the bare branch or args.run_id at the merge gate)."
-    - "MUST land in the same change as BO-2300e-2, which makes the store's workflow argument required; either AC alone leaves one writer failing every pause write."
+    - "Depends on BO-2300e-2, which makes the store's workflow argument required and passes it from both writers; building this AC pulls BO-2300e-2 in as a prerequisite."
     - "The merge gate's existing write confirmation and read-back (gate_id match) must keep passing with the stamped field present."
 test_intent:
   - clause: >-
@@ -184,7 +184,9 @@ notes: |
   Split from BO-2300e-2 because finalize writes its pause record through its
   own pause step, not through plan-feature's shared pause-store block, and
   ADR-086 §7.4 forbids giving that block a second consumer. The two writers are
-  separately testable and can land separately.
+  separately testable. They cannot land separately: since 2026-12-22 the
+  one-argument finalize call-site change ships with BO-2300e-2 (which makes the
+  argument required), and this AC depends on BO-2300e-2.
 
   The value is "finalize" (the route name used throughout ADR-086), not
   "finalize-feature" (the file name). Finalize run ids already start with

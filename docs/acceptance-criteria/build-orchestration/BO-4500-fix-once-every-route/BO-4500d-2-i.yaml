@@ -1,0 +1,222 @@
+id: BO-4500d-2-i
+title: "The catch-up step refuses on main, on the default branch the remote reports, and on no branch at all -- and says so when the default branch cannot be read"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-2.yaml"
+criteria: |
+  Given a workspace whose current branch is main, behind origin's main,
+  When the catch-up step is called,
+  Then the answer is refused with a reason naming the branch main,
+  And HEAD, the index and the working tree are exactly as before, and no merge is in progress.
+
+  Given origin reports its default branch as trunk, while the workspace's own local settings name
+    no default branch, and the workspace is on trunk,
+  When the step is called,
+  Then the answer is refused with a reason naming trunk.
+
+  Given origin reports its default branch as trunk and the workspace is on feature/x,
+  When the step is called,
+  Then the shared line it catches up with is origin/trunk, and the answer's shared_line names
+    origin/trunk.
+
+  Given a workspace with no current branch (a detached checkout),
+  When the step is called,
+  Then the answer is refused with a reason stating the workspace is on no branch.
+
+  Given a workspace on branch main-followup, behind origin's main,
+  When the step is called,
+  Then it catches up normally and the answer is merged.
+
+  Given origin does not report a default branch when asked,
+  When the step is called on feature/x,
+  Then the answer is refused with a reason stating the default branch could not be read from
+    origin,
+  And no merge is in progress after the call.
+depends_on: [BO-4500d-2]
+doc_links:
+  - path: CLAUDE.md
+    relationship: describes
+    status: exists
+    relevance: "'In-Place Workflow Specs -- Protected-Branch AC Required': a step that commits in place MUST refuse on the protected line."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Sibling refusal in the commit step (whole-name match, main-followup allowed). Same shape; the difference is that here the default branch is read from the remote, per coverage point 5."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The default branch is read from origin at call time, from the remote's own advertised HEAD. It
+    is never read from a local setting (refs/remotes/origin/HEAD, init.defaultBranch, a config key)
+    and never hard-coded. When origin does not report one, the answer is refused +
+    step_default_branch_unreadable, with no fallback to main, and before any merge starts.
+  - >-
+    Protected names, matched on the whole branch name and case-sensitively: the literal main, always,
+    plus the default branch origin reports. main-followup and similar names are not protected.
+    refused + policy_protected_branch names the branch. A workspace on no branch is refused +
+    policy_detached_head. Both refusals leave HEAD, the index and the working tree untouched.
+  - >-
+    One source for two uses: the default branch origin reports is also the shared line. shared_line
+    is "origin/<that name>", and base_branch on a conflict carries the same string.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-1
+  contract: "refused + policy_protected_branch / policy_detached_head / step_default_branch_unreadable; shared_line."
+test_intent:
+  - clause: "the answer is refused with a reason naming the branch main"
+    needs_test: true
+    reason: A step that commits in place must refuse on the protected line (repo CLAUDE.md), and quick-fix shipped without that guard once.
+  - clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    needs_test: true
+    reason: A refusal reached after the merge has started would leave main mid-merge, the worst place to leave it.
+  - clause: "the answer is refused with a reason naming trunk"
+    needs_test: true
+    reason: A step that hard-codes main or reads a local setting the workspace lacks would let a commit through to trunk.
+  - clause: "the shared line it catches up with is origin/trunk, and the answer's shared_line names origin/trunk"
+    needs_test: true
+    reason: Catching up with a hard-coded origin/main on a trunk project would judge against the wrong line.
+  - clause: "the answer is refused with a reason stating the workspace is on no branch"
+    needs_test: true
+    reason: A merge commit on a detached HEAD lands on no branch and is lost at the next checkout.
+  - clause: "it catches up normally and the answer is merged"
+    needs_test: true
+    reason: A prefix match on main would wrongly refuse main-followup, and the BA names that as the wrong version.
+  - clause: "the answer is refused with a reason stating the default branch could not be read from origin"
+    needs_test: true
+    reason: A silent fallback to main would hide an unreadable remote and could catch up with the wrong line.
+  - clause: "no merge is in progress after the call"
+    needs_test: true
+    reason: The refusal must come before any merge, otherwise it leaves state the answer does not describe.
+test_spec:
+  - name: test_workspace_on_main_is_refused_naming_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: reachability
+    description: "Workspace on main behind origin main; runs the step as a subprocess; asserts refused with policy_protected_branch and a reason naming main."
+    proves_clause: "the answer is refused with a reason naming the branch main"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the protected branch condition
+      - the gate always allows
+  - name: test_protected_refusal_leaves_head_index_tree_and_no_merge
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Snapshots HEAD, the index and the working tree before and after the main refusal; asserts equality and that no MERGE_HEAD exists."
+    proves_clause: "HEAD, the index and the working tree are exactly as before, and no merge is in progress"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+  - name: test_default_branch_trunk_is_refused_without_a_local_setting
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin's HEAD names trunk, the workspace has no refs/remotes/origin/HEAD and no init.defaultBranch, and it is on trunk; asserts refused naming trunk."
+    proves_clause: "the answer is refused with a reason naming trunk"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code main as the only protected name
+      - read the default branch from a local setting
+  - name: test_shared_line_follows_the_remote_default_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Origin default is trunk, workspace on feature/x; asserts the answer's shared_line is origin/trunk and the merge brought in trunk's commit."
+    proves_clause: "the shared line it catches up with is origin/trunk, and the answer's shared_line names origin/trunk"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - hard-code origin/main as the shared line
+  - name: test_detached_head_is_refused_as_on_no_branch
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: criterion
+    description: "Checks out a commit detached; asserts refused with policy_detached_head and a reason saying the workspace is on no branch."
+    proves_clause: "the answer is refused with a reason stating the workspace is on no branch"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - drop the detached head condition
+  - name: test_branch_named_main_followup_is_not_protected
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "Workspace on main-followup behind origin main; asserts merged."
+    proves_clause: "it catches up normally and the answer is merged"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - match the protected name by prefix
+  - name: test_unreadable_default_branch_is_refused_without_fallback_to_main
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: discrimination
+    description: "A git wrapper makes the remote default-branch query report nothing; asserts refused with step_default_branch_unreadable and a reason saying the default branch could not be read from origin."
+    proves_clause: "the answer is refused with a reason stating the default branch could not be read from origin"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+    must_catch:
+      - fall back to main when origin reports no default
+  - name: test_unreadable_default_branch_leaves_no_merge_in_progress
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    angle: failure
+    description: "Same run; asserts no MERGE_HEAD and an unchanged HEAD."
+    proves_clause: "no merge is in progress after the call"
+    code_file: templates/scripts/sync_with_main.py
+    to_be_created: true
+    convention_test_file: unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/sync_with_main.py
+  - unit_tests/scripts/test_bo4500b_2_ii_zero_inspected.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  COVERAGE POINT 5 (PROTECTED LINE). "Read from the remote, never hard-coded": the second scenario
+  proves the default branch comes from origin, not from a local setting the workspace might lack or
+  carry stale. main is refused even when origin's default is trunk (first scenario uses main;
+  whole-name match, so main-followup passes).
+
+  ONE SOURCE FOR TWO USES. The default branch origin reports is both the protected line and the
+  shared line the step catches up with (third scenario). ASSUMPTION: catching up with a line other
+  than the remote's default branch is out of scope. Risk if wrong: a project that integrates into a
+  non-default line needs an extra option later; additive.
+
+  DEFAULT BRANCH UNREADABLE (PO challenge 4) is refused as a step_ failure (may be transient), and
+  the step does not fall back to main. Refusal happens before any merge, so nothing is left in
+  progress.
+
+  Proposed codes: policy_protected_branch, policy_detached_head, step_default_branch_unreadable.

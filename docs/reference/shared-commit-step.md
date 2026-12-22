@@ -282,6 +282,7 @@ Call: `... notes.txt` against the failing hook, exit `1`. The hook's output does
 - [Agent Delivery Workflows](../architecture/agent_delivery_workflows.md) — where routes reach the commit phase.
 - [Build Orchestration](../architecture/components/build-orchestration.md) — the component that owns the shared commit step.
 - [Remedy Declarations](remedy-declarations.md) — how a check declares the remedy a handoff carries.
+- [Sync With Main Step](sync-with-main-step.md) — the sibling catch-up step (`sync_with_main.py`) and its one JSON answer.
 - `config/commit_step.json` — the vocabulary: answer keys, reason codes, retry ceilings and the wait limit.
 - `config/commit_step.schema.json` — the shape of that file.
 - `templates/scripts/commit_changes.py` — the step.

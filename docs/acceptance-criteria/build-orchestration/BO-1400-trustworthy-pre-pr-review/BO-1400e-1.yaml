@@ -1,0 +1,163 @@
+id: BO-1400e-1
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "The review questions live in one written question set that every review loads, so changing it once changes every review"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+criteria: |
+  Given one written question set holds the review questions for changed runnable parts
+    (what switches it on; does that survive a fresh install; set off through the real way in;
+    is the result seen) and the verdict rules for unanswered questions
+  And the pre-merge self-review and the independent spot-check panel each load that question
+    set and neither restates the questions in its own definition
+  When a fifth question, "does the part stop when its input is missing?", is added to the
+    question set and to nothing else
+  Then the next pre-merge self-review of a change adding the commit check
+    "check-widget-names" asks all five questions for it
+  And the next spot-check of the same change asks the same five questions in the same words
+  And neither review's own definition was edited to make that happen
+depends_on:
+  - BO-1400e
+  - BO-1400b-1
+  - BO-1400c-1
+  - BO-1400d-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400e.yaml"
+    relationship: parent
+    status: exists
+  - path: templates/agents/pr-reviewer.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      The one definition behind every pre-merge self-review on main: the ticket-build review
+      phase (build-ticket.js and build-feature.js), the fast lane's review step and on-demand
+      /pr-review all dispatch it. There is no pull-request pre-open route (corrected 2026-12-22).
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1300-independent-spot-check/BO-1300b-1.yaml"
+    relationship: related
+    status: exists
+    relevance: "The spot-check panel's reviewer angles; the panel is specified but not built (all BO-1300 records todo on 2026-12-21)."
+  - path: docs/known-issues/testing-quality/open-low-ki-tq-007.md
+    relationship: context
+    status: exists
+    relevance: "Correction 2: per-item is the wrong unit; an obligation remembered by the author of item nineteen is the defect class."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+- path: templates/agents/pr-reviewer.md
+  state: existing
+it_requirements:
+- The question set is one skill with the stable id review-question-set under templates/skills/; a review definition
+  declares that it loads the set through its existing frontmatter skills grant (mode always), so no new loading
+  mechanism or key is introduced.
+- After this record no question or verdict rule of the set appears in the reviewer's own body; the body only refers
+  to the set.
+- The set ships to consumer projects through the normal build from templates/ (ADR-001); deployed copies are regenerated,
+  never hand-edited.
+- The spot-check panel (BO-1300) is not built; its side of this record is met when that panel's definition grants
+  the same skill, and this record must not create a stand-in panel.
+delivers_to:
+  agent: python-coder
+  contract: Skill id 'review-question-set' at templates/skills/review-question-set/SKILL.md; a review definition
+    loads it by listing that id in its frontmatter skills (mode always). BO-1400e-2's commit-time check reads that
+    grant as the load declaration.
+expects_from: null
+test_intent:
+- clause: the next pre-merge self-review of a change adding the commit check "check-widget-names" asks all five
+    questions for it
+  needs_test: true
+  reason: Adding a question once and seeing every review ask it is the outcome that removes the per-item unit.
+- clause: the next spot-check of the same change asks the same five questions in the same words
+  needs_test: true
+  reason: The spot-check asking the same questions in the same words proves the set is shared, not copied.
+- clause: neither review's own definition was edited to make that happen
+  needs_test: true
+  reason: Leaving the review definitions unedited is the proof that the set, not each reviewer, carries the questions.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  This is the anti-per-item record: the questions are written once and loaded, never copied
+  into each reviewer. Copying them into the pre-merge self-review alone would reproduce the
+  unit KI-TQ-007 rejected.
+test_spec:
+  - name: test_bo_1400e_1_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The question set holds all four questions and the verdict rules in one skill, and a fifth question added there alone makes a stand-in reviewer that grants the skill ask all five for check-widget-names. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the next pre-merge self-review of a change adding the commit check \"check-widget-names\" asks all five questions for it"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400e_1_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A stand-in spot-check definition that grants the same skill loads byte-identical question text, so it asks the same five questions in the same words (the real panel is not built). Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the next spot-check of the same change asks the same five questions in the same words"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400e_1_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The reviewer definition grants review-question-set with mode always and its body holds no question or verdict rule of the set, so adding a question edits neither definition. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "neither review's own definition was edited to make that happen"
+    code_file: templates/agents/pr-reviewer.md
+  - name: test_bo_1400e_1_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the next pre-merge self-review of a change adding the commit check \"check-widget-names\" asks all five questions for it"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/agents/pr-reviewer.md
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings:
+  - file: templates/agents/pr-reviewer.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "The reviewer definition holds the frontmatter skills list (only signoff today) where the review-question-set grant with mode always is added."
+    decision: null
+file_findings_opened_files:
+  - templates/agents/pr-reviewer.md

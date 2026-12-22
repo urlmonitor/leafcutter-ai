@@ -34,6 +34,8 @@ declared_files:
     state: existing
   - path: templates/workflows-js/_shared/pause-store.js
     state: existing
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
 it_requirements:
   config_schema_fragment:
     description: "Shape of every pause record a plan-feature pause writes to .leafcutter/paused_runs/<run_id>.json after this change."
@@ -54,8 +56,8 @@ it_requirements:
     - "The only JS change allowed by this AC is adding the workflow argument (value plan-feature) to the existing write step in pauseAtGate in templates/workflows-js/_shared/pause-store.js. No new _shared block, no new adoption of the block, no additional shell-runner step, and no second consumer of pause-store.js (ADR-086 §7.4). Edit the _shared source only; plan-feature.js carries empty PAUSE-STORE markers that the build fills."
     - "A write without the workflow argument, with a value outside the closed set, or whose record JSON already carries a `workflow` key that disagrees with the argument, must be refused: nothing written, non-zero exit, one JSON error object on stdout, a WARNING on stderr (project error-handling policy)."
     - "The field must never be derived from context.route, the run id, or the gate id; context and every existing key (run_id, gate_id, question, context, status, created_at) are written unchanged."
-    - "MUST land in the same change as BO-2300e-3: once the argument is required, the finalize writer (finalize-feature.js pauseAtGate) fails every pause write until it passes the argument too. Landing this AC alone breaks finalize's step-4-merge-gate pause (pause_persist_failed) and silently loses its step-3.5-closure-gate record (that gate does not confirm its write)."
-    - "Call-site audit required (CLAUDE.md 'Function Signature Extension'): every caller of the store's write path (CLI and any direct callers of the write function in tests) passes the workflow in the same change."
+    - "THIS AC ALSO CHANGES THE FINALIZE WRITER (amended 2026-12-22, consistency review): once the argument is required, the finalize writer (finalize-feature.js pauseAtGate, the one persistCmd) fails every pause write until it passes the argument too. So this AC adds the workflow argument with value finalize to that persistCmd in the same change. Without it, building this AC alone (its build set does not include BO-2300e-3) breaks finalize's step-4-merge-gate pause (pause_persist_failed) and silently loses its step-3.5-closure-gate record (that gate does not confirm its write). The finalize change is one argument on the existing command: no new shell-runner step, no adoption of _shared/pause-store.js. BO-2300e-3 owns the tests proving both finalize gates' records carry workflow finalize."
+    - "Call-site audit required (CLAUDE.md 'Function Signature Extension'): every caller of the store's write path (both JS writers, the CLI, and any direct callers of the write function in tests) passes the workflow in the same change. A finalize pause driven under the harness must still be accepted by the real store after this AC alone."
     - "The plan-feature persist read-back (pauseRecordDiff in pause-store.js) tolerates extra fields, so a store-stamped `workflow` must not make a confirmed pause read as pause_persist_failed; verify this on the real read-back path."
     - "pause_store.py is already deployed through AGENT_SUPPORT_SCRIPT_FILES (scripts/build_phases_script_deploy.py); this AC adds no new deployed file."
 test_intent:

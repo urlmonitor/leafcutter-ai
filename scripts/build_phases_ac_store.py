@@ -487,7 +487,8 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
         "diagram_types.json",
         "skill_registry.json",
         "guardrail_gates.yaml",
-        "paths.json", "surface_craft_map.yaml", "commit_step.json",
+        "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
+        "open_pr_step.json",  # BO-4500c-1
         # BP-900b-5: read by the deployed commit_classifier.py and
         # commit_pattern_learner.py (commit.md Step 2a), and by agent prompts
         # (onboard.md and test-writer.md read the defaults; test-writer.md

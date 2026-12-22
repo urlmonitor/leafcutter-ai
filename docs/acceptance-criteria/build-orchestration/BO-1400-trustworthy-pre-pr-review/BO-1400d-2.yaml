@@ -1,0 +1,131 @@
+id: BO-1400d-2
+components:
+  - build_orchestration
+  - review_system
+  - testing_quality
+readiness: approved
+priority: medium
+title: "Work with no way in of its own is accepted only with a visible reason that names what reaches it"
+component: build-orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
+criteria: |
+  Given a change under pre-merge review adds a helper "normalise_widget_name" that nothing
+    switches on directly
+  And the commit check "check-widget-names", which has its own switch-on record, calls
+    "normalise_widget_name" at one named file and line
+  When the review composes its verdict for "normalise_widget_name"
+  Then the review records "normalise_widget_name" as reached through other work, naming the
+    caller "check-widget-names", the file and line of the call, and the caller's own
+    switch-on record
+  And the record is shown in the review output and is not reported as INCONCLUSIVE
+  And when the review cannot name a caller that is itself switched on, the record for
+    "normalise_widget_name" is INCONCLUSIVE, and the statement "it is a helper" without a
+    named caller is not accepted as a reason
+depends_on:
+  - BO-1400d
+  - BO-1400d-1
+doc_links:
+  - path: "docs/acceptance-criteria/build-orchestration/BO-1400-trustworthy-pre-pr-review/BO-1400d.yaml"
+    relationship: parent
+    status: exists
+  - path: "docs/acceptance-criteria/build-orchestration/BO-2900-runtime-reachability-guard/BO-2900d.yaml"
+    relationship: related
+    status: exists
+    relevance: "Same exemption shape for the reachability guard; applied here to the review."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+- path: templates/skills/review-question-set/SKILL.md
+  state: to_be_created
+it_requirements:
+- An exemption names the caller part, the file and line of the call, and the caller's own switch-on record; the
+  caller's switch-on must itself be established, so every exemption chain ends in a part that is switched on.
+- The call site is found by a shown search, like a switch-on record (BO-1400b-1).
+delivers_to:
+  agent: llm-expert
+  contract: 'Exemption record per changed part with no switch-on of its own: {part: str, reached_through: {caller:
+    str, file: str, line: int, caller_switch_on_record: str} | null}; null means the part is INCONCLUSIVE. Consumed
+    by BO-1400d-2-i, which names a reason that never qualifies.'
+expects_from:
+  ac_id: BO-1400d-1
+  contract: "The INCONCLUSIVE verdict this exemption is an alternative to."
+test_intent:
+- clause: the review records "normalise_widget_name" as reached through other work, naming the caller "check-widget-names",
+    the file and line of the call, and the caller's own switch-on record
+  needs_test: true
+  reason: Recording the named caller, call site and caller's switch-on is the accepted exemption shape.
+- clause: the record is shown in the review output and is not reported as INCONCLUSIVE
+  needs_test: true
+  reason: Not reporting a properly exempted helper as INCONCLUSIVE prevents false blame.
+- clause: when the review cannot name a caller that is itself switched on, the record for "normalise_widget_name"
+    is INCONCLUSIVE, and the statement "it is a helper" without a named caller is not accepted as a reason
+  needs_test: true
+  reason: Refusing 'it is a helper' without a caller is the rule that stops unwired code passing as a helper.
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
+superseded_by: null
+covered_by:
+  - BO-1400d-2-i
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+test_spec:
+  - name: test_bo_1400d_2_c1
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires normalise_widget_name to be recorded as reached through other work, naming caller check-widget-names, file and line of the call, and the caller's own switch-on record. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the review records \"normalise_widget_name\" as reached through other work, naming the caller \"check-widget-names\", the file and line of the call, and the caller's own switch-on record"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_c2
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires the record to appear in the review output and not be reported INCONCLUSIVE. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "the record is shown in the review output and is not reported as INCONCLUSIVE"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_c3
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The skill requires INCONCLUSIVE when no switched-on caller can be named, and rejects 'it is a helper' without a named caller. Static check of the skill text: it proves the written rule, not that a model obeys it."
+    proves_clause: "when the review cannot name a caller that is itself switched on, the record for \"normalise_widget_name\" is INCONCLUSIVE, and the statement \"it is a helper\" without a named caller is not accepted as a reason"
+    code_file: templates/skills/review-question-set/SKILL.md
+    to_be_created: true
+    convention_test_file: unit_tests/agents/test_acd_2500e_1.py
+  - name: test_bo_1400d_2_reachable_from_real_entry
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: "Running the real build (scripts/build.py --target-dir <throwaway>) as a subprocess exits 0 and deploys the review-question-set skill, carrying the text this record requires, into the throwaway target."
+    proves_clause: "the review records \"normalise_widget_name\" as reached through other work, naming the caller \"check-widget-names\", the file and line of the call, and the caller's own switch-on record"
+    code_file: scripts/build.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/build.py
+  - templates/skills/review-question-set/SKILL.md
+  - unit_tests/agents/test_acd_2500e_1.py
+file_findings: []
+file_findings_opened_files: []

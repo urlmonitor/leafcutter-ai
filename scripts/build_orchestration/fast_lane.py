@@ -124,7 +124,8 @@ from _fl_lifecycle import (
     check_no_stale_todo,
     claim_build_set,
     filter_already_claimed,
-    mark_done_built_acs,
+    mark_done_built_acs,  # noqa: F401 — re-exported; main() now calls mark_done_leaves_then_composites
+    mark_done_leaves_then_composites,
     release_claim,
 )
 from _fl_producibility import compute_producibility_verdict
@@ -488,7 +489,8 @@ def main(argv: list[str] | None = None) -> int:
       (whole set already in_progress) or an I/O error occurs.
     * ``release``: always 0 (idempotent; releasing a todo AC is a no-op).
     * ``mark_done``: 0 when all ACs are done (all_done=True); 1 when any
-      AC in the set is still not done (stale-todo guard).
+      AC in the set is still not done (stale-todo guard). A built parent
+      with an unfinished child is left todo and not counted (BO-2400f-9-ii).
 
     Args:
         argv: Argument list.  Defaults to ``sys.argv[1:]`` when ``None``.
@@ -609,12 +611,16 @@ def main(argv: list[str] | None = None) -> int:
             verdict = verify_done_eligible(ac_id, ac_root=ac_root, test_root=test_root)
             if verdict["eligible"]:
                 covered_ac_ids.append(ac_id)
-        mark_result = mark_done_built_acs(ac_ids, covered_ac_ids, ac_root=ac_root)
-        stale_result = check_no_stale_todo(ac_ids, ac_root=ac_root)
+        mark_result = mark_done_leaves_then_composites(
+            ac_ids, covered_ac_ids, ac_root=ac_root, test_root=test_root
+        )
+        # BO-2400f-9-ii: a deferred parent (unfinished child) stays todo and is not stale.
+        stale_result = check_no_stale_todo(mark_result["stale_checked"], ac_root=ac_root)
         mark_done_payload = {
             "marked_done": mark_result["marked_done"],
             "all_done": stale_result["all_done"],
             "stale": stale_result["stale"],
+            "deferred_composites": mark_result["deferred_composites"],
         }
         print(json.dumps(mark_done_payload))
         return 0 if stale_result["all_done"] else 1
@@ -672,4 +678,8 @@ if __name__ == "__main__":
 # - 2026-12-09 [python-coder/TQ-500f-3-vii]: _judge_red_baseline routes .ts/.tsx
 #   covers tags to vitest (_fl_vitest_red) and only .py tags to pytest (now via
 #   _run_python_tests); an unrunnable vitest is js_test_runner_unavailable.
+# - 2026-12-22 [python-coder/BO-2400f-9-ii]: mark_done calls
+#   mark_done_leaves_then_composites (the check-done-proof hook's composite rule)
+#   and runs the stale-todo guard over its stale_checked set; the payload gains
+#   deferred_composites. Fixes the BO-4500c-2 run that could not ship.
 # ====================================================================

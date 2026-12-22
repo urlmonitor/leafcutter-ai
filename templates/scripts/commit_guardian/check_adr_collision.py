@@ -61,58 +61,26 @@ Exit Codes:
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+
+_THIS_DIR = str(Path(__file__).resolve().parent)
+if _THIS_DIR not in sys.path:
+    sys.path.insert(0, _THIS_DIR)
+
+from _adr_git import ReadFailure, run_git as _run_git  # type: ignore[import]  # noqa: E402
+from _adr_merge_import import (  # type: ignore[import]  # noqa: E402
+    collect_claims,
+    find_foreign_claim,
+    is_merge_head_import,
+    merge_head_sha,
+)
 
 # Pattern matching ADR filename integers: ADR-NNN-<slug>.md
 _ADR_INT_RE = re.compile(r"ADR-(\d+)-.*\.md$", re.IGNORECASE)
 
 _HOOK_PREFIX = "[check_adr_collision]"
-_GIT_TIMEOUT_SECONDS = 30
-
-
-class ReadFailure(Exception):
-    """Raised when a required git read could not be completed.
-
-    Marks the boundary ADR-029 Amendment 1 requires: a ReadFailure means the
-    decision-number sequence was not established, so the caller must not
-    report success. This is distinct from any exception raised after every
-    read has already completed, which is a bug in this guard's own reporting
-    and must stay fail-open.
-    """
-
-
-def _run_git(*args: str, cwd: str | None = None) -> tuple[int, str, str]:
-    """Run a git command and return (returncode, stdout, stderr).
-
-    Args:
-        args: Git command arguments (without the leading 'git'), passed as
-            positional args.
-        cwd: Working directory to run the command in.
-
-    Returns:
-        tuple[int, str, str]: Return code, stdout text, stderr text.
-
-    Raises:
-        ReadFailure: When git itself could not be invoked (binary missing,
-            process could not be started, or the call timed out).
-    """
-    try:
-        result = subprocess.run(
-            ["git", *args],
-            capture_output=True,
-            text=True,
-            check=False,
-            cwd=cwd,
-            timeout=_GIT_TIMEOUT_SECONDS,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise ReadFailure(  # noqa: TRY003
-            f"git unavailable while running 'git {' '.join(args)}': {exc}"
-        ) from exc
-    return result.returncode, result.stdout, result.stderr
 
 
 def get_staged_adr_entries() -> list[tuple[int, str]]:
@@ -331,6 +299,57 @@ def _is_merge_in(num: int, path: str, committed: set[int]) -> bool:
     return rc_head != 0
 
 
+def _classify_staged(
+    entries: list[tuple[int, str]], committed: set[int]
+) -> tuple[list[int], list[tuple[int, str]]]:
+    """Split staged ADR files into (authored numbers, MERGE_HEAD imports).
+
+    Files merged in from origin/main are dropped (excused); a file identical to
+    the one MERGE_HEAD carries is an import, judged by _foreign_claims; every
+    other file was authored here.
+
+    Args:
+        entries: (number, path) per staged ADR file.
+        committed: ADR integers already on origin/main.
+
+    Returns:
+        tuple: authored numbers, and (number, path) pairs for MERGE_HEAD imports.
+
+    Raises:
+        ReadFailure: When MERGE_HEAD exists but cannot be read.
+    """
+    merge_head = merge_head_sha()
+    authored: list[int] = []
+    imports: list[tuple[int, str]] = []
+    for num, path in entries:
+        if _is_merge_in(num, path, committed):
+            continue
+        if merge_head and is_merge_head_import(path, merge_head):
+            imports.append((num, path))
+        else:
+            authored.append(num)
+    return authored, imports
+
+
+def _foreign_claims(imports: list[tuple[int, str]]) -> dict[int, str]:
+    """Return {number: description} for imports whose number another ADR file claims.
+
+    An import is its own claim on its number; only a DIFFERENT (path, blob) on
+    origin/main, any remote branch, or HEAD makes the number contested.
+
+    Args:
+        imports: (number, path) pairs from _classify_staged.
+
+    Returns:
+        dict[int, str]: Contested numbers with the other claimant described.
+    """
+    if not imports:
+        return {}
+    claims = collect_claims()
+    found = {num: find_foreign_claim(num, path, claims) for num, path in imports}
+    return {num: desc for num, desc in found.items() if desc}
+
+
 def _emit_collision(num: int, source: str, suggestion_pool: set[int]) -> None:
     """Print a collision error block for one contested ADR number.
 
@@ -377,23 +396,23 @@ def _run_collision_check() -> int:
     # Filter FILE BY FILE, not number by number: a merge that brings an
     # upstream ADR in excuses that file only. Any other staged file claiming
     # the same number was authored here and must still be judged.
-    staged_numbers = [
-        num
-        for num, path in staged_entries
-        if not _is_merge_in(num, path, committed)
-    ]
+    authored, imports = _classify_staged(staged_entries, committed)
+    foreign = _foreign_claims(imports)
+    staged_numbers = authored + [num for num, _ in imports]
     if not staged_numbers:
         return 0
 
-    cross_collisions = {n for n in staged_numbers if n in all_taken}
+    cross_collisions = {n for n in authored if n in all_taken}
     self_collisions = _find_self_collisions(staged_numbers)
-    collisions = cross_collisions | self_collisions
+    collisions = cross_collisions | self_collisions | set(foreign)
     if not collisions:
         return 0
 
     suggestion_base = all_taken | set(staged_numbers)
     for num in sorted(collisions):
-        if num in committed:
+        if num in foreign:
+            source = f"by a different ADR file: {foreign[num]}"
+        elif num in committed:
             source = "origin/main"
         elif num in inflight:
             source = "in-flight remote branch"
@@ -491,5 +510,15 @@ DECISION HISTORY
   passes the double-claim -- verified against the test. Git-call cost per
   staged ADR: one 'git diff --cached' removed, one 'cat-file -e origin/main:'
   added, and the latter only for numbers already known to be upstream.
+- 2026-12-21 [python-coder/GE-122a-1-ii]: Stopped the guard reporting "already
+  claimed" against a file merged in from a NON-main branch. The exemption only
+  knew origin/main, so an ADR brought in by merging origin/<other-branch> was
+  judged authored and collided with that same branch's in-flight copy. A staged
+  file whose blob equals MERGE_HEAD:<path> and which is absent from HEAD is now
+  an import (_adr_merge_import.py); its number stays contested only when a
+  DIFFERENT (path, blob) claims it on origin/main, any remote branch or HEAD,
+  and imports still count toward duplicate-within-commit detection. An
+  unreadable MERGE_HEAD raises ReadFailure (fail-closed). ReadFailure/_run_git
+  moved unchanged to _adr_git.py so this file does not grow.
 ====================================================================
 """
