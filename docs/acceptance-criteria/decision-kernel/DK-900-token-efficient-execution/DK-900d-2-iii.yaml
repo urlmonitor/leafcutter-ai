@@ -57,6 +57,7 @@ it_requirements:
   - The failure gate payload carries the shared commit step's JSON answer unchanged and names the stage that was not saved.
   - The drafted files are neither committed, discarded nor moved by a hook_failed or refused save.
   - 'The failure gate for hook_failed offers exactly the §9.1 answers ''retry'', ''redraft'' and ''cancel'' (''accept_partial'' is not offered: nothing partial was produced). ''retry'' re-runs only the shared commit step for the same stage files; ''redraft'' is the fresh authoring step of DK-900d-3; neither starts a repair model step. The gate never ends the run on its own (§9.1).'
+  - 'The answers a failure gate offers come from the single failure-kind to answers map in kernel/graphs/node_failure.py (BO-4600e-5), never hard-coded per gate: every M2 kind offers retry, redraft and cancel; a PARTIAL result adds accept_partial; a WAITING result with no routable addressee offers only redraft and cancel.'
   - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
 test_intent:
   - clause: the IT PO step does not start
@@ -96,6 +97,9 @@ amended_by:
     date: '2026-12-22'
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): hook_failed now waits at an M2 failure gate offering the §9.1 answers retry / redraft / cancel (was "retry save" / "edit" / "cancel" at the same gate); refused is an M3 restartable stop continued by resume (§9.3, §9.4, §9.7); nothing_to_commit is not a failure and the run carries on (user decision, BrainCandy, 2026-12-22). Title, criteria, it_requirements, test_intent, test_spec and notes updated; the "Risk if wrong ... restart path" note removed; roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
+    by: adr-alignment
+  - reason: 'Planning Flow alignment (2026-12-23): it_requirement added that the offered answers come from the single failure-kind to answers map in kernel/graphs/node_failure.py (BO-4600e-5), not hard-coded per gate.'
+    date: '2026-12-23'
     by: adr-alignment
 superseded_by: null
 covered_by: []
