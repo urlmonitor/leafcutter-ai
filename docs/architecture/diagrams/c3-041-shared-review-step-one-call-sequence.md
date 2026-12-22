@@ -86,13 +86,13 @@ sequenceDiagram
     S->>R: git push --set-upstream origin head (never forced)
     S--xC: EXIT failed [step_] step_push_rejected, step_push_failed
     S->>R: git ls-remote --heads origin head
-    S--xC: EXIT failed [step_] step_unconfirmed - the branch is not on the remote after the push
+    S--xC: EXIT failed [step_] step_unconfirmed - the branch is not on the remote at the workspace's head commit
 
     Note over S,G: 6. look up an open review for the head, in the target repository
     S->>G: gh pr list --repo H/O/N --head head --state open
-    G-->>S: open reviews whose head is the branch
-    S--xC: EXIT failed [step_] step_probe_failed, step_gh_output_unreadable - an unreadable look-up is never read as none
-    S--xC: EXIT failed [step_] step_probe_ambiguous - more than one open review for the head
+    G-->>S: open reviews whose head is the branch (fork reviews ignored)
+    S--xC: EXIT failed [step_] step_probe_failed - a failed or unreadable look-up is never read as none
+    S--xC: EXIT failed [step_] step_probe_ambiguous - several open reviews and not exactly one on the base
     alt one open review - reused, nothing created or edited
         S->>S: carry that review into 8
     else no open review - 7. create
@@ -101,22 +101,23 @@ sequenceDiagram
         S--xC: EXIT refused [policy_] policy_nothing_to_deliver - the branch holds nothing the base lacks
         S->>G: gh pr create --repo H/O/N --head head --base base --title T --body-file B
         G->>R: create one review
-        S--xC: EXIT failed [step_] step_gh_output_unreadable - gh pr create printed no review address
-        S--xC: EXIT failed [step_] step_create_failed - gh pr create failed without the EMU createPullRequest error
-        opt only on the EMU createPullRequest error
-            S->>G: gh api -X POST repos/O/N/pulls with title, head, base and the body from B
+        S--xC: EXIT failed [step_] step_create_failed - gh pr create failed without the EMU denial
+        opt only on the EMU denial (Enterprise Managed User and createPullRequest in one output)
+            S->>G: gh api -X POST repos/O/N/pulls with title, head, base and the body from file B
             G->>R: create one review
             S--xC: EXIT failed [step_] step_rest_fallback_failed - the REST attempt opened no review
         end
+        Note over S,G: after a failed creation the step looks once more and reuses a review opened meanwhile
     end
 
     Note over S,G: 8. confirm against observable state
-    loop up to confirmation_attempts reads, until exactly one review is seen
-        S->>G: gh pr list --repo H/O/N --head head --state open - read the review back
+    S->>R: git ls-remote --heads origin head - the branch at the workspace's head commit
+    loop confirmation_attempts look-ups, confirmation_interval_seconds apart
+        S->>G: gh pr list --repo H/O/N --head head --state open - the reused review by number, a new one on the base
     end
-    S--xC: EXIT failed [step_] step_probe_failed, step_gh_output_unreadable - the read-back cannot be read
-    S--xC: EXIT failed [step_] step_probe_ambiguous - more than one open review for the head
-    S--xC: EXIT failed [step_] step_unconfirmed - the review cannot be seen after it was reported
+    S--xC: EXIT failed [step_] step_probe_failed - the read-back cannot be read
+    S--xC: EXIT failed [step_] step_probe_ambiguous - several reviews on the base
+    S--xC: EXIT failed [step_] step_unconfirmed - the branch or the review cannot be seen after it was reported
 
     Note over S: at any step
     S--xC: EXIT failed [step_] step_timed_out - the step's time limit was reached
@@ -162,9 +163,9 @@ which have no reason-code family.
 | 2 and 3 account | failed / refused | `step_` / `policy_` | `step_gh_unavailable`, `step_auth_status_unreadable` / `policy_account_not_logged_in`, `policy_account_mismatch` |
 | 4 default branch | failed / refused | `step_` / `policy_` | `step_default_branch_unreadable`, `step_gh_output_unreadable` / `policy_protected_branch`, `policy_base_is_head` |
 | 5 push | failed | `step_` | `step_push_rejected`, `step_push_failed`, `step_unconfirmed` |
-| 6 look-up | failed | `step_` | `step_probe_failed`, `step_gh_output_unreadable`, `step_probe_ambiguous` |
-| 7 create | failed / refused | `step_` / `policy_` | `step_probe_failed`, `step_gh_output_unreadable`, `step_create_failed`, `step_rest_fallback_failed` / `policy_nothing_to_deliver` |
-| 8 read-back | failed | `step_` | `step_probe_failed`, `step_gh_output_unreadable`, `step_probe_ambiguous`, `step_unconfirmed` |
+| 6 look-up | failed | `step_` | `step_probe_failed`, `step_probe_ambiguous` |
+| 7 create | failed / refused | `step_` / `policy_` | `step_probe_failed`, `step_create_failed`, `step_rest_fallback_failed` / `policy_nothing_to_deliver` |
+| 8 read-back | failed | `step_` | `step_probe_failed`, `step_probe_ambiguous`, `step_unconfirmed` |
 | any step | failed | `step_` | `step_timed_out`, `step_internal_error` |
 
 `step_awaited_input` is in the contract but not drawn. No path of the step produces it: every
@@ -191,10 +192,8 @@ ORDER OF ONE CALL in BO-4500c-4's notes. Three places differ in detail:
 | 4. refuse a protected or detached head | The detached head is refused at the end of step 1, before any gh call. The protected-head refusal is in step 4. Both happen before anything leaves the workspace. |
 | 7. if none: create | Before creating, the step refuses a branch that holds nothing the base lacks (`policy_nothing_to_deliver`, BO-4500c-3-iv), judged against the base as the remote holds it. |
 
-A title given with `--title-file` that is not found, cannot be read or is empty currently ends
-`failed` with `step_internal_error`: the step derives codes for those cases that the contract
-does not list, so the answer composer replaces them. The diagram draws `policy_title_missing`
-only, the title code the contract holds.
+A title given with `--title-file` that is not found, cannot be read or is empty is refused
+`policy_title_missing`, the one title code the contract holds; the reason names the file.
 
 ## Legend
 
@@ -207,8 +206,8 @@ only, the title code the contract holds.
 | Dashed arrow with a cross (`--x`) | An EXIT: the call ends refused or failed with its one answer |
 | `Note over` | The step number from BO-4500c-4's notes, or a condition that holds for every call |
 | `alt` / `else` | Reuse or create. Exactly one happens |
-| `opt` | The REST attempt, only on the EMU `createPullRequest` error |
-| `loop` | The confirming read-back, at most `confirmation_attempts` times |
+| `opt` | The REST attempt, only on the EMU denial of `createPullRequest` |
+| `loop` | The confirming read-back: `confirmation_attempts` look-ups, `confirmation_interval_seconds` apart |
 
 ## Cross-Links
 
@@ -231,5 +230,10 @@ DECISION HISTORY
   lists this diagram in its children: and links it, and the prose Parent: line stays. Steps 1 to 5 follow open_pr.py as built; steps 6 to 8 follow BO-4500c-4's
   notes and the code present on the branch, naming only codes that exist in
   config/open_pr_step.json.
+- 2026-12-22 [BO-4500c-4 build]: Redrawn to the step as built for -4-i .. -4-vi: look-up and
+  read-back faults are step_probe_failed only, fork reviews ignored, the EMU denial needs both
+  markers, a failed creation looks once more for a review opened meanwhile, confirmation checks
+  the remote branch at the head commit and spaces its look-ups, and an unreadable title file is
+  policy_title_missing.
 ====================================================================
 -->
