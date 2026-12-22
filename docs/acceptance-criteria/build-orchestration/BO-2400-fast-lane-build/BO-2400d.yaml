@@ -23,7 +23,10 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - reason: "child_limit_override 8 and three new children (BO-2400d-6, -7, -8: one name for the token counts). Criteria unchanged."
+    date: '2026-12-22'
+    by: BrainCandy
 superseded_by: null
 covered_by:
   - BO-2400d-1
@@ -35,6 +38,7 @@ covered_by:
   - BO-2400d-7
   - BO-2400d-8
 implemented_by: []
+child_limit_override: 8  # 8 L2 children vs the cap of 5; temporary waiver, approved by the user 2026-12-22. BO-2400d-6, -7 and -8 cannot sit under -1, -3 or -4 (all done; an open child would make them falsely done), and BO-2400 is full at 7 L1s. The next child needs an ac-tree-split, not a further bump.
 documentation_triggers: [reference-doc, how-to]
 change_target: pipeline
 risk_surface: internal
