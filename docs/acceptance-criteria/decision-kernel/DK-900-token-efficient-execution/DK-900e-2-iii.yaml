@@ -31,10 +31,10 @@ criteria: |
 depends_on:
 - DK-900e-2
 doc_links:
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
-    relevance: 'A1.3: the index is derived and never canonical. A1.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result; listing never needs Neo4j. A1.2: the run list reads the run directories, never the index.'
+    relevance: 'A2.3: the index is derived and never canonical. A2.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result; listing never needs Neo4j. A2.2: the run list reads the run directories, never the index.'
   - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900g-2-i.yaml
     relationship: related
     status: exists
@@ -55,12 +55,12 @@ declared_files:
     state: to_be_created
 it_requirements:
   - 'The index status is one run-control operation in kernel/graphs/run_control.py with one command in kernel/graphs/cli.py; it prints exactly one JSON object with stable field names (at least state, reason_code, reason, and address when one is configured) and a documented exit code, and returns the same object to an agent session, Atlas and the terminal (ADR-085 section 1.4).'
-  - 'Answer mapping to ADR-084 Amendment 1 A1.4: the answer state is always "unavailable" for both failure cases; reason_code "disabled" (plain-words reason "not configured") is A1.4''s "reports itself as disabled", reason_code "unreachable" (plain-words reason "not reachable" naming the configured address) is A1.4''s "reported as unavailable". No other answer word is introduced for these cases.'
+  - 'Answer mapping to ADR-084 Amendment 2 A2.4: the answer state is always "unavailable" for both failure cases; reason_code "disabled" (plain-words reason "not configured") is A2.4''s "reports itself as disabled", reason_code "unreachable" (plain-words reason "not reachable" naming the configured address) is A2.4''s "reported as unavailable". No other answer word is introduced for these cases.'
   - 'Never empty: when the index cannot be asked, the object carries no run count and no run list field at all, so no consumer can read the failure as zero runs or an empty list (ADR-062).'
   - 'The Neo4j address is read through the existing kernel config (decided 2026-12-21): knowledge.neo4j_uri_env names the environment variable that holds the address (LEAFCUTTER_NEO4J_URI in config/kernel_config.default.json; the config schema never holds the address itself), and knowledge.backend is none or neo4j. Not configured means backend none or that variable unset or empty; this check opens no network connection. No new declaration key is added. This operation is the first reader of neo4j_uri_env and must read the config without importing kernel.scheduler, kernel.capabilities or kernel.service.'
   - 'The reachability probe is bounded: the configured-but-down answer returns within 2 seconds on a typical developer machine and never waits on an unbounded network timeout.'
-  - 'Neo4j stays optional (A1.4): the status operation imports any Neo4j driver lazily and only when an address is configured; neo4j is never added to templates/bin/requirements-standalone-graph.txt, and a configured address with no driver installed still answers "unavailable" with a stable reason code rather than failing.'
-  - 'Separation from run control (A1.2, A1.3): the status operation is the only run-control code that contacts Neo4j; run list, run status, start, wait and answer never consult the index, and the status operation never opens checkpoints.sqlite or writes to any run directory.'
+  - 'Neo4j stays optional (A2.4): the status operation imports any Neo4j driver lazily and only when an address is configured; neo4j is never added to templates/bin/requirements-standalone-graph.txt, and a configured address with no driver installed still answers "unavailable" with a stable reason code rather than failing.'
+  - 'Separation from run control (A2.2, A2.3): the status operation is the only run-control code that contacts Neo4j; run list, run status, start, wait and answer never consult the index, and the status operation never opens checkpoints.sqlite or writes to any run directory.'
   - 'Must be provable offline: no test needs a running Neo4j; the not-reachable case uses an address on which nothing listens.'
 test_intent:
   - clause: in case A both receive the answer "unavailable" with the reason "not configured"
@@ -105,11 +105,11 @@ notes: |
   "Index-Status-Befehl"). DK-900g-2-i asserts that asking the derived run index reports it as
   unavailable, not as an empty result; the IT PO found no AC that builds that query. DK-900e is
   at its five-L2 cap, so this is an L3 under DK-900e-2 (run list and status).
-  WORDING vs ADR-084 Amendment 1 A1.4: A1.4 says an index with no Neo4j configured "reports itself
+  WORDING vs ADR-084 Amendment 2 A2.4: A2.4 says an index with no Neo4j configured "reports itself
   as disabled". The user's decision is that both cases answer "unavailable" with the reason; here
-  "not configured" is the reason that corresponds to A1.4's "disabled". If the IT PO keeps a
+  "not configured" is the reason that corresponds to A2.4's "disabled". If the IT PO keeps a
   separate "disabled" answer word, it must still never look like an empty result.
-  Out of scope here: what the index answers when Neo4j is reachable (the projection itself, A1.3).
+  Out of scope here: what the index answers when Neo4j is reachable (the projection itself, A2.3).
 test_spec:
   - name: test_unconfigured_index_status_is_unavailable_not_configured
     target_dir: unit_tests/standalone_agent/

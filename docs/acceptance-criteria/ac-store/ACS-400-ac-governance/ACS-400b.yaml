@@ -8,7 +8,7 @@ component: ac-store
 level: L1
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Status and traceability fields remain open to any agent that does the work.
 

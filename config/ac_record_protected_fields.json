@@ -1,0 +1,21 @@
+{
+  "schema": "ac_record.protected_fields.v1",
+  "protected": [
+    {"field": "criteria", "values": "any", "requires": "requirement_defining_role",
+     "reason": "criteria is the requirement itself (ACS-400a, ACS-400b)"},
+    {"field": "title", "values": "any", "requires": "requirement_defining_role",
+     "reason": "title defines what the requirement asks for (ACS-400b)"},
+    {"field": "req_status", "values": "any", "requires": "requirement_defining_role",
+     "reason": "req_status is a requirement-defining field (ACS-400b)"},
+    {"field": "depends_on", "values": "any", "requires": "requirement_defining_role",
+     "reason": "depends_on decides when the work may start (ACS-400b)"},
+    {"field": "test_required", "values": "any", "requires": "requirement_defining_role",
+     "reason": "test_required decides what the requirement demands; with test_rationale it is a done waiver"},
+    {"field": "test_rationale", "values": "any", "requires": "requirement_defining_role",
+     "reason": "test_rationale with test_required false waives the covering test"},
+    {"field": "readiness", "values": ["approved"], "requires": "person_approval",
+     "reason": "a requirement becomes approved only on a person's approval (ADR-078, ADR-085)"},
+    {"field": "work_status", "values": ["done"], "requires": "done_proof",
+     "reason": "work is recorded done only with a passing done proof (ACS-1800e)"}
+  ]
+}

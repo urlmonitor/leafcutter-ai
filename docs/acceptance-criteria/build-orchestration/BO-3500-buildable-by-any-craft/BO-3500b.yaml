@@ -22,6 +22,10 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-013 is exactly this shape: 'a single documentation child anywhere in a subtree makes that whole subtree unbuildable by the lane', and the operator cannot avoid it because sets are resolved from the store rather than chosen."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "Mixed-set delivery is route behaviour (per-craft phase loop, outcome accounting, one commit and one PR). ADR-086 §7.1 freezes that work in fast-lane-ship.js and §2.2 places it on the AC-driven build graph, so this feature is not buildable until stage A exists."
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy

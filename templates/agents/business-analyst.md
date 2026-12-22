@@ -26,6 +26,8 @@ requires_verification: true
 signoff: false
 visibility: internal
 domain: null
+graph_prerequisites:
+- docs/product-truth
 produces: requirement_records
 config_keys: {}
 adopter_notes: |

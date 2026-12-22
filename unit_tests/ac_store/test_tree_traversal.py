@@ -114,7 +114,7 @@ class TestTraverseAcTreeLeafCollection:
         assert "ACD-050b" not in result, "L1 composite must be excluded"
 
     def test_ac1_composites_excluded(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-1
+        # covers: ACD-1200a-10
         """AC-1: Composite ACs (with non-empty covered_by) must not appear in results."""
         _write_ac(tmp_path, "ACD-050", covered_by=["ACD-050a"])
         _write_ac(tmp_path, "ACD-050a", covered_by=["ACD-050a-1"])
@@ -199,7 +199,7 @@ class TestTraverseAcTreeL1Scope:
     """AC-2 (ACD-1200a-1-i): L1-scoped traversal excludes sibling L1 branches."""
 
     def test_ac1i_l1_scoped_excludes_sibling_branches(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-1-i
+        # covers: ACD-1200a-3-i
         """ACD-1200a-1-i: Traversal scoped to an L1 excludes sibling L1 branches."""
         _write_ac(tmp_path, "ACD-050", covered_by=["ACD-050a", "ACD-050b"])
         _write_ac(tmp_path, "ACD-050a", covered_by=["ACD-050a-1"])
@@ -215,7 +215,7 @@ class TestTraverseAcTreeL1Scope:
         assert "ACD-050b" not in result, "Sibling L1 ACD-050b must be excluded"
 
     def test_ac1i_l1_scoped_returns_exact_subtree(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-1-i
+        # covers: ACD-1200a-3-i
         """ACD-1200a-1-i: L1-scoped result contains exactly the leaves under that L1."""
         _write_ac(tmp_path, "ACD-050", covered_by=["ACD-050a", "ACD-050b", "ACD-050c"])
         _write_ac(tmp_path, "ACD-050a", covered_by=["ACD-050a-1", "ACD-050a-2"])
@@ -232,7 +232,7 @@ class TestTraverseAcTreeL1Scope:
         )
 
     def test_ac1i_leaf_l2_root_returns_itself(self, tmp_path: Path) -> None:
-        # covers: ACD-1200a-1-i
+        # covers: ACD-1200a-3-i
         """ACD-1200a-1-i: When the scoped root is itself an L2/L3 leaf, return just it."""
         _write_ac_explicit(tmp_path, "ACD-050", "L0", ["ACD-050a"])
         _write_ac_explicit(tmp_path, "ACD-050a", "L1", ["ACD-050a-1"])

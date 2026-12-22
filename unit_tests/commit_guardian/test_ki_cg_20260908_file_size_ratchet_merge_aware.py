@@ -172,7 +172,7 @@ class MergeFixtureTestCase(unittest.TestCase):
 
 class TestMergeAdoptingAlreadyGrownFileFromOtherParentPasses(MergeFixtureTestCase):
     def test_a_merge_that_adopts_an_already_grown_oversized_file_from_the_other_parent_passes(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         # covers: GE-127b-2
         """THE MANDATORY POSITIVE ARM. big.py is already oversized (450
         lines, limit 400) at the point main and feature diverge. main then
@@ -228,7 +228,7 @@ class TestMergeAdoptingAlreadyGrownFileFromOtherParentPasses(MergeFixtureTestCas
 
 class TestMergeResultLargerThanEveryParentIsRefused(MergeFixtureTestCase):
     def test_a_merge_result_larger_than_every_parent_is_still_refused(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         # covers: GE-127b-2
         """THE NEGATIVE CONTROL. Both feature and main edit the SAME line of
         an already-oversized big.py (450 lines each), forcing a genuine
@@ -281,7 +281,7 @@ class TestMergeResultLargerThanEveryParentIsRefused(MergeFixtureTestCase):
 
 class TestOrdinaryCommitGrowingOversizedFileIsStillRefused(MergeFixtureTestCase):
     def test_a_normal_non_merge_commit_that_grows_an_oversized_file_is_still_refused(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         """REGRESSION GUARD. Outside any merge, growing an already-oversized
         file must still be refused -- proves the fix did not simply widen
         the baseline unconditionally or disable the ratchet.
@@ -308,7 +308,7 @@ class TestOrdinaryCommitGrowingOversizedFileIsStillRefused(MergeFixtureTestCase)
 
 class TestOrdinaryCommitCrossingTheLimitIsStillRefused(MergeFixtureTestCase):
     def test_a_normal_non_merge_commit_crossing_the_limit_is_still_refused(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         """REGRESSION GUARD. Outside any merge, a file crossing the absolute
         limit for the first time must still be refused -- proves the fix did
         not disable the crossing-refusal path either.
@@ -340,7 +340,7 @@ class TestOrdinaryCommitCrossingTheLimitIsStillRefused(MergeFixtureTestCase):
 
 class TestOctopusMergeReadsEveryMergeHeadLine(MergeFixtureTestCase):
     def test_an_octopus_merge_reads_every_merge_head_line_not_only_the_first(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         # covers: GE-127b-2
         """THE OCTOPUS DESCRIPTOR. Three branches merge into feature at once:
         branchB touches an unrelated file only; branchC is the ONLY one that
@@ -425,7 +425,7 @@ class TestOctopusMergeReadsEveryMergeHeadLine(MergeFixtureTestCase):
 @unittest.skipIf(os.name == "nt", "POSIX permission bits are not meaningful on Windows")
 class TestUnreadableMergeHeadIsIndeterminate(MergeFixtureTestCase):
     def test_a_merge_in_progress_with_an_unreadable_merge_head_is_indeterminate(self):
-        # covers: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
+        # refs: KI-CG-20260908-file-size-ratchet-refuses-merge-commits
         """FAIL-CLOSED ON AMBIGUITY. A merge is known to be in progress (the
         MERGE_HEAD path resolves) but the file itself cannot be read -- its
         parent set cannot be established. This must exit 2 (INDETERMINATE),

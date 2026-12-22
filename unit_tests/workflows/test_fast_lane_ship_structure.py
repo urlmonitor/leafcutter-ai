@@ -410,7 +410,7 @@ class TestTestWriterSchemaNullableReason(unittest.TestCase):
     """
 
     def test_ki_bo_004_reason_accepts_null(self) -> None:
-        # covers: KI-BO-004
+        # refs: KI-BO-004
         """The declared type for `reason` includes null, not string alone."""
         content = _read(_WORKFLOW_PATH)
         if content is None:
@@ -447,7 +447,7 @@ class TestTestWriterSchemaNullableReason(unittest.TestCase):
         )
 
     def test_ki_bo_004_python_gate_returns_none_reason_on_pass(self) -> None:
-        # covers: KI-BO-004
+        # refs: KI-BO-004
         """The Python side really does emit None, so nullability is required.
 
         Guards against 'fixing' the schema against an imagined contract: if

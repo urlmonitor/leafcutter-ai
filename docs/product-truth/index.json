@@ -49,17 +49,17 @@
     "RuleCheckVerdict",
     "LintViolation",
     "SpecialistGraphCase",
+    "RunCheckpoint",
+    "GraphRun",
+    "GraphNodeRun",
+    "NodeTokenUsage",
     "WorkflowRun",
     "RunGraphLevel",
     "HumanItem",
     "WorkflowBlueprint",
     "ModelPrice",
     "RunControlEvent",
-    "PriorityChange",
-    "RunCheckpoint",
-    "GraphRun",
-    "GraphNodeRun",
-    "NodeTokenUsage"
+    "PriorityChange"
   ],
   "artifacts": [
     {
@@ -330,10 +330,10 @@
       ],
       "impl_summary": {
         "done": 6,
-        "in_progress": 4,
-        "not_started": 4,
+        "in_progress": 5,
+        "not_started": 3,
         "total": 14,
-        "asof": "2026-10-23"
+        "asof": "2026-12-22"
       },
       "tags": [
         "ac-driven-dev",
@@ -1440,6 +1440,50 @@
       ]
     },
     {
+      "id": "leafcutter/standalone-agent-runner",
+      "type": "mock_data",
+      "title": "Standalone specialist agent runner",
+      "summary": "Synthetic specialist runs with five outcomes, bounded context access, a CLI first-journey (`leafcutter agent run`) with provider-separated exit codes, separate offline and live evaluation cases, and a RoleContract classification of the whole specialist inventory by output contract (active vs legacy, proposal-only / workflow-only / restricted). First delivery exposes the complete plan-feature planning crew (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) plus the independently-buildable test-writer/python-coder build pair. Also covers token-efficient graph execution: paused specialist runs resumed from a saved checkpoint instead of restarted, multi-node graph runs where only authoring/coding nodes call a model, and per-node token usage compared against the session-driven baseline (offline scripted usage never counted as live).",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 6,
+      "entities": [
+        "SpecialistInvocation",
+        "SpecialistResult",
+        "ContextPreparation",
+        "ContextReference",
+        "RetrievalRequest",
+        "RunnerEvalCase",
+        "RoleContract",
+        "RunCheckpoint",
+        "GraphRun",
+        "GraphNodeRun",
+        "NodeTokenUsage"
+      ],
+      "tags": [
+        "standalone-runner",
+        "capability-invocation",
+        "context-preparation",
+        "retrieval",
+        "eval",
+        "packaging",
+        "adr-083",
+        "adr-055",
+        "cli",
+        "role-classification",
+        "contract-group",
+        "registry-coverage",
+        "planning-crew",
+        "build-pair",
+        "checkpoint-resume",
+        "graph-orchestration",
+        "token-usage",
+        "langgraph"
+      ]
+    },
+    {
       "component": "decision-kernel",
       "id": "leafcutter/standalone-agent-wrapper",
       "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
@@ -1632,44 +1676,6 @@
       ]
     },
     {
-      "id": "leafcutter/work-hub",
-      "type": "mock_data",
-      "title": "Atlas work dashboard for LangGraph workflows",
-      "summary": "The canonical dataset for the staged Atlas work dashboard, adopted from the CD2 UI study mockup data (snapshot 2026-12-22T08:45Z). Stage 1 (read-only): 13 WorkflowRun records (running and recently finished kernel, plan-feature, fast-lane, build and finalize runs) with status, x/y top-level progress, a 'waiting for' line, branch and workspace, read-only priority = highest priority of the run's ACs (null without ACs) and queue rank; 10 RunGraphLevel records for the detail-modal drill-down into sub-graphs (TQ-700 Build ACs > AC > Code > attempts, BO-4500d and BO-4500c-2 per-AC loops) with status rolled up from children. Stage 2: 14 HumanItem records (decide, approve/edit/cancel, review, feedback to one earlier step) with context from earlier steps and their graph path. Stage 3: token usage and cost per step, sub-graph and run (invented tokens, real ModelPrice), RunControlEvent pause/resume/delete examples, deferred PriorityChange (edits AC files, needs a PR) and the WorkflowBlueprint catalogue including sub-graph blueprints.",
-      "component": "ux-prototyping",
-      "path": "mock-data/leafcutter/work-hub.mock.json",
-      "status": "active",
-      "readiness": "draft",
-      "version": 1,
-      "entities": [
-        "WorkflowRun",
-        "RunGraphLevel",
-        "HumanItem",
-        "WorkflowBlueprint",
-        "ModelPrice",
-        "RunControlEvent",
-        "PriorityChange"
-      ],
-      "tags": [
-        "atlas",
-        "work-hub",
-        "langgraph",
-        "run-overview",
-        "run-detail-modal",
-        "sub-graphs",
-        "roll-up",
-        "worktree",
-        "read-only-priority",
-        "human-items",
-        "token-usage",
-        "cost",
-        "pause-resume-delete",
-        "priority-queue",
-        "blueprints",
-        "staged-delivery"
-      ]
-    },
-    {
       "id": "leafcutter/ba-lint-correction",
       "type": "flow",
       "title": "Draft, lint and correct criteria in a bounded subgraph",
@@ -1707,47 +1713,41 @@
       }
     },
     {
-      "id": "leafcutter/standalone-agent-runner",
+      "id": "leafcutter/work-hub",
       "type": "mock_data",
-      "title": "Standalone specialist agent runner",
-      "summary": "Synthetic specialist runs with five outcomes, bounded context access, a CLI first-journey (`leafcutter agent run`) with provider-separated exit codes, separate offline and live evaluation cases, and a RoleContract classification of the whole specialist inventory by output contract (active vs legacy, proposal-only / workflow-only / restricted). First delivery exposes the complete plan-feature planning crew (ac-triage, pt-classifier, mock-data-author, mockup-author, flow-author, product-owner, business-analyst, it-po, test-designer) plus the independently-buildable test-writer/python-coder build pair. Also covers token-efficient graph execution: paused specialist runs resumed from a saved checkpoint instead of restarted, multi-node graph runs where only authoring/coding nodes call a model, and per-node token usage compared against the session-driven baseline (offline scripted usage never counted as live).",
-      "component": "decision-kernel",
-      "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
+      "title": "Atlas work dashboard for LangGraph workflows",
+      "summary": "The canonical dataset for the staged Atlas work dashboard, adopted from the CD2 UI study mockup data (snapshot 2026-12-22T08:45Z). Stage 1 (read-only): 13 WorkflowRun records (running and recently finished kernel, plan-feature, fast-lane, build and finalize runs) with status, x/y top-level progress, a 'waiting for' line, branch and workspace, read-only priority = highest priority of the run's ACs (null without ACs) and queue rank; 10 RunGraphLevel records for the detail-modal drill-down into sub-graphs (TQ-700 Build ACs > AC > Code > attempts, BO-4500d and BO-4500c-2 per-AC loops) with status rolled up from children. Stage 2: 14 HumanItem records (decide, approve/edit/cancel, review, feedback to one earlier step) with context from earlier steps and their graph path. Stage 3: token usage and cost per step, sub-graph and run (invented tokens, real ModelPrice), RunControlEvent pause/resume/delete examples, deferred PriorityChange (edits AC files, needs a PR) and the WorkflowBlueprint catalogue including sub-graph blueprints.",
+      "component": "ux-prototyping",
+      "path": "mock-data/leafcutter/work-hub.mock.json",
       "status": "active",
       "readiness": "draft",
-      "version": 6,
+      "version": 1,
       "entities": [
-        "SpecialistInvocation",
-        "SpecialistResult",
-        "ContextPreparation",
-        "ContextReference",
-        "RetrievalRequest",
-        "RunnerEvalCase",
-        "RoleContract",
-        "RunCheckpoint",
-        "GraphRun",
-        "GraphNodeRun",
-        "NodeTokenUsage"
+        "WorkflowRun",
+        "RunGraphLevel",
+        "HumanItem",
+        "WorkflowBlueprint",
+        "ModelPrice",
+        "RunControlEvent",
+        "PriorityChange"
       ],
       "tags": [
-        "standalone-runner",
-        "capability-invocation",
-        "context-preparation",
-        "retrieval",
-        "eval",
-        "packaging",
-        "adr-083",
-        "adr-055",
-        "cli",
-        "role-classification",
-        "contract-group",
-        "registry-coverage",
-        "planning-crew",
-        "build-pair",
-        "checkpoint-resume",
-        "graph-orchestration",
+        "atlas",
+        "work-hub",
+        "langgraph",
+        "run-overview",
+        "run-detail-modal",
+        "sub-graphs",
+        "roll-up",
+        "worktree",
+        "read-only-priority",
+        "human-items",
         "token-usage",
-        "langgraph"
+        "cost",
+        "pause-resume-delete",
+        "priority-queue",
+        "blueprints",
+        "staged-delivery"
       ]
     },
     {
@@ -2511,10 +2511,10 @@
       "impl_status": "in_progress",
       "impl_summary": {
         "done": 6,
-        "in_progress": 4,
-        "not_started": 4,
+        "in_progress": 5,
+        "not_started": 3,
         "total": 14,
-        "asof": "2026-10-23"
+        "asof": "2026-12-22"
       },
       "expands": [],
       "parents": []

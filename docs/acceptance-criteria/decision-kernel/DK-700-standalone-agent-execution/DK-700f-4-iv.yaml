@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -40,9 +40,9 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/graph.py
+- path: kernel/standalone_agent/graph/factory.py
   state: to_be_created
-- path: kernel/standalone_agent/graph_hooks.py
+- path: kernel/standalone_agent/graph/hooks.py
   state: to_be_created
 it_requirements:
 - Hook identifiers from templates or configuration must be validated against a strict dotted-identifier form and resolved only by lookup in the trusted registry; no import, evaluation, shell or filesystem-path resolution may be performed from configuration data.
@@ -66,7 +66,7 @@ test_spec:
     angle: discrimination
     description: "Shell command, filename, path and import-target hook ids and mandatory-hook removal are refused before any provider call."
     proves_clause: "the configuration is refused before any provider call"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -81,7 +81,7 @@ test_spec:
     angle: criterion
     description: "Mandatory preparation and post-validators remain in the event trace and cannot be stripped."
     proves_clause: "the template-declared mandatory preparation and post-validators remain in the run and cannot be stripped by the caller"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_no_code_executed_or_imported_outside_trusted_registry
@@ -91,7 +91,7 @@ test_spec:
     angle: criterion
     description: "Probes with shell, path and import-target ids and asserts nothing is executed or imported."
     proves_clause: "no code is executed or imported outside the trusted callable registry"
-    code_file: kernel/standalone_agent/graph_hooks.py
+    code_file: kernel/standalone_agent/graph/hooks.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_unsafe_configuration_is_refused_at_factory_entry
@@ -101,7 +101,7 @@ test_spec:
     angle: reachability
     description: "Calls the real factory with an unsafe configuration and asserts refusal."
     proves_clause: "the configuration is refused before any provider call"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:

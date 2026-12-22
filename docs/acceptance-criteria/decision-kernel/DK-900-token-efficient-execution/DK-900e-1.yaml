@@ -48,7 +48,7 @@ doc_links:
   - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
     relationship: describes
     status: exists
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
   - path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
@@ -81,7 +81,7 @@ it_requirements:
   - The start call must return within 2 seconds on a typical developer machine, excluding the run's own steps.
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
   - 'The direct standalone run (leafcutter agent run) must stay free of any LangGraph import: graph modules are imported only on the start, continue and answer paths, and the graph pins stay in templates/bin/requirements-standalone-graph.txt, never in requirements-standalone-agent.txt (DK-700f-1-i, ADR-084 section 6.1).'
-  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 1 A1.2-A1.4, ADR-084 section 8.2).'
+  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 2 A2.2-A2.4, ADR-084 section 8.2).'
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-900g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
   - 'Run record fields (decided): route, subject_ids, started_at and started_via are added to RunRecord in kernel/persistence/base.py as optional fields (None default) so existing run.json files and decision-kernel runs still load; extra=forbid stays. Reason: run_store.py only serialises RunRecord, so the fields belong on the model.'

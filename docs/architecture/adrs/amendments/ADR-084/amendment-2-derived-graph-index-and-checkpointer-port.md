@@ -1,6 +1,6 @@
 ---
-title: "ADR-084 Amendment 1 — Run state stays in SQLite; Neo4j is a derived run index; the checkpointer sits behind one port"
-description: "Full text of Amendment 1 (2026-12-21) to ADR-084. It is part of ADR-084, not a separate ADR. The SQLite checkpointer and the run-store files under the durable log root stay the only canonical run state and make runs visible across every worktree of a project on one machine; Neo4j becomes a derived, rebuildable index of runs, steps, ACs, files and decisions that no run ever needs; and graphs reach the checkpointer through one port so a shared server store can replace SQLite later without changing graphs."
+title: "ADR-084 Amendment 2 — Run state stays in SQLite; Neo4j is a derived run index; the checkpointer sits behind one port"
+description: "Full text of Amendment 2 (2026-12-21) to ADR-084. It is part of ADR-084, not a separate ADR. The SQLite checkpointer and the run-store files under the durable log root stay the only canonical run state and make runs visible across every worktree of a project on one machine; Neo4j becomes a derived, rebuildable index of runs, steps, ACs, files and decisions that no run ever needs; and graphs reach the checkpointer through one port so a shared server store can replace SQLite later without changing graphs."
 type: "adr"
 status: "active"
 created: "2026-12-21"
@@ -29,7 +29,7 @@ related_code:
   - requirements-dev.txt
 ---
 
-# ADR-084 Amendment 1 — 2026-12-21 — Run state stays in SQLite; Neo4j is a derived run index; the checkpointer sits behind one port
+# ADR-084 Amendment 2 — 2026-12-21 — Run state stays in SQLite; Neo4j is a derived run index; the checkpointer sits behind one port
 
 > This is the full text of an amendment to
 > [ADR-084: LangGraph Is Leafcutter's Orchestration Runtime](../../ADR-084-langgraph-is-the-orchestration-runtime.md).
@@ -38,8 +38,8 @@ related_code:
 
 | Field | Value |
 |---|---|
-| Amends | Adds A1.1–A1.6 to ADR-084 §5. §5.1–§5.3 stand unchanged; A1.5 states how §5.1's single factory is reached. §6.1 gains one exclusion (A1.4). |
-| Status | Accepted (decision taken by BrainCandy on 2026-12-21 after a research pass, including the derived rules in A1.3 and the network-filesystem note) |
+| Amends | Adds A2.1–A2.6 to ADR-084 §5. §5.1–§5.3 stand unchanged; A2.5 states how §5.1's single factory is reached. §6.1 gains one exclusion (A2.4). |
+| Status | Accepted (decision taken by BrainCandy on 2026-12-21 after a research pass, including the derived rules in A2.3 and the network-filesystem note) |
 | Date | 2026-12-21 |
 | Deciders | BrainCandy (hybrid store, project-wide run visibility across worktrees, both 2026-12-21) |
 | Driven by | The `DK-900` tree ([DK-900](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900.yaml) "Get the same work done for a fraction of the model usage"; [DK-900e](../../../../acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e.yaml) "Start, follow and answer any run the same way, whether an agent or a screen drives it") |
@@ -86,13 +86,13 @@ and ADR-083 §7.
 
 ## Decision
 
-### A1.1 Canonical run state is unchanged
+### A2.1 Canonical run state is unchanged
 
 The kernel checkpointer (`open_checkpointer`, `thread_id` = run id) and the run-store files in
 `<operational_log_root>/runs/<run-id>/` MUST stay the only canonical state of a graph run, as ADR-084
 §5.1–§5.3 say. Resume, routing and gate answers MUST read only these records.
 
-### A1.2 Runs are visible across all worktrees of a project through the shared root
+### A2.2 Runs are visible across all worktrees of a project through the shared root
 
 Every worktree of a project on one machine MUST resolve the same `operational_log_root` through
 ADR-069 §3 and §6. Listing, following and answering runs (the `leafcutter status` / `resume` commands
@@ -101,7 +101,7 @@ run directories under that root. They MUST NOT use a per-worktree store or the N
 started in one worktree MUST be listable, followable and answerable from any other worktree of the
 same project.
 
-### A1.3 Neo4j holds a derived, rebuildable index of runs
+### A2.3 Neo4j holds a derived, rebuildable index of runs
 
 Leafcutter will project runs, steps, ACs, files and decisions, and the links between them, into Neo4j
 as a derived index. This is the same role ADR-062 and ADR-065 give Neo4j.
@@ -118,7 +118,7 @@ as a derived index. This is the same role ADR-062 and ADR-065 give Neo4j.
 - The projection MUST reach Neo4j through ADR-062's connection settings (`LEAFCUTTER_NEO4J_*`) and
   the existing `neo4j` driver pin.
 
-### A1.4 Running a graph never needs Neo4j
+### A2.4 Running a graph never needs Neo4j
 
 Starting, running, resuming, listing and answering a graph run MUST work with no Neo4j configured or
 reachable. This is ADR-083 §7's offline rule, extended to the run index. With no Neo4j configured,
@@ -126,7 +126,7 @@ the index reports itself as disabled. An unreachable Neo4j MUST be reported as u
 distinct from an empty result (ADR-062). `neo4j` MUST NOT appear in the required graph requirements
 file of ADR-084 §6.1 (`templates/bin/requirements-standalone-graph.txt`).
 
-### A1.5 The checkpointer is reached through one port
+### A2.5 The checkpointer is reached through one port
 
 Graph code MUST obtain its saver only through the one factory of ADR-084 §5.1. It MUST depend only on
 LangGraph's `BaseCheckpointSaver` interface. Graph modules MUST NOT import `AsyncSqliteSaver`,
@@ -134,10 +134,10 @@ LangGraph's `BaseCheckpointSaver` interface. Graph modules MUST NOT import `Asyn
 backend behind that factory. A future backend is added *inside* the one factory and is chosen by
 configuration. This does not break §5.1's rule against a second factory.
 
-### A1.6 A shared server store is a later option, not adopted now
+### A2.6 A shared server store is a later option, not adopted now
 
 A cross-machine mode can later swap SQLite for a server-backed saver (`langgraph-checkpoint-postgres`
-or `langchain-neo4j`'s `Neo4jSaver`) behind A1.5's port without changing any graph. That swap is not
+or `langchain-neo4j`'s `Neo4jSaver`) behind A2.5's port without changing any graph. That swap is not
 adopted. It MUST be recorded in its own amendment or ADR before any graph uses it. No Postgres or
 `langchain-neo4j` dependency is added by this amendment.
 
@@ -156,7 +156,7 @@ adopted. It MUST be recorded in its own amendment or ADR before any graph uses i
 - The index lags the canonical records until the projection runs. Screens that need live state MUST
   read the run root, not the index.
 - Visibility ends at the machine boundary. Two developers, or one developer on two machines, do not
-  see each other's runs until A1.6 is adopted.
+  see each other's runs until A2.6 is adopted.
 - `open_checkpointer` takes a run-root `Path` today. That signature is shaped for SQLite, so a server
   backend will need its connection resolved behind the factory.
 - The projection is new code with its own schema, and it has to be kept in step with the run-store
@@ -171,7 +171,7 @@ adopted. It MUST be recorded in its own amendment or ADR before any graph uses i
   Network filesystems are not supported for the run root.
 - The retention rule ADR-084 Operational asks for also covers the index: pruning a run directory MUST
   be followed by a projection rebuild or a matching delete.
-- ADR-083 is still Proposed. A1.4 relies on its §7 offline rule.
+- ADR-083 is still Proposed. A2.4 relies on its §7 offline rule.
 
 ## Alternatives
 
@@ -181,7 +181,7 @@ adopted. It MUST be recorded in its own amendment or ADR before any graph uses i
   `langchain-neo4j` is still 0.x (0.11.0). Its saver also stores checkpoints as opaque blobs, so the
   link graph would have to be modelled as its own nodes anyway.
 - **Postgres saver as the canonical store now.** Rejected for now. It adds a required server to every
-  install for a cross-machine need nobody has yet. A1.5 keeps it one factory change away (A1.6).
+  install for a cross-machine need nobody has yet. A2.5 keeps it one factory change away (A2.6).
 - **One SQLite file per worktree, as today.** Rejected. Runs in other worktrees stay invisible, which
   fails BrainCandy's all-worktrees requirement. A run's state would also go with its worktree,
   against ADR-084 §5.3.

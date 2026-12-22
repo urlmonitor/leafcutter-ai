@@ -97,8 +97,8 @@ class TestGenerateIndexPosixLinkSeparators(unittest.TestCase):
     """
 
     def test_ac1_ac4_link_paths_have_no_backslash_on_any_host(self):
-        # covers: AC-1
-        # covers: AC-4
+        # refs: AC-1
+        # refs: AC-4
         # angle: criterion
         """Emitted link targets/text must contain no backslash, even when the
         relative path is produced as a Windows-flavoured path object.
@@ -167,7 +167,7 @@ class TestGenerateIndexLinksResolve(unittest.TestCase):
     """
 
     def test_ac2_real_docs_tree_link_targets_resolve_to_existing_files(self):
-        # covers: AC-2
+        # refs: AC-2
         # angle: real_artifact
         """Generate the index for the REAL docs/ tree (no patching, no
         synthetic fixture) and assert every link target names a file that
@@ -240,7 +240,7 @@ class TestTransformDocIndexHookEntryPointPosixPaths(unittest.TestCase):
         shutil.copy2(_GENERATE_DOC_INDEX_SRC, leafcutter_scripts / "generate_doc_index.py")
 
     def test_ac3_hook_via_run_hook_entrypoint_leaves_no_backslash_index(self):
-        # covers: AC-3
+        # refs: AC-3
         # angle: reachability
         """Stage a docs/*.md change in a fresh temp git repo, invoke the real
         'python run_hook.py transform_doc_index.py' command exactly as

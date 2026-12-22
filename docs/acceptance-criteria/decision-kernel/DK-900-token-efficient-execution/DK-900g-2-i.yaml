@@ -27,10 +27,10 @@ depends_on:
   - DK-900g-2
   - DK-900e-2-iii
 doc_links:
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
-    relevance: 'A1.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result.'
+    relevance: 'A2.4: an unreachable Neo4j is reported as unavailable, distinct from an empty result.'
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: describes
     status: exists
@@ -45,7 +45,7 @@ declared_files:
 it_requirements:
   - 'The tracer is chosen per ADR-084 section 8.2: a configured but unreachable Langfuse falls back without failing the run, sends no trace and leaves no tracing error on any step.'
   - Configured-but-unreachable Neo4j and Langfuse together add at most 2 seconds to the run's wall-clock time compared with the same run with neither configured, and no step waits on a network timeout.
-  - A graph run never connects to Neo4j; only the derived-index status query does, and it reports 'unavailable' distinct from an empty result (ADR-084 Amendment 1 A1.4). The query and its answer shape are built by DK-900e-2-iii.
+  - A graph run never connects to Neo4j; only the derived-index status query does, and it reports 'unavailable' distinct from an empty result (ADR-084 Amendment 2 A2.4). The query and its answer shape are built by DK-900e-2-iii.
 test_intent:
   - clause: the run reaches "completed" with the same steps and the same result as with neither service configured
     needs_test: true

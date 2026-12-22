@@ -8,6 +8,9 @@ GOAL: test_acd_1200b_5_ii.py (KI-ACS-017: a multi-line amended_by scalar with bl
     "approved")`` plus ``ac_record.add_item(id, "amended_by", <entry>)``. Same class,
     same test names, same 5 tests, no assertion deleted, loosened or skipped.
 
+ACS-1800d: readiness -> approved is a protected change (person-approval grant), so every
+promotion here carries a signed grant; the tests still prove what they always proved.
+
 Allowed adaptations used here (ACS-1800a-2 notes):
   (1) a fault seam where the test injects a fault: the original replaced
       ``approve_acs._build_amended_by_block`` with a builder returning invalid YAML;
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -36,7 +40,11 @@ import yaml
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts" / "ac_store"))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import ac_record  # noqa: E402
+from _ac_record_1800d_support import authority_module, make_grant  # noqa: E402
+from _ac_record_support import load  # noqa: E402
 
 _AC_ID = "GE-123a-4"
 _REAL_MULTILINE_FIXTURE_SOURCE = (
@@ -75,9 +83,24 @@ def _unparseable_replace_field(text, mapping, field, value):  # noqa: ANN001, AR
     return "readiness: [this: is not, valid\n"
 
 
-def _promote(ac_id: str = _AC_ID) -> dict:
-    """The adapted subject: promote readiness and append the approval entry through the writer."""
-    answer = ac_record.set_field(ac_id, "readiness", "approved")
+def _person_approval(root: Path, leaf_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """A signed person-approval grant for the leaf (ACS-1800d-3: readiness -> approved needs one).
+
+    The writer's key seam is pointed at a temporary key file; the grant is signed with the
+    writer's own sign_grant, bound to this record's id and current content.
+    """
+    key = os.urandom(32)
+    key_file = root / "test-answer.key"
+    key_file.write_bytes(key)
+    monkeypatch.setattr(authority_module(), "answer_key_path", lambda: key_file)
+    record = load(leaf_path.read_bytes())
+    return make_grant(key, record, kind="person_approval", record_id=_AC_ID, field="readiness",
+                      role="person", channel="terminal", value="approved")
+
+
+def _promote(ac_id: str = _AC_ID, evidence: dict | None = None) -> dict:
+    """The adapted subject: promote readiness (with the person's approval grant) and append the approval entry."""
+    answer = ac_record.set_field(ac_id, "readiness", "approved", evidence=evidence)
     if answer["outcome"] != "landed":
         return answer
     return ac_record.add_item(ac_id, "amended_by", dict(_APPROVAL_ENTRY))
@@ -93,7 +116,7 @@ class TestApproveAcsMultilineAmendedBy:
         leaf_path = _write_real_multiline_leaf(tmp_path)
         monkeypatch.chdir(tmp_path)
 
-        result = _promote()
+        result = _promote(evidence=_person_approval(tmp_path, leaf_path, monkeypatch))
 
         written = leaf_path.read_text(encoding="utf-8")
         try:
@@ -133,7 +156,7 @@ class TestApproveAcsMultilineAmendedBy:
             f"record. Got: {prior_entries[0]['entry']!r}"
         )
 
-        _promote()
+        _promote(evidence=_person_approval(tmp_path, leaf_path, monkeypatch))
 
         data_after = yaml.safe_load(leaf_path.read_text(encoding="utf-8"))
         amended_after = data_after.get("amended_by")
@@ -168,9 +191,10 @@ class TestApproveAcsMultilineAmendedBy:
         leaf_path = _write_real_multiline_leaf(tmp_path)
         original_bytes = leaf_path.read_bytes()
         monkeypatch.chdir(tmp_path)
+        grant = _person_approval(tmp_path, leaf_path, monkeypatch)
         monkeypatch.setattr(ac_record, "_text_replace_field", _unparseable_replace_field)
 
-        result = _promote()
+        result = _promote(evidence=grant)
 
         assert leaf_path.read_bytes() == original_bytes, (
             "the record left on disk must be byte-identical to the record "
@@ -188,14 +212,15 @@ class TestApproveAcsMultilineAmendedBy:
         # covers: ACD-1200b-5-ii
         # angle: failure
         """The report for an unparseable-output record names a failure and contains no line describing it as promoted."""
-        _write_real_multiline_leaf(tmp_path)
+        leaf_path = _write_real_multiline_leaf(tmp_path)
         monkeypatch.chdir(tmp_path)
+        grant = _person_approval(tmp_path, leaf_path, monkeypatch)
         monkeypatch.setattr(ac_record, "_text_replace_field", _unparseable_replace_field)
 
         captured_stdout = io.StringIO()
         captured_stderr = io.StringIO()
         with redirect_stdout(captured_stdout), redirect_stderr(captured_stderr):
-            result = _promote()
+            result = _promote(evidence=grant)
 
         report = captured_stdout.getvalue() + captured_stderr.getvalue() + json.dumps(result)
         assert "promoted" not in report, (
@@ -220,8 +245,10 @@ class TestApproveAcsMultilineAmendedBy:
         leaf_path = _write_real_multiline_leaf(tmp_path)
         monkeypatch.chdir(tmp_path)
 
+        grant = _person_approval(tmp_path, leaf_path, monkeypatch)
         status = ac_record.main(
-            ["set-field", "--id", _AC_ID, "--field", "readiness", "--value-json", json.dumps("approved")]
+            ["set-field", "--id", _AC_ID, "--field", "readiness", "--value-json", json.dumps("approved"),
+             "--evidence-json", json.dumps(grant)]
         )
         out = capsys.readouterr().out
 

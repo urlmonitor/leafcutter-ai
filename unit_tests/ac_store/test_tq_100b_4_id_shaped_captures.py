@@ -34,8 +34,8 @@ _ARTIFACTS = [
 ]
 # FIN-001 is not here: every "covers: FIN-001" in unit_tests/ is fixture text inside
 # a string literal, which TQ-100b-4-ii says is not a tag.
-_KEPT = ["ACD-1200a-1", "ACD-1200a-6", "ACS-100i-4", "AC-1", "AC-2", "AC-3", "AC-4",
-         "AC-5", "AC-6", "ADR-015"]
+# The id-shaped controls this file once kept (ACD-1200a-1, ACS-100i-4, AC-N, ADR-015)
+# were fixed or turned into "refs:" by TQ-100c-3; the committed tree has no unresolved tag.
 _NAMED_FILES = [
     "ac_store/test_done_proof_js.py", "ac_store/test_done_proof_composite.py",
     "ac_store/test_bo2500a_done_proof.py", "ac_store/test_pytest_ac_enforcement.py",
@@ -74,14 +74,14 @@ class TestIdShapedCaptures(unittest.TestCase):
         # angle: real_artifact
         """Run the project's own scanner over the committed unit_tests tree; every
         unresolved capture must be id-shaped, the named artifacts absent, and the
-        named id-shaped values (control) still listed."""
+        tree free of unresolved tags since TQ-100c-3."""
         for rel in _NAMED_FILES:
             self.assertTrue((sup.UNIT_TESTS / rel).is_file(), rel)
         got = sup.run_scan(sup.SOURCE_AC_STORE, sup.UNIT_TESTS)
         unresolved = got["unresolved"]
         self.assertEqual([], [v for v in unresolved if not sup.ID_SHAPE.fullmatch(v)])
         self.assertEqual([], [v for v in _ARTIFACTS if v in unresolved])
-        self.assertEqual([], [v for v in _KEPT if v not in unresolved])
+        self.assertEqual([], unresolved)
 
     def test_resolved_tag_set_is_unchanged_by_the_narrowing(self):
         # covers: TQ-100b-4
@@ -98,12 +98,12 @@ class TestIdShapedCaptures(unittest.TestCase):
         # angle: reachability
         """verify_done_eligible, the call the done-proof gate runs, executed in a fresh
         subprocess over the real tree: its emitted dangling list holds only id-shaped
-        values, and still holds the id-shaped unresolved ones (control)."""
+        values, and is not empty (control: the verdict still reports)."""
         got = sup.run_scan(sup.SOURCE_AC_STORE, sup.UNIT_TESTS, mode="verdict")
         dangling = got["dangling"]
         self.assertEqual([], [v for v in dangling if not sup.ID_SHAPE.fullmatch(v)])
         self.assertEqual([], [v for v in _ARTIFACTS if v in dangling])
-        self.assertIn("ACS-100i-4", dangling)
+        self.assertTrue(dangling)
 
     @pytest.mark.shared_layout_reader
     @pytest.mark.usefixtures("shared_reference_layout")

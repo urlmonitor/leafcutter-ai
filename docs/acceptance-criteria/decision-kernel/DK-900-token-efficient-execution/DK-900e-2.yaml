@@ -57,7 +57,7 @@ doc_links:
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
 assigned_agent: python-coder
@@ -74,16 +74,16 @@ declared_files:
   - path: kernel/persistence/memory.py
     state: existing
 it_requirements:
-  - List, status, wait and result read only the run-store files of each run directory (run.json, interactions/, submissions/, step-run records, events) and never open checkpoints.sqlite, so Atlas can read the same files read-only (ADR-085 section 2.1, ADR-084 Amendment 1 A1.3); these reads must not import LangGraph.
+  - List, status, wait and result read only the run-store files of each run directory (run.json, interactions/, submissions/, step-run records, events) and never open checkpoints.sqlite, so Atlas can read the same files read-only (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3); these reads must not import LangGraph.
   - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. It maps all eight RunStatus values (decided 2026-12-21): running to running, waiting_human to waiting for a person, waiting_host to waiting for a host node, completed to completed, failed to failed, cancelled to cancelled, blocked to failed with the refusal''s reason code (stale_assignment, stale_route, pause_not_recorded, allowance_exceeded; user decision 2026-12-21), and partial to failed with reason code partial (a route graph never ends partial, so a partial record is an unfinished run and is never shown as completed); and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
   - 'A run the store records as ''blocked'' (DK-900a-3 stale refusal, DK-900b-2-i allowance stop, DK-900d-2-ii pause not recorded) is shown as ''failed'' with its refusal reason code, never as a seventh state (user decision 2026-12-21).'
-  - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 1 A1.2).
+  - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 2 A2.2).
   - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the where-to-answer block.
   - 'The where-to-answer block in status is taken unchanged from the one function of DK-1000c-1-i, never composed here: the terminal answer command `leafcutter answer` with the exact text to type in every case, and Atlas as a second place only when the install''s Atlas-can-answer fact is true (an absent fact means Atlas is not named). Every caller (agent session, Atlas, terminal) gets the same block for the same install; the fact is set by a test fixture, never hard-coded.'
   - 'Reading must tolerate a run being written at the same time: it never reports a half-written record as a valid state (an unparseable record is DK-900e-2-ii''s ''unreadable'').'
   - List and status over 100 run directories must complete within 1 second on a typical developer machine.
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
-  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 1 A1.2-A1.4, ADR-084 section 8.2).'
+  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 2 A2.2-A2.4, ADR-084 section 8.2).'
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-900g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
   - 'Pending interactions (decided): status, wait and the answer operation find a run''s pending interactions through a new RunStorePort method list_interactions(run_id) (every interaction file of the run, each with whether a ledger entry exists); a pending one is an interaction or open pause with no ledger entry. DK-900e-2 creates the method. Reason: the store has load_interaction by id only, and list and status must not open checkpoints.sqlite.'

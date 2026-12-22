@@ -8,7 +8,7 @@ component: ac-store
 level: L3
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given an AC YAML file is staged for commit with a new or changed criteria field,
   When the committing agent's identity is not in the agent_registry.json

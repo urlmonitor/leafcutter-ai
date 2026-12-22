@@ -31,11 +31,11 @@ doc_links:
       deploy phase carries the run packages and every file they read is covered by the
       closure guard (6.2), and routes not yet moved keep working on an install without
       them (6.3).
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: related
     status: exists
     relevance: >-
-      A1.4: starting, running, resuming, listing and answering a run works with no Neo4j
+      A2.4: starting, running, resuming, listing and answering a run works with no Neo4j
       configured or reachable, and neo4j is not in the required run requirements.
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: related
@@ -106,7 +106,7 @@ notes: |
     install does not carry (closure guard, ADR-083 section 7; CLAUDE.md "New Hook / Gate
     Dependencies Must Be in the Build Deploy-Manifest").
   - A plain project with no database server, no Neo4j, no Langfuse and no Leafcutter
-    source can start, pause, resume, list and read a run (ADR-084 A1.4 and 8.2); neo4j
+    source can start, pause, resume, list and read a run (ADR-084 A2.4 and 8.2); neo4j
     and langfuse are not required dependencies.
   - A missing run dependency gives a clear message naming it; routes not yet moved to
     runs keep working on an install without the run dependencies (ADR-084 6.3).

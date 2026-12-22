@@ -34,10 +34,10 @@ doc_links:
     relationship: describes
     status: exists
     relevance: 'Section 6.1: both pins in the install-relative run requirements file, same versions as the developer requirements. Section 6.2: a build deploy phase carries the graph modules, the shared interaction core and the requirements file. Section 8.2: langfuse not in the required run requirements.'
-  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-derived-graph-index-and-checkpointer-port.md
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
     relationship: describes
     status: exists
-    relevance: 'A1.4: neo4j is not in the required run requirements file.'
+    relevance: 'A2.4: neo4j is not in the required run requirements file.'
   - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
     relationship: describes
     status: exists
@@ -73,7 +73,7 @@ it_requirements:
   - The graph-run deploy phase lives beside the standalone specialist's phase and reuses its copy and install-relative helpers from scripts/build_phases_standalone_agent.py by import; no copied helper (DK-700e-1). A new phase module is used so the standalone phase module stays unchanged.
   - The carried set is the closure of the graph entry modules (kernel/graphs/, kernel/persistence/checkpointer.py and run_store.py, kernel/interaction/core.py and channel_proof.py, kernel/observability/run_usage.py and tracer.py, and every module and data file they import or read) as computed by the intra-package closure guard; no whole-package copy of kernel/ and nothing from kernel.scheduler, kernel.capabilities or kernel.service (ADR-084 sections 6.2 and 7).
   - Each carried package is classified in config/package_boundary.json. The phase reads its run-package list from one declaration and fails, naming the first missing package, when a declared run package is absent from the source.
-  - templates/bin/requirements-standalone-graph.txt pins langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to requirements-dev.txt; it lists neither neo4j nor langfuse, and requirements-standalone-agent.txt gains neither graph pin (ADR-084 sections 6.1 and 8.2, Amendment 1 A1.4). Moving the checkpointer to 3.2.0 is a separate change to both files.
+  - templates/bin/requirements-standalone-graph.txt pins langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to requirements-dev.txt; it lists neither neo4j nor langfuse, and requirements-standalone-agent.txt gains neither graph pin (ADR-084 sections 6.1 and 8.2, Amendment 2 A2.4). Moving the checkpointer to 3.2.0 is a separate change to both files.
   - No carried file may embed an absolute build-machine or source path (DK-700e-2).
   - 'The phase must be idempotent: a second build over the same target produces byte-identical carried files.'
   - Proof only from a clean consumer built with build.py --target-dir outside the package source tree. Tests that only read a deployed layout reuse the shared reference layout; tests that withhold a package before building make their own copy (CLAUDE.md test rules).

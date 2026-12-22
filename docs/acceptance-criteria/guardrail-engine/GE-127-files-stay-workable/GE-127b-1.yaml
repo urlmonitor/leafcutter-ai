@@ -401,6 +401,7 @@ amended_by:
 superseded_by: null
 covered_by:
   - GE-127b-1-i
+  - GE-127b-1-ii
   - unit_tests/commit_guardian/test_ge_127b_1_boundary_and_new_file.py
   - unit_tests/commit_guardian/test_ge_127b_1_grown_and_shrunk.py
   - unit_tests/commit_guardian/test_ge_127b_1_history_and_seam.py
