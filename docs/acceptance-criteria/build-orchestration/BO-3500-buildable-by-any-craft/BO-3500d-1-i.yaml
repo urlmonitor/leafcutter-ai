@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a backlog of several thousand requirements,
@@ -35,9 +35,30 @@ doc_links:
     relationship: related
     status: exists
     relevance: "KI-BO-016 measures the constraint this criterion is written against: one full read of the backlog costs roughly thirty to forty seconds and still scales with total backlog size. The entry's residual is explicit that a single read is now the floor, not that reading is cheap."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The report is a framework-neutral Python step (§4.1). The no-side-effect clause also covers the future graph routes: no graph node may produce or wait on it."
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  config_schema_fragment:
+    buildability_report_duration:
+      type: number
+      minimum: 0
+      description: "duration_seconds, measured by the report's own monotonic clock"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration unit_tests/commit_guardian -q"
+  constraints:
+  - "THE PATHS THE THIRD SCENARIO EXECUTES ARE THE ONES THAT EXIST TODAY: the fast_lane.py CLI build steps and the commit-guardian hooks. The JS route is not edited (ADR-086 §7.1), so nothing in it may start to call the report. When graph routes arrive under ADR-086, the same rule binds their nodes; that is noted here, not tested."
   - "ASSERT THE NUMBER OF READS, NEVER A DURATION. KI-BO-016's own fix was tested with a parse-count assertion for exactly this reason; a wall-clock bound is flaky by construction and will be quarantined within a month. Instrument the store-open/parse call and assert the count is 1 regardless of how many records the report classifies."
   - "SELF-TIMING IS MEASURED, NOT ASSERTED. Wrap the report's own work in a monotonic clock and emit duration_seconds as a field. The TEST must not assert the value — it asserts the field is present and is a measured number, with the read-count asserted separately. The clause exists because the cost will drift: KI-BO-016's residual says plainly that the single-read floor scales with backlog size."
   - "THE MEASURED FLOOR, FOR SIZING: one full read cost roughly 90 s before BO-2400c-6 and 27-39 s after, over 3,232 records. Affordable: one report, produced when asked, costing one read. NOT affordable and therefore not to be built: the figure computed on every build run, on every commit, on a routine check, or as anything a gate consults — each multiplies a thirty-second cost by the frequency of the thing it hangs off."
@@ -55,33 +76,81 @@ test_spec:
     type: unit
     angle: seam
     description: "Instrument the store read and assert the count is exactly 1 for one report over a multi-thousand-record fixture."
+    proves_clause: "Then the backlog is read once for that report, however many requirements the report classifies,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_read_count_does_not_grow_with_records_classified
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: boundary
     description: "Produce reports over a 100-record and a 1,000-record fixture and assert the read count is identical — classifying one more record must not cause another read."
+    proves_clause: "And classifying one more requirement does not cause the backlog to be read again."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_states_its_own_measured_duration
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "duration_seconds is present, is a number, and was produced by the report's own clock rather than a constant. Do not assert its magnitude."
+    proves_clause: "And that figure is measured by the report rather than asserted, so the cost of the report is a number its reader can see."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_report_subcommand_states_duration_when_run_as_a_subprocess
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the fast_lane.py buildability report subcommand as a real subprocess over a fixture store, exit 0, and read duration_seconds from the printed JSON as a non-negative number."
+    proves_clause: "Then it states how long it took to produce,"
+    code_file: scripts/build_orchestration/fast_lane.py
   - name: test_build_run_does_not_produce_the_report
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "Execute a build run and assert the report entry point was never invoked and the run did not wait on it."
+    proves_clause: "Then none of them produces the buildability report as a side effect,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_commit_and_routine_checks_do_not_produce_the_report
     target_dir: unit_tests/commit_guardian/
     framework: unittest
     type: integration
     angle: failure
     description: "Execute the commit-guardian hook path and assert the report entry point was never invoked."
+    proves_clause: "Then none of them produces the buildability report as a side effect,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module exposed through fast_lane.py CLI subcommands, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []

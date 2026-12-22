@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a backlog containing requirements the automation cannot build for several
@@ -40,9 +40,44 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The report's reasons must use the same vocabulary an operator meets in a refusal, or the standing view and the individual refusal will describe the same situation in two languages."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The grouping reads the reason codes of the framework-neutral producibility verdict (§2.2 stage C refusals, §4.1), so the standing view uses the same vocabulary the future graph's refusals will."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_backlog_report.py
+    state: to_be_created
 it_requirements:
+  reference_file_path: scripts/build_orchestration/_fl_changelog.py
+  config_schema_fragment:
+    buildability_report_groups:
+      type: array
+      items:
+        type: object
+        required: [reason_code, subject, count]
+        properties:
+          reason_code:
+            type: string
+            enum: [unresolvable_craft, capability_gap, no_proof_defined, proof_unavailable_here, unclassifiable]
+          subject:
+            type: string
+            description: "The craft id or the kind value, never only the reason category"
+          count:
+            type: integer
+          ac_ids:
+            type: array
+            items:
+              type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/build_orchestration"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "THE REASON CODES ARE READ FROM THE VERDICT, NOT RE-DECLARED. The grouping takes each record's reason code from the producibility verdict function the run uses (BO-3500a-2, BO-3500a-3, BO-3500c-4). It must not keep a second list of codes, so a code added to the verdict reaches the report with no edit here, and the 'same set the refusals emit' test can pass."
   - "ONE REASON VOCABULARY FOR THE STANDING VIEW AND THE INDIVIDUAL REFUSAL. Group by the SAME reason codes the run emits: `unresolvable_craft` (BO-3500a-2), `capability_gap` (BO-3500a-3), `no_proof_defined` and `proof_unavailable_here` (BO-3500c-4), `unclassifiable` (BO-3500d-2-i). Two vocabularies means the report and the refusal describe the same situation in two languages, and an operator cannot connect them."
   - "NAME THE SPECIFIC CRAFT OR KIND, NOT THE CATEGORY. '440 requirements need a craft you do not have' is a fact; '463 need the prompt craft' is a decision. The group key carries the craft id or the kind value, not just the reason code."
   - "EXACTLY ONE GROUP PER REQUIREMENT, chosen DETERMINISTICALLY by a stated precedence when a record has two reasons. Never double-counted (which overstates the problem and discredits the report) and never dropped (which hides work). The precedence must be data, stated once, so the same store yields the same grouping on any day."
@@ -63,39 +98,91 @@ test_spec:
     type: integration
     angle: criterion
     description: "Each group's subject is a craft id or a kind value, never only the reason category."
+    proves_clause: "And each group names the specific craft or kind of artifact involved, not just the category of reason,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_group_sizes_sum_to_the_unbuildable_total
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
     description: "The integrity check: the summed group counts equal the report's unbuildable count exactly."
+    proves_clause: "Then they equal the total the report gave for requirements it cannot build — every such requirement appears in exactly one group, none is counted twice and none is left out."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_record_with_two_reasons_lands_in_exactly_one_group
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: boundary
     description: "A record carrying both an out-of-roster craft and a kind with no defined proof appears in one group only, chosen by the stated precedence, and the same group on a repeat run."
+    proves_clause: "Then they equal the total the report gave for requirements it cannot build — every such requirement appears in exactly one group, none is counted twice and none is left out."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_groups_ordered_largest_first_with_deterministic_ties
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
     description: "Groups are descending by count, and two equal-sized groups order identically across repeated runs."
+    proves_clause: "And the groups are ordered largest first, so the single change that would unblock the most work is the first thing read."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_adding_the_largest_missing_craft_removes_its_group_and_raises_buildable
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "THE TRACKS-REALITY TEST. Produce the report, add the largest missing craft to the roster, produce it again; assert the group is gone and the buildable total has risen by exactly its former size."
+    proves_clause: "Then that group is gone from the report and the buildable total has risen by its size — so the report can be used to decide what to build next and to check afterwards that it worked."
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_report_reason_codes_are_the_same_set_the_refusals_emit
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "Collect the reason codes the run's refusal paths actually emit and the codes the report's groups use; assert the report's set is a subset of the refusal set — one vocabulary, established at runtime rather than by inspection."
+    proves_clause: "Then the requirements it cannot build are grouped by the reason it cannot build them,"
+    code_file: scripts/build_orchestration/_fl_backlog_report.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_grouped_report_is_produced_by_the_cli_subprocess
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the fast_lane.py buildability report subcommand as a real subprocess over a fixture store with several reasons and read the groups, with their counts, from the printed JSON."
+    proves_clause: "And each group states how many requirements are waiting on it,"
+    code_file: scripts/build_orchestration/fast_lane.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_cli.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/build_orchestration/test_fast_lane_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_changelog.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as reference file because it is a same-area framework-neutral _fl_ step module exposed through fast_lane.py CLI subcommands, the shape the new report module must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_changelog.py
 origin_agent: BrainCandy
 created: 2026-08-31
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-22'
 superseded_by: null
 covered_by: [BO-3500d-2-i]
 implemented_by: []

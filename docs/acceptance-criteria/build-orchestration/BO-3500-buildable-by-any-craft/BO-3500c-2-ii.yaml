@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a member whose artifact is a diagram held as structured data,
@@ -54,15 +54,66 @@ doc_links:
     relationship: related
     status: exists
     relevance: "The resolution half of this proof, already implemented and running for ONE family of diagram: it parses the spawn diagram out of the agent cards and compares its edges against the craft register in both directions. Read as evidence that the third scenario extends a working mechanism rather than specifying a new one."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The diagram proof is one kind's instrument in the `ac_proof` shared step that §3 and §4 list as missing (stage D lists diagrams by name). §4.1 requires one Python module callable from a graph node and from a CLI."
+  - path: docs/known-issues/build-pipeline/open-low-ki-bp-20261012-declaring-files-assumes-underscore-imports-are-siblings.md
+    relationship: related
+    status: exists
+    relevance: "The declaring-files inspection already failed CI once on check_agent_spawn_consistency.py's parent-directory imports; the new import from the hook into the shared instrument must not repeat it."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_references.py
+    state: to_be_created
+  - path: scripts/ac_store/_ap_diagram.py
+    state: to_be_created
+  - path: config/diagram_source_schemas.json
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    state: existing
+  - path: templates/scripts/commit_guardian/card_mermaid_parser.py
+    state: existing
+  - path: scripts/build_phases_ac_store.py
+    state: existing
 it_requirements:
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
+  config_schema_fragment:
+    diagram_source_schemas:
+      type: object
+      required: [schemas]
+      properties:
+        schemas:
+          type: array
+          items:
+            type: object
+            required: [id, path]
+            properties:
+              id:
+                type: string
+                description: "The $schema id a structured diagram source declares"
+              path:
+                type: string
+                description: "Repo-relative path of the permitted JSON Schema for that id"
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store templates/scripts/commit_guardian"
+    - "python -m pytest unit_tests/build_orchestration unit_tests/commit_guardian -q"
+  constraints:
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1). The diagram proof and the shared reference instrument are importable Python under scripts/ac_store/. The ac_proof CLI prints the result and the receipt candidate as JSON, and a future graph node (ADR-086 §2.2 stage D) calls the same function. Not wired into templates/workflows-js/fast-lane-ship.js, which is frozen (ADR-086 §7.1)."
   - "ONE INSTRUMENT, PARAMETERISED — NOT A SECOND IMPLEMENTATION (finding F6, user judgement). The diagram proof IS the reading-class check of BO-3500c-2-i with a per-file-type reference extractor; the schema validation is that per-type parameter. Building it separately gives the project two reading instruments that must agree about what a resolvable project element is, kept in step by discipline, which is the shape this repo keeps paying for."
   - "NO RENDERER, AT ALL (finding F4). There is no mmdc binary and no root package.json, and this is a portable package installed into arbitrary repositories that cannot assume a JavaScript runtime. Nothing on this path may shell out to a renderer, and no test may require one."
   - "SCHEMA VALIDATION IS THE PER-TYPE PARAMETER (finding F5). The structured source declares its schema with a `$schema` key; validation resolves that id against a registry of permitted diagram-source schemas held under config/ (alongside config/diagram_types.json, which already governs the diagram_type frontmatter enum and is read at startup by check_doc_frontmatter.py). AN UNRESOLVABLE OR FOREIGN `$schema` IS A FAILURE, NEVER A SKIP — a skip makes the schema clause optional by typing, which is D4's failure mode wearing a different hat."
-  - "REFERENCE EXTRACTOR PER SOURCE FORM — one table, one instrument: (a) structured JSON diagram source -> element ids read from the schema-declared node and edge fields; (b) docs/agents/cards/*.card.md mermaid spawn diagrams -> EXTEND the extractor that already exists and already runs, in templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py (_MERMAID_SPAWNS_PATTERN, _MERMAID_DISPATCHES_PATTERN, _parse_card_spawn_edges, _node_id_to_agent_id, _check_card_registry_mirror — it already compares card edges against config/agent_registry.json in BOTH directions); (c) any other form, including mermaid embedded in prose, -> NOT extractable, refused up front under BO-3500c-4."
-  - "EXTRACT, DO NOT FORK. Lift the extractor and the two-way comparator out of check_agent_spawn_consistency.py into the shared instrument and have the hook CALL it. A copy leaves the repo with two spawn-diagram parsers that drift; the hook keeping its own is how the existing check stops being the working reference this record is built on."
-  - "DEPLOY MANIFEST — THIS IS THE HIGH-RISK STEP ON THIS RECORD. Extracting the extractor creates a new module that a commit-guardian hook imports. It MUST be added to the deploy list in scripts/build_phases.py, or the DEPLOYED check_agent_spawn_consistency hook raises ModuleNotFoundError at runtime and — the hook being a commit gate — blocks every merge. That is the done_proof.py incident verbatim. Verify by running the DEPLOYED hook, not the unit tests, which import from the source tree and mask the gap."
+  - "REFERENCE EXTRACTOR PER SOURCE FORM — one table, one instrument: (a) structured JSON diagram source -> element ids read from the schema-declared node and edge fields; (b) docs/agents/cards/*.card.md mermaid spawn diagrams -> EXTEND the extractor that already exists and already runs. Its parser half is already out of the hook: _MERMAID_SPAWNS_PATTERN, _MERMAID_DISPATCHES_PATTERN, node_id_to_agent_id and parse_card_spawn_edges live in templates/scripts/commit_guardian/card_mermaid_parser.py, and the hook's _parse_card_spawn_edges is only a back-compat alias of parse_card_spawn_edges. The comparator half, _check_card_registry_mirror (card edges against config/agent_registry.json in BOTH directions), is still inside templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py; (c) any other form, including mermaid embedded in prose, -> NOT extractable, refused up front under BO-3500c-4."
+  - "EXTRACT, DO NOT FORK. After the change the repo holds exactly ONE spawn-card parser and ONE two-way card/registry comparator, and both the check_agent_spawn_consistency hook and the ac_proof diagram extractor call them. The parser was already extracted once, to card_mermaid_parser.py: reuse that parser, never copy it into scripts/ac_store/. The comparator is the part still to lift out of the hook. A copy leaves two spawn-diagram parsers that drift, and the hook keeping its own is how the existing check stops being the working reference this record is built on. Every current importer of the parser keeps working (call-site audit): the hook, its _parse_card_spawn_edges alias used by unit_tests/commit_guardian/test_check_agent_spawn_consistency.py, and unit_tests/_inf_600k_1_fixtures.py."
+  - "IMPORT DIRECTION FOLLOWS THE DEPLOY PRECEDENT. The established, deployed path between these two directories is commit_guardian -> ac_store: a hook reaches scripts/ac_store modules through _ac_store_locator.ensure_ac_store_on_syspath() (check_done_proof.py -> done_proof is the precedent). A scripts/ac_store module importing from scripts/commit_guardian has no deploy precedent and must not be introduced without its own deployed-layout proof. Where the shared parser and comparator end up must respect this direction; card_mermaid_parser.py is declared because keeping one parser reachable from both the hook and scripts/ac_store/ means changing it, and if the coder finds it can stay untouched that is a file finding to hand back, not a silent omission."
+  - "DEPLOY MANIFEST — THIS IS THE HIGH-RISK STEP ON THIS RECORD. Every new scripts/ac_store module this record creates (ac_proof.py, _ap_references.py, _ap_diagram.py) MUST join AC_STORE_DEPLOY_MAP in scripts/build_phases_ac_store.py. scripts/build_phases.py is only a facade that re-exports that constant, so an entry added there does nothing. config/diagram_source_schemas.json, and every permitted schema file it points to, is a data dependency of the proof and MUST be deployed too, by the same build_ac_store config deploy that already carries config/diagram_types.json. A missing module makes the DEPLOYED check_agent_spawn_consistency hook raise ModuleNotFoundError and, the hook being a commit gate, block every merge (the done_proof.py incident verbatim); a missing data file fails or silently narrows the proof. Verify by running the DEPLOYED hook and the ac_proof CLI from a consumer install (build.py --target-dir <consumer root>), not from the package workspace and not through the unit tests, which import from the source tree and mask the gap."
+  - "DECLARING-FILES TRAP ON THIS EXACT HOOK (KI-BP-20261012). The declaring-files inspection behind CI's consumer install simulation reads every bare underscore-prefixed import as a file in the importing file's own directory, and it already failed CI once on check_agent_spawn_consistency.py importing _resolve_root from its parent directory. A bare import of an underscore-named instrument module (_ap_references, _ap_diagram) from the hook would be reported MISSING under hooks/. The hook's new import must pass scripts/ci/check_declaring_files.py and the consumer install simulation; and because non-underscore parent-directory imports are not scanned at all, a passing scan is not evidence that the module deploys — only the deployed-hook run above is."
   - "RESOLUTION TARGETS ARE THE PROJECT'S OWN REGISTERS: docs/components.json (components[].id), config/agent_registry.json (agents[].id), config/skill_registry.json (skills[].id). Only elements the source CLAIMS are parts of this project must resolve — an external system, a user or an abstraction must not be forced to, or the proof is unsatisfiable."
   - "A CHANGE TO WHAT COUNTS AS A RESOLVABLE PROJECT ELEMENT MUST TAKE EFFECT FOR BOTH PROOFS AT ONCE. One resolver, one registry read, asserted by a test that adds an id to a fixture register and checks both proofs accept it with no second edit."
   - "NO PRESENCE-ONLY ASSERTIONS. Each test builds a real source and executes the proof or the deployed hook."
@@ -79,54 +130,109 @@ test_spec:
     type: integration
     angle: failure
     description: "A structured diagram source violating the schema its $schema names fails the proof, with the offending element named."
+    proves_clause: "Then the diagram's source is checked against the schema that source declares, and is valid against it,"
+    code_file: scripts/ac_store/_ap_diagram.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_unresolvable_schema_id_fails_rather_than_skips
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A source whose $schema names an id absent from the permitted-schema registry FAILS; assert it is not skipped, not passed and not silently downgraded."
+    proves_clause: "Then the diagram's source is checked against the schema that source declares, and is valid against it,"
+    code_file: scripts/ac_store/_ap_diagram.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_source_missing_a_requested_element_fails
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "The source omits an element or connection the requirement asked the diagram to show; the proof fails naming it."
+    proves_clause: "And the source contains at least the elements and connections the requirement asked the diagram to show,"
+    code_file: scripts/ac_store/_ap_diagram.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_named_component_absent_from_components_json_fails
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A schema-valid source naming a component this project does not have fails, with the unresolved element named."
+    proves_clause: "Then the proof fails, naming the element that does not resolve."
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_named_project_elements_resolve_against_the_three_registers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A source naming a real component, a real craft and a real skill resolves each against docs/components.json, config/agent_registry.json and config/skill_registry.json respectively and passes."
+    proves_clause: "And every element the source names as a part of this project resolves to a part of this project that exists, in the project's own registers of its parts, its crafts and its skills,"
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_external_label_is_not_required_to_resolve
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: boundary
     description: "A source naming an external system or a user alongside real components passes; only elements claimed as parts of this project are resolved."
+    proves_clause: "And every element the source names as a part of this project resolves to a part of this project that exists, in the project's own registers of its parts, its crafts and its skills,"
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_proof_completes_with_no_renderer_available
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: boundary
     description: "Run the proof with no renderer binary on PATH and no node available; assert it completes and that no renderer subprocess was launched."
+    proves_clause: "And no picture is produced in order to establish any of this — the proof is established from the source alone, so it costs no renderer and holds in a project that has none installed."
+    code_file: scripts/ac_store/_ap_diagram.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_page_and_diagram_proofs_share_one_resolver
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: seam
     description: "Add an id to a fixture register and assert BOTH the page proof and the diagram proof accept references to it, with no second edit — two resolvers fail this."
+    proves_clause: "And a change to what counts as a resolvable part of this project takes effect for both without either being changed separately."
+    code_file: scripts/ac_store/_ap_references.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_spawn_card_extractor_is_called_not_duplicated
     target_dir: unit_tests/commit_guardian/
     framework: unittest
     type: unit
     angle: seam
     description: "Change the shared extractor's behaviour and assert check_agent_spawn_consistency's verdict changes with it — a forked copy in the hook fails this."
+    proves_clause: "Then both are established by the same reading instrument, which differs between the two only in how it extracts the references out of the source it is given,"
+    code_file: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    convention_test_file: unit_tests/commit_guardian/test_check_agent_spawn_consistency.py
   - name: test_prose_embedded_mermaid_is_refused_up_front
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
     description: "A diagram held only as mermaid inside prose is refused before any craft is dispatched, and is never finished on the source merely existing or having changed."
+    proves_clause: "Then it is treated as a kind whose proof cannot be established here and is refused before any craft is dispatched,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_non_extractable_diagram_is_never_finished_on_existence
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A non-extractable diagram form whose source exists and changed in the run's diff still yields a not-passed result; assert the member is not finished."
+    proves_clause: "And it is never finished on the strength of the source merely existing or having changed."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_deployed_spawn_consistency_hook_runs_after_the_extraction
     target_dir: unit_tests/commit_guardian/
     framework: unittest
@@ -134,12 +240,85 @@ test_spec:
     angle: deployed
     surface_invoked: "scripts/commit_guardian/hooks/check_agent_spawn_consistency.py (deployed layout)"
     description: "Build the deploy layout and execute the DEPLOYED hook; assert it exits without ModuleNotFoundError and still detects a card/registry mismatch. Source-tree unit tests cannot see a missing deploy-map entry."
+    proves_clause: "Then both are established by the same reading instrument, which differs between the two only in how it extracts the references out of the source it is given,"
+    code_file: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    convention_test_file: unit_tests/commit_guardian/test_check_agent_spawn_consistency.py
+  - name: test_diagram_proof_passes_only_when_every_condition_holds
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. A source valid against its declared schema, containing the requested elements and naming only resolvable project parts passes; each cheap near-miss (schema-invalid, element omitted, unresolvable component, unknown $schema id) fails. The unknown $schema id must fail, never skip."
+    proves_clause: "Then the diagram's source is checked against the schema that source declares, and is valid against it,"
+    code_file: scripts/ac_store/_ap_diagram.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the schema validity condition
+      - drop the requested elements present condition
+      - drop the project element resolution condition
+      - treat an unresolvable $schema as a skip
+      - the gate always allows
+  - name: test_diagram_proof_is_reachable_from_its_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI"
+    description: "Run the ac_proof CLI as a subprocess for one diagram member whose source names a component absent from docs/components.json; assert it prints JSON with passed false naming that element, and with a resolvable source passed true, kind diagram."
+    proves_clause: "Then the proof fails, naming the element that does not resolve."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-22"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - unit_tests/commit_guardian/test_check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - templates/scripts/commit_guardian/card_mermaid_parser.py
+  - scripts/build_phases_ac_store.py
+file_findings:
+  - file: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the card-versus-registry two-way comparator (_check_card_registry_mirror) that the criteria lift into the shared instrument.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines AC_STORE_DEPLOY_MAP, the deploy list the new ac_proof modules must join.
+    decision: null
+  - file: templates/scripts/commit_guardian/card_mermaid_parser.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the spawn-card mermaid parser (parse_card_spawn_edges) that the criteria make the shared diagram reference extractor.
+    decision: null
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference because it is a same-area, same-type ac_store helper that centralises a refusal verdict shape and a deploy-map convention, which the ac_proof helpers must follow.
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+  - scripts/build_phases.py
+  - scripts/build_phases_ac_store.py
+  - templates/scripts/commit_guardian/card_mermaid_parser.py
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "Findings F4 and F5, plus the one-instrument judgement call. F4: a render gate is not affordable — no renderer is installed, there is no root package manifest, and a portable package installed into arbitrary repositories cannot assume a JavaScript runtime. F5 dissolves the problem rather than weakening the proof: the user is moving to structured data as the foundation for diagrams, and a structured source is schema-validatable, so the malformed-source failure a render catches is caught earlier and more precisely with no renderer at all. The render clause is replaced by schema validation plus element resolution. The third scenario records the decision that a diagram is a distinct authoring kind but NOT a distinct instrument — it is the reading-class check with a per-file-type reference extractor, of which the schema validation is the parameter. The fourth scenario routes diagrams not yet held as structured data to the up-front refusal of BO-3500c-4 rather than to a weaker proof."
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-22'
 superseded_by: null
 covered_by: []
 implemented_by: []
