@@ -35,7 +35,7 @@ def test_failing_test_for_unfinished_work_is_failed_with_verbatim_message_under_
     assert entry["outcome"] == "failed", entry
     assert entry["outcome"] not in ("xfailed", "skipped"), entry
     assert C.FAIL_MESSAGE in (entry["message"] or ""), entry
-    assert entry["covers"] == [C.AC_ID], entry
+    assert [c["ac_id"] for c in entry["covers"]] == [C.AC_ID], entry  # TQ-700c-3 shape
     # A caller that switches strict off explicitly ("0") masks just as an unset one does; the step
     # must still not take its strict value from the caller (an unset caller cannot tell those apart).
     answer = C.S.one_object(C.run_step(shared_reference_layout, root, store, "0"))

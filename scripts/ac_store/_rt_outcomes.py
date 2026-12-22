@@ -100,6 +100,23 @@ def _kind_of(outcome: str, never_ran: bool, exc_type: str | None) -> str | None:
     return classify_failure_kind(exc_type)
 
 
+NOT_IN_STORE = "not_in_store"
+
+
+def attach_work_status(tests: list[dict], statuses: dict[str, str]) -> None:
+    """Turn each test's covers ids into ``{ac_id, work_status}`` items, in place (TQ-700c-3, -i).
+
+    The status is the store's own, as read once for the run; an id the store does not hold is
+    listed with :data:`NOT_IN_STORE`, never dropped and never given a defaulted status. The
+    test's outcome is not read or changed here.
+    """
+    for test in tests:
+        ids = list(dict.fromkeys(i["ac_id"] if isinstance(i, dict) else i
+                                 for i in test.get("covers") or []))
+        test["covers"] = [{"ac_id": ac_id, "work_status": statuses.get(ac_id, NOT_IN_STORE)}
+                          for ac_id in ids]
+
+
 _NO_META = {"file": None, "function": None, "case_id": None, "covers": []}
 _META_KEYS = ("file", "function", "case_id", "covers")
 _WORKER_CRASH_RE = re.compile(r"worker '[^']+' crashed")

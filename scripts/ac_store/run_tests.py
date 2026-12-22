@@ -43,6 +43,7 @@ if str(_HERE) not in sys.path:
 import _rt_request as rq  # noqa: E402
 from _rt_outcomes import (  # noqa: E402
     EXIT_STATUS,
+    attach_work_status,
     build_results,
     compute_run_outcome,
     count_outcomes,
@@ -252,6 +253,19 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
         return exit_code, completed, results
 
 
+def ac_statuses(request: rq.Request) -> dict[str, str]:
+    """AC id -> work_status read from the named store once for this run (TQ-700c-3).
+
+    Empty when no store was named. An unreadable store raises ``ac_store_unreadable``.
+    """
+    if request.ac_root is None:
+        return {}
+    rq.check_ac_store(request.ac_root)
+    from test_enforcement import build_ac_work_status_cache  # the store's one reader
+
+    return build_ac_work_status_cache(request.ac_root)
+
+
 def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed: bool,
             results: dict | None) -> None:
     """Fill tests, collected, outcome and reason from the session's end state."""
@@ -265,6 +279,7 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     wanted = rebased if request.paths else []
     missing = _missing_requested(wanted, tests)
     tests.extend([_not_run_entry(n, tests) for n in missing])
+    attach_work_status(tests, ac_statuses(request))
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
     answer["counts"] = count_outcomes(outcomes)
