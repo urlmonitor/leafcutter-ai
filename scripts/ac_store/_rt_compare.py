@@ -22,6 +22,15 @@ ARCHITECTURE: ``compare_runs(base, current)`` is pure: it reads only the two ans
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+from _rt_outcomes import normalise_nodeid  # noqa: E402
+
 # A base outcome read as a state: passing, failing, none (no base result) or skip (not compared).
 _BASE_STATE = {
     "passed": "passing", "xpassed": "passing", "failed": "failing", "known_failing": "failing",
@@ -66,13 +75,19 @@ def _sort_one(base_state: str, current_state: str) -> str:
     return _CATEGORY[(base_state, current_state)]
 
 
+def _roots(run: dict) -> list[str | None]:
+    """The directories a run's own ids may be spelt against."""
+    return [run.get("rootdir"), run.get("code_root")]
+
+
 def _sort_tests(base: dict, current: dict) -> list[dict]:
-    """One sorted entry per test the current run reports."""
-    index = {e["nodeid"]: e for e in base["tests"]}
+    """One sorted entry per test the current run reports, matched by rootdir-relative id."""
+    base_roots, cur_roots = _roots(base), _roots(current)
+    index = {normalise_nodeid(e["nodeid"], base_roots): e for e in base["tests"]}
     out = []
     for item in current["tests"]:
-        nodeid = item["nodeid"]
-        file = item.get("file") or nodeid.split("::")[0]
+        nodeid = normalise_nodeid(item["nodeid"], cur_roots)
+        file = normalise_nodeid(item.get("file") or nodeid.split("::")[0], cur_roots)
         state, base_outcome = _base_view(index.get(nodeid), index.get(file))
         category = _sort_one(state, _CURRENT_STATE[item["outcome"]])
         out.append({"nodeid": nodeid, "file": file, "category": category,

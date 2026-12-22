@@ -42,6 +42,33 @@ KNOWN_FAILING_PREFIX = "known failing"
 _PYTEST_EXIT_CODES = frozenset({0, 1, 2, 3, 4, 5})
 
 
+def normalise_nodeid(nodeid: str, roots: list[str | None]) -> str:
+    """The rootdir-relative form of *nodeid* (TQ-700b-3): the one definition, applied everywhere.
+
+    Only the file part is touched: a leading ``./`` or an absolute prefix equal to one of *roots*
+    is removed. The part after the first ``::`` (parametrised case ids with spaces or non-ASCII
+    characters) is preserved exactly as pytest named it.
+    """
+    path, sep, tail = nodeid.partition("::")
+    for root in roots:
+        prefix = (root or "").rstrip("/") + "/"
+        if len(prefix) > 1 and path.startswith(prefix):
+            path = path[len(prefix):]
+            break
+    return (path[2:] if path.startswith("./") else path) + sep + tail
+
+
+def rebase_nodeid(nodeid: str, prefix: str) -> str:
+    """*nodeid* (relative to the directory pytest ran in) made relative to the checkout.
+
+    *prefix* is the posix path from the checkout to the directory pytest ran in; "" or "." means
+    they are the same directory and the id is returned unchanged.
+    """
+    if prefix in ("", "."):
+        return nodeid
+    return f"{prefix.rstrip('/')}/{nodeid}"
+
+
 def count_outcomes(outcomes: list[str]) -> dict:
     """Count per-test outcomes, one key per member of :data:`TEST_OUTCOMES` (TQ-700c-2).
 

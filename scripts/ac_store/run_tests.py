@@ -54,6 +54,7 @@ from _rt_outcomes import (  # noqa: E402
     count_outcomes,
     replay_events,
     replay_exc_types,
+    rebase_nodeid,
     replay_known,
 )
 import _rt_environment as env  # noqa: E402
@@ -215,6 +216,23 @@ def _prepare_plugin(workdir: Path) -> None:
         shutil.copy2(_HERE / name, workdir / name)
 
 
+def _rebase_prefix(root: Path, cwd: Path) -> str:
+    """Posix path from the checkout *root* to the directory pytest ran in ("" when not inside it)."""
+    rel = Path(os.path.relpath(cwd, root)).as_posix()
+    return "" if rel == "." or rel.startswith("..") else rel
+
+
+def _rebase_results(results: dict, prefix: str) -> dict:
+    """Spell every node id and file of *results* relative to the checkout, not to pytest's cwd."""
+    if not prefix:
+        return results
+    tests = [{**t, "nodeid": rebase_nodeid(t["nodeid"], prefix),
+              **({"file": rebase_nodeid(t["file"], prefix)} if t.get("file") else {})}
+             for t in results["tests"]]
+    return {**results, "tests": tests,
+            "nodeids": [rebase_nodeid(n, prefix) for n in results.get("nodeids", [])]}
+
+
 def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[int | None, bool, dict | None]:
     """Start the pytest session for *request*; fill command, interpreter and rootdir facts."""
     if request.code_root is not None:  # a named altered copy is never judged stale (TQ-700d-4)
@@ -237,6 +255,7 @@ def _session(request: rq.Request, selected: list[str], answer: dict) -> tuple[in
     cwd, args = env.anchor(request.test_root, selected)
     answer["rootdir"] = str(cwd)
     answer["selected_rel"] = args
+    answer["rebase_prefix"] = _rebase_prefix(request.test_root.resolve(), cwd)
     args, only_ids = _split_node_ids(args)
     cmd = [*judge.argv, "-m", "pytest", "-p", "_rt_plugin", "-p", "no:cacheprovider",
            "--tb=short", "-q", *rq.opt_in_args(request, selected), *args]
@@ -276,12 +295,16 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
             results: dict | None) -> None:
     """Fill tests, collected, outcome and reason from the session's end state."""
     refusal = answer.pop("refusal", None)
+    prefix = answer.pop("rebase_prefix", "")
     if refusal is not None:  # a refused run judged nothing: no test is reported (TQ-700d-2)
         answer["tests"], answer["exit_code"] = [], exit_code
         answer["outcome"], answer["reason"], answer["cause"] = "error", *refusal
         return
+    if results:
+        results = _rebase_results(results, prefix)
     tests = list(results["tests"]) if results else []
-    rebased = answer.pop("selected_rel", [])  # requested paths as seen from the anchored rootdir
+    # requested paths as seen from the anchored rootdir, then from the checkout
+    rebased = [rebase_nodeid(p, prefix) for p in answer.pop("selected_rel", [])]
     wanted = rebased if request.paths else []
     missing = _missing_requested(wanted, tests)
     tests.extend([_not_run_entry(n, tests) for n in missing])
