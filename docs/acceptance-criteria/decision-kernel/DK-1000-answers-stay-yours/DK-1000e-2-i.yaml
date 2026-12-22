@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_1
 criteria: |
@@ -57,6 +57,15 @@ doc_links:
   relationship: context
   status: exists
   relevance: The retired custom run location setting (paths.run_root, LEAFCUTTER_KERNEL_RUN_ROOT).
+- path: docs/architecture/adrs/ADR-066-kernel-resolves-named-terms-and-finds-its-own-root.md
+  relationship: constrains
+  status: exists
+  relevance: 'Section 3: a run records the repository root it chose, and worktrees with the same git common directory
+    are one repository; the take-over compares projects by that recorded root.'
+- path: docs/architecture/adrs/ADR-069-durable-log-root-for-workspaces.md
+  relationship: describes
+  status: exists
+  relevance: The durable log root shared by every worktree of a project, the destination of the take-over.
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
@@ -66,15 +75,46 @@ declared_files:
   state: existing
 it_requirements:
 - The retired custom run location (LEAFCUTTER_KERNEL_RUN_ROOT and paths.run_root, DK-1000c-1-iii) is read only to
-  find runs to take over; it never decides where a run is written.
-- Every run id under the custom location is taken over, ended runs included, with its records byte-equal after the
-  copy; the take-over is the same copy-verify-mark routine as DK-1000e-2, never a second one.
-- The custom location is never deleted or emptied; a marker file there names the destination and the time, and the
-  person removes the folder when they choose (switch-over note, DK-1000e-5).
-- A custom location that cannot be read (missing drive, no permission) is reported with its path and the reason
-  and does not stop the list or answer command; take-over is retried at the next start.
+  find runs and the gap list to take over; it never decides where a run is written.
+- 'Project of a run (decided, open point (a)): a run names its project by the repository root it recorded at start
+  (ADR-066 section 3 rule 7), and, for a run that recorded none, by scope.repository_root of its stored task input.
+  No new run-record field is added for this: runs written after the update go to the project''s store, so a new field
+  could never appear on a run found in the custom location. A run with neither value is never guessed: it is left in
+  the custom location and named in the take-over output as "project unknown" with its run id.'
+- 'Comparison (decided, open point (b)): the recorded root is resolved to its git common directory and compared with
+  the git common directory of the checkout the kernel runs in, so the main checkout and every worktree of this project
+  count as this project. When the recorded root no longer exists, it counts as this project only if its normalised path
+  (absolute, forward slashes, case-folded on Windows) equals the main checkout or a worktree git lists at take-over
+  time; otherwise the run is left in place and reported as "project unknown". A resolvable root with another git common
+  directory is reported as "another project" with that root.'
+- 'Only runs of this project are taken over, ended runs included, with their records byte-equal after the copy; the
+  take-over is the same copy-verify-mark routine as DK-1000e-2, never a second one. Runs of another project or of an
+  unknown project are never copied, never listed and their questions never offered; the take-over output names each
+  with its run id, the reason and the custom location path.'
+- 'Gap list merge (decided, open point (d)): the custom location''s gap list is merged into the project''s gap list
+  under <operational_log_root>/kernel/ (DK-1000c-1) by gap id. An id absent from the project''s list is added with its
+  recorded content unchanged; an id present with equal content is skipped; an id present with different content keeps
+  the project''s entry, and the old entry is not written and is reported as a conflict naming the gap id and both paths.
+  The merged list is written atomically, so a reader never sees a half-merged list.'
+- The telemetry spool in the custom location is not read and not copied; the take-over output does not list it as lost.
+- 'The custom location is never deleted, emptied or changed apart from one added marker file naming the project''s run
+  location and the take-over time (switch-over note, DK-1000e-5). The marker is written only after every run of this
+  project was copied and verified or reported as a conflict and the gap list was merged, so an interrupted take-over is
+  retried in full at the next start.'
+- Once the marker exists, no kernel command reads the custom location again, including runs written there later;
+  only the marker check touches it, so the 1-second list budget of DK-900e-2 holds.
+- A custom location that cannot be read (missing drive, no permission) is reported with its path and the reason and
+  does not stop the list or answer command; take-over is retried at the next start.
+- Take-over logs one line per run taken over, per run left in place, per gap-list conflict and per run conflict at
+  INFO / WARNING, and writes nothing outside the project's durable run location, the project's kernel folder and the
+  marker.
 - Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
-  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
+  no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host; the
+  worktree comparison is provable with temporary git repositories and worktrees.
+- 'Test directories follow the DK-900 rule (decided 2026-12-21): kernel library tests go to the tests/kernel/<package>/
+  directory of the module they test or to tests/kernel/integration/, installed-skill and install-skill tests to
+  tests/kernel/adapters/host_skills/, tests that build or run an install to unit_tests/standalone_agent/; no new
+  test directory.'
 delivers_to: null
 expects_from:
 - ac_id: DK-1000c-1-iii
@@ -99,11 +139,34 @@ test_intent:
     run location
   needs_test: true
   reason: Both the waiting and the ended run must come from the durable location, not from the old one.
-- clause: 'no run under D:/kernel-runs is lost: each run id stored there before the update is in the run list afterwards,
-    with its records unchanged'
+- clause: 'no run of this project under D:/kernel-runs is lost: each run id stored there before the update whose
+    record names this project is in the run list afterwards, with its records unchanged'
   needs_test: true
-  reason: Every run id and its records must survive byte-equal, which a before-and-after comparison of the files
+  reason: Every run of this project must survive byte-equal, which a before-and-after comparison of the files catches.
+- clause: 'run-5e6f7a8b9c0d1e2f is not taken over: it is not in the run list, q-other-5e6f is not listed, and the
+    take-over output names run-5e6f7a8b9c0d1e2f as left in D:/kernel-runs because its record names another project'
+  needs_test: true
+  reason: The project comparison decides which runs move, and a wrong comparison would pull another project's
+    question into this project's list.
+- clause: the project's gap list afterwards holds gap-kr-01, gap-kr-02 and gap-proj-01, each with its recorded content
+    unchanged
+  needs_test: true
+  reason: The merge by gap id can drop or overwrite an entry, which a comparison of the merged list with both inputs
     catches.
+- clause: the telemetry spool stored in D:/kernel-runs is not taken over into the project's store
+  needs_test: true
+  reason: A take-over that copies every file would bring the spool along, which a check of the project's kernel folder
+    catches.
+- clause: every file under D:/kernel-runs is still there with its content unchanged, and one marker added there names
+    the project's run location the runs were taken over to and the time of the take-over
+  needs_test: true
+  reason: A take-over that moves or rewrites old files would lose the person's data, which a before-and-after snapshot
+    of the custom location catches.
+- clause: 'a run written to D:/kernel-runs after the take-over is not listed by a later `leafcutter answer`: once the
+    marker exists the kernel no longer reads D:/kernel-runs'
+  needs_test: true
+  reason: Reading the old location after the marker would revive a second run store, which a run written there after
+    the take-over shows.
 origin_agent: business-analyst
 created: '2026-12-22'
 amended_by:
@@ -113,6 +176,11 @@ amended_by:
     a marker and is not read again ("Liegen lassen").'
   date: '2026-12-22'
   by: business-analyst
+- reason: 'IT PO re-review after the user decisions: open points (a)-(d) decided (project named by the recorded
+    repository root, compared by git common directory, unknown runs left and reported; gap list merged by gap id,
+    project entry kept on conflict); it_requirements and test_intent cover every clause.'
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -154,3 +222,21 @@ notes: |
   location is taken over" and do not cover the gap list, the telemetry spool, the foreign-run
   report or the no-read-after-marker clause; they need updating to the new criteria.
   (d) How the gap list is merged (same gap id present in both lists with different content).
+  IT PO DECISIONS (2026-12-22, re-review), answering (a)-(d); full text in it_requirements:
+  (a) A run names its project by the repository root it recorded at start (ADR-066 section 3
+  rule 7), or by scope.repository_root of its stored task input. No new field: runs written
+  after the update never land in the custom location, so a new field could not help. A run with
+  neither value is left in place and reported as "project unknown", never guessed.
+  (b) Compared by git common directory against the checkout the kernel runs in, so every
+  worktree counts; a root that no longer exists counts only if its normalised path equals the
+  main checkout or a listed worktree, otherwise "project unknown".
+  (c) it_requirements and test_intent now cover all ten outcome clauses.
+  (d) Gap list merged by gap id: new id added, equal content skipped, different content keeps the
+  project's entry and reports the old one as a conflict with both paths.
+  CAVEAT for the test designer (source not read by the IT PO): confirm in the run-store write
+  path that run.json or the stored task input really carries the chosen repository root
+  (ADR-066 3.7); if only pre-ADR-066 runs lack it, they fall under "project unknown". Also
+  confirm the gap store module to add to declared_files.
+  OPEN FOR THE USER: (1) a shared custom location's gap list may also hold gaps observed by the
+  other project's runs; the criteria take the whole list over. (2) Runs reported as "project
+  unknown" stay behind with no command to take them over by hand.

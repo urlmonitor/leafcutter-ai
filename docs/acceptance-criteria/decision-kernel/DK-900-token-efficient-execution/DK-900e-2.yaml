@@ -10,7 +10,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -78,7 +78,8 @@ it_requirements:
   - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. It maps all eight RunStatus values (decided 2026-12-21): running to running, waiting_human to waiting for a person, waiting_host to waiting for a host node, completed to completed, failed to failed, cancelled to cancelled, blocked to failed with the refusal''s reason code (stale_assignment, stale_route, pause_not_recorded, allowance_exceeded; user decision 2026-12-21), and partial to failed with reason code partial (a route graph never ends partial, so a partial record is an unfinished run and is never shown as completed); and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
   - 'A run the store records as ''blocked'' (DK-900a-3 stale refusal, DK-900b-2-i allowance stop, DK-900d-2-ii pause not recorded) is shown as ''failed'' with its refusal reason code, never as a seventh state (user decision 2026-12-21).'
   - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 1 A1.2).
-  - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the answer places atlas and the terminal answer command.
+  - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the where-to-answer block.
+  - 'The where-to-answer block in status is taken unchanged from the one function of DK-1000c-1-i, never composed here: the terminal answer command `leafcutter answer` with the exact text to type in every case, and Atlas as a second place only when the install''s Atlas-can-answer fact is true (an absent fact means Atlas is not named). Every caller (agent session, Atlas, terminal) gets the same block for the same install; the fact is set by a test fixture, never hard-coded.'
   - 'Reading must tolerate a run being written at the same time: it never reports a half-written record as a valid state (an unparseable record is DK-900e-2-ii''s ''unreadable'').'
   - List and status over 100 run directories must complete within 1 second on a typical developer machine.
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
@@ -95,9 +96,9 @@ test_intent:
   - clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled'
     needs_test: true
     reason: A state outside the six would leave Atlas and agents without a meaning for it.
-  - clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: Atlas or the terminal answer command'
+  - clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
     needs_test: true
-    reason: Each named status field comes from a different record, so a wrong reader drops or alters one of them.
+    reason: Each named status field comes from a different record and the answer places depend on the install's Atlas fact, so both the Atlas-can and the Atlas-cannot case must be shown to give the right places.
   - clause: 'these answers are read from the runs'' own records: no run step starts and no model is called to produce them'
     needs_test: true
     reason: Starting a step or calling a model to answer a status query would cost tokens and is visible in the run's records.
@@ -124,8 +125,10 @@ delivers_to:
     ac_id: DK-900f-2
     contract: Run status with process_alive (bool) and can_continue (bool) per run.
 expects_from:
-  ac_id: DK-900e-1
-  contract: One run record per run in the project's run location.
+  - ac_id: DK-900e-1
+    contract: One run record per run in the project's run location.
+  - ac_id: DK-1000c-1-i
+    contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function, with atlas null unless the install''s Atlas-can-answer fact is true; carried in status unchanged.'
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -141,6 +144,12 @@ amended_by:
       Readiness back to draft: it_requirements, test_intent and test_spec still name Atlas unconditionally.'
     date: '2026-12-22'
     by: business-analyst
+  - reason: 'IT PO re-review for "Nur wenn Atlas kann": answer places come from the one where-to-answer function
+      of DK-1000c-1-i (terminal answer command always, Atlas only when the install''s Atlas-can-answer fact is true);
+      it_requirements and test_intent cover both cases; expects_from DK-1000c-1-i added. test_spec left for the
+      test designer.'
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
 - DK-900e-2-i

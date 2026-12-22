@@ -83,6 +83,13 @@ it_requirements:
 - Codex rules govern commands only and cannot deny reading a file; Codex install does not pretend to deny the key
   path. That gap is recorded as part of ADR-085 3.7's residual risk in the reference (DK-1000e-5), not solved here
   (user decision 2026-12-22).
+- 'Companion requirement (DK-1000a-2 and DK-1000a-3 notes): the install pre-approves the run command''s wait (DK-1000a-1,
+  `wait <run-id>` with --after-revision and --timeout) so no wait asks for permission. Claude Code: the allowed-tools
+  rendered for /leafcutter carry one Bash rule per launcher form the install knows (the installed bin/leafcutter,
+  leafcutter on PATH), matching that launcher followed by the wait subcommand with any arguments. Codex: the prefix
+  rules rendered by kernel/adapters/codex/rules.py carry one allow rule per launcher form for the prefix launcher
+  plus wait. Only the wait is added: no new rule may match `leafcutter answer` or any launcher form of it, the deny and
+  forbidden rules for `leafcutter answer` stay, and a second install changes nothing.'
 - The install prints one JSON object listing, per host, every file written with its action (created, replaced, unchanged).
 - Must be provable offline with the scripted provider and the mock decision records of docs/product-truth/mock-data/leafcutter/decisions.mock.json;
   no test may need live credentials, a running service, Atlas, Neo4j or a real Claude Code or Codex host.
@@ -127,7 +134,11 @@ test_intent:
   reason: The install report is how the person learns a file was replaced, and a missing entry hides an overwrite.
 origin_agent: business-analyst
 created: '2026-12-22'
-amended_by: []
+amended_by:
+- reason: 'Companion it_requirement added: the install pre-approves only the wait command (DK-1000a-1, --after-revision,
+    --timeout) in the Claude Code allowed-tools and the Codex prefix rules; `leafcutter answer` stays denied.'
+  date: '2026-12-22'
+  by: it-po
 superseded_by: null
 covered_by:
 - DK-1000e-4-i
@@ -146,3 +157,7 @@ notes: |
   The reference (DK-1000e-5) lists it under ADR-085 3.7. The run root Read rule in today's skill
   is rendered from paths.run_root, which DK-1000c-1-iii retires; the rewritten templates
   (DK-1000a-2) must render the durable run location instead.
+  IT PO (2026-12-22, re-review): the wait pre-approval that DK-1000a-2 and DK-1000a-3 hand to this
+  record is now an it_requirement here (wait only, per launcher form, both hosts). The criteria
+  name no wait clause, so no test_intent entry was added; the test designer may cover it beside
+  the "no way to run the terminal answer command" clause, which the new allow rule must not break.
