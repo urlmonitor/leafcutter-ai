@@ -36,6 +36,12 @@ DECISION HISTORY:
     types (``same``); one ``_wait_acceptable`` rule refuses a NaN, infinite or negative
     wait limit for the CLI and the Python API alike.
     (#TICKETLESS reason=acs-1800b-ac-driven-no-ticket-file)
+  - 2026-12-22 [python-coder/ACS-1800c]: The read-back compares the whole record with the
+    change the writer made and answers ``not_landed_read_back_mismatch`` with the values
+    read from disk (``value_before`` / ``value_after``) and ``differing_fields``, leaving
+    the file as found (no rollback), all under the lock; an unreadable record named for
+    the id answers ``refused_unreadable_record`` naming the cause.
+    (#TICKETLESS reason=acs-1800c-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -55,6 +61,7 @@ from _ac_record_text import (
     append_item as _text_append_item,
     check_candidate,
     load_mapping,
+    load_record,
     record_id,
     replace_field as _text_replace_field,
     same as _same,
@@ -108,8 +115,8 @@ def _probe(path: Path, ac_id: str) -> tuple[bool, str]:
         raw = path.read_bytes()
     except OSError as exc:
         logger.warning("ac_record: cannot read %s: %s", path, exc)
-        return False, ""
-    if ac_id.encode("utf-8") not in raw:
+        return False, str(exc) if path.stem == ac_id else ""
+    if path.stem != ac_id and ac_id.encode("utf-8") not in raw:
         return False, ""
     try:
         return record_id(load_mapping(raw.decode("utf-8"))) == ac_id, ""
@@ -171,10 +178,18 @@ def _loaded_mapping(text: str) -> yaml.MappingNode:
         raise Refusal("refused_unreadable_record", f"the record does not load: {exc}") from exc
 
 
+def _loaded_record(text: str) -> dict[str, Any]:
+    """Load the record text before the swap; a value that cannot be constructed is an unreadable record."""
+    try:
+        return load_record(text)
+    except yaml.YAMLError as exc:
+        raise Refusal("refused_unreadable_record", f"the record does not load: {exc}") from exc
+
+
 def _build(mode: str, old_text: str, field: str, payload: Any) -> tuple[str | None, Any, Any]:
     """Return (candidate text, or None when already set; value before; expected value after)."""
     mapping = _loaded_mapping(old_text)
-    loaded = yaml.load(old_text, Loader=yaml.SafeLoader)
+    loaded = _loaded_record(old_text)
     before = loaded.get(field)
     if mode == "add":
         return _text_append_item(old_text, mapping, field, payload), before, [*(before or []), payload]
@@ -194,16 +209,33 @@ def _candidate_text(candidate: bytes) -> str:
                       f"the changed record did not read back as UTF-8 text: {exc}") from exc
 
 
-def _read_back(path: Path, field: str, expected: Any) -> Any:
+def _differing_fields(disk: dict[str, Any], expected: dict[str, Any]) -> list[str]:
+    """Names of the fields whose value on disk is not the one the change should have left."""
+    names = [*expected, *(k for k in disk if k not in expected)]
+    return [n for n in names if n not in disk or n not in expected or not _same(disk[n], expected[n])]
+
+
+def _read_back(path: Path, field: str, before: Any, expected_record: dict[str, Any]) -> Any:
+    """Read the record fresh from disk (lock held); return the target value or raise the mismatch.
+
+    The answer carries the values actually read (``value_before`` / ``value_after``), never the
+    requested one; nothing is rolled back.
+    """
     try:
-        loaded = yaml.load(guard.read_record_bytes(path).decode("utf-8"), Loader=yaml.SafeLoader)
-    except (UnicodeDecodeError, yaml.YAMLError) as exc:
-        raise Refusal("not_landed_read_back_mismatch", f"the record on disk does not read back: {exc}") from exc
-    got = loaded.get(field) if isinstance(loaded, dict) else None
-    if not _same(got, expected):
+        loaded = load_record(guard.read_record_bytes(path).decode("utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
+        logger.warning("ac_record: cannot read back %s: %s", path, exc)
         raise Refusal("not_landed_read_back_mismatch",
-                      f"the record on disk holds a different {field} than the one written")
-    return got
+                      f"the record was replaced but could not be read back: {exc}; the file was left as found",
+                      value_before=before, value_after=None, differing_fields=[field]) from exc
+    disk = loaded if isinstance(loaded, dict) else {}
+    differing = _differing_fields(disk, expected_record)
+    if differing:
+        raise Refusal("not_landed_read_back_mismatch",
+                      f"the record on disk differs in {', '.join(differing)} from the change written "
+                      f"(fields other than {field} count too); the file was left as found",
+                      value_before=before, value_after=disk.get(field), differing_fields=differing)
+    return disk.get(field)
 
 
 def _change_locked(mode: str, ac_id: str, field: str, payload: Any, path: Path, store: Path) -> dict[str, Any]:
@@ -217,7 +249,7 @@ def _change_locked(mode: str, ac_id: str, field: str, payload: Any, path: Path, 
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
-    after = _read_back(path, field, expected)
+    after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
     return _answer(ac_id, "landed", field=field, path=path.relative_to(store).as_posix(),
                    value_before=before, value_after=after)
 
