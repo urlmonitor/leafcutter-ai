@@ -6,7 +6,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -55,7 +55,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/graph.py
+- path: kernel/standalone_agent/graph/factory.py
   state: to_be_created
 it_requirements:
 - The direct run_assignment path and the installed CLI must stay free of any LangGraph or graph-module dependency (DK-700f-1-i remains true).
@@ -90,7 +90,7 @@ test_spec:
     angle: criterion
     description: "Zero-hook graph yields configure(hooks=[]), one provider call, validate, publish-once, equal to the direct run_assignment path."
     proves_clause: "it produces the ordered events configure(hooks=[]), one provider call, validate, publish-once — byte-for-byte the direct run_assignment path for the same curated input"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_zero_hook_graph_disposition_and_batch_match_direct_run
@@ -100,7 +100,7 @@ test_spec:
     angle: criterion
     description: "Disposition and published proposal batch bytes equal the direct run on the same curated input."
     proves_clause: "the run's disposition and published proposal batch match the direct run on that input, so a zero-hook graph preserves the DK-700f-1 direct-versus-thin parity"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_guards_inspect_private_candidate_before_publication
@@ -110,7 +110,7 @@ test_spec:
     angle: criterion
     description: "Every guard and post-validation check sees the candidate before any externally visible write."
     proves_clause: "the factory reuses the existing shared runner, which yields a private candidate result that is not yet externally visible, so every mandatory guard and every post-validation check inspects that candidate before any externally visible publication"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_rejected_candidate_publishes_zero_accepted_once_and_publish_is_atomic
@@ -120,7 +120,7 @@ test_spec:
     angle: discrimination
     description: "Rejected publishes zero, accepted exactly once, an injected publish failure leaves the location byte-identical."
     proves_clause: "a rejected candidate publishes zero times, an accepted candidate publishes exactly once, and publication is atomic — a failure during publish leaves no partial externally visible output"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -134,7 +134,7 @@ test_spec:
     angle: criterion
     description: "Building several roles through the one factory yields the same graph shape with no per-role code path."
     proves_clause: "the factory is the only graph builder — there is no per-role generated graph code path"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_graph_factory_runs_against_installed_catalog_end_to_end
@@ -144,7 +144,7 @@ test_spec:
     angle: reachability
     description: "Runs the factory with the installed catalog and scripted provider as the real entry and asserts the ordered trace and one publish."
     proves_clause: "it produces the ordered events configure(hooks=[]), one provider call, validate, publish-once — byte-for-byte the direct run_assignment path for the same curated input"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_publish_writes_batch_to_real_location_and_reads_back
@@ -154,7 +154,7 @@ test_spec:
     angle: real_artifact
     description: "Runs the graph, lets it publish to the real output directory and reads the files back."
     proves_clause: "a rejected candidate publishes zero times, an accepted candidate publishes exactly once, and publication is atomic — a failure during publish leaves no partial externally visible output"
-    code_file: kernel/standalone_agent/graph.py
+    code_file: kernel/standalone_agent/graph/factory.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:
