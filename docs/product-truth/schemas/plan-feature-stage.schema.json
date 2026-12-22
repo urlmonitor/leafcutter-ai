@@ -61,6 +61,48 @@
         "string",
         "null"
       ]
+    },
+    "attempt_path": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the run-relative <stage>/attempt-<n>/ folder of the latest agent attempt; its result.json is the atomic completion marker, and a COMPLETED marker is adopted on resume without running the agent again (ADR-084 §9.6). Absent on records stored before v4"
+    },
+    "edits_used": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "integer — the person's edit answers used at this stage's gate; when the edit budget is used up the gate stays open with approve, redraft and cancel (ADR-084 §9.8). Absent on records stored before v4"
+    },
+    "repairs": {
+      "type": "array",
+      "description": "rule-check repair rounds of this author stage, counted against their own bound and never against the person's edit budget (gap G5). Absent on records stored before v4",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "round",
+          "finding_count",
+          "verdict"
+        ],
+        "properties": {
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "finding_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed"
+            ]
+          }
+        }
+      }
     }
   }
 }

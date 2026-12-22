@@ -1277,7 +1277,7 @@
       "path": "mock-data/leafcutter/plan-feature-runs.mock.json",
       "status": "active",
       "readiness": "draft",
-      "version": 3,
+      "version": 4,
       "entities": [
         "Request",
         "PlanningRun",
@@ -1385,7 +1385,7 @@
       "path": "flows/leafcutter/plan-a-feature-langgraph.flow.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 3,
       "entities": [
         "Request",
         "PlanningRun",
@@ -1405,9 +1405,9 @@
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 33,
-        "total": 33,
-        "asof": "2026-12-21"
+        "not_started": 47,
+        "total": 47,
+        "asof": "2026-12-22"
       }
     },
     {
@@ -2781,9 +2781,9 @@
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 33,
-        "total": 33,
-        "asof": "2026-12-21"
+        "not_started": 47,
+        "total": 47,
+        "asof": "2026-12-22"
       },
       "expands": [],
       "parents": []

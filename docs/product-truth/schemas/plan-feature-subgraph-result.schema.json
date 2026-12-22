@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature sub-graph hand-back illustrative design",
+  "description": "What the plan-feature graph hands back to a parent graph when it runs embedded (decision 3 of the 2026-12-22 plan-feature graph planning round): the parent owns the run id, checkpoint and workspace, plan-feature opens no pull request, and a cancel inside it ends only the sub-graph. No parent graph, state key or runtime validation exists for it yet; the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "branch",
+    "ac_ids",
+    "priority"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "cancelled",
+        "failed"
+      ]
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the parent's authoring branch the stage commits landed on"
+    },
+    "ac_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    }
+  }
+}

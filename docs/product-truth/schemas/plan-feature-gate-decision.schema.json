@@ -39,8 +39,12 @@
         "cancel",
         "defer",
         "amend",
-        "force"
-      ]
+        "force",
+        "retry",
+        "redraft",
+        "accept_partial"
+      ],
+      "description": "string — retry, redraft, accept_partial and cancel are the failure-gate answers (ADR-084 §9.1 M2; only the answers §9.3 allows for the failure kind are offered); redraft is also offered, with approve and cancel, at a gate whose edit budget is used up (ADR-084 §9.8)"
     },
     "channel": {
       "type": "string",
