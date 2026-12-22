@@ -5,7 +5,7 @@ flight_level: L3-Component
 status: active
 type: reference
 created: 2026-07-10
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 components:
   - build_orchestration
 root: true
@@ -19,6 +19,7 @@ children:
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
   - docs/architecture/components/build-orchestration-catch-up-step.md
+  - docs/architecture/diagrams/c3-041-build-set-craft-routing-sequence.md
 ---
 
 # Build Orchestration
@@ -244,6 +245,18 @@ time, but no route has adopted it yet.
 - [Shared Blocks — Install-Time Fill and Identity Check — Component Diagram](../diagrams/c3-037-shared-block-install-and-identity-check-components.md) — the block sources, route templates with empty marker pairs, the install step (one step, two blocks), the commit step's configuration feeding the install, the installed routes, COMMIT-ANSWER's planned consumers, and the identity check reading installed routes.
 - [Shared blocks reference](../../reference/shared-blocks.md) — the marker grammar.
 - [Shared block install failures](../../reference/shared-block-install-failures.md) — the text of each install failure.
+
+## Routing a Build Set to Its Declared Crafts
+
+Each member of a fast-lane build set is produced by the craft its `assigned_agent` names, and a
+member that names none goes to the roster's default producer. The crafts a run can dispatch are
+data in `config/fast_lane_roster.json`. Before anything is dispatched, the producibility verdict
+refuses the run by name: `unresolvable_craft` when the named craft does not exist in the agent
+registry, `capability_gap` when it exists but this run's roster lacks it. The caller today is the
+`fast_lane.py` command-line step. The graph route that will call the same step (ADR-086 stage A,
+then C) is not yet built.
+
+- [Routing a Build Set to Its Declared Crafts — Sequence Diagram](../diagrams/c3-041-build-set-craft-routing-sequence.md) — the caller resolving the connected set, the verdict reading the roster and the agent registry, the two refusals before any dispatch, the dispatch plan handing each member to its craft through the caller's dispatcher, and the per-member account.
 
 ## Catching Up With the Shared Line — One Step for Every Route (planned)
 
