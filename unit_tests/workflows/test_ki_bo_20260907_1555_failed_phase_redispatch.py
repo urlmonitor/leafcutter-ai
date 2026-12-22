@@ -103,7 +103,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_a_failed_phase_is_dispatched(self):
         """THE REGRESSION. Before the fix this returned [] and the drive was a no-op."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: behavioral
         got = _run_select(
             self.func_src, [{"agent": "python-coder", "status": "failed"}]
@@ -117,7 +117,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_ticket_36_shape_dispatches_rather_than_doing_nothing(self):
         """GE-120 ticket 36's real frontmatter: four failed, zero needed."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: behavioral
         got = _run_select(
             self.func_src,
@@ -148,7 +148,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_signed_off_is_not_redispatched(self):
         """Widening to signed_off would re-run passed work on every drive."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: negative-control
         got = _run_select(
             self.func_src, [{"agent": "test-writer", "status": "signed_off"}]
@@ -157,7 +157,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_not_needed_is_not_redispatched(self):
         """The ticket declared the phase inapplicable; that must be honoured."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: negative-control
         got = _run_select(
             self.func_src, [{"agent": "pull-request", "status": "not_needed"}]
@@ -166,7 +166,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_needed_still_dispatched(self):
         """The pre-existing behaviour must survive the change."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: regression
         got = _run_select(
             self.func_src, [{"agent": "python-coder", "status": "needed"}]
@@ -175,7 +175,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_mixed_set_selects_exactly_needed_and_failed(self):
         """All four states at once — the full truth table in one call."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: behavioral
         got = _run_select(
             self.func_src,
@@ -193,7 +193,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_absent_and_malformed_input_does_not_throw(self):
         """A null list or a null entry must not crash the dispatcher."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: error-path
         self.assertEqual(_run_select(self.func_src, None), [])
         self.assertEqual(_run_select(self.func_src, []), [])
@@ -204,7 +204,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_unknown_status_is_not_dispatched(self):
         """Fail closed on a status outside the enum rather than guessing."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: error-path
         got = _run_select(
             self.func_src, [{"agent": "a", "status": "in_progress"}]
@@ -215,7 +215,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_the_dispatch_set_actually_consumes_this_function(self):
         """Structural: a pure helper nothing calls would pass every test above."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: structural
         self.assertIn(
             f"{_FUNC}(orderedPhases)",
@@ -227,7 +227,7 @@ class _SelectDispatchableByStatusContract:
 
     def test_the_old_inline_filter_is_gone(self):
         """Structural: the defect must not survive alongside the fix."""
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: structural
         self.assertNotIn(
             'orderedPhases.filter((p) => p.status === "needed")',
@@ -253,7 +253,7 @@ class TestTwinsStayInSync(unittest.TestCase):
     """The two drivers must not drift — this defect existed in both."""
 
     def test_both_twins_define_an_identical_predicate(self):
-        # covers: KI-BO-20260907-1555
+        # refs: KI-BO-20260907-1555
         # angle: structural
         ticket = _extract_function(
             _BUILD_TICKET.read_text(encoding="utf-8"), _FUNC

@@ -486,7 +486,7 @@ class TestTransformDocIndexDiffFilter(unittest.TestCase):
     """
 
     def test_ac2_diff_filter_includes_deletions(self):
-        # covers: AC-2 (fix: --diff-filter=ACDMR)
+        # refs: AC-2 (fix: --diff-filter=ACDMR)
         """AC-2: git diff --cached must be called with --diff-filter=ACDMR, not AM.
 
         This test FAILS against the pre-fix code (which uses --diff-filter=AM)
@@ -552,7 +552,7 @@ class TestDeployedLayoutRegression(unittest.TestCase):
     """
 
     def test_deployed_layout_regenerates_and_stages_index(self):
-        # covers: AC-2 (fix: candidate-search import + git-rev-parse root)
+        # refs: AC-2 (fix: candidate-search import + git-rev-parse root)
         """Hook deployed to .leafcutter/scripts/commit_guardian/ with
         generate_doc_index.py only in .leafcutter/scripts/ must regenerate
         docs/INDEX.md and stage it in the git index.

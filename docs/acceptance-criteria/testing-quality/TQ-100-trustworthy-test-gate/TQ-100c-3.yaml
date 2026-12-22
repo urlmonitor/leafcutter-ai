@@ -6,7 +6,7 @@ component: testing-quality
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -55,8 +55,13 @@ amended_by:
     date: '2026-12-22'
     by: user
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100c_3_blocking_check.py
+implemented_by:
+  - scripts/ac_store/linkage_integrity_check.py
+  - scripts/ac_store/_linkage_scope.py
+  - config/linkage_integrity_baseline.json
+  - .github/workflows/ci.yml
 notes: |
   Split off from TQ-100c-2 on 2026-12-21 by user decision: wire the check
   report-only first, then switch it to blocking here. On 2026-12-21 the real
