@@ -32,6 +32,7 @@ import yaml
 from kernel.contracts.base import new_id
 from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.enums import ResultStatus
+from kernel.contracts.verbatim import VerbatimJson
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent import catalog, runner
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
@@ -148,10 +149,11 @@ class _InjectedStages:
             CapabilityResult: A completed candidate naming the produced files.
         """
         self.files = dict(self.specialist(ctx))
+        names: list[VerbatimJson] = list(sorted(self.files))
         return CapabilityResult(
             invocation_id=new_id("inv"), work_item_id=new_id("work"),
             status=ResultStatus.COMPLETED, output_schema_id=_INJECTED_SCHEMA,
-            output_payload={"files": sorted(self.files)})
+            output_payload={"files": names})
 
     def validate(self) -> None:
         """Require safe ``.yaml`` filenames whose text parses as YAML."""
