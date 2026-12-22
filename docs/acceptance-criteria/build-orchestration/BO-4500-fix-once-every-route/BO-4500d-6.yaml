@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 change_target: [code, prompt]
@@ -82,21 +82,33 @@ doc_links:
     status: exists
     relevance: "The shared step the routes call."
   - path: templates/scripts/sync_with_main_answer.py
+    relationship: modifies
+    status: exists
+    relevance: "The published answer reader. Reads the raw reply on standard input only; main() (:153-161) ignores argv. This record adds the --reply-file input (IT PO, it_requirements), which is how a JS route hands it the step's unchanged output without a pipe."
+  - path: templates/workflows-js/finalize-feature.js
     relationship: related
     status: exists
-    relevance: "The published answer reader. Reads the raw reply on standard input (see notes OPEN POINT FOR THE IT PO)."
-  - path: templates/workflows-js/finalize-feature.js
-    relationship: modifies
-    status: exists
-    relevance: "Step 2 (:780-882): prose git recipe run by a general-purpose agent; ancestry checked (:800-804) before the fetch (:806-807); fail-open default (:827-828); FIN-100h halt (:845-867) to keep. BO-4500d-6-i."
+    relevance: "Step 2 (:780-882): prose git recipe run by a general-purpose agent; ancestry checked (:800-804) before the fetch (:806-807); fail-open default (:827-828); FIN-100h halt (:845-867) to keep. Modified by BO-4500d-6-i, not by this record."
   - path: templates/workflows-js/fast-lane-ship.js
-    relationship: modifies
+    relationship: related
     status: exists
-    relevance: "Phase 5 commit (:1767-1845), Phase 6 push and PR (:1847-1907): no fetch, merge or audit anywhere in the file. BO-4500d-6-ii."
+    relevance: "Phase 5 commit (:1767-1845), Phase 6 push and PR (:1847-1907): no fetch, merge or audit anywhere in the file. Modified by BO-4500d-6-ii, not by this record."
   - path: templates/workflows-js/quick-fix.js
-    relationship: modifies
+    relationship: related
     status: exists
-    relevance: "Phase 7 Close: push at :911 with no catch-up. BO-4500d-6-iii."
+    relevance: "Phase 7 Close: push at :911 with no catch-up. Modified by BO-4500d-6-iii, not by this record."
+  - path: templates/workflows-js/_shared/workspace-answer.js
+    relationship: related
+    status: exists
+    relevance: "The block all three routes already inline: shellStepDispatch (:146-154), shellStepReply (:70-92), parseStepJson (:46-55), and the maker location (:181-187) whose project root and git-directory log are the precedent for where the step is run from and where its reply and log are kept. Not modified (ADR-086 §7.1)."
+  - path: docs/architecture/adrs/ADR-070-shell-runner-runs-workflow-shell-commands.md
+    relationship: constrains
+    status: exists
+    relevance: "The shell-runner runs exactly one command line and declines a compound one (templates/agents/shell-runner.md :110-119); this is why the step's output reaches the reader through a file, not a pipe."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "The component that owns the shared steps and the JS routes."
   - path: docs/known-issues/build-orchestration/open-high-ki-bo-20260909-worktrees-go-stale-within-minutes.md
     relationship: describes
     status: exists
@@ -114,13 +126,144 @@ doc_links:
     status: exists
     relevance: "Sibling adoption for the review step. Its ADR-086 §7 outcome is the precedent followed here; BO-4500c-5-iv moved quick-fix's delivery criteria to the tier-3 graph node (see BO-4500d-6-iii notes). The pull-request agent stays with BO-4500c."
 assigned_agent: python-coder
-estimated_complexity: L
-delivers_to: null
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/sync_with_main_answer.py
+    state: existing
+it_requirements:
+  - >-
+    HOW THE STEP'S OUTPUT REACHES THE READER (resolves the BA's OPEN POINT). A JS route cannot pipe:
+    the shell-runner runs exactly one command line and declines a compound one
+    (templates/agents/shell-runner.md :110-119), and an agent relay may merge stderr into what it
+    calls stdout (_shared/workspace-answer.js :41-45). So the answer must never travel through a
+    pipe or through a relayed copy of the step's stdout. Design: the route dispatches the step as
+    ONE command whose standard output the shell writes straight into a reply file and whose
+    standard error it appends to a log; it then dispatches the reader as a SECOND single command
+    that reads that file and prints one decision object, which the route reads. The step's output
+    reaches the reader byte for byte and never passes through an agent.
+  - >-
+    THIS RECORD'S OWN CHANGE: templates/scripts/sync_with_main_answer.py gains a --reply-file PATH
+    option. Today main() ignores its arguments and reads stdin only (:153-161), so a route-side
+    "--reply-file" would silently fall back to an empty stdin. With the option the reader reads
+    the reply from that file. With no argument it reads stdin exactly as now, so BO-4500d-1-ii's
+    behaviour and its existing tests stay green unedited: these are
+    unit_tests/scripts/sync_with_main/test_bo4500d_1_ii_answer_reader.py, which drive the CLI over
+    stdin through run_reader (unit_tests/scripts/sync_with_main/_sync_step_support.py :312-313).
+    BO-4500d-1-ii's record and its delivered contract ("a CLI doing the same from stdin") are
+    extended, not amended. An absent, unreadable or empty reply file, a second argument or any
+    other option yields a stop decision on stdout, exit 0, with a reason starting "unrecognised
+    answer" that names the problem. It never yields continue or a hand-off, and never a usage
+    error with empty stdout. The mapping itself (read, decide, the config read) is unchanged.
+  - >-
+    NO STALE ANSWER. A reply left by an earlier call or an earlier run must never be read as this
+    call's answer. For example the path is unique per call, or the reader removes the file once
+    read. The reader is dispatched only after the step's own dispatch came back as a usable
+    shell-runner result. A declined, prose or result-less dispatch of the step halts the route
+    without reading any file.
+  - >-
+    WHERE THE REPLY FILE AND LOG LIVE. Both live outside the working tree, so they never make the
+    tree dirty for the step (policy_dirty_tree, policy_untracked_in_the_way) and never show in git
+    status. They go inside the workspace's git directory, as the maker's stderr log already does
+    (workspace-answer.js :178-186). Every halt names the log, so a person can read the step's
+    diagnostics. A location that cannot be written halts the route and never continues.
+  - >-
+    WHICH COPY RUNS. The step and the reader run by absolute path from the project's install, the
+    install whose workspace maker the route already resolved (workspace-answer.js makerLocation
+    :181-187). They never run from the workspace's own branch copy and never by a path relative to
+    the executor's working directory (KI-BO-20260928, a fast-lane step ran another clone's
+    script). Two reasons: a branch cut before the step existed has no step in its own install,
+    and a branch that edits the step would judge itself. When the location cannot be resolved
+    the route halts naming why, with no fallback.
+  - >-
+    ACT ON THE DECISION ONLY. Only decision "continue" lets a route go on. The step's exit code (1
+    for every non-success answer, docs/reference/sync-with-main-step.md :37) and the shell-runner's
+    exit_status for the step's dispatch never count as the catch-up's success or failure. No
+    route keeps a status list, a default or a fallback decision for this reply. The finalize
+    tolerant-reader fallback (parsedOr, finalize-feature.js :254-261) must not be used for it
+    (FIN-100h).
+  - >-
+    THE ROUTE NEVER TOUCHES GIT AT THE CATCH-UP POINT. Its only commands there are the two
+    dispatches. After a halt it does not abort, reset, restore, check out, stash or clean, and it
+    does not dispatch the conflict resolver (decision a). Halts carry the reader's reason,
+    reason_code and payload verbatim: conflicted_files for a conflict, and every path with its
+    deleted-line count from deleted_shared_content for deletions_found.
+  - >-
+    ADR-086 §7. The two dispatches reuse shellStepDispatch, shellStepReply and parseStepJson from
+    the WORKSPACE-ANSWER block each route already inlines (finalize-feature.js :478-479,
+    fast-lane-ship.js :775-776, quick-fix.js :239-240). The change creates no new _shared block.
+    It adds no new adoption of COMMIT-ANSWER, pause-store, prerequisite-gate or wrong-version-steps
+    (fast-lane-ship's existing wrong-version use is not new). The extra shell-runner step is one
+    more command routed through the shell-runner, which §7.1 freezes; it is allowed only under the
+    §7.2 blocker-fix exception (KI-BO-20260909 is an open high KI that loses merged work, and the
+    routes stay installed until their graph routes pass a real run, §5.3), and it sets no
+    precedent. The reader stays a framework-neutral Python CLI, not a JS block.
+  - >-
+    Behavioural proof only (repo CLAUDE.md "Verify Behaviorally, Not by Grep"; ADR-086 §5.2): real
+    repositories with a local bare origin, the real step and the real reader. A test that reads a
+    .js file is not counted.
+delivers_to:
+  agent: python-coder
+  contract: >-
+    The catch-up call every route makes, consumed by BO-4500d-6-i, -ii and -iii. Command 1, one
+    shell-runner dispatch: python3 "<absolute project install>/scripts/sync_with_main.py"
+    --workspace "<absolute workspace>" > "<reply file>" 2>> "<log>", with the reply file and the
+    log under the workspace's git directory. Command 2, one shell-runner dispatch: python3
+    "<absolute project install>/scripts/sync_with_main_answer.py" --reply-file "<reply file>". Its
+    stdout is exactly one JSON object {decision: "continue" | "hand_off_resolver" |
+    "hand_off_check" | "stop", reason: string or null, reason_code: string or null, payload:
+    object}, exit 0, read by the route with shellStepReply plus parseStepJson. The continue
+    payload is {judged_against, merge_sha, check_sources_changed}; merge_sha is null when nothing
+    was merged. A missing, empty or unreadable reply file, or any other argument, is decision stop
+    with a reason starting "unrecognised answer".
 expects_from:
   - ac_id: BO-4500d-1
     contract: "The one-answer contract of templates/scripts/sync_with_main.py: exactly one JSON object on standard output, statuses and reason codes from config/sync_step.json."
   - ac_id: BO-4500d-1-ii
     contract: "templates/scripts/sync_with_main_answer.py: raw reply text in, {decision, reason, reason_code, payload} out; only continue lets a caller go on; anything unrecognised is stop."
+test_intent:
+  - clause: "the route runs the shared catch-up step exactly once in that workspace and gives the step's standard output, unchanged, to the published answer reader"
+    needs_test: true
+    reason: A second call or a relayed, altered copy of the output would let a stale or changed answer decide the push.
+  - clause: "afterwards the branch carries one merge commit whose second parent is B and whose tree holds shared/new_rule.py"
+    needs_test: true
+    reason: The merge commit is the observable proof that the branch now carries main's latest work, which a stale-ref route skipped.
+  - clause: "the route goes on to its next step (finalize's post-merge tests, the fast lane's pull request, quick-fix's push) only after the reader has answered continue"
+    needs_test: true
+    reason: Going on before or without a continue decision is the fail-open defect this record removes.
+  - clause: "every fetch, merge, merge-base check, merge abort and merge commit recorded during it was issued by the step's own process"
+    needs_test: true
+    reason: A route that still issued its own git commands would keep a second, divergent catch-up recipe alive.
+  - clause: "the route itself issues none of them"
+    needs_test: true
+    reason: Any git call recorded from the route's own process at the catch-up point is exactly the duplicate logic this record removes.
+  - clause: "the route keeps no list of status words, no fallback answer and no default decision of its own for the step's reply"
+    needs_test: false
+    reason: This is a property of the route's code judged at review, and its runtime effect is proved by the clause that no reply other than continue lets the route go on.
+  - clause: "the route stops before its next step"
+    needs_test: true
+    reason: Each listed reply must stop the route, and one missed branch would push or merge an unintegrated branch.
+  - clause: "its halt carries the reader's reason, plus every conflicted file for a conflict and every path with its deleted-line count for deletions_found"
+    needs_test: true
+    reason: A halt without the conflicted files or the deleted-line counts leaves the person unable to act on it.
+  - clause: "origin's refs are the same after the halt as before the route started its catch-up point, no pull request is opened and none is merged"
+    needs_test: true
+    reason: An unchanged origin is the proof that nothing stale was sent when the route halted.
+  - clause: "no reply that the reader maps to anything other than continue -- a hand-off to the conflict resolver or a hand-off of a check failure included -- lets the route go on"
+    needs_test: true
+    reason: A route that treated a hand-off as success would push a branch with an unresolved merge.
+  - clause: "any merge the step left in progress is still in progress, with the index and working tree exactly as the step left them"
+    needs_test: true
+    reason: The person resumes from exactly what the step left, so any clean-up by the route would lose their merge.
+  - clause: "the route has not aborted the merge, restored, reset, checked out or stashed any path, and has not dispatched the conflict resolver"
+    needs_test: true
+    reason: Decision (a) forbids the route from touching the merge, and an abort, a reset or a resolver dispatch is directly observable in the workspace.
+  - clause: "finalize-feature's Step 2 no longer holds a git recipe, an ancestry check, a fallback answer or a status-word mapping of its own, and Step 2 counts fewer lines than before the change"
+    needs_test: false
+    reason: It compares two versions of a file at review and has no runtime behaviour a test could observe.
+  - clause: "in fast-lane-ship and quick-fix the catch-up consists of the one call of the step, the one reading of the reader's decision and one halt"
+    needs_test: false
+    reason: It describes the shape of the code at review, and the single call is proved at runtime by each leaf's exactly-once clause.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

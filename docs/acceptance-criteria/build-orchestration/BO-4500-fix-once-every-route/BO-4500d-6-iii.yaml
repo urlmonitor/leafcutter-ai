@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 change_target: [code, prompt]
@@ -67,12 +67,79 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "policy_dirty_tree and policy_checks_not_installed: no opt-out, no stash."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: constrains
+    status: exists
+    relevance: "§7.1 freeze, §7.2 blocker-fix exception (no E2 block gains a second consumer), §7.3 quick-fix must not inline COMMIT-ANSWER."
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/workflows-js/quick-fix.js
+    state: existing
+it_requirements:
+  - >-
+    PLACEMENT. The catch-up call of BO-4500d-6 goes after the changelog commit's failure return
+    (quick-fix.js :892-896) and before phase('Close') and its push-and-pr agent (:900-943). That
+    agent's prompt, the push and the pull-request confirmation are unchanged (BO-4500c owns
+    delivery).
+  - >-
+    HALT SHAPE. One blocked(...) return through the file's shared envelope (:141-145). It carries
+    the reader's reason, reason_code and payload verbatim (conflicted_files for a conflict), the
+    ac_id, a halt_reason naming the catch-up, and commit_sha, the fix commit already carried by
+    the push halt (:945-946). The push-and-pr agent is not dispatched, so nothing reaches origin
+    and the person is not asked about a pull request.
+  - >-
+    DECISION (b). A tree that was dirty before quick-fix started (its baseline snapshot,
+    :560-563) and a workspace without commit checks stop the route through the step's own
+    refusals (policy_dirty_tree, policy_checks_not_installed). quick-fix never stashes, restores,
+    commits or otherwise handles those paths, offers no skip and no push-anyway fallback, and
+    leaves every dirty path byte for byte as it was.
+  - >-
+    One call, one reading, one halt: no retry, no second call, no conflict-resolver dispatch,
+    and no git command of quick-fix's own at the catch-up point.
+  - >-
+    SIZE. quick-fix.js is at 654 measured lines, below its .js limit of 1000, so check-file-size
+    needs no exception. The change keeps it below the limit.
+  - >-
+    ADR-086 §7.2 and §7.3. The call reuses only the WORKSPACE-ANSWER block quick-fix already
+    inlines (:239-240). It does not inline COMMIT-ANSWER and creates no _shared block. The tier-3
+    quick-fix graph node (BO-4500c-5-iv) reaches the same behaviour by calling the step from a
+    Python node and importing the reader; that belongs to the route L1, not here.
 delivers_to: null
 expects_from:
   - ac_id: BO-4500d-1-ii
     contract: "Answer reader decision; only continue lets quick-fix push."
+  - ac_id: BO-4500d-6
+    contract: "The two-command catch-up call (the step's stdout written to a reply file under the workspace's git directory, then sync_with_main_answer.py --reply-file) and its one decision object {decision, reason, reason_code, payload}; quick-fix pushes only on decision continue."
+test_intent:
+  - clause: "the step runs exactly once, after the changelog commit and before the push"
+    needs_test: true
+    reason: A call before the changelog commit meets a dirty tree, and a call after the push lets stale work reach origin.
+  - clause: "the branch sent to origin has B as an ancestor and holds scripts/new_check.py"
+    needs_test: true
+    reason: This is the observable proof that quick-fix no longer pushes a branch lacking main's latest work.
+  - clause: "the pull-request confirmation that follows the push behaves as before"
+    needs_test: true
+    reason: Inserting the catch-up must not change the delivery behaviour another tree owns.
+  - clause: "it stops before the push with a blocked result carrying the step's policy_dirty_tree reason and naming the fix commit"
+    needs_test: true
+    reason: Before this change a dirty workspace pushed without catching up, so the stop and its reason must be observed.
+  - clause: "nothing is sent to origin"
+    needs_test: true
+    reason: An unchanged origin is the proof that a refused catch-up did not turn into a stale push.
+  - clause: "notes/todo.md is byte for byte as it was: not stashed, restored or committed"
+    needs_test: true
+    reason: A person's unrelated work must survive the refusal untouched, and a stash or commit of it is a silent loss.
+  - clause: "it stops before the push with a blocked result carrying the step's policy_checks_not_installed reason, which tells the person to ask the workspace maker for the workspace again"
+    needs_test: true
+    reason: The old close phase pushed without commit checks, so the new stop and its remedy must be observed.
+  - clause: "it stops before the push with a blocked result carrying the reader's reason (and scripts/run_hook.py for the conflict)"
+    needs_test: true
+    reason: Each of these replies must stop the push, and the conflict halt must name the file a person has to resolve.
+  - clause: "nothing is sent to origin and the person is not asked whether to open a pull request"
+    needs_test: true
+    reason: Asking about a pull request after a stopped catch-up would invite delivery of a branch that was never caught up.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
