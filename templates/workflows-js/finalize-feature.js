@@ -511,8 +511,22 @@ const epicArg = (typeof _epicArgCandidate === 'string' ? _epicArgCandidate : '')
 // WORKSPACE-ANSWER-START
 // WORKSPACE-ANSWER-END
 
-const finalizeSlug = (epicArg || "finalize-feature").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "finalize-feature";
-const finalizeWorkspace = await workspaceEnsure("Pre-flight", { kind: "feature", slug: finalizeSlug, outputRoot: "{{config.output_root}}" });
+// FIN-100g-5: finalize FINDS the work's own existing workspace; it never asks the maker to create one.
+// Not handed in: ONE read-only maker `locate` (same dispatch and answer shape as before). "<kind>/<slug>" names
+// that kind's workspace, a bare argument a feature slug. The maker's NOT_FOUND / INCOMPLETE ends the run.
+const finalizeArgKind = /^(ticket|feature|ac|fastlane|epic)\/(.+)$/i.exec(epicArg);
+const finalizeKind = finalizeArgKind ? finalizeArgKind[1].toLowerCase() : "feature";
+const finalizeSlug = ((finalizeArgKind ? finalizeArgKind[2] : epicArg) || "finalize-feature").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "finalize-feature";
+
+// A handed-in location is confirmed with the maker's verify (workspaceEnsure); otherwise ONE locate, never an ensure.
+async function finalizeObtainWorkspace(flags) {
+  if ((args && args.workspace !== undefined && args.workspace !== null) || workspaceHandedIn()) return await workspaceEnsure("Pre-flight", flags);
+  const maker = await workspaceMakerPath("Pre-flight", flags.outputRoot);
+  if (!maker.ok) return workspaceUnresolved(maker);
+  const found = workspaceAcceptAnswer(await workspaceDispatch(makerCommand(maker, "locate", flags), "Pre-flight"));
+  return found.accepted ? found : { ...found, reason: `no existing ${flags.kind} workspace "${flags.slug}" was found for the argument "${epicArg}" (finalize never creates one): ${found.reason}` };
+}
+const finalizeWorkspace = await finalizeObtainWorkspace({ kind: finalizeKind, slug: finalizeSlug, outputRoot: "{{config.output_root}}" });
 if (!finalizeWorkspace.accepted) return workspaceFailure(finalizeWorkspace);
 
 const BRANCH = workspaceBranch(finalizeWorkspace.answer);
