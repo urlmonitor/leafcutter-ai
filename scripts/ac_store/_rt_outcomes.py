@@ -42,6 +42,14 @@ KNOWN_FAILING_PREFIX = "known failing"
 _PYTEST_EXIT_CODES = frozenset({0, 1, 2, 3, 4, 5})
 
 
+def count_outcomes(outcomes: list[str]) -> dict:
+    """Count per-test outcomes, one key per member of :data:`TEST_OUTCOMES` (TQ-700c-2).
+
+    The counts are a tally only; they carry no red or green verdict.
+    """
+    return {name: sum(1 for o in outcomes if o == name) for name in TEST_OUTCOMES}
+
+
 def fold_test_outcome(reports: list[tuple[str, str, str | None]]) -> str:
     """Reduce one test's reports to its per-test outcome.
 

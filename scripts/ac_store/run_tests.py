@@ -45,6 +45,7 @@ from _rt_outcomes import (  # noqa: E402
     EXIT_STATUS,
     build_results,
     compute_run_outcome,
+    count_outcomes,
     replay_events,
     replay_exc_types,
 )
@@ -64,6 +65,7 @@ def base_answer(run_id: str) -> dict:
         "code_root": None, "rootdir": None, "commit": None, "commit_dirty": None,
         "command": None, "budget_seconds": None, "duration_seconds": None, "exit_code": None,
         "outcome": None, "reason": None, "cause": None, "warnings": [], "tests": [],
+        "counts": count_outcomes([]),
     }
 
 
@@ -265,6 +267,7 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     tests.extend([_not_run_entry(n, tests) for n in missing])
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
+    answer["counts"] = count_outcomes(outcomes)
     answer["collected"] = results["collected"] if results else 0
     if results:
         answer["scope"] = rq.scope_of(request, results.get("nodeids", []))
