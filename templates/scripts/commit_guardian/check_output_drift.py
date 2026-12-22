@@ -150,10 +150,10 @@ ARCHITECTURE: Reads the ``output_mappings`` section of the
     ``main`` into ``_manifest_blocker`` / ``_default_floor_dirs``. All of it
     is output-drift-specific, so it was NOT put in the shared
     ``_drift_exemptions`` (also imported by check_build_drift.py) or
-    ``_resolve_root``. A new sibling was rejected: minimal-deploy test
-    fixtures ship only the hook plus ``_resolve_root``/``_drift_exemptions``,
-    so it would raise ModuleNotFoundError there, and it would need a
-    deploy-manifest entry. Every stderr line and exit code is unchanged.
+    ``_resolve_root``. The file census (BP-100k-3-vii: os.walk pruning of
+    nested worktrees and git-ignored paths) is the one exception: it lives in
+    the private ``_drift_scan_population`` sibling, imported with an rglob
+    fallback for minimal-deploy fixtures. Stderr lines and exit codes unchanged.
 """
 
 from __future__ import annotations
@@ -166,6 +166,8 @@ from pathlib import Path
 import logging
 
 from _resolve_root import resolve_manifest_path as _resolve_manifest_path
+from _resolve_root import is_location_keyed as _is_location_keyed
+from _resolve_root import report_could_not_read as _report_could_not_read
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
@@ -207,6 +209,15 @@ except ImportError:
     def _package_root_from_manifest(_manifest: Path, _root: Path) -> "Path | None":  # type: ignore[misc]
         return None
 
+try:
+    from _drift_scan_population import collect_output_files as _collect_output_files
+except ImportError:
+    # Sibling absent (minimal-deploy fixture): unfiltered census, no pruning.
+    def _collect_output_files(output_dirs: list, _repo_root: Path, _mappings: dict) -> list:  # type: ignore[misc]
+        """Fallback census: every real file under the dirs, minus ``__pycache__``."""
+        seen = {f for d in output_dirs if d.is_dir() for f in d.rglob("*")}
+        return sorted(f for f in seen if f.is_file() and "__pycache__" not in f.parts)
+
 _HOOK_FILE = Path(__file__).resolve()
 _GATE_NAME = "check-output-drift"
 
@@ -218,20 +229,6 @@ def _err(message: str = "") -> None:
         message: Text to print; an empty string emits a bare blank line.
     """
     print(message, file=sys.stderr)
-
-
-def _warn_manifest_not_found(tried: list[Path]) -> None:
-    """Print a visible, path-naming warning when no manifest was found.
-
-    Args:
-        tried: Every absolute candidate path that was checked.
-    """
-    tried_str = "\n  ".join(str(p) for p in tried)
-    _err(
-        "check-output-drift: WARNING — .build_manifest.json not found. "
-        f"Tried:\n  {tried_str}\n"
-        "Run build.py to generate it. Skipping output drift check."
-    )
 
 
 def _sha256_of_file(path: Path) -> str:
@@ -271,31 +268,6 @@ def _load_manifest(manifest_path: Path) -> dict | None:
     except (json.JSONDecodeError, OSError) as exc:
         _err(f"check-output-drift: WARNING — cannot read manifest {manifest_path}: {exc}")
         return None
-
-
-def _collect_output_files(output_dirs: list[Path]) -> list[Path]:
-    """Return all files under the managed output directories (sorted).
-
-    ``__pycache__`` is excluded — a compiled Python bytecode cache is not
-    source content build.py deploys; it is generated (and re-generated
-    non-reproducibly, differing by Python version and mtime) whenever a
-    deployed skill script is imported. Comparing it would be an inherently
-    unstable target, permanently reporting drift the first time any deployed
-    script is executed once. Mirrors the same exclusion
-    ``build_phases._skill_deploy_files()`` applies on the write side, so
-    neither side ever tries to compare it.
-
-    Args:
-        output_dirs: List of absolute paths to output directories to scan.
-
-    Returns:
-        Sorted list of absolute Path objects for every real file found.
-    """
-    seen: set[Path] = set()
-    for d in output_dirs:
-        if d.is_dir():
-            seen.update(d.rglob("*"))
-    return sorted(f for f in seen if f.is_file() and "__pycache__" not in f.parts)
 
 
 def _derive_scan_dirs(
@@ -371,7 +343,7 @@ def _scan_unrecorded(
 ) -> tuple[int, int]:
     """Pass 1: name real on-disk files ABSENT from the manifest (gap/exempt).
 
-    This is the ONLY thing the rglob()-derived ``output_files`` still drives:
+    This is the ONLY thing the walk-derived ``output_files`` still drives:
     naming a real, deployed file the manifest never recorded. Each such file
     prints ``UNCOMPARABLE: EXEMPT`` (valid registry ground) or
     ``UNCOMPARABLE: GAP``.
@@ -416,7 +388,7 @@ def _scan_unrecorded(
 def _hash_recorded(out_key: str, out_path: Path) -> tuple[str, str | None]:
     """Resolve one recorded key DIRECTLY against disk and hash it if possible.
 
-    Deliberately independent of ``output_files``/rglob(): a manifest key is
+    Deliberately independent of ``output_files``/the walk: a manifest key is
     resolved by stat-ing ``repo_root/key`` itself, so a key that is present
     but unreadable, or present as something other than a regular file, cannot
     silently avoid every bucket.
@@ -476,7 +448,15 @@ def _reconcile_recorded(
     counts = {"verified": 0, "unreadable": 0, "missing": 0}
     drift_exempt = 0
     violations: list[tuple[str, str]] = []
+    location_keyed = 0
     for out_key, entry in output_mappings.items():
+        if _is_location_keyed(out_key) and not (repo_root / out_key).exists():
+            # BP-1500d-2: an entry keyed to the place the record was written
+            # (absolute, or reaching outside the project) that no longer
+            # resolves is an UNREADABLE record, not a deleted artifact.
+            counts["unreadable"] += 1
+            location_keyed += 1
+            continue
         status, current_hash = _hash_recorded(out_key, repo_root / out_key)
         counts[status] += 1
         if status != "verified":
@@ -490,6 +470,14 @@ def _reconcile_recorded(
             _err(f"DIRECT-DRIFT: EXEMPT {out_key} ground={ground}")
         else:
             violations.append((out_key, fields.get("template", "<unknown>")))
+    if location_keyed:
+        _err(
+            f"{_GATE_NAME}: UNREADABLE - COULD NOT READ the record {repo_root / '.build_manifest.json'} "
+            f"for the project at {repo_root} has {location_keyed} entr(ies) keyed to "
+            "the location it was written in (absolute or outside the project), "
+            "which do not resolve here. The record did not travel with the "
+            "project; re-run build.py in this project to rewrite it."
+        )
     return counts, drift_exempt, violations
 
 
@@ -825,7 +813,7 @@ def check_output_drift(
     if output_mappings is None:
         return early_exit
 
-    output_files = _collect_output_files(output_dirs)
+    output_files = _collect_output_files(output_dirs, repo_root, output_mappings)
     exemptions = _validate_exemption_registry(_load_exemption_registry(_GATE_NAME))
     package_root = _package_root_from_manifest(manifest_path, repo_root)
     result = _scan_output_files(output_files, output_mappings, repo_root, exemptions, package_root)
@@ -901,6 +889,21 @@ def _default_floor_dirs(repo_root: Path) -> list[Path]:
     return [repo_root / ".claude" / name for name in names]
 
 
+def _record_unreadable_reason(record: object) -> str | None:
+    """Explain why a loaded record cannot be read here, or None when it can.
+
+    Args:
+        record: The parsed record, or None when it is not valid JSON.
+
+    Returns:
+        A short reason when the record is not valid JSON, else None. Entries
+        keyed to another location are counted by the scan (BP-1500d-2).
+    """
+    if not isinstance(record, dict):
+        return "the record file is present but is not valid JSON"
+    return None
+
+
 def main() -> int:
     """Entry point for the pre-commit hook.
 
@@ -950,10 +953,13 @@ def main() -> int:
     """
     manifest_path, tried = _resolve_manifest_path(_HOOK_FILE)
     if manifest_path is None:
-        _warn_manifest_not_found(tried)
-        return 0
+        return _report_could_not_read(_GATE_NAME, tried[0].parent, "the record file is absent")
+    record = _load_manifest(manifest_path)
+    unreadable = _record_unreadable_reason(record)
+    if unreadable:
+        return _report_could_not_read(_GATE_NAME, manifest_path.parent, unreadable, present=True)
 
-    blocker = _manifest_blocker(_load_manifest(manifest_path) or {})
+    blocker = _manifest_blocker(record or {})
     if blocker:
         _err(blocker)
         return 2
@@ -987,7 +993,7 @@ if __name__ == "__main__":
 #   B-2: ``_scan_output_files`` was rewritten around a reconciliation
 #   invariant — every output_mappings key is resolved DIRECTLY against disk
 #   (exists / is_file / hash) rather than via membership in whatever
-#   rglob()-driven ``output_files`` happened to enumerate, so a key that is
+#   walk-driven ``output_files`` happened to enumerate, so a key that is
 #   unreadable (chmod 000) or replaced by a directory/FIFO can no longer
 #   land in NEITHER bucket (previously: not verified, not a gap, not
 #   missing since ``.exists()`` is True for a directory too). A new

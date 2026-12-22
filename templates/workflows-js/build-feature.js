@@ -42,9 +42,7 @@ export const meta = {
   ],
 };
 
-// ---------------------------------------------------------------------------
 // JSON Schemas for agent() responses
-// ---------------------------------------------------------------------------
 
 const RESOLVE_SCHEMA = {
   type: "object",
@@ -78,6 +76,7 @@ const PLANNER_SCHEMA = {
               properties: {
                 path: { type: "string" },
                 status: { type: "string", enum: ["todo", "blocked"] },
+                source_ac: { type: "array", items: { type: "string" } },
               },
             },
           },
@@ -111,16 +110,6 @@ const PLANNER_SCHEMA = {
       type: "array",
       items: { type: "string" },
     },
-  },
-};
-
-const WORKTREE_SCHEMA = {
-  type: "object",
-  required: ["worktree_path", "status"],
-  properties: {
-    worktree_path: { type: "string" },
-    status: { type: "string", enum: ["created", "reused"] },
-    error: { type: "string" },
   },
 };
 
@@ -320,17 +309,10 @@ const PHASE_RESULT_SCHEMA = {
     },
     result_status: { type: "string" },
     message: { type: "string" },
-    // handoff_target (BO-3000a). The driver's ONLY source for the identity of
-    // the agent a handoff is addressed to is this field on the handing-off
-    // agent's OWN result — the driver never infers it from the ticket body.
-    // Declared here so an agent returning `status: "handoff"` has a
-    // structural cue to name the field the driver actually routes on, rather
-    // than following a template that tells it WHAT it owes the ticket
-    // (the `### <agent>` task-breakdown convention) without ever telling it
-    // WHO the driver should re-dispatch. See the `if`/`then` below, which
-    // makes this field REQUIRED exactly when `status` is `"handoff"` without
-    // touching the top-level `required: ["status"]` — every reply that is
-    // valid today stays valid.
+    // handoff_target (BO-3000a). The driver's ONLY source for who a handoff is
+    // addressed to is this field on the handing-off agent's OWN result, never
+    // the ticket body. REQUIRED exactly when `status` is "handoff" (see the
+    // `if`/`then` below); every reply valid today stays valid.
     handoff_target: {
       type: "string",
       description:
@@ -388,11 +370,9 @@ const CLASSIFY_SCHEMA = {
   required: ["classification"],
 };
 
-// ---------------------------------------------------------------------------
 // Constants and helper functions (pure — no I/O)
 //
 // TWIN: mirrors build-ticket.js. Keep in sync with that file.
-// ---------------------------------------------------------------------------
 
 /**
  * Maximum retry attempts for a single phase on a mechanical failure.
@@ -401,6 +381,9 @@ const CLASSIFY_SCHEMA = {
 const MAX_RETRIES = 2;
 const MAX_HANDOFFS_PER_PAIR = 1;
 const MAX_HANDOFFS_PER_TICKET = 3;
+/* BO-3800d: engagements of the restructuring specialist per delivery. Its own constant, never MAX_RETRIES (a restructure that fell short is not transient). */
+const MAX_SPECIALIST_ENGAGEMENTS = 1;
+const describeDemand = (demand) => (Array.isArray(demand) ? demand : []).map((e) => e.function !== undefined ? `${e.function} in ${e.path} has complexity ${e.score} (ceiling ${e.ceiling})` : `${e.path} must lose ${e.lines_to_remove} line(s)`).join("; ");
 
 /**
  * Put `name` at the head of the pending list, removing any pending copy
@@ -430,16 +413,12 @@ const phaseOrder = [
   "architect-review",            // priority 4
   "test-writer",                 // priority 5
   "python-coder",                // priority 6
-  "sql-coder",                   // priority 7
-  "sql-query",                   // priority 7
+  "sql-coder", "sql-query",      // priority 7
   "frontend-coder",              // priority 8
   "llm-expert",                  // priority 8 — implements agent-template / skill / slash-command prompt work
+  "restructuring-specialist",    // priority 8.5 — restructures code after a refusal; default not_needed
   "test-runner",                 // priority 9
-  "change-scope-reviewer",       // priority 10
-  "documentation-expert",        // priority 10
-  "explanation-author",          // priority 10
-  "how-to-author",               // priority 10
-  "reference-author",            // priority 10
+  "change-scope-reviewer", "documentation-expert", "explanation-author", "how-to-author", "reference-author", // priority 10
   "pr-reviewer",                 // priority 11
   "ac-validator",                // priority 11.5 — AC coverage gate, MUST precede commit
   "user-surface-smoker",         // priority 11.5
@@ -696,18 +675,9 @@ function writtenPhaseEntries(dispatchedPhases, phaseOutcomes) {
   return written;
 }
 
-// ---------------------------------------------------------------------------
 // Record adjudication — pure functions over a ticket record read back off disk
 //
 // TWIN: mirrors build-ticket.js. Keep in sync with that file.
-//
-// BUG-23 (run wf_cc2b46d9-f6f): phase agents returned `status: ok` and left no
-// sign-off in the ticket's record — ticket 01 lost test-runner AND pr-reviewer,
-// ticket 03 lost test-runner, ticket 09 lost pr-reviewer. A gate's word for its
-// own success is therefore never sufficient: the verdict the drive carries
-// forward is derived from the record that was read back, never from the gate's
-// own report of itself (BO-2900f-1-i).
-// ---------------------------------------------------------------------------
 
 /**
  * Sign-off statuses that count as a gate having PASSED.
@@ -733,13 +703,6 @@ function signoffEntriesFor(record, agentName) {
   }
   return record.signoffs.filter((s) => s && s.agent === agentName);
 }
-
-// BO-2900f-1-ii — "the latest entry is the one that counts" is implemented at
-// the two places that need it (adjudicatePhaseAgainstRecord and
-// completionVerdictFromRecord), each of which already holds the entries array
-// to report its length. A latestSignoffFor() helper existed here and was never
-// called by either; it is removed rather than left as a second, untested
-// definition of the same rule.
 
 /**
  * True when a sign-off entry represents a passing outcome.
@@ -899,10 +862,8 @@ function adjudicatePhaseAgainstRecord(record, phaseName) {
     };
   }
   const latest = entries[entries.length - 1];
-  if (!isPassingSignoff(latest)) {
-    if (String(latest.status) === "handoff" && isHandoffResolved(record, phaseName, latest)) {
-      return { verified: true, entries: entries.length, reason: null };
-    }
+  const resolvedHandoff = String(latest.status) === "handoff" && isHandoffResolved(record, phaseName, latest);
+  if (!isPassingSignoff(latest) && !resolvedHandoff) {
     return {
       verified: false,
       entries: entries.length,
@@ -945,6 +906,12 @@ function adjudicatePhaseAgainstRecord(record, phaseName) {
  * BO-1900a-4-ii is a second, independent one — so a guard placed on one route
  * leaves the rest live.
  *
+ * BO-400a-2-v (KI-BO-20261009): a phase the frontmatter marks failed, or that
+ * THIS drive skipped after a cross_agent blocker, is outstanding
+ * regardless of its Comments entries — failureSignalFor() is consulted per
+ * phase BEFORE the entries are read. The guards above still answer first, and
+ * the handoff-resolution path applies only to phases that carry no such signal.
+ *
  * TWIN: mirrors build-ticket.js. Keep in sync with that file.
  *
  * @param {object|null} record — the last record read back during the drive
@@ -957,19 +924,10 @@ function adjudicatePhaseAgainstRecord(record, phaseName) {
 function completionVerdictFromRecord(record, ctx) {
   const required = ctx.requiredPhases || [];
 
-  // BO-400a-2-iii — UNREADABLE ANSWERS FIRST, and the order is the whole guard.
-  // `noPhaseRequired` is a claim about what the ticket's frontmatter SAYS; this
-  // branch is the admission that the frontmatter was never read. When both
-  // conditions hold, letting the empty-set refusal answer first reports
-  // `unreadable: false` about a record nobody could open, discards
-  // `record.error`, and sends the operator to edit the agents: map of a file
-  // that is not there — a statement about the contents of a file the drive could
-  // not open. "No outstanding phases found" and "could not look" must never
-  // produce the same answer, least of all when the second is the true one.
-  //
-  // Nothing is lost by deciding it here: over an empty required set the map
-  // below yields `outstanding: []`, so this branch returns the same not-done
-  // verdict the empty-set refusal would have, and keeps the diagnosis with it.
+  // BO-400a-2-iii — UNREADABLE ANSWERS FIRST, and the order is the whole guard:
+  // "no phase required" is a claim about frontmatter that was never read, and
+  // "could not look" must not share an answer with "found nothing outstanding".
+  // Same not-done verdict as the empty-set refusal, with the diagnosis kept.
   if (!record || record.readable !== true) {
     return {
       completed: false,
@@ -986,16 +944,9 @@ function completionVerdictFromRecord(record, ctx) {
     };
   }
 
-  // BO-400a-2-iv — the ticket names no phase for this drive to verify, so no
-  // evidence was inspected and none could have been. Its own verdict, not a
-  // satisfied one: there is nothing here to be outstanding, which is why the
-  // per-phase loop below cannot detect this state and why the answer has to be
-  // decided before that loop is ever reached.
-  //
-  // Reached only once the record has been READ, which is what makes the claim
-  // it makes true: by here `record.readable === true`, so "this ticket names no
-  // phase" is a fact established from the file rather than assumed about one
-  // that could not be opened.
+  // BO-400a-2-iv — no phase named means no evidence inspected: its own verdict,
+  // not a satisfied one, decided before the per-phase loop (which cannot see
+  // this state). Reached only once the record was READ (readable === true).
   if (required.length === 0) {
     return {
       completed: false,
@@ -1014,14 +965,18 @@ function completionVerdictFromRecord(record, ctx) {
     if (entries.length > 1) {
       duplicates.push({ agent: agentName, entries: entries.length });
     }
+    // BO-400a-2-v — a failure signal the drive can see outranks any Comments
+    // entry. Checked BEFORE the entries are read so an older, misplaced or
+    // premature ok cannot overrule it (KI-BO-20261009).
+    const signalReason = failureSignalFor(record, ctx, agentName);
+    if (signalReason) {
+      outstanding.push({ agent: agentName, reason: signalReason });
+      continue;
+    }
     if (entries.length === 0) {
       let reason;
       if (ctx.unverifiedReasons && ctx.unverifiedReasons[agentName]) {
         reason = ctx.unverifiedReasons[agentName];
-      } else if ((ctx.skippedAgents || []).indexOf(agentName) !== -1) {
-        reason =
-          `'${agentName}' was skipped after a cross_agent blocker and left no ` +
-          `sign-off entry in the record`;
       } else if ((ctx.dispatchedAgents || []).indexOf(agentName) === -1) {
         reason =
           `'${agentName}' is still needed and was never dispatched, so the ` +
@@ -1057,6 +1012,47 @@ function completionVerdictFromRecord(record, ctx) {
     outstanding,
     duplicates,
   };
+}
+
+/**
+ * Name the failure signal, if any, that makes `agentName` outstanding no matter
+ * what its `## Comments` entries say. Pure; returns a reason string or null.
+ *
+ * BO-400a-2-v (KI-BO-20261009): the verdict used to take the LAST entry in file
+ * order as the phase's word, so an older, misplaced or premature ok overruled
+ * both the ticket's own frontmatter and this drive's own cross_agent skip, and
+ * the ticket was recorded done. Two signals outrank any entry:
+ *   (a) `record.failed_phases` — the frontmatter marks the phase `failed`;
+ *   (b) `ctx.skippedAgents` — this drive skipped it after a cross_agent blocker.
+ * The reason names the signal and never tells the operator to add a sign-off the
+ * record already carries.
+ *
+ * A frontmatter value of `needed` is deliberately NOT a signal here: the
+ * BO-400e-1 demanded-set contract counts a `needed` phase with a passing entry
+ * as satisfied, and `set_ticket_status.py` already refuses to write done while
+ * any phase reads `needed`, so that case cannot become a phantom done.
+ *
+ * TWIN: mirrors build-ticket.js. Keep in sync with that file.
+ *
+ * @param {object} record — a `record.readable === true` reply
+ * @param {{skippedAgents: Array<string>}} ctx
+ * @param {string} agentName
+ * @returns {(string|null)}
+ */
+function failureSignalFor(record, ctx, agentName) {
+  if ((record.failed_phases || []).indexOf(agentName) !== -1) {
+    return (
+      `the ticket's own frontmatter marks '${agentName}' failed, which a ` +
+      `sign-off entry in the record cannot overrule`
+    );
+  }
+  if ((ctx.skippedAgents || []).indexOf(agentName) !== -1) {
+    return (
+      `'${agentName}' was skipped by this drive after a cross_agent blocker, ` +
+      `so no sign-off entry in the record is trusted for it`
+    );
+  }
+  return null;
 }
 
 /**
@@ -1155,19 +1151,9 @@ function requiredPhasesForCompletion(recordDemandedPhases, deferredPhases) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
 // The plan reply the drive cannot use (BO-1900a-4-ii)
 //
 // TWIN: mirrors build-ticket.js. Keep in sync with that file.
-//
-// The reduction these two functions replace was `ticketPlan || {}` followed by
-// `plan.ordered_phases || []`. Each substitution looks like defensive
-// programming; in sequence they convert a dead planner into a completion claim.
-// A missing reply becomes a blank record, a missing list becomes a blank list,
-// the drive concludes the ticket needs no phase, takes its no-phases exit, and
-// arrives at a completion decision with an empty required set. Nothing throws,
-// because every step did exactly what it was written to do.
-// ---------------------------------------------------------------------------
 
 /**
  * Why the drive cannot use this plan reply — or null when it can.
@@ -1269,10 +1255,8 @@ function buildPlanHoldback(recordPath, reason, resolved) {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Record I/O — the drive's only channel to the ticket's own record
 // TWIN: mirrors build-ticket.js. Keep in sync with that file.
-// ---------------------------------------------------------------------------
 
 /**
  * Read the ticket's record back off disk after a gate has run.
@@ -1325,8 +1309,7 @@ async function writeTicketCompletion(recordPath, confirmedPhases) {
   return await agent(
     `This is build-feature.js's completion-write step, writeTicketCompletion(), for the ticket at "${recordPath}". Per your Closing protocol this dispatch IS the authorization to close (the driver-dispatched authorization, not the interactive one): do not look for a same-turn user request, and do not apply the auto-close trigger's merge-commit condition — an epic-branch drive is unmerged by construction, so that condition can never hold here and is not what gates this write. ` +
     `Every phase that ticket names as needed now carries a passing sign-off in the record itself, verified by reading it back: ${JSON.stringify(confirmedPhases)}. Do not re-litigate that from scratch. ` +
-    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, python3 scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. ` +
-    `If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
+    `Write the finished state by invoking the checking mechanism exactly as your protocol prescribes, through the copy deployed in this work's own tree: python3 ${resolvedTarget.worktree_path}/{{config.output_root}}/scripts/set_ticket_status.py --ticket "${recordPath}" --status done --no-stage, with no additional flags beyond --no-stage and no override — never by any other route, and do not edit the ticket's record directly by any other means. If the script exits non-zero, the ticket is NOT closed: return {"status": "error", "error": "<what the script reported>"} rather than reporting success. ` +
     `Return ONLY the JSON object: {"status": "ok"|"error", "ticket_path": "${recordPath}"}.`,
     {
       agentType: "status-checker",
@@ -1363,16 +1346,11 @@ function buildTicketOutcome(spec) {
     skipped_phases: skippedOut,
   };
 
-  // BO-2900f-1-ii — surface the duplicate, do not swallow it. Set BEFORE the
-  // completed/not-completed branch, because the completed path is precisely
-  // where a duplicate is otherwise invisible: the adjudication resolved it
-  // cleanly from the latest entry, and with no outstanding-phase list for the
-  // operator to inspect, an unreported duplicate leaves the write-side defect
-  // (BO-2900f-2-ii) masked for as long as this read-side rule keeps
-  // compensating for it. Omitted entirely when there are no duplicates — a
-  // report naming every gate is indistinguishable from no report at all.
   if (spec.verdict.duplicates && spec.verdict.duplicates.length > 0) {
     base.duplicate_signoff_entries = spec.verdict.duplicates;
+  }
+  if (spec.noPhasesToRun) {
+    base.no_phases_dispatched = true;
   }
 
   if (spec.verdict.completed && spec.writeApplied) {
@@ -1387,20 +1365,9 @@ function buildTicketOutcome(spec) {
         (skippedOut.length > 0
           ? `, ${skippedOut.length} skipped (cross_agent blockers).`
           : ".");
-    if (spec.noPhasesToRun) {
-      base.no_phases_dispatched = true;
-    }
     return base;
   }
 
-  // BO-400a-2-iii — `status` is the machine-readable signal in these drivers:
-  // every other failure exit (the coder guard, the null-result guard, the
-  // retry cap, design/halt, the epic halt) emits blocked or error, and the epic
-  // loop's halted filter branches on exactly that vocabulary. Leaving "ok" here
-  // while the same payload carries `ticket_completed: false`, `not_completed`
-  // and an outstanding-phase list inverts the signal for every caller that
-  // reads the field first — and the single-ticket branch returns this payload
-  // verbatim, with no compensating re-derivation of its own.
   base.status = "blocked";
   base.ticket_completed = false;
   base.not_completed = true;
@@ -1411,18 +1378,7 @@ function buildTicketOutcome(spec) {
   if (spec.writeError) {
     base.completion_write_error = spec.writeError;
   }
-  if (spec.noPhasesToRun) {
-    base.no_phases_dispatched = true;
-  }
 
-  // BO-400a-2-iv — the refusal taken over an EMPTY required set needs its own
-  // wording, and this is why. The standard message below counts outstanding
-  // phases and the standard advice tells the operator to re-run the phase that
-  // failed or supply the sign-off it owes. With no phase required of the ticket
-  // at all there is no count to state, nothing to re-run and nothing that owes
-  // a sign-off, so that advice names nothing the operator can act on and sends
-  // them looking for a phase failure that never happened. What IS actionable is
-  // the ticket's own list of phases: it is the thing that is wrong.
   if (spec.verdict.noPhaseRequired) {
     base.no_phase_required = true;
     base.message =
@@ -1543,14 +1499,9 @@ async function concludeTicket(spec) {
   });
 }
 
-// ---------------------------------------------------------------------------
 // Phase 0 — Resolve target and worktree
-// ---------------------------------------------------------------------------
-
 phase("Resolve Target");
-
 const target = (args && (args.target || args.userInput || "").trim()) || "";
-
 if (!target) {
   return {
     status: "error",
@@ -1562,8 +1513,17 @@ if (!target) {
   };
 }
 
+// BO-4300c-4-i: a handed-in location (args.worktree_path / args.workspace_path) is confirmed with the maker first.
+// WORKSPACE-ANSWER-START
+// WORKSPACE-ANSWER-END
+let handedInWorkspace = null;
+if (!(args && args.workspace !== undefined && args.workspace !== null) && workspaceHandedIn()) {
+  handedInWorkspace = await workspaceConfirmHandedInAt(workspaceHandedIn(), "Resolve Target", "{{config.output_root}}");
+  if (!handedInWorkspace.accepted) return workspaceFailure(handedInWorkspace);
+}
+
 const resolveResult = await agent(
-  `Resolve the /build-feature target and set up the worktree.\n\n` +
+  `Resolve the /build-feature target (the workspace is obtained separately, by the workspace maker).\n\n` +
   `Target: "${target}"\n\n` +
   `1. Determine whether the target is an epic or a single ticket:\n` +
   `   - If it ends in ".md" or is a path to a file: target_type = "ticket"\n` +
@@ -1571,11 +1531,7 @@ const resolveResult = await agent(
   `2. Resolve the absolute path:\n` +
   `   - For ticket: resolve to the absolute path of the ticket .md file\n` +
   `   - For epic: resolve to the absolute path of the epic folder\n\n` +
-  `3. Determine the worktree path:\n` +
-  `   - Run: test -f .git && echo file || echo directory\n` +
-  `   - If .git is a file, we are inside a worktree; report the current directory as worktree_path\n` +
-  `   - If .git is a directory, the caller is in the main clone; report the epic folder path as worktree_path\n\n` +
-  `Return JSON: { "target_type": "epic"|"ticket", "epic_path": "<abs>"|null, "ticket_path": "<abs>"|null, "worktree_path": "<abs>" }`,
+  `Return JSON: { "target_type": "epic"|"ticket", "epic_path": "<abs>"|null, "ticket_path": "<abs>"|null }`,
   {
     agentType: "status-checker",
     schema: RESOLVE_SCHEMA,
@@ -1583,7 +1539,6 @@ const resolveResult = await agent(
     phase: "Resolve Target",
   }
 );
-
 if (!resolveResult) {
   return {
     status: "error",
@@ -1591,9 +1546,7 @@ if (!resolveResult) {
       "resolve-target agent returned null. Cannot determine build target.",
   };
 }
-
 const { target_type, epic_path, ticket_path } = resolveResult;
-
 /**
  * The resolved target this drive emits for its consumers.
  *
@@ -1620,8 +1573,7 @@ const resolvedTarget = {
   worktree_path: null,
 };
 
-// Establish the isolated worktree (reuse or open) before any build work. repoAnchor is the repository reference every worktree_repo_facts.py call below is asked relative to: those subcommands default to the process cwd, which for a phase agent is not a checkout at all, so an unanchored call answers null about a perfectly healthy worktree and aborts the run (BO-4000f). Absoluteness is BO-3900's classifier, never a leading-slash test, or drive-lettered and UNC targets fall back to that same broken default.
-const worktreeTarget = target_type === "epic" ? (epic_path || target) : (ticket_path || target), repoAnchor = classifyPathForm(worktreeTarget) === "absolute" ? worktreeTarget : ".";
+const worktreeTarget = target_type === "epic" ? (epic_path || target) : (ticket_path || target);
 /**
  * Run WORKTREE_REPO_FACTS_SCRIPT and relay its parsed JSON. Never itself
  * decides reuse/open/refuse — every caller below reads structured facts,
@@ -1634,43 +1586,18 @@ async function repoFactsCall(command, label, phase = "Resolve Target") {
 }
 /** A worktree-undetermined abort payload (BO-4000's abort shape), extended per refusal kind. */
 function undetermined(extra) { return Object.assign({ status: "error", worktree_undetermined: true, resolved_target: resolvedTarget, action_required: "establish_worktree" }, extra); }
-let realWorktreePath = null, stalenessReport = null;
-// Scenario 1: reuse the resolved worktree IFF facts confirm it; otherwise not used — proceed as if unresolved (scenario 2).
-if (resolveResult.worktree_path) {
-  const rf = await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py facts "${resolveResult.worktree_path}" --reference "${repoAnchor}"`, "worktree-facts-resolved");
-  if (rf && rf.exists && rf.is_linked_worktree && !rf.is_main_checkout && rf.same_repository) realWorktreePath = resolveResult.worktree_path;
-}
-if (!realWorktreePath) {
-  const base = await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py base "${repoAnchor}"`, "worktree-base");
-  if (!base || !base.worktree_base) return undetermined({ abort_reason: "worktree-base-unavailable", message: "The repository's worktree base could not be established. No phase agent has been spawned." });
-  const identity = normalizePathForm(worktreeTarget).replace(/\/$/, "").split("/").filter(Boolean).pop() || worktreeTarget;
-  const instructedLocation = normalizePathForm(base.worktree_base).replace(/\/$/, "") + "/" + identity;
-  const targetBranch = (target_type === "epic" ? "epic/" : "ticket/") + identity.replace(/^EPIC-/, "").replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-  const locFacts = await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py facts "${instructedLocation}" --reference "${repoAnchor}"`, "worktree-facts-location");
-  if (!locFacts) return undetermined({ abort_reason: "worktree-location-unverifiable", location: instructedLocation, message: `Whether anything occupies "${instructedLocation}" could not be established — the probe itself failed, which is NOT the same answer as "nothing is there". No phase agent has been spawned; nothing there was changed.` });
-  if (locFacts.exists) {
-    if (locFacts.is_linked_worktree && !locFacts.is_main_checkout && locFacts.same_repository && (locFacts.branch === targetBranch || locFacts.branch === identity)) realWorktreePath = instructedLocation; // scenario 2 — reuse a worktree of this repo on the target's OWN branch, named either by the epic/<kebab> convention this driver mints for a NEW worktree or by the target's own identity, which is how existing epic worktrees are actually branched; any other occupant is still refused.
-    else return undetermined({ abort_reason: "worktree-location-occupied", location: instructedLocation, occupant: locFacts, message: `The named worktree location "${instructedLocation}" is occupied by something other than the target's own worktree. No phase agent has been spawned; nothing there was changed.` });
-  } else {
-    const standing = await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py branch-standing "${targetBranch}" --repo "${repoAnchor}"`, "branch-standing");
-    let startRef = "origin/main";
-    if (standing && standing.exists) {
-      if (!standing.fetch_ok) return undetermined({ abort_reason: "branch-standing-unverifiable", branch: targetBranch, message: `The standing of branch "${targetBranch}" against origin/main could not be checked (fetch failed). No phase agent has been spawned.` });
-      if (standing.behind > 0 && standing.ahead > 0) return undetermined({ abort_reason: "branch-has-unique-commits", branch: targetBranch, ahead: standing.ahead, behind: standing.behind, message: `Branch "${targetBranch}" is ${standing.ahead} commit(s) ahead and ${standing.behind} behind origin/main. No worktree was opened. Bring the branch up to date, remove it, or aim the run at a different branch.` });
-      if (standing.behind > 0) stalenessReport = { branch: targetBranch, behind: standing.behind, started_from: "origin/main" };
-      else startRef = targetBranch;
-    }
-    const worktreeResult = await agent(`Open a NEW git worktree at the EXACT location "${instructedLocation}" on branch "${targetBranch}", starting from "${startRef}". Do not choose any other location. Bootstrap it (copy/symlink .leafcutter so hooks are present). On any error report status "failed".\nReturn JSON: { "worktree_path": "<absolute path>", "status": "created"|"reused", "error": "<if failed, else omit>" }`, { agentType: "worktree-agent", schema: WORKTREE_SCHEMA, label: "worktree-setup", phase: "Resolve Target" });
-    if (!worktreeResult || worktreeResult.status === "failed" || worktreeResult.error || typeof worktreeResult.worktree_path !== "string") return undetermined({ abort_reason: "worktree-report-unusable", instructed_location: instructedLocation, message: `The worktree-opening agent returned no usable result for "${instructedLocation}". No phase agent has been spawned.` });
-    if (!pathsEquivalent(instructedLocation, worktreeResult.worktree_path)) return undetermined({ abort_reason: "worktree-location-mismatch", instructed_location: instructedLocation, reported_location: worktreeResult.worktree_path, message: `The worktree-opening agent reported "${worktreeResult.worktree_path}", not the instructed location "${instructedLocation}". No phase agent has been spawned, and the run's worktree was not replaced.` });
-    realWorktreePath = instructedLocation;
-  }
-}
-if (!realWorktreePath) return undetermined({ message: "The isolated working copy for this drive is UNDETERMINED. No phase agent has been spawned, and no substitute location is used in its place." });
-// The later step has now established the isolated working copy, so the
-// resolved target carries it and no longer reads as undetermined.
+// BO-4300c-3 / BO-4300a-1-ia: the working copy is the maker's answer (args.workspace, or ONE verbatim dispatch of
+// the maker command), its location that answer's workspace_path ONLY. The maker decides reuse / open / refuse.
+// Anything but an accepted answer ends the run here, quoting what was received, with no phase agent spawned.
+const buildIdentity = normalizePathForm(worktreeTarget).replace(/\/$/, "").split("/").filter(Boolean).pop() || worktreeTarget;
+const buildSlug = buildIdentity.replace(/^EPIC-/, "").replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()
+  .replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "build";
+const buildWorkspace = await workspaceEnsure("Resolve Target", { kind: target_type === "epic" ? "epic" : "ticket", slug: buildSlug, ticket: target_type === "ticket" ? ticket_path : "", outputRoot: "{{config.output_root}}" }, handedInWorkspace);
+if (!buildWorkspace.accepted) return Object.assign(workspaceFailure(buildWorkspace), { resolved_target: resolvedTarget });
+const realWorktreePath = buildWorkspace.workspace_path;
+// TQ-500g-1-vi: only a workspace the maker just made (workspace_action "created") has no earlier wrong-version run to recover; any other answer is a resume.
+const wvResumed = !(buildWorkspace.answer && buildWorkspace.answer.workspace_action === "created");
 resolvedTarget.worktree_path = realWorktreePath;
-if (stalenessReport) resolvedTarget.worktree_staleness = stalenessReport; // BO-4000b
 
 // BO-3900-PATH-HELPERS-START
 /**
@@ -1751,23 +1678,6 @@ function resolvePathOntoRoot(root, input) {
   return { ok: true, form, path: normalizePathForm(root).replace(/\/$/, "") + "/" + path };
 }
 
-/**
- * A comparison key for an absolute path (BO-4000's equivalence rule, reusing
- * BO-3900b's own case policy): separators and a trailing separator are
- * ignored; letter case is ignored ONLY for drive-lettered ("C:/...") and UNC
- * ("//server/...") forms, and preserved for a POSIX ("/...") form.
- *
- * @param {string} input
- * @returns {string}
- */
-function pathComparableKey(input) {
-  const norm = normalizePathForm(input).replace(/\/$/, "");
-  return /^([A-Za-z]:\/|\/\/)/.test(norm) ? norm.toLowerCase() : norm;
-}
-/** Do `a` and `b` name the same location, per pathComparableKey()? */
-function pathsEquivalent(a, b) {
-  return pathComparableKey(a) === pathComparableKey(b);
-}
 // BO-3900-PATH-HELPERS-END
 
 // Derive worktree-resident paths from resolve output. resolve may return an absolute
@@ -1868,9 +1778,11 @@ function classifyKnowledgeRouting(reply) {
   return { case: ran ? reply.case : "did_not_run", read: n("read"), written: n("written"), unwritten: n("unwritten"), already_on_branch: n("already_on_branch"),
     waiting: ran && reply.waiting && Number.isFinite(reply.waiting.difference) ? reply.waiting.difference : 0, detail: ran && typeof reply.detail === "string" ? reply.detail : null, manifest: ran && Array.isArray(reply.manifest) ? reply.manifest.filter((p) => typeof p === "string") : [] };
 }
-function commitWithKnowledgeRouting(ticketPath, root, dispatchCommit) {
+function commitWithKnowledgeRouting(ticketPath, root, dispatchCommit, beforeCommit) {
   const cli = (args, label) => repoFactsCall(`python {{config.output_root}}/scripts/knowledge/completion_routing_cli.py ${args} --working-dir "${root}"`, label, "Knowledge Routing").catch(() => null);
   const turn = commitLane.then(async () => {
+    const halted = beforeCommit ? await beforeCommit() : null;
+    if (halted) return { wv_halt: halted };
     const staged = classifyKnowledgeRouting(await cli("stage", "knowledge-routing-step"));
     const named = [...new Set(staged.manifest.map((p) => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p)))]
       .filter((p) => classifyPathForm(p) === "relative" && !/[\n",]/.test(p) && !p.split("/").includes("..") && !p.startsWith("debugging/logs/"));
@@ -1888,6 +1800,11 @@ function knowledgeRoutingSummary() {
   const tickets = [...knowledgeRoutingByTicket.values()], sum = (key) => tickets.reduce((total, t) => total + t[key], 0);
   return { tickets, written: sum("written"), unwritten: sum("unwritten"), already_on_branch: sum("already_on_branch"), waiting_tickets: tickets.filter((t) => t.case === "completed_with_waiting").length };
 }
+
+// --- Wrong-Version Runs (TQ-500g-1-vi): the build fills the pair below from _shared/wrong-version-steps.js.
+const [WV, WV_OUT] = ["bf", "{{config.output_root}}"];
+// WRONG-VERSION-STEPS-START
+// WRONG-VERSION-STEPS-END
 
 // ---------------------------------------------------------------------------
 // driveTicketPhases — flattened per-ticket phase driver
@@ -1959,6 +1876,9 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
       : [];
   let redBaselineGateOutcome = null; // carried into the final payload below
   let redBaselineGateChecked = false; // TQ-500f-3-ii H-3: runs once, before the FIRST coder dispatch on every path
+  let wrongVersionOutcome = null; const wvKey = wvStem(worktreeTicketPath);
+  // TQ-500g-1-vi M-2: the serial rule trusted the epic planner; a ticket that owes runs must not share a parallel chunk.
+  if (wvParallelTickets.has(worktreeTicketPath) && sourceAcIds.length) return { status: "blocked", message: "This ticket owes wrong-version runs but its batch ran in parallel; no wrong-version step ran.", ticket_path: worktreeTicketPath, classification: "halt", ...wvHaltFields({ step: "batch-serial-check", detail: { source_ac: sourceAcIds } }) };
 
   /*
    * Step 2 — Filter and sort the phases to dispatch
@@ -2085,6 +2005,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
   const attemptedPhases = new Set();
   const handoffChain = []; // BO-3000a: "from->to" steps, pushed before the cap check
   const handoffFrom = {}; // target -> {from, message, seen}; kept until the target completes verified
+  const restructureLog = []; // BO-3800d: {target, demand} per accepted specialist engagement; the count is read from here
 
   while (pendingPhases.length > 0) {
     const currentPhase = pendingPhases.shift();
@@ -2163,13 +2084,10 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
           `--test-root ${resolvedTarget.worktree_path} --ac-root ${gateAcStoreRoot} --ticket ${worktreeTicketPath}`;
         const gateReply = await agent(
           `Run the following command and return ONLY its raw stdout:\n${gateCommand}\n` +
-          `Return JSON: { "output": "<raw stdout>", "exit_code": <number> }`,
+          `Return JSON: { "output": "<raw stdout>", "exit_code": <number> }` + scratchEnvNote,
           { agentType: "status-checker", schema: REPO_FACTS_ENVELOPE_SCHEMA, label: "red-baseline-gate", phase: "Phase Dispatch" }
         );
-        let gateVerdict = null;
-        if (gateReply && typeof gateReply.output === "string" && typeof gateReply.exit_code === "number") {
-          try { gateVerdict = JSON.parse(gateReply.output); } catch (_e) { gateVerdict = null; }
-        }
+        const gateVerdict = gateReply && typeof gateReply.exit_code === "number" ? parseStepJson(gateReply.output) : null;
         // FAIL CLOSED: unparseable/refused reply is never treated as a pass.
         if (!gateVerdict || typeof gateVerdict.gate_passed !== "boolean") {
           return refuse(`The red-baseline gate reply could not be verified for ticket ${worktreeTicketPath}: not a parseable {output, exit_code} envelope carrying a real heavy_lane_gate verdict (raw reply: ${JSON.stringify(gateReply)}). Fail closed — the coder is never dispatched on an unverified red-baseline gate reply.`,
@@ -2177,12 +2095,11 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         }
         redBaselineGateOutcome = gateVerdict.outcome || (gateVerdict.gate_passed ? "verify_red_baseline gate passed" : `verify_red_baseline gate failed: ${gateVerdict.reason || "unknown"}`);
         if (!gateVerdict.gate_passed) {
-          return refuse(`verify_red_baseline gate failed for ticket ${worktreeTicketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.remedy || ""}`,
+          return refuse(`verify_red_baseline gate failed for ticket ${worktreeTicketPath}: gate_passed=false. Reason: ${gateVerdict.reason || "unknown"} (interpreter: ${gateVerdict.interpreter || "unknown"}). Refused: ${JSON.stringify(gateVerdict.refused || [])}. The coder is not dispatched — test-writer's own red_baseline_verified claim is never a substitute (TQ-500f-3-ii). ${gateVerdict.refusal || ""}${gateVerdict.remedy || ""}`,
             gateVerdict.halt_classification || "halt", { gate: "verify_red_baseline", gate_verdict: gateVerdict });
         }
       }
     }
-
     let retryLoop = true;
 
     while (retryLoop) {
@@ -2213,7 +2130,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
       const dispatchPhase = (stageNote = "") => agent(
         `You are the ${phaseName} phase agent for ticket: ${worktreeTicketPath}. ` +
         `Read the ticket before starting. Execute your phase. ` +
-        `Files touched: ${JSON.stringify(filesTouched)}. ` +
+        `Files touched: ${JSON.stringify(phaseName === "commit" ? [...new Set([...filesTouched, ...existingTestFiles])] : filesTouched)}. ` +
         `Fill the reply tool's fields directly: "status" (ok | blocker | failed | handoff), "message", and "handoff_target" naming the next phase agent when status is handoff. Never return your reply as a JSON string or inside an "input" field.` +
         (phaseName === "test-writer"
           ? ` You MUST also return "tests_written": a list of the test file paths you created or ` +
@@ -2222,24 +2139,38 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
             `self-skipped) — an empty list is the correct, honest answer and will stop the coder ` +
             `phase rather than let it run untested. Do not list a file you did not actually write.`
           : "") +
+        (phaseName === "documentation-expert"
+          ? ` LEAF MODE (BO-2200c-5-vii): this flat depth-1 dispatch CANNOT spawn sub-agents. For ` +
+            `each required doc in the ticket's "## Agent Contracts" -> "### documentation-expert" ` +
+            `block, classify its intent exactly as your template says, pick the specialist ` +
+            `(how-to-author, reference-author, explanation-author, adr-author, architecture-diagram-author ` +
+            `or architecture-author), read its template (.claude/agents/<specialist>.md in the worktree, ` +
+            `else templates/agents/<specialist>.md) and canonical how-to, and author the doc yourself by ` +
+            `its rules. For this dispatch ONLY, this overrides the "never author a doc file yourself" ` +
+            `rule. Never return status "handoff" to a specialist that is not a key of the ticket's ` +
+            `agents map; author that doc yourself instead.`
+          : "") +
         (from
           ? ` You are being RE-DISPATCHED because phase '${from.from}' returned 'status: handoff' naming you as the agent that must act before it can proceed. Handoff message: ${JSON.stringify(from.message)}.`
           : "") +
+        (from && from.brief ? ` Remedy demand: ${JSON.stringify(from.brief.demand)}.` + (from.brief.skills.length ? ` Apply the skill(s): ${from.brief.skills.join(", ")}.` : "") : "") +
         `\n\nYou WERE invoked with the arguments below. Your sign-off protocol is ` +
         `therefore in force: record your outcome in this ticket's own record before ` +
         `you return.\n` +
         `ticket_path: ${worktreeTicketPath}\n` +
-        `worktree_path: ${resolvedTarget.worktree_path}${stageNote}`,
+        `worktree_path: ${resolvedTarget.worktree_path}${stageNote}${scratchEnvNote}`,
         {
           agentType: phaseName,
           schema: PHASE_RESULT_SCHEMA,
           label: phaseName,
           phase: "Phase Dispatch",
+          ...(from && from.brief ? { brief: from.brief } : {}),
         }
       );
       phaseResult = phaseName === "commit"
-        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase)
+        ? await commitWithKnowledgeRouting(worktreeTicketPath, resolvedTarget.worktree_path, dispatchPhase, async () => { const wv = await wvRuns(wvKey, sourceAcIds, worktreeTicketPath); wrongVersionOutcome = wv.outcome; return wv.halt; })
         : await dispatchPhase();
+      if (phaseResult && phaseResult.wv_halt) return refuse(phaseResult.wv_halt.message, "halt", wvHaltFields(phaseResult.wv_halt));
 
       /*
        * THE VERIFICATION POINT (BO-2900f-1-i / -iii)
@@ -2355,33 +2286,22 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
          * Case (a): the result named NO target (absent, empty, blank, not a string); also what
          * a deliberate targetless halt looks like. The ticket body is never read.
          */
-        if (normalizedTarget === "") {
-          return refuse(
-              `Phase '${phaseName}' returned 'status: handoff' but its result ` +
-              `was read and named no handoff target (handoff_target was ` +
-              `${JSON.stringify(handoffTarget)}). Refusing to guess a ` +
-              `re-dispatch target and refusing to advance to the next phase ` +
-              `in phaseOrder. This may be a deliberate targetless halt (a ` +
-              `contract-shrinkage guard or test-drift stop asking for user ` +
-              `authorization) rather than an omission — inspect '${phaseName}'` +
-              `'s message and the ticket's ## Comments for what it needs ` +
-              `before re-running /build-feature.`,
-          );
+        if (normalizedTarget === "") return refuse(`Phase '${phaseName}' returned 'status: handoff' but its result was read and named no handoff target (handoff_target was ${JSON.stringify(handoffTarget)}). Refusing to guess a re-dispatch target and refusing to advance to the next phase in phaseOrder. This may be a deliberate targetless halt (a contract-shrinkage guard or test-drift stop asking for user authorization) rather than an omission — inspect '${phaseName}'` + `'s message and the ticket's ## Comments for what it needs before re-running /build-feature.`);
+        /* BO-3800b: only an engage-specialist declaration (read via the shared loader, never inferred) brings in a specialist. */
+        const remedy = phaseResult.remedy; let brief = null;
+        /* BO-3800e-1: a remedy that is not an object, or whose disposition is not text, is UNREADABLE (never absent): a named stop, nobody engaged, delivery not retried. Absent/null/blank take the existing route. */
+        if (remedy !== undefined && remedy !== null && (typeof remedy !== "object" || Array.isArray(remedy) || (remedy.disposition !== undefined && remedy.disposition !== null && typeof remedy.disposition !== "string"))) return refuse(`Phase '${phaseName}' refused delivery naming '${normalizedTarget}', but its remedy could not be read as a disposition (remedy was ${JSON.stringify(remedy)}). An unreadable outcome is not an absent one. Stopping; nobody was engaged and delivery was not attempted again.`);
+        if (remedy && remedy.disposition === "engage-specialist") {
+          const decl = await agent(
+            `Read the remedy declaration of hook '${remedy.hook_id}'. Run: python -c "import json,pathlib,sys; sys.path.insert(0,'${resolvedTarget.worktree_path}/{{config.output_root}}/scripts/commit_guardian'); import _remedy_declarations as d; print(json.dumps(d.load('${remedy.hook_id}', pathlib.Path('${resolvedTarget.worktree_path}'))))" and return it with status "ok".`,
+            { agentType: "status-checker", schema: { "type": "object", "properties": { "status": { "type": "string" }, "disposition": { "type": "string" }, "agent": { "type": ["string", "null"] }, "skills": { "type": "array", "items": { "type": "string" } } } }, label: "remedy-declaration", phase: "Phase Dispatch" });
+          if (!decl || decl.status !== "ok" || decl.disposition !== "engage-specialist" || decl.agent !== normalizedTarget) return refuse(`Phase '${phaseName}' refused delivery naming '${normalizedTarget}', but the remedy declaration of '${remedy.hook_id}' could not be read as engage-specialist for that party (${JSON.stringify(decl)}). Stopping; nobody was engaged.`);
+          /* BO-3800c-1-i: a demand with no usable file/quantity stops the run, reproduced as given; never defaulted or re-derived. */
+          const usable = Array.isArray(remedy.demand) && remedy.demand.length > 0 && remedy.demand.every((e) => e && typeof e.path === "string" && e.path.trim() !== "" && (e.function !== undefined ? typeof e.function === "string" && e.function.trim() !== "" && Number.isFinite(e.score) && Number.isFinite(e.ceiling) : Number.isFinite(e.lines_to_remove) && e.lines_to_remove > 0)); if (!usable) return refuse(`Phase '${phaseName}' refused delivery naming '${normalizedTarget}'; the refusal was read and carried no usable demand (demand was ${JSON.stringify(remedy.demand === undefined ? null : remedy.demand)}). Stopping; nobody was engaged and delivery was not attempted again.`);
+          brief = { skills: decl.skills || [], demand: remedy.demand };
         }
-
         /* Case (b): a target was named but is not a recognised phase agent; reproduced verbatim. */
-        if (!phaseOrder.includes(normalizedTarget)) {
-          return refuse(
-              `Phase '${phaseName}' returned 'status: handoff' naming ` +
-              `'${normalizedTarget}' as its handoff_target, which is not an ` +
-              `agent this driver recognises as a phase agent. Refusing to ` +
-              `guess a re-dispatch target and refusing to advance to the ` +
-              `next phase in phaseOrder. Check '${normalizedTarget}' for a ` +
-              `misspelling or a name that does not exist, fix the emitter, ` +
-              `then re-run /build-feature.`,
-          );
-        }
-
+        if (!phaseOrder.includes(normalizedTarget)) return refuse(`Phase '${phaseName}' returned 'status: handoff' naming '${normalizedTarget}' as its handoff_target, which is not an agent this driver recognises as a phase agent. Refusing to guess a re-dispatch target and refusing to advance to the next phase in phaseOrder. Check '${normalizedTarget}' for a misspelling or a name that does not exist, fix the emitter, then re-run /build-feature.`);
         /*
          * Cases (c)-(e), BO-3000a: nobody is dispatched for a self handoff, a target that
          * is not on this ticket (orderedPhases keeps not_needed keys) or a deferred target.
@@ -2389,33 +2309,20 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         const unfit =
           normalizedTarget === phaseName
             ? "is a self handoff: the target is the handing phase itself"
-            : !orderedPhases.some((p) => p.agent === normalizedTarget)
+            : !brief && !orderedPhases.some((p) => p.agent === normalizedTarget)
               ? `names '${normalizedTarget}', which is not on this ticket (not a key of its agents map)`
               : deferredPhases.includes(normalizedTarget)
                 ? `names '${normalizedTarget}', which is deferred for this drive (pull-request is opened once per epic)`
                 : "";
-        if (unfit) {
-          return refuse(
-            `Phase '${phaseName}' returned 'status: handoff' but it ${unfit}. ` +
-            `Nobody was dispatched and the ticket did not advance; fix the emitter ` +
-            `or the ticket's agents map, then re-run /build-feature.`
-          );
-        }
-
+        if (unfit) return refuse(`Phase '${phaseName}' returned 'status: handoff' but it ${unfit}. Nobody was dispatched and the ticket did not advance; fix the emitter or the ticket's agents map, then re-run /build-feature.`);
+        /* BO-3800d: bound reached and the standard still refuses on the same terms: stop and account for it; never deliver, relax or roll back. */
+        const prior = restructureLog.filter((r) => r.target === normalizedTarget);
+        if (brief && prior.length >= MAX_SPECIALIST_ENGAGEMENTS) return refuse(`Restructuring handoff stopped at its bound: '${normalizedTarget}' was engaged ${prior.length} time(s) (bound ${MAX_SPECIALIST_ENGAGEMENTS}) after '${phaseName}' was refused by '${remedy.hook_id}'. Asked: ${describeDemand(prior[0].demand)}. The refusal stands on the same terms; the file now stands at: ${describeDemand(brief.demand)}. Whatever the specialist changed remains in place and has not been undone. The change was not delivered: nothing was delivered, and the standard was not relaxed.`, "restructuring_unmet", { specialist_engagements: prior.length });
+        if (brief) restructureLog.push({ target: normalizedTarget, demand: brief.demand });
         /* Caps: one chain array, pushed BEFORE the check so the refused step is named too. */
         const step = `${phaseName}->${normalizedTarget}`;
         handoffChain.push(step);
-        if (
-          handoffChain.filter((s) => s === step).length > MAX_HANDOFFS_PER_PAIR ||
-          handoffChain.length > MAX_HANDOFFS_PER_TICKET
-        ) {
-          return refuse(
-            `Handoff loop on '${phaseName}': ${handoffChain.join(", ")} exceeds ` +
-            `${MAX_HANDOFFS_PER_PAIR} handoff per pair / ${MAX_HANDOFFS_PER_TICKET} per ticket. ` +
-            `Halting; '${normalizedTarget}' was not dispatched.`,
-            "handoff_loop"
-          );
-        }
+        if (handoffChain.filter((s) => s === step).length > MAX_HANDOFFS_PER_PAIR || handoffChain.length > MAX_HANDOFFS_PER_TICKET) return refuse(`Handoff loop on '${phaseName}': ${handoffChain.join(", ")} exceeds ${MAX_HANDOFFS_PER_PAIR} handoff per pair / ${MAX_HANDOFFS_PER_TICKET} per ticket. Halting; '${normalizedTarget}' was not dispatched.`, "handoff_loop");
 
         /*
          * Accepted: the target runs through the normal loop (guard, gate, read-back,
@@ -2424,19 +2331,22 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
         handoffFrom[normalizedTarget] = {
           from: phaseName,
           message: phaseResult.message || "",
+          brief,
           /* An unreadable read-back proves nothing: Infinity means no old entry can confirm. */
           seen: phaseRecord && phaseRecord.readable === true
             ? signoffEntriesFor(phaseRecord, normalizedTarget).length
             : Infinity,
         };
         queuePhaseFirst(pendingPhases, normalizedTarget);
-        log(
-          `Phase '${phaseName}' returned 'status: handoff' naming '${normalizedTarget}'. ` +
-          `'${normalizedTarget}' is queued first; the ticket continues once the record confirms it.`
-        );
+        log(`Phase '${phaseName}' returned 'status: handoff' naming '${normalizedTarget}'. ` +
+          `'${normalizedTarget}' is queued first; the ticket continues once the record confirms it.`);
         break;
       }
 
+      if ((resultStatus === "blocker" || resultStatus === "failed") && from && from.brief) {
+        /* BO-3800d: the specialist itself failed: a machinery ending, told apart from a file that fell short. */
+        return refuse(`Restructuring specialist '${phaseName}' could not be engaged to a result for the refusal of '${from.from}' (it returned status '${resultStatus}'). This is a failure of the machinery, not evidence about the file, so the file's standing is unknown. The change was not delivered: nothing was delivered.`, "restructuring_unavailable");
+      }
       if (resultStatus === "blocker" || resultStatus === "failed") {
         const classifyResult = await agent(
           `Classify this blocker for ticket ${worktreeTicketPath}, failing phase ${phaseName}. ` +
@@ -2450,7 +2360,6 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
             phase: "Phase Dispatch",
           }
         );
-
         const classification = classifyResult && classifyResult.classification;
 
         if (classification === "mechanical") {
@@ -2507,18 +2416,15 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
           ? phaseResult.tests_written.filter((p) => typeof p === "string" && p.trim())
           : [];
         if (testsWritten.length > 0) {
-          hasTestRequirements = true;
+          // BO-4500a-5-xi: the files join existingTestFiles, which the commit dispatch names (push returns > 0 here).
+          hasTestRequirements = existingTestFiles.push(...testsWritten) > 0;
           log(
             `test-writer wrote ${testsWritten.length} test file(s) for "${title}" ` +
             `(red baseline ${phaseResult.red_baseline_verified === true ? "verified" : "NOT verified"}) ` +
             `— coder phases unblocked.`
           );
-        } else {
-          log(
-            `test-writer returned no tests_written evidence for "${title}" — ` +
-            `coder phases remain blocked.`
-          );
         }
+        // No list: no log here. The coder guard (BO-2000e-2) refuses with the same diagnosis when a coder is due.
       }
 
       /*
@@ -2602,7 +2508,7 @@ async function driveTicketPhases(worktreeTicketPath, isEpicMember = false) {
     noPhasesToRun: false,
   });
   // TQ-500f-3-ii: additive; surfaces the gate's recorded outcome, never a completion signal.
-  return { ...ticketOutcome, red_baseline_gate: redBaselineGateOutcome };
+  return { ...ticketOutcome, red_baseline_gate: redBaselineGateOutcome, wrong_version_outcome: wrongVersionOutcome };
 }
 
 // ---------------------------------------------------------------------------
@@ -2946,12 +2852,16 @@ function prerequisiteStateFromOutcome(outcome) {
   return "no_outcome_recorded";
 }
 
-// ---------------------------------------------------------------------------
 // Phase 1 — Build: route to epic or single-ticket flow
-// ---------------------------------------------------------------------------
-
 phase("Build");
-
+// BO-4400f-1: a shell step (ADR-030) creates this run's labelled scratch item, owned by $PPID; process-starting
+// dispatches get scratchEnvNote so temp files land there. Fail-open: no item, no note. TWIN: build-ticket.js.
+const scratchItem = ((await agent('Run this one command and return its JSON {"item": "<abs path>"} verbatim, or {"item": null} if it fails: python {{config.output_root}}/scripts/scratch.py new-item "build-feature-$PPID" build-feature --owner-pid $PPID', { agentType: "status-checker", label: "scratch-item", phase: "Build", schema: { "type": "object", "properties": { "item": { "type": ["string", "null"] } } } })) || {}).item;
+const scratchEnvNote = typeof scratchItem === "string" && scratchItem ? `\n\nSCRATCH (BO-4400f-1): start every process with TMPDIR, TEMP and TMP set to "${scratchItem}"; never write scratch into the project root, debugging/logs/, test-logs/ or the system temp folder.` : "";
+if (wvResumed) {
+  const wvHead = await wvRecover(wvStem(worktreeTarget));
+  if (wvHead) return { status: "blocked", message: `${wvHead.message}. No ticket was dispatched.`, resolved_target: resolvedTarget, classification: "halt", ...wvHaltFields(wvHead) };
+}
 if (target_type === "epic") {
   // -----------------------------------------------------------------------
   // Epic path: planner + parallel batch dispatch (flattened per-phase driver)
@@ -2983,14 +2893,13 @@ if (target_type === "epic") {
   // -----------------------------------------------------------------------
   const worktreeEpicPath = toWorktreePath(repoRelativeTicketPath(epic_path || target), realWorktreePath);
   const inWorktree = (paths) => (paths || []).map((p) => toWorktreePath(p, realWorktreePath)).filter(Boolean);
-
   const BATCH_SIZE = 12;
   const completedBatches = [];
-
   // BO-100e-4 — run-level accumulators: a halt no longer ends the run, so
   // these carry across batches and looks into the one final return.
   const haltedAll = [], incompleteAll = [], unbuiltAll = [];
-  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set();
+  let firstHaltBatch = null, haltStop = null, leftoverFiles = new Set(), leftoverTestBlock = null; // TQ-500g-3-vi: see wvReadLeftovers
+  const takeLeftovers = async (n, midBatch) => { const left = await wvReadLeftovers(realWorktreePath, n); if (left.stop) { if (!midBatch) haltStop = left.stop; } else ({ files: leftoverFiles, testBlock: leftoverTestBlock } = left); };
 
   // This run's OWN record of each ticket's verdict, keyed by worktree path.
   // `true` only for an affirmative `ticket_completed` (BO-100e-1-i reuses
@@ -3023,16 +2932,11 @@ if (target_type === "epic") {
   // prerequisite finishes) is still part of what the completion-time re-read
   // below is compared against.
   //
-  // BO-100e-1's own scope boundary against BO-300a-5 (done), restated because
-  // it is easy to blur with the paragraph above: a path is folded in here
-  // ONLY after passing the FIRST-LOOK RUN-SET LOCK below, which is what makes
-  // this an admitted set rather than simply "everything any look ever said".
-  // Look 1's own offer is admitted unconditionally — it defines the set this
-  // run started with. A later look's offer is admitted only when it links
-  // back into what THIS variable already holds (see the lock's own comment).
-  // A path the lock rejects is never folded in here, which is exactly what
-  // keeps it visible to `discovered_after_planning` at the completion-time
-  // re-read below instead of being silently absorbed.
+  // BO-100e-1's scope boundary against BO-300a-5 (done): a path is folded in
+  // here ONLY after passing the FIRST-LOOK RUN-SET LOCK below. Look 1's offer
+  // is admitted unconditionally; a later look's only if look 1 enumerated it
+  // (or, degraded, if its depends_on links into this set). A rejected path
+  // stays visible to `discovered_after_planning` at the completion re-read.
   const plannedTicketPaths = [];
 
   // The epic's full contents as look 1 found them — the run set, frozen.
@@ -3081,6 +2985,7 @@ if (target_type === "epic") {
       `(5) If nothing further is eligible right now, return an empty batches list — that is a valid, expected answer, and it ends this drive's search for more work. ` +
       `(6) Also return already_done: the absolute paths of every sub-ticket you OMITTED at step (4) because its own frontmatter already reads status: done. This is the set you just computed in order to omit it — report it rather than discarding it. Return [] if none. ` +
       `(7) Also return enumerated: the absolute path of EVERY NN_*.md sub-ticket the folder contains right now, whatever its status and whether or not it is eligible yet — including the ones you omitted at step (4) and the ones not yet ready at step (2). This is the folder's full contents, not a selection. ` +
+      `(8) Each ticket item in batches also carries source_ac: the ticket's source_ac frontmatter as an array of strings, and [] when it has none; always return the key. ` +
       `Return a JSON object with: epic_path, title, batches, already_done, enumerated. Return ONLY the JSON object.`,
       {
         agentType: "status-checker",
@@ -3096,13 +3001,7 @@ if (target_type === "epic") {
       epicTitle = plan.title;
     }
 
-    // Work that was already finished before this run began. Kept SEPARATE
-    // from completedTicketOutcomes on purpose: that map is this run's own
-    // first-hand verdict, and folding a frontmatter reading into it would
-    // erase the difference between "this drive watched it succeed" and "the
-    // record says it succeeded". The eligibility gate below needs both to
-    // count as satisfied, and the withheld report needs to be able to say
-    // which kind of evidence it had.
+    // Already done before this run began; kept apart from completedTicketOutcomes (see priorCompletedPaths).
     inWorktree(plan.already_done).forEach((p) => priorCompletedPaths.add(p));
 
     // Freeze the run set from the FIRST look only. Later looks re-enumerate a
@@ -3135,28 +3034,7 @@ if (target_type === "epic") {
     // principle one level up: re-check rather than trust the planner got it
     // right.
     //
-    // FIRST-LOOK RUN-SET LOCK (the second condition below) is the fix for the
-    // separate regression this ticket exists to close: a later look's own
-    // enumeration re-reads the epic folder fresh, so it may legitimately
-    // contain a path no EARLIER look ever offered, for either of two reasons
-    // that are NOT distinguishable by path alone:
-    //
-    //   * a genuine next LAYER of the set this run started with — a chain
-    //     member whose own depends_on names something this run has already
-    //     admitted (`plannedTicketPaths`) or that was already done before
-    //     this run began (`priorCompletedPaths`), unlocked now that its
-    //     prerequisite finished. This is the ENTIRE reason the loop keeps
-    //     looking (BO-100e-1's own criterion) and must still be driven.
-    //   * work ADDED to the epic folder after this run began — no such link.
-    //     Absorbing this is BO-300a-5's (done) job to prevent: that work must
-    //     be reported via `discovered_after_planning` at the completion-time
-    //     re-read, never silently driven by a later look.
-    //
-    // `readTicketRecordBack` is the SAME helper the (unchanged) eligibility
-    // gate below already dispatches per driven ticket to read depends_on —
-    // reused here, before this ticket ever reaches that gate, so a path that
-    // fails the link check is dropped BEFORE it is ever driven, not merely
-    // withheld after being dispatched.
+    // FIRST-LOOK RUN-SET LOCK (second condition below): see runSetPaths for why look 1's enumeration decides it.
     //
     // `lookNumber > 1` guards it because look 1's own offer is unconditional:
     // it IS the set this run started with, by definition, with nothing yet
@@ -3236,13 +3114,8 @@ if (target_type === "epic") {
       if (lookNumber === 1) {
         // The EXISTING empty-plan return, unchanged in substance: nothing was
         // ever eligible, or the epic is genuinely empty / already done.
-        // BO-300a-5-iii — the completed set is passed at ALL FOUR call sites, not
-        // only the two that can exhibit the bug today. This return ran no batches,
-        // so its record of completed work is empty BY CONSTRUCTION and it reports no
-        // `completed_batches` at all. Passing the literal empty set (rather than
-        // reaching for a `completedBatches` that is not yet in scope here) states
-        // that emptiness explicitly and keeps the partition's one input the same
-        // shape at every site.
+        // BO-300a-5-iii — no batch ran, so the completed set is empty BY
+        // CONSTRUCTION; the literal [] states that explicitly.
         const emptyRecheck = epicRecheckReport(
           compareEpicTicketSets(
             plannedTicketPaths,
@@ -3302,8 +3175,9 @@ if (target_type === "epic") {
 
       const batchResults = [];
 
-      for (let i = 0; i < tickets.length; i += BATCH_SIZE) {
-        const chunk = tickets.slice(i, i + BATCH_SIZE);
+      const chunkSize = tickets.every((t) => t && Array.isArray(t.source_ac) && t.source_ac.length === 0) ? BATCH_SIZE : 1;
+      for (let i = 0; i < tickets.length; i += chunkSize) {
+        const chunk = tickets.slice(i, i + chunkSize);
 
         // BO-100e-1-i — FAIL-CLOSED ELIGIBILITY GATE, keyed on EACH TICKET'S
         // OWN DECLARED depends_on — never on its position in the batch. A
@@ -3347,68 +3221,43 @@ if (target_type === "epic") {
             chunkOutcomesByPath[ticket.path] = refusedOutcome;
             return () => refusedOutcome;
           }
-
           const worktreeTicketPath = toWorktreePath(ticket.path, realWorktreePath);
-
           const outcomePromise = (async () => {
             const dependencyRecord = await readTicketRecordBack(worktreeTicketPath);
-            const dependsOn = (await Promise.all((Array.isArray(dependencyRecord && dependencyRecord.depends_on) ? dependencyRecord.depends_on : []).map((p) => resolveDependsOnPath(p, worktreeTicketPath, realWorktreePath)))).map((r) => r.resolved || r.reported).filter((p) => p && p !== worktreeTicketPath);
-
+            const depResolutions = await Promise.all((Array.isArray(dependencyRecord && dependencyRecord.depends_on) ? dependencyRecord.depends_on : []).map((p) => resolveDependsOnPath(p, worktreeTicketPath, realWorktreePath)));
+            const dependsOn = depResolutions.map((r) => r.resolved || r.reported).filter((p) => p && p !== worktreeTicketPath);
             const withheldBy = [];
             const prerequisiteStates = {};
             for (const depPath of dependsOn) {
-              let depOutcome;
-              let depState;
-              if (Object.prototype.hasOwnProperty.call(chunkOutcomesByPath, depPath)) {
-                depOutcome = await chunkOutcomesByPath[depPath];
-                depState = prerequisiteStateFromOutcome(depOutcome);
-              } else if (completedTicketOutcomes[depPath] === true) {
-                depState = "succeeded";
-              } else if (Object.prototype.hasOwnProperty.call(completedTicketOutcomes, depPath)) {
-                depState = "failed";
-              } else {
-                // THIS RUN HOLDS NO VERDICT FOR THIS PREREQUISITE.
-                //
-                // Either it finished before the drive began — the planner
-                // omits done work from every batch, so this run never drove it
-                // and never will — or it genuinely is not part of this run.
-                // Demanding a verdict this run cannot hold would make every
-                // resumed drive with a cross-session dependency unbuildable;
-                // assuming success would release a dependant onto work that
-                // may not exist. So go and look.
-                //
-                // READ THE PREREQUISITE'S OWN RECORD, rather than consulting
-                // the planner's `already_done` list. That list is the
-                // planner's claim, and this gate exists precisely because the
-                // planner's claims are not evidence — accepting it here would
-                // have left one unverified input in a guard whose whole point
-                // is that there are none. It is also the more robust of the
-                // two: believing the list requires it to be COMPLETE as well
-                // as correct, and a planner that merely omits an entry would
-                // silently withhold a dependant that was ready.
-                //
-                // One dispatch, and only for a prerequisite this run did not
-                // itself drive.
-                const priorRecord = await readTicketRecordBack(depPath);
-                if (priorRecord && priorRecord.lifecycle_status === "done") {
-                  // Reported under its own name, not as `succeeded`, so the
-                  // difference between watched-to-succeed and read-as-done
-                  // stays visible in prerequisite_states.
-                  depState = "succeeded_before_this_run";
-                } else {
-                  depState = "not_in_run_set";
-                }
-              }
+              const ownKey = (o) => Object.prototype.hasOwnProperty.call(o, depPath);
+              // A verdict this run holds (driven in this chunk, or recorded earlier in this run) wins.
+              // THIS RUN HOLDS NO VERDICT otherwise. Either the prerequisite finished before the drive
+              // began — the planner omits done work from every batch, so this run never drove it and
+              // never will — or it genuinely is not part of this run. Demanding a verdict this run
+              // cannot hold would make every resumed drive with a cross-session dependency
+              // unbuildable; assuming success would release a dependant onto work that may not exist.
+              // So go and look: READ THE PREREQUISITE'S OWN RECORD (one dispatch, only for a
+              // prerequisite this run did not itself drive), never the planner's `already_done` list.
+              // That list is the planner's claim, and this gate exists because the planner's claims
+              // are not evidence; believing it would also require it to be COMPLETE, and a planner
+              // that merely omits an entry would silently withhold a dependant that was ready.
+              // Read-as-done is reported as `succeeded_before_this_run`, never as `succeeded`, so
+              // watched-to-succeed and read-as-done stay distinguishable in prerequisite_states.
+              // BO-100e-1-ii: an entry that resolved to NO file under either spelling the schema
+              // accepts (bare sibling filename or repo-relative path) is `unresolved_reference`,
+              // never `not_in_run_set` — so a misspelling is distinguishable from work that is
+              // simply not scheduled. It still withholds: an unfound prerequisite never releases.
+              const depState = ownKey(chunkOutcomesByPath) ? prerequisiteStateFromOutcome(await chunkOutcomesByPath[depPath])
+                : ownKey(completedTicketOutcomes) ? (completedTicketOutcomes[depPath] === true ? "succeeded" : "failed")
+                : depResolutions.some((r) => !r.resolved && r.reported === depPath) ? "unresolved_reference"
+                : ((await readTicketRecordBack(depPath)) || {}).lifecycle_status === "done" ? "succeeded_before_this_run" : "not_in_run_set";
               prerequisiteStates[depPath] = depState;
-              if (depState !== "succeeded" && depState !== "succeeded_before_this_run") {
-                withheldBy.push(depPath);
-              }
+              if (depState !== "succeeded" && depState !== "succeeded_before_this_run") withheldBy.push(depPath);
             }
-
             // BO-100e-4 — files an earlier halt left modified in the worktree.
             const sharedFiles = (Array.isArray(dependencyRecord && dependencyRecord.files_touched) ? dependencyRecord.files_touched : []).filter((f) => leftoverFiles.has(f));
-
-            if (withheldBy.length > 0 || sharedFiles.length > 0) {
+            const testBlock = leftoverTestBlock; // TQ-500g-3-vi — unlisted test edits a halted ticket left withhold EVERY later ticket
+            if (withheldBy.length > 0 || sharedFiles.length > 0 || testBlock) {
               // WITHHELD. Never reaches driveTicketPhases — no phase agent
               // for this ticket is ever dispatched.
               return {
@@ -3416,16 +3265,17 @@ if (target_type === "epic") {
                 status: "withheld",
                 withheld_by: withheldBy,
                 withheld_by_shared_files: sharedFiles,
+                ...(testBlock ? { withheld_by_leftover_test_edits: testBlock.unreadable ? "unreadable" : testBlock.files } : {}),
                 prerequisite_states: prerequisiteStates,
                 result: null,
               };
             }
-
             // Drive each ticket through its needed phases using the flattened
             // per-phase driver (driveTicketPhases) so each phase runs under its
             // own agent template. No ticket-supervisor is dispatched here.
             // isEpicMember=true → the per-ticket pull-request phase is deferred;
             // finalize-feature opens the single epic-level PR.
+            if (chunk.length > 1) wvParallelTickets.add(worktreeTicketPath);
             const result = await driveTicketPhases(worktreeTicketPath, true);
             return {
               ticket_path: ticket.path,
@@ -3441,9 +3291,7 @@ if (target_type === "epic") {
           chunkOutcomesByPath[worktreeTicketPath] = outcomePromise;
           return () => outcomePromise;
         });
-
         const chunkResults = await parallel(chunkThunks);
-
         // parallel() resolves a thunk that threw to null: record it undetermined so the halt
         // filter below sees a failure, rather than dropping it and reporting a smaller batch.
         const settledChunk = chunkResults.map((r, idx) => r || { ticket_path: chunk[idx] && chunk[idx].path, status: "undetermined", result: null });
@@ -3463,6 +3311,9 @@ if (target_type === "epic") {
           const settled = toWorktreePath(r.ticket_path, realWorktreePath);
           if (settled) completedTicketOutcomes[settled] = !!(r.result && r.result.ticket_completed === true);
         }
+        // TQ-500g-3-vi — after a HALTED serial chunk, when a later ticket of the batch owes wrong-version runs (its finish
+        // sweeps the whole tree), ask for unlisted test edits only; the dirty read and overlap set stay per batch (BO-100e-4).
+        if (!leftoverTestBlock && settledChunk.some((r) => HALT_STATUSES.includes(r.status)) && tickets.slice(i + chunkSize).some((t) => t && Array.isArray(t.source_ac) && t.source_ac.length)) leftoverTestBlock = await wvUnlisted();
       }
 
       // BO-100e-1-i — tickets the eligibility gate withheld before they ever
@@ -3471,7 +3322,7 @@ if (target_type === "epic") {
       const withheldResults = batchResults.filter((r) => r.status === "withheld");
 
       // A ticket whose drive returned nothing usable ("undetermined") has NOT completed.
-      const haltedTickets = batchResults.filter((r) => ["failed", "blocked", "halt", "error", "undetermined"].includes(r.status));
+      const haltedTickets = batchResults.filter((r) => HALT_STATUSES.includes(r.status));
 
       // BO-400e-2 — a ticket that SUCCEEDED in the very same batch as a halted
       // or withheld sibling is reported completed, on the identical real
@@ -3520,28 +3371,16 @@ if (target_type === "epic") {
         eligible: false,
         withheld_by: r.withheld_by || [],
         withheld_by_shared_files: r.withheld_by_shared_files || [],
+        ...(r.withheld_by_leftover_test_edits ? { withheld_by_leftover_test_edits: r.withheld_by_leftover_test_edits } : {}),
         prerequisite_states: r.prerequisite_states || {},
       })));
       if (haltedTickets.length + incompleteTickets.length === 0) {
         continue; // withheld alone leaves nothing new behind in the worktree
       }
-
-      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch.
-      // The commit agent commits whatever is staged, so STAGED leftovers stop
-      // the run, and so does an unreadable state (fail closed). Otherwise the
-      // leftover set is REPLACED, not unioned: dirty state is whole-worktree.
-      const dirty = realWorktreePath
-        ? await repoFactsCall(`python {{config.output_root}}/scripts/worktree_repo_facts.py dirty "${realWorktreePath}"`, "worktree-dirty")
-        : null;
-      const dirtyReadable = !!dirty && dirty.readable === true &&
-        ["staged", "unstaged", "untracked"].every((k) => Array.isArray(dirty[k]));
-      if (!dirtyReadable || dirty.staged.length > 0) {
-        haltStop = dirtyReadable
-          ? { note: ` Stopped: batch ${batchNumber} left staged changes the next commit would sweep in: ${dirty.staged.join(", ")}.`, fields: { staged_leftovers: dirty.staged } }
-          : { note: ` Stopped: the worktree state could not be read after batch ${batchNumber}, so leftover changes cannot be ruled out.`, fields: { dirty_state_unreadable: true } };
-        break epicLoop;
-      }
-      leftoverFiles = new Set([...dirty.unstaged, ...dirty.untracked]);
+      // BO-100e-4, F4 Option A — read the dirty state ONCE per halting batch (wvReadLeftovers: staged or
+      // unreadable leftovers stop the run; otherwise the leftover set is REPLACED: dirty state is whole-worktree).
+      await takeLeftovers(batchNumber);
+      if (haltStop) break epicLoop;
     }
   }
 
@@ -3602,7 +3441,9 @@ if (target_type === "epic") {
             `${unbuiltNamedPaths.join(", ")}.`
           : "") +
         (haltStop ? haltStop.note : "") +
+        (leftoverTestBlock ? ` Later tickets were withheld: a halted ticket left edits to existing tests no sweep list names (${leftoverTestBlock.unreadable ? "unreadable" : leftoverTestBlock.files.join(", ")}); every later ticket's sweep check would stop on them. Finish, record or revert them, then re-run.` : "") +
         finalRecheck.suffix,
+      ...(leftoverTestBlock ? { leftover_test_edits: leftoverTestBlock } : {}),
       halted_at_batch: firstHaltBatch,
       halted_tickets: haltedAll,
       incomplete_tickets: incompleteAll,
@@ -3660,7 +3501,6 @@ if (target_type === "epic") {
    */
   if (classifyPathForm(singleTicketPath) === "unrecognised") {
     return {
-      status: "blocked",
       resolved_target: resolvedTarget,
       ...pathFormRefusal(singleTicketPath, ""),
     };

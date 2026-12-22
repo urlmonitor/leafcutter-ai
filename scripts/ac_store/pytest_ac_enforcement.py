@@ -21,7 +21,8 @@ ARCHITECTURE: Registered as a pytest plugin via pytest.ini addopts
     Outcome conversion:
       - A failing ``call``-phase test whose ``# covers: <AC-ID>`` tag points at
         an AC with work_status != "done" has its report ``outcome`` set to
-        ``"xfailed"`` with a ``wasxfail`` attribute so pytest shows XFAIL.
+        ``"skipped"`` with a ``wasxfail`` attribute -- pytest's own xfail
+        shape -- so the terminal, JUnit XML and xdist all report XFAIL.
       - All other tests are unaffected.
 
     Safety guarantees (BP-audit stage 5 — anti-silent-masking):
@@ -61,6 +62,11 @@ _cache_built: bool = False
 # (nodeid, ac_id) tuples, so pytest_terminal_summary can announce them loudly.
 _masked_failures: list[tuple[str, str]] = []
 
+# Dangling tags seen this session: {test_id, covers_tag} records for every
+# failing test whose ``# covers:`` tag resolves to no AC in the store
+# (TQ-100b-1-ii); consumed by scripts.ac_store.linkage_integrity_check.
+_unresolved_records: list[dict[str, str]] = []
+
 # Truthy tokens for the AC_ENFORCE_STRICT opt-out switch.
 _STRICT_TRUTHY = frozenset({"1", "true", "yes", "on"})
 
@@ -77,6 +83,16 @@ def _strict_mode_enabled() -> bool:
         (``1``/``true``/``yes``/``on``, case-insensitive); False otherwise.
     """
     return os.environ.get("AC_ENFORCE_STRICT", "").strip().lower() in _STRICT_TRUTHY
+
+
+def unresolved_tag_records() -> list[dict[str, str]]:
+    """Return the dangling-tag records collected this session.
+
+    Returns:
+        A copy of the list of ``{test_id, covers_tag}`` dicts for every
+        failing test whose covers tag resolved to no AC in the store.
+    """
+    return list(_unresolved_records)
 
 
 def _emit_terminal_line(config: pytest.Config, message: str) -> None:
@@ -169,6 +185,60 @@ def _get_ac_cache() -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
+def _self_downgrade_source(item: pytest.Item, call: pytest.CallInfo, report: pytest.TestReport) -> str | None:
+    """Name the in-test downgrade behind a skipped report, or None when there is none.
+
+    Only the test's own declarations count: an ``xfail`` marker, an in-test
+    ``pytest.xfail()`` call, or an unconditional ``skip`` marker. A conditional
+    ``skipif`` or an in-test ``pytest.skip()`` is an environment skip and stays
+    allowed; the known-failing allowlist's xfail comes from neither and is left
+    alone.
+    """
+    if not report.skipped:
+        return None
+    if call.excinfo is not None and call.excinfo.errisinstance(pytest.xfail.Exception):
+        return "pytest.xfail() call"
+    if hasattr(report, "wasxfail") and item.get_closest_marker("xfail") is not None:
+        return "xfail marker"
+    if report.when == "setup" and item.get_closest_marker("skip") is not None:
+        return "skip marker"
+    return None
+
+
+def _refuse_self_downgrade(item: pytest.Item, call: pytest.CallInfo, report: pytest.TestReport) -> None:
+    """Report a done-AC test's xfail or unconditional skip as a failure (TQ-100c-2).
+
+    The enforced/informational decision comes from the covering AC's
+    work_status, never from a marker the test sets on itself; the only way to
+    accept a failing done-AC test is the tracked allowlist (TQ-100d).
+
+    Args:
+        item: The pytest test item being reported on.
+        call: The phase's call info (carries an in-test ``pytest.xfail()``).
+        report: The phase's report; rewritten in place to ``failed``.
+    """
+    source = _self_downgrade_source(item, call, report)
+    if source is None:
+        return
+    try:
+        enforcement = _get_enforcement()
+    except ImportError as exc:
+        print(f"WARNING: pytest_ac_enforcement: cannot import test_enforcement: {exc}", file=sys.stderr)
+        return
+    ac_id = enforcement.extract_covers_tag(item)
+    if ac_id is None or _get_ac_cache().get(ac_id) != "done":
+        return
+    message = (
+        f"AC-ENFORCEMENT: {item.nodeid} covers done AC {ac_id}; its {source} cannot make it "
+        f"informational. Fix the test, or add it to the known-failing allowlist (TQ-100d)."
+    )
+    report.outcome = "failed"
+    if hasattr(report, "wasxfail"):
+        del report.wasxfail
+    report.longrepr = message
+    _emit_terminal_line(item.config, message)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(
     item: pytest.Item,
@@ -180,8 +250,8 @@ def pytest_runtest_makereport(
       1. Extracts the ``# covers: <AC-ID>`` tag from the test function source.
       2. Looks up the AC's work_status in the session cache.
       3. If classified as ``"informational"`` (work_status != ``"done"``),
-         rewrites the report ``outcome`` to ``"xfailed"`` so pytest does not
-         count the test as a run failure.
+         rewrites the report to pytest's xfail shape (``outcome = "skipped"``
+         plus ``wasxfail``) so pytest does not count the test as a run failure.
 
     Args:
         item: The pytest test item being reported on.
@@ -192,6 +262,7 @@ def pytest_runtest_makereport(
     """
     outcome = yield
     report: pytest.TestReport = outcome.get_result()
+    _refuse_self_downgrade(item, call, report)
 
     # Only intercept actual test-call failures (not setup/teardown).
     if report.when != "call" or report.outcome != "failed":
@@ -220,6 +291,9 @@ def pytest_runtest_makereport(
         return
 
     cache = _get_ac_cache()
+    if ac_id not in cache:
+        # Dangling tag: enforced (fail-safe) AND surfaced to the integrity check.
+        _unresolved_records.append({"test_id": item.nodeid, "covers_tag": ac_id})
     classification = enforcement.classify_by_work_status(ac_id, cache)
     if classification != "informational":
         # AC is done (or absent → fail-safe enforcement): this is a real
@@ -241,7 +315,10 @@ def pytest_runtest_makereport(
 
     # Downgrade to xfail so pytest does not count this as a run failure — but
     # record it and announce it loudly so a masked regression can never hide.
-    report.outcome = "xfailed"
+    # pytest's own xfail shape (TQ-100b-1-iv): outcome "skipped" plus wasxfail,
+    # as _pytest/skipping.py writes it. "xfailed" is not a TestReport outcome:
+    # it left passed/failed/skipped all False, so JUnit wrote a passing testcase.
+    report.outcome = "skipped"
     report.wasxfail = (
         f"AC {ac_id} work_status is not done — test is informational"
     )
@@ -259,7 +336,7 @@ def pytest_terminal_summary(
     exitstatus: int,
     config: pytest.Config,
 ) -> None:
-    """Emit an end-of-session summary naming every masked AC-tagged failure.
+    """Emit an end-of-session summary naming every dangling tag and masked failure.
 
     A masked failure (a genuinely-red test downgraded to xfail because its
     covered AC is not done) must be impossible to miss. This hook prints a
@@ -271,6 +348,12 @@ def pytest_terminal_summary(
         exitstatus: The session exit status (unused; part of the hook contract).
         config: The active pytest config (unused; part of the hook contract).
     """
+    for record in _unresolved_records:
+        terminalreporter.write_line(
+            f"AC-ENFORCEMENT: {record['test_id']} covers {record['covers_tag']}, which is "
+            "absent from the AC store (dangling reference; enforced).",
+            red=True,
+        )
     if not _masked_failures:
         return
 

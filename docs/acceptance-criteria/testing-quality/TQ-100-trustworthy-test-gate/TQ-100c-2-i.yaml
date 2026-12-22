@@ -6,7 +6,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -208,8 +208,10 @@ amended_by:
       done-scoping descriptor is flagged in-line as a green-on-arrival negative control and its
       substitute-proof obligation is cross-linked to TQ-500a rather than improvised here.
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+  - unit_tests/ac_store/test_tq_100c_2_i_zero_coverage.py
+implemented_by:
+  - scripts/ac_store/linkage_integrity_check.py
 notes: |
   Here it is a loud failure scoped to DONE ACs (a shipped feature must have a
   protecting test), not a non-blocking store-wide warning.

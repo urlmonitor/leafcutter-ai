@@ -191,7 +191,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         To make this green: implement check_changed_done_acs() so it evaluates
         verify_done_eligible for each changed yaml path whose work_status is done.
         """
-        ac_id = "BO-B3-CHANGED-NOTAG"
+        ac_id = "BO-92403a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         # test_root is intentionally empty — no covers tag exists
 
@@ -216,7 +216,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         check_changed_done_acs delegates to verify_done_eligible. When that oracle
         returns eligible=True (covers test exists and passes), no violation is emitted.
         """
-        ac_id = "BO-B3-CHANGED-HASTAG"
+        ac_id = "BO-92402a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         _write_test_file(
             self.test_root,
@@ -263,12 +263,12 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         hold simultaneously — verifying the function ran but only evaluated changed ACs.
         """
         # Preexisting AC: done, no covers test, NOT in the changed_yaml_paths list.
-        preexisting_id = "BO-B3-PREEXIST-NOTAG"
+        preexisting_id = "BO-92408a-1"
         _write_ac(self.ac_root, preexisting_id, work_status="done")
 
         # Changed AC: done, no covers test, IS in the changed_yaml_paths list
         # (non-empty violations list proves the function actually executed).
-        changed_id = "BO-B3-CHANGED-NOTAG2"
+        changed_id = "BO-92404a-1"
         changed_path = _write_ac(self.ac_root, changed_id, work_status="done")
 
         # Only the changed AC path is provided; preexisting AC must be silently ignored.
@@ -308,7 +308,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         when they appear in changed_yaml_paths. The gate only applies to ACs
         explicitly marked done.
         """
-        ac_id = "BO-B3-CHANGED-TODO"
+        ac_id = "BO-92405a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="todo")
         # No covers tag — but work_status is "todo", so this AC must be ignored.
 
@@ -337,7 +337,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         This is the same fail-closed contract as BO-2500b-1-i: a tag that exists
         but fails is still a blocked merge.
         """
-        ac_id = "BO-B3-CHANGED-FAILING"
+        ac_id = "BO-92401a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         _write_test_file(
             self.test_root,
@@ -373,7 +373,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         Consistent with the violation shape required by check_staged_done_proofs
         and check_all_done_acs (same consumer contract across all three functions).
         """
-        ac_id = "BO-B3-DICT-SHAPE"
+        ac_id = "BO-92406a-1"
         ac_path = _write_ac(self.ac_root, ac_id, work_status="done")
         # No covers tag — must produce a violation.
 
@@ -404,7 +404,7 @@ class TestCheckChangedDoneAcs(unittest.TestCase):
         Pre-existing done ACs in ac_root must NOT be evaluated.
         """
         # Pre-existing done AC in ac_root — must NOT be evaluated when list is empty.
-        _write_ac(self.ac_root, "BO-B3-EMPTY-PREEXIST", work_status="done")
+        _write_ac(self.ac_root, "BO-92407a-1", work_status="done")
 
         violations = check_changed_done_acs(
             [],  # empty changed list

@@ -1,0 +1,241 @@
+id: INF-100c-5-vi
+components:
+  - feedback_collector
+  - build_pipeline
+readiness: approved
+priority: medium
+title: "The build also fails when an agent that is sent to write ticket comments, but does not sign off, is in no feedback category's writer list"
+component: infrastructure
+level: L3
+status: active
+req_status: active
+work_status: todo
+created_by: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5.yaml
+criteria: |
+  Given the agent definition for it-po sets signoff: false,
+  And the package instructs it-po to write a ticket comment that must carry a
+    feedback-id line (the AC-limits commit check names it-po as the agent that
+    reviews an override, and that review is recorded as a ticket comment),
+  And it-po appears in no feedback category's allowed_writers (all nine checked),
+  When the package build runs,
+  Then the build fails before it reports success,
+  And the failure message names it-po as an agent that is asked to write ticket
+    comments but can write to no feedback category,
+  And when restructuring-specialist, which sets signoff: true, is also listed in no
+    category, the one failure message names both it-po and restructuring-specialist.
+
+  Given the agent definition for research-agent has no signoff field,
+  And nothing in the package instructs research-agent to write a ticket comment,
+  And research-agent appears in no category's allowed_writers,
+  When the package build runs,
+  Then the build does not fail on account of research-agent,
+  And research-agent is not named in any failure message.
+
+  Given the first scenario's package, with it-po and restructuring-specialist then
+    added to the complete category's allowed_writers,
+  When the package build runs again,
+  Then the build passes the writer check.
+depends_on:
+  - INF-100c-5
+doc_links:
+  - path: docs/known-issues/feedback-collector/open-low-ki-fc-20261116-it-po-in-no-allowed-writers.md
+    relationship: describes
+    status: exists
+  - path: config/feedback_categories.yaml
+    relationship: describes
+    status: exists
+  - path: templates/agents/it-po.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/feedback-lifecycle.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/feedback-collector.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/agent-registry.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5-iii.yaml
+    relationship: related
+    status: exists
+    relevance: "Boundary record this one widens. Its criteria still hold (research-agent stays exempt). Its first it_requirement and its expects_from contract were amended by the IT PO on 2026-11-17 to name the writes_ticket_comments widening, so the two records no longer contradict each other."
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: describes
+    status: exists
+    relevance: "Where agent-definition frontmatter fields are documented (signoff at :91). The new writes_ticket_comments field is documented here by INF-100c-5-vii."
+  - path: docs/acceptance-criteria/infrastructure/INF-100-agent-reliability/INF-100c-5-vii.yaml
+    relationship: related
+    status: exists
+    relevance: "Paired record: declares it-po as a ticket-comment writer and registers it in the six broad categories. Must ship in the same change set."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_phases_feedback_writers.py
+    state: existing
+  - path: unit_tests/feedback/test_inf_100c_5_vi.py
+    state: to_be_created
+it_requirements:
+  - "Source of 'sent to write ticket comments' (decision 1): an explicit boolean frontmatter field on the shipped agent definition, writes_ticket_comments. The required-writer set is exactly the agents whose definition sets signoff: true OR writes_ticket_comments: true. An absent field and false both mean not required; no other field (tier, is_ticket_phase, tools) widens the set. Why this source: the senders today are scattered across shapes that cannot be read uniformly (a fix_agent literal in one hook's JSON payload, AUTOFIX_AGENT values computed at runtime from data, and prose such as 'requires IT PO review'), so deriving from hook source would be fragile and would miss prose-only senders; the field lives in the shipped definition, next to the agent's own instructions, and is reviewed in the same diff. It is opt-in, so research-agent (no field, no signoff) stays exempt with no change to its definition."
+  - "No list of agent ids is kept in the check module, the categories file or any other config: the required set is computed from the agent definitions only, so a newly declared agent is covered with no edit to the check."
+  - "A writes_ticket_comments value that is neither true nor false is a build failure naming the agent definition file, and is never guessed as either (same rule as signoff, INF-100c-5-iii)."
+  - "missing_writers keeps its contract: a sorted list[str] of agent ids, each at most once (an agent that both signs off and declares writes_ticket_comments appears once)."
+  - "All missing writers are reported in ONE failure message, sorted, and the message states for each agent why it is required: signing-off agents keep the existing 'signs off' wording and 'no feedback category' phrase (the INF-100c-5 tests assert both), and declared agents are named as asked to write ticket comments."
+  - "The check stays read-only and deterministic, runs on every build including --validate-only, and keeps using the one shared writer rule (feedback_validation.writer_allowed); no second copy of the writer rule."
+  - "Existing INF-100c-5, -i, -ii, -iii, -iv and -v tests keep passing unchanged."
+  - "Pairing (decision 3): ships in the same change set as INF-100c-5-vii, which declares it-po (writes_ticket_comments: true) and registers it as a writer. INF-100c-5-vii depends_on this record; a reverse depends_on would be a cycle, so the pairing is stated here and in INF-100c-5-vii. This record declares no shipped agent itself, so on its own it keeps the shipped build green but leaves the KI instance open."
+  - "Amends the boundary of INF-100c-5-iii, whose first it_requirement was amended on 2026-11-17 to name this widening (see its amended_by)."
+test_intent:
+  - clause: the build fails before it reports success
+    needs_test: true
+    reason: A widened set that is computed but never fails the build would let a non-signing comment writer slip through exactly as it-po did.
+  - clause: the failure message names it-po as an agent that is asked to write ticket comments but can write to no feedback category
+    needs_test: true
+    reason: The per-agent reason is new computed output, and a message that only says "signs off" would mislead the fixer.
+  - clause: 'when restructuring-specialist, which sets signoff: true, is also listed in no category, the one failure message names both it-po and restructuring-specialist'
+    needs_test: true
+    reason: Merging the two trigger sets into one sorted message is where a second message or a dropped agent would appear.
+  - clause: the build does not fail on account of research-agent
+    needs_test: true
+    reason: Requiring every non-signing agent is the easy wrong implementation and would fail the build on research-agent.
+  - clause: research-agent is not named in any failure message
+    needs_test: true
+    reason: An agent could be named in the message without failing the count, so the message content needs its own check.
+  - clause: the build passes the writer check
+    needs_test: true
+    reason: The control case proves the failure is caused by the missing registration and not by the new field itself.
+test_spec:
+  - name: test_build_fails_when_a_ticket_comment_writer_is_in_no_category
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: "Marker shared_layout_mutator. Copies scripts/, templates/ and config/ with fx.copy_package, sets writes_ticket_comments true on the copy's it-po definition when absent (so the test never depends on INF-100c-5-vii), drops it-po from every category of both categories files and runs the real scripts/build.py --validate-only as a subprocess from a temp cwd. Asserts a non-zero exit, no 'Config validation complete' line, and an error line that names it-po. Liveness control on the same copy: python-coder dropped as well still fails, so the failure is the writer check and not a broken copy."
+    proves_clause: the build fails before it reports success
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - a widened set that is computed but only logged as a warning, so the build still exits 0
+      - the check wired into check_feedback_writers only and never into build.py validate-only
+      - a required set that still reads only signoff and so ignores writes_ticket_comments
+  - name: test_failure_message_gives_the_ticket_comment_reason_for_it_po
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "fx.make_world with it-po written by fx.write_agent (signoff false, writes_ticket_comments true), a signing agent, and a never-declared new agent id carrying the field (proves no id list is kept). Asserts missing_writers holds each, and the single failure text names it-po with the words asked to write ticket comments and no feedback category, while the signing agent keeps the existing 'signs off' and 'no feedback category' wording and it-po is not described as signing off."
+    proves_clause: the failure message names it-po as an agent that is asked to write ticket comments but can write to no feedback category
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - a message that says signs off for it-po although it-po sets signoff false
+      - a message that names it-po with no reason at all
+      - a required set keyed on a hard-coded list of agent ids, so a newly declared agent is missed
+      - writes_ticket_comments read from the string false or no as true
+  - name: test_one_message_names_both_it_po_and_restructuring_specialist_once_each
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "Marker shared_layout_mutator. Real build.py --validate-only on a copy where it-po is declared (injected when absent) and both it-po and restructuring-specialist are dropped from every category. Asserts exactly one error line mentions the writer failure, that it names it-po then restructuring-specialist (sorted), each exactly once. Unit companion with fx.make_world: an agent that sets signoff true AND writes_ticket_comments true appears once in missing_writers and the list is sorted."
+    proves_clause: 'when restructuring-specialist, which sets signoff: true, is also listed in no category, the one failure message names both it-po and restructuring-specialist'
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - two failure messages, one per trigger set
+      - the declared agent reported and the signing agent dropped from the message
+      - an agent that both signs off and declares the field listed twice
+      - an unsorted list of agent ids
+  - name: test_build_does_not_fail_on_research_agent_but_does_on_an_opted_in_one
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Marker shared_layout_mutator. Real build.py --validate-only on a copy where it-po is declared and listed (so the only open question is research-agent) and research-agent is dropped from every category: exit 0. Controls on the same copy, each a different reason to fail: research-agent given writes_ticket_comments true now fails and names it (the opt-in is the only trigger); writes_ticket_comments false or absent never fails; a non-boolean value such as the string yes fails naming the agent definition file and is not guessed. A unit companion writes research-agent with tier phase, is_ticket_phase true and Edit in tools and shows none of them widens the set."
+    proves_clause: the build does not fail on account of research-agent
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - a check that requires every registered agent to be a writer
+      - a required set widened by tier, is_ticket_phase or tools
+      - an absent or false field read as true
+      - a non-boolean value guessed as true or false instead of failing naming the file
+  - name: test_research_agent_is_never_named_in_a_failing_build_output
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: "Marker shared_layout_mutator. The build is made to fail for the right reasons (it-po and restructuring-specialist dropped everywhere) while research-agent is also in no category. Asserts a non-zero exit, that it-po is named, and that research-agent appears in no error or warning line of the output and not in failures of the unit-level result. Proves the message content, which a count-only assertion would miss."
+    proves_clause: research-agent is not named in any failure message
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - a message that lists every agent absent from the writer lists, research-agent included
+      - a message that dumps the full registered roster as context
+  - name: test_build_passes_the_writer_check_once_the_two_agents_are_registered
+    target_dir: unit_tests/feedback/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "Marker shared_layout_mutator. On the failing copy of the first scenario, add it-po and restructuring-specialist to the complete category only of both categories files and run build.py --validate-only again: exit 0, the success line printed, no writer failure. Listing in one category is enough, so a rule demanding all six categories fails here. The first run on the same copy must have failed (control), so the pass is caused by the registration and not by the new field."
+    proves_clause: the build passes the writer check
+    code_file: scripts/build_phases_feedback_writers.py
+    must_catch:
+      - a check that requires the agent in every category instead of at least one
+      - a check that keeps failing because the field itself is the trigger
+      - a check that reads only one of the two categories copies
+test_design_authorship:
+  step: test-designer
+  date: "2026-11-17"
+test_design_opened_files:
+  - scripts/build_phases_feedback_writers.py
+  - unit_tests/feedback/_inf_100c_5_fixtures.py
+  - unit_tests/feedback/test_inf_100c_5_iii.py
+  - unit_tests/feedback/test_inf_100c_5_iv.py
+  - unit_tests/feedback/test_inf_100c_5_v.py
+  - templates/agents/it-po.md
+  - templates/config/feedback_categories.yaml
+file_findings:
+  - file: scripts/build_phases_feedback_writers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the signoff-only required-writer set (_collect_signers) and the single failure message that the criteria widen.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_feedback_writers.py
+delivers_to:
+  agent: llm-expert
+  contract: "To INF-100c-5-vii: the widened writer check in scripts/build_phases_feedback_writers.py (check_feedback_writers / run_feedback_writer_check). Required-writer set = agent ids under templates/agents/ whose frontmatter sets signoff: true or writes_ticket_comments: true (boolean; absent = false; non-boolean = failure naming the file). missing_writers: list[str], sorted, unique; non-empty fails the build with one message naming every such agent and its reason. Run against templates/agents/ and templates/config/feedback_categories.yaml."
+expects_from:
+  ac_id: INF-100c-5
+  contract: "The build-time writer check from INF-100c-5 (missing_writers, one sorted failure message naming every violator). This record widens the set of agents that must be writers from 'signoff: true' to 'signoff: true OR instructed by the package to write a ticket comment carrying a feedback-id line'."
+origin_agent: business-analyst
+created: 2026-11-17
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-16'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Source: KI-FC-20261116-it-po-in-no-allowed-writers (DIAGraph clone, 2026-11-16).
+  submit_feedback refused it-po with "Phase 'it-po' is not an allowed writer for
+  category 'complete'", so its override-review comment could only carry
+  feedback-id: (submit-failed). The INF-100c-5 check missed it because it-po sets
+  signoff: false. This record closes the class, not the instance (the KI's fix
+  direction); INF-100c-5-vii fixes the instance.
+
+  OPEN FOR THE IT PO — the source of "instructed to write a ticket comment". It must
+  be derived from what the package ships, never from a hand-kept list that can go
+  stale the same way allowed_writers did. Candidates named in the KI: every agent a
+  shipped commit check names as its fix agent; or every registered agent, with an
+  explicit, reviewable opt-out declared in the agent definition. The criteria are
+  written so either satisfies them; the research-agent scenario is the boundary
+  that stops "every agent, no opt-out" from also satisfying them silently.
+
+  product-owner, business-analyst and test-designer also set signoff: false and are
+  in no writer list. Per the KI none of their definitions mentions submit_feedback
+  or feedback-id today, so under this record they are exempt until something sends
+  them to write a ticket comment; at that point the check names them.
+
+  Must land in the same change set as INF-100c-5-vii, or the shipped build turns
+  red on it-po (the same pairing INF-100c-5 had with INF-100c-5-iv).

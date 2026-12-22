@@ -25,6 +25,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __name__ == "__main__":  # BO-4300f-2 (Q6): refuse before any other import writes bytecode or a phase runs
+    _keep, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    from build_target_guard import exit_if_implicit_package_build
+    sys.dont_write_bytecode = _keep
+    exit_if_implicit_package_build(sys.argv[1:], Path(__file__).resolve().parent.parent)
+
 from config_loader import load_config, validate_config, _JSONSCHEMA_AVAILABLE  # noqa: F401
 from build_phases import (
     reset_deploy_failures,
@@ -52,20 +58,23 @@ from build_phases import (
     reset_uptodate_count,
     build_workflow_tools,
     build_knowledge_scripts,
-    build_knowledge_sink_declaration,
     build_build_orchestration_scripts,
     build_agent_support_scripts,
     AGENT_SUPPORT_SCRIPT_DIRS,
     AGENT_SUPPORT_SCRIPT_FILES,
     build_template_standalone_scripts,
     build_product_truth,
-    detect_deploy_collisions,
-    _compute_phase_mappings,
+    build_standalone_agent_runtime,
+    run_phase_groups,
     check_command_reachability,
     AC_STORE_DEPLOY_MAP,
     set_local_change_baseline,
     announce_if_local_change_replaced,
+    run_feedback_writer_check,
 )
+from agent_preparation_delivery import refuse_if_agents_compiled
+from build_shim_paths import build_install_declarations
+from build_phases_collisions import _check_deploy_collision_guard
 from build_phases_knowledge import _manifest_knowledge_scripts, _manifest_workflow_tool_scripts
 from build_deploy_manifest_helpers import (
     _manifest_ac_store_scripts,
@@ -74,6 +83,7 @@ from build_deploy_manifest_helpers import (
     _manifest_build_orchestration_scripts,
     _manifest_agent_support_scripts,
     _manifest_template_standalone_scripts,
+    _guard_source_paths_template_standalone,
     _manifest_doc_compliance_scripts,
     _manifest_sync_platforms_scripts,
 )
@@ -163,6 +173,7 @@ from build_main_helpers import (
     _run_clean_mode_if_requested,
     _run_shim_and_hook_install,
     _run_post_build_scans,
+    _read_package_version,  # moved there by BO-4300b-4-iii; tests reach it as _build._read_package_version
 )
 
 
@@ -283,7 +294,7 @@ def _handle_registry_errors(errors: list[str], dry_run: bool) -> int:
         0 if the build should continue, 1 to abort.
     """
     for err in errors:
-        _error(f"[REGISTRY] {err}")
+        print(f"ERROR: {err}", flush=True)  # same line the validator CLI prints (AR-400b-4: two doors, one finding)
     return 0 if dry_run else 1
 
 
@@ -352,7 +363,7 @@ def _inject_changelogs_dir(config: dict, package_root: Path) -> None:
 
 
 def _validate_all(config: dict, package_root: Path, validate_only: bool, dry_run: bool) -> int:
-    """Run config and registry validation and return an exit code.
+    """Run config, registry and feedback-writer validation and return an exit code.
 
     Returns 0 to continue, 1 to abort.
 
@@ -373,25 +384,15 @@ def _validate_all(config: dict, package_root: Path, validate_only: bool, dry_run
     if registry_errors:
         if _handle_registry_errors(registry_errors, dry_run):
             return 1
-    return 0
+    return run_feedback_writer_check(package_root)  # INF-100c-5: signs-off vs allowed_writers
 
 
 # _manifest_ac_store_scripts moved to build_deploy_manifest_helpers.py
 # (BP-1500g-1 headroom pass); imported above, unchanged in behaviour.
-
-
 # _manifest_build_orchestration_scripts moved to build_deploy_manifest_helpers.py.
-
-
 # _manifest_agent_support_scripts moved to build_deploy_manifest_helpers.py.
-
-
 # _manifest_template_standalone_scripts moved to build_deploy_manifest_helpers.py.
-
-
 # _manifest_doc_compliance_scripts moved to build_deploy_manifest_helpers.py.
-
-
 # _manifest_sync_platforms_scripts moved to build_deploy_manifest_helpers.py.
 # All eight moves above are the BP-1500g-1 headroom pass; imported from that
 # module above, unchanged in behaviour. _get_source_deployable_scripts and
@@ -429,7 +430,7 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
     * ``scripts/knowledge/`` — knowledge scripts from ``_manifest_knowledge_scripts``.
     * ``scripts/build_orchestration/`` — from ``_manifest_build_orchestration_scripts``.
     * ``scripts/<name>`` — standalone Python files from ``templates/scripts/``
-      (includes ``setup_ticket_worktree.py``).
+      (the workspace maker among them).
     * ``scripts/<name>`` — two named AC-pipeline scripts from ``templates/scripts/``.
     * ``scripts/doc_compliance/`` — from ``_manifest_doc_compliance_scripts``.
     * ``scripts/sync_platforms/`` — from ``_manifest_sync_platforms_scripts``.
@@ -526,9 +527,8 @@ def _get_source_deployable_scripts(package_root: Path) -> set[str]:
         "agent_registry.json",
         "doc_types.json",
         "diagram_types.json",
-        "skill_registry.json",
-        "guardrail_gates.yaml",
-        "paths.json",
+        "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
+        "paths.json", "surface_craft_map.yaml", "commit_step.json",
         # config/reachability_exemptions.yaml: read by both
         # scripts/commit_guardian/_reachability_inventory.py (the shared
         # BO-2900d seam) and scripts/commit_guardian/check_done_proof.py.
@@ -774,18 +774,7 @@ def _guard_source_paths_ac_mode_detection(package_root: Path) -> set[str]:
     return source_paths
 
 
-def _guard_source_paths_template_standalone(package_root: Path) -> set[str]:
-    """Return SOURCE paths for template-standalone scripts (BP-100n-4 split).
-
-    Source is under templates/scripts/ (top-level .py).
-    """
-    source_paths: set[str] = set()
-    templates_scripts = package_root / "templates" / "scripts"
-    if templates_scripts.is_dir():
-        for f in templates_scripts.glob("*.py"):
-            if f.is_file():
-                source_paths.add(f"templates/scripts/{f.name}")
-    return source_paths
+# _guard_source_paths_template_standalone moved to build_deploy_manifest_helpers.py.
 
 
 def _guard_source_paths_release(package_root: Path) -> set[str]:
@@ -816,16 +805,9 @@ def _guard_source_paths_core_config(package_root: Path) -> set[str]:
         "agent_registry.json",
         "doc_types.json",
         "diagram_types.json",
-        "skill_registry.json",
-        "guardrail_gates.yaml",
-        "paths.json",
-        # config/reachability_exemptions.yaml: mirrors the matching block in
-        # _get_source_deployable_scripts just above -- see that block's
-        # DECISION note.
+        "skill_registry.json", "guardrail_gates.yaml", "commit_message_patterns.json",  # BP-900b-5
+        "paths.json", "surface_craft_map.yaml", "commit_step.json",
         "reachability_exemptions.yaml",
-        # config/entry_kind_vocabulary.json: mirrors the matching block in
-        # _get_source_deployable_scripts just above -- see that block's
-        # DECISION note.
         "entry_kind_vocabulary.json",
         # Read by check_roadmap_schema.py; undeclared until KI-CG-010 fixed its path.
         "roadmap.schema.json",
@@ -1178,18 +1160,11 @@ def _check_intra_package_closure_guard(package_root: Path) -> int:
 
     findings: list[tuple[str, str, str]] = []
     unanalysable: list[tuple[str, str]] = []
+    closure_cache: dict = {}  # BP-900g-8: one per guard call, shared by all roots
     for deploy_path in sorted(deployable):
-        # AC BP-900g-8-ii: Set B now also carries non-code (config/docs) deploy
-        # paths a script READS -- e.g. "config/agent_registry.json" -- so that
-        # the CONTAINMENT check below (``namespaced - deployable``) can find
-        # them. Such an entry is a data file the guard's closure walk reports
-        # on, never itself a Python SCRIPT with a closure of its own to
-        # compute. Skipping non-``.py`` entries here is required for
-        # correctness, not just an optimisation: ``ast.parse()`` on a JSON
-        # file's content frequently SUCCEEDS (JSON object/array/string syntax
-        # overlaps valid Python expression syntax), so without this guard the
-        # loop would silently misinterpret a data file's own contents as
-        # source code and report nonsense findings against it.
+        # AC BP-900g-8-ii: Set B also carries non-code deploy paths (e.g.
+        # "config/agent_registry.json"); skip them -- ast.parse() on JSON often
+        # SUCCEEDS, so they would be misread as source and give nonsense findings.
         if not deploy_path.endswith(".py"):
             continue
         resolved = _source_file_for_deploy_path(package_root, deploy_path)
@@ -1203,18 +1178,11 @@ def _check_intra_package_closure_guard(package_root: Path) -> int:
         # closure. Collect rather than re-raise so one bad file does not hide
         # the rest — an operator fixing a broken deploy wants the whole list.
         try:
-            # AC BP-900g-8-ii: pass package_root as the DEPLOY root
-            # (data_root) alongside the family/module closure root. A
-            # template-sourced family's module root (e.g. "templates" for
-            # the entire commit-guardian family) is the wrong base for a
-            # repo-root-relative data read such as "config/doc_types.json" --
-            # relative to "templates" that never exists, so it was silently
-            # dropped (the central defect this AC exists to fix). The
-            # returned `deploy_root_relative` subset tells the namespacing
-            # step below which entries are ALREADY expressed relative to the
-            # deploy root and must NOT receive the family's deploy_prefix.
+            # AC BP-900g-8-ii: package_root is the DEPLOY root (data_root); a
+            # template family's module root is the wrong base for repo-root-relative
+            # data reads. `deploy_root_relative` marks entries NOT to prefix below.
             closure, deploy_root_relative = compute_intra_package_closure_with_deploy_root_relative(
-                source_file, root, package_root
+                source_file, root, package_root, closure_cache=closure_cache
             )
         except ClosureAnalysisError as exc:
             unanalysable.append((deploy_path, exc.reason))
@@ -1265,29 +1233,6 @@ def _check_intra_package_closure_guard(package_root: Path) -> int:
     return 1
 
 
-def _read_package_version(package_root: Path) -> str:
-    """Read the package version from config/version.json.
-
-    Returns the ``version`` string from ``config/version.json`` relative to
-    *package_root*.  Falls back to ``"unknown"`` when the file is absent or
-    malformed so the build never hard-fails on a missing version marker.
-
-    Args:
-        package_root: Absolute path to the leafcutter package root.  The file
-            ``config/version.json`` must live directly under this directory.
-
-    Returns:
-        Version string (e.g. ``"2.0.0"``), or ``"unknown"`` on any read error.
-    """
-    version_path = package_root / "config" / "version.json"
-    try:
-        with version_path.open(encoding="utf-8") as fh:
-            data = json.load(fh)
-        return str(data["version"])
-    except (OSError, json.JSONDecodeError, KeyError, TypeError):
-        return "unknown"
-
-
 def _compute_version_str(package_root: Path) -> str:
     """Derive the next SemVer version by scanning changelog entries.
 
@@ -1312,48 +1257,6 @@ def _compute_version_str(package_root: Path) -> str:
         return baseline
     bump = _compute_bump(entries)
     return _bump_version(baseline, bump)
-
-
-def _check_deploy_collision_guard(output_root: Path, config: dict) -> int:
-    """Preflight guard: abort the build when deploy-path collisions are detected (BP-100m).
-
-    Enumerates (source_template, resolved_target) pairs for all file-based
-    artifact phases via ``_compute_phase_mappings``, then calls
-    ``detect_deploy_collisions`` to find any target path claimed by two or
-    more distinct source templates.  Runs in both real and dry-run modes
-    because the collision is a build-graph error, not a write-time concern.
-
-    Detection is path-keyed and content-agnostic (BP-100m-1-i): byte-identical
-    source templates still collide.  Cross-platform fan-out (same source →
-    different target paths) is never flagged (BP-100m-2-i).  All colliding
-    sources and the shared target are named in the error output (BP-100m-2).
-
-    Args:
-        output_root: Absolute path to the consolidated output directory
-            (e.g. ``<target>/.leafcutter``).
-        config: Build configuration dict used to resolve active platforms.
-
-    Returns:
-        0 if no collisions detected (build may proceed).
-        1 if one or more collisions found (build must abort).
-    """
-    phase_mappings = _compute_phase_mappings(output_root, config)
-    collisions = detect_deploy_collisions(phase_mappings)
-    if not collisions:
-        return 0
-
-    print(
-        "[COLLISION GUARD] Build aborted: deploy-path collision(s) detected.",
-        file=sys.stderr,
-    )
-    for c in collisions:
-        sources_str = "\n  ".join(str(s) for s in c["sources"])
-        print(
-            f"[COLLISION GUARD]  target:  {c['target']}\n"
-            f"[COLLISION GUARD]  sources:\n  {sources_str}",
-            file=sys.stderr,
-        )
-    return 1
 
 
 def _check_command_reachability_guard(output_root: Path, config: dict) -> int:
@@ -1455,10 +1358,11 @@ def _run_phases(
         ("Sync platforms", build_sync_platforms),
         ("Workflow tools", build_workflow_tools),
         ("Knowledge scripts", build_knowledge_scripts),
-        ("Knowledge sink declaration", build_knowledge_sink_declaration),
+        ("Install declarations (knowledge sink, shim paths)", build_install_declarations),
         ("Build orchestration scripts", build_build_orchestration_scripts),
         ("Agent support scripts", build_agent_support_scripts),
         ("Template standalone scripts", build_template_standalone_scripts),
+        ("Standalone agent runtime", build_standalone_agent_runtime),
     ]
 
     # Phases that write user-curated scaffolds at target_root (write-if-absent)
@@ -1478,23 +1382,8 @@ def _run_phases(
         ("Doc index", build_doc_index),
     ]
 
-    total = 0
-    for label, fn in artifact_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in internal_phases:
-        _heading(label)
-        total += fn(output_root, config, dry_run, effective_force)
-        print()
-
-    for label, fn in scaffold_phases:
-        _heading(label)
-        total += fn(target_root, config, dry_run, effective_force)
-        print()
-
-    return total
+    groups = ((output_root, artifact_phases), (output_root, internal_phases), (target_root, scaffold_phases))
+    return run_phase_groups(groups, config, dry_run, effective_force, _heading)
 
 
 # _PRE_CONSOLIDATION_PATHS moved to build_ownership.py (BP-1500g-1 / ADR-041);
@@ -1922,6 +1811,9 @@ def main(argv: list[str] | None = None) -> int:
     if deploy_failure_exit is not None:
         return deploy_failure_exit
 
+    if refuse_if_agents_compiled(target_root, config, args.dry_run):
+        return 1
+
     reachability_exit = _check_command_reachability_if_live(
         output_root, config, args.dry_run, _check_command_reachability_guard
     )
@@ -1997,6 +1889,8 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-20 [DK-700e-1] Deploy the standalone agent alongside internal tools.
+#   All three phase groups share one ordered loop. (#TICKETLESS reason=fast-lane-dk-700e-2)
 # - 2026-08-26 [python-coder/BP-900g-8 review-fix]: Registered
 #   scripts/release/check_changelog_presence.py in both
 #   _get_source_deployable_scripts() and _get_source_paths_for_guard() (source
@@ -2130,14 +2024,9 @@ if __name__ == "__main__":
 #   file is absent or frontend-design was not listed. Idempotent.
 #   (#EPIC-Oneagenthandlesboththelookandthecodefor/17)
 # - 2026-06-17 [python-coder/EPIC-BuildGuardFalsePositive/03]: Class B resolution.
-#   Extended _get_source_deployable_scripts() with four new per-phase manifest helpers:
-#   _manifest_workflow_tool_scripts (add_component, knowledge_query, set_ticket_status,
-#   ticket_prioritizer), _manifest_knowledge_scripts (harvest_learnings),
-#   _manifest_template_standalone_scripts (setup_ticket_worktree + others from
-#   templates/scripts/*.py). Imported and wired three new phases into internal_phases
-#   in _run_phases(): build_workflow_tools, build_knowledge_scripts,
-#   build_template_standalone_scripts. These close the Class B deploy gaps so the
-#   script reference guard passes after all legitimate scripts are deployed.
+#   Extended _get_source_deployable_scripts() with four per-phase manifest helpers
+#   (workflow tools, knowledge scripts, templates/scripts/*.py) wired as three new
+#   phases so the script reference guard passes once all legitimate scripts deploy.
 #   (#EPIC-BuildGuardFalsePositive/03)
 # - 2026-06-17 [python-coder/EPIC-BuildGuardFalsePositive/02]: Added
 #   _get_source_deployable_scripts() and _check_script_reference_guard() preflight
@@ -2168,25 +2057,10 @@ if __name__ == "__main__":
 #   BP-900g-1-i command-reference reachability guard into the real build so
 #   the guardrail is enforced, not merely callable.
 #   (#EPIC-BuildPipelinePhantomRemediation/06)
-# - 2026-08-25 [python-coder/BP-900g-8]: Added _check_intra_package_closure_guard(),
-#   a third preflight (alongside _check_script_reference_guard and
-#   _check_tracked_source_guard) that computes, for every script this build will
-#   deploy, its DERIVED transitive intra-package dependency closure via
-#   build_referential_integrity.compute_intra_package_closure (AST-based static
-#   analysis of imports, relative imports, and importlib.util.spec_from_file_location
-#   dynamic loads -- never a hand-maintained list) and fails the build when a
-#   resolved dependency is not itself in the deployable set. Also rewrote
-#   _manifest_ac_store_scripts to derive from build_phases.AC_STORE_DEPLOY_MAP
-#   (imported here) instead of scanning every file physically present in
-#   scripts/ac_store/ -- the latter made the guard's "deployed" set really mean
-#   "exists in source", which could never detect a file present in source but
-#   absent from the real deploy map (BP-900g-5's fifth it_requirement). Running
-#   the new guard against the real deploy map (before this ticket's two new
-#   AC_STORE_DEPLOY_MAP entries) surfaced both generate_ticket_from_ac.py's
-#   missing _component_migration_map.py (the AC's cited instance) and a second,
-#   previously-undiscovered instance: validate_ac_schema.py's missing
-#   _ac_components.py -- concrete evidence the mechanism is derived rather than
-#   an enumeration of the one known case. (#BP-900g-8)
+# - 2026-08-25 [python-coder/BP-900g-8]: Added _check_intra_package_closure_guard(), a third
+#   preflight that fails the build when a script's DERIVED intra-package import closure
+#   (build_referential_integrity.compute_intra_package_closure) is not in the deployable set;
+#   _manifest_ac_store_scripts now derives from build_phases.AC_STORE_DEPLOY_MAP. (#BP-900g-8)
 # - 2026-08-31 [python-coder/EPIC-StartingNewWorkTheProperWayAlways/21]:
 #   write_file() now calls announce_if_local_change_replaced(target) (new
 #   import from build_phases) right before overwriting an existing file whose

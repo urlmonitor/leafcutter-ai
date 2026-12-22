@@ -64,9 +64,9 @@ doc_links:
     status: exists
     relevance: "First participant in the real chain — the store query whose coverage figure the downstream hops must carry."
   - path: scripts/ac_store/ac_prioritizer.py
-    relationship: related
+    relationship: modifies
     status: exists
-    relevance: "The real second participant, verified 2026-08-13: it invokes scan_ac_store.py as a subprocess with --json and parses the ready-AC list, then merges it with a second source. This subprocess/JSON boundary is the concrete hop where a coverage figure would be lost today."
+    relevance: "THE EDIT SURFACE and the real second participant, re-verified 2026-08-25: _run_json_script shells out to scan_ac_store.py with --json and parses stdout, then merge_and_prioritize folds that list together with prioritize.py's output. That subprocess/JSON boundary is the concrete hop where a coverage figure is lost today, and merge_and_prioritize is where two inherited figures must both survive rather than one winning."
   - path: docs/reference/ac-schema.md
     relationship: related
     status: exists
@@ -77,11 +77,89 @@ doc_links:
   - path: docs/reference/artifact-knowledge-graph-data-map.md
     relationship: related
     status: exists
-    relevance: "The human-readable trust table rendered from the map — a rendered-rating hop of exactly the kind this criterion enumerates, and the surface where a legend entry can silently restore an unqualified reading."
-assigned_agent: null
-estimated_complexity: null
-delivers_to: null
-expects_from: null
+    relevance: "The human-readable trust table rendered from the map — a rendered-rating hop of exactly the kind this criterion enumerates, and the surface where a legend entry can silently restore an unqualified reading. Read as the reference rendering; NOT an edit surface for this AC, per the components-not-widened note."
+  - path: docs/reference/false-green-mechanisms.md
+    relationship: describes
+    status: exists
+    relevance: "M8 in its propagation form — a downstream check that measures a proxy (its own examination) and reports it as a verdict about a population it never saw. The inherited figure is what caps the proxy."
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - "THE TWO REAL HOPS ARE NAMED AND VERIFIED, so build against them and not against a synthetic chain. Hop one: scripts/ac_store/scan_ac_store.py emits --json (via _print_json) and scripts/ac_store/ac_prioritizer.py::_run_json_script parses that stdout in a subprocess. Hop two: merge_and_prioritize folds the parsed list together with prioritize.py's output and the AC build selector consumes the merge. A third invented verifier written only to satisfy a test is explicitly out of scope."
+  - "THE MERGE IS WHERE TWO FIGURES BECOME ONE, and that is the specific defect to prevent. merge_and_prioritize combines two sources; the natural implementation keeps one coverage figure or the better of the two. The criterion requires BOTH to survive, so the merged output must carry a figure per consumed source, each naming its upstream."
+  - "THE FIGURE MUST BE IN THE SERIALISED PAYLOAD, not attached to an in-process object. ac_prioritizer sees the answer only as parsed JSON from a subprocess; anything not in that JSON does not exist at hop one. This is the same constraint ACS-1100a-1 places on the envelope and it is inherited, not re-derived."
+  - "THE DROPPED-COVERAGE HALT IS THIS AC'S OWN TRIGGER, NOT ACS-1100c-1'S. c-1 halts on an arithmetic shortfall; a missing figure has no arithmetic to fail. Raise a distinct halt with the same withhold-rather-than-pass posture and do not widen c-1's trigger set — that widening was proposed and rejected, and ACS-1100c-2 mirrors the arithmetic c-1 must keep."
+  - "HUMAN-READ HOPS ARE IN SCOPE AS A RENDERING RULE, NOT AS A LICENCE TO EDIT THE MAP. docs/reference/artifact-knowledge-graph-data-map.md and the artifact map itself are owned by KM-ADM-100, they already conform, and nothing in this AC requires changing them. What this AC owns is the rule that any coverage-bearing rating THIS component renders shows the figure and the scope in the same view. Read the map as the reference rendering; do not modify it."
+  - "SAME VIEW MEANS SAME VIEW. A scope disclosure behind a hover, a footnote, a linked page or an expandable panel is functionally the pre-fix state — the reader who launders a rating is precisely the reader who does not click through. A surface that cannot render the figure withholds the rating entirely."
+  - "PERSISTENCE SURFACE — DECIDED, NOT LEFT OPEN. See the IT-PO ruling in notes: no durable sink is required by this AC. The figure travels in the in-process return value and in the serialised payload. Do not add a JSONL sink or write to a ticket's ## Comments to satisfy this criterion."
+  - "Must follow the repo error-handling policy: specific-exception try/except around subprocess, file and JSON I/O, log at WARNING or higher or re-raise; no bare or silent excepts. Note that a subprocess failure here is an ACS-1100c-1-i measurement failure, not a dropped-coverage halt — the two must stay distinguishable."
+  - "Coverage must cross the real subprocess boundary in at least one descriptor. An in-process test of the merge function cannot detect a figure that never made it into the serialised payload, which is the hop this AC exists to protect."
+test_spec:
+  - name: test_the_inherited_figure_survives_the_scan_to_prioritizer_subprocess_hop
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Running ac_prioritizer against the real scan_ac_store.py subprocess over a real store yields a merged output still carrying the scan's total and covered count, and naming scan_ac_store as the upstream answer they came from."
+  - name: test_the_merged_output_carries_both_consumed_figures_not_only_the_larger
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A merge over one answer covering 40 of 180 and one covering 180 of 180 emits both figures, each attributed to its own upstream — never a single figure and never the more favourable of the two."
+  - name: test_a_consumer_seeing_only_the_serialised_form_can_read_what_it_inherited
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Parsing the JSON payload alone, with no access to the producing process, yields the total, the covered count and the method — proving the figure crossed the serialisation boundary rather than living on an in-process object."
+  - name: test_the_build_selector_acts_on_a_figure_that_still_reads_forty_of_one_eighty
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Driving the second hop end to end, the AC build selector receives and can report the inherited coverage figure unchanged from the original answer."
+  - name: test_a_verdict_with_no_inherited_figure_is_withheld_as_a_dropped_coverage_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A consumer handed an answer whose coverage figure is absent emits no verdict and reports a dropped-coverage halt naming the upstream answer whose figure was lost."
+  - name: test_the_dropped_coverage_halt_is_distinct_from_the_reconciliation_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A missing figure and an arithmetic shortfall produce distinguishable halts, proving this AC raised its own trigger rather than widening ACS-1100c-1's."
+  - name: test_a_subprocess_failure_is_a_measurement_failure_not_a_dropped_coverage_halt
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "When the upstream subprocess cannot be run at all, the outcome is the ACS-1100c-1-i broken-measurement label rather than a dropped-coverage halt, keeping the two failure classes separable."
+  - name: test_a_rendered_rating_shows_its_figure_and_scope_in_the_same_view
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "Rendering a coverage-bearing rating produces output in which the rating, the inherited figure and the scope appear in the same rendered view — asserted against the rendered text, not against the data behind it."
+  - name: test_a_rating_whose_scope_is_only_in_a_footnote_or_link_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A rendering that emits a bare rating with the scope moved to a footnote, hover or linked page fails the covering assertion, pinning the same-view requirement against its most likely weakening."
+  - name: test_a_surface_that_cannot_display_the_figure_withholds_the_rating
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A rendering target with no room for the figure emits no rating at all rather than a bare one, applying the withhold-rather-than-pass posture at a human-read hop."
+  - name: test_a_legend_entry_states_the_scope_the_rating_was_earned_over
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: behavioral
+    description: "A generated legend or key explaining what a rating means includes the scope it was earned over, so the explanation cannot restore the unqualified reading the rating itself no longer carries."
+test_rationale: "The defect is a figure evaporating between two tools that each look correct alone, so the descriptors have to cross the real boundary: one runs the actual subprocess hop, and one parses the serialised payload with no access to the producing process. An in-process test of the merge function is the specific test that would stay green while the figure never reached the JSON at all — the hop this AC exists to protect. The both-figures descriptor targets the natural merge implementation that keeps one figure or the better of two. On the human-read side the assertions are made against rendered output rather than the data behind it, because at that hop the laundering happens in the reader: a figure present in the data and absent from the view is exactly the pre-fix state this criterion describes."
+delivers_to:
+  - agent: python-coder
+    contract: "An inherited-coverage field on every consuming result: for each consumed answer, its total, its covered count, its method, and the identifier of the upstream answer it came from — carried in the serialised payload across the scan-to-prioritizer subprocess hop and into the build selector's input, and rendered in the same view as any human-read rating derived from it. Plus a dropped-coverage halt, distinct from ACS-1100c-1's arithmetic halt, raised when a consumed answer carries no figure. ACS-1100d-2 consumes these figures as the inputs its verdict cap is computed from; ACS-1100d-5 consumes the same figures at the closing decision."
+expects_from:
+  - ac_id: ACS-1100a-1
+    contract: "The answer envelope carrying results, total and method in the serialised --json payload. This AC carries that envelope across hops; it does not create it."
+declared_files:
+  - path: scripts/ac_store/ac_prioritizer.py
+    state: existing
 origin_agent: BrainCandy
 created: 2026-08-13
 amended_by:
@@ -96,6 +174,10 @@ amended_by:
       hops should say so explicitly rather than leaving human-read surfaces implicit").
       Title extended; two doc_links added. No existing clause was altered or removed, and
       the components list was deliberately NOT widened — see notes.
+  - action: enriched
+    agent: it-po
+    date: '2026-12-16'
+    reason: "IT-PO enrichment of 2026-08-25 carried onto current main: assigned_agent python-coder, estimated_complexity L, nine it_requirements, eleven test_spec entries, test_rationale, delivers_to, expects_from (ACS-1100a-1), ac_prioritizer.py promoted to modifies and a false-green-mechanisms M8 link. The persistence question the BA left open is ruled (no durable sink) in notes; the BA's open-question paragraph is kept and marked resolved. Re-checked against main: _run_json_script and merge_and_prioritize are unchanged in role. declared_files added from the modifies link. Criteria, title, readiness, req_status and depends_on unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -132,7 +214,8 @@ notes: |
   Distinct from ACS-1100d-2: this AC governs PROPAGATION (the figure survives the hop),
   d-2 governs the CAP (what the verdict may claim given that figure).
 
-  OPEN — NOT DECIDED HERE: nothing in this AC fixes a persistence surface for the
+  OPEN — NOT DECIDED HERE (RESOLVED by the IT-PO ruling at the end of these notes: no
+  durable sink): nothing in this AC fixes a persistence surface for the
   carried figure. "Carries the figure" is satisfied by an in-process return value or by
   a serialised payload; whether a durable sink is also required is the pending
   write-surface question (ticket "## Comments" versus a durable JSONL sink) and is
@@ -164,3 +247,41 @@ notes: |
   here would read as ownership and contradict the non-duplication rule the PO recorded on
   ACS-1100 and KM-ADM-100. The map appears as a cited worked example in doc_links only,
   and nothing in this AC requires changing it — its rating already conforms.
+
+  ==========================================================================
+  IT-PO RULING (2026-08-25) — THE PERSISTENCE SURFACE: NO DURABLE SINK.
+  ==========================================================================
+  The BA left this open explicitly ("whether a durable sink is also required is the
+  pending write-surface question ... deliberately left open for the IT PO"). Decided:
+  NO durable sink. The figure travels in the in-process return value and in the
+  serialised payload, and nothing in this AC writes it anywhere else.
+
+  Three grounds, in order of weight.
+
+  1. IT WOULD NOT SERVE THE CRITERION. Every clause here is about a figure surviving a
+     HOP to a consumer. Both real hops are in-process or subprocess, and both consumers
+     read the payload. A sink is a fourth artifact with no reader in the chain, so it
+     would satisfy nothing the criteria ask for while adding a surface to maintain.
+
+  2. THIS REPO'S DURABLE SINKS FAIL SILENTLY, WHICH IS THE DEFECT ONE LEVEL UP. The
+     nearest comparable is debugging/logs/agent_telemetry.jsonl, whose recorded failure
+     mode is being unreachable for an entire drive while 23 submissions were dropped and
+     nothing said so. Routing the coverage figure through a best-effort sink would make
+     its absence indistinguishable from a sink outage — reintroducing precisely the
+     silence ACS-1100 exists to remove.
+
+  3. THE TICKET "## COMMENTS" ALTERNATIVE IS A HUMAN ARTIFACT. It is free-form prose
+     appended by many agents; deriving a machine-readable coverage figure from it would
+     need a parser over an unstable format, and this repo has a documented history of
+     exactly that parser class failing on the real serialiser's output (M4).
+
+  WHAT THIS RULING DOES NOT SAY: it does not forbid a future AC from requiring a durable
+  coverage record for its own reasons — an audit trail over time would be a legitimate
+  separate requirement. It says this AC is satisfied without one, and an implementer
+  must not add one to satisfy this AC.
+
+  IT-PO NOTE — THE MERGE IS THE DANGEROUS LINE. ac_prioritizer.merge_and_prioritize
+  folds two sources into one list. The obvious implementation attaches one coverage
+  figure to the merged result, or the better of the two, and every hop-survival test
+  would still pass. The criterion's second clause exists for this and the test_spec
+  pins it: both figures, each naming its own upstream.

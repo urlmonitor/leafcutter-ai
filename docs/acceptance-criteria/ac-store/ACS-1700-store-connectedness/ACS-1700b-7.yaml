@@ -1,0 +1,68 @@
+id: ACS-1700b-7
+title: "A component diagram shows one arrow from the plan to the gate and no return path"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700b.yaml"
+criteria: |
+  Given the approval-claim rule reads the plan's declared selection of requirement
+    trees,
+  When a reader opens the AC store component documentation,
+  Then a component diagram shows the plan's phase declaration as the single source
+    of the claim mapping, with one arrow into the connectedness gate,
+  And it shows the AC store as the source of the records being judged,
+  And it shows no arrow carrying phase information from a record back into the
+    mapping, and no per-record phase store,
+  And the diagram labels the boundary between what the plan owns and what the AC
+    store owns.
+depends_on: [ACS-1700b, ACS-1700b-4]
+doc_links:
+  - path: docs/architecture/components/
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+it_requirements:
+  - "SUPERSEDED — do not implement this AC. Its content lives in ACS-1700b-4-i (since 2026-12-17; before that in ACS-1700a-6, now retired), which depicts the plan-to-check claim arrow, the absent return path, and the ownership boundary."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700b-4
+  contract: "The single-direction read path this diagram depicted"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      superseded_by re-pointed from ACS-1700a-6 to ACS-1700b-4-i. ACS-1700a-6 is
+      retired in the ACS-1700 / ACS-1400 split, and a successor that is itself
+      retired would un-retire this record. criteria and title unchanged.
+superseded_by: ACS-1700b-4-i
+covered_by: []
+implemented_by: []
+notes: |
+  RE-POINTED 2026-12-17: the successor is now ACS-1700b-4-i. The paragraph below
+  names ACS-1700a-6, which is retired.
+
+  SUPERSEDED 2026-08-13 during adversarial-review remediation. Three diagram ACs had
+  been authored for one gate (ACS-1700a-6, this one, and the sequence diagram
+  ACS-1700c-4), and this one and ACS-1700a-6 drew the same anti-duplication
+  invariant twice — one from the detection side, one from the claim-mapping side.
+  Both belong on one drawing of one gate, so the criteria here were folded into
+  ACS-1700a-6, which now satisfies the component-diagram documentation trigger for
+  ACS-1700b as well as for ACS-1700a.
+  Kept on disk and kept in ACS-1700b's covered_by list, per the rule that a
+  superseded record is retired rather than deleted; a superseded child does not
+  consume a child-cap slot (ACS-100c-6), which is what brought ACS-1700b back within
+  reach of its waiver.
+change_target: docs
+risk_surface: internal

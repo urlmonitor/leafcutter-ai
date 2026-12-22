@@ -20,7 +20,6 @@ visibility: internal
 domain: null
 produces: analysis
 config_keys: {}
-skills_used: []
 adopter_notes: |
   Internal. Spawned by the product-truth authoring pipeline after mock-data-author and
   mockup-author. Produces / extends *.flow.json artifacts. Reproduces the shape and
@@ -153,6 +152,11 @@ absent/unreadable/oversized file and continue).
 - Author exactly one `acceptance_scenario` per step and per branch (`for` = the step
   or branch id; each has `given` / `when` / `then`). These are the seeds the
   business-analyst turns into L2/L3 ACs.
+- For a standalone capability, give the caller a self-contained start with
+  one explicit input. Show the observable result and how to evaluate it in
+  isolation. Model the observable failure as a branch with its own scenario.
+  Describe optional preparation or integration separately so a reviewer can
+  reproduce the baseline without those steps.
 - **Leave NEW `step.implements` empty until ACs exist; preserve existing links.** The flow → AC link (`step.implements`) is
   authored by the business-analyst after the flow is approved (UXP-402); the flow
   itself is the upstream source of truth. Do not invent AC ids.

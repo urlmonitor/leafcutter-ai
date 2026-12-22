@@ -145,7 +145,7 @@ class TestUnitWithNoWayInIsRefusedDespiteAPassingProof(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         init_git_fixture_project(self.root)
-        self.ac_id = "BO-TEST-2900A3-1"
+        self.ac_id = "BO-90601a-1"
         self.ac_root, self.test_root, self.unit_path = _write_no_way_in_fixture(
             self.root, self.ac_id
         )
@@ -194,7 +194,7 @@ class TestAddingAnotherPassingTestLeavesTheVerdictUnchanged(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         init_git_fixture_project(self.root)
-        self.ac_id = "BO-TEST-2900A3-2"
+        self.ac_id = "BO-90602a-1"
         self.ac_root, self.test_root, self.unit_path = _write_no_way_in_fixture(
             self.root, self.ac_id
         )
@@ -275,7 +275,7 @@ class TestVerdictFlipsOnlyOnEntryPointOrExemption(unittest.TestCase):
         of the same no-way-in fixture — recording an exemption for the
         exact unit path also flips it to eligible."""
         # --- (1) untouched refusal ---
-        ac_id_main = "BO-TEST-2900A3-3A"
+        ac_id_main = "BO-90603a-1"
         ac_root_main, test_root_main, unit_path_main = _write_no_way_in_fixture(
             self.root / "main-branch", ac_id_main
         )
@@ -311,7 +311,7 @@ class TestVerdictFlipsOnlyOnEntryPointOrExemption(unittest.TestCase):
 
         # --- (3) a FRESH copy of the same no-way-in fixture, released only
         # by a recorded exemption for the exact unit path ---
-        ac_id_exempt = "BO-TEST-2900A3-3B"
+        ac_id_exempt = "BO-90604a-1"
         ac_root_exempt, test_root_exempt, unit_path_exempt = _write_no_way_in_fixture(
             self.root / "exempt-branch", ac_id_exempt
         )
@@ -373,7 +373,7 @@ class TestBo2900a3ReachableFromEntryPoint(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         init_git_fixture_project(self.root)
-        self.ac_id = "BO-TEST-2900A3-CLI"
+        self.ac_id = "BO-90605a-1"
         self.ac_root, self.test_root, self.unit_path = _write_no_way_in_fixture(
             self.root, self.ac_id, work_status="done"
         )

@@ -1,0 +1,125 @@
+id: DK-800e-2-i
+title: "An eval set that overlaps the tuning questions is refused"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an eval set where 2 of 20 questions also appear in the tuning record, by question id or
+    by identical input fingerprint,
+  When the eval run starts,
+  Then the run is refused, naming the 2 overlapping questions,
+  And no passing result is produced from that set.
+depends_on:
+  - DK-800e-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/jev_eval/held_out.py
+  state: to_be_created
+it_requirements:
+- Overlap is detected by question id and by identical input fingerprint, so a renamed tuning question
+  cannot pass as held out.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the run is refused, naming the 2 overlapping questions
+  needs_test: true
+  reason: Refusing an overlapping set and naming the overlaps is the held-out gate.
+- clause: no passing result is produced from that set
+  needs_test: true
+  reason: No passing result from a refused set guards against a silent pass.
+notes: |
+  Source: ADR-087 §7 first bullet. Matching by input fingerprint as well as id prevents a renamed
+  tuning question from passing as held out.
+test_spec:
+- name: test_overlap_by_id_and_by_fingerprint_is_refused_naming_both
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Tuning record JSON (20 questions) and an eval set of 20: q-07 shares its id with the tuning record; q-13 has a new id but a JevBatch with identical state and questions (identical input_fingerprint()). Run refuses with an error naming exactly q-07 and q-13 and no other id; ScriptedJev.call_count == 0 and no host call. Catches: id-only check, fingerprint-only check, always-allow gate.'
+  proves_clause: the run is refused, naming the 2 overlapping questions
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+  must_catch:
+  - drop the question id overlap condition
+  - drop the input fingerprint overlap condition
+  - the gate always allows
+- name: test_refused_set_produces_no_passing_result
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Same refused run with an output directory: no result file exists afterwards, and the shipped-defaults check on that directory still reports no passing result for the node.'
+  proves_clause: no passing result is produced from that set
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_overlap_refusal_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: through the module''s public run function with real tuning and eval-set files on disk (no CLI is declared for kernel/jev_eval, so the public function is the production entry).'
+  proves_clause: the run is refused, naming the 2 overlapping questions
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

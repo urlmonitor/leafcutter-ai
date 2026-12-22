@@ -1,0 +1,126 @@
+id: DK-800c-1-ii
+title: "An unknown node id under the per-node engine settings is refused at configuration load"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a kernel configuration with an engine setting under jev_fallback.nodes for the key
+    "decision.asess", which names none of the six listed nodes,
+  When the configuration is loaded,
+  Then loading is refused with an error naming the key "decision.asess",
+  And no run starts with that configuration, so the real node decision.assess never runs on the
+    default setting while the typo goes unnoticed,
+  And a configuration whose keys under jev_fallback.nodes all name listed nodes loads.
+depends_on:
+  - DK-800c-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+it_requirements:
+- Configuration errors are raised as the existing ConfigError at load time, naming the offending key path
+  and value; a run never starts on a refused configuration.
+- The set of valid node ids is the six ids of ADR-087 §1, defined once and shared by the config model
+  and the template.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: loading is refused with an error naming the key "decision.asess"
+  needs_test: true
+  reason: Refusing an unknown node id and naming it is the typo guard the user asked for.
+- clause: no run starts with that configuration, so the real node decision.assess never runs on the default
+    setting while the typo goes unnoticed
+  needs_test: true
+  reason: No run starting is the safety property that keeps the real node off an unintended default.
+- clause: a configuration whose keys under jev_fallback.nodes all name listed nodes loads
+  needs_test: true
+  reason: Valid keys must still load, guarding against an over-strict check.
+notes: |
+  Source: ADR-087 §2, staged amendment of 2026-12-21 ("A key under jev_fallback.nodes that names
+  no known node id (a typo such as decision.asess) MUST also be rejected at load, naming the
+  key"). User decision 2026-12-21 (Gate 2 question "Config typos": refuse both an unknown engine
+  value and an unknown node id). Sibling of DK-800c-1-i, which covers the unknown value. Added by
+  the IT PO at stage 3 of the /plan-feature run because the decision came after the BA stage.
+test_spec:
+- name: test_unknown_node_key_decision_asess_is_refused_naming_the_key
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Override with jev_fallback.nodes.decision.asess.engine=jev: ConfigError names decision.asess.'
+  proves_clause: loading is refused with an error naming the key "decision.asess"
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_no_run_starts_with_a_misspelled_node_key
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: 'As for the engine value: the load raises before any run_root exists, so the real decision.assess never runs on the default setting.'
+  proves_clause: no run starts with that configuration, so the real node decision.assess never runs on the default setting while the typo goes unnoticed
+  code_file: kernel/config.py
+- name: test_all_six_listed_node_ids_load
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Override listing the six ids (read from the shared constant in kernel/config_jev_fallback.py that the template also uses) loads.
+  proves_clause: a configuration whose keys under jev_fallback.nodes all name listed nodes loads
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_misspelled_node_key_reached_through_load_kernel_config
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: load_kernel_config with the env override raises ConfigError.
+  proves_clause: loading is refused with an error naming the key "decision.asess"
+  code_file: kernel/config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+file_findings_opened_files:
+- kernel/config.py

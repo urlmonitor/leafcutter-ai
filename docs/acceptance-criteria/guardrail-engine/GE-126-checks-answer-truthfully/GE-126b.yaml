@@ -46,6 +46,8 @@ covered_by:
   - GE-126b-3
   - GE-126b-4
   - GE-126b-5
+  - GE-126b-6
+child_limit_override: 6  # temporary waiver, 2026-12-14: GE-126b-6 (activation check names the working copy it judged) fits this L1's value but every GE-126 L1 is at the 5-L2 cap; 6 is the exact count, not headroom. Dies with a Pattern C split of GE-126b or with ACS-800e.
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

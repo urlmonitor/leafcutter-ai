@@ -1,0 +1,40 @@
+id: UXP-900c-3-ii
+title: "A deferred step keeps its deferred label even when a prerequisite is unmet"
+component: ux-prototyping
+components:
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Given a plan whose deferred step declares an unmet cross-lane prerequisite,
+  When the board renders,
+  Then that step keeps its deferred label rather than being relabelled as waiting,
+  And its unsatisfied wait indicator is still shown,
+  So a parked step is not misreported as work that is merely held up,
+  And a completed step with an unmet prerequisite likewise keeps its complete label.
+depends_on:
+  - UXP-900c-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: {}
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: internal
+notes: |
+  Executable via a render-level test on a plan document derived from the stand-in by
+  giving the deferred step "Skill Marketplace" an unmet prerequisite; assert its label is
+  still the deferred one and the indicator is present.

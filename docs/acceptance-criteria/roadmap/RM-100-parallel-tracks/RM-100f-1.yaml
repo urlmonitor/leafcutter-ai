@@ -1,0 +1,42 @@
+id: RM-100f-1
+title: "The health check reports structural faults instead of failing outright"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap that contains, at once, a prerequisite loop between phase_2 and
+    phase_4, a phase_5 that is active while its prerequisite phase_2 is not complete,
+    a phase_6 whose prerequisite names a phase that does not exist, a phase_7 whose
+    prerequisite is in its own lane, and a lane with two phases active at the same time
+  When the roadmap health check is run
+  Then it reports five separate findings, one per fault, each named as its own kind of
+    problem
+  And each finding names the phase ids involved, and where a lane is involved, the lane
+  And all five are reported in a single run — the check does not stop at the first
+  And a roadmap free of these faults produces none of these five findings
+depends_on:
+  - RM-100f
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-5
+  contract: "The combined-graph cycle detection and prerequisite validation findings the health check surfaces"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by:
+  - RM-100f-1-i
+implemented_by: []

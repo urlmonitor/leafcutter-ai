@@ -1,0 +1,91 @@
+id: ACD-2100a-1-ii
+components:
+  - ac_driven_dev
+  - worktree_manager
+readiness: draft
+priority: high
+title: "A run says which support file it resolved and which install that file came from"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given two installs of the route's support files exist on the machine and were
+    produced by two different builds,
+  When a run reaches the worktree-creation step,
+  Then the run's error stream carries the absolute location of the support file it
+    resolved, as a location and not as a relative name,
+  And it carries an identifier of the install that location belongs to which differs
+    between the two installs,
+  And a reader holding only that error stream can name which of the two installs
+    supplied the file, without rerunning the route and without inspecting the
+    machine,
+  And the same two statements appear whether the run goes on to succeed or to fail.
+depends_on: [ACD-2100a-1, ACD-2100a-1-i]
+doc_links:
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "Its Detection section is this record's subject: today a skewed run is diagnosed by comparing file timestamps across two trees by hand, which is only possible while the machine is still in the state the run left it."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: implements
+    status: exists
+    relevance: "Canonical source of the route. The statement must come from the command that performs the resolution (around lines 2091-2124 and 2156-2168), because that is the only place that knows what was actually resolved."
+  - path: docs/architecture/adrs/ADR-030-dual-engine-workflow-support.md
+    relationship: describes
+    status: exists
+    relevance: "Why the statement is emitted by the dispatched command rather than by the run's body: the body cannot see the filesystem and so cannot know what the command resolved."
+  - path: docs/reference/plan-feature-layout-and-startup-checks.md
+    relationship: describes
+    status: exists
+    relevance: "The page a reader turns to after reading the statement; ACD-2100d-4-i adds the entry that tells them what an install identifier means."
+  - path: docs/architecture/components/ac-driven-dev.md
+    relationship: describes
+    status: exists
+    relevance: "Component doc for the route that emits the statement."
+assigned_agent: python-coder
+delivers_to:
+  - agent: documentation-expert
+    ac_id: ACD-2100d-4-i
+    contract: "The shape of the two statements a run makes about its own resolution -- an absolute location and an install identifier -- which the reference page quotes and explains rather than re-derives."
+expects_from:
+  - ac_id: ACD-2100a-1-i
+    contract: "A resolution whose chosen install is a decision the run makes explicitly, so there is an install identity to report rather than one inferred after the fact."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  WHY A SEPARATE RECORD RATHER THAN A CLAUSE ON ACD-2100a-1-i. The selection rule and
+  the diagnosability of the selection fail independently. A correct selection that says
+  nothing leaves the next skew undetectable, and the parent record already carries a
+  clause about the recorded command being absolute -- which is about the ARGUMENT the
+  run passed, not about the install that argument points into. Those are two different
+  facts and only one of them is in the parent.
+
+  THE INSTALL IDENTIFIER IS THE HALF THAT IS MISSING TODAY. An absolute path alone does
+  not say whether the install at that path is current -- the report records both trees
+  being rebuilt at different times, with which one is newer changing over time. Whatever
+  identifies an install must differ between two installs produced by different builds,
+  or the second Then clause is satisfied by a constant.
+
+  DIAGNOSABLE FROM THE LOG ALONE IS THE POINT, and it is why the third Then clause is
+  worded against the reader rather than against the stream's contents. The observed
+  occurrence was only diagnosed because someone still had the machine in front of them
+  and compared two directory listings by hand. A statement that requires the machine to
+  still be in that state is not a diagnosis, it is a second investigation.
+
+  BOTH OUTCOMES, ON PURPOSE. A statement emitted only on the success path is absent from
+  exactly the runs someone is investigating. The last Then clause is what stops the
+  natural implementation -- an echo next to a successful launch -- from passing.
+
+  NOT A TRANSIENT-DESTINATION QUIBBLE: the error stream is the right destination because
+  a run's own recorded output is where an operator looks after the fact, and because the
+  route's normal answer channel carries the user conversation and must not be polluted
+  with layout facts.

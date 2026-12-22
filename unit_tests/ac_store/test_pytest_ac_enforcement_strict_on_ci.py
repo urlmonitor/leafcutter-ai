@@ -40,7 +40,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _CI_WORKFLOW = _REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 # Synthetic AC ids used by the subprocess probe.
-_NOT_DONE_AC = "ZZ-PROBE-NOTDONE-1"
+_NOT_DONE_AC = "ZZ-91401a-1"
 
 _PROBE_BODY = f'''
 def test_probe_failing_not_done_ac():
@@ -168,6 +168,7 @@ class TestCiJobConfiguredStrict(unittest.TestCase):
             run_step,
             msg="Could not locate the 'Run test suite' step in the CI test-shard job.",
         )
+        assert isinstance(run_step, dict)
         env_block = run_step.get("env", {})
         ac_strict_value = str(env_block.get("AC_ENFORCE_STRICT", ""))
         self.assertEqual(

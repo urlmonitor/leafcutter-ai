@@ -1,0 +1,120 @@
+id: BO-4500a-4-ix
+title: "A refused check's handoff is looked up by the check's hook id, not by the display name pre-commit prints"
+component: build-orchestration
+components:
+  - build_orchestration
+  - commit_guardian
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml"
+criteria: |
+  Given a call of the shared commit step whose commit is refused by a pre-commit check,
+    and pre-commit prints that check's display name on its Failed line and its hook id on the
+    "- hook id:" line under it, the two being different,
+    and the check's remedy declaration for that hook id is engage-specialist naming a party,
+    and the check's output carries a refusal record,
+  When the step answers,
+  Then the answer is hook_failed and its hook_name is the display name pre-commit printed,
+  And the answer carries the handoff that the declaration of that hook id names, with that
+    declaration's party and skills and the record's demand.
+
+  Given a second check whose display name also differs from its hook id refuses the same way,
+  When the step answers,
+  Then the handoff's remedy names the check by its hook id, never by its display name.
+
+  And the bug symptom ("commit_changes._hook_name returns pre-commit's display name, e.g.
+    'Check Complexity (GE-131a-2 — per-function complexity ratchet)', and _handoff passes it
+    as --hook-id; remedy_handoff.build_payload finds no gating hook by that name, so no
+    handoff is ever built and every refusal answers with handoff null") must not occur
+depends_on: [BO-4500a-4]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4.yaml
+    relationship: parent
+    status: exists
+  - path: templates/scripts/commit_changes.py
+    relationship: modifies
+    status: exists
+    relevance: "_failed_commit hands remedy_handoff.py the id read by the new _hook_id, falling back to the display name only when pre-commit printed no '- hook id:' line."
+  - path: templates/scripts/commit_guardian/remedy_handoff.py
+    relationship: related
+    status: exists
+    relevance: "Its contract is unchanged: it is given a hook id and checks it against blocking_hook_ids."
+  - path: docs/acceptance-criteria/guardrail-engine/GE-127-files-stay-workable/GE-127f-3.yaml
+    relationship: related
+    status: exists
+    relevance: "The file-size disposition this fix lets a run act on."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+it_requirements:
+  - >-
+    commit_changes.py gains _hook_id(output): the id on the "- hook id:" line pre-commit prints
+    directly under the first Failed line. _failed_commit passes `_hook_id(output) or check` to
+    _handoff. The answer's hook_name keeps the display name; no answer key changes.
+  - >-
+    The id is read from the output pre-commit itself printed, not by re-reading
+    .pre-commit-config.yaml: the config path can be overridden and display names are not unique
+    (this repo's own config carries two hooks named "Stage canary (post-merge)").
+  - >-
+    No change to remedy_handoff.py, _remedy_declarations.py or the answer contract (BO-4500a-4).
+test_intent:
+  - clause: "the answer is hook_failed and its hook_name is the display name pre-commit printed"
+    needs_test: true
+    reason: The fix must not change the answer's hook_name, which other readers already show.
+  - clause: "the answer carries the handoff that the declaration of that hook id names, with that declaration's party and skills and the record's demand"
+    needs_test: true
+    reason: This is the defect itself; before the fix every real refusal answered with no handoff.
+  - clause: "the handoff's remedy names the check by its hook id, never by its display name"
+    needs_test: true
+    reason: A lookup that works only when a name happens to equal its id would pass a single-check test.
+  - clause: "the bug symptom (\"commit_changes._hook_name returns pre-commit's display name, e.g. 'Check Complexity (GE-131a-2 — per-function complexity ratchet)', and _handoff passes it as --hook-id; remedy_handoff.build_payload finds no gating hook by that name, so no handoff is ever built and every refusal answers with handoff null\") must not occur"
+    needs_test: true
+    reason: The symptom is proven absent by the same real-step run that shows the handoff is built.
+test_required: true
+test_spec:
+  - name: test_bo_4500a_4_ix_a_complexity_refusal_through_the_real_step_carries_its_handoff
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: "A real commit_changes.py call in a scratch repo with the real check-file-size and check-complexity hooks (ids, names and entries from the real hooks_manifest) and the real package-seed declarations: a new function at complexity 21 against 15 answers hook_failed with the display name as hook_name and a handoff to restructuring-specialist with skills [complexity-reduction] and the refused function as its demand. Red before the fix: handoff was null."
+    must_catch:
+      - "the display name passed to remedy_handoff.py as the hook id"
+  - name: test_bo_4500a_4_ix_the_file_size_handoff_is_keyed_by_its_hook_id_not_its_display_name
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: behavioral
+    angle: discrimination
+    description: "The same scratch repo, a file-size demand of 50 measured lines on a 2,677-line file: hook_name is 'Check File Size (...)', and the handoff's remedy.hook_id is check-file-size."
+    must_catch:
+      - "a lookup that matches only when a check's display name equals its id"
+test_rationale: >-
+  The defect only shows through the real step running real pre-commit, because only real
+  pre-commit prints a display name that differs from the id, so both tests drive
+  commit_changes.py end to end. Two checks with two different names prove the lookup is by id
+  in general and not by one name that happens to match.
+origin_agent: BrainCandy
+created: 2026-11-17
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/build_orchestration/test_bo_4500a_4_ix_handoff_hook_id.py
+implemented_by:
+  - "templates/scripts/commit_changes.py"
+notes: |
+  Found while closing GE-127f-3 (PR #1446): every BO-3800 harness test hands the driver a
+  ready-made commit reply, so none ran commit_changes.py against real pre-commit output, and
+  the display-name/hook-id mismatch stayed hidden although check-complexity had printed its
+  refusal record since BO-3800c-2. Red before the fix, recorded on the PR: the complexity
+  refusal answered hook_failed with handoff null while its output carried
+  COMPLEXITY_REFUSAL_RECORD and its declaration named restructuring-specialist.
+
+  Placement: a technical constraint on the one-answer contract's handoff, so an L3 child of
+  BO-4500a-4 beside BO-4500a-4-viii (the handoff pipe's encoding).

@@ -19,7 +19,13 @@ description: 'Investigates ticket state — answers "is this done? deployed? wha
   '
 model: sonnet
 name: status-checker
-tools: Bash, Read, Edit, Write, Agent
+tools: Bash, Read, Edit, Write, Agent, Skill
+spawn_allowlist:
+- research-agent
+skills:
+- skill_id: signoff
+  mode: conditional
+  condition: When invoked with a ticket_path, load signoff to record your phase sign-off on the ticket.
 portable: true
 signoff: true
 domain: null
@@ -144,9 +150,11 @@ Close a ticket **only** when one of the following authorizations holds:
 
 In either case, the write itself goes through exactly the same mechanism, with
 no shortcut for the driver-dispatched path:
-1. Invoke `set_ticket_status.py` to update the ticket frontmatter to `status: done`:
+1. Invoke `set_ticket_status.py` to update the ticket frontmatter to `status: done`,
+   using the copy deployed in the root of the working tree that holds the ticket
+   (a build driver's completion write names that absolute path; run it as given):
    ```bash
-   python scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
+   python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
    ```
    If the script exits non-zero (e.g. agents still have status `needed`), the
    ticket is **not closed** — do NOT use `--force` to push it through anyway.
@@ -213,7 +221,7 @@ two closing sections were left unreconciled.
 2. Apply the closing protocol:
    a. Invoke `set_ticket_status.py` to set `status: done`:
       ```bash
-      python scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
+      python <worktree_root>/{{config.output_root}}/scripts/set_ticket_status.py --ticket <absolute_ticket_path> --status done
       ```
       If the script exits non-zero, surface the error and do not auto-close.
    b. The script stages the file automatically. Do NOT use `git mv` — the ticket
@@ -222,6 +230,7 @@ two closing sections were left unreconciled.
 3. Append a `## Comments` audit entry:
    ```
    ### YYYY-MM-DD HH:MM — status-checker (status: ok)
+   feedback-id: fb_<date>_<short-hash>
    auto-closed: matched merge commit <sha>
    ```
 

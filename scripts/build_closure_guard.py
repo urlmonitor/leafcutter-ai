@@ -82,10 +82,14 @@ _CONFIG_FILE_PHASE_BY_NAME: dict[str, str] = {
     "diagram_types.json": "build_ac_store",
     "skill_registry.json": "build_ac_store",
     "guardrail_gates.yaml": "build_ac_store",
-    "paths.json": "build_ac_store",
+    "paths.json": "build_ac_store", "surface_craft_map.yaml": "build_ac_store",
+    "commit_step.json": "build_ac_store",
+    "commit_message_patterns.json": "build_ac_store",  # BP-900b-5
+    "skills_config.default.json": "build_ac_store",  # BP-900b-5
+    "test_requirements.schema.json": "build_ac_store",  # BP-900b-5
     "phase_deferral.yaml": "build_ac_store",
     "feedback_categories.yaml": "build_feedback",
-    "knowledge_sink.json": "build_knowledge_sink_declaration",
+    "knowledge_sink.json": "build_knowledge_sink_declaration", "shim_paths.json": "build_shim_paths_declaration",
     "entry_kind_vocabulary.json": "build_knowledge_scripts",
     "reachability_exemptions.yaml": "build_config_scaffolds",
     "roadmap.schema.json": "build_commit_guardian",

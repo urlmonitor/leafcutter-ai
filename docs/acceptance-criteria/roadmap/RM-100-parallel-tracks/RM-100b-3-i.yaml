@@ -1,0 +1,43 @@
+id: RM-100b-3-i
+title: "No primary track, or a paused one, still yields a stable current set"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given tracks declared in the order "product" then "technical", both active with
+    phase_2 and phase_5 under way
+  When the roadmap names no primary track
+  Then the roadmap loads without error and the derived current set is
+    [phase_2, phase_5], ordered by the order the tracks were declared
+  And repeated loads of the same file produce the same order
+  When instead the primary track names "platform", a lane whose status is "paused"
+  Then the roadmap still loads, the current set is still [phase_2, phase_5], and
+    "platform" contributes no current phase despite being primary
+  And the reader is told which lane is primary and that it is paused
+depends_on:
+  - RM-100b-3
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Assumption logged by the BA: the converged design does not state a fallback order
+  when no primary track is named. Track declaration order is specified here because it
+  is the only ordering already present in the file and it keeps loads deterministic.

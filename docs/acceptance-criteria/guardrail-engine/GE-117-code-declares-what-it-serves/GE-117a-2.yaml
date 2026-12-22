@@ -1,5 +1,5 @@
 id: GE-117a-2
-readiness: draft
+readiness: approved
 priority: medium
 title: "How-to guide: naming your file's component in the module docstring"
 component: guardrail-engine
@@ -33,6 +33,8 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: S
+change_target: docs
+test_required: true
 it_requirements:
   - "Author the guide under docs/how-to/ as a Markdown file with the frontmatter fields check_doc_frontmatter requires for docs/** (title, type: how-to, status, created, last_updated, components); keep the doc body within the doc-length hook budget."
   - "The registered component id the guide teaches developers to write is a docs/components.json id (e.g. 'commit_guardian') — the same registry GE-117a-1 validates against; do NOT point developers at docs/acceptance-criteria/index.yaml ids."
@@ -43,13 +45,27 @@ expects_from:
   contract: "The module-component declaration behavior (valid vs missing vs invalid) that the how-to documents"
 origin_agent: business-analyst
 created: 2026-07-02
-amended_by: []
+amended_by:
+- action: amended
+  agent: it-po
+  date: '2026-11-01'
+  reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+- action: amended
+  agent: claude
+  date: '2026-12-14'
+  reason: "User-requested (BrainCandy): added risk_surface: contract_boundary and declared_files naming the guide this record creates. Without declared_files the generator cannot list a file that does not exist yet, so the ticket's files_touched did not name the guide (KI-ACD-023); without risk_surface the ticket had no architect-review, ac-validator, ac-fulfillment-gate or documentation-verifier phase (KI-ACD-20260921-1600). Criteria, title, depends_on and req_status unchanged."
+risk_surface: contract_boundary
+declared_files:
+  - path: docs/how-to/name-a-files-component-in-its-module-docstring.md
+    state: to_be_created
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+- tickets/00_inbox/epics/EPIC-EveryPieceOfCodeDeclaresWhichRequirement/04_TICKET-20261117-GE-117a-2.md
 notes: |
   Documentation AC satisfying GE-117a documentation_triggers [how-to]. Authors need a
   task guide for what to write in a module docstring. Keep it consistent with the
   actual declaration format the coder implements (GE-117a-1) and with the shared
   commit-time guardrail interaction documented on GE-117d — do not re-document the
   block flow here, link to it.
+target_epic: EPIC-EveryPieceOfCodeDeclaresWhichRequirement

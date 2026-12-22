@@ -12,12 +12,16 @@ ARCHITECTURE: Pure functions over :class:`_wvr_pytest.PytestRun`; no I/O. The
     verdict shape is TQ-500g-1-i's ``delivers_to``: ``gate_passed``,
     ``applicable``, ``verified``, ``outcome``, ``reason`` (``survivor`` |
     ``unfinished`` | ``failing on the code as written`` | text | null),
-    ``results``, ``survivors``, ``unfinished``. A survivor outranks unfinished
+    ``results``, ``survivors``, ``unfinished`` plus the additive ``non_blocking_survivors`` (TQ-500g-2-ii, always present, ``[]`` when none:
+    survivors among rows with ``blocking`` false, i.e. the to-run-later extras). A survivor outranks unfinished
     in ``reason`` because it is the definitive stop.
 """
 
 from __future__ import annotations
 
+import hashlib
+
+from _wvp_store import alteration_id
 from _wvr_pytest import PytestRun
 from _wvr_scope import ScopedTest
 
@@ -25,7 +29,9 @@ DID_NOT_LOAD = "wrong version did not load: not a valid run"
 NOT_APPLIED = "wrong version not applied: it changes nothing"
 NOT_PREPARED = "wrong version could not be prepared"
 NON_BLOCKING = frozenset({"caught", "not_in_scope", "not_applicable"})
-UNFINISHED = frozenset({"did_not_load", "not_applied", "invalid", "not_run"})
+NOT_EXECUTED = "not executed: the test runs none of the changed lines"
+UNTRACED_NOTE = "run-or-not-run could not be traced for"
+UNFINISHED = frozenset({"did_not_load", "not_applied", "invalid", "not_run", "not_executed"})
 NO_SOURCE_OUTCOME = "wrong-version runs not applicable: no source requirement"
 
 
@@ -37,7 +43,36 @@ def row(test: str, wrong_version: str, result: str, detail: str) -> dict:
         "result": result,
         "blocking": result not in NON_BLOCKING,
         "detail": detail,
+        **NO_IDENTITY,
     }
+
+
+NO_IDENTITY = {"alteration_id": None, "source": None, "replacements": None}
+UNDONE_SOURCE = "fix undone"
+
+
+def identity(entry: dict | None, undone: dict[str, bytes] | None = None) -> dict:
+    """The three identity keys a wrong version's rows carry (TQ-500g-1-xv).
+
+    Args:
+        entry: The wrong version's manifest entry, or ``None`` (the runner only copies, never derives).
+        undone: For "the fix undone", the base content it puts back per file, else ``None``.
+
+    Returns:
+        ``{alteration_id, source, replacements}``; all null when there is nothing to name.
+    """
+    if undone is not None:
+        shown = [{"path": rel, "old": "", "new": hashlib.sha256(undone[rel]).hexdigest()} for rel in sorted(undone)]
+        return {"alteration_id": alteration_id(shown), "source": UNDONE_SOURCE, "replacements": None}
+    if entry is None:
+        return dict(NO_IDENTITY)
+    keys = {key: entry.get(key) for key in NO_IDENTITY}
+    return {**keys, "declared_by": entry["declared_by"]} if entry.get("declared_by") else keys  # TQ-500g-1-xvii: additive
+
+
+def label_rows(rows: list[dict], wrong_version: str, ident: dict) -> list[dict]:
+    """Return *rows* with the identity keys set on every row of *wrong_version*."""
+    return [{**r, **ident} if r["wrong_version"] == wrong_version else r for r in rows]
 
 
 def read_one(test: ScopedTest, run: PytestRun, wrong_version: str) -> tuple[str, str]:
@@ -101,12 +136,18 @@ def classify_run(
 
 
 def _unfinished(rows: list[dict]) -> list[dict]:
-    """One entry per wrong version that has an unfinished result."""
-    seen: dict[str, dict] = {}
+    """One entry per wrong version that has an unfinished result, and one per test it could not reach.
+
+    A ``not_executed`` row is about one test, so its entry also names the test (TQ-500g-1-xiv).
+    """
+    seen: dict[tuple[str, str], dict] = {}
     for r in rows:
-        if r["result"] in UNFINISHED and r["wrong_version"] not in seen:
+        key = (r["wrong_version"], r["test"] if r["result"] == "not_executed" else "")
+        if r["result"] in UNFINISHED and key not in seen:
             word = "could_not_prepare" if r["detail"].startswith(NOT_PREPARED) else r["result"]
-            seen[r["wrong_version"]] = {"wrong_version": r["wrong_version"], "result": word, "detail": r["detail"]}
+            seen[key] = {"wrong_version": r["wrong_version"], "result": word, "detail": r["detail"]}
+            if word == "not_executed":
+                seen[key]["test"] = r["test"]
     return list(seen.values())
 
 
@@ -124,8 +165,11 @@ def assemble(rows: list[dict], *, reason_override: str | None = None, applicable
     Returns:
         The verdict dict in TQ-500g-1-i's shape.
     """
-    survivors = [{"test": r["test"], "wrong_version": r["wrong_version"]} for r in rows if r["result"] == "survived"]
-    unfinished = [] if reason_override else _unfinished(rows)
+    rows = [{**NO_IDENTITY, **r} for r in rows]  # every row carries the three identity keys
+    blocking = [r for r in rows if r["blocking"]]  # a to-run-later extra (blocking false) never decides the gate
+    survivors = [{"test": r["test"], "wrong_version": r["wrong_version"]} for r in blocking if r["result"] == "survived"]
+    side = [{"test": r["test"], "wrong_version": r["wrong_version"]} for r in rows if not r["blocking"] and r["result"] == "survived"]
+    unfinished = [] if reason_override else _unfinished(blocking)
     reason = reason_override or ("survivor" if survivors else "unfinished" if unfinished else None)
     gate_passed = reason is None
     if outcome is None:
@@ -136,4 +180,14 @@ def assemble(rows: list[dict], *, reason_override: str | None = None, applicable
     return {
         "gate_passed": gate_passed, "applicable": applicable, "verified": bool(rows) and not unfinished and not reason_override,
         "outcome": outcome, "reason": reason, "results": rows, "survivors": survivors, "unfinished": unfinished,
+        "non_blocking_survivors": side,
     }
+
+
+# ================================================================================
+# DECISION HISTORY
+# ================================================================================
+# - 2026-10-25 22:30 [python-coder]: Every row carries alteration_id, source and replacements, copied from the manifest entry (fix undone: hashed base content). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06)
+# - 2026-10-25 20:30 [python-coder]: not_executed is an unfinished result; its unfinished entry names the test.
+#   (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)
+# - 2026-10-30 12:00 [python-coder]: A declared wrong version's rows also carry declared_by [{ac_id, entry}], copied from its manifest entry; undeclared rows do not have the key. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

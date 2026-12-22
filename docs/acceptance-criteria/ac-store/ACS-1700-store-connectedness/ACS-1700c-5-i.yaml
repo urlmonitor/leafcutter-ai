@@ -1,0 +1,51 @@
+id: ACS-1700c-5-i
+title: "When the dispatched owner's own commit is blocked, the run escalates to a person instead of dispatching again"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700c-5.yaml"
+criteria: |
+  Given the requirement owner was dispatched onto a set of records and its own
+    commit of the repaired records is itself blocked by the gate — because a record
+    it touched still declares no level, or because a repair it made left another
+    rule unsatisfied,
+  When the gate runs on that commit,
+  Then the block is reported in full with the offending records named,
+  And no further dispatch is made,
+  And the report states that the automatic repair attempt has been exhausted and
+    that the named records now need a person,
+  And the records are not silently dropped from the next run's findings.
+depends_on: [ACS-1700c-5]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "This is the terminating condition of the dispatch chain. Without an explicit escalation the depth ceiling reads as 'give up quietly', which is worse than the loop it prevents: the records stay broken and nobody is told."
+  - "The escalation message is for the human at the keyboard, not for another agent — it must name the records and the reason the automatic attempt stopped."
+  - "Coverage must execute two consecutive gate runs — the dispatching run, then the dispatched owner's own blocked commit — and assert the second makes no dispatch and produces the escalation."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700c-5
+  contract: "The one-generation dispatch ceiling whose exhaustion this handles"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  The interaction being pinned down: ACS-1700e-3 blocks any commit that touches a
+  level-less record without adding a level, and the records the owner is dispatched
+  onto are frequently exactly that set. The first dispatch is the automatic attempt;
+  its failure is a human's problem, not a reason for a second attempt.
+change_target: code
+risk_surface: internal

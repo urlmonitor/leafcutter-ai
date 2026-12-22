@@ -14,7 +14,7 @@
  * Otherwise — cwd is not a repo at all (common when it is an untracked workspace
  * parent), HEAD is detached, or the branch is main/master (PR-only under the
  * require-ci-lint ruleset, so a direct commit cannot be pushed) — the workflow
- * self-isolates via scripts/setup_ticket_worktree.py create-only before doing any
+ * self-isolates via the workspace maker (scripts/worktree.py ensure --kind feature) before doing any
  * work. Every phase after Guards is anchored to the resulting worktree root.
  *
  * Implements BP-600a through BP-600e. NOTE: BP-600a-1, BP-600a-2, BP-600b-1 and
@@ -231,109 +231,24 @@ if (!diagnosis || !diagnosis.target_file || !diagnosis.root_cause) {
 
 const { target_file, location_hint, symptom, root_cause, divergence_decision } = diagnosis
 
-// Step 0a — OBSERVE. This call only reports what the current location is; it
-// creates nothing and decides nothing. The decision is made in JS below.
-const isolationCheck = await agent(
-  `You are the isolation-decision phase of /quick-fix. Report what the current location is.
-Create nothing.
+// Step 0a — the workspace. BO-4300c-3 / BO-4300a-1-ia: this workflow never works in the main copy, the
+// folder it was started from, or a folder it made up. Its workspace is the workspace maker's answer
+// (handed in as args.workspace) or the answer of exactly ONE verbatim dispatch of the maker command;
+// anything but an accepted answer ends the run here, quoting what was received.
 
-Every command below is a SINGLE simple command. Never chain with &&, ;, || or pipes, and never use cd — use absolute paths or "git -C <path>".
+// WORKSPACE-ANSWER-START
+// WORKSPACE-ANSWER-END
 
-1. Run: pwd
-   Record the output as session_cwd. This is defined even outside a git repository.
+const quickFixSlug = 'quick-fix-' + String(target_file).split(/[\\/]/).pop().toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+const workspace = await workspaceEnsure('Guards', { kind: 'feature', slug: quickFixSlug, outputRoot: '{{config.output_root}}' })
+if (!workspace.accepted) return workspaceFailure(workspace)
 
-2. Run: git rev-parse --is-inside-work-tree
-   If it exits non-zero ("fatal: not a git repository"), set is_repo=false and leave
-   initial_branch as an empty string.
-   If it exits 0 and prints "true", set is_repo=true and run:
-     git branch --show-current
-   recording the output as initial_branch. An empty result means detached HEAD.
-
-3. Set needs_isolation = true when is_repo is false, OR initial_branch is "", "main",
-   or "master". Otherwise set it false.
-
-Return status="ok" — this step never blocks, it only reports. Do NOT run
-git worktree add, do NOT run setup_ticket_worktree.py, and do NOT dispatch
-worktree-agent or the feature skill. Creating the worktree is a later step, and only
-if this script decides it is needed.`,
-  { label: 'isolation-check', phase: 'Guards', schema: ISOLATION_CHECK_SCHEMA }
-)
-
-const isolationBlock = blockedOnFailure(isolationCheck, 'Guards (isolation-check)', 'Isolation-check agent')
-if (isolationBlock) return isolationBlock
-
-// Step 0b — DECIDE, here, in control flow. This replaces the former "no isolation,
-// ever" guard, which had no answer for a non-repo cwd and offered a dead end on main
-// (PR-only: the commit cannot be pushed, so confirming "yes" produced unlandable work).
-let worktreeRoot
-let activeBranch
-let selfIsolated = false
-
-if (isolationCheck.needs_isolation) {
-  const isolateResult = await agent(
-    `You are the self-isolation phase of /quick-fix. The current location cannot be used in
-place — it is not a git repository, or HEAD is detached, or the branch is main/master,
-which is PR-only here so a direct commit could not be pushed.
-
-Create an isolated worktree using the repository's canonical script. Never use
-worktree-agent, never use the feature skill, and never hand-roll a bare "git worktree add":
-a hand-made worktree gets none of the bootstrap and silently skips every package pre-commit
-hook for the whole run. The script below calls git worktree add for you and bootstraps the
-result — that is exactly why it is the required tool.
-
-Session cwd: ${isolationCheck.session_cwd}
-
-Use single, simple commands only.
-
-1. Locate the script by testing these absolute paths in order:
-     ls "${isolationCheck.session_cwd}/scripts/setup_ticket_worktree.py"
-     ls "${isolationCheck.session_cwd}/leafcutter-ai/scripts/setup_ticket_worktree.py"
-   The first that exists is script_path — the first is the deployed/consumer layout, the
-   second the dev workspace-parent layout where leafcutter-ai/ is a subdirectory. If
-   neither exists, return status="blocked" naming both paths tried.
-   script_repo_root is script_path with the trailing /scripts/setup_ticket_worktree.py removed.
-
-2. MANDATORY staleness gate, before creating anything. The create-only subcommand roots the
-   new branch at LOCAL main, not origin/main — it is the one subcommand in that script that
-   does (create-ac-worktree and create-fastlane-worktree both root at origin/main). A stale
-   local main silently yields a stale branch.
-     Run: git -C "<script_repo_root>" fetch origin
-     Run: git -C "<script_repo_root>" rev-list --left-right --count main...origin/main
-   The output is "<L>\\t<R>". If R is non-zero, return status="blocked": local main is R
-   commits behind. Tell the user to run
-     git -C "<script_repo_root>" checkout main
-     git -C "<script_repo_root>" merge --ff-only origin/main
-   and re-run /quick-fix. Do NOT create the worktree.
-
-3. Derive a short kebab-case slug from the diagnosed bug:
-     target file: ${target_file}
-     root cause:  ${root_cause}
-   For example, "fast-lane-structural-parent".
-
-4. Run: python "<script_path>" create-only "<slug>"
-   Idempotent: an existing worktree for that slug is reused and reported with created=false
-   rather than failing.
-   Parse the single-line JSON payload it prints to stdout:
-     {"worktree_path": "...", "branch": "feature/<slug>", "created": true|false}
-   Return worktree_root and branch from that payload verbatim — do not construct the path
-   any other way. The branch is ALWAYS feature/<slug>: the script does not honour fix/,
-   bugfix/, hotfix/ or chore/ prefixes on creation.`,
-    { label: 'self-isolate', phase: 'Guards', schema: SELF_ISOLATE_SCHEMA }
-  )
-
-  const isolateBlock = blockedOnFailure(isolateResult, 'Guards (self-isolate)', 'Self-isolate agent',
-    { halt_reason: 'isolation_failed' })
-  if (isolateBlock) return isolateBlock
-
-  worktreeRoot = isolateResult.worktree_root
-  activeBranch = isolateResult.branch
-  selfIsolated = true
-  log(`Self-isolated into ${worktreeRoot} on ${activeBranch} (created: ${isolateResult.created !== false}).`)
-} else {
-  worktreeRoot = isolationCheck.session_cwd
-  activeBranch = isolationCheck.initial_branch
-  log(`Operating in place: ${worktreeRoot} on ${activeBranch}.`)
-}
+// Step 0b — the established workspace: every later phase is anchored to it.
+const worktreeRoot = workspace.workspace_path
+const activeBranch = workspaceBranch(workspace.answer)
+const selfIsolated = true
+log(`Workspace ready: ${worktreeRoot} on ${activeBranch || '(branch not reported)'}.`)
 
 // Step 0b — uncommitted-changes guard, anchored to the established worktree.
 const guardResult = await agent(
@@ -344,8 +259,8 @@ Worktree root: ${worktreeRoot}
 Branch:        ${activeBranch}
 
 1. Run: git -C "${worktreeRoot}" branch --show-current
-   Confirm it equals "${activeBranch}". If it does not, return status="blocked" with a
-   message saying the branch changed — that is a bug, quick-fix must never switch branches.
+   ${activeBranch ? `Confirm it equals "${activeBranch}". If it does not, return status="blocked" with a
+   message saying the branch changed — that is a bug, quick-fix must never switch branches.` : 'Report it; the workspace maker named no branch to compare against.'}
 
 2. Run: git -C "${worktreeRoot}" status --porcelain
    Check whether "${target_file}" appears in the output.
@@ -452,6 +367,12 @@ if (acBlock) return acBlock
 const { ac_id, ac_path, parent_ac_path, component_id, ac_title } = acResult
 log(`AC created: ${ac_id} at ${ac_path} (parent back-linked: ${parent_ac_path})`)
 
+// BO-4400f-1: a shell step (ADR-030) creates this run's labelled scratch item, owned by $PPID; process-starting
+// dispatches get scratchEnvNote and the mutation-proof/PR-body files live in scratchDir. Fail-open: /tmp, no note.
+const scratchItem = ((await agent(`From the working copy ${worktreeRoot}, run this one command and return its JSON {"item": "<abs path>"} verbatim, or {"item": null} if it fails: python {{config.output_root}}/scripts/scratch.py new-item "quick-fix-${ac_id}-$PPID" quick-fix --owner-pid $PPID`, { agentType: 'status-checker', label: 'scratch-item', phase: 'Red Phase', schema: { 'type': 'object', 'properties': { 'item': { 'type': ['string', 'null'] } } } })) || {}).item
+const scratchDir = typeof scratchItem === 'string' && scratchItem ? scratchItem : '/tmp'
+const scratchEnvNote = scratchDir === '/tmp' ? '' : `\n\nSCRATCH (BO-4400f-1): start every process with TMPDIR, TEMP and TMP set to "${scratchDir}"; never write scratch into the project root, debugging/logs/, test-logs/ or the system temp folder.`
+
 // Phase 2 — Red phase (test-writer, then strict verification)
 
 phase('Red Phase')
@@ -470,7 +391,7 @@ The test must FAIL (red phase) against the current unmodified code. It should ex
 
 Assert on OBSERVABLE BEHAVIOUR — the value returned, the state changed, the exit code. Do not write a test that greps the source for a string: such a test passes against dead code and cannot tell a wired fix from an inert one. Where the behaviour has a natural inverse, add a negative control so the assertion is tied to the fix rather than to an empty fixture or a load failure.
 
-Return the absolute path to the test file you created as test_file.`,
+Return the absolute path to the test file you created as test_file.` + scratchEnvNote,
   { label: 'test-writer', phase: 'Red Phase', schema: TEST_WRITER_SCHEMA, agentType: 'test-writer' }
 )
 
@@ -523,7 +444,7 @@ Test file:     ${testFile}
 ${STRICT_NOTE}
 
 EXPECTED: the test FAILS (the bug is not fixed yet).
-Return passed=true if it passes, passed=false if it fails, plus the failure message or output summary.`,
+Return passed=true if it passes, passed=false if it fails, plus the failure message or output summary.` + scratchEnvNote,
   { label: 'red-verify/strict', phase: 'Red Phase', schema: TEST_RUNNER_SCHEMA, agentType: 'test-runner' }
 )
 
@@ -664,7 +585,7 @@ earlier phases, so they always show up dirty in git status by the time you run i
   - ${parent_ac_path}  (parent AC, back-linked to the one above)
   - ${testFile}         (test written by test-writer in the Red Phase)
 extra_files[] is for genuinely unexpected files beyond ${target_file} and the three
-paths above — name only those.`,
+paths above — name only those.` + scratchEnvNote,
   { label: 'python-coder/fix', phase: 'Fix', schema: FIX_SCHEMA, agentType: 'python-coder' }
 )
 
@@ -735,7 +656,7 @@ Test file:     ${testFile}
 ${STRICT_NOTE}
 
 EXPECTED: the test PASSES (the bug has been fixed).
-Return passed=true if it passes, passed=false if it fails, plus the failure message or output summary.`,
+Return passed=true if it passes, passed=false if it fails, plus the failure message or output summary.` + scratchEnvNote,
   { label: 'green-verify/strict', phase: 'Green Phase', schema: TEST_RUNNER_SCHEMA, agentType: 'test-runner' }
 )
 
@@ -789,7 +710,7 @@ New test:      ${testFile}
 
 Judge only against what these tests did BEFORE the fix. A test already broken on this branch
 for unrelated reasons is not collateral damage — if you cannot tell, say which ones you were
-unsure about rather than guessing.`,
+unsure about rather than guessing.` + scratchEnvNote,
   { label: 'related-tests/strict', phase: 'Green Phase', schema: TEST_RUNNER_SCHEMA, agentType: 'test-runner' }
 )
 
@@ -817,24 +738,24 @@ Test file:     ${testFile}
 DO NOT USE git stash. The stash stack is shared with every other session in this
 repository and an unqualified pop takes the top entry, which may not be yours — that
 recipe has already destroyed a concurrent session's uncommitted work. Revert through two
-files in /tmp instead.
+files in ${scratchDir} instead.
 
 Run these as single, simple commands, in order:
 
-1. cp "${worktreeRoot}/${target_file}" "/tmp/quickfix-${ac_id}-fixed.bak"
-2. git -C "${worktreeRoot}" show "HEAD:${target_file}" > "/tmp/quickfix-${ac_id}-head.orig"
+1. cp "${worktreeRoot}/${target_file}" "${scratchDir}/quickfix-${ac_id}-fixed.bak"
+2. git -C "${worktreeRoot}" show "HEAD:${target_file}" > "${scratchDir}/quickfix-${ac_id}-head.orig"
    This must exit 0 and leave a non-empty file. If it does not, STOP here and report
    red_without_fix=false with the reason — nothing has been overwritten yet, and the fix is
    still in place. Never redirect git show straight over "${target_file}": the shell
    truncates the target before git runs, so a failed lookup would destroy the fix.
-3. cp "/tmp/quickfix-${ac_id}-head.orig" "${worktreeRoot}/${target_file}"
+3. cp "${scratchDir}/quickfix-${ac_id}-head.orig" "${worktreeRoot}/${target_file}"
 4. AC_ENFORCE_STRICT=1 python -m pytest "${testFile}" -v
    EXPECTED: FAIL. Record the result as red_without_fix (true when it fails).
-5. cp "/tmp/quickfix-${ac_id}-fixed.bak" "${worktreeRoot}/${target_file}"
+5. cp "${scratchDir}/quickfix-${ac_id}-fixed.bak" "${worktreeRoot}/${target_file}"
 6. AC_ENFORCE_STRICT=1 python -m pytest "${testFile}" -v
    EXPECTED: PASS. Record the result as green_with_fix_restored.
 
-Then run: diff -q "/tmp/quickfix-${ac_id}-fixed.bak" "${worktreeRoot}/${target_file}"
+Then run: diff -q "${scratchDir}/quickfix-${ac_id}-fixed.bak" "${worktreeRoot}/${target_file}"
 and set fix_restored=true only when it exits 0 with no output. Do not infer the restore
 from git status — a path showing as modified only proves it differs from HEAD, which a
 partial or corrupted restore does too.
@@ -842,10 +763,10 @@ partial or corrupted restore does too.
 RESTORING THE FIX IS MANDATORY, on the failing path as much as the passing one: run step 5
 even when step 4 came out green. If the restore fails for any reason, say so explicitly and
 set fix_restored=false rather than continuing — the run must not proceed to commit with the
-fix reverted. Name /tmp/quickfix-${ac_id}-fixed.bak as the file that holds it.
+fix reverted. Name ${scratchDir}/quickfix-${ac_id}-fixed.bak as the file that holds it.
 
 Set status="ok" only when red_without_fix=true AND green_with_fix_restored=true AND
-fix_restored=true.`,
+fix_restored=true.` + scratchEnvNote,
   { label: 'mutation-proof', phase: 'Green Phase', schema: MUTATION_SCHEMA }
 )
 
@@ -857,8 +778,8 @@ function mutationProofBlock(haltReason, message) {
 if (!mutationResult || mutationResult.status === 'blocked' ||
     mutationResult.fix_restored !== true) {
   return mutationProofBlock('mutation_proof_incomplete', mutationResult
-    ? `Mutation proof did not complete cleanly.\n\n  red without fix:      ${mutationResult.red_without_fix}\n  green with fix back:  ${mutationResult.green_with_fix_restored}\n  fix restored:         ${mutationResult.fix_restored}\n\n${mutationResult.message || ''}\n\nIf fix_restored is false the fix is NOT in the working tree — recover it with "cp /tmp/quickfix-${ac_id}-fixed.bak ${worktreeRoot}/${target_file}" before doing anything else.`
-    : `Mutation-proof agent returned null — the fix may have been left reverted. Compare "${worktreeRoot}/${target_file}" against "/tmp/quickfix-${ac_id}-fixed.bak" and copy it back if they differ, before continuing.`)
+    ? `Mutation proof did not complete cleanly.\n\n  red without fix:      ${mutationResult.red_without_fix}\n  green with fix back:  ${mutationResult.green_with_fix_restored}\n  fix restored:         ${mutationResult.fix_restored}\n\n${mutationResult.message || ''}\n\nIf fix_restored is false the fix is NOT in the working tree — recover it with "cp ${scratchDir}/quickfix-${ac_id}-fixed.bak ${worktreeRoot}/${target_file}" before doing anything else.`
+    : `Mutation-proof agent returned null — the fix may have been left reverted. Compare "${worktreeRoot}/${target_file}" against "${scratchDir}/quickfix-${ac_id}-fixed.bak" and copy it back if they differ, before continuing.`)
 }
 
 if (mutationResult.red_without_fix !== true || mutationResult.green_with_fix_restored !== true) {
@@ -1010,7 +931,7 @@ Run single, simple commands only.
    anything — do not omit them just because the message text also mentions the compare URL.
 
 5. On confirmation, write the PR body to a FILE with the Write tool (for example
-   /tmp/quick-fix-pr-body-${ac_id}.md) and pass it with --body-file:
+   ${scratchDir}/quick-fix-pr-body-${ac_id}.md) and pass it with --body-file:
      gh pr create --base main --head "${activeBranch}" --title "<title>" --body-file "<path>"
    NEVER pass the body inline with --body. The shell interpolates backticks inside it: a body
    containing a backticked identifier has been published as "<identifier>: command not found".

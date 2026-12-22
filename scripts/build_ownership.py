@@ -73,6 +73,7 @@ import os
 from pathlib import Path
 
 from build_colors import warn as _warn
+from build_shim_env import kept_link
 
 # Hardcoded "build_phases", not __name__: _load_clean_ledger/_save_clean_ledger
 # moved here from build_phases.py (headroom pass, ADR-041 review) but must
@@ -282,7 +283,7 @@ def resolve_shim_ownership_veto(
         otherwise None.
     """
     if strategy == "copy":
-        return None
+        return kept_link(canonical_path, canonical_rel, output_rel)  # BO-4300b-4-ii; None unless the maker asks
     verdict = owns_installed_path(canonical_path)
     if verdict == "package_produced":
         return None
@@ -749,4 +750,10 @@ def _create_file_shim(canonical: Path, source: Path, strategy: str) -> str:
 #   resolve_removal_verdict's co-claimed carve-out to any strategy (not just
 #   "copy"); added detect_capability_collisions(). Full account in
 #   build_capability_merge.py's own DECISION HISTORY. (#BP-1500g-2)
+# - 2026-12-09 [python-coder/BO-4300b-4-ii]: resolve_shim_ownership_veto's copy
+#   branch returns build_shim_env.kept_link (None unless the workspace maker
+#   asks): a shim path already linked to the shim's own output is left in
+#   place instead of being replaced by a copy. Both shim loops pass through
+#   here, so build_helpers.py (over its size limit) is untouched.
+#   (#TICKETLESS reason=quick-fix-ac-first) (ADR-018)
 # ====================================================================

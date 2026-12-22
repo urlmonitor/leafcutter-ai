@@ -1,0 +1,64 @@
+id: RM-200a-1
+title: "A phase states which requirement trees make up its work"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given phase_2 states its work by naming two requirement roots — one whole top-level
+    requirement, and one single feature belonging to a different top-level requirement
+    whose remaining features it does not name
+  When the roadmap is read
+  Then phase_2's work is exactly those two trees: the whole first requirement, and only
+    that one feature of the second, whose sibling features are no part of phase_2
+  And the work is taken only from what the phase named — no requirement joins a phase
+    because it shares a product area, an id prefix or a title with one that was named
+  And splitting a named feature into further sub-requirements changes what is counted
+    beneath it but never changes which roots the phase named, so re-describing a
+    requirement never requires an edit to the roadmap
+  And a phase may name roots at either granularity, whole top-level requirement or
+    single feature, and may mix both in one phase
+  And the phase states them in one place, a list of requirement ids named "ac_roots",
+    which is the only thing that decides what the phase contains
+depends_on:
+  - RM-200a
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+  - path: config/roadmap.schema.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "The resolved per-phase selection — each phase's named roots and the requirement leaves beneath them — consumed by the product-area grouping, the delivery-progress figure and the audit"
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-16
+amended_by:
+  - action: ported
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Re-authored from RM-100d-3 (now superseded_by RM-200a-1) so the selection behaviour has its own home under RM-200a. Criteria carried across verbatim, all five clauses; parent changed from RM-100d to RM-200a."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Ported from RM-100d-3 on 2026-12-16. Selection is a planning choice, deliberately
+  independent of how requirements are decomposed, so the schedule never mutates the
+  specification. Product-area differentiation (RM-100d-1/-2), the delivery-progress
+  figure (RM-100e-9) and the audit (RM-200b-*) consume the selection this record
+  defines; they depend on this id, not on the retired RM-100d-3. The single-source
+  guarantee at benefit level is RM-200d; the "only thing that decides" clause here is
+  the concrete selection rule that guarantee rests on, not a second statement of it.

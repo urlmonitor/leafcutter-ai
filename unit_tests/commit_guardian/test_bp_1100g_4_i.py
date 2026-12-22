@@ -175,7 +175,7 @@ class TestPastedClaimIsNotRefusedAndWordedPromisedAndClaimed(unittest.TestCase):
             format_refusal,
         )
 
-        ac_id = "ZZ-BP1100G4I-DEMO1"
+        ac_id = "ZZ-92101a-1"
         behaviour_text = "the zz demo one widget is reached the way the product is really used"
         ticket_content = _build_ticket_fixture(
             [
@@ -259,7 +259,7 @@ class TestOutcomeIsByteIdenticalUnderAWholesaleBodySwap(unittest.TestCase):
             format_refusal,
         )
 
-        ac_id = "ZZ-BP1100G4I-SWAP"
+        ac_id = "ZZ-92103a-1"
         angle = "reachability"
         behaviour_text = "the zz swap widget is reached the way the product is really used"
         ticket_content = _build_ticket_fixture(
@@ -393,7 +393,7 @@ class TestInvarianceHoldsThroughTheDeployedHook(unittest.TestCase):
             "a missing deployed module is a failure, not a reason to skip",
         )
 
-        ac_id = "ZZ-BP1100G4I-DEPLOYEDINVARIANCE"
+        ac_id = "ZZ-92102a-1"
         angle = "reachability"
         behaviour_text = (
             "the zz deployed invariance widget is reached the way the "

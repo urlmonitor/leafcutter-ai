@@ -1,0 +1,109 @@
+id: DK-800b-1-ii
+title: "An answer inside a three-way undecided band is unsure"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given decision.assess with a three-way cut t = 0.80, so its undecided band runs from 0.20 to
+    0.80,
+  And Jev answers one satisfies question with probability 0.55 and confidence 0.90,
+  When the template evaluates the answer,
+  Then the answer is unsure with reason code undecided_band,
+  And a choice answer whose chosen option has probability 0.45 against a node minimum selected
+    probability of 0.60 is also unsure with reason code undecided_band.
+depends_on:
+  - DK-800b-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/unsure.py
+  state: to_be_created
+it_requirements:
+- Every threshold the unsure check reads (minimum confidence, minimum selected probability, three-way
+  cut, whether a node requires a confidence) comes from the kernel configuration; none is hard-coded,
+  and a node that already has a threshold key reuses it instead of a duplicate.
+- 'The unsure check is deterministic: the same answer and configuration always yield the same reason codes,
+  in the fixed order of ADR-087 §3.'
+- The three-way band reuses the cut decision.assess already uses in combine._outcome; it is not a second
+  copy of the threshold.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the answer is unsure with reason code undecided_band
+  needs_test: true
+  reason: The band boundaries are computed from the cut, so an off-by-one comparison would misclass answers.
+- clause: a choice answer whose chosen option has probability 0.45 against a node minimum selected probability
+    of 0.60 is also unsure with reason code undecided_band
+  needs_test: true
+  reason: The selected-probability gate for choice answers is a separate comparison that needs its own
+    check.
+notes: |
+  Source: ADR-087 §3 undecided_band (combine._outcome three-way band,
+  kernel/capabilities/decision/combine.py; retrieval-needs _noul / _choice; routing
+  min_selected_probability).
+test_spec:
+- name: test_probability_055_with_cut_080_is_undecided_band
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Noul answers at 0.55, 0.20, 0.80, 0.19 and 0.81 with confidence 0.90 against cut 0.80: 0.55 is [undecided_band]; the edges follow combine._outcome. The test changes config.decision''s cut and checks the unsure check moves with it, proving the cut is reused, not copied.'
+  proves_clause: the answer is unsure with reason code undecided_band
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_choice_pick_045_below_min_selected_probability_060_is_undecided_band
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: ChoiceAnswer whose chosen option is at 0.45 against node minimum selected probability 0.60 yields [undecided_band]; at 0.70 it is not unsure.
+  proves_clause: a choice answer whose chosen option has probability 0.45 against a node minimum selected probability of 0.60 is also unsure with reason code undecided_band
+  code_file: kernel/capabilities/jev_fallback/unsure.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_decision_executor_undecided_band_answer_reaches_host_handoff
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: DecisionExecutor().ainvoke with script_decision satisfies probability 0.55 returns a WAITING result with a host proposal.
+  proves_clause: the answer is unsure with reason code undecided_band
+  code_file: kernel/capabilities/decision/combine.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/capabilities/decision/combine.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings: []
+file_findings_opened_files: []

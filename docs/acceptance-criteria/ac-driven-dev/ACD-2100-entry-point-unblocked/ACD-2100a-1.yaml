@@ -9,7 +9,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 roadmap_phase: phase_1
 criteria: |
   Given two copies of the worktree setup step exist on the machine -- one inside
@@ -106,10 +106,17 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-08-25
-amended_by: []
+amended_by:
+- reason: "work_status done -> todo. New todo children ACD-2100a-1-i, -ii, -iii and -iv (a run resolves support scripts from the install it came from, per KI-ACD-20260927-repo-anchor-picks-the-in-repo-install-copy) were added, so the composite cannot be done until they are built. Criteria unchanged."
+  by: business-analyst
+  at: 2026-12-21
 superseded_by: null
 covered_by:
 - unit_tests/workflows/test_acd_2100a_1.py
+- ACD-2100a-1-i
+- ACD-2100a-1-ii
+- ACD-2100a-1-iii
+- ACD-2100a-1-iv
 implemented_by:
 - tickets/00_inbox/epics/EPIC-StartingNewWorkTheProperWayAlways/01_TICKET-20260826-ACD-2100a-1.md
 - templates/workflows-js/plan-feature.js

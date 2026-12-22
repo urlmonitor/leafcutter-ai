@@ -79,7 +79,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterable
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = PACKAGE_ROOT / "templates"
@@ -87,6 +87,24 @@ REGISTRY_PATH = PACKAGE_ROOT / "config" / "agent_registry.json"
 SKILLS_TEMPLATE_DIR = TEMPLATES_DIR / "skills"
 
 _log = logging.getLogger(__name__)
+
+
+def run_phase_groups(
+    groups: Iterable[tuple[Path, list[tuple[str, Any]]]],
+    config: dict[str, Any],
+    dry_run: bool,
+    force: bool,
+    heading: Callable[[str], None],
+) -> int:
+    """Run each phase under its group's install root and count emitted files."""
+    total = 0
+    for root, phases in groups:
+        for label, build_phase in phases:
+            heading(label)
+            total += build_phase(root, config, dry_run, force)
+            print()
+    return total
+
 
 
 # ---------------------------------------------------------------------------
@@ -270,7 +288,7 @@ from build_phases_agents_skills import (  # noqa: E402, F401  # re-exported for 
     build_skills,
 )
 from build_phases_workflows import (  # noqa: E402, F401  # re-exported for callers
-    _emit_workflow_variant,
+    _emit_workflow_variant, _workflow_source_bytes,
     build_workflow_scripts,
     build_workflows,
     build_workflow_tools,
@@ -316,17 +334,17 @@ from build_phases_reachability import (  # noqa: E402, F401  # re-exported for c
     _resolve_declared_workflows_enabled,
     check_command_reachability,
 )
+from build_phases_standalone_agent import build_standalone_agent_runtime  # noqa: E402, F401
 from build_phases_collisions import (  # noqa: E402, F401  # re-exported for callers
     detect_deploy_collisions,
     _per_platform_mappings,
-)
-from build_phases_collisions import (  # noqa: E402
     _compute_phase_mappings as _compute_phase_mappings_impl,
 )
 from build_phases_clean import (  # noqa: E402, F401  # re-exported for callers
     _MANAGED_ARTIFACT_DIRS,
     clean_stale_artifacts,
 )
+from build_phases_feedback_writers import run_feedback_writer_check  # noqa: E402, F401  # re-exported (INF-100c-5)
 
 
 def _compute_phase_mappings(
@@ -364,6 +382,7 @@ def _compute_phase_mappings(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-20 [DK-700e-1] Export the CLI install phase. (#TICKETLESS reason=fast-lane-dk-700e-2)
 # - 2026-09-14 [python-coder/bp-size-split]: Split this module into ten new
 #   sibling build_phases_*.py modules, moving every phase function out and
 #   leaving the shared state plus a full re-export surface behind. This file

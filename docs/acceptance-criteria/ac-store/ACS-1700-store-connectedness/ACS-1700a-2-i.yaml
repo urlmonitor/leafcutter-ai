@@ -1,0 +1,55 @@
+id: ACS-1700a-2-i
+title: "An internal failure warns and lets the commit through, and never poses as a clean store"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: superseded_by
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+created_by: "docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/ACS-1700a-2.yaml"
+criteria: |
+  Given the connectedness gate hits an internal failure while running — a record
+    file whose contents cannot be parsed, or a store location that cannot be read,
+  When the gate runs at commit time,
+  Then the commit is not blocked on account of that internal failure,
+  And a warning is emitted naming the failure and the record or location involved,
+  And the warning is reported separately from the connectedness violations, so an
+    internal failure is never presented to the reader as a clean store,
+  And any violation the run had already detected on another record is still
+    reported and still blocks.
+depends_on: [ACS-1700a-2]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - "Fail open on INTERNAL ERROR (script crash, parse error, git failure) is the standing project convention and stays. Fail CLOSED on a real missing-parent violation is the new posture. These two are orthogonal — an implementation that fails open on a missing parent because 'the parent could not be read' violates ACS-1700a-2."
+  - "Coverage must execute the gate against a store containing a deliberately corrupt record file plus a genuinely violating record, and assert both outcomes in the same run."
+delivers_to: null
+expects_from:
+  ac_id: ACS-1700a-2
+  contract: "The fail-closed missing-parent verdict this edge case must not weaken"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - agent: business-analyst
+    date: '2026-12-17'
+    reason: >-
+      Retired per the ACS-1700 / ACS-1400 split. The gap it covered is folded into
+      ACS-1400b-3-i: a record the store-wide run cannot read is named, never counted
+      healthy, and does not hide other findings. criteria and title unchanged.
+superseded_by: ACS-1400b-3-i
+covered_by: []
+implemented_by: []
+notes: |
+  SUPERSEDED 2026-12-17 BY ACS-1400b-3-i. DO NOT BUILD.
+
+  See also ACS-1700e-2: a record that parses but carries no level is NOT an internal
+  failure — it is an unclassified record and goes to the quarantine list.
+change_target: code
+risk_surface: internal

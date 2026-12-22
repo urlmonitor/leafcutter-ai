@@ -34,6 +34,8 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
+from _pause_shell_reply import PAUSE_ECHO_JS, absent_reply, pause_reply, shell_labels  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
+from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
 from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -41,7 +43,7 @@ _PLAN_FEATURE_JS = _WORKTREE_ROOT / "templates" / "workflows-js" / "plan-feature
 _TIMEOUT = 30
 
 _GATE_ID = "final-gate"
-_ADVANCE_MARKER = "apply-approval"
+_ADVANCE_MARKER = "approval-apply"
 _ANSWER = {"gate_id": _GATE_ID, "action": "approve", "priority": "high", "channel": "person"}
 
 _PROSE = (
@@ -56,7 +58,10 @@ def _run(label_responses, run_id):
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses=label_responses,
+        # ACD-300c-4 approval step; ACD-1300e-3: the pause-record steps answer as shell-runner, and the resume's peek and
+        # leftover-draft look-ups see "no record here" (a stdout of pause_store.py's read output) unless a test says otherwise
+        label_responses={**approval_step_replies(), "peek-pause-record": absent_reply(),
+                         "orphan-scan-pause-record": absent_reply(), **shell_labels(label_responses)},
         args={"run_id": run_id, "resume_answer": dict(_ANSWER)},
     )
     assert result.error == "", f"Harness error: {result.error}"
@@ -73,7 +78,7 @@ class TestPauseRecordReadRetry(unittest.TestCase):
         # covers: ACD-2100c-3-ii
         # angle: criterion
         """First read reply is prose; the retry returns a valid record. The
-        person's approval must be applied (apply-approval dispatched), not
+        person's approval must be applied (approval-apply dispatched), not
         lost as nothing_to_resume.
 
         RED today: no retry exists, prose -> recCheck=null -> nothing_to_resume.
@@ -133,7 +138,7 @@ class TestPauseRecordReadRetry(unittest.TestCase):
         """Negative control: a parseable {exists:false} is a genuine absent
         record -- nothing_to_resume, no retry, nothing applied.
         """
-        result = _run({"read-pause-record": {"exists": False, "stale": False, "record": None}},
+        result = _run({"read-pause-record": pause_reply({"exists": False, "stale": False, "record": None})},
                       "acd2100c3ii-absent")
         terminal = result.result or {}
         labels = [c.label for c in result.agent_calls]
@@ -200,18 +205,25 @@ def _drive(call_js, replies):
     """
     from workflows.test_acd_2100c_1 import _assemble_gate_machinery_source
 
+    # ACD-1300e-3: every pause-record reply is a shell-runner result carrying the store's output (or damaged text) as stdout.
+    pause_labels = ("pause-persist", "pause-persist-verify", "read-pause-record", "clear-pause-record", "clear-pause-record-verify")
+    replies = {"pause-persist": [{"ok": True}], **replies}
+    replies = {k: ([pause_reply(r) for r in v] if k in pause_labels else v) for k, v in replies.items()}
+
     driver = (
         "'use strict';\n"
         "const __calls__ = []; const __logs__ = []; const __n__ = {};\n"
+        + PAUSE_ECHO_JS +
         f"const __replies__ = {json.dumps(replies)};\n"
         "async function agent(prompt, opts) {\n"
         "  const label = opts && opts.label;\n"
         "  __calls__.push({ label: label, prompt: prompt });\n"
+        "  __pauseNote(label, prompt);\n"
         "  const base = String(label).replace(/-retry-\\d+$/, '');\n"
         "  const list = __replies__[base];\n"
         "  if (!list) { return { ok: true, status: 'ok' }; }\n"
         "  const n = __n__[base] || 0; __n__[base] = n + 1;\n"
-        "  return list[Math.min(n, list.length - 1)];\n"
+        "  return __pauseEcho(label, list[Math.min(n, list.length - 1)]);\n"
         "}\n"
         "function log(m) { __logs__.push(String(m)); }\n\n"
         + _assemble_gate_machinery_source()

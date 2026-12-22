@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-09-21'
-last_updated: '2026-09-21'
+last_updated: '2026-12-14'
 components:
   - ac_driven_dev
 related_docs:
@@ -19,8 +19,9 @@ related_docs:
 - **Severity:** high — the silent half is a phantom-done vector: the generated ticket
   omits precisely the two phases that verify the AC was satisfied before commit
 - **Status:** open
-- **Occurrences:** 1 (2026-09-21, BO-4100 — all 33 records)
-- **First seen:** 2026-09-21 · **Last seen:** 2026-09-21
+- **Occurrences:** 2 (2026-09-21, BO-4100, all 33 records; 2026-12-14, GE-117, all 23
+  leaf records; see Occurrence 2 at the end)
+- **First seen:** 2026-09-21 · **Last seen:** 2026-12-14
 - **Where:** `scripts/ac_store/generate_ticket_from_ac.py` — the branch that selects the
   computed-gates path over the legacy path, gated on `risk_surface` being present;
   `config/guardrail_gates.yaml` for the value-to-agent mapping;
@@ -95,3 +96,24 @@ validator catches it at authoring time, or make the generator fail closed when t
 is absent rather than silently taking the legacy path. The current arrangement — optional
 upstream, required downstream, and load-bearing in between — is the part that makes the
 failure invisible.
+
+---
+
+## Occurrence 2 — 2026-12-14: GE-117, a whole epic on the legacy path, merged
+
+- **Where seen:** `EPIC-EveryPieceOfCodeDeclaresWhichRequirement` (23 tickets, generated
+  2026-11-17), merged to `main` in PR #1471 (`6ad70f7a6`).
+- **What:** none of the 23 GE-117 leaf records carries `risk_surface`, and none of the 23
+  generated tickets does either. All 23 took the legacy path. No ticket's `agents:` map names
+  `ac-validator`, `ac-fulfillment-gate`, `architect-review` or `documentation-verifier`.
+  Sixteen of the 23 are `change_target: code` tickets that build a commit-time guardrail.
+- **Why it reached main this time:** the loud half did not stop it. `ticket_frontmatter_guard`
+  is a Claude Code edit hook, not a pre-commit hook or a CI check. It fired on the first hand
+  edit of five of the tickets. The commit that added all 23 then passed every pre-commit hook,
+  and the PR passed every required CI check. So the loud half is loud only to someone who
+  edits a generated ticket in a Claude Code session. Merging a generated epic as-is is
+  silent.
+- **State on main:** unrepaired. The tickets are still `todo`. Before driving the epic, add
+  `risk_surface` to the 23 records (the sibling GE-124 epic uses `contract_boundary` on all
+  of its tickets; see the note above on why not to use `internal`) and regenerate. Patching
+  only the tickets' frontmatter would not add the missing phases.

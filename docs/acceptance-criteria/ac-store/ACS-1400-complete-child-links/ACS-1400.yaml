@@ -15,11 +15,13 @@ criteria: |
 
   When a requirement is made of smaller parts, whether it is finished depends
   entirely on which parts get counted. Today a part can exist while the thing it
-  belongs to holds no record of it, so a finished claim can be measured against a
-  smaller set than really exists and still look completely convincing. This goal
-  makes the recorded set of parts match the real one, so a finished claim is
-  judged against everything it covers. Where a record is deliberately incomplete,
-  that is recognised as a decision rather than repaired as a fault.
+  belongs to holds no record of it, or while the thing it belongs to does not
+  exist at all. A finished claim can then be measured against a smaller set than
+  really exists and still look completely convincing. This goal makes the recorded
+  set of parts match the real one, and it makes sure no part sits in the store
+  with nothing above it to be counted by. A finished claim is then judged against
+  everything it covers. Where a record is deliberately incomplete, that is
+  recognised as a decision rather than repaired as a fault.
 depends_on: []
 doc_links:
   - path: scripts/ac_store/scan_ac_orphans.py
@@ -60,7 +62,23 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-09-08
-amended_by: []
+amended_by:
+  - agent: product-owner
+    date: '2026-12-16'
+    reason: >-
+      Widened on the user's ruling of 2026-12-16: ACS-1400 is the store's ONE
+      specification for "every parent lists every child / no orphans / bulk
+      repair". It absorbs the overlapping parent-link rule of ACS-1700a (now
+      superseded by ACS-1400a/b/c) and the record-side repair of ACS-1700d. The
+      value statement gains the one population ACS-1700a covered and this L0 did
+      not name: a part whose parent does not exist at all. This L0's posture
+      (report first, block once earned) is confirmed as the store's posture, and
+      ACS-1700's block-now posture is withdrawn. No L1 is added. The folded
+      behaviours land as L2/L3 work under ACS-1400a/b/c through the business
+      analyst (hand-off in
+      docs/acceptance-criteria/ac-store/ACS-1700-store-connectedness/README.md).
+      The 47-versus-1,086 population disagreement between the two trees is
+      unreconciled. See ACS-1700's notes.
 superseded_by: null
 covered_by:
   - ACS-1400a

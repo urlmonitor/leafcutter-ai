@@ -43,6 +43,14 @@ ARCHITECTURE: Two public phase functions, re-exported from build_phases.py so
     ships and resolves at import time exactly the way build_precommit.py and
     build_phases_knowledge.py already do, with no deploy-manifest entry
     required.
+
+    AR-400d-2-ii: both phases tell ``project_ability_slots`` the project's
+    abilities area and the ids any agent marks ``provided_by: project``.
+    ``_skill_deploy_files`` then returns nothing for such an id the project
+    supplies (the project's copy is never overwritten, and the build manifest
+    enumerates the same empty set), and ``build_skills`` marks the packaged copy
+    it deployed into an EMPTY project slot as a fallback so a later build can
+    tell it from a copy the project put there.
 """
 
 from __future__ import annotations
@@ -52,6 +60,9 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import agent_grant_delivery_gate as _grants
+import agent_preparation_delivery as _prep
+import project_ability_slots as _slots
 from build_capability_merge import (
     detect_skill_local_changes,
     propagate_capability_winner,
@@ -62,6 +73,71 @@ from template_compiler import (
     compile_skill_template,
     parse_frontmatter,
 )
+
+# ---------------------------------------------------------------------------
+# Role-catalog manifest (DK-700a-5-i)
+# ---------------------------------------------------------------------------
+
+#: Filename of the build-generated role-catalog manifest, written at the
+#: installed runtime root (never hand-authored, never checked into the
+#: package source tree — see test_catalog_has_no_second_hand_authored_role_list).
+_ROLE_CATALOG_FILENAME = "role_catalog.json"
+_ROLE_CATALOG_VERSION = 1
+
+#: Platforms whose compiled output the role catalog may reference as a
+#: role's installed ``compiled_prompt``, tried in order; the first active one
+#: with a real output directory wins (generic — no per-role choice).
+_ROLE_CATALOG_PLATFORM_PRIORITY = ("claude", "antigravity")
+
+
+def _build_role_catalog(
+    agents_list: list[dict[str, Any]],
+    agents_template_dir: Path,
+    compiled_subpath: str,
+) -> dict[str, Any]:
+    """Build the role-catalog manifest from the canonical templates and active registry.
+
+    One entry per active role (neither ``deprecated`` nor ``legacy_only``),
+    each read from that role's own canonical template self-description and
+    frontmatter BEFORE the platform-header filter (``_build_output_header``)
+    strips it — never from the already-compiled, header-filtered output, and
+    never from a second, hand-authored role list.
+
+    Args:
+        agents_list: Agent dicts loaded from ``agent_registry.json``.
+        agents_template_dir: Absolute path to ``templates/agents/``.
+        compiled_subpath: The active platform's output subdirectory
+            (e.g. ``"agents"``) that ``compiled_prompt`` references resolve under.
+
+    Returns:
+        A versioned manifest dict: ``{"version": int, "roles": {role_id: entry}}``.
+    """
+    active_by_id = {
+        agent["id"]: agent
+        for agent in agents_list
+        if not agent.get("deprecated") and not agent.get("legacy_only")
+    }
+    roles: dict[str, Any] = {}
+    for role_id in sorted(active_by_id):
+        template_path = agents_template_dir / f"{role_id}.md"
+        if not template_path.is_file():
+            continue
+        frontmatter, _ = parse_frontmatter(template_path.read_text(encoding="utf-8"))
+        roles[role_id] = {
+            "compiled_prompt": f"{compiled_subpath}/{template_path.name}",
+            # A document-relative JSON Pointer keeps the full declaration with the
+            # installed role, including roles with multiple output types. These
+            # describe results and mutations and do not authorize any operation.
+            "output_contract": f"{_ROLE_CATALOG_FILENAME}#/roles/{role_id}/contract",
+            "contract": {
+                "produces": frontmatter.get("produces"),
+                "outputs": frontmatter.get("outputs", []),
+                "mutates": frontmatter.get("mutates", []),
+            },
+            "produces": frontmatter.get("produces"),
+        }
+    return {"version": _ROLE_CATALOG_VERSION, "roles": roles}
+
 
 # ---------------------------------------------------------------------------
 # Components-table injection helpers (ACS-300k-1)
@@ -142,7 +218,7 @@ def _build_components_table(components_json_path: Path) -> str:
     return "\n".join([header_row, sep_row] + rows)
 
 
-def _inject_components_table(text: str, package_root: Path) -> str:
+def _inject_components_table(text: str, package_root: Path, agent: str | None = None) -> str:
     """Replace the ``{{components_table}}`` placeholder with a Markdown table.
 
     Reads ``docs/components.json`` from *package_root* and generates a table
@@ -154,16 +230,15 @@ def _inject_components_table(text: str, package_root: Path) -> str:
         text: Template text that may contain ``{{components_table}}``.
         package_root: Absolute path to the package root; ``docs/components.json``
             is resolved relative to it.
+        agent: Compiled-prompt file stem. When given, the table is registered
+            as a preparation for that agent (AR-300b-2); None renders only.
 
     Returns:
         Text with ``{{components_table}}`` replaced by the Markdown table.
     """
-    placeholder = "{{components_table}}"
-    if placeholder not in text:
-        return text
-    components_json_path = package_root / "docs" / "components.json"
-    table = _build_components_table(components_json_path)
-    return text.replace(placeholder, table)
+    path = package_root / "docs" / "components.json"
+    return _prep.inject_prepared_placeholder(
+        text, "components_table", agent, lambda: _build_components_table(path))
 
 
 def build_agents(target_root: Path, config: dict[str, Any],
@@ -172,10 +247,12 @@ def build_agents(target_root: Path, config: dict[str, Any],
 
     Skips helper files whose names start with ``_`` (e.g. ``_signoff_block.md``).
 
-    Registry injection (ticket 29): loads ``agent_registry.json`` once and passes
-    the agents list, registry path, and skills root to ``compile_agent_template``
-    so that ``{{my_spawn_allowlist}}``, ``{{my_skills_used}}``, and
-    ``{{registry_phase_agents_table}}`` placeholders are resolved at compile time.
+    Registry injection: loads ``agent_registry.json`` once and passes the agents
+    list, registry path, and skills root to ``compile_agent_template`` so that
+    ``{{registry_phase_agents_table}}`` and the other table placeholders are
+    resolved at compile time, and each agent's skills table and sub-agent
+    section are appended from its own frontmatter declaration (the
+    ``{{my_skills_used}}`` / ``{{my_spawn_allowlist}}`` placeholders are retired).
     When the registry is absent, compilation proceeds without injection (graceful
     degradation — unresolved placeholders remain as-is in the compiled output).
 
@@ -190,9 +267,12 @@ def build_agents(target_root: Path, config: dict[str, Any],
     """
     import build_phases as _bp
 
+    _prep.reset_preparations()  # AR-300b: a fresh registry per agents phase
     agents_template_dir = _bp.TEMPLATES_DIR / "agents"
     if not agents_template_dir.exists():
         return 0
+    _grants.note_agents_source(agents_template_dir)  # AR-300a: the grant-delivery gate reads declarations from here
+    _slots.configure(target_root / "skills", agents_template_dir)  # AR-400d: the project's abilities area + marked ids
 
     # Load registry once for the whole phase (ticket 29)
     agents_list = _load_registry(_bp.REGISTRY_PATH)
@@ -229,7 +309,8 @@ def build_agents(target_root: Path, config: dict[str, Any],
 
         # Inject {{components_table}} placeholder after all other compilation
         # steps so the generated table is always fresh (ACS-300k-1).
-        compiled = _inject_components_table(compiled, _bp.PACKAGE_ROOT)
+        compiled = _inject_components_table(compiled, _bp.PACKAGE_ROOT, template_file.stem)
+        _prep.note_compiled_agent(target_root, compiled)
 
         for platform, is_active in platforms.items():
             if not is_active:
@@ -257,7 +338,7 @@ def build_agents(target_root: Path, config: dict[str, Any],
                     platform,
                     exc,
                 )
-                raise OSError(
+                raise OSError(  # noqa: TRY003 -- pre-existing BP-100n-3 diagnostic message
                     f"platform {platform!r} is unverified: cannot write "
                     f"deployed agent definition {output_path}: {exc}"
                 ) from exc
@@ -267,7 +348,84 @@ def build_agents(target_root: Path, config: dict[str, Any],
                 if not dry_run:
                     print(f"  {output_subpath}/{template_file.name}")
 
+    written += _emit_role_catalog(
+        target_root, agents_list, agents_template_dir, platforms, platform_dirs, dry_run, force,
+    )
     return written
+
+
+def _role_catalog_compiled_subpath(
+    platforms: dict[str, bool], platform_dirs: dict[str, str | None],
+) -> str | None:
+    """Return the first active platform's output subdirectory, in priority order.
+
+    Args:
+        platforms: Which platforms are active for this build.
+        platform_dirs: Each platform's output subdirectory (or None).
+
+    Returns:
+        The first active platform's output subdirectory in
+        ``_ROLE_CATALOG_PLATFORM_PRIORITY`` order, or None when no priority
+        platform has both an active flag and a real output directory.
+    """
+    for platform in _ROLE_CATALOG_PLATFORM_PRIORITY:
+        if platforms.get(platform) and platform_dirs.get(platform):
+            return platform_dirs[platform]
+    return None
+
+
+def _emit_role_catalog(
+    target_root: Path,
+    agents_list: list[dict[str, Any]] | None,
+    agents_template_dir: Path,
+    platforms: dict[str, bool],
+    platform_dirs: dict[str, str | None],
+    dry_run: bool,
+    force: bool,
+) -> int:
+    """Write the role-catalog manifest from the canonical templates and active registry.
+
+    Built from the same canonical templates and registry ``build_agents()``
+    already read -- never a parallel compile path, never a second
+    hand-authored role list (DK-700a-5-i). Graceful degradation mirrors the
+    rest of that phase: when the registry is absent (``agents_list`` is
+    None) or no platform's compiled output has an install-relative home,
+    the manifest is skipped entirely rather than emitted with unresolvable
+    references.
+
+    Args:
+        target_root: Absolute path to the target project root directory.
+        agents_list: Agent dicts loaded from ``agent_registry.json``, or
+            None when the registry was absent.
+        agents_template_dir: Absolute path to ``templates/agents/``.
+        platforms: Which platforms are active for this build.
+        platform_dirs: Each platform's output subdirectory (or None).
+        dry_run: When True, logs intent but writes nothing.
+        force: When True, overwrites an existing manifest.
+
+    Returns:
+        1 if the manifest was written (or would be, in dry-run mode); 0 otherwise.
+    """
+    import build_phases as _bp
+
+    if agents_list is None:
+        return 0
+    compiled_subpath = _role_catalog_compiled_subpath(platforms, platform_dirs)
+    if compiled_subpath is None:
+        return 0
+    catalog = _build_role_catalog(agents_list, agents_template_dir, compiled_subpath)
+    catalog_json = json.dumps(catalog, indent=2, sort_keys=True) + "\n"
+    catalog_path = target_root / _ROLE_CATALOG_FILENAME
+    try:
+        wrote = _bp._write(catalog_path, catalog_json, dry_run, force)
+    except OSError as exc:
+        _bp._log.warning("build_agents: cannot write role catalog %s: %s", catalog_path, exc)
+        raise
+    if not wrote:
+        return 0
+    if not dry_run:
+        print(f"  {_ROLE_CATALOG_FILENAME}")
+    return 1
 
 
 def _skill_is_deprecated(skill_dir: Path) -> bool:
@@ -325,9 +483,14 @@ def _skill_deploy_files(skill_dir: Path) -> list[Path]:
         skill_dir: Absolute path to a single skill's template directory
             (an immediate child of ``templates/skills/``).
 
+    A skill the project supplies itself and some agent marks ``provided_by: project``
+    deploys NOTHING (AR-400d-2-ii): the project's copy is never overwritten.
+
     Returns:
         Sorted list of absolute file paths under ``skill_dir``.
     """
+    if _slots.is_protected(skill_dir.name):
+        return []
     return sorted(
         f for f in skill_dir.rglob("*")
         if f.is_file() and "__pycache__" not in f.parts
@@ -365,6 +528,7 @@ def build_skills(target_root: Path, config: dict[str, Any],
     skills_template_dir = _bp.TEMPLATES_DIR / "skills"
     if not skills_template_dir.exists():
         return 0
+    _slots.configure(target_root / "skills", _bp.TEMPLATES_DIR / "agents")  # AR-400d: protected ids
 
     platforms = config.get("platforms", {
         "claude": True,
@@ -423,6 +587,7 @@ def build_skills(target_root: Path, config: dict[str, Any],
         if is_deprecated:
             continue
 
+        fallback = _slots.is_fallback_candidate(skill_dir.name)  # asked BEFORE the deploy (AR-400d-2-ii)
         deploy_files = _skill_deploy_files(skill_dir)
         rels = [f.relative_to(skills_template_dir) for f in deploy_files]
 
@@ -480,6 +645,8 @@ def build_skills(target_root: Path, config: dict[str, Any],
                         shutil.copy2(template_file, output_path)
                         print(f"  {output_subpath}/{rel}")
                         written += 1
+
+        _slots.write_fallback_marker(skill_dir.name, fallback, dry_run)
 
     if internal_skills and not dry_run:
         _bp._log.info(
@@ -552,4 +719,11 @@ def build_skills(target_root: Path, config: dict[str, Any],
 #   relative file, so the declared winner holds everywhere, not only on
 #   the surface the divergence was detected on. The originating surface's
 #   own file is still never touched. (#BP-1500g-2-i)
+# - 2026-12-21 09:00 [python-coder]: build_agents() now also emits a
+#   versioned role-catalog manifest (role_catalog.json) at the installed
+#   runtime root, built from the same canonical templates and active
+#   registry this phase already reads -- one entry per active role, with
+#   install-relative references, before the platform-header filter runs.
+#   Never a parallel compile path, never a second hand-authored role list.
+#   (#DK-700a-5-i)
 # ====================================================================

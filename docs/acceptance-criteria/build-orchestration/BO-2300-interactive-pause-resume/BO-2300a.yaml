@@ -6,7 +6,7 @@ component: build-orchestration
 level: L1
 status: active
 req_status: draft
-work_status: done
+work_status: in_progress
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -22,7 +22,8 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner-v3
 created: 2026-07-20
-amended_by: []
+amended_by:
+  - reason: "Phantom-done correction (2026-12-14, salvaged from PR #968, re-checked against origin/main a31aa4f7): work_status done -> in_progress. BO-2300a-3 is done, but BO-2300a-1 and BO-2300a-2 are both work_status: todo on main. Both name superseded_by: ACD-2100c-1, yet both still carry status: active, so ac_retirement.is_retired (which requires status superseded or superseded_by) treats them as live children, not retired ones. Under the composite rule (scripts/ac_store/_done_proof_composite.py) live todo children block done. One child done and two open, so in_progress. If BO-2300a-1/-2 are meant to be retired, the fix is to set their status to superseded, and then this composite can be re-derived. That is a separate decision and is not made here. readiness and criteria unchanged."
 superseded_by: null
 covered_by: [BO-2300a-1, BO-2300a-2, BO-2300a-3]
 implemented_by: []

@@ -1,0 +1,254 @@
+id: BP-900i-4
+components:
+  - build_pipeline
+title: "Vendor the install into your repository and a fresh clone works"
+component: build-pipeline
+level: L2
+status: active
+req_status: draft
+readiness: approved
+priority: high
+work_status: not_started
+criteria: |
+  Given a completed consumer install in a foreign project root as established by
+    BP-900i-1,
+  And the consumer keeps that project in a git repository of their own and has
+    committed the deployed output into it, the way an adopter who vendors the
+    output does,
+  When that repository is cloned into a different absolute path sharing no parent
+    directory with the original beyond the filesystem root,
+  And the original project directory is removed before the clone is inspected,
+  Then the clone contains every file and every link the install produced, none
+    reduced to an unreadable placeholder by the commit-and-clone round trip,
+  And every link in the clone resolves to a file or directory inside the clone,
+  And each command the install placed in the project is executed from the clone
+    and completes without reporting a file it cannot find, with no rebuild
+    performed first,
+  And the report names every entry that did not survive the round trip — an
+    unresolved link, or a committed file naming a path that does not exist in the
+    clone — together with the recorded path,
+  And the check is shown to go red on a negative control: a repository in which
+    one committed entry records the absolute path of the machine that produced it
+    is reported as a failure naming that entry after the clone,
+  And that same negative control is shown to be reported as passing by a check
+    that only moves the project on the original machine, so the clone is proven
+    to be the step that catches a committed machine path.
+depends_on:
+  - BP-900i
+  - BP-900i-1
+  - BP-900i-3
+doc_links:
+  - path: unit_tests/portability/_bp900h4_layout_helpers.py
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-016-ci-fresh-clone-test-dependencies.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  reference_file_path: "scripts/ci/check_consumer_install.py"
+  n_location_rule: "1 — one vendored-clone check (commit, clone elsewhere, original removed, then entry survival, link resolution, command execution and committed-path read-back), reachable from the consumer-simulation job's single invocable entry point (this file, or a sibling module it calls). It reuses BP-900i-3's relocation procedure and command inventory rather than re-deriving them."
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "python -m pytest unit_tests/portability/test_bp_900i_4.py unit_tests/portability/test_bp_900i_3.py -q"
+    - "ruff check scripts/ci unit_tests/portability"
+  config_schema_fragment:
+    type: object
+    description: "One finding of the vendored-clone check, plus the separate list of entries excluded from the commit. Shares the core fields check, entry, recorded and reason with the other relocation-harness checks so BP-900i-5 can report all four from one record shape."
+    required:
+      - check
+      - entry
+      - recorded
+      - reason
+    properties:
+      check:
+        const: vendored_clone
+      entry:
+        type: string
+        description: "The entry that did not survive the round trip, as a path relative to the clone root."
+      recorded:
+        type: string
+        description: "The recorded path: the link target as committed, or the absolute path the committed file names."
+      reason:
+        type: string
+        enum:
+          - missing_from_clone
+          - link_reduced_to_placeholder
+          - link_unresolved_in_clone
+          - committed_path_not_in_clone
+          - command_reports_missing_file
+      excluded_from_commit:
+        type: array
+        items:
+          type: string
+        description: "Entries deliberately not committed (compiled bytecode caches, per BP-900h-2's exclusions), reported as excluded and never counted as missing from the clone."
+  constraints:
+    - "BP-900h-2 IS STILL TODO ON MAIN, AND THE SCRATCH REPOSITORY IS SHARED WITH IT. BP-900h-2 is specified to stand up a scratch git repository for its idempotency check. If it lands first, reuse its repository helper and add the clone. If this AC is built first, put the repository helper beside the BP-900i-1 fixture so BP-900h-2 can reuse it. Do not create a third scratch-repository helper, and do not invent BP-900h-2's idempotency behaviour here."
+    - "THE CLONE IS A REAL GIT ROUND TRIP. Use a real git init, commit and git clone, never a copy. Git stores a link as the text of its target and reproduces that text in every clone, so only a real round trip carries a committed absolute path the way a vendoring adopter's colleague receives it. Commit with an identity supplied for that command or repository only; never touch the global git configuration, which the suite's git identity guard protects."
+    - "THE CLONE LOCATION SHARES ONLY THE FILESYSTEM ROOT WITH THE ORIGINAL, AND THE ORIGINAL IS GONE BEFORE INSPECTION. Assert both as preconditions, as in BP-900i-3."
+    - "'A PATH THAT DOES NOT EXIST IN THE CLONE' IS JUDGED AGAINST THE CLONE TREE. On a single test machine an absolute path to the producing machine's home or temporary directory still exists on disk after the clone, so an existence test on the filesystem cannot see it. The check judges whether an absolute path a committed file names lies inside the clone. It applies the same operating-system exclusion as BP-900i-2, by classification, so an interpreter reference is not reported."
+    - "NO REBUILD BEFORE THE CLONE IS INSPECTED. The check never invokes build.py and never regenerates entries; it inspects and executes what the clone contains."
+    - "THE PACKAGE CHECKOUT'S OWN .git IS NOT VENDORED. Adding a directory that contains its own .git records it as a gitlink, so the clone gets an empty directory. The fixture commits the project as a vendoring adopter would (the deployed output and the package checkout's tracked files as plain content) and records which it committed. This choice is open with the BA: see the enrichment caveat."
+    - "The ordering control for this AC must bind a machine path outside the project. A path under the original project is already caught by BP-900i-3's removal step, so it cannot show the clause 'reported as passing by a check that only moves the project'."
+delivers_to: null
+expects_from:
+  ac_id: BP-900i-3
+  contract: "A relocation procedure and a self-contained consumer project, extended here with a scratch git repository holding the committed deployed output."
+test_spec:
+  - name: test_bp_900i_4_a_fresh_clone_of_the_vendored_project_contains_every_file_and_every_link_the_install_produced
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: >-
+      Copy the session's foreign install (links preserved), git init it as the consumer's
+      repository, commit, clone with plain git clone into a location whose common path with
+      the original is '/', and remove the original before inspecting (both asserted). Assert
+      that the set of entries the install produced, minus the report's excluded_from_commit
+      list, equals the clone's entry set outside .git. Assert that every entry that was a link
+      in the install is a link in the clone, with target text byte-identical to the original,
+      and is not a regular file holding the target text. Non-vacuity: links compared is greater
+      than zero, and excluded_from_commit contains only compiled bytecode caches. Marker:
+      shared_layout_mutator.
+  - name: test_bp_900i_4_every_link_resolves_inside_the_clone_and_every_installed_command_runs_from_it_with_no_rebuild
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: >-
+      In the clone from entry 1, run the vendored-clone check's subprocess entry point and
+      assert exit 0. Independently, assert that every link's real path exists and lies inside
+      the clone, and that each command in the inventory BP-900i-3 derives (asserted non-empty)
+      runs from the clone, with HOME and TMPDIR pointed at test-owned directories and
+      PYTHONPATH unset, without reporting a file it cannot find. No-rebuild proof: snapshot
+      the clone's deployed entries and their bytes before the check runs and assert that,
+      bytecode caches aside, nothing was added or rewritten afterwards. Marker:
+      shared_layout_mutator.
+  - name: test_bp_900i_4_a_committed_machine_path_outside_the_project_passes_the_move_only_check_and_fails_after_the_clone
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      THE NEGATIVE CONTROL AND THE ORDERING PROOF. On a copy, rewrite one generated file or
+      launcher so that it records the absolute path of a test-owned directory outside the
+      project. The directory stands for the producing machine's home or temporary directory
+      and persists through every step. A path under the original project would already be
+      caught by BP-900i-3's removal step, so it could not show the clause. (1) Run BP-900i-3's
+      relocation check on a moved copy with the original removed: exit 0 and no finding for
+      the control, because the path still exists on this machine. (2) Commit the same copy,
+      clone it elsewhere, remove the original, run the vendored-clone check: non-zero exit and
+      a finding whose entry is the control, whose reason is committed_path_not_in_clone and
+      whose recorded text is the absolute path. (3) Restore the control, commit, clone, re-run:
+      exit 0. Steps 1 and 2 show that the clone is the step that catches a committed machine
+      path. Step 3 attributes the red to the control. Marker: shared_layout_mutator.
+  - name: test_bp_900i_4_a_link_reduced_to_a_placeholder_by_the_round_trip_is_reported_by_name
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: >-
+      The 'none reduced to an unreadable placeholder' clause. Clone the committed repository a
+      second time with git's link support switched off for that clone only (core.symlinks
+      false), so every link arrives as a regular file containing its target text. Run the
+      vendored-clone check and assert a non-zero exit and one finding per original link with
+      reason link_reduced_to_placeholder. Assert that the default clone of the same commit is
+      reported clean, so the red comes from the placeholder and not from the commit. Marker:
+      shared_layout_mutator.
+  - name: test_bp_900i_4_the_vendored_clone_check_runs_through_its_cli_entry_point_from_the_clone_and_reports_exclusions_as_excluded
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: >-
+      PRODUCTION ENTRY POINT. Invoke the vendored-clone check as a subprocess from the package
+      checkout inside the clone, with the clone as working directory, the original removed
+      and PYTHONPATH unset, never by import. Assert that its verdict propagates as the exit
+      code (0 on the clean clone, non-zero on the control clone from entry 3). Assert that the
+      report lists compiled bytecode caches under excluded_from_commit and never as
+      missing_from_clone, which the record's notes require. Marker: shared_layout_mutator.
+test_rationale: |
+  This is the reading that reached a real consumer: the output is vendored into the adopter's
+  repository and a colleague clones it somewhere else. Git stores a link as the text of its
+  target and reproduces that text faithfully, so only a real commit-and-clone round trip carries
+  a committed absolute path the way that colleague receives it. A copied directory or a second
+  move on the same machine does not. Every entry therefore runs on a real git repository and a
+  real clone.
+
+  Entry 3 is the load-bearing entry and carries the criterion's ordering clause. Its control
+  binds a machine path outside the project on purpose. A path under the original project is
+  caught by BP-900i-3 once the original is removed, so it could never be "reported as passing by
+  a check that only moves the project". A path to the producing machine's home or temporary
+  directory survives a move on that machine and fails only once the content travels. The check
+  judges that path against the clone tree, not the filesystem, because on a single test machine
+  the directory still exists on disk. The restore run attributes the red to the control.
+
+  Entry 4 covers a failure no text check can see. A clone with link support off turns every link
+  into a file holding its target text. The tree still looks complete, and only a check that
+  compares entry kinds catches it. The default-clone pairing keeps the red attributable to the
+  placeholder.
+
+  Entry 2's no-rebuild snapshot protects the clause "with no rebuild performed first". A check
+  that quietly regenerated the deployed tree would pass every other entry while proving nothing
+  about what was committed.
+
+  Angles: real_artifact, criterion, failure, reachability, at the cap of four. real_artifact is
+  charged because the subject is what git serializes and reproduces. deployed is BP-900i-1's.
+  seam is not charged because there is no producer-consumer signature. boundary is not charged
+  because the criterion names no range or limit.
+origin_agent: BrainCandy
+created: 2026-08-18
+created_by_ticket: null
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: technical-enrichment
+  by: it-po
+  at: '2026-12-14'
+  note: >-
+    Added estimated_complexity, object-form it_requirements (the finding record with
+    excluded_from_commit and seven constraints, including the open BP-900h-2
+    dependency) and a five-entry test_spec with test_rationale. The negative control is
+    entry 3: a committed machine path outside the project, green on the move-only check
+    and red after the clone. criteria, title, depends_on, req_status, readiness and
+    priority untouched.
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  EXISTING FIXTURE THIS EXTENDS (re-checked 2026-12-14)
+
+  The foreign-layout install BP-900i-1 builds on
+  unit_tests/portability/_bp900h4_layout_helpers.py, plus the scratch git
+  repository BP-900h-2 is specified to stand up to measure idempotency with git
+  status. BP-900h-2 is still todo on main; if it lands first, reuse its
+  repository and add the clone. If this AC is built first, build the scratch
+  repository so BP-900h-2 can reuse it. Either way, do not create a third
+  scratch-repository helper.
+
+  WHY THIS READING WAS CHOSEN OVER A PLAIN MOVE
+
+  This is the scenario that actually reached a customer: a consumer such as
+  DIAGraph vendors our build output into their own repository, and a colleague
+  clones it somewhere else entirely. It is the only reading that exposes a
+  COMMITTED machine path, because git stores a link as the text of its target and
+  faithfully reproduces that text in every clone. A harness that stopped at
+  moving the tree on one machine would have caught BP-017's class and missed
+  BP-016's; this AC and BP-900i-3 together catch both, which is why both exist.
+
+  The idempotency exclusions BP-900h-2 established for the scratch repository
+  (compiled bytecode caches are not committed) apply here too — an entry excluded
+  from the commit is outside this criterion, and the report should say so rather
+  than treat it as missing from the clone.
+
+  Deliberately NOT scoped here: whether the consumer SHOULD vendor the output.
+  That is a decision the adopter makes; this AC only guarantees the outcome is
+  survivable when they do.

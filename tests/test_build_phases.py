@@ -63,6 +63,28 @@ def _load_build_phases():
 # Helpers
 # ---------------------------------------------------------------------------
 
+_SHARED_BLOCKS = (
+    ("WORKSPACE-ANSWER", _TEMPLATES_WORKFLOWS_JS / "_shared" / "workspace-answer.js"),
+    ("PAUSE-STORE", _TEMPLATES_WORKFLOWS_JS / "_shared" / "pause-store.js"),
+)
+
+
+def _expected_deployed_text(source: Path) -> str:
+    """The text the build deploys for ``source``: the template with each of its EMPTY shared-block marker pairs
+    (WORKSPACE-ANSWER, BO-4300c-3; PAUSE-STORE, ACD-1300e-3) filled from that block's single tracked source, in
+    the template's own order. A template without a pair deploys unchanged."""
+    text = source.read_text(encoding="utf-8")
+    for marker, block_source in _SHARED_BLOCKS:
+        start_mark, end_mark = f"// {marker}-START", f"// {marker}-END"
+        start = text.find(start_mark)
+        if start == -1:
+            continue
+        end = text.find(end_mark, start)
+        block = block_source.read_text(encoding="utf-8").strip()
+        text = text[: start + len(start_mark)] + "\n" + block + "\n" + text[end:]
+    return text
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -128,10 +150,12 @@ class TestBuildWorkflowScriptsIncludesPlanFeature(unittest.TestCase):
                 f"Source file missing: {_SOURCE_PLAN_FEATURE}. "
                 "This is the E2 source-of-truth that build_workflow_scripts deploys.",
             )
+            # The deployed copy is the source with the shared WORKSPACE-ANSWER block filled in (BO-4300c-3);
+            # everything else must be byte-identical.
             self.assertEqual(
-                _sha256(dest),
-                _sha256(_SOURCE_PLAN_FEATURE),
-                "Deployed plan-feature.js SHA-256 does not match the source. "
+                hashlib.sha256(dest.read_bytes()).hexdigest(),
+                hashlib.sha256(_expected_deployed_text(_SOURCE_PLAN_FEATURE).encode("utf-8")).hexdigest(),
+                "Deployed plan-feature.js SHA-256 does not match the source (with its shared block filled). "
                 "Content may have been corrupted or truncated during the copy.",
             )
         finally:
@@ -198,8 +222,8 @@ class TestPlanFeatureDeployedInConsumerConfig(unittest.TestCase):
             )
             self.assertEqual(
                 dest.stat().st_size,
-                _SOURCE_PLAN_FEATURE.stat().st_size,
-                "Deployed plan-feature.js file size differs from source. "
+                len(_expected_deployed_text(_SOURCE_PLAN_FEATURE).encode("utf-8")),
+                "Deployed plan-feature.js file size differs from source (with its shared block filled). "
                 "Content may have been silently truncated.",
             )
         finally:

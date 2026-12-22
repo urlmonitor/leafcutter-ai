@@ -39,10 +39,15 @@ ARCHITECTURE: This module is the pure-logic layer called by conftest.py.
 
 from __future__ import annotations
 
+import ast
 import inspect
+import io
 import re
 import sys
+import tokenize
+import types
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
@@ -54,7 +59,136 @@ import yaml
 # JavaScript/TypeScript "// covers: AC-ID" anywhere in a line, capturing the
 # AC ID.  This is the single canonical seam (BO-2500e-1) — do NOT define a
 # second parser in done_proof.py or check_done_proof.py.
-COVERS_TAG_RE = re.compile(r"(?:#|//)\s*covers:\s*(\S+)")
+# TQ-100b-4: only a capture shaped like an AC id (2-6 letter prefix, optional
+# second letter group, number, optional hierarchy suffix) and delimited by
+# whitespace/EOL is a tag; quotes, <placeholders>, {fields} and prose words
+# after the marker are not.  TQ-100b-5: this grammar is mirrored in
+# check_done_proof (fallback), check_test_ac_tags and check_ac_coverage;
+# check_coverage_tag_parity.py blocks if the four ever disagree.
+# A tag line may name several ids separated by commas (and may end in a comma):
+# the id must be followed by whitespace, a comma or end of line.
+COVERS_TAG_RE = re.compile(
+    r"(?:#|//)\s*covers:\s*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
+# Each further id of a comma-separated tag line, anchored at the previous id's end.
+_COVERS_FOLLOWING_RE = re.compile(
+    r"[ \t]*,[ \t]*([A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*)(?![^\s,])"
+)
+
+
+def covers_ids_from_match(text: str, match: "re.Match[str]") -> list[str]:
+    """Return every id of the tag line *match* belongs to, first id first.
+
+    Args:
+        text: The text *match* was found in.
+        match: A match of :data:`COVERS_TAG_RE` in *text*.
+
+    Returns:
+        The id captured by *match*, followed by each id of a comma-separated
+        continuation (``# covers: AA-1, AA-2``) in order of appearance.
+    """
+    ids = [match.group(1)]
+    pos = match.end()
+    following = _COVERS_FOLLOWING_RE.match(text, pos)
+    while following:
+        ids.append(following.group(1))
+        following = _COVERS_FOLLOWING_RE.match(text, following.end())
+    return ids
+
+
+# TQ-100b-4-i/-ii: a marker counts only in a REAL comment or a docstring LED by it;
+# inside a string literal or embedded docstring text it is fixture text.
+_ANY_COVERS_MARKER_RE = re.compile(r"(?:#|//)\s*covers:")
+_ID_FULL_RE = re.compile(r"[A-Z]{2,6}(?:-[A-Z]{2,6})?-\d+[a-z\d-]*")
+_LEADING_MARKER_RE = re.compile(r"\s*(?:#|//)\s*(?:covers|angle):")
+
+
+class TagLines(NamedTuple):
+    """Where tag markers count in one Python file.
+
+    ``lines``: line number -> text of each real comment / marker-led docstring row.
+    ``malformed``: ``(lineno, function, value)`` of each covers marker in tag
+    position whose capture is not an AC id (reported, never dropped).
+    """
+
+    lines: dict[int, str]
+    malformed: list[tuple[int, str, str]]
+
+
+def _docstring_marker_rows(node: ast.AST) -> dict[int, str]:
+    """Return ``{lineno: row}`` of *node*'s docstring rows led by a marker (blank rows aside)."""
+    scopes = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    first = node.body[0] if isinstance(node, scopes) and node.body else None
+    if not (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)):
+        return {}
+    raw = first.value.value
+    if not isinstance(raw, str):
+        return {}
+    rows: dict[int, str] = {}
+    for offset, row in enumerate(raw.split("\n")):
+        if _LEADING_MARKER_RE.match(row):
+            rows[first.lineno + offset] = row.strip()
+        elif row.strip() or rows:
+            break
+    return rows
+
+
+def _malformed_in_function(
+    func: ast.FunctionDef | ast.AsyncFunctionDef,
+    comments: dict[int, str],
+    docrows: dict[int, str],
+    source_rows: list[str],
+) -> list[tuple[int, str, str]]:
+    """Return malformed covers captures at *func*'s tag positions (as check_test_ac_tags)."""
+    above = []
+    idx = func.lineno - 2
+    while idx >= 0 and source_rows[idx].lstrip().startswith("#"):
+        above.append(idx + 1)
+        idx -= 1
+    first_stmt = func.body[0].lineno if func.body else func.lineno
+    positions = {n: comments[n] for n in [*above, *range(func.lineno + 1, first_stmt + 1)] if n in comments}
+    positions.update(docrows)
+    found: list[tuple[int, str, str]] = []
+    for lineno, text in sorted(positions.items()):
+        found.extend((lineno, func.name, value) for value in _malformed_values(text))
+    return found
+
+
+def _malformed_values(text: str) -> list[str]:
+    """Return every value on a covers line that is not an id: a typo after valid ids
+    (``AA-1, TODO``) and an empty capture (bare ``# covers:``) included."""
+    marker = _ANY_COVERS_MARKER_RE.search(text)
+    if not marker:
+        return []
+    tokens = [t.strip() for t in text[marker.end():].split(",")]
+    tokens = [t.split()[0] if t else t for t in tokens]
+    return [t or "<empty>" for t in tokens if not _ID_FULL_RE.fullmatch(t)]
+
+
+def read_tag_lines(source: str) -> TagLines:
+    """Parse *source* once; return its :class:`TagLines`.
+
+    Raises:
+        SyntaxError: *source* is not valid Python.
+        tokenize.TokenError: *source* cannot be tokenized.
+    """
+    tree = ast.parse(source)
+    if "covers:" not in source and "angle:" not in source:
+        return TagLines({}, [])
+    comments = {
+        tok.start[0]: tok.string
+        for tok in tokenize.generate_tokens(io.StringIO(source).readline)
+        if tok.type == tokenize.COMMENT
+    }
+    source_rows = source.split("\n")
+    lines = dict(comments)
+    malformed: list[tuple[int, str, str]] = []
+    for node in ast.walk(tree):
+        docrows = _docstring_marker_rows(node)
+        lines.update(docrows)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            malformed.extend(_malformed_in_function(node, comments, docrows, source_rows))
+    return TagLines(lines, sorted(malformed))
 
 
 # ---------------------------------------------------------------------------
@@ -65,8 +199,9 @@ COVERS_TAG_RE = re.compile(r"(?:#|//)\s*covers:\s*(\S+)")
 def build_ac_work_status_cache(ac_store_root: str | Path) -> dict[str, str]:
     """Walk *ac_store_root* and return a mapping of AC id → work_status.
 
-    Only YAML files that can be parsed and contain both an ``id`` and a
-    ``work_status`` field are included.  Files that cannot be read or parsed
+    Every YAML file that can be parsed and has an ``id`` is included, so the
+    keys are the ACs that exist. An AC without a ``work_status`` maps to
+    ``""``, which :func:`classify_by_work_status` enforces.  Files that cannot be read or parsed
     are logged to stderr and skipped (no KeyError, no crash).
 
     Args:
@@ -119,9 +254,9 @@ def build_ac_work_status_cache(ac_store_root: str | Path) -> dict[str, str]:
             continue
 
         ac_id = data.get("id")
-        work_status = data.get("work_status")
-        if ac_id and work_status is not None:
-            cache[str(ac_id)] = str(work_status)
+        if ac_id:
+            work_status = data.get("work_status")
+            cache[str(ac_id)] = "" if work_status is None else str(work_status)
 
     return cache
 
@@ -134,7 +269,7 @@ def classify_by_work_status(ac_id: str, cache: dict[str, str]) -> str:
     * ``"informational"`` — the AC exists in *cache* and its work_status is
       anything other than ``"done"`` (e.g. ``"todo"``, ``"in_progress"``).
     * ``"enforced"`` — the AC's work_status is ``"done"``, OR the AC is
-      absent from *cache* (fail-safe: unknown ACs are treated as enforced so
+      absent from *cache* or has no work_status (fail-safe: unknown ACs are treated as enforced so
       regressions are never silently swallowed).
 
     Args:
@@ -146,8 +281,8 @@ def classify_by_work_status(ac_id: str, cache: dict[str, str]) -> str:
         ``"informational"`` when the AC is not done; ``"enforced"`` otherwise.
     """
     work_status = cache.get(ac_id)
-    if work_status is None:
-        # AC not in store — treat as enforced (fail-safe)
+    if not work_status:
+        # AC not in store, or in it without a work_status — enforced (fail-safe)
         return "enforced"
     if work_status == "done":
         return "enforced"
@@ -225,6 +360,9 @@ def extract_covers_tag(item: object) -> str | None:
         is found or the source cannot be retrieved.
     """
     func = getattr(item, "function", item)
+    # the kinds inspect.getsource reads; anything else has no source to read
+    if not (callable(func) or isinstance(func, (types.ModuleType, types.TracebackType, types.FrameType, types.CodeType))):
+        return None
     try:
         source = inspect.getsource(func)
     except (OSError, TypeError):

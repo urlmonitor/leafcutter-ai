@@ -1,0 +1,123 @@
+id: DK-800g-2-i
+title: "When the host is also unsure, retrieval needs stays 'unresolved'"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs set to jev_then_host with an unsure Jev answer,
+  And the host's interpretation is itself unsure with reason code technical_unresolved,
+  When the node completes,
+  Then the node returns its partial "unresolved" result with a limitation,
+  And the host was asked exactly once and Jev was not asked again.
+depends_on:
+  - DK-800g-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+it_requirements:
+- The host is asked at most once per Jev attempt and Jev is never re-asked with unchanged inputs (ADR-087
+  §4, §8).
+- No path turns an unsure answer into a decided one; the fallback outcome is always an outcome the node
+  already has (ADR-087 §5, ADR-053 §6).
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the node returns its partial "unresolved" result with a limitation
+  needs_test: true
+  reason: Unresolved when the host is also unsure is the node's defined outcome.
+- clause: the host was asked exactly once and Jev was not asked again
+  needs_test: true
+  reason: Exactly one host request and no Jev re-ask is the no-loop rule.
+notes: |
+  Source: ADR-087 §4 (host unsure -> §5 outcome; at most once), §5 research.interpret_needs row.
+test_spec:
+- name: test_host_also_unsure_ends_in_partial_unresolved_with_limitation
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'PublicNeedsHarness: Jev unsure (confidence 0.20), host answers with status needs_resolution and unresolved [''catalog_coverage_uncertain'']. Result is ResultStatus.PARTIAL with retrieval_needs status ''unresolved'' and a limitation; harness.storage.calls == [] (no retrieval ran).'
+  proves_clause: the node returns its partial "unresolved" result with a limitation
+  code_file: kernel/capabilities/research/needs.py
+  must_catch:
+  - drop the host answer unsure condition
+  - the gate always allows
+- name: test_host_asked_once_and_jev_not_asked_again
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same run: exactly one interpret_retrieval_needs interaction in the run store and ScriptedJev.call_count == 1.'
+  proves_clause: the host was asked exactly once and Jev was not asked again
+  code_file: kernel/capabilities/research/needs.py
+- name: test_unsure_host_reachable_through_public_resume_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: start_run then resume_run with host_submission, using a fresh service instance per turn (harness.service()).'
+  proves_clause: the node returns its partial "unresolved" result with a limitation
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the node's existing partial unresolved outcome and the host wait that the template falls back to.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/needs.py

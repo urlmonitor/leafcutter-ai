@@ -1,0 +1,48 @@
+id: RM-200d
+title: "One statement, with no second list to keep in step"
+component: roadmap
+components:
+  - roadmap
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  The phase's own statement is the only thing that answers what it contains.
+
+  How much of a phase is delivered, and what the phase is about, both come from that
+  one statement — there is nothing else to maintain alongside it and nothing that can
+  fall out of step with it. What a phase sets down in words as its own conditions for
+  being finished stays exactly as written: those are judged separately and are never
+  generated from, replaced by, or reconciled against the work the phase has claimed.
+documentation_triggers:
+  - reference-doc
+depends_on:
+  - RM-200
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Scope guard for the BA. This feature owns only two things: the single-source
+  guarantee (one statement, no parallel hand-maintained list, nothing that can
+  disagree) and the negative boundary (a phase's hand-written finishing conditions are
+  never derived from or reconciled against the work it claims). Do NOT re-specify the
+  derived views themselves — the delivery-progress figure is already specified by
+  RM-100e-9/-9-i, product-area differentiation by RM-100d-1/-2, the hand-written
+  finishing conditions by RM-100g-7, and the written definitions of all of these by
+  RM-100e-11. New criteria here must not duplicate or contradict those.

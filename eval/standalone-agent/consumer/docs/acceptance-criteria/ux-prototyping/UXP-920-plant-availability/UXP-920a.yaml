@@ -1,0 +1,27 @@
+id: UXP-920a
+title: Act on plant availability
+level: L1
+component: ux-prototyping
+components:
+- ux_prototyping
+example_product: fern-and-fig
+status: active
+priority: medium
+work_status: todo
+req_status: approved
+readiness: reviewed
+created: '2026-12-20'
+origin_agent: product-owner
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: A shopper viewing a plant can see what to do next for its current availability.
+depends_on:
+- UXP-920
+covered_by: []
+doc_links:
+- path: docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json
+  relationship: implemented-by-step
+  status: exists

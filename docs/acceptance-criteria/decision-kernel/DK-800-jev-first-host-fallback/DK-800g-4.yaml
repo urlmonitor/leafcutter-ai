@@ -1,0 +1,170 @@
+id: DK-800g-4
+title: "Retrieval needs keeps one host request path for host-only and fallback questions"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given research.interpret_needs already pauses on the durable host wait when it asks the host,
+  When the template sends an unsure Jev batch for that node to the host,
+  Then the node uses one host request kind and one continuation path for both cases, not a
+    second host request mechanism,
+  And on resume the node checks the original question, the scope and the batch fingerprint
+    before it consumes the host answer,
+  And the node's existing host submission checks apply to the template's host answer.
+depends_on:
+  - DK-800g
+  - DK-800g-1
+  - DK-800f-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/product-truth/flows/leafcutter/retrieval-needs-interpretation.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/capabilities/research/needs.py
+  state: existing
+- path: kernel/capabilities/jev_fallback/durable_wait.py
+  state: to_be_created
+it_requirements:
+- One host request kind (interpret_retrieval_needs) and one continuation path serve both the host-only
+  setting and the fallback.
+- The scheduler's existing submission checks and repair run (host.max_repair_attempts, default 1, in kernel/scheduler/nodes_interaction.py)
+  complete before the resumed node sees the host answer; the template judges a host answer invalid only
+  after that, and a repair-exhausted host item ends in the node's unresolved outcome.
+- 'A node that waits on the host must survive a process restart: everything needed to resume lives in
+  continuation_state, never in process memory (durable wait pattern of research/needs.py).'
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+test_intent:
+- clause: the node uses one host request kind and one continuation path for both cases, not a second host
+    request mechanism
+  needs_test: true
+  reason: A second host request mechanism would split the durable wait, and only inspecting the requests
+    catches it.
+- clause: on resume the node checks the original question, the scope and the batch fingerprint before
+    it consumes the host answer
+  needs_test: true
+  reason: The resume checks protect against applying an answer to a changed question or scope.
+- clause: the node's existing host submission checks apply to the template's host answer
+  needs_test: true
+  reason: The existing submission checks applying to the template's host answer is a validation path a
+    test must reach.
+notes: |
+  Source: ADR-087 §4 item 1 (the template's durable wait follows the _host / _wait pattern of
+  needs.py; resume checks the original question and scope as interpret does there) and §1 (no
+  second, node-local route). Open question to caller: today's host submission flow for retrieval
+  needs allows one correction of an invalid payload (flow branch repair-content); ADR-087 §4 says
+  an invalid host answer becomes the node's §5 outcome. This AC assumes the existing submission
+  checks, including that one correction, run before the template judges the answer invalid.
+
+  IT PO 2026-12-21, assumption settled from code: the repair run happens in the scheduler before
+  the capability resumes. kernel/scheduler/nodes_interaction.py checks each host submission
+  (kernel/interaction/submissions.py, which calls the operation's submission_violations) and sends
+  a repairable rejection back up to host.max_repair_attempts times (default 1); when that is used
+  up the host item fails (repair_exhausted_result) and research/needs.py _child then ends in
+  unresolved. On resume needs.py runs submission_violations again. So the existing checks,
+  including the one repair, run before the template can judge the host answer invalid.
+test_spec:
+- name: test_host_only_and_fallback_use_one_request_kind_and_continuation_path
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Two runs on PublicNeedsHarness: engine ''host'' (Jev skipped) and jev_then_host with unsure Jev. Both open one interaction with operation ''interpret_retrieval_needs'', the same output schema id and the same continuation phase; the checkpoint lists only host.retrieval_needs as host capability (no second request mechanism).'
+  proves_clause: the node uses one host request kind and one continuation path for both cases, not a second host request mechanism
+  code_file: kernel/capabilities/research/needs.py
+- name: test_resume_checks_question_scope_and_fingerprint_before_consuming_answer
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Call interpret(...) of kernel/capabilities/research/needs.py with a small NeedsInterpreter (the node''s own injected port) and a resumed invocation built with support.invocation/resume/child: tamper the continuation question, then the scope, then the fingerprint. Each yields the unresolved result and the host answer is not applied; the untampered continuation applies it.'
+  proves_clause: on resume the node checks the original question, the scope and the batch fingerprint before it consumes the host answer
+  code_file: kernel/capabilities/research/needs.py
+  must_catch:
+  - drop the original question condition
+  - drop the source scope condition
+  - drop the fingerprint condition
+  - the gate always allows
+- name: test_existing_host_submission_checks_apply_to_fallback_answer
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Harness resume_run with a host answer using an unoffered label: check_submission rejects it (SubmissionRejected) and repair runs once (host.max_repair_attempts 1); a second invalid answer ends in the unresolved outcome; a corrected answer is accepted. All via the real service, the fake host only supplies the answer JSON.'
+  proves_clause: the node's existing host submission checks apply to the template's host answer
+  code_file: kernel/capabilities/jev_fallback/durable_wait.py
+  to_be_created: true
+  convention_test_file: tests/knowledge/test_public_retrieval_needs.py
+- name: test_one_host_path_reachable_through_public_start_run
+  target_dir: tests/knowledge/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Reachability: harness.service().start_run and resume_run.'
+  proves_clause: the node uses one host request kind and one continuation path for both cases, not a second host request mechanism
+  code_file: kernel/capabilities/research/needs.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings:
+- file: kernel/capabilities/research/needs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the one durable host wait (_host, _wait, _child) and the continuation checks on question and scope that the fallback must reuse.
+  decision: null
+file_findings_opened_files:
+- kernel/capabilities/research/needs.py

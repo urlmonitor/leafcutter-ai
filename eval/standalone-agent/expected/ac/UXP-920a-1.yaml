@@ -1,0 +1,49 @@
+id: UXP-920a-1
+title: Add an available plant to the cart
+level: L2
+component: ux-prototyping
+components:
+- ux_prototyping
+example_product: fern-and-fig
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-20'
+origin_agent: business-analyst
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given an in-stock plant,
+
+  When a shopper opens its detail page,
+
+  Then the shopper can add it to the cart.'
+depends_on:
+- UXP-920a
+covered_by:
+- UXP-920a-1-i
+doc_links:
+- path: docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json
+  relationship: implemented-by-step
+  status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+test_intent:
+- clause: the shopper can add it to the cart.
+  needs_test: true
+  reason: The availability action is visible to the shopper.
+product_truth:
+- flow: fern-and-fig/customer-buys-a-plant
+  node: detail
+  node_kind: step
+  flow_kind: user
+  screen: plant-detail
+  mock_data: fern-and-fig/catalog
+  entities:
+  - Plant
+  source: mock
+  asof: '2026-12-20'

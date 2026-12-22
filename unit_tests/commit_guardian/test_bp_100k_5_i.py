@@ -60,7 +60,7 @@ _SYNTHETIC_PACKAGE_HELPER_PATH = (
 _BUILD_TIMEOUT_SECONDS = 180
 _SUBPROCESS_TIMEOUT_SECONDS = 20
 
-_DEPLOYED_SURFACE_DIRS = (".claude", ".gemini", "scripts")
+_DEPLOYED_SURFACE_DIRS = (".claude", ".gemini", "scripts", ".leafcutter/bin")
 _RULES_SUBPATH = Path(".leafcutter") / ".agents" / "rules"
 
 # The single highest-value probe file named in the coordinator's root-cause

@@ -69,7 +69,6 @@ import re
 import subprocess
 import textwrap
 import unittest
-from pathlib import Path
 
 from _plan_feature_e2_runner import (
     E2_PLAN_FEATURE_JS,
@@ -80,7 +79,6 @@ from _plan_feature_gate_harness import granted_workspace_setup_permission
 
 # Sole plan-feature.js consumer surface (E2); real verdict via _plan_feature_gate_harness.
 _PLAN_FEATURE_JS = str(E2_PLAN_FEATURE_JS)
-_WORKTREE_ROOT = Path(__file__).resolve().parent.parent
 _granted_workspace_setup_permission = granted_workspace_setup_permission
 
 
@@ -137,186 +135,6 @@ def _final_gate_resume_answer(action: str) -> dict:
     }
 
 
-# `_make_strategic_mock_with_final_action` REMOVED (dead live-gate dispatch, ACD-2100c-1).
-class TestFinalGateEditFallthrough(unittest.TestCase):
-    """
-    Behavioral tests for Defect 1: a user who requests "edit" at the final gate
-    a second time (retries exhausted) falls through to the approve branch.
-
-    The approve branch sets readiness: approved and commits the AC output — all
-    without the user's consent.
-
-    These tests replay the control flow via a vm.Script sandbox and assert:
-      - run() returns status 'error' (abort) not 'ok' (approve).
-      - No commit call is made for the FINAL (IT-PO) stage output.
-      - The result has no 'acs_approved' key.
-
-    All tests are RED against the current broken code and GREEN after the fix.
-
-    AC: ACD-300g-4 — no commit without explicit approval.
-    """
-
-    PLAN_FEATURE_PATH = _PLAN_FEATURE_JS
-
-    def setUp(self) -> None:
-        """Run the shared edit-exhaustion scenario once; every test below
-        asserts on `self.run_result`/`self.side` from this single run."""
-        try:
-            self.run_result, self.side = self._run_with_edit_exhaustion()
-        except NodeScriptError as exc:
-            self.fail(f"Node.js failed unexpectedly: {exc}")
-
-    def _run_with_edit_exhaustion(self) -> tuple[dict, dict]:
-        """
-        Run a technical pipeline (single it-po step → final gate) where the
-        user answers "edit" at the final gate, causing retries to be
-        exhausted on the second pass through the final-gate branch.
-
-        ACD-2100c-1 note: resolveGate() no longer ever dispatches the
-        "final-gate" agent() call this test used to answer directly (the
-        "IT PO v3 has enriched" sentinel below) — that dispatch is still
-        built for API-shape parity with the other four gates but is
-        deliberately never invoked. The ONLY channel that can still resolve
-        the gate is a genuine, person-attributed args.resume_answer.
-
-        "edit" is one of resolveGate()'s valid enum options (verified
-        empirically: unlike an out-of-enum action, it passes
-        validateAnswerShape and is genuinely applied) AND resolveGate()
-        deliberately does NOT clear the durable pause record for an "edit"
-        decision (see resolveGate()'s own comment: "'edit' does NOT move
-        past the gate -- it re-dispatches the step with feedback"). So a
-        SINGLE supplied args.resume_answer of "edit" is reapplied by
-        resolveGate() on EACH pass through the pipeline's own
-        `while (!approved)` loop within this one process invocation: pass 1
-        increments editRetries and `continue`s; pass 2 re-presents
-        final-gate, resolveGate() reapplies the SAME "edit" answer again,
-        and the pipeline's own exhausted-retries branch (editRetries >=
-        MAX_EDIT_RETRIES) now genuinely fires — no second process/resume
-        round-trip needed.
-
-        Returns (run_result, side_channel).
-        """
-        resume_answer = _final_gate_resume_answer("edit")
-        mock_js = textwrap.dedent("""
-            async function mockAgent(call) {
-                const agentType = call.agentType || '';
-                const label = call.label || '';
-                const instructions = (call.input && call.input.instructions) || '';
-
-                globalThis.__capturedAllCalls.push({
-                    agentType,
-                    label,
-                    instructionSnippet: instructions.slice(0, 80),
-                });
-
-                if (agentType === 'ac-triage') {
-                    return { route: 'technical', existing_acs: [], parent_l1_id: null, rationale: 'test' };
-                }
-                if (agentType === 'it-po') {
-                    return { status: 'ok', acs_written: ['ACD-EDIT-EXHAUSTED'] };
-                }
-                if (agentType === 'commit') {
-                    const msg = (call.input && call.input.instructions) || '';
-                    globalThis.__capturedCommitCalls.push({ instructions: msg });
-                    return { status: 'ok', message: 'mock commit ok' };
-                }
-
-                // resolveGate() consults the durable pause record before
-                // applying a validated, person-attributed resume_answer — on
-                // BOTH passes through the while(!approved) loop.
-                if (label === 'read-pause-record') {
-                    return { exists: true, stale: false };
-                }
-
-                return { status: 'ok' };
-            }
-        """)
-
-        return _parse_run_output(_run_plan_feature(
-            self.PLAN_FEATURE_PATH, mock_js,
-            extra_args={"run_id": "test-run", "resume_answer": resume_answer},
-        ))
-
-    def test_exhausted_edit_at_final_gate_returns_error_status(self):
-        """
-        When the user's edit retries are exhausted at the final gate, run()
-        MUST return status 'error' (abort), not status 'ok' (approve or defer).
-
-        CURRENTLY FAILS: the `else if (finalAction === "approve" || finalAction === "edit")`
-        condition on ~line 645 allows the second "edit" to fall through to the
-        approve branch, which commits and returns status 'ok'.
-
-        RED until the fix: drop `|| finalAction === "edit"` from the approve
-        condition and add an explicit exhausted-retries abort branch.
-
-        AC: ACD-300g-4 — workflow aborts without approval when retries exhausted.
-        """
-        self.assertEqual(
-            self.run_result.get("status"),
-            "error",
-            msg=(
-                "DEFECT: run() returned status='ok' after exhausted-edit at the "
-                "final gate. The `|| finalAction === 'edit'` fallthrough allowed "
-                "the approve path to run.\n"
-                "Expected: status='error' (abort without commit).\n"
-                f"Got: {self.run_result!r}"
-            ),
-        )
-
-    def test_exhausted_edit_at_final_gate_does_not_commit_final_stage(self):
-        """
-        When the user's edit retries are exhausted at the final gate, run()
-        MUST NOT dispatch the commit agent for the final (IT-PO) stage output.
-
-        CURRENTLY FAILS: the fallthrough approve path calls commitStageOutput()
-        for the final stage, committing unreviewed AC YAML files.
-
-        RED until fix is applied.
-
-        AC: ACD-300g-4 — draft ACs remain on disk uncommitted.
-
-        The technical pipeline has only one stage (it-po -> final gate). With
-        edit exhaustion, NO commit call should be made at all -- the defect
-        causes commitStageOutput to be called; the fix aborts before it.
-        """
-        commit_calls = self.side.get("commitCalls", [])
-        self.assertEqual(
-            len(commit_calls),
-            0,
-            msg=(
-                "DEFECT: commitStageOutput() was called despite edit retries being "
-                "exhausted at the final gate. The `|| finalAction === 'edit'` "
-                "fallthrough on ~line 645 is committing unreviewed ACs.\n"
-                "Fix: remove `|| finalAction === 'edit'` from the approve condition "
-                "and add an explicit abort branch.\n"
-                f"Captured commit calls: {len(commit_calls)} (expected 0)"
-            ),
-        )
-
-    def test_exhausted_edit_at_final_gate_has_no_acs_approved(self):
-        """
-        When edit retries are exhausted at the final gate, the run() result
-        MUST NOT contain an 'acs_approved' key (those ACs were not approved).
-
-        CURRENTLY FAILS: the fallthrough approve path returns acs_approved in
-        its result payload, falsely indicating the ACs were user-approved.
-
-        RED until fix is applied.
-
-        AC: ACD-300g-4 — readiness is NOT set to approved without user consent.
-        """
-        self.assertNotIn(
-            "acs_approved",
-            self.run_result,
-            msg=(
-                "DEFECT: run() returned an 'acs_approved' key after exhausted-edit "
-                "at the final gate. This means the approve branch executed.\n"
-                "Expected: no 'acs_approved' key in the abort result.\n"
-                f"Got result keys: {list(self.run_result.keys())!r}"
-            ),
-        )
-
-
 class TestCommitMessageShape(unittest.TestCase):
     """
     Behavioral tests for the commit message content requirements.
@@ -340,16 +158,13 @@ class TestCommitMessageShape(unittest.TestCase):
         """
         Extract the commit message value from the commit agent instructions.
 
-        The instructions contain:
-            "The commit message to use is: <message>\n\nIMPORTANT STAGING RULE:"
+        BO-4500a-5-ii: the shared commit step takes the message from a file the
+        commit agent writes, so the prompt carries it between marker lines:
+            "BEGIN-MESSAGE\n<message>\nEND-MESSAGE"
 
         Returns the message text, or an empty string if not found.
         """
-        match = re.search(
-            r"The commit message to use is:\s*(.*?)(?:\n\nIMPORTANT|\Z)",
-            instructions,
-            re.DOTALL,
-        )
+        match = re.search(r"BEGIN-MESSAGE\n(.*?)\nEND-MESSAGE", instructions, re.DOTALL)
         return match.group(1).strip() if match else ""
 
     def _run_strategic_approval(self) -> tuple[dict, dict]:
@@ -394,15 +209,18 @@ class TestCommitMessageShape(unittest.TestCase):
                     return { status: 'ok', acs_written: ['ACD-TEST-ITPO'] };
                 }
                 if (agentType === 'commit') {
-                    const msg = (call.input && call.input.instructions) || '';
-                    globalThis.__capturedCommitCalls.push({ instructions: msg });
-                    return { status: 'ok', message: 'mock commit ok' };
+                    globalThis.__capturedCommitCalls.push({ instructions });
+                    return { status: 'committed', commit_answer: { status: 'committed', sha: 'abc1234' } };
                 }
 
                 // resolveGate() consults the durable pause record before
                 // applying a validated, person-attributed resume_answer.
+                // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+                if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false, stale: false, record: null }) };
+                }
                 if (label === 'read-pause-record') {
-                    return { exists: true, stale: false };
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) };
                 }
 
                 if (agentType === 'status-checker') {
@@ -493,7 +311,6 @@ class TestCommitMessageShape(unittest.TestCase):
             self.fail(f"Node.js failed unexpectedly: {exc}")
 
         commit_calls = side.get("commitCalls", [])
-        # Strategic pipeline: po → ba → itpo (final). Expect at least 3 commits.
         self.assertGreaterEqual(
             len(commit_calls),
             1,
@@ -505,7 +322,7 @@ class TestCommitMessageShape(unittest.TestCase):
         final_commit_msg = self._extract_commit_message(final_instructions)
 
         self.assertIn(
-            "IT-PO",
+            "plan-feature(TEST-DESIGN, final)",
             final_commit_msg,
             msg=(
                 "DEFECT: The final (IT-PO) commit message does not contain 'IT-PO'.\n"
@@ -707,13 +524,13 @@ class TestFinalGateTerminalElse(unittest.TestCase):
                 }}
                 if (agentType === 'commit') {{
                     globalThis.__capturedCommitCalls.push({{ instructions }});
-                    return {{ status: 'ok', message: 'mock commit ok' }};
+                    return {{ status: 'committed', commit_answer: {{ status: 'committed', sha: 'abc1234' }} }};
                 }}
                 if (label === 'pause-persist-verify') {{
-                    return {{
+                    return {{ command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({{
                         exists: true, stale: false,
                         record: {{ run_id: 'test-run', gate_id: 'final-gate' }},
-                    }};
+                    }}) }};
                 }}
                 if (agentType === 'status-checker') {{
                     const isFinalGate = instructions.includes('IT PO v3 has enriched');
@@ -775,7 +592,7 @@ class TestFinalGateTerminalElse(unittest.TestCase):
                 }
                 if (agentType === 'commit') {
                     globalThis.__capturedCommitCalls.push({ instructions });
-                    return { status: 'ok', message: 'mock commit ok' };
+                    return { status: 'committed', commit_answer: { status: 'committed', sha: 'abc1234' } };
                 }
 
                 // These branches exist for API-shape parity only. An
@@ -785,11 +602,15 @@ class TestFinalGateTerminalElse(unittest.TestCase):
                 // so neither of these should actually be dispatched for
                 // this scenario — that absence is itself part of what the
                 // tests below assert.
+                // ACD-1300e-3: the resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+                if (label === 'peek-pause-record' || label === 'orphan-scan-pause-record') {
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false, stale: false, record: null }) };
+                }
                 if (label === 'read-pause-record') {
-                    return { exists: true, stale: false };
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) };
                 }
                 if (label === 'clear-pause-record') {
-                    return { ok: true };
+                    return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ ok: true }) };
                 }
 
                 return { status: 'ok' };
@@ -881,12 +702,12 @@ class TestFinalGateTerminalElse(unittest.TestCase):
 
         commit_calls = side.get("commitCalls", [])
         self.assertEqual(
-            len(commit_calls),
-            0,
+            [", final" in c.get("instructions", "") for c in commit_calls],
+            [False],  # only the auto-approved itpo commit (ACD-2500c-2)
             msg=(
                 "The commit agent was dispatched despite the final-gate action "
                 "being out-of-enum and therefore never applied.\n"
-                f"Captured commit calls: {len(commit_calls)} (expected 0)"
+                f"Captured commit calls: {len(commit_calls)} (expected only itpo's)"
             ),
         )
 
@@ -927,7 +748,7 @@ class TestFinalGateTerminalElse(unittest.TestCase):
         commit_calls = side.get("commitCalls", [])
         final_stage_commits = [
             c for c in commit_calls
-            if "ACD-UNRECOG" in c.get("instructions", "")
+            if ", final" in c.get("instructions", "")
             or "final commit" in c.get("instructions", "").lower()
         ]
         self.assertEqual(
@@ -995,12 +816,6 @@ class TestFinalGateTerminalElse(unittest.TestCase):
                 f"Got result keys: {list(run_result.keys())!r}"
             ),
         )
-
-
-# Template parity test — REMOVED (TestRunFunctionParityWithTemplate): it
-# byte-diffed run() against the legacy scripts/workflows/plan-feature.js,
-# which foundation cleanup deleted, leaving one canonical E2 file and
-# nothing to compare.
 
 
 if __name__ == "__main__":

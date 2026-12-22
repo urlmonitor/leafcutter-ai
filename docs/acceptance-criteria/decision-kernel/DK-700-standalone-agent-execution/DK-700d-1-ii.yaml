@@ -1,0 +1,49 @@
+id: DK-700d-1-ii
+title: "Report each arm's usage and cost beside its quality"
+component: decision-kernel
+components:
+  - decision_kernel
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a scored arm,
+  When its arm report is produced,
+  Then the effort the arm cost — its duration, usage and retrieval count — is
+  shown next to its quality score,
+  And a measured provider failure stays visible in the report rather than being
+  hidden.
+depends_on:
+  - DK-700d-1
+doc_links:
+  - path: eval/standalone-agent/cases.json
+    relationship: related
+    status: exists
+    relevance: "Pinned consumer inputs and independent expected outcomes for this check."
+  - path: docs/product-truth/schemas/standalone-evaluation.schema.json
+    relationship: related
+    status: exists
+    relevance: "arm_report fields — duration_ms, requests, valid/expected counts beside quality."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 6 — usage/cost reported beside quality."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-agent-execution/evaluate (usage-beside-quality clause). Case D.

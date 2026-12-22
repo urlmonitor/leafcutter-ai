@@ -63,9 +63,7 @@
             "template_dir": "leafcutter/templates/agents",
             "items": {
                 "adr-author.md":                 "portable",
-                "architect-review-deep.md":      "portable",
                 "architecture-diagram-author.md":"portable",
-                "conflict-resolver-deep.md":     "portable",
                 "database-agent.md":             "project-specific",
                 "explanation-author.md":         "portable",
                 "how-to-author.md":              "portable",
@@ -112,6 +110,26 @@
                 "strategy-check":      "project-specific",
                 "trade-analysis":      "project-specific",
                 "write-c4-diagram":    "portable"
+            }
+        },
+        "standalone-agent-launchers": {
+            "live_dir": "templates/bin",
+            "template_dir": "templates/bin",
+            "items": {
+                "leafcutter": "portable",
+                "leafcutter.cmd": "portable",
+                "requirements-standalone-agent.txt": "portable",
+                "requirements-standalone-graph.txt": "portable"
+            }
+        },
+        "standalone-agent-runtime": {
+            "_comment": "DK-700e-1 ships the contracts and standalone packages. The rest of the kernel stays in the producer.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "__init__.py":       "portable",
+                "contracts":         "portable",
+                "standalone_agent":  "portable"
             }
         }
     }

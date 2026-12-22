@@ -47,7 +47,7 @@ BACKGROUND (KI-ACD-005, docs/known-issues/ac-driven-dev.md; ADR-024
         (covered-route-gate resolves to `status: "ok"`; gate-po and
         pt-gate-mockdata dispatch "branch-check" trying to commit;
         resolve-orphans-choice drives the ENTIRE rest of the pipeline all
-        the way to final-gate; final-gate dispatches "apply-approval").
+        the way to final-gate; final-gate dispatches "approval-apply").
       - A synthetic SIXTH gate id, driven directly against the real
         `resolveGate()` extracted from this file's own source (never a
         hand-typed stand-in), makes the exact same live dispatch attempt as
@@ -88,20 +88,21 @@ AC: ACD-2100c-1
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-# unit_tests/ must be on sys.path so _workflow_engine_harness is importable
-# from this sub-package (unit_tests/workflows/), mirroring every other file
-# in this directory (test_bo_2300_pause_resume.py, test_acd_2100b_5.py, ...).
 _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
-from _workflow_engine_harness import run_workflow_under_e2  # noqa: E402
+from _pause_shell_reply import PAUSE_ECHO_JS, pause_reply  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
+from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
+from _workflow_engine_harness import fill_workspace_answer, run_workflow_under_e2  # noqa: E402
+from unit_tests.workflows._acd_2100c_support import _extract_const_array  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
 _PLAN_FEATURE_JS = _WORKTREE_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -120,7 +121,7 @@ _TIMEOUT = 30  # seconds; all agent() calls are synchronous mocks.
 # see test_bo_2300_pause_resume.py's own `_pause_record()` helper, which
 # reads the SAME real record shape this override supplies).
 _PERSIST_VERIFY_OK = {
-    "pause-persist-verify": {"exists": True, "stale": False, "record": {"run_id": "default-run"}},
+    "pause-persist-verify": pause_reply({"exists": True, "stale": False, "record": {"run_id": "default-run"}}),
 }
 
 _PT_CLASSIFY_MOCKDATA_ONLY = {
@@ -225,9 +226,9 @@ SCENARIOS: list[dict] = [
         "description": "giving final approval",
         "gate_id": "final-gate",
         "label_responses": {},
-        "direct_answer_label_responses": {"final-gate": {"action": "approve", "priority": "high"}},
-        # Empirically: an "approve" answer dispatches "apply-approval".
-        "advance_markers": ["apply-approval"],
+        "direct_answer_label_responses": {"final-gate": {"action": "approve", "priority": "high"}, **approval_step_replies()},
+        # Empirically: an "approve" answer runs the approval step, which dispatches "approval-apply".
+        "advance_markers": ["approval-apply"],
     },
 ]
 
@@ -432,6 +433,13 @@ class TestFiveDecisionPointsAreOnTheUserChannel(unittest.TestCase):
 # dispatch would still fire -- exactly as it does today.
 
 
+
+def _required_match(pattern: str, text: str) -> "re.Match[str]":
+    """Return the one multi-line match of ``pattern`` in ``text`` or fail the test naming the pattern."""
+    match = re.search(pattern, text, re.M | re.S)
+    assert match, f"no match for {pattern!r}"
+    return match
+
 def _extract_function(source: str, name: str) -> str:
     """Extract a top-level `function <name>(...) { ... }` (or `async
     function <name>(...) { ... }`) by brace-counting.
@@ -463,39 +471,32 @@ def _extract_function(source: str, name: str) -> str:
     raise AssertionError(f"could not extract function {name}: unbalanced braces")
 
 
-def _extract_const_array(source: str, name: str) -> str:
-    """Extract a top-level `const <name> = [ ... ];` by bracket-counting."""
-    marker = f"const {name} = ["
-    start = source.index(marker)
-    open_idx = source.index("[", start)
-    depth = 0
-    i = open_idx
-    while i < len(source):
-        ch = source[i]
-        if ch == "[":
-            depth += 1
-        elif ch == "]":
-            depth -= 1
-            if depth == 0:
-                end = i + 1
-                if end < len(source) and source[end] == ";":
-                    end += 1
-                return source[start:end]
-        i += 1
-    raise AssertionError(f"could not extract const array {name}: unbalanced brackets")
-
-
 def _assemble_gate_machinery_source() -> str:
     """Read the REAL, on-disk plan-feature.js and extract the exact,
     verbatim source of every function resolveGate()/pauseAtGate() transitively
     call, in dependency order.
     """
-    source = _PLAN_FEATURE_JS.read_text(encoding="utf-8")
+    source = fill_workspace_answer(_PLAN_FEATURE_JS.read_text(encoding="utf-8"))
     head = ("parseAgentJson", "validateAnswerShape", "applyAnswerByType")
-    tail = ("isAgentRefusal", "_buildRepoRootResolutionSnippet", "buildPauseStoreCommand",
-            "readPauseRecordWithRetry", "pauseAtGate", "resolveGate")
+    # ACD-1300e-3: every pause-record step is one plain shell-runner command (pauseStoreStep), whose reply is read by
+    # the shared shell-reply helpers; the extracted source carries them with the constants they read.
+    shared = ("workspaceQuote", "workspaceParseJson", "parseStepJson", "workspaceIsObject", "shellStepReply", "shellStepDispatch")
+    tail = ("isAgentRefusal", "pauseWorkspace", "pauseArg", "pauseEncode", "pauseStoreCommand", "pauseStoreStep",
+            "pauseLookupMessage", "readPauseRecordWithRetry", "pauseClearNote", "noteClear", "resolveGateInner",
+            "resolveGate", "pausePersistFailureMessage", "pauseAtGate")
+    def top_level(name):  # a top-level function ends at the first line holding only "}" (braces inside strings are not counted)
+        match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", source, re.M | re.S)
+        assert match, f"could not find function {name} in plan-feature.js"
+        return match.group(0)
+
     fn = lambda names: [_extract_function(source, n) for n in names]  # noqa: E731
-    pieces = fn(head) + [_extract_const_array(source, "AGENT_REFUSAL_MARKERS")] + fn(tail)
+    consts = [_required_match(rf"^const {name} = .*?;$", source).group(0)
+              for name in ("SHELL_RUNNER_AGENT", "WORKSPACE_QUOTE_LIMIT", "SHELL_REPLY_SCHEMA", "DECLINE_PROSE",
+                           "PAUSE_DECLINE_PROSE", "TERMINAL_GATE_STATUSES")]
+    # Globals the engine script body provides to these functions.
+    prelude = ('const authoringWorktreePath = "/tmp/acd-driver-workspace"; const args = {}; const request = ""; '
+               'let _runRouteCtx = null; const _pauseClearNotes = [];')
+    pieces = [prelude] + consts + fn(head) + [_extract_const_array(source, "AGENT_REFUSAL_MARKERS")] + [top_level(n) for n in shared] + [top_level(n) for n in tail]
     return "\n\n".join(pieces)
 
 
@@ -516,9 +517,11 @@ def _run_resolve_gate_with_sixth_gate_id() -> dict:
     driver = (
         "'use strict';\n"
         "const __capturedCalls__ = [];\n"
+        + PAUSE_ECHO_JS +
         "async function agent(promptOrOpts, opts) {\n"
         "  var label = opts && opts.label;\n"
         "  __capturedCalls__.push({ prompt: promptOrOpts, opts: opts || null });\n"
+        "  __pauseNote(label, promptOrOpts);\n"
         f"  if (label === {json.dumps(_SIXTH_GATE_ID)}) {{\n"
         "    // Simulates a live status-checker relay actually succeeding with\n"
         "    // a well-formed, non-refusal answer -- proving that even a SUCCESSFUL\n"
@@ -526,8 +529,13 @@ def _run_resolve_gate_with_sixth_gate_id() -> dict:
         "    // never seen before.\n"
         "    return { action: 'approve' };\n"
         "  }\n"
+        "  // ACD-1300e-3: pause-record steps answer as shell-runner results (pause_store.py JSON in stdout).\n"
         "  if (label === 'pause-persist-verify') {\n"
-        "    return { exists: true, stale: false, record: { run_id: 'test-run-sixth' } };\n"
+        "    return __pauseEcho(label, { command: 'x', exit_status: 0, stderr: '',\n"
+        "      stdout: JSON.stringify({ exists: true, stale: false, record: { run_id: 'test-run-sixth' } }) });\n"
+        "  }\n"
+        "  if (label === 'pause-persist') {\n"
+        "    return { command: 'x', exit_status: 0, stderr: '', stdout: JSON.stringify({ ok: true }) };\n"
         "  }\n"
         "  return { status: 'ok' };\n"
         "}\n"

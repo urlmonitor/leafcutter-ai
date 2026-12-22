@@ -5,6 +5,8 @@ ARCHITECTURE: Adapter delegates projection and vector lifecycle to small helpers
 
 DECISION HISTORY
 ========================================
+- 2026-10-23 12:00 [python-coder]: IPv4-first lookups, abandonable daemon-thread calls and step timing in the transaction worker. (#KM-400d-4)
+- 2026-10-20 14:00 [python-coder]: Forward the declared capacity ceiling into publication, expose its report, and let one statement address the system database. (#KM-400f-3)
 - 2026-10-01 12:00 [python-coder]: Use metadata-only manifests and explicit database selection. (#TICKET-KM-400b-1)
 - 2026-10-09 12:00 [python-coder]: Surface driver error class, code and bounded message in BackendUnavailable. (#KM-400e)
 """
@@ -18,14 +20,27 @@ TransactionResult = TypeVar("TransactionResult")
 if TYPE_CHECKING:
     from collections.abc import Callable
     from neo4j import ManagedTransaction
+    from knowledge.adapters.retention.capacity import CapacityCeiling
+    from knowledge.config import RetentionBound
 
-import asyncio
+from contextlib import ExitStack
 import hashlib
 import json
+import logging
 from pathlib import Path
 
+from knowledge.adapters.connection.daemon_call import run_in_daemon
+from knowledge.adapters.connection.lookup_policy import (
+    forget_scope_lookups,
+    lookup_scope,
+    read_family_setting,
+)
 from knowledge.contracts import Entity, ProjectionSnapshot, Relation
 from knowledge.errors import BackendUnavailable
+from knowledge.step_timing import StepRecorder, recorder_var, timed
+
+logger = logging.getLogger(__name__)
+_CLOSE_WAIT_SECONDS = 0.4
 
 
 def scope_key(repository_id: str, generation_id: str) -> str:
@@ -60,6 +75,27 @@ def entity_from_row(row: dict) -> Entity:
 class Neo4jBackend:
     """Optional Neo4j read/write adapter with one explicitly closed connection pool."""
 
+    # Expected and kept counts of the last publication's build, set by neo4j_projection.publish.
+    publication_counts: dict | None = None
+    # Outcome of removing the last failed publication's own generation, set by neo4j_projection.publish.
+    publication_removal: dict | None = None
+    # Reclamation report of the last publication (explicit zero when none), set by neo4j_projection.publish.
+    publication_reclamation: dict | None = None
+    # Capacity headroom report of the last publication (None before usage was measured), set by neo4j_projection.publish.
+    publication_capacity: dict | None = None
+    # Write report of the last publication (row cap, payload budget, oversized and retried records).
+    publication_writes: dict | None = None
+    # Failure report of the last publication's write (cause, phase, batch, attempts, progress).
+    publication_failure: dict | None = None
+    # Completed-batch progress of the last publication's writes; reset by neo4j_projection.publish.
+    publication_progress: dict | None = None
+    # Write settings in force for the current build, set by neo4j_writes.begin_writes (absent until then).
+    _write_settings: dict
+    # Lookup policy for the adapter's own calls; __init__ reads LEAFCUTTER_NEO4J_ADDRESS_FAMILY.
+    address_family: str = "ipv4"
+    # True once verify_connectivity() succeeded on this backend's driver (set per instance).
+    _connected: bool = False
+
     def __init__(
         self,
         uri: str,
@@ -83,10 +119,17 @@ class Neo4jBackend:
             uri, auth=(username, password), max_transaction_retry_time=3.0, connection_timeout=3.0
         )
         self.database = database
+        self._connected = False
         self.query_timeout = min(max(query_timeout, 0.1), 30.0)
+        self.address_family, warning = read_family_setting()
+        self.config_warnings: list[str] = [warning] if warning else []
 
     async def _run(
-        self, statement: str, parameters: dict | None = None, write: bool = False
+        self,
+        statement: str,
+        parameters: dict | None = None,
+        write: bool = False,
+        database: str | None = None,
     ) -> list[dict]:
         """Execute a trusted statement within a bounded managed transaction.
 
@@ -94,12 +137,15 @@ class Neo4jBackend:
             statement: Fixed parameterized Cypher text owned by this adapter.
             parameters: Bound values kept separate from Cypher syntax.
             write: Whether the managed transaction may mutate projection data.
+            database: Database to address instead of the configured one (``system`` for
+                administration commands such as ``SHOW DATABASE``).
 
         Returns:
             Database result records converted to plain dictionaries.
         """
+        extra = {} if database is None else {"database": database}
         return await self._transaction(
-            lambda tx: self._rows(tx, statement, parameters or {}), write
+            lambda tx: self._rows(tx, statement, parameters or {}), write, **extra
         )
 
     def _rows(self, tx: ManagedTransaction, statement: str, parameters: dict) -> list[dict]:
@@ -115,14 +161,40 @@ class Neo4jBackend:
         """
         return [record.data() for record in tx.run(statement, parameters)]
 
+    def _open_connection(self, recorder: StepRecorder | None) -> None:
+        """Open the driver's connection once, timed as the "connect" step (worker thread).
+
+        ``driver.session()`` is lazy: the TCP/TLS/Bolt handshake would otherwise happen inside the
+        first query and be billed to it. The public ``verify_connectivity()`` forces it up front;
+        it runs once per driver, so later transactions reuse the pooled connection at no cost.
+
+        Args:
+            recorder: Step recorder fed with the connect time, if any.
+        """
+        from neo4j.exceptions import DriverError
+
+        if self._connected:
+            return
+        with timed(recorder, "connect"):
+            try:
+                self.driver.verify_connectivity()
+            except (OSError, TimeoutError, DriverError):
+                forget_scope_lookups()  # a remembered address that does not connect must be asked again
+                raise
+        self._connected = True
+
     async def _transaction(
-        self, callback: Callable[[ManagedTransaction], TransactionResult], write: bool = False
+        self,
+        callback: Callable[[ManagedTransaction], TransactionResult],
+        write: bool = False,
+        database: str | None = None,
     ) -> TransactionResult:
         """Run idempotent database work in a worker and normalize infrastructure faults.
 
         Args:
             callback: Operation executed inside a bounded managed transaction.
             write: Whether the managed transaction may mutate projection data.
+            database: Database to address instead of the configured one.
 
         Returns:
             The callback result after successful managed commit, with bounded retry policy.
@@ -132,17 +204,34 @@ class Neo4jBackend:
         from knowledge.deadlines import remaining_seconds
 
         timeout = remaining_seconds(self.query_timeout)
+        recorder = recorder_var.get()
+
+        step = ["connect"]  # the step the worker is in; a timeout is the query time limit only in "query"
 
         def execute() -> TransactionResult:
             """Own the synchronous session within its worker-thread lifetime."""
-            with self.driver.session(database=self.database) as session:
+            with lookup_scope(recorder, self.address_family), ExitStack() as stack:
+                self._open_connection(recorder)
+                step[0] = "query"
+                session = stack.enter_context(self.driver.session(database=database or self.database))
                 runner = session.execute_write if write else session.execute_read
-                return runner(unit_of_work(timeout=timeout)(callback))
+                with timed(recorder, "query"):
+                    return runner(unit_of_work(timeout=timeout)(callback))
 
         try:
-            return await asyncio.to_thread(execute)
+            return await run_in_daemon(execute)
         except (OSError, TimeoutError, DriverError, Neo4jError) as error:
-            raise BackendUnavailable(describe_failure(error)) from error
+            from knowledge.adapters.neo4j_writes import TIME_LIMIT, classify_failure
+
+            failure = BackendUnavailable(describe_failure(error))
+            # from the driver's code, never the text; a connect-step timeout is the store being
+            # unreachable, not the writer's transaction time limit (it is not retried as one)
+            failure.cause_class = classify_failure(error)
+            if failure.cause_class == TIME_LIMIT and step[0] == "connect":
+                failure.cause_class = "unavailable"
+            if failure.cause_class == TIME_LIMIT:
+                failure.time_limit_seconds = timeout  # the limit actually applied, deadline included
+            raise failure from error
 
     async def setup(self) -> None:
         """Apply idempotent, versioned Community-compatible projection constraints."""
@@ -249,20 +338,28 @@ class Neo4jBackend:
         )
 
     async def publish(
-        self, snapshot: ProjectionSnapshot, expected_generation: str | None = None
+        self,
+        snapshot: ProjectionSnapshot,
+        expected_generation: str | None = None,
+        retention_bound: RetentionBound | None = None,
+        capacity: CapacityCeiling | None = None,
     ) -> bool:
         """Build an immutable generation and atomically compare-and-swap its pointer.
 
         Args:
             snapshot: Validated immutable generation and its canonical source records.
             expected_generation: Previously active generation required for compare-and-swap.
+            retention_bound: Declared bound; when given, a successful publication reclaims
+                the generations it permits and reports them in ``publication_reclamation``.
+            capacity: Declared ceiling; measured usage is reported in ``publication_capacity``
+                and a snapshot that does not fit is refused before any write.
 
         Returns:
             Whether the guarded operation succeeded.
         """
         from knowledge.adapters.neo4j_projection import publish
 
-        return await publish(self, snapshot, expected_generation)
+        return await publish(self, snapshot, expected_generation, retention_bound, capacity)
 
     async def query(
         self, repository_id: str, generation_id: str, operation: str, arguments: dict, limit: int
@@ -381,7 +478,7 @@ class Neo4jBackend:
         self,
         repository_id: str,
         generation_id: str,
-        retention_seconds: int = 3600,
+        retention_seconds: int | None = None,
         now: float | None = None,
     ) -> bool:
         """Remove only an inactive owned generation after its retention deadline.
@@ -389,7 +486,8 @@ class Neo4jBackend:
         Args:
             repository_id: Trusted repository namespace that isolates all reads and writes.
             generation_id: Immutable generation identifier within the repository.
-            retention_seconds: Minimum elapsed retirement time before removal is permitted.
+            retention_seconds: Declared minimum retirement time; there is no built-in
+                value, so omitting it is refused with ValueError.
             now: Optional clock value for deterministic retention checks.
 
         Returns:
@@ -399,9 +497,38 @@ class Neo4jBackend:
 
         return await cleanup(self, repository_id, generation_id, retention_seconds, now)
 
+    async def retention_facts(self, repository_id: str) -> list[dict]:
+        """Read, without writing, the per-generation facts a retention policy decides on.
+
+        Args:
+            repository_id: Trusted repository namespace that isolates all reads.
+
+        Returns:
+            One row per retained ready generation.
+        """
+        from knowledge.adapters.neo4j_retention import retention_facts
+
+        return await retention_facts(self, repository_id)
+
+    async def entity_node_counts(self, repository_id: str) -> list[dict]:
+        """Read, without writing, how many entity nodes name each generation key.
+
+        Args:
+            repository_id: Trusted repository namespace that isolates all reads.
+
+        Returns:
+            One row per distinct generation key carried by entity nodes.
+        """
+        from knowledge.adapters.neo4j_retention import entity_node_counts
+
+        return await entity_node_counts(self, repository_id)
+
     async def close(self) -> None:
-        """Close the configured driver's pool."""
-        await asyncio.to_thread(self.driver.close)
+        """Close the configured driver's pool, abandoning a close that blocks past a short bound."""
+        try:
+            await run_in_daemon(self.driver.close, timeout=_CLOSE_WAIT_SECONDS)
+        except TimeoutError:
+            logger.warning("Neo4j driver close did not finish in %.1fs; abandoned", _CLOSE_WAIT_SECONDS)
 
 
 # - 2026-10-01 [python-coder]: Preserve question evidence and explicit source support through bounded research. (#KM-500/KM-500e-2)

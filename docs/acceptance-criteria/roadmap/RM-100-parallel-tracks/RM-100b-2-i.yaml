@@ -1,0 +1,37 @@
+id: RM-100b-2-i
+title: "The compatibility value degrades to empty rather than guessing"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a roadmap whose derived current set is empty, because no active track has a
+    phase under way
+  When a reader asks for the single current phase
+  Then it receives an empty answer, and no phase from a paused, complete or
+    not-yet-started lane is substituted
+  And given instead a roadmap with exactly one track holding one active phase phase_2
+  Then the single current phase is phase_2 and the derived set is [phase_2], so a
+    single-lane roadmap reports the same value through both surfaces
+depends_on:
+  - RM-100b-2
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

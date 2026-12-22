@@ -1,0 +1,122 @@
+id: DK-800c-1-i
+title: "An unknown engine value is refused at configuration load, never run as Jev only"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a kernel configuration that sets the engine of decision.assess to "jev_only",
+  When the configuration is loaded,
+  Then loading is refused with an error naming the node id decision.assess and the value
+    "jev_only",
+  And no run starts with that configuration, so the node never runs as jev,
+  And the value "JEV", which differs from jev only in case, is refused the same way.
+depends_on:
+  - DK-800c-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/config_jev_fallback.py
+  state: to_be_created
+- path: kernel/config.py
+  state: existing
+it_requirements:
+- Configuration errors are raised as the existing ConfigError at load time, naming the offending key path
+  and value; a run never starts on a refused configuration.
+- Engine values are matched exactly and case-sensitively against the three allowed values.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: loading is refused with an error naming the node id decision.assess and the value "jev_only"
+  needs_test: true
+  reason: Refusing an unknown value at load is the gate that keeps a typo from running as jev-only.
+- clause: no run starts with that configuration, so the node never runs as jev
+  needs_test: true
+  reason: No run starting on a refused configuration is the safety property the refusal exists for.
+- clause: the value "JEV", which differs from jev only in case, is refused the same way
+  needs_test: true
+  reason: Case sensitivity is a separate comparison branch a lenient match would break.
+notes: |
+  Source: ADR-087 §2 ("An unknown value MUST be rejected when the configuration is loaded";
+  exactly three values). The PO assumption said a missing OR unknown value falls back to
+  jev_then_host; ADR-087, the stated source of truth, refuses an unknown value instead. Both
+  satisfy "never jev-only". Flagged to the caller as a deviation from the PO's wording.
+test_spec:
+- name: test_engine_jev_only_is_refused_naming_node_and_value
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Writes an override file with jev_fallback.nodes.decision.assess.engine = jev_only into a temp dir and calls load_kernel_config(override); expects ConfigError whose message names decision.assess and jev_only.
+  proves_clause: loading is refused with an error naming the node id decision.assess and the value "jev_only"
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_no_run_starts_on_a_refused_configuration
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: failure
+  description: 'After the ConfigError the configured run_root directory (cfg.paths.run_root pointed at a temp dir) was not created: config loading is the first step of any run, so none starts.'
+  proves_clause: no run starts with that configuration, so the node never runs as jev
+  code_file: kernel/config.py
+- name: test_engine_value_JEV_differing_only_in_case_is_refused
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: boundary
+  description: 'Same load with JEV and Jev: refused; jev, host, jev_then_host load.'
+  proves_clause: the value "JEV", which differs from jev only in case, is refused the same way
+  code_file: kernel/config_jev_fallback.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_refused_config_is_reached_through_load_kernel_config_env_var
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'load_kernel_config(env={LEAFCUTTER_KERNEL_CONFIG: path}) raises the same ConfigError.'
+  proves_clause: loading is refused with an error naming the node id decision.assess and the value "jev_only"
+  code_file: kernel/config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- kernel/config.py
+- kernel/providers/fakes.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/config/test_config.py
+- tests/kernel/helpers.py
+file_findings:
+- file: kernel/config.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines KernelConfig, ConfigError and load_kernel_config with the LEAFCUTTER_KERNEL_CONFIG override, where the new jev_fallback section is validated.
+  decision: null
+file_findings_opened_files:
+- kernel/config.py

@@ -4,7 +4,7 @@ description: "Human-curated, one-line-per-page orientation to every file in docs
 type: reference
 status: active
 created: 2026-09-14
-last_updated: 2026-10-05
+last_updated: 2026-10-23
 components:
   - documentation_system
 related_docs:
@@ -28,7 +28,7 @@ list â€” it cannot group related pages or say more about a page than its ow
 frontmatter already says.
 
 This file is hand-written and does something the generated index does not: it groups
-the 22 files in this directory by subject, and gives each one a one-line description
+the pages in this directory by subject (`docs/INDEX.md` lists them all, including any not grouped here), and gives each one a one-line description
 written after actually reading the page (not copied from a possibly-generic
 `description:` field). **Neither file supersedes the other** â€” do not delete this one
 as "redundant with `docs/INDEX.md`". If a page's frontmatter `description:` improves,
@@ -43,11 +43,18 @@ below by hand.
 |---|---|
 | [ac-schema.md](ac-schema.md) | Field-by-field schema for AC YAML records: required/optional fields, the status lifecycle, the composition depth rules, and the pre-commit hooks that enforce them. |
 | [ac-id-hierarchy.md](ac-id-hierarchy.md) | AC identifier format and full regex, the id-derived `derive_parent_id()` parent algorithm with its L0â€“L3 level table, and the direct-children scope rule governing every `covered_by` list. |
+| [requirement-rule-check.md](requirement-rule-check.md) | CLI flags, JSON report, dispositions, the seven rule families, fail-closed paths and `/plan-feature` use of the requirement rule check. |
 | [artifact-knowledge-graph-data-map.md](artifact-knowledge-graph-data-map.md) | Node and edge type map for the cross-artifact knowledge graph (ACs, tickets, tests, flows, mockups, changelog entries, components), with a per-edge enforcement and shape trust rating. |
 | [artifact-knowledge-graph.graph.json](artifact-knowledge-graph.graph.json) | Machine-readable JSON mirror of the data map above; drives the Atlas Flows view. It carries no Markdown frontmatter, so `docs/INDEX.md` does not list it â€” this index does. |
 
 | [knowledge-routing-step.md](knowledge-routing-step.md) | Where the knowledge-routing step runs, which completion paths carry it, the three-case outcome and report figures, what each harvester exit means to the caller, and the `--status` recency answer versus the waiting count and capture-health figures. |
+| [description-field-convention.md](description-field-convention.md) | The required `description:` frontmatter field on documentation files: purpose, enforcement hook and backfill script, what to write, and scope. |
+| [knowledge-graph-visualization.md](knowledge-graph-visualization.md) | Output format, invocation and failure exit of `visualise_knowledge_graph.py`. |
 | [knowledge-retrieval-answers.md](knowledge-retrieval-answers.md) | Neutral research request fields, separate answer and execution states, population counts, proof/trace limits and reviewed evaluation contracts. |
+| [knowledge-retention-bound.md](knowledge-retention-bound.md) | The declared generation retention bound: its two settings, the resolved bound, the read-only evaluation result, the reason vocabulary, the refusals and the `retention` command. |
+| [knowledge-retention-evaluation-details.md](knowledge-retention-evaluation-details.md) | Detail sections of the retention evaluation result: active generation, reclaimable bases, entity-node reconciliation, assessment outcome and the read-only condition. |
+| [knowledge-publication-capacity.md](knowledge-publication-capacity.md) | The capacity headroom gate before a publication's first write: `--capacity-*` flags, ordering, measured usage, result keys and verdicts, refusal and read-only messages, and workflow values. |
+| [knowledge-publication-reclamation.md](knowledge-publication-reclamation.md) | How a successful publication reclaims superseded generations: entry points, ordering, result keys, retained reasons, guards (including the continuation-lifetime pin rule) and failure results. |
 
 ## Documentation & Architecture Conventions
 
@@ -55,6 +62,7 @@ below by hand.
 |---|---|
 | [architecture-docs-layout.md](architecture-docs-layout.md) | What belongs in each `docs/architecture/` subdirectory, which files are currently misplaced, and what a fresh install must scaffold so the identifier-uniqueness gate's namespace roots resolve. |
 | [artifact-numbering.md](artifact-numbering.md) | The one-number-one-artifact rule, the per-namespace numbering shape and free-number lookup, and the current (partial) state of whole-collection uniqueness enforcement. |
+| [document-length-standard.md](document-length-standard.md) | Length limits check-doc-length applies to docs/**/*.md, the set-aside locations with their grounds and per-location report sizes, and what each kind of run prints. |
 
 ## Build Pipeline & Runtime Configuration
 
@@ -62,6 +70,7 @@ below by hand.
 |---|---|
 | [build-telemetry.md](build-telemetry.md) | JSONL schema for `agent_telemetry.jsonl` records, the lane-comparison aggregate fields, and the emitter/counter functions that produce them. |
 | [fast-lane-prompt-caching.md](fast-lane-prompt-caching.md) | Parameter table and ordering contract for `assemble_context_bundle`, the function that builds the fast lane's layered, cache-friendly context bundle. |
+| [shared-commit-step.md](shared-commit-step.md) | Inputs, answer keys, statuses, reason-code families, caller rules and remedy/handoff payload of the shared commit step `commit_changes.py`, with one real answer per status. |
 | [skills-config-fields.md](skills-config-fields.md) | Every key in `skills_config.json` â€” the single file controlling `build.py` output layout and agent runtime behaviour â€” with type, default, and effect. |
 | [workflow-authoring-contract.md](workflow-authoring-contract.md) | Copy-paste contract for Claude Code workflow scripts: the E2 canonical execution form, the E1-wrap compatibility shim, and the primitive mapping table. |
 | [workflow-constraints.md](workflow-constraints.md) | Runtime constraints on Claude Code workflow scripts â€” minimum version, token cost, the no-mid-run-steering rule, and the crash-resume mechanism. |
@@ -71,6 +80,7 @@ below by hand.
 | Doc | What it's for |
 |---|---|
 | [agent-template-frontmatter.md](agent-template-frontmatter.md) | Every YAML frontmatter field an agent template under `templates/agents/` can carry, split into runtime keys (survive compilation) and build directives (stripped by `build.py`). |
+| [specialist-ability-references.md](specialist-ability-references.md) | How the build treats an instruction to use an ability in a specialist definition or guide: what counts, what does not, the four fault kinds and their fixes, the own-grant comparison, and the `provided_by: project` marking. |
 | [skill-frontmatter.md](skill-frontmatter.md) | Every YAML frontmatter field a `SKILL.md` file can carry, and how each one affects skill loading, deployment, and the build pipeline. |
 | [claude-code-hooks.md](claude-code-hooks.md) | Catalogue of every Claude Code PreToolUse/PostToolUse hook deployed to `.claude/hooks/`, its event type, matcher, and what it enforces. |
 | [agent-teams-constraints.md](agent-teams-constraints.md) | Version requirement, one-team-per-session limit, and the no-nested-teams rule for Claude Code's experimental Agent Teams feature. |
@@ -83,6 +93,10 @@ below by hand.
 | [fixture-policy.md](fixture-policy.md) | Which test fixtures must be produced by the real serializer, the round-trip requirement for parser/validator tests, and the real-artifact behavioral-check rule. |
 | [proof-claims-and-completeness.md](proof-claims-and-completeness.md) | For each of the seven `# angle:` test-proof kinds: what the claim asserts, what it does NOT entitle a reader to conclude, and where the excluded question is actually settled. |
 | [documentation-coverage-guarantee.md](documentation-coverage-guarantee.md) | How the `documentation_gates` trigger policy, the `documentation-verifier` phase, and the `## Agent Contracts` brief combine to guarantee demanded documentation is real, not a placeholder. |
+| [wrong-version-runs.md](wrong-version-runs.md) | The wrong-version runs before every commit: tests in scope, the wrong versions run, every result word and stop reason, the put-back, the build routes and the /build-epic backstop. |
+| [wrong-version-pins.md](wrong-version-pins.md) | The wrong-version pin store: the checks every pin passes before it is used, what happens to a pin that fails one, and how an operator clears a pin. |
+| [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the four family pages that hold one entry per kind. |
+| [consumer-test-sweep.md](consumer-test-sweep.md) | The sweep of edits to existing tests: the recorded list, the check, its reasons, and the weakened, loosened, removed and inconclusive items. |
 
 ## Code Review (Code-Smell Pipeline)
 
@@ -103,6 +117,7 @@ below by hand.
 |---|---|
 | [kernel-request-splitting.md](kernel-request-splitting.md) | Part 1 of the ADR-067 specification for splitting a bundled request into person-approved parts: detection gates, the host operation, and the four schemas (goal_decomposition_request, goal_decomposition, decomposition, split_answer). |
 | [kernel-request-splitting-2-conversion-gate-runs-config.md](kernel-request-splitting-2-conversion-gate-runs-config.md) | Part 2: proposal conversion and bounds, the split gate, trigger-keyed endings, part runs and budgets, gap accounting, configuration and the staged `split.enabled` rollout. |
+| [decision-record.md](decision-record.md) | Every field of the decision record in `docs/decisions/` with type, requiredness, default and meaning, matching `config/decision_record.schema.json`; evidence as locators and hashes; human approval required; append-only corrections. |
 
 ## Product Truth
 

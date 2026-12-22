@@ -1,0 +1,29 @@
+{
+  "oracle": "baseline.json",
+  "arms": [
+    "curated",
+    "prepared",
+    "minimal+retrieval",
+    "prepared+retrieval"
+  ],
+  "pin": [
+    "corpus",
+    "model",
+    "prompt",
+    "role",
+    "limits",
+    "provider"
+  ],
+  "score": [
+    "required_evidence_recall",
+    "branch_coverage",
+    "invalid_links",
+    "unsupported_claims",
+    "artifact_validity",
+    "duration_ms",
+    "usage",
+    "retrieval_count"
+  ],
+  "live_and_offline_separate": true,
+  "missing_provider": "unavailable"
+}

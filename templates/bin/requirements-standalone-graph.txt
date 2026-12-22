@@ -1,0 +1,4 @@
+# Optional one-node LangGraph runner. Install in the consumer virtual environment.
+# python -m pip install -r .leafcutter/requirements-standalone-graph.txt
+-r requirements-standalone-agent.txt
+langgraph==1.2.12

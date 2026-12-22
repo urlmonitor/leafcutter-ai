@@ -30,16 +30,36 @@ import os
 import signal
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import _wvr_db as db_mod
 import _wvr_gate as gate_mod
+import gate_verdict_records as gvr
+from _wvr_effect import changed_lines
+from _wvr_extras import demote, extra_rows
 from _wvr_pytest import PytestRun, run_selected
-from _wvr_scope import UNDONE_NAME, ScopedTest, build_alterations, load_manifest, prepare_fix_undone, resolve_scope, wrong_version_key
-from _wvr_verdict import NO_SOURCE_OUTCOME, NOT_APPLIED, NOT_PREPARED, assemble, classify_run, row
+from _wvr_scope import (
+    UNDONE_NAME,
+    ChangesError,
+    DiffCache,
+    OwedName,
+    Scope,
+    ScopedTest,
+    build_alterations,
+    changed_non_test_files,
+    load_manifest,
+    owed_names,
+    prepare_fix_undone,
+    resolve_scope,
+    wrong_version_key,
+)
+from _wvr_trace import Traced, apply_reach, run_traced
+from _wvr_verdict import NO_SOURCE_OUTCOME, NOT_APPLIED, NOT_PREPARED, assemble, classify_run, identity, label_rows, row
 
 _LOG = logging.getLogger("wrong_version_runner")
 NO_TESTS_OUTCOME = "wrong-version runs not applicable: no covering test declares a wrong version or the discrimination angle"
+_SCOPE_PREFIX = "not prepared"
 _NOT_IN_SCOPE = "not in scope for the runs: its test_spec entry names no wrong version and does not declare the discrimination angle"
 
 
@@ -50,6 +70,7 @@ class WrongVersion:
     key: str
     name: str
     holders: list[ScopedTest] = field(default_factory=list)
+    extra_labels: set[str] = field(default_factory=set)  # holders that run it as a to-run-later extra (non-blocking)
 
     @property
     def is_undone(self) -> bool:
@@ -62,11 +83,17 @@ class PutBackFailed(Exception):
 
 
 def _wrong_versions(tests: list[ScopedTest]) -> list[WrongVersion]:
-    """List the wrong versions to run: named ones in order, then the fix undone."""
+    """List the wrong versions to run: named ones in order, then the extras, then the fix undone."""
     ordered: dict[str, WrongVersion] = {}
     for test in tests:
         for key, name in test.versions.items():
             ordered.setdefault(key, WrongVersion(key, name)).holders.append(test)
+    for test in tests:  # the writer's extras (TQ-500g-2-ii) after every named version, so a named spelling wins
+        for key, name in test.extras.items():
+            wv = ordered.setdefault(key, WrongVersion(key, name))
+            if test not in wv.holders:
+                wv.holders.append(test)
+                wv.extra_labels.add(test.label)
     undone = ordered.pop(wrong_version_key(UNDONE_NAME), WrongVersion(wrong_version_key(UNDONE_NAME), UNDONE_NAME))
     return [*ordered.values(), undone]
 
@@ -87,21 +114,61 @@ class Context:
     manifest: dict[str, dict]
     manifest_problem: str
     gate: gate_mod.RunGate
+    diff: DiffCache | None = None
+    tests: list[ScopedTest] = field(default_factory=list)
+    owed: dict[str, OwedName] | None = None
+    scope_error: str = ""
     undone: tuple[dict[str, bytes], str, str] | None = None
     interrupted: bool = False
+    db_names: set[str] = field(default_factory=set)  # TQ-500g-2-i: the requires_db test names
+    db_seen: tuple[db_mod.Session, dict] | None = None  # the last run's database session and findings
+    traced: Traced = field(default_factory=Traced)  # TQ-500g-1-xiv: what each test ran on the code as written
+    changes: dict[str, dict[str, set[int]]] = field(default_factory=dict)  # wrong version key -> {file: changed lines}
+
+    def shared_diff(self) -> DiffCache:
+        """The run's one ``git diff``, shared by the fix undone and the per-name scope check."""
+        if self.diff is None:
+            self.diff = DiffCache(self.root, self.base_ref)
+        return self.diff
+
+    def scope_of(self, key: str) -> OwedName | None:
+        """The in-scope files of one wrong version, from the one function the writer uses."""
+        if self.owed is None:
+            def derive() -> list[str]:
+                try:
+                    return changed_non_test_files(self.root, self.shared_diff(), self.test_root_rel, self.ac_root_rel)
+                except ChangesError as exc:
+                    self.scope_error = str(exc)
+                    return []
+            self.owed = {wrong_version_key(o.name): o for o in owed_names(self.tests, self.test_root_rel, derive)}
+        return self.owed.get(key)
+
+
+def _out_of_scope(entry_files: dict[str, bytes], wv_key: str, ctx: Context) -> str:
+    """Return why a prepared entry alters a file outside its name's scope, or ``""``."""
+    item = ctx.scope_of(wv_key)
+    if item is None:
+        return ""
+    if item.scope == "derived" and ctx.scope_error:
+        return f"{_SCOPE_PREFIX}: {ctx.scope_error}"
+    for rel in entry_files:
+        if rel not in item.files:
+            return f'{_SCOPE_PREFIX}: {rel} is not in scope for "{item.name}"'
+    return ""
 
 
 def _prepare(wv: WrongVersion, ctx: Context) -> tuple[dict[str, bytes], str, str]:
     """Prepare the alteration of *wv*; return ``(files, state, detail)`` (state ``ready`` when usable)."""
     if wv.is_undone:
         if ctx.undone is None:
-            ctx.undone = prepare_fix_undone(ctx.root, ctx.base_ref, ctx.test_root_rel, ctx.ac_root_rel)
+            ctx.undone = prepare_fix_undone(ctx.root, ctx.base_ref, ctx.test_root_rel, ctx.ac_root_rel, ctx.shared_diff())
         return ctx.undone
     entry = ctx.manifest.get(wv.key)
     if entry is None:
         extra = f" ({ctx.manifest_problem})" if ctx.manifest_problem else ""
         return {}, "invalid", f"no entry in the alterations manifest{extra}"
     files, problem = build_alterations(entry, ctx.root, ctx.test_root_rel)
+    problem = problem or _out_of_scope(files, wv.key, ctx)
     return ({}, "invalid", problem) if problem else (files, "ready", "")
 
 
@@ -115,7 +182,7 @@ def _files_for(wv: WrongVersion, ctx: Context) -> tuple[dict[str, bytes], list[d
     if state == "not_applicable":
         return {}, [row("", wv.name, "not_applicable", detail)]
     if state != "ready":
-        return {}, rows("invalid", detail if detail.startswith(NOT_PREPARED) else f"{NOT_PREPARED}: {detail}")
+        return {}, rows("invalid", detail if detail.startswith((NOT_PREPARED, _SCOPE_PREFIX)) else f"{NOT_PREPARED}: {detail}")
     try:
         changed = {rel: data for rel, data in files.items() if _as_written(ctx.root, rel) != data}
     except OSError as exc:
@@ -131,6 +198,12 @@ def _as_written(root: Path, rel: str) -> bytes | None:
         return None
 
 
+def _run(tests: list[ScopedTest], db: db_mod.Session) -> PytestRun:
+    """One pytest run over *tests*, with the database plugin only when *db* carries it."""
+    nodes = [t.node for t in tests]
+    return run_selected(nodes) if db.child is None else run_selected(nodes, db.child)
+
+
 def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], tests: list[ScopedTest]) -> PytestRun:
     """Apply *wv*, run *tests* once, and ALWAYS put the code back before returning.
 
@@ -138,9 +211,11 @@ def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], 
         PutBackFailed: When the byte comparison still fails after the put-back.
     """
     run = PytestRun("crash", "the run did not start")
+    db = db_mod.Session()
     try:
+        db = db_mod.begin(ctx.root, files, tests, ctx.db_names)
         ctx.gate.apply(wv.name, files)
-        run = run_selected([t.node for t in tests])
+        run = _run(tests, db)
     except gate_mod.GateError as exc:
         run = PytestRun("crash", str(exc))
     except OSError as exc:
@@ -150,19 +225,103 @@ def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], 
         run = PytestRun("interrupted", "the drive was interrupted")
     finally:
         back = ctx.gate.restore()
-        if not back.ok:
-            raise PutBackFailed("; ".join(back.failures))  # chained over any in-flight exception
+        failures = [] if back.ok else list(back.failures)
+        with db:
+            failures += _db_put_back(ctx, db)
+        if failures:
+            raise PutBackFailed("; ".join(failures))  # chained over any in-flight exception
     return run
 
 
-def _baseline(tests: list[ScopedTest]) -> tuple[list[dict], bool]:
-    """Run every in-scope test once on the code as written; return ``(rows, ok)``."""
-    run = run_selected([t.node for t in tests])
+def _db_put_back(ctx: Context, db: db_mod.Session) -> list[str]:
+    """Put the test database back too (TQ-500g-2-i); the failure (if any) that must stop the drive."""
+    try:
+        ctx.db_seen = (db, db_mod.finish(db))
+    except db_mod.DbPutBackError as exc:
+        return [str(exc)]
+    return []
+
+
+def _db_findings(ctx: Context) -> tuple[db_mod.Session, dict]:
+    """The database session and findings the last put-back recorded (``_apply_run_restore`` sets them or raises).
+
+    Raises:
+        PutBackFailed: When none were recorded, so the run cannot be judged and the work stops.
+    """
+    if ctx.db_seen is None:
+        message = "the database put-back recorded no session or findings; the run cannot be judged"
+        raise PutBackFailed(message)
+    return ctx.db_seen
+
+
+def _baseline_session(ctx: Context, versions: list[WrongVersion], tests: list[ScopedTest]) -> db_mod.Session:
+    """The database session of the baseline: the as-written SQL of every file a wrong version alters is installed."""
+    rels = sorted({rel for wv in versions if ctx.db_names for rel in _prepare(wv, ctx)[0]})
+    return db_mod.begin_baseline(ctx.root, rels, tests, ctx.db_names)
+
+
+def _trace_scope(ctx: Context, versions: list[WrongVersion]) -> list[str]:
+    """Record the changed lines of every named wrong version; return the files to trace (the fix undone excluded)."""
+    files: list[str] = []
+    for wv in versions:
+        if wv.is_undone:
+            continue
+        altered, state, _detail = _prepare(wv, ctx)
+        try:
+            ctx.changes[wv.key] = {rel: changed_lines(_as_written(ctx.root, rel) or b"", data) for rel, data in altered.items()}
+        except OSError as exc:
+            _LOG.warning("changed lines of %r could not be read (%s); its run-or-not-run is not traced", wv.name, exc)
+            continue
+        files += [rel for rel in altered if state == "ready" and rel not in files]
+    return files
+
+
+def _baseline(ctx: Context, versions: list[WrongVersion], tests: list[ScopedTest], db: db_mod.Session) -> tuple[list[dict], bool]:
+    """Run every in-scope test once on the code as written (with the as-written SQL installed); return ``(rows, ok)``.
+
+    The one run also carries the trace plugin (TQ-500g-1-xiv), beside the database plugin when there is one.
+    """
+    with db:
+        run, ctx.traced = run_traced([t.node for t in tests], _trace_scope(ctx, versions), ctx.root,
+                                     None if db.child is None else [db.child], run_selected)
+        unfinished = db_mod.baseline_rows(tests, db, ctx.db_names)
     if run.status != "ran":
         return [row(t.label, "", "not_run", f"the run on the code as written was cut short ({run.status}): {run.detail}") for t in tests], False
     bad = [t for t in tests if run.outcome.get(t.node.identity) != "PASSED"]
     rows = [row(t.label, "", "not_run", f"failing on the code as written (outcome {run.outcome.get(t.node.identity, 'none')})") for t in bad]
-    return rows, not bad
+    rows += [] if bad else unfinished
+    return rows, not rows
+
+
+def _undone_files(ctx: Context) -> dict[str, bytes] | None:
+    """The base content "the fix undone" puts back, or ``None`` when it was not prepared."""
+    return ctx.undone[0] if ctx.undone is not None and ctx.undone[1] == "ready" else None
+
+
+def _drive(ctx: Context, versions: list[WrongVersion], runnable: list[ScopedTest], rows: list[dict]) -> dict:
+    """Run each wrong version in turn and return the verdict; a failed put-back stops the drive."""
+    for wv in versions:
+        files, early = _files_for(wv, ctx)
+        ident = identity(None if wv.is_undone else ctx.manifest.get(wv.key), _undone_files(ctx) if wv.is_undone else None)
+        if early:
+            rows += label_rows(early, wv.name, ident)
+            continue
+        try:
+            run = _apply_run_restore(ctx, wv, files, runnable if wv.is_undone else wv.holders)
+            session, findings = _db_findings(ctx)
+        except PutBackFailed as exc:
+            rows += label_rows([row(t.label, wv.name, "not_run", str(exc)) for t in wv.holders]
+                               or [row("", wv.name, "not_run", str(exc))], wv.name, ident)
+            return _stopped(str(exc), rows)
+        ran = runnable if wv.is_undone else wv.holders
+        new = classify_run(ran, wv.holders, run, wv.name, wv.is_undone)
+        judged = db_mod.judge(new, session, findings, ran, ctx.db_names, wv.name)
+        if not wv.is_undone and run.status == "ran" and ctx.changes.get(wv.key):
+            judged = apply_reach(judged, {t.label: t.node.identity for t in wv.holders}, ctx.changes[wv.key], ctx.traced)
+        rows += label_rows(demote(judged, wv.extra_labels), wv.name, ident)
+        if ctx.interrupted:
+            break
+    return assemble(rows)
 
 
 def _execute(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str, alterations: str | None) -> dict:
@@ -180,7 +339,8 @@ def _execute(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str, a
     out_rows += [row(name, "", "invalid", f"declared test not found: {name} is declared in test_spec but no covers-tagged test of that name exists") for name in scope.missing]
     if not scope.tests and not scope.missing:
         return assemble(out_rows, applicable=False, outcome=NO_TESTS_OUTCOME)
-    return _verdict_for(scope.tests, out_rows, test_root, ac_root, base_ref, alterations, gate_dir)
+    out_rows += extra_rows(scope.extras_read.notes)
+    return _verdict_for(scope, out_rows, test_root, ac_root, base_ref, alterations, gate_dir)
 
 
 def _stopped(message: str, rows: list[dict] | None = None) -> dict:
@@ -194,37 +354,33 @@ def _rel_to(root: Path, path: Path) -> str | None:
     return None if rel.startswith("..") or os.path.isabs(rel) else rel
 
 
-def _verdict_for(tests: list[ScopedTest], out_rows: list[dict], test_root: Path, ac_root: Path, base_ref: str,
+def _verdict_for(scope: Scope, out_rows: list[dict], test_root: Path, ac_root: Path, base_ref: str,
                  alterations: str | None, gate_dir: Path) -> dict:
     """Run the baseline and each wrong version; return the verdict."""
+    tests = scope.tests
     root = Path(gate_mod.git_text(test_root, "rev-parse", "--show-toplevel"))
+    for t in tests:  # rows name a test by its repo-relative path (the form a to-run-later file uses)
+        rel = _rel_to(root, Path(t.label.partition("::")[0]))
+        t.label = t.label if rel is None else rel + "::" + t.label.partition("::")[2]
+        if t.node is not None:
+            t.node = replace(t.node, cwd=root)  # the pytest child runs at the repo root
     manifest, problem = load_manifest(alterations)
     run_id = f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     ctx = Context(root, _rel_to(root, test_root), _rel_to(root, ac_root), base_ref, manifest, problem,
-                  gate_mod.RunGate(root, gate_dir / run_id))
+                  gate_mod.RunGate(root, gate_dir / run_id), tests=[t for t in tests if t.node is not None])
     unresolved = [t for t in tests if t.node is None]
     rows = [row(t.label, "", "invalid", t.issue) for t in unresolved] + out_rows
-    runnable = [t for t in tests if t.node is not None]
+    runnable, blocked = db_mod.gate([t for t in tests if t.node is not None], scope.db_names, root)
+    rows += blocked
     if not runnable:
         return assemble(rows)
-    base_rows, ok = _baseline(runnable)
+    ctx.db_names = scope.db_names
+    versions = _wrong_versions(runnable)
+    base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
     if not ok:
         reason = "failing on the code as written" if base_rows and "failing" in base_rows[0]["detail"] else "unfinished"
         return assemble(rows + base_rows, reason_override=reason if reason != "unfinished" else None)
-    for wv in _wrong_versions(runnable):
-        files, early = _files_for(wv, ctx)
-        if early:
-            rows += early
-            continue
-        try:
-            run = _apply_run_restore(ctx, wv, files, runnable if wv.is_undone else wv.holders)
-        except PutBackFailed as exc:
-            rows.append(row("", wv.name, "not_run", str(exc)))
-            return _stopped(str(exc), rows)
-        rows += classify_run(runnable if wv.is_undone else wv.holders, wv.holders, run, wv.name, wv.is_undone)
-        if ctx.interrupted:
-            break
-    return assemble(rows)
+    return _drive(ctx, versions, runnable, rows)
 
 
 def run_runner(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str = "HEAD", alterations: str | None = None) -> dict:
@@ -291,8 +447,31 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--ac-root", required=True)
     run.add_argument("--base-ref", default="HEAD")
     run.add_argument("--alterations", default="")
-    sub.add_parser("recover", help="Put back any file a cut-short run left altered")
+    run.add_argument("--record", default=None, help="Ticket key the verdict record is written for.")
+    rec = sub.add_parser("recover", help="Put back any file a cut-short run left altered")
+    rec.add_argument("--test-root", default=None,
+                     help="The worktree to recover in. Route steps always pass it; without it the process cwd is used.")
     return parser
+
+
+def _run_and_record(args: argparse.Namespace) -> dict:
+    """Run the ``run`` step and, with ``--record``, leave its verdict as ``wrong_version.json``.
+
+    A key that is not one plain path segment stops before anything runs or is written. A record that
+    cannot be written turns the verdict into ``gate_passed`` false naming the record.
+    """
+    if args.record is not None and not gvr.valid_key(args.record):
+        msg = f"record: ticket key {args.record!r} is not one plain path segment"
+        return assemble([row("", "", "invalid", msg)], reason_override=msg, outcome=msg)
+    ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
+    try:
+        payload = run_runner(ids, Path(args.test_root), Path(args.ac_root), args.base_ref, args.alterations or None)
+    except BaseException as exc:  # noqa: BLE001 -- KeyboardInterrupt and friends still print the shape
+        payload = _failure_verdict(exc, Path(args.test_root))
+    if args.record is None:
+        return payload
+    error = gvr.write_record(Path(args.test_root), args.record, "wrong_version", ids, payload, args.base_ref)
+    return payload if error is None else {**payload, "gate_passed": False, "reason": f"record: {error}"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -311,14 +490,10 @@ def main(argv: list[str] | None = None) -> int:
             signal.signal(getattr(signal, name), _interrupted)
     with contextlib.redirect_stdout(sys.stderr):
         if args.command == "recover":
-            payload = recover(Path.cwd())
+            payload = recover(Path(args.test_root) if args.test_root else Path.cwd())
             ok = payload["ok"]
         else:
-            ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
-            try:
-                payload = run_runner(ids, Path(args.test_root), Path(args.ac_root), args.base_ref, args.alterations or None)
-            except BaseException as exc:  # noqa: BLE001 -- KeyboardInterrupt and friends still print the shape
-                payload = _failure_verdict(exc, Path(args.test_root))
+            payload = _run_and_record(args)
             ok = payload["gate_passed"]
     print(json.dumps(payload))
     return 0 if ok else 1
@@ -326,3 +501,11 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ================================================================================
+# DECISION HISTORY
+# ================================================================================
+# - 2026-10-25 22:30 [python-coder]: Rows of each wrong version are labelled with the identity keys from its own manifest entry only. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06)
+# - 2026-10-25 20:30 [python-coder]: Baseline run traces the altered files; rows of tests that ran no changed
+#   line become not_executed. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)

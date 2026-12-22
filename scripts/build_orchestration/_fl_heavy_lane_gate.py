@@ -48,7 +48,9 @@ from pathlib import Path
 
 import yaml
 
+import gate_verdict_records as gvr
 from _fl_common import _LOG, _scan_test_root_for_covers_tags
+from project_python import resolve_project_python  # TQ-500f-3-vi
 from _fl_red_baseline_support import (
     _partition_newly_added,
     _resolve_git_baseline_context,
@@ -215,13 +217,13 @@ def _record_reusable(record: dict, ids: list[str], test_root: Path) -> bool:
         return False
 
 
-def _reused_verdict(record: dict) -> dict:
+def _reused_verdict(record: dict, test_root: Path) -> dict:
     """Pass verdict for a reused record; names ``recorded_at`` and ``head``."""
     stamp, head = record.get("recorded_at"), record.get("head")
     return {
         "gate_passed": True,
         "reason": None,
-        "interpreter": sys.executable,
+        "interpreter": resolve_project_python(test_root).display,
         "applicable": True,
         "verified": True,
         "reused": True,
@@ -235,19 +237,30 @@ def _reused_verdict(record: dict) -> dict:
 
 
 def _red_identities(verdict: dict, test_root: Path, ids: list[str]) -> list[dict]:
-    """Map the reader's red nodeids to ``{file, function}`` from the covers tags."""
+    """Map the reader's red nodeids to ``{file, function}`` from the covers tags.
+
+    A TypeScript tag has no function (TQ-500f-3-vii): its red nodeid is the file
+    path, matched to the tag's file, and recorded with ``function`` None.
+    """
     repo_root, added = _newly_added_tags(test_root, ids)
     out: list[dict] = []
     for entry in verdict.get("red") or []:
-        path, _, func = str(entry["nodeid"]).replace("\\", "/").rpartition("::")
+        nodeid = str(entry["nodeid"])
+        path, _, func = nodeid.replace("\\", "/").rpartition("::")
         func = func.split("[")[0]
         base = Path(path.split("::")[0]).name
         for tag in added:
             file_rel, name = _identity(tag, repo_root)
             item = {"file": file_rel, "function": name}
-            if name == func and Path(file_rel).name == base and item not in out:
+            hit = _same_file(nodeid, tag) if name is None else name == func and Path(file_rel).name == base
+            if hit and item not in out:
                 out.append(item)
     return out
+
+
+def _same_file(nodeid: str, tag: dict) -> bool:
+    """True when the file-level *nodeid* names the tag's own file."""
+    return Path(nodeid).resolve() == Path(tag["file"]).resolve()
 
 
 def _unrecorded(error: str) -> dict:
@@ -301,7 +314,7 @@ def _green_remedy(verdict: dict, had_record: bool) -> str:
     return text
 
 
-def heavy_lane_gate(
+def _heavy_lane_gate_core(
     *,
     source_ac_ids: list[str],
     test_root: Path,
@@ -336,7 +349,7 @@ def heavy_lane_gate(
             "applicable": False,
             "verified": False,
             "outcome": "red-baseline reader not applicable: no source requirement",
-            "interpreter": sys.executable,
+            "interpreter": resolve_project_python(test_root).display,
         }
     from fast_lane import verify_red_baseline
 
@@ -344,7 +357,7 @@ def heavy_lane_gate(
         ticket = test_root / ticket
     had_record, record = _read_record(ticket)
     if record is not None and _record_reusable(record, source_ac_ids, test_root):
-        return _reused_verdict(record)
+        return _reused_verdict(record, test_root)
     verdict = verify_red_baseline(
         ac_ids=source_ac_ids, test_root=test_root, ac_root=ac_root
     )
@@ -357,6 +370,36 @@ def heavy_lane_gate(
         result["halt_classification"] = "green_at_baseline"
         result["remedy"] = _green_remedy(verdict, had_record)
     return result
+
+
+def heavy_lane_gate(
+    *,
+    source_ac_ids: list[str],
+    test_root: Path,
+    ac_root: Path,
+    ticket: Path | None = None,
+    record: str | None = None,
+) -> dict:
+    """Run the gate and, when *record* is given, leave its verdict as a gate-verdict record.
+
+    Args:
+        source_ac_ids: The ticket's source_ac id(s); empty means "not applicable".
+        test_root: Root directory to scan for covering tests (also the worktree for the record).
+        ac_root: Root directory of the AC YAML store.
+        ticket: Ticket file for the pass record (see ``_heavy_lane_gate_core``).
+        record: Ticket key to write ``red_baseline.json`` for (TQ-500g-1-viii); ``None`` writes nothing.
+
+    Returns:
+        The core verdict unchanged; with *record*, ``gate_passed`` false and a ``reason`` naming the record
+        when the key is not one plain path segment or the record cannot be written.
+    """
+    if record is not None and not gvr.valid_key(record):
+        return {"gate_passed": False, "reason": f"record: ticket key {record!r} is not one plain path segment"}
+    verdict = _heavy_lane_gate_core(source_ac_ids=source_ac_ids, test_root=test_root, ac_root=ac_root, ticket=ticket)
+    if record is None:
+        return verdict
+    error = gvr.write_record(test_root, record, "red_baseline", source_ac_ids, verdict)
+    return verdict if error is None else {**verdict, "gate_passed": False, "reason": f"record: {error}"}
 
 
 # ====================================================================
@@ -379,4 +422,12 @@ def heavy_lane_gate(
 #   ``halt_classification`` and ``remedy`` (F3 option A; the name avoids the
 #   reader's own list key ``green_at_baseline``). HEAVY_WRAPPER_KEYS is the one
 #   wrapper-only key set for both lane-parity seam tests. The reader is unchanged.
+# - 2026-10-22 [python-coder/TQ-500g-1-viii]: heavy_lane_gate gained the optional ``record`` key: the
+#   verdict of every outcome is written as red_baseline.json by gate_verdict_records (fail closed).
+#   The pass-record logic moved, unchanged, into _heavy_lane_gate_core.
+# - 2026-10-22 [python-coder/TQ-500f-3-vi]: The not-applicable and reused
+#   verdicts name the PROJECT interpreter (project_python), the same one the
+#   reader now judges with, instead of the interpreter that launched the gate.
+# - 2026-12-09 [python-coder/TQ-500f-3-vii]: _red_identities maps a TypeScript
+#   (file-level) red to its file with function None, so a vitest pass is recorded.
 # ====================================================================

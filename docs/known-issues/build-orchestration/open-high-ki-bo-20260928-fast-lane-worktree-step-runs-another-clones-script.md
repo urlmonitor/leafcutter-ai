@@ -5,12 +5,12 @@ type: reference
 category: reference
 status: active
 created: '2026-09-28'
-last_updated: '2026-09-28'
+last_updated: '2026-12-21'
 components:
   - build_orchestration
 related_docs:
   - docs/known-issues/build-orchestration.md
-  - docs/known-issues/build-orchestration/open-high-ki-bo-20260921-worktree-base-resolver-defaults-to-cwd.md
+  - docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20260921-worktree-base-resolver-defaults-to-cwd.md
   - docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
   - docs/known-issues/commit-guardian/open-high-ki-cg-20260925-shared-root-resolver-accepts-non-repo-workspace-parent.md
 ---
@@ -19,7 +19,7 @@ related_docs:
 
 - **Severity:** high. The run writes into a repository the user did not point it at. In this occurrence it stopped before any commit or push, but nothing in the workflow would have stopped it: that clone has the same `origin` (`https://github.com/urlmonitor/leafcutter-ai`), so every later check (`base_matches_origin_main`, the AC store lookup, the claim) would have passed against the wrong checkout.
 - **Status:** open. No AC.
-- **Occurrences:** 2 (fast-lane-ship, 2026-09-27/28, Windows 11; session observation, cleaned up by hand. Fast-lane run `wf_23078e50-7a4`, 2026-09-28, launched from inside a worktree, see Occurrence 2)
+- **Occurrences:** 3 (fast-lane-ship, 2026-09-27/28, Windows 11; session observation, cleaned up by hand. Fast-lane run `wf_23078e50-7a4`, 2026-09-28, launched from inside a worktree, see Occurrence 2. Fast-lane run `wf_0a56e91e-ffd`, 2026-12-21, resolve step ran another workspace's copy, see Occurrence 3)
 - **Reported by:** session leafcutter-6d (closed PR #928; carried over to main with its user's approval). Occurrence 2 added by the operator's session.
 - **First seen:** 2026-09-28 · **Last seen:** 2026-09-28
 - **Where:** `templates/workflows-js/fast-lane-ship.js:674-700` (the `fastlane-worktree` dispatch) · `scripts/setup_ticket_worktree.py:139-170` (`_git_toplevel`, anchored on `Path(__file__)`) and `:173-252` (`_resolve_installed_layout`) · `:1965-1970` (`create-fastlane-worktree` calls both with no anchor)
@@ -95,6 +95,29 @@ derive the main checkout from `git rev-parse --path-format=absolute --git-common
 rather than from `--show-toplevel`, so that running the script from any linked worktree still puts
 new worktrees in the one canonical base. A test should run `create-fastlane-worktree` from inside a
 linked worktree and assert the new worktree is a sibling, not a child.
+
+## Occurrence 3 — 2026-12-21, fast-lane run `wf_0a56e91e-ffd` (`TQ-100b-1`): the resolve step ran another workspace's copy of the script
+
+Seen by the operator's session; the command lines are from the process table, the template line
+from the deployed `fast-lane-ship.js`.
+
+The run's workspace was `<workspaces>/fastlane/tq-100b-1-rerun`. While its resolve step was running,
+clearing the earlier, finished workspace `<workspaces>/fastlane/tq-100b` was refused with
+`PROCESS_HOLDS_FILES`. The two holding processes ran
+`python .leafcutter/scripts/build_orchestration/fast_lane.py select_connected --ac TQ-100b-1 --ac-root <workspaces>/fastlane/tq-100b-1-rerun/docs/acceptance-criteria --exclude-structural-parent`
+with their working directory in the old `tq-100b` workspace: the AC root was the right one, the
+script was the old workspace's copy.
+
+**The mechanism differs from Occurrences 1 and 2.** The lane builds this command with an absolute
+script path (`` const gateScript = `${worktreePath}/.leafcutter/scripts/...` ``), so the template did
+not hand over a relative path. The command that ran was not the command given: the executing agent
+shortened the script path to a relative one and ran it from where its shell already was, a
+workspace an earlier run had used. The same code was in both copies, so the result was right; with
+a stale or differing copy the set would have been resolved by code the run was not built from.
+
+What it adds to the suggested fix: checking the prompt is not enough. The step should verify that
+the command it receives back (or the runner's reported command) is the one it sent, and the runner
+should run in the target workspace rather than in whatever directory its shell kept.
 
 ## Detection
 

@@ -1,0 +1,45 @@
+{
+  "fixture_version": 1,
+  "consumer_root": "consumer",
+  "assignment": "assignment.json",
+  "required_paths": [
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml",
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml",
+    "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json",
+    "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json",
+    "docs/acceptance-criteria/index.yaml"
+  ],
+  "cases": {
+    "EVAL-A": {
+      "expected": "expected/baseline.json"
+    },
+    "EVAL-B": {
+      "expected": "expected/prepare.json"
+    },
+    "EVAL-C": {
+      "expected": "expected/retrieve.json"
+    },
+    "EVAL-D": {
+      "expected": "expected/compare.json"
+    },
+    "EVAL-G": {
+      "expected": "expected/retry.json"
+    },
+    "EVAL-M": {
+      "expected": "expected/installation.json"
+    }
+  },
+  "input_sha256": {
+    "docs/product-truth/flows/fern-and-fig/customer-buys-a-plant.flow.json": "62c94f6f2422a3a05ca87fd122754f85314608d6513686f3fbe139ce7e4a70ef",
+    "docs/product-truth/mock-data/fern-and-fig/catalog.mock.json": "0167c39343162830b019c32b71517c7f1143415d4c9334992a9559bcbe12516f",
+    "docs/product-truth/mockups/fern-and-fig/plant-detail.mockup.json": "a6fa85445014d0986a1289eabc1458dfe1969f38fae8494154b323127e981a15",
+    "docs/product-truth/mockups/fern-and-fig/notify-me.mockup.json": "869c689ad71d2e59a8e925e801528b2b765a59e2c353cb5bbafd77cab842f131",
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920.yaml": "48da7d3396a7ee8993cd040900d9df1b4d1ef9abe540e4f6f53721cf2b6858c6",
+    "docs/acceptance-criteria/ux-prototyping/UXP-920-plant-availability/UXP-920a.yaml": "d4aebc16a07f92f6590d224f69a0278e7fcf0f37cfd27e85bdea7defaccff715",
+    "docs/acceptance-criteria/index.yaml": "f279633278f8771960cb577ac9b97292b490f87c9cea121faf17cd1712098578",
+    "docs/components.json": "129adbca2495bfc66f0344591bf80f8772372053146fa0f52a37e425d361058e",
+    "docs/product-truth/index.json": "2600662dd01f96a5a9f1ec5a6142815aa57e1d2ca0c0893c99b6e07cd1681378",
+    "docs/product-truth/patterns/PAT-notify-on-restock.yaml": "aedd8f2332102b16805bac5f73031c469c5436e8a32fb5d330fca6222e72b5e4",
+    "assignment.json": "6c9ff63af0ee5587dd8b14b164644171bec271a2054aa6bbe51186847f381ad4"
+  }
+}

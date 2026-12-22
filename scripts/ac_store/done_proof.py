@@ -165,19 +165,43 @@ ARCHITECTURE: Subprocess-invoking utility.  Scans the test tree for covers tags
 
 from __future__ import annotations
 
-import ast
-import json
 import os
-import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 # Import the single shared covers-tag seam (BO-2500e-1).
 # test_enforcement lazily imports done_proof inside a function body,
 # so this top-level import does NOT create a circular dependency.
-from test_enforcement import COVERS_TAG_RE
+from test_enforcement import COVERS_TAG_RE, covers_ids_from_match  # noqa: F401  # re-exported
+# TQ-100b size-ratchet: the test-file tag scanners and the reachability
+# observation moved verbatim into these two siblings; every name is
+# re-exported here so done_proof.<name> (and monkeypatching it) is unchanged.
+from _done_proof_tag_scan import (  # noqa: F401  # re-exported, moved verbatim
+    _ANGLE_TAG_RE,
+    _EXCLUDED_SCAN_DIRS,
+    _PERMITTED_ANGLES_SCHEMA_PATH,
+    _SCHEMA_RELATIVE_PATH,
+    _TEST_DEF_RE,
+    _build_function_records,
+    _build_lineno_to_function_map,
+    _is_excluded_path,
+    _load_permitted_angle_kinds,
+    _resolve_permitted_angles_schema_path,
+    _scan_single_test_file,
+    _scan_single_ts_file,
+    _scan_test_file_for_all_tags,
+    _scan_test_root_for_covers_tags,
+    _scan_test_root_report,
+    collect_test_tag_records,
+    find_unrecognised_angle_tags,
+)
+from _done_proof_reachability_observation import (  # noqa: F401  # re-exported, moved verbatim
+    _REACHABILITY_RUNNER_SCRIPT,
+    _check_reachability_for_linked_tests,
+    _observe_reachability,
+)
+from project_python import resolve_for_files, with_import_failures  # TQ-500f-3-vi
 from pytest_outcome_reader import (  # TQ-500g-4: the ONE shared reading of a pytest run
     _PYTEST_RUN_INCOMPLETE_SENTINEL,
     describe_subcases,
@@ -199,120 +223,34 @@ from _done_proof_phase_helpers import (
     _execute_vitest,
     _handle_no_direct_tests, _maybe_reachability_verdict,
     _parse_vitest_stdout,
-    _resolve_pytest_run_cwd,  # BO-2900a-3
+    _manual_opt_in_args, _resolve_pytest_run_cwd,  # BO-2900a-3, ticket 19
     _run_python_test_phase,
     _run_ts_test_phase,
     _split_linked_tests_by_language,
     is_covers_tag_waived,  # noqa: F401  # BP-100n-4-ii-ii: re-exported, see module docstring
 )
+# TQ-500f-3-iii: the ONE tag-to-test matcher; legacy names re-exported for direct callers
+from covers_tag_identity import (AMBIGUOUS_PREFIX, _find_nodeid_for_test, _find_nodeids_for_test,  # noqa: F401
+                                 _nodeid_function_name, judge_tag)
 from _done_proof_entry_point_gate import _apply_entry_point_reachability_gate  # BO-2900a-1
-from _done_proof_composite import _verify_composite_eligible  # noqa: F401  # re-exported for phase helpers
-from _done_proof_automation_gate import (  # BO-2900a-3 rework
-    build_no_entry_point_refusal,
-    unit_is_invoked_by_automation,
+from _done_proof_composite import (  # noqa: F401  # re-exported for phase helpers
+    _has_resolvable_child,
+    _resolve_all_child_ids,
+    _retired_verdict,
+    _verify_composite_eligible,
 )
-
-# ---------------------------------------------------------------------------
-# BO-2900d-1: shared reachability-exemption seam import.
-#
-# _reachability_inventory.py lives beside check_done_proof.py under the
-# sibling commit_guardian/ directory in BOTH layouts this module runs in:
-#     <repo>/scripts/ac_store/done_proof.py           -> ../commit_guardian
-#     <repo>/.leafcutter/scripts/ac_store/done_proof.py -> ../commit_guardian
-# (the same sibling-directory relationship check_done_proof.py already
-# relies on to reach ac_store/ from the other side). The import itself is
-# guarded by try/except ImportError directly at its call site inside
-# _apply_reachability_gate() below (the codebase's own optional-dependency
-# idiom — see check_ac_schema.py's _ac_store_index and
-# check_done_proof.py's own module-level guard of this same module) rather
-# than behind an unguarded helper function: a helper that merely wraps the
-# import and lets ImportError propagate to its caller reads, to static
-# analysis, as an unconditional dependency on a file this module does not
-# actually require to exist (BP-900h-4's declaring-files scan treats a bare
-# import of a leading-underscore name as declaring a sibling file the
-# importing script "cannot run without" UNLESS the import itself sits
-# inside a try/except ImportError — confirmed missing from a genuine
-# consumer install by that scan on 2026-09-07 while this indirection was in
-# place). Guarding at the true import site is not just scanner-compliance:
-# it also degrades to "no exemptions" (fail-open per the error-handling
-# policy: an unreadable/absent exemption mechanism must never itself grant
-# a pass, and must never crash the eligibility oracle) without ever raising
-# out of this module at all, one indirection layer thinner.
-# ---------------------------------------------------------------------------
-_COMMIT_GUARDIAN_DIR = Path(__file__).resolve().parent.parent / "commit_guardian"
-
-# Matches synchronous and asynchronous test definitions; both carry coverage tags.
-_TEST_DEF_RE = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)")
-
-# BP-1100g-3: matches the SECOND tag axis on a test function -- "which kind
-# of proof this test was written to give" -- mirroring COVERS_TAG_RE's own
-# "(?:#|//)\s*<name>:\s*(\S+)" shape exactly (tag syntax convention: the
-# writer learns one grammar, not two). Defined locally rather than added to
-# test_enforcement.COVERS_TAG_RE's shared seam because that seam is scoped to
-# the covers-tag grammar specifically; the angle tag has no cross-module
-# reader yet outside this file.
-_ANGLE_TAG_RE = re.compile(r"(?:#|//)\s*angle:\s*(\S+)")
-
-# BP-1100g-3: the permitted angle-kind set is resolvable from exactly one
-# source per BP-1100g-1 -- config/ac_store_schema.json's
-# properties.test_spec[].angle enum (the same file
-# unit_tests/prompt_assembly/test_bp_1100g_1.py reads). Never restate the set
-# as a hand-typed literal here; see _load_permitted_angle_kinds().
-_SCHEMA_RELATIVE_PATH = Path("config") / "ac_store_schema.json"
-
-
-def _resolve_permitted_angles_schema_path() -> Path:
-    """Locate config/ac_store_schema.json from either layout this module runs in.
-
-    BP-1100g-3-ii. This module is imported from two places and the distance to
-    the repository root is NOT the same in both:
-
-        <repo>/scripts/ac_store/done_proof.py               root is parents[2]
-        <repo>/.leafcutter/scripts/ac_store/done_proof.py   root is parents[3]
-
-    The original expression hand-counted ``parent.parent.parent``, which is
-    correct from the source tree and lands on ``.leafcutter/config/`` -- a
-    directory that exists but does not contain this file -- from the deployed
-    copy. Because :func:`_load_permitted_angle_kinds` fail-softs to an empty set
-    on a read failure, and an empty permitted set makes EVERY declared kind
-    unrecognised, the deployed copy reported every correctly-tagged test as a
-    violation. Measured 2026-08-26: source tree returned all seven kinds, the
-    deployed copy returned none and flagged a valid ``criterion`` tag.
-
-    The fix is not a different integer -- no fixed count is right in both
-    layouts. It is an upward search for the directory that actually holds the
-    file, which is the same real directory from either starting point: the
-    deployed copy sits under ``<repo>/.leafcutter/``, so walking up from it
-    reaches ``<repo>`` and finds ``config/ac_store_schema.json`` there.
-
-    Returns:
-        The resolved path when found. When no ancestor holds the file, returns
-        the source-tree-relative candidate unchanged, so the caller's existing
-        "cannot read" branch reports a real path rather than this function
-        inventing a plausible-looking one.
-    """
-    here = Path(__file__).resolve()
-    for ancestor in here.parents:
-        candidate = ancestor / _SCHEMA_RELATIVE_PATH
-        if candidate.is_file():
-            return candidate
-    return here.parent.parent.parent / _SCHEMA_RELATIVE_PATH
-
-
-_PERMITTED_ANGLES_SCHEMA_PATH = _resolve_permitted_angles_schema_path()
-
-# Directory names excluded from ALL test-file scanning (.py AND .ts/.tsx).
-# Prevents traversing node_modules and other non-test subtrees.
-_EXCLUDED_SCAN_DIRS: frozenset[str] = frozenset(
-    {
-        "node_modules",
-        ".next",
-        "dist",
-        "coverage",
-        ".git",
-        "__pycache__",
-        ".venv",
-    }
+from _done_proof_reachability_gate import (  # noqa: F401  # BO-2900d-1: re-exported, moved verbatim
+    _COMMIT_GUARDIAN_DIR,
+    _MAIN_GUARD_RE,
+    _apply_reachability_gate,
+    _find_no_entry_point_unit,
+    _has_entry_point_of_its_own,
+    _infer_project_root,
+    _is_imported_elsewhere,
+    _is_within,
+    _local_import_module_names,
+    _resolve_candidate_unit,
+    _sys_path_insert_dirs,
 )
 
 # KI-TQ-20260901-1310: pytest COLLECTION ALONE in this repository measures
@@ -401,294 +339,10 @@ def _resolve_pytest_timeout_seconds(test_files: list[Path]) -> float:
     )
 
 
-# ---------------------------------------------------------------------------
-# Reachability observation (BO-2900a-1-i)
-#
-# Scope note: this ticket implements ONLY the explicit ``reachability_spec``
-# keyword contract test-writer's fixtures drive directly (see
-# unit_tests/ac_store/test_bo2900a_1_i_reached_through.py). It does NOT
-# implement BO-2900a-1's auto-detection of a unit's ``main(argv)`` entry
-# point from an AC id alone — that is a separate, not-yet-built parent AC.
-# When *reachability_spec* is None (the default), verify_done_eligible's
-# behaviour is byte-for-byte unchanged from before this ticket.
-# ---------------------------------------------------------------------------
-
-# Standalone runner subprocess: executes ONE covers-tagged test function
-# directly (never through pytest) with sys.setprofile installed, so the
-# reachability verdict is derived by watching the real call stack during
-# execution -- never by scanning the fixture file's source text and never by
-# recording "entry point was called" and "target was called" as two
-# independent facts (see the module string below for the ancestor-based
-# check that avoids that trap).
-_REACHABILITY_RUNNER_SCRIPT = '''\
-"""Standalone subprocess: run one test function, observe reachability.
-
-Prints exactly one line prefixed "REACH_RECORD_JSON:" with a JSON object
-carrying {"passed", "entered_entry_point", "reached_through", "error"}.
-Never reads source text to decide reachability -- the verdict comes solely
-from watching the call stack (via sys.setprofile) while the test function
-actually executes.
-
-A covers-tagged test is addressed BY NAME ONLY, because that is all the
-covers tag records. Two shapes carry that name in this repository, and both
-must be executable here or the gate refuses a sound proof it merely could
-not call: a module-level function, and a method on a unittest.TestCase
-subclass. The unittest shape is run through the TestCase's own run(), so
-setUp and tearDown execute exactly as they do under pytest -- calling the
-unbound method directly would skip the fixture the test's own body relies
-on and report a failure the real suite never sees.
-"""
-import importlib.util
-import json
-import sys
-import unittest
-from pathlib import Path
-
-_TEST_FILE = sys.argv[1]
-_FUNCTION_NAME = sys.argv[2]
-_TARGET_SPEC = sys.argv[3]
-_ENTRY_SPEC = sys.argv[4]
-
-_module_path = Path(_TEST_FILE).resolve()
-_module_name = _module_path.stem
-sys.path.insert(0, str(_module_path.parent))
-
-# Stack of (frame, "<module>:<callable>") tuples for the CURRENT call chain.
-# "reached_through" is set only when the target frame is entered while the
-# entry-point's own qualified name is already present in this stack -- i.e.
-# the entry point is a still-live ANCESTOR frame, not merely something that
-# was called earlier and has already returned.
-_call_stack = []
-_entered_entry_point = False
-_reached_through = False
-
-
-def _profiler(frame, event, arg):
-    global _entered_entry_point, _reached_through
-    if event == "call":
-        qualified = f"{frame.f_globals.get('__name__')}:{frame.f_code.co_name}"
-        if qualified == _ENTRY_SPEC:
-            _entered_entry_point = True
-        if qualified == _TARGET_SPEC and any(
-            name == _ENTRY_SPEC for _frame, name in _call_stack
-        ):
-            _reached_through = True
-        _call_stack.append((frame, qualified))
-    elif event == "return":
-        if _call_stack and _call_stack[-1][0] is frame:
-            _call_stack.pop()
-    return None
-
-
-def _find_case_class(module, name):
-    """Return the unittest.TestCase subclass defining *name*, or None.
-
-    Prefers a class that defines the method in its OWN body over one that
-    merely inherits it, so a shared base class is never run in place of the
-    subclass whose fixture the test actually depends on.
-    """
-    inherited = None
-    for _obj in vars(module).values():
-        if not isinstance(_obj, type) or not issubclass(_obj, unittest.TestCase):
-            continue
-        if name in vars(_obj):
-            return _obj
-        if inherited is None and hasattr(_obj, name):
-            inherited = _obj
-    return inherited
-
-
-_passed = False
-_error = None
-try:
-    _spec = importlib.util.spec_from_file_location(_module_name, _module_path)
-    _module = importlib.util.module_from_spec(_spec)
-    sys.modules[_module_name] = _module
-    _spec.loader.exec_module(_module)
-    _test_func = getattr(_module, _FUNCTION_NAME, None)
-    if _test_func is not None:
-        sys.setprofile(_profiler)
-        try:
-            _test_func()
-            _passed = True
-        except AssertionError as _exc:
-            _passed = False
-            _error = f"AssertionError: {_exc}"
-        finally:
-            sys.setprofile(None)
-    else:
-        _case_cls = _find_case_class(_module, _FUNCTION_NAME)
-        if _case_cls is None:
-            raise AttributeError(
-                f"{_module_name} defines no module-level function and no "
-                f"unittest.TestCase method named {_FUNCTION_NAME!r}"
-            )
-        _case_result = unittest.TestResult()
-        sys.setprofile(_profiler)
-        try:
-            _case_cls(_FUNCTION_NAME).run(_case_result)
-        finally:
-            sys.setprofile(None)
-        _passed = _case_result.wasSuccessful()
-        if not _passed:
-            _problems = _case_result.errors + _case_result.failures
-            _error = _problems[0][1].strip().splitlines()[-1] if _problems else "failed"
-except Exception as _exc:  # noqa: BLE001 -- subprocess boundary, reports all
-    _passed = False
-    _error = f"{type(_exc).__name__}: {_exc}"
-
-_result = {
-    "passed": _passed,
-    "entered_entry_point": _entered_entry_point,
-    "reached_through": _reached_through,
-    "error": _error,
-}
-print("REACH_RECORD_JSON:" + json.dumps(_result))
-'''
-
-
-def _observe_reachability(
-    test_file: Path,
-    function_name: str,
-    target_spec: str,
-    entry_spec: str,
-) -> dict:
-    """Execute one covers-tagged test function and observe its reachability.
-
-    Launches :data:`_REACHABILITY_RUNNER_SCRIPT` as a fresh subprocess. The
-    runner imports *test_file* under its own filename-derived module name
-    (matching how pytest's "prepend" import mode would resolve it), installs
-    a call-stack-ancestry profiler, and calls *function_name* directly. The
-    returned ``reached_through`` fact is true only when *target_spec* was
-    entered while *entry_spec* was a live ancestor frame on the SAME call
-    stack during that single execution -- never a conjunction of two
-    independently recorded booleans (see the runner script docstring).
-
-    Args:
-        test_file: Path to the fixture test file defining *function_name*.
-        function_name: Name of the covers-tagged test function to call.
-        target_spec: ``"<module>:<callable>"`` for the code under proof.
-        entry_spec: ``"<module>:<callable>"`` for the unit's real way in.
-
-    Returns:
-        Dict with keys ``passed``, ``entered_entry_point``, ``reached_through``
-        (all bool) and ``observation_ok`` (bool, False when the subprocess
-        could not be run or produced no parseable result -- fails closed).
-    """
-    fail_closed = {
-        "passed": False,
-        "entered_entry_point": False,
-        "reached_through": False,
-        "observation_ok": False,
-    }
-    try:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            # Deliberately Path(tmp_dir, name) rather than Path(tmp_dir) / name:
-            # the latter's AST shape (a "/"-joined leading-underscore ".py"
-            # string literal) is exactly what BP-900h-4's declaring-files
-            # scanner (_declaring_files_scan._helper_module_declaring_files)
-            # treats as "this guardrail loads a deployed sibling module" and
-            # requires to exist under the deployed tree. This file is a
-            # runtime-only script materialised fresh inside a TemporaryDirectory
-            # and never a deployed sibling of done_proof.py, so it must not
-            # produce that declaring-file entry. Same resulting Path either way.
-            script_path = Path(tmp_dir, "_reachability_runner.py")
-            script_path.write_text(_REACHABILITY_RUNNER_SCRIPT, encoding="utf-8")
-            proc = subprocess.run(
-                [
-                    sys.executable,
-                    str(script_path),
-                    str(test_file),
-                    function_name,
-                    target_spec,
-                    entry_spec,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        print(
-            f"WARNING: done_proof: reachability observation failed to run "
-            f"for {test_file}::{function_name}: {exc}",
-            file=sys.stderr,
-        )
-        return fail_closed
-
-    for line in proc.stdout.splitlines():
-        if not line.startswith("REACH_RECORD_JSON:"):
-            continue
-        try:
-            payload = json.loads(line[len("REACH_RECORD_JSON:"):])
-        except json.JSONDecodeError as exc:
-            print(
-                f"WARNING: done_proof: cannot parse reachability observation "
-                f"for {test_file}::{function_name}: {exc}",
-                file=sys.stderr,
-            )
-            return fail_closed
-        return {
-            "passed": bool(payload.get("passed")),
-            "entered_entry_point": bool(payload.get("entered_entry_point")),
-            "reached_through": bool(payload.get("reached_through")),
-            "observation_ok": True,
-        }
-    print(
-        f"WARNING: done_proof: reachability observation for "
-        f"{test_file}::{function_name} produced no result (exit code "
-        f"{proc.returncode}): {proc.stderr}",
-        file=sys.stderr,
-    )
-    return fail_closed
-
-
-def _check_reachability_for_linked_tests(
-    py_linked: list[dict],
-    reachability_spec: dict,
-) -> dict | None:
-    """Return an ineligible verdict when any linked test fails to reach through.
-
-    Runs :func:`_observe_reachability` for every linked Python test. A test
-    that failed to execute, or executed but never reached
-    ``reachability_spec["target"]`` while ``reachability_spec["entry_point"]``
-    was a live ancestor frame, makes the criterion ineligible with the
-    BO-2900a-1-i refusal — distinguishable from BO-2900a-1's own
-    direct-import refusal by its reason text (same ``refusal_cause`` family,
-    "proof_not_through_entry_point", per BO-2900a-1-i's constraints).
-
-    Args:
-        py_linked: Covers-tagged Python tag dicts for the AC under
-            evaluation (each carrying ``file`` and ``function``).
-        reachability_spec: ``{"target": "<module>:<callable>",
-            "entry_point": "<module>:<callable>"}``.
-
-    Returns:
-        The ineligible verdict dict (missing ``dangling_tags``, filled in by
-        the caller) when at least one linked test did not reach through;
-        ``None`` when every linked test reached the target through the entry
-        point, signalling the caller should proceed with its normal
-        pass/fail gate.
-    """
-    target_spec = reachability_spec.get("target", "")
-    entry_spec = reachability_spec.get("entry_point", "")
-    not_reached: list[str] = []
-    for test in py_linked:
-        observation = _observe_reachability(
-            Path(test["file"]), test["function"], target_spec, entry_spec
-        )
-        if not observation["passed"] or not observation["reached_through"]:
-            not_reached.append(f"{test['file']}::{test['function']}")
-    if not_reached:
-        return {
-            "eligible": False,
-            "reason": (
-                "the way in was entered but the code under proof was not reached"
-            ),
-            "passing_tests": [],
-            "failing_tests": not_reached,
-            "refusal_cause": "proof_not_through_entry_point",
-        }
-    return None
+# Reachability observation (BO-2900a-1-i): _observe_reachability,
+# _check_reachability_for_linked_tests and the standalone runner script now
+# live in _done_proof_reachability_observation.py (imported and re-exported at
+# the top of this file). Moved verbatim, no behaviour change.
 
 
 # ---------------------------------------------------------------------------
@@ -822,463 +476,13 @@ def run_vitest_and_parse(
 # paragraph for why.
 
 
-def _is_excluded_path(path: Path) -> bool:
-    """Return True when any component of *path* is an excluded scan directory.
-
-    Checks every part of the absolute path against *_EXCLUDED_SCAN_DIRS*.
-    This prevents scanning into node_modules, .next, dist, coverage, .git,
-    __pycache__, and .venv subtrees.
-
-    Args:
-        path: Absolute path to a candidate test file.
-
-    Returns:
-        True when any path component matches an excluded directory name.
-    """
-    return any(part in _EXCLUDED_SCAN_DIRS for part in path.parts)
+# TQ-100b size-ratchet: the test-file tag scanners (covers axis and angle axis),
+# the scan-exclusion set and the permitted-angle schema lookup now live in
+# _done_proof_tag_scan.py (imported and re-exported at the top of this file).
+# Moved verbatim, no behaviour change.
 
 
-def _build_lineno_to_function_map(lines: list[str]) -> dict[int, str]:
-    """Map every scannable line of a test file to its enclosing test function.
-
-    BP-1100g-3: a tag can legally appear in three positions -- the line(s)
-    directly ABOVE a ``def test_*():``, the first line of the body, or inside
-    the docstring (the same three positions ``check_test_ac_tags.py``
-    accepts). A plain top-to-bottom scan that only tracks the
-    most-recently-seen ``def`` cannot see the "above the def" case: when the
-    scan reaches that comment line, the ``def`` that would explain it has not
-    been reached yet, so the tag is silently dropped. This function fixes
-    that gap with one extra backward pass, still over the same *lines* list
-    (no second file read, no second directory walk):
-
-    1. Every contiguous block of ``#``-comment lines immediately preceding a
-       ``def test_*():`` line is attributed FORWARD to that function.
-    2. Every other line (the def line itself, and everything until the next
-       ``def``) falls back to the nearest PRECEDING ``def test_*():`` line --
-       this is the original behaviour, and it already covers the "first line
-       of body" and "docstring" positions correctly, since both live inside
-       the function's own body.
-
-    Args:
-        lines: All lines of the file, as returned by ``readlines()``
-            (1-indexed by convention when enumerated from 1).
-
-    Returns:
-        Dict mapping 1-indexed line numbers to the enclosing test function's
-        name. Lines before the first ``def test_*():`` (and not part of its
-        own leading comment block) have no entry.
-    """
-    def_line_to_name: dict[int, str] = {}
-    for lineno, line in enumerate(lines, 1):
-        match = _TEST_DEF_RE.match(line)
-        if match:
-            def_line_to_name[lineno] = match.group(1)
-
-    mapping: dict[int, str] = {}
-    for def_lineno, func_name in def_line_to_name.items():
-        above_idx = def_lineno - 2  # 0-based index of the line directly above the def
-        start_idx = above_idx
-        while start_idx >= 0 and lines[start_idx].lstrip().startswith("#"):
-            start_idx -= 1
-        for idx in range(start_idx + 1, above_idx + 1):
-            mapping[idx + 1] = func_name  # back to 1-indexed
-
-    current_function: str | None = None
-    for lineno, _line in enumerate(lines, 1):
-        if lineno in def_line_to_name:
-            current_function = def_line_to_name[lineno]
-        if current_function is not None:
-            mapping.setdefault(lineno, current_function)
-    return mapping
-
-
-def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, int]]:
-    """Single read + single line-scan of *py_file* for BOTH tag axes.
-
-    BP-1100g-3 "ONE SCANNER, TWO AXES": this is the single location that
-    reads the file and walks its lines once, producing both the flat
-    per-occurrence tag list (the existing ``# covers:`` axis and the new
-    ``# angle:`` axis, discriminated by ``tag_type``) and a
-    ``{function_name: def_lineno}`` map. ``_scan_single_test_file`` (the
-    existing covers-only view consumed by ``verify_done_eligible``) and
-    ``collect_test_tag_records`` (the new two-axis per-function view) are
-    both built by filtering/grouping THIS one pass -- neither re-reads the
-    file or re-walks its lines. A parallel reader of the same files would
-    drift, which is the EPIC-ComputedQualityGates layer-3 failure this
-    ticket's constraint exists to prevent.
-
-    Args:
-        py_file: Path to the Python source file to scan.
-
-    Returns:
-        ``(tags, def_linenos)`` where ``tags`` is a list of dicts, one per
-        tag occurrence, each carrying ``tag_type`` (``"covers"`` or
-        ``"angle"``), the tag's own value key (``ac_id`` or ``angle``),
-        ``location``, ``function``, and ``file``; and ``def_linenos`` maps
-        every ``def test_*`` function name found to its 1-indexed def line.
-        Both are empty when the file cannot be read.
-    """
-    try:
-        with open(py_file, encoding="utf-8") as fh:
-            lines = fh.readlines()
-    except OSError as exc:
-        print(
-            f"WARNING: done_proof: cannot read {py_file}: {exc}",
-            file=sys.stderr,
-        )
-        return [], {}
-
-    def_linenos: dict[str, int] = {}
-    for lineno, line in enumerate(lines, 1):
-        match = _TEST_DEF_RE.match(line)
-        if match:
-            def_linenos.setdefault(match.group(1), lineno)
-
-    lineno_to_function = _build_lineno_to_function_map(lines)
-    tags: list[dict] = []
-    for lineno, line in enumerate(lines, 1):
-        function = lineno_to_function.get(lineno)
-        if function is None:
-            continue
-        covers_match = COVERS_TAG_RE.search(line)
-        if covers_match:
-            tags.append(
-                {
-                    "tag_type": "covers",
-                    "ac_id": covers_match.group(1),
-                    "location": f"{py_file}:{lineno}",
-                    "function": function,
-                    "file": py_file,
-                }
-            )
-        angle_match = _ANGLE_TAG_RE.search(line)
-        if angle_match:
-            tags.append(
-                {
-                    "tag_type": "angle",
-                    "angle": angle_match.group(1),
-                    "location": f"{py_file}:{lineno}",
-                    "function": function,
-                    "file": py_file,
-                }
-            )
-    return tags, def_linenos
-
-
-def _scan_single_test_file(py_file: Path) -> list[dict]:
-    """Scan one Python file for ``# covers:`` tags and associate each with its function.
-
-    BP-1100g-3: derives its result by filtering the shared
-    :func:`_scan_test_file_for_all_tags` pass down to ``tag_type == "covers"``
-    entries, so this function's own external behaviour (and therefore
-    ``verify_done_eligible``'s eligibility computation) is unchanged except
-    for one bug fix: a ``# covers:`` tag placed on the line(s) directly above
-    the ``def`` is now attributed to that function instead of being silently
-    dropped (see :func:`_build_lineno_to_function_map`).
-
-    Uses the shared :data:`~test_enforcement.COVERS_TAG_RE` seam so both
-    Python ``# covers:`` and JavaScript ``// covers:`` syntax are recognised
-    (though only ``#`` style appears in real Python source).
-
-    Args:
-        py_file: Path to the Python source file to scan.
-
-    Returns:
-        List of tag dicts with keys: ``ac_id``, ``location`` (``"<file>:<lineno>"``),
-        ``function`` (Python function name), ``file`` (Path).  Empty list when
-        the file cannot be read or contains no tags in a test function.
-    """
-    tags, _def_linenos = _scan_test_file_for_all_tags(py_file)
-    return [tag for tag in tags if tag["tag_type"] == "covers"]
-
-
-def _scan_single_ts_file(ts_file: Path) -> list[dict]:
-    """Scan one TypeScript/TSX file for ``// covers:`` tags.
-
-    Unlike Python scanning, there is no ``def test_`` enclosing function
-    requirement.  Every ``// covers: <id>`` (or ``# covers: <id>``) tag on
-    any line is collected and associated with the file itself (``function``
-    is ``None``).  Uses the shared :data:`~test_enforcement.COVERS_TAG_RE`
-    seam (BO-2500e-1).
-
-    Args:
-        ts_file: Path to the TypeScript or TSX source file to scan.
-
-    Returns:
-        List of tag dicts with keys: ``ac_id``, ``location`` (``"<file>:<lineno>"``),
-        ``function`` (``None``), ``file`` (Path).  Empty list when the file
-        cannot be read or contains no covers tags.
-    """
-    results: list[dict] = []
-    try:
-        with open(ts_file, encoding="utf-8") as fh:
-            lines = fh.readlines()
-    except OSError as exc:
-        print(
-            f"WARNING: done_proof: cannot read {ts_file}: {exc}",
-            file=sys.stderr,
-        )
-        return results
-    for lineno, line in enumerate(lines, 1):
-        tag_match = COVERS_TAG_RE.search(line)
-        if tag_match:
-            results.append(
-                {
-                    "ac_id": tag_match.group(1),
-                    "location": f"{ts_file}:{lineno}",
-                    "function": None,
-                    "file": ts_file,
-                }
-            )
-    return results
-
-
-def _scan_test_root_for_covers_tags(test_root: Path) -> list[dict]:
-    """Scan all test files under *test_root* for covers tags.
-
-    Scans both Python (``*.py``) and TypeScript/TSX (``*.ts``, ``*.tsx``) files.
-    Excluded directories (``node_modules``, ``.next``, ``dist``, ``coverage``,
-    ``.git``, ``__pycache__``, ``.venv``) are skipped so that a repo-root
-    *test_root* does not traverse thousands of non-test files.
-
-    Args:
-        test_root: Root directory to search recursively for test files.
-
-    Returns:
-        Flat list of tag dicts (one per tag found), each with keys:
-        ``ac_id``, ``location``, ``function``, ``file``.
-    """
-    results: list[dict] = []
-    try:
-        py_files = sorted(test_root.rglob("*.py"))
-        ts_files = sorted(test_root.rglob("*.ts"))
-        tsx_files = sorted(test_root.rglob("*.tsx"))
-    except OSError as exc:
-        print(
-            f"WARNING: done_proof: cannot scan {test_root}: {exc}",
-            file=sys.stderr,
-        )
-        return results
-    for py_file in py_files:
-        if not _is_excluded_path(py_file):
-            results.extend(_scan_single_test_file(py_file))
-    for ts_file in list(ts_files) + list(tsx_files):
-        if not _is_excluded_path(ts_file):
-            results.extend(_scan_single_ts_file(ts_file))
-    return results
-
-
-# ---------------------------------------------------------------------------
-# BP-1100g-3 — tag-record collection (planning-declaration layer, no I/O
-# beyond the file/schema reads below; feeds NO pass/done/eligibility
-# decision anywhere — see the boundary note on find_unrecognised_angle_tags)
-# ---------------------------------------------------------------------------
-
-
-def _build_function_records(
-    py_file: Path,
-    tags: list[dict],
-    def_linenos: dict[str, int],
-) -> list[dict]:
-    """Pure grouping step: fold one file's flat tag list into per-function records.
-
-    For every ``def test_*`` found in *def_linenos*, produces exactly one
-    record carrying both axes. A function present on only one axis still
-    gets the other axis back as an empty list -- never omitted, never
-    dropped, never defaulted to ``None`` (BP-1100g-3's representability
-    requirement).
-
-    Args:
-        py_file: The file the tags and def linenos were collected from.
-        tags: The flat per-occurrence tag list from
-            :func:`_scan_test_file_for_all_tags` for this same file.
-        def_linenos: ``{function_name: def_lineno}`` for this same file, from
-            the same call to :func:`_scan_test_file_for_all_tags`.
-
-    Returns:
-        List of ``{"file": str, "lineno": int, "function": str,
-        "covers": list[str], "angles": list[str]}`` records, one per
-        function, in ``def_linenos`` order.
-    """
-    covers_by_function: dict[str, list[str]] = {name: [] for name in def_linenos}
-    angles_by_function: dict[str, list[str]] = {name: [] for name in def_linenos}
-    for tag in tags:
-        function = tag["function"]
-        if function not in def_linenos:
-            continue
-        if tag["tag_type"] == "covers":
-            covers_by_function[function].append(tag["ac_id"])
-        else:
-            angles_by_function[function].append(tag["angle"])
-
-    return [
-        {
-            "file": str(py_file),
-            "lineno": lineno,
-            "function": function,
-            "covers": covers_by_function[function],
-            "angles": angles_by_function[function],
-        }
-        for function, lineno in def_linenos.items()
-    ]
-
-
-def collect_test_tag_records(test_root: Path) -> list[dict]:
-    """Collect one record per test function under *test_root*, both axes together.
-
-    BP-1100g-3 "ONE SCANNER, TWO AXES": for each Python test function found
-    anywhere under *test_root*, returns a single record carrying the existing
-    ``# covers: <ac_id>`` axis and the new ``# angle: <kind>`` axis, both
-    produced by the SAME single-pass scan :func:`_scan_test_file_for_all_tags`
-    already performs -- never a second, parallel walk of the test tree. A
-    function present on only one axis still gets a record with the other
-    axis present as an empty list, never omitted and never dropped.
-
-    This is a planning-declaration reader only. Nothing here is consumed by
-    :func:`_classify_outcomes`, :func:`verify_done_eligible`, or any
-    eligibility computation (BP-1100g-3-i boundary) -- the angle axis is a
-    statement of what a test was written for, not a verdict about it.
-
-    Args:
-        test_root: Root directory to scan recursively for Python test files.
-            Only ``*.py`` files are scanned -- the angle-tag authoring
-            convention is Python-only.
-
-    Returns:
-        List of per-function tag records (see :func:`_build_function_records`
-        for the exact shape), in file-then-definition order. Excluded
-        directories (``node_modules``, ``.next``, ``dist``, ``coverage``,
-        ``.git``, ``__pycache__``, ``.venv``) are skipped, matching
-        :func:`_scan_test_root_for_covers_tags`.
-    """
-    records: list[dict] = []
-    try:
-        py_files = sorted(test_root.rglob("*.py"))
-    except OSError as exc:
-        print(
-            f"WARNING: done_proof: cannot scan {test_root}: {exc}",
-            file=sys.stderr,
-        )
-        return records
-    for py_file in py_files:
-        if _is_excluded_path(py_file):
-            continue
-        tags, def_linenos = _scan_test_file_for_all_tags(py_file)
-        records.extend(_build_function_records(py_file, tags, def_linenos))
-    return records
-
-
-def _load_permitted_angle_kinds(
-    schema_path: Path = _PERMITTED_ANGLES_SCHEMA_PATH,
-) -> set[str]:
-    """Load the single-source permitted angle-kind set.
-
-    BP-1100g-1 makes this set single: ``config/ac_store_schema.json``'s
-    ``properties.test_spec[].angle`` enum is the one authoritative source the
-    planning side can emit from and the test-writing side is taught from.
-    This function reads that real source fresh on every call rather than
-    restating or caching a copy of it (a convenience copy is exactly the
-    EPIC-ComputedQualityGates layer-3 defect this ticket's constraints warn
-    against).
-
-    Args:
-        schema_path: Path to ``config/ac_store_schema.json``. Defaults to
-            the module-relative path; overridable for tests.
-
-    Returns:
-        The set of permitted angle-kind strings. Returns an empty set
-        (never raises) when the schema file is missing, unreadable, or does
-        not have the expected shape -- this module's fail-soft-and-log I/O
-        convention (an empty permitted set means every angle value is
-        reported as unrecognised, which is a WARNING-visible signal, not a
-        crash, and per the BP-1100g-3-i boundary it still feeds no pass/done
-        decision anywhere).
-    """
-    try:
-        schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(
-            f"WARNING: done_proof: cannot read angle schema {schema_path}: {exc}",
-            file=sys.stderr,
-        )
-        return set()
-    try:
-        test_spec = schema["properties"]["test_spec"]
-        array_branches = [b for b in test_spec["oneOf"] if b.get("type") == "array"]
-        item_schema = array_branches[0]["items"]
-        enum = item_schema.get("properties", {}).get("angle", {}).get("enum") or []
-    except (KeyError, IndexError, TypeError) as exc:
-        print(
-            f"WARNING: done_proof: angle schema shape unexpected in {schema_path}: {exc}",
-            file=sys.stderr,
-        )
-        return set()
-    return set(enum)
-
-
-def find_unrecognised_angle_tags(records: list[dict]) -> list[dict]:
-    """Report every angle value outside the permitted set, by test and value.
-
-    A reporting pass over data :func:`collect_test_tag_records` already
-    collected -- it never drops, alters, or re-filters the offending record;
-    a test carrying an unrecognised kind stays fully present in
-    ``collect_test_tag_records()``'s own output. Never raises.
-
-    BP-1100g-3-ii: an EMPTY permitted set means the taught set could not be
-    determined, and it is reported as that rather than being treated as "no
-    kind is taught". The distinction matters because the two readings produce
-    opposite output from the same state: treating an unreadable source as an
-    empty set makes every declared kind unrecognised, so a problem reading one
-    file presents as every correctly-tagged test in the repository being
-    wrong. A check that fires on everything carries no signal and the
-    reasonable response to it is to switch it off. This function therefore
-    reports NOTHING when the permitted set is empty, and says loudly why.
-    That is deliberately fail-soft, which is safe here and only here: this
-    output is advisory and feeds no verdict (the BP-1100g-3-i boundary below).
-
-    BP-1100g-3-i boundary: this function's output is advisory only. It must
-    never be wired into :func:`_classify_outcomes`, :func:`verify_done_eligible`,
-    or any other pass/done/eligibility computation -- the angle axis is a
-    planning declaration, not a verdict about any piece of work.
-
-    Args:
-        records: The per-function records :func:`collect_test_tag_records`
-            already produced.
-
-    Returns:
-        List of ``{"file": str, "function": str, "angle": str}`` dicts, one
-        per unrecognised angle value found (a function tagging the same bad
-        value twice produces two entries, since ``angles`` is not
-        deduplicated upstream).
-    """
-    permitted = _load_permitted_angle_kinds()
-    if not permitted:
-        # BP-1100g-3-ii: cannot decide. Reporting every declared kind here
-        # would be a 100% false-positive rate caused by a file read, not by
-        # anything wrong with the tests.
-        print(
-            "WARNING: done_proof: the taught angle-kind set is empty, so no tag "
-            f"can be checked against it (source: {_PERMITTED_ANGLES_SCHEMA_PATH}). "
-            "Reporting no unrecognised kinds — this is 'could not check', NOT "
-            "'everything checked out'.",
-            file=sys.stderr,
-        )
-        return []
-    unrecognised: list[dict] = []
-    for record in records:
-        for angle in record.get("angles", []):
-            if angle not in permitted:
-                unrecognised.append(
-                    {
-                        "file": record["file"],
-                        "function": record["function"],
-                        "angle": angle,
-                    }
-                )
-    return unrecognised
-
-
-def _run_pytest_and_parse(test_files: list[Path]) -> dict[str, str]:
+def _run_pytest_and_parse(test_files: list[Path], linked_functions: tuple[str, ...] = ()) -> dict[str, str]:
     """Execute pytest on *test_files* and return ``{nodeid: outcome}``.
 
     Runs ``python -m pytest -v --tb=no --no-header`` on the given files as a
@@ -1330,6 +534,16 @@ def _run_pytest_and_parse(test_files: list[Path]) -> dict[str, str]:
     no such rootdir ancestor exists at all, so the original OS-temp-dir
     fixture motivation above is unchanged.
 
+    TQ-500f-3-vi (2026-10-22): the child runs under the PROJECT's interpreter
+    (``project_python.resolve_for_files``: configured command, else the
+    worktree ``.venv``, else ``uv run``, else ``sys.executable``), not under
+    whatever launched this process — an adopter whose package lives only in
+    its venv otherwise fails every conftest import. An unfinished run's
+    sentinel dict also carries the modules it could not import
+    (``missing_modules``), so a caller can name an un-importable project
+    package instead of reporting "no red". The reachability observation's
+    child runs under the same resolved interpreter.
+
     A genuine timeout still fails closed exactly as before — no test can be
     reported as passing — but the returned dict now carries
     :data:`_PYTEST_RUN_INCOMPLETE_SENTINEL` instead of being silently empty,
@@ -1347,8 +561,15 @@ def _run_pytest_and_parse(test_files: list[Path]) -> dict[str, str]:
     reported with the same sentinel, so a killed run is never mistaken for a
     completed run whose named tests genuinely failed.
 
+    Ticket 19 (KI-ACS-20261013): *linked_functions* names the AC's linked
+    test functions; when any is ``_MANUAL``, the sibling
+    ``_manual_opt_in_args`` adds ``-m``/``-k`` so exactly those linked tests
+    run even where addopts deselects manual tests by default. Empty (the
+    default) leaves the selection untouched, for every other caller.
+
     Args:
         test_files: Absolute paths to Python test files to execute.
+        linked_functions: Bare names of the linked test functions.
 
     Returns:
         Dict mapping pytest nodeid strings to outcome strings.  Returns an
@@ -1359,8 +580,8 @@ def _run_pytest_and_parse(test_files: list[Path]) -> dict[str, str]:
     """
     if not test_files:
         return {}
-    cmd = [sys.executable, "-m", "pytest", "-v", "--tb=no", "--no-header"]
-    cmd.extend(str(f) for f in test_files)
+    cmd = [*resolve_for_files(test_files).argv, "-m", "pytest", "-v", "--tb=no", "--no-header"]
+    cmd.extend([*_manual_opt_in_args(linked_functions), *(str(f) for f in test_files)])
     child_env = {**os.environ, "AC_ENFORCE_STRICT": "1"}
     timeout_seconds = _resolve_pytest_timeout_seconds(test_files)
     try:
@@ -1388,7 +609,7 @@ def _run_pytest_and_parse(test_files: list[Path]) -> dict[str, str]:
     if proc.returncode not in (0, 1):
         message = f"pytest run unfinished: {len(test_files)} file(s), returncode {proc.returncode}"
         print(f"WARNING: done_proof: {message}", file=sys.stderr)
-        return {_PYTEST_RUN_INCOMPLETE_SENTINEL: message}
+        return with_import_failures({_PYTEST_RUN_INCOMPLETE_SENTINEL: message}, proc)
     return _parse_pytest_verbose_output(proc.stdout, proc.returncode)
 
 
@@ -1442,170 +663,8 @@ def _collect_linked_tests(ac_id: str, all_tags: list[dict]) -> list[dict]:
     return [t for t in all_tags if t["ac_id"] == ac_id]
 
 
-def _has_resolvable_child(covered_by: list[str], ac_status_map: dict[str, dict]) -> bool:
-    """Return whether at least one entry of *covered_by* resolves to a real AC.
-
-    BO-2500a-6 remediation M-2: legacy ACs written before the child-id
-    convention hold TEST FILE PATHS in ``covered_by`` (e.g.
-    ``['tests/test_skill_registry.py']``) rather than child AC ids. None of
-    those entries resolve to a record in *ac_status_map*, so such an AC must
-    be classified as a LEAF (falling back to the direct-linked-test
-    requirement) rather than a COMPOSITE with phantom "uncovered children".
-    The classification is data-driven — it never hard-codes an AC-id
-    allowlist — it simply checks store resolvability.
-
-    Args:
-        covered_by: The AC's own ``covered_by`` list (may be empty, may hold
-            AC ids, legacy test-file path strings, or a mix).
-        ac_status_map: Mapping ``{ac_id: {"status": ..., "covered_by": [...]}}``
-            from the AC store.
-
-    Returns:
-        ``True`` iff at least one entry of *covered_by* is a key in
-        *ac_status_map* (i.e. resolves to a real AC record).
-    """
-    return any(entry in ac_status_map for entry in covered_by)
-
-
-def _resolve_all_child_ids(
-    covered_by: list[str],
-    ac_status_map: dict[str, dict],
-    _seen: set[str] | None = None,
-) -> list[str]:
-    """Flatten a composite's ``covered_by`` tree into its leaf descendant ids.
-
-    A child that is itself a composite (its own ``covered_by`` RESOLVES to real
-    ACs — BO-2500a-6-ii) is expanded recursively rather than treated as a leaf
-    requiring a direct test; a child holding only test-file paths is a LEAF
-    needing its own covers-tagged test.  Cycles are broken via *_seen* (a
-    malformed store could otherwise recurse forever); a child id already
-    visited is not expanded a second time.
-
-    A *covered_by* entry that does not resolve to a real AC record in
-    *ac_status_map* (BO-2500a-6 remediation M-2 — e.g. a legacy test-file
-    path string predating the child-id convention) is skipped entirely: it
-    is neither a leaf requiring its own covers-tagged test nor a composite to
-    expand, since it is not a store-resolvable AC id at all.  Callers decide
-    whether to classify the AC itself as composite via
-    :func:`_has_resolvable_child` before calling this function.
-
-    Args:
-        covered_by: The composite's own list of direct child AC ids.
-        ac_status_map: Mapping ``{ac_id: {"status": ..., "covered_by": [...]}}``
-            from the AC store, used to look up each child's own ``covered_by``.
-        _seen: Internal recursion guard; callers should omit this argument.
-
-    Returns:
-        List of leaf AC id strings reachable from *covered_by*, in traversal
-        order with duplicates removed by the cycle guard.  Unresolvable
-        entries contribute nothing to the result.
-    """
-    seen = _seen if _seen is not None else set()
-    leaf_ids: list[str] = []
-    for child_id in covered_by:
-        if child_id in seen:
-            continue
-        seen.add(child_id)
-        child_info = ac_status_map.get(child_id)
-        if child_info is None:
-            continue  # unresolvable entry (e.g. legacy test-file path) — skip
-        child_covered_by = child_info.get("covered_by", [])
-        if _has_resolvable_child(child_covered_by, ac_status_map):
-            leaf_ids.extend(_resolve_all_child_ids(child_covered_by, ac_status_map, seen))
-        else:
-            leaf_ids.append(child_id)
-    return leaf_ids
-
-
-def _nodeid_function_name(nodeid: str) -> str:
-    """Return the bare function/method name a pytest nodeid's final segment names.
-
-    A pytest nodeid's last ``::``-delimited segment is the function (or
-    method) name, optionally followed by a ``[params]`` suffix when the test
-    is parametrized (e.g. ``path::TestClass::test_widget[case1]``). The
-    bracket suffix is stripped FIRST, by splitting on the first ``[``, and
-    only then is the last ``::`` segment taken. This repository parametrizes
-    tests over nodeid strings, so a parameter id can itself legitimately
-    contain ``::`` (e.g. ``test_nodeid[path.py::test_x]``); stripping the
-    bracket first guarantees such a ``::`` is never mistaken for the
-    file/function delimiter. Splitting on the last ``::`` first (before
-    stripping brackets) would instead pick a segment from inside the
-    parameter id, which is the realistic failure mode here -- a parameter id
-    containing ``[`` in the file path is the only way this order fails, and
-    that is pathological rather than realistic.
-
-    Args:
-        nodeid: A pytest nodeid, e.g. ``"path::test_widget[case1]"``.
-
-    Returns:
-        The bare function/method name, e.g. ``"test_widget"``.
-    """
-    base = nodeid.split("[", 1)[0]
-    return base.rsplit("::", 1)[-1]
-
-
-def _find_nodeids_for_test(func_name: str, file_basename: str, pytest_results: dict[str, str]) -> list[str]:
-    """Return every pytest nodeid belonging to a function, same-file first.
-
-    A parametrized test (e.g. ``test_b[0]``, ``test_b[1]``, ...) produces
-    multiple nodeids that all share the same bare function name. ACS-200f-2:
-    a caller that inspects only the first match (as the single-nodeid
-    ``_find_nodeid_for_test`` used to do on its own) silently ignores every
-    later case, so a parametrised covering test with one failing case among
-    several passing ones was wrongly read as proof of done. This helper
-    collects the FULL match set so a caller can inspect every case.
-
-    Matching compares *func_name* for exact equality against the nodeid's
-    final ``::``-delimited segment with any trailing ``[params]`` suffix
-    stripped (see :func:`_nodeid_function_name`), never a substring/prefix/
-    ``endswith`` check, so a lookup for ``test_foo`` cannot match an
-    unrelated sibling such as ``test_foo_bar`` or its parametrized form
-    ``test_foo_bar[X]``.
-
-    Same-file precedence is unchanged from the original single-match
-    behaviour: nodeids whose text contains *file_basename* are preferred as
-    a group over name-only matches elsewhere. When at least one same-file
-    match exists, only those are returned; the name-only fallback is used
-    solely when the same-file set is empty.
-
-    Args:
-        func_name: Python function name (e.g. ``"test_foo"``).
-        file_basename: Basename of the test file (e.g. ``"test_foo.py"``).
-        pytest_results: Dict of ``{nodeid: outcome}`` from ``_run_pytest_and_parse``.
-
-    Returns:
-        All matching nodeid strings, same-file matches preferred as a group;
-        an empty list if nothing matches.
-    """
-    matches = [nodeid for nodeid in pytest_results if _nodeid_function_name(nodeid) == func_name]
-    return [nodeid for nodeid in matches if file_basename in nodeid] or matches
-
-
-def _find_nodeid_for_test(func_name: str, file_basename: str, pytest_results: dict[str, str]) -> str | None:
-    """Find the pytest nodeid for a function, preferring a match in the expected file.
-
-    Built on :func:`_find_nodeids_for_test`'s full match set. ACS-200f-2: when
-    a parametrised test has multiple matching cases, any non-``PASSED`` case
-    makes the function non-passing overall, so the first such non-passing
-    nodeid (in *pytest_results* order, independent of which case pytest
-    happened to report first) is returned instead of whichever case merely
-    matched first. Only when every matched case is ``PASSED`` is the first
-    match returned. This keeps the single-nodeid return contract
-    (:func:`_classify_outcomes` and the fast-lane caller
-    ``_fl_red_baseline_support._resolve_tag_outcome`` both read exactly one
-    nodeid's outcome) correct without either call site needing to change.
-
-    Args:
-        func_name: Python function name (e.g. ``"test_foo"``).
-        file_basename: Basename of the test file (e.g. ``"test_foo.py"``).
-        pytest_results: Dict of ``{nodeid: outcome}`` from ``_run_pytest_and_parse``.
-
-    Returns:
-        A matching nodeid string, or ``None`` if no match is found.
-    """
-    matches = _find_nodeids_for_test(func_name, file_basename, pytest_results)
-    default = matches[0] if matches else None
-    return next((nodeid for nodeid in matches if pytest_results[nodeid] != "PASSED"), default)
+# _has_resolvable_child and _resolve_all_child_ids (ACS-900d-4-iv) now live in
+# _done_proof_composite.py and are re-exported by the import near the top.
 
 
 def _describe_non_passing(nodeid: str, pytest_results: dict[str, str]) -> str:
@@ -1625,6 +684,8 @@ def _describe_non_passing(nodeid: str, pytest_results: dict[str, str]) -> str:
     Returns:
         A phrase such as ``"linked test failed: <nodeid>"``.
     """
+    if nodeid.startswith(AMBIGUOUS_PREFIX):  # TQ-500f-3-iii: names the tag + every candidate
+        return nodeid
     outcome = pytest_results.get(nodeid)
     label = outcome.lower() if outcome else "not run"
     return f"linked test {label}: {nodeid}{describe_subcases(pytest_results, nodeid)}"
@@ -1682,17 +743,9 @@ def _classify_outcomes(
     passing: list[str] = []
     failing: list[str] = []
     for test in linked_tests:
-        func_name = test["function"]
-        file_basename = Path(test["file"]).name
-        matched = _find_nodeid_for_test(func_name, file_basename, pytest_results)
-        if matched is None:
-            # Could not locate result — treat as non-passing (fail-closed).
-            failing.append(f"{test['file']}::{func_name}")
-            continue
-        if pytest_results[matched] == "PASSED":
-            passing.append(matched)
-        else:
-            failing.append(matched)
+        test_passing, test_failing = judge_tag(test, pytest_results)  # TQ-500f-3-iii
+        passing.extend(test_passing)
+        failing.extend(test_failing)
     return passing, failing
 
 
@@ -1708,348 +761,12 @@ def _classify_outcomes(
 # never applies to the composite path.
 # ---------------------------------------------------------------------------
 
-# Matches a module's own runtime entry-point guard.
-_MAIN_GUARD_RE = re.compile(r'if\s+__name__\s*==\s*[\'"]__main__[\'"]\s*:')
-
-
-def _local_import_module_names(test_file: Path) -> set[str]:
-    """Return bare (non-dotted) module names imported at the top of *test_file*.
-
-    Uses :mod:`ast` (never a text-match of import statements) so a bare
-    ``import foo`` or ``from foo import bar`` is recognised regardless of
-    formatting.  Dotted imports (``import pkg.sub``, third-party or stdlib
-    packages) are excluded — this gate only reasons about single-file
-    project-local modules reached the same way the fixture units in
-    BO-2900d-1's own test_spec are: a flat ``sys.path.insert`` plus a bare
-    module import.
-
-    Args:
-        test_file: Path to the covers-tagged test file to scan.
-
-    Returns:
-        Set of bare module name strings.  Empty when the file cannot be
-        read or does not parse as Python.
-    """
-    try:
-        text = test_file.read_text(encoding="utf-8")
-        tree = ast.parse(text)
-    except (OSError, SyntaxError, UnicodeDecodeError):
-        return set()
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if "." not in alias.name:
-                    names.add(alias.name)
-        elif isinstance(node, ast.ImportFrom):
-            if node.module and node.level == 0 and "." not in node.module:
-                names.add(node.module)
-    return names
-
-
-def _is_within(path: Path, root: Path) -> bool:
-    """True when *path* is *root* itself or lives under it."""
-    try:
-        path.relative_to(root)
-    except ValueError:
-        return False
-    return True
-
-
-_SYS_PATH_INSERT_RE = re.compile(
-    r"""sys\.path\.insert\(\s*0\s*,\s*['"]([^'"]+)['"]\s*\)"""
-)
-
-
-def _sys_path_insert_dirs(test_file: Path) -> list[Path]:
-    """Return directories the test file inserts onto ``sys.path`` via a literal.
-
-    Matches ``sys.path.insert(0, "<literal path>")`` (the exact form the
-    fixture units in BO-2900d-1's test_spec use to make a bare import
-    resolve). Only literal string arguments are recognised — this is a
-    static hint, not an execution of the test file.
-
-    Args:
-        test_file: Path to the covers-tagged test file to scan.
-
-    Returns:
-        List of existing directory Paths, in the order they appear in the
-        file (mirroring Python's own sys.path search order). Empty when the
-        file cannot be read or inserts no literal directory.
-    """
-    try:
-        text = test_file.read_text(encoding="utf-8")
-    except OSError:
-        return []
-    dirs: list[Path] = []
-    for match in _SYS_PATH_INSERT_RE.finditer(text):
-        candidate = Path(match.group(1))
-        if candidate.is_dir():
-            dirs.append(candidate)
-    return dirs
-
-
-def _resolve_candidate_unit(
-    module_name: str, test_file: Path, project_root: Path, test_root: Path
-) -> Path | None:
-    """Find the ``.py`` file *module_name* resolves to when imported by *test_file*.
-
-    A bare module name can exist at more than one path in a project (two
-    unrelated units both named ``helpers.py`` is entirely legal Python). A
-    project-wide search that just picks "the first file with this name" is
-    ambiguous exactly there, and would silently attribute one test's import
-    to a different, same-named unit elsewhere in the tree. Resolution
-    therefore mirrors how the import actually resolves at runtime: prefer a
-    directory the test itself inserted onto ``sys.path`` (see
-    :func:`_sys_path_insert_dirs`) — the same directories Python's own
-    import machinery would search first for that test. Only when the test
-    inserts no such directory does this fall back to a project-wide search,
-    accepting the ambiguity as a best-effort default for tests that resolve
-    their import some other way (e.g. an installed/editable package).
-
-    Args:
-        module_name: Bare module name imported by *test_file*.
-        test_file: The covers-tagged test file doing the importing.
-        project_root: Root directory to search recursively (fallback only).
-        test_root: Excluded from the search — a module physically living
-            inside the test tree is test-support code, not implementing code.
-
-    Returns:
-        The resolved path, or ``None`` when no matching file exists.
-    """
-    for sys_path_dir in _sys_path_insert_dirs(test_file):
-        candidate = sys_path_dir / f"{module_name}.py"
-        if candidate.is_file() and not _is_excluded_path(candidate):
-            return candidate
-
-    try:
-        matches = sorted(project_root.rglob(f"{module_name}.py"))
-    except OSError:
-        return None
-    for candidate in matches:
-        if _is_excluded_path(candidate):
-            continue
-        if _is_within(candidate, test_root):
-            continue
-        return candidate
-    return None
-
-
-def _has_entry_point_of_its_own(module_path: Path) -> bool:
-    """True when *module_path* defines its own ``if __name__ == "__main__":`` guard."""
-    try:
-        text = module_path.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    return bool(_MAIN_GUARD_RE.search(text))
-
-
-def _is_imported_elsewhere(
-    module_name: str, module_path: Path, project_root: Path, test_root: Path
-) -> bool:
-    """True when some OTHER project file (outside test_root) genuinely imports
-    *module_name*.
-
-    Per the BO-2900a-3 constraint, this is established from the import graph
-    built by AST-parsing each candidate file — via the same
-    :func:`_local_import_module_names` seam used to inspect a linked test's
-    own imports — never from a text scan of import statements. A regex
-    search for the literal words ``import <name>`` would also match a
-    docstring, comment, or log string that merely mentions the import
-    spelling without containing a real ``ast.Import``/``ast.ImportFrom``
-    node; parsing the syntax tree cannot be fooled that way. A test
-    importing the unit does not count (excluded via *test_root*) — that is
-    exactly the case this gate exists to catch.
-
-    Args:
-        module_name: The bare module name to search for.
-        module_path: The candidate unit's own path (excluded from the search).
-        project_root: Root directory to search recursively.
-        test_root: Excluded from the search.
-
-    Returns:
-        ``True`` iff some other project file's parsed AST contains a real
-        import of the module by name.
-    """
-    try:
-        candidates = project_root.rglob("*.py")
-    except OSError:
-        return False
-    for candidate in candidates:
-        if _is_excluded_path(candidate):
-            continue
-        if candidate == module_path or _is_within(candidate, test_root):
-            continue
-        if module_name in _local_import_module_names(candidate):
-            return True
-    return False
-
-
-def _infer_project_root(ac_root: Path, test_root: Path) -> Path:
-    """Return the common ancestor of *ac_root* and *test_root*.
-
-    Both are conventionally rooted at the same project, so their common
-    ancestor bounds the reachability scan to that project rather than the
-    whole filesystem. Falls back to *test_root* on the rare filesystem where
-    the two share no common path (e.g. different drives on Windows).
-    """
-    try:
-        return Path(
-            os.path.commonpath([str(ac_root.resolve()), str(test_root.resolve())])
-        )
-    except ValueError:
-        return test_root.resolve()
-
-
-def _find_no_entry_point_unit(
-    linked_tests: list[dict], project_root: Path, test_root: Path
-) -> str | None:
-    """Return the repo-relative path of a linked test's unit with no way in.
-
-    For each Python linked test, inspects the bare module names it imports
-    directly. A candidate unit "has no way in" when BOTH hold: it defines no
-    ``if __name__ == "__main__":`` of its own, AND no other project file
-    (outside the test tree) imports it. Only Python linked tests are
-    inspected — this gate does not extend to the TypeScript/JS path.
-
-    Args:
-        linked_tests: Covers-tagged test dicts for the AC being evaluated.
-        project_root: Root directory bounding the reachability scan.
-        test_root: The project's test tree, excluded from candidate
-            resolution and from the "imported elsewhere" search.
-
-    Returns:
-        The first no-way-in unit's path, relative to *project_root* when
-        possible (absolute otherwise); ``None`` when every resolvable
-        candidate has a way in.
-    """
-    for test in linked_tests:
-        test_file = Path(test["file"])
-        if test_file.suffix != ".py":
-            continue
-        for module_name in sorted(_local_import_module_names(test_file)):
-            candidate = _resolve_candidate_unit(
-                module_name, test_file, project_root, test_root
-            )
-            if candidate is None:
-                continue
-            if _has_entry_point_of_its_own(candidate):
-                continue
-            if _is_imported_elsewhere(module_name, candidate, project_root, test_root):
-                continue
-            try:
-                return str(candidate.relative_to(project_root))
-            except ValueError:
-                return str(candidate)
-    return None
-
-
-def _apply_reachability_gate(
-    verdict: dict, *, ac_id: str, linked_tests: list[dict], ac_root: Path, test_root: Path
-) -> dict:
-    """Apply the BO-2900d-1 reachability gate to an otherwise-eligible verdict.
-
-    Intended to run only when *verdict* is already ``eligible: True`` (leaf
-    path, all linked tests passing) — an EARLIER gate in the same
-    composition (BO-2900a-1's ``_apply_entry_point_reachability_gate``) may
-    already have refused the verdict for its OWN, distinct
-    ``refusal_cause`` before this function ever runs. This function must
-    not overwrite that refusal with its own, different "no way in" verdict
-    for the same unit (BO-2900e-1 requires two disjoint refusal_cause
-    values, never one merged verdict), so an already-ineligible *verdict*
-    is returned unchanged, restoring this function's documented
-    precondition mechanically rather than by convention alone. When
-    *verdict* is eligible, finds the first linked unit whose module defines
-    no ``main()`` of its own AND is not genuinely imported elsewhere (see
-    :func:`_find_no_entry_point_unit` -- conditions (1) and (2)); when none
-    exists, returns *verdict* unchanged. When one exists, condition (3) is
-    checked next: :func:`_done_proof_automation_gate.unit_is_invoked_by_automation`
-    answers "does some real automation script run this unit as a program?"
-    against the shared BO-2900b-1/BO-2900b-3 ``collected_invocations()``
-    seam; a unit that IS run as a program by automation does not satisfy
-    this condition, so the refusal does not fire at all and *verdict* is
-    returned unchanged. Only when all three conditions hold does this
-    function check the shared reachability-exemption seam (BO-2900d-1): a
-    recorded, reasoned exemption for that exact unit releases the refusal
-    and is announced on the returned verdict (never silently absorbed); the
-    absence of one refuses the criterion with ``refusal_cause:
-    "no_entry_point_reaches_code"`` and ``clearing_actions`` naming the two
-    ways the verdict flips (see
-    :func:`_done_proof_automation_gate.build_no_entry_point_refusal`).
-
-    Args:
-        verdict: The eligibility verdict computed so far. May already be
-            ``eligible: False`` (an earlier gate's refusal, passed through
-            unchanged) or ``eligible: True`` (the case this gate evaluates).
-        ac_id: The AC identifier being evaluated (for the refusal message).
-        linked_tests: The AC's Python covers-tagged linked tests.
-        ac_root: Root directory of the AC YAML store.
-        test_root: Root directory of the test tree.
-
-    Returns:
-        *verdict* unchanged when it arrived already ineligible, when no
-        no-way-in unit is found, when the unit IS run as a program by real
-        automation (condition (3) fails), or when the unit is exempted
-        (with exemption details attached); an ``eligible: False`` verdict
-        carrying ``refusal_cause``, ``unit``, and ``clearing_actions``
-        otherwise.
-    """
-    if not verdict.get("eligible"):
-        return verdict
-    project_root = _infer_project_root(ac_root, test_root)
-    unit = _find_no_entry_point_unit(linked_tests, project_root, test_root)
-    if unit is None:
-        return verdict
-
-    exemptions: list[dict] = []
-    exempt_verdict = False
-    invocation_collector = None
-    if str(_COMMIT_GUARDIAN_DIR) not in sys.path:
-        sys.path.insert(0, str(_COMMIT_GUARDIAN_DIR))
-    try:
-        from _reachability_inventory import (
-            ReachabilityRegistryError,
-            collected_invocations,
-            is_exempt,
-            load_exemptions,
-        )
-    except ImportError as exc:
-        print(
-            f"WARNING: done_proof: reachability-exemption seam unavailable, "
-            f"treating {unit} as unexempted: {exc}", file=sys.stderr,
-        )
-    else:
-        registry_path = project_root / "config" / "reachability_exemptions.yaml"
-        try:
-            exemptions = load_exemptions(registry_path)
-        except ReachabilityRegistryError as exc:
-            print(
-                f"WARNING: done_proof: cannot load {registry_path}: {exc}", file=sys.stderr,
-            )
-        exempt_verdict, invocation_collector = is_exempt(unit, exemptions), collected_invocations
-
-    # BO-2900a-3 condition (3): a unit run as a program by real automation
-    # does not satisfy "no automation runs it" -- verdict unchanged.
-    if unit_is_invoked_by_automation(unit, project_root, test_root, invocation_collector):
-        return verdict
-
-    if exempt_verdict:
-        matched_reason = next(
-            (e.get("reason") for e in exemptions if e.get("item") == unit), ""
-        )
-        exempted = dict(verdict)
-        exempted["exemption"] = {"item": unit, "reason": matched_reason}
-        return exempted
-
-    return build_no_entry_point_refusal(verdict, ac_id=ac_id, unit=unit)
-
-
 # ---------------------------------------------------------------------------
-# BP-100n-4-ii: _split_linked_tests_by_language, _handle_no_direct_tests,
-# _maybe_reachability_verdict, _run_python_test_phase, _run_ts_test_phase,
-# _classify_ts_outcomes, and _build_failure_reason — the orchestration
-# helpers verify_done_eligible's body below calls — now live in the sibling
-# module _done_proof_phase_helpers.py (imported at the top of this file).
+# BO-2900d-1 / BO-2900a-3: _local_import_module_names, _is_within,
+# _sys_path_insert_dirs, _resolve_candidate_unit, _has_entry_point_of_its_own,
+# _is_imported_elsewhere, _infer_project_root, _find_no_entry_point_unit and
+# _apply_reachability_gate now live in the sibling module
+# _done_proof_reachability_gate.py (imported at the top of this file).
 # Moved verbatim, no behaviour change.
 # ---------------------------------------------------------------------------
 
@@ -2065,6 +782,30 @@ def verify_done_eligible(
     ac_root: Path,
     test_root: Path,
     reachability_spec: dict | None = None,
+) -> dict:
+    """Run :func:`_verify_done_eligible` and add the tag-scan report to its verdict.
+
+    TQ-100b-4-i/-ii: the tree is scanned once; every verdict (whatever branch
+    produced it) also carries ``malformed_tags`` (``{value, file, function,
+    location}`` per shape-invalid covers capture in tag position -- a class
+    distinct from ``dangling_tags``; informational, never changes ``eligible``)
+    and ``unscannable_files`` (paths of test files that failed to parse).
+    """
+    tags, malformed, unscannable = _scan_test_root_report(test_root)
+    verdict = _verify_done_eligible(
+        ac_id, ac_root=ac_root, test_root=test_root,
+        reachability_spec=reachability_spec, all_tags=tags,
+    )
+    return {**verdict, "malformed_tags": malformed, "unscannable_files": unscannable}
+
+
+def _verify_done_eligible(
+    ac_id: str,
+    *,
+    ac_root: Path,
+    test_root: Path,
+    reachability_spec: dict | None = None,
+    all_tags: list[dict],
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 
@@ -2204,16 +945,13 @@ def verify_done_eligible(
             that reached the code by direct import instead; ``None`` unless
             that refusal fires.
     """
-    # BP-100n-4: this body is orchestration only — each phase (splitting by
-    # language, the reachability pre-gate, the pytest phase, the vitest
-    # phase, and the failure-reason text) is extracted into a dedicated
-    # helper above so this function's own cyclomatic complexity stays low.
-    # Pure refactor: identical control flow, messages, and return values to
-    # before the extraction — see the DECISION HISTORY entry at the bottom
-    # of this module.
+    # BP-100n-4: orchestration only; each phase lives in a helper above
+    # (see the DECISION HISTORY entry at the bottom of this module).
     ac_status_map = _build_ac_status_map(ac_root)
-    all_tags = _scan_test_root_for_covers_tags(test_root)
     dangling_tags = _collect_dangling_tags(all_tags, ac_status_map)
+    retired = _retired_verdict(ac_id, ac_status_map, dangling_tags)  # ACS-900d-4
+    if retired is not None:
+        return retired
     linked_tests = _collect_linked_tests(ac_id, all_tags)
 
     if not linked_tests:

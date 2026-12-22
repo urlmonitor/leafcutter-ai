@@ -1,0 +1,89 @@
+id: ACD-2100a-1-iv
+components:
+  - ac_driven_dev
+  - worktree_manager
+  - build_pipeline
+readiness: draft
+priority: high
+title: "An install that is moved to a different location on disk still resolves its own support files"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+roadmap_phase: phase_1
+criteria: |
+  Given an install of the route's support files that resolves and executes its own
+    copy of the worktree setup step when a run is started from it,
+  When the whole tree containing that install is moved to a different absolute
+    location on the same machine and the same run is started again from the moved
+    install,
+  Then the copy that executes is the one under the moved install,
+  And the run opens or executes no location under the install's original absolute
+    path,
+  And the location the run reports having resolved is under the moved path rather
+    than the original one,
+  And the run reaches the worktree-creation step without reporting a support file it
+    could not find.
+depends_on: [ACD-2100a-1, ACD-2100a-1-i]
+doc_links:
+  - path: docs/known-issues/ac-driven-dev/open-high-ki-acd-20260927-repo-anchor-picks-the-in-repo-install-copy.md
+    relationship: describes
+    status: exists
+    relevance: "Its Suggested fix names stamping the run's definition with its own output root. This record is the boundary on that idea: a stamp that is an absolute path fixed at build time satisfies ACD-2100a-1-i and breaks here."
+  - path: templates/workflows-js/plan-feature.js
+    relationship: implements
+    status: exists
+    relevance: "Canonical source of the route. Whatever identifies the running install has to survive the tree being moved after the build that produced it."
+  - path: docs/architecture/adrs/ADR-030-dual-engine-workflow-support.md
+    relationship: describes
+    status: exists
+    relevance: "The engine constraint that rules out computing the location in the run's body: the body has no filesystem access, so the location has to be established by the dispatched command at the moment it runs."
+  - path: docs/build-pipeline.md
+    relationship: describes
+    status: exists
+    relevance: "The installer that produces the install being moved. It is where an absolute path would be baked in if the resolution were built that way."
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+    relevance: "The self-hosting layout in which relocation of the whole workspace is a routine operation rather than a contrived one."
+assigned_agent: python-coder
+delivers_to: null
+expects_from:
+  - ac_id: ACD-2100a-1-i
+    contract: "The rule that the executing copy belongs to the install the run's definition came from. This record constrains how that install may be identified, so it cannot be settled before the rule exists."
+origin_agent: business-analyst
+created: 2026-09-28
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  WHY THIS IS A SEPARATE RECORD RATHER THAN A CLAUSE ON ACD-2100a-1-i. The obvious way to
+  satisfy a-1-i is to have the installer write the install's absolute location into the
+  run's definition. That passes every assertion a-1-i makes and is wrong -- it survives
+  only until the tree is moved. The two facts fail independently, so they are two records.
+
+  THE PROTECTED PROPERTY ALREADY HAS A GUARD AND IT IS NOT ENOUGH ON ITS OWN.
+  `test_ac_bp017_shims_survive_relocation_of_the_whole_tree` protects relocatability for
+  the installed shims. It says nothing about how the route identifies its own install,
+  because today the route does not identify it at all. Once a-1-i lands, that guard and
+  this record together are what keep the two properties from being traded against each
+  other.
+
+  WHY THE INSTALLED-OUTPUT PLACEHOLDER CANNOT SERVE. The report establishes that it
+  expands to a bare relative name, so it distinguishes nothing when two installs are on
+  the machine. It is named here so nobody reaches for it as the identity and then
+  discovers at implementation time that a-1-i is unsatisfiable with it.
+
+  THE THIRD THEN CLAUSE IS DELIBERATELY ABOUT WHAT THE RUN REPORTS, not only about what it
+  executed. ACD-2100a-1-ii makes the run state the location it resolved; if that statement
+  were computed from anything fixed at build time it would name the original path while
+  the correct file executed, and a reader diagnosing a later skew would be sent to a
+  directory that no longer holds the install.
+
+  SAME DELIVERY CONSTRAINT AS ACD-2100a-1-iii: templates/workflows-js/plan-feature.js is
+  over the file-size ratchet and cannot be relieved by extraction (KI-CG-20260923), so any
+  change to it must be net-zero or negative in content lines. Recorded for the it-po.

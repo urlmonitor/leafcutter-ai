@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "artifacts": [
+    {
+      "id": "fern-and-fig/customer-buys-a-plant",
+      "type": "flow",
+      "path": "flows/fern-and-fig/customer-buys-a-plant.flow.json",
+      "mock_data_ref": "fern-and-fig/catalog"
+    },
+    {
+      "id": "fern-and-fig/catalog",
+      "type": "mock_data",
+      "path": "mock-data/fern-and-fig/catalog.mock.json"
+    },
+    {
+      "id": "fern-and-fig/plant-detail",
+      "type": "mockup",
+      "path": "mockups/fern-and-fig/plant-detail.mockup.json"
+    },
+    {
+      "id": "fern-and-fig/notify-me",
+      "type": "mockup",
+      "path": "mockups/fern-and-fig/notify-me.mockup.json"
+    }
+  ]
+}

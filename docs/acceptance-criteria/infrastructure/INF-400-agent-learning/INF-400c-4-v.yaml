@@ -8,7 +8,7 @@ component: infrastructure
 level: L3
 status: active
 req_status: active
-work_status: todo
+work_status: done
 priority: high
 readiness: reviewed
 created_by: "docs/acceptance-criteria/infrastructure/INF-400-agent-learning/INF-400c-4.yaml"
@@ -78,7 +78,6 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-declares_side_effect: true
 it_requirements:
   - "THE REBUILD-INTO-A-WORKING-DIRECTORY CASE IS REACHED BY OMITTING A FLAG, NOT BY PASSING A WRONG ONE. scripts/build.py line 1899 resolves the target as the --target-dir argument if given and Path.cwd() otherwise. So a bare build invoked from inside an isolated working directory silently declares that directory's own root as the sink's home, with nothing typed and nothing printed. This repository's own pre-drive checklist discusses running the build in a fresh worktree, so the accidental path is the likely path. The criterion's forbidden third outcome — a second sink, no statement — is therefore the CURRENT default behaviour of an ordinary command, which makes this the clause most likely to be implemented as an afterthought and the one that must not be."
   - "THE DECISION ABOUT WHICH ROOT TO USE MUST BE MADE FROM WHAT WAS RECORDED, NEVER FROM WHAT IS AROUND. The nested-fixture criterion is falsifiable only against an implementation that looks at its surroundings, and looking at surroundings is what a builder reaches for first — the nearest repository, the nearest marker file, the parent of the package directory. All three give a plausible-looking answer in a flat layout and the wrong answer in a consumer install. The prior anchor was dropped for precisely this, and the reasons are in the record so they are not rediscovered by shipping."
@@ -101,9 +100,21 @@ amended_by:
   - reason: "REOPENED, work_status done -> todo, criteria unchanged (BrainCandy decision 2026-10-09, on evidence found by the INF-500d-4 IT PO and re-verified on origin/main ed83d9f77). VIOLATED CLAUSE: 'a build pointed at an isolated working directory of a project that is already installed does not quietly give that working directory a sink of its own: either the work done there reaches the same sink as the rest of the project, or the build states that it is creating a second one and which project it is dividing'. EVIDENCE: templates/scripts/setup_ticket_worktree.py:1582 (mirrored at scripts/setup_ticket_worktree.py:1483) runs build.py --target-dir <worktree> in every new per-drive worktree, unasked, with the build's stdout sent to stderr. scripts/build_phases_knowledge.py:319-337 then declares a sink under the worktree: worktrees/ge120f-drive, worktrees/guardrail-engine and worktrees/ac-20261009 each name their own debugging/logs/knowledge_emissions.jsonl, not the workspace install's /home/henzeh/projects/leafcutter/debugging/logs/knowledge_emissions.jsonl. So the work does not reach the project's sink. The only statement is the generic NOTE at scripts/build_phases_knowledge.py:342-348, printed on every build that writes the declaration, and it never names the project being divided. Eight worktrees already hold their own knowledge_emissions.jsonl (34 records) that are removed with the worktree, which is the 'original defect restored in full' this clause forbids. Will be fixed by the INF-500d-4 feedback-sink feature (INF-500d-4-iii and INF-500d-4-iv); return to done when that lands."
     by: BrainCandy
     at: 2026-10-09
+  - reason: "declares_side_effect: true removed, criteria unchanged (BO-2900g-2-iii, KI-CG-014). Its only Then-clause match was the negated 'Nothing is written into nowhere'. The derivation now reads negation and derives false, so the authored true would be rejected as a disagreement the next time this file is staged."
+    by: BrainCandy
+    at: 2026-12-14
 superseded_by: null
-covered_by: []
-implemented_by: []
+covered_by:
+- unit_tests/portability/test_inf_400c_4_v.py
+- unit_tests/feedback/test_inf_500d_4_iii_harvest_inherited_root.py
+- unit_tests/feedback/test_inf_500d_4_i_fresh_install.py
+- unit_tests/feedback/test_inf_500d_4_iv_usable_stream_parity.py
+implemented_by:
+- scripts/build_phases_knowledge.py
+- scripts/build_log_root.py
+- scripts/knowledge/sink_resolution.py
+- templates/scripts/setup_ticket_worktree.py
+- scripts/setup_ticket_worktree.py
 test_spec:
   - name: test_a_nested_install_declares_the_sink_at_the_consumers_root_not_the_package_subdirectory
     target_dir: unit_tests/portability/

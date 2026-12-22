@@ -2,7 +2,7 @@
 MODULE: scripts/build_orchestration/_wvr_scope.py
 GOAL: What the wrong-version runner runs: the tests in scope, the wrong versions
     each one answers for, the alterations manifest, and "the fix undone".
-BUSINESS CONTEXT: TQ-500g-1-i. Scope is declared, never inferred: a covering test
+BUSINESS CONTEXT: TQ-500g-1-i. Scope is declared: a covering test
     is in scope only when its own AC ``test_spec`` entry carries ``must_catch`` or
     ``angle: discrimination``. Requirement prose is never read. Each test answers
     for the wrong versions its OWN entry names; "the fix undone" is the code as it
@@ -10,8 +10,13 @@ BUSINESS CONTEXT: TQ-500g-1-i. Scope is declared, never inferred: a covering tes
 ARCHITECTURE: Declared-name matching reuses
     ``_fl_red_baseline_support._load_declared_test_names`` and
     ``done_proof._nodeid_function_name``; covers tags come from done_proof's
-    scanner. The alias constant :data:`ALIASES` is the one place the
-    "revert the fix" spellings live (documented on the TQ-500g-5 reference page).
+    scanner, a TypeScript tag named by its it()/test() title and run under vitest
+    (``_wvr_vitest``, TQ-500g-1-xix). Path rules: ``_wvr_paths``. The alias constant
+    :data:`ALIASES` is the one place the "revert the fix" spellings live (documented on
+    the TQ-500g-5 reference page).
+    A wrong version whose entries declare no ``in_scope_files`` takes the non-test files the
+    work changed against the base ref (TQ-500g-1-x): :class:`DiffCache` is the one
+    ``git diff --name-status`` shared by the fix undone and that derived scope.
     Manifest claim fields (``caught`` and the like) are never read: only ``name``,
     ``status``, ``reason`` and ``files`` are.
 """
@@ -22,17 +27,21 @@ import ast
 import json
 import logging
 import subprocess
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
-from _fl_common import _load_ac_by_id, _nodeid_function_name, _scan_test_root_for_covers_tags
-from _fl_red_baseline_support import _load_declared_test_names
+from _fl_common import _nodeid_function_name
+from _wvr_extras import ExtrasRead, attach_extras
+from _wvr_paths import is_test_path, path_refusal, safe_rel as _safe_rel
 from _wvr_pytest import NodeSpec
+from _wvr_records import covers_tags, declared_names, load_records, requires_db_names
+from _wvr_vitest import TS_SUFFIXES, is_ts_file, title_chains
 
 _LOG = logging.getLogger("wrong_version_runner")
 UNDONE_NAME = "the fix undone"
 ALIASES = frozenset({"revert the fix", "the fix undone"})
-_TEST_DIR_NAMES = frozenset({"tests", "unit_tests", "test", "__tests__"})
 
 
 def norm_name(name: str) -> str:
@@ -55,6 +64,9 @@ class ScopedTest:
     function: str
     names: list[str] = field(default_factory=list)
     issue: str = ""
+    files: list[str] = field(default_factory=list)
+    extras: dict[str, str] = field(default_factory=dict)  # {key: name} the test writer left "to run later" (non-blocking)
+    declared: list[dict] = field(default_factory=list)  # TQ-500g-1-xvii: [{ac_id, name, replacements}] this entry declares
 
     @property
     def versions(self) -> dict[str, str]:
@@ -72,6 +84,8 @@ class Scope:
     out_of_scope: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
     problem: str = ""
+    db_names: set[str] = field(default_factory=set)  # test_spec names declaring requires_db: true
+    extras_read: ExtrasRead = field(default_factory=ExtrasRead)  # the to-run-later extras read, with notes on unusable ones
 
 
 def _chains(file: Path, function: str) -> list[tuple[str, ...]]:
@@ -90,30 +104,74 @@ def _chains(file: Path, function: str) -> list[tuple[str, ...]]:
     return found
 
 
-def _must_catch_by_name(ac_ids: list[str], ac_root: Path) -> dict[str, list[str]]:
+def _must_catch_by_name(records: dict[str, dict | None]) -> dict[str, list[str]]:
     """Collect the declared ``must_catch`` strings per test_spec entry name."""
     out: dict[str, list[str]] = {}
-    for ac_id in ac_ids:
-        record = _load_ac_by_id(ac_root, ac_id) or {}
-        for entry in record.get("test_spec") or []:
+    for record in records.values():
+        for entry in (record or {}).get("test_spec") or []:
             if isinstance(entry, dict) and entry.get("name"):
                 names = [m for m in (entry.get("must_catch") or []) if isinstance(m, str) and m.strip()]
                 out.setdefault(entry["name"], []).extend(names)
     return out
 
 
-def _scoped_test(tag: dict, must_catch: dict[str, list[str]]) -> ScopedTest:
-    """Build one :class:`ScopedTest`, resolving the node id from the test's source."""
+def _in_scope_by_name(records: dict[str, dict | None]) -> dict[str, list[str]]:
+    """Collect the declared ``in_scope_files`` (TQ-500g-1-ix) per test_spec entry name."""
+    out: dict[str, list[str]] = {}
+    for record in records.values():
+        for entry in (record or {}).get("test_spec") or []:
+            if isinstance(entry, dict) and entry.get("name"):
+                files = [f for f in (entry.get("in_scope_files") or []) if isinstance(f, str) and f.strip()]
+                bucket = out.setdefault(entry["name"], [])
+                bucket += [f for f in dict.fromkeys(files) if f not in bucket]
+    return out
+
+
+def _replacement_list(value: object) -> list[dict] | None:
+    """The ``{path, old, new}`` list of a declaration, or ``None`` when it is not well formed (the validator refuses those)."""
+    if not isinstance(value, list) or not value:
+        return None
+    keys = ("path", "old", "new")
+    if not all(isinstance(r, dict) and all(isinstance(r.get(k), str) for k in keys) for r in value):
+        return None
+    return [{k: r[k] for k in keys} for r in value]
+
+
+def _declared_by_entry(records: dict[str, dict | None]) -> dict[str, list[dict]]:
+    """Collect ``declared_replacements`` (TQ-500g-1-xvii) per test_spec entry name, from the records already loaded.
+
+    Only a key that the same entry's ``must_catch`` lists is read. Result items are
+    ``{ac_id, name, replacements}``.
+    """
+    out: dict[str, list[dict]] = {}
+    for ac_id, record in records.items():
+        for entry in (record or {}).get("test_spec") or []:
+            declared = entry.get("declared_replacements") if isinstance(entry, dict) and entry.get("name") else None
+            if not isinstance(declared, dict):
+                continue
+            listed = [m for m in entry.get("must_catch") or [] if isinstance(m, str)]
+            for name, repls in declared.items():
+                clean = _replacement_list(repls)
+                if name in listed and clean is not None:
+                    out.setdefault(entry["name"], []).append({"ac_id": ac_id, "name": name, "replacements": clean})
+    return out
+
+
+def _scoped_test(tag: dict, must_catch: dict[str, list[str]], in_scope: dict[str, list[str]] | None = None,
+                 declared: dict[str, list[dict]] | None = None) -> ScopedTest:
+    """Build one :class:`ScopedTest`, resolving the node id from the test's source (a vitest title for TS)."""
     file, function = Path(tag["file"]), tag["function"]
-    label = f"{file.as_posix()}::{function}"
+    label, vitest = f"{file.as_posix()}::{function}", is_ts_file(file)
     try:
-        chains = _chains(file, function)
-    except (OSError, SyntaxError, ValueError) as exc:
+        chains = title_chains(file, function) if vitest else _chains(file, function)
+    except (OSError, SyntaxError, ValueError) as exc:  # UnicodeDecodeError is a ValueError
         return ScopedTest(None, label, function, issue=f"the test file cannot be read: {exc}")
     if len(chains) != 1:
         return ScopedTest(None, label, function, issue=f"{function} resolves to {len(chains)} tests, not one")
-    node = NodeSpec(file, chains[0])
-    return ScopedTest(node, f"{file.as_posix()}::{'::'.join(chains[0])}", function, list(must_catch.get(function, [])))
+    node = NodeSpec(file, chains[0], runner="vitest" if vitest else "pytest")
+    files = list((in_scope or {}).get(function, []))
+    return ScopedTest(node, f"{file.as_posix()}::{'::'.join(chains[0])}", function, list(must_catch.get(function, [])), files=files,
+                      declared=list((declared or {}).get(function, [])))
 
 
 def resolve_scope(ac_ids: list[str], test_root: Path, ac_root: Path) -> Scope:
@@ -127,25 +185,34 @@ def resolve_scope(ac_ids: list[str], test_root: Path, ac_root: Path) -> Scope:
     Returns:
         The :class:`Scope`; ``problem`` is set when a declared AC record is unavailable.
     """
-    declared, unavailable = _load_declared_test_names(ac_ids, ac_root)
+    with ThreadPoolExecutor(1) as pool:  # the two reads are independent I/O: overlap them (TQ-500g-1-v)
+        tags_future = pool.submit(covers_tags, test_root, ac_ids)
+        records = load_records(ac_ids, ac_root)  # one pass over the store
+        tags = tags_future.result()
+    declared, unavailable = declared_names(records)
     if unavailable:
         return Scope(problem=f"declared_ac_record_unavailable: {', '.join(unavailable)}")
     wanted = set(ac_ids)
-    must_catch = _must_catch_by_name(ac_ids, ac_root)
+    must_catch = _must_catch_by_name(records)
+    in_scope = _in_scope_by_name(records)
+    declared_repls = _declared_by_entry(records)
     scope, seen, found = Scope(), set(), set()
-    for tag in _scan_test_root_for_covers_tags(test_root):
-        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix != ".py":
+    for tag in tags:
+        if tag["ac_id"] not in wanted or not tag.get("function") or Path(tag["file"]).suffix not in {".py", *TS_SUFFIXES}:
             continue
         key = (Path(tag["file"]).resolve(), tag["function"])
         if key in seen:
             continue
         seen.add(key)
-        found.add(_nodeid_function_name(f"{tag['file']}::{tag['function']}"))
-        if _nodeid_function_name(f"{tag['file']}::{tag['function']}") in declared:
-            scope.tests.append(_scoped_test(tag, must_catch))
+        name = tag["function"] if is_ts_file(Path(tag["file"])) else _nodeid_function_name(f"{tag['file']}::{tag['function']}")
+        found.add(name)  # a vitest title is the name as written (it may hold "[" or "::")
+        if name in declared:
+            scope.tests.append(_scoped_test(tag, must_catch, in_scope, declared_repls))
         else:
             scope.out_of_scope.append(f"{Path(tag['file']).as_posix()}::{tag['function']}")
     scope.missing = sorted(declared - found)
+    scope.db_names = requires_db_names(records)
+    scope.extras_read = attach_extras(scope.tests, test_root, ac_ids, wrong_version_key, wrong_version_key(UNDONE_NAME))
     return scope
 
 
@@ -169,42 +236,76 @@ def load_manifest(path: str | None) -> tuple[dict[str, dict], str]:
         return {}, f"the alterations manifest is unreadable: {exc}"
 
 
-def is_test_path(rel: str, test_root_rel: str | None) -> bool:
-    """Return whether *rel* (repo-relative POSIX) is a test file no wrong version may touch.
+@dataclass
+class OwedName:
+    """One owed wrong version, the source files it may alter and where that scope came from."""
 
-    Compared case-insensitively, because the worktree may sit on a case-insensitive filesystem.
+    name: str
+    files: list[str] = field(default_factory=list)
+    scope: str = "declared"
+    extra: bool = False  # a to-run-later extra: owed, never blocking
+    declared: list[dict] | None = None  # TQ-500g-1-xvii: the declared replacements, when exactly one declaration stands
+    declared_by: list[dict] = field(default_factory=list)  # [{ac_id, entry}] that declare this name
+    declared_error: str = ""  # set when declarations disagree: the name is unfinished
+
+
+def declared_text(declared_by: list[dict]) -> str:
+    """``<ac id>, entry <entry>`` for each declaring entry, joined with ``and`` (the wording of a declared row's reason)."""
+    return " and ".join(f"{b['ac_id']}, entry {b['entry']}" for b in declared_by)
+
+
+def _resolve_declarations(item: OwedName, found: list[dict]) -> None:
+    """Set *item*'s declaration from every ``{ac_id, entry, replacements}`` in *found* (identical ones are one)."""
+    for f in found:
+        by = {"ac_id": f["ac_id"], "entry": f["entry"]}
+        if by not in item.declared_by:
+            item.declared_by.append(by)
+    if len({json.dumps(f["replacements"], sort_keys=True) for f in found}) == 1:
+        item.declared = found[0]["replacements"]
+    else:
+        item.declared_error = f"declared on {declared_text(item.declared_by)}: conflicting declarations for this name"
+
+
+def owed_names(tests: list[ScopedTest], test_root_rel: str | None,
+               derive: Callable[[], list[str]] | None = None) -> list[OwedName]:
+    """List the owed wrong versions of *tests* with their per-name in-scope files (TQ-500g-1-ix, -x).
+
+    Names come from the same ``ScopedTest.versions`` the runner holds the tests to, minus the
+    aliases, each once (first spelling) in order. A name is ``declared`` when ANY entry naming it
+    carries ``in_scope_files``; its files are then the union of those declarations in order of
+    first declaration, minus every test file (nothing is derived, even when that leaves ``[]``).
+    Any other name is ``derived``: its files are what *derive* returns, called at most once and
+    only when some name needs it (``[]`` when *derive* is ``None``). *derive* raises
+    :class:`ChangesError` when the work's changed files cannot be worked out.
     """
-    folded = rel.casefold()
-    parts = folded.split("/")
-    name = parts[-1]
-    if test_root_rel:
-        prefix = test_root_rel.casefold().rstrip("/")
-        if folded == prefix or folded.startswith(prefix + "/"):
-            return True
-    return (
-        bool(_TEST_DIR_NAMES.intersection(parts[:-1]))
-        or name.startswith("test_")
-        or name.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts"))
-        or name == "conftest.py"
-    )
-
-
-def _safe_rel(root: Path, raw: str) -> str | None:
-    """Return *raw* as a repo-relative POSIX path inside *root*, else ``None``.
-
-    Rejects a drive or anchor, a leading slash or backslash, ``..``, any ``.git`` component
-    (case-insensitive) and anything whose resolved path leaves *root* (symlinks, junctions).
-    """
-    if not raw or raw[0] in "/\\":
-        return None
-    pure = PureWindowsPath(raw)
-    if pure.drive or pure.anchor or ".." in pure.parts or any(p.casefold() == ".git" for p in pure.parts):
-        return None
-    try:
-        (root / pure.as_posix()).resolve().relative_to(root.resolve())
-    except (ValueError, OSError):
-        return None
-    return pure.as_posix()
+    owed: dict[str, OwedName] = {}
+    declared: set[str] = set()
+    declarations: dict[str, list[dict]] = {}
+    for test in tests:
+        for key, name in test.versions.items() if test.names else ():
+            if key == wrong_version_key(UNDONE_NAME):
+                continue
+            item = owed.setdefault(key, OwedName(name))
+            if test.files:
+                declared.add(key)
+            item.files += [f for f in dict.fromkeys(test.files) if f not in item.files and not is_test_path(f, test_root_rel)]
+        for d in test.declared:
+            if wrong_version_key(d["name"]) in owed:
+                declarations.setdefault(wrong_version_key(d["name"]), []).append(
+                    {"ac_id": d["ac_id"], "entry": test.function, "replacements": d["replacements"]})
+    for key, found in declarations.items():
+        _resolve_declarations(owed[key], found)
+    for test in tests:
+        for key, name in test.extras.items():
+            owed.setdefault(key, OwedName(name, extra=True))
+    shared: list[str] | None = None
+    for key, item in owed.items():
+        if key in declared:
+            continue
+        if shared is None:
+            shared = derive() if derive is not None else []
+        item.scope, item.files = "derived", list(shared)
+    return list(owed.values())
 
 
 def build_alterations(entry: dict, root: Path, test_root_rel: str | None) -> tuple[dict[str, bytes], str]:
@@ -258,8 +359,80 @@ def _git_bytes(root: Path, *args: str) -> bytes:
     return proc.stdout
 
 
+class ChangesError(Exception):
+    """The files the work changed cannot be worked out (the message names the base ref)."""
+
+
+class DiffCache:
+    """The one ``git diff --name-status`` of a run, read at most once and shared (TQ-500g-1-x).
+
+    A failure is cached too, so every later reader sees the same error and git is not run again.
+    """
+
+    def __init__(self, root: Path, base_ref: str) -> None:
+        self.root, self.base_ref = root, base_ref
+        self._done = False
+        self._value: list[tuple[str, str]] = []
+        self._error: Exception | None = None
+
+    def get(self) -> list[tuple[str, str]]:
+        """Return ``[(status, path)]`` of the working tree against the base ref (``--no-renames``).
+
+        Raises:
+            OSError, UnicodeDecodeError, subprocess.TimeoutExpired: When git or the decoding fails.
+        """
+        if not self._done:
+            self._done = True
+            try:
+                raw = _git_bytes(self.root, "diff", "--name-status", "-z", "--no-renames", self.base_ref, "--")
+                tokens = raw.decode("utf-8").split("\0")
+                self._value = list(zip(tokens[0::2], tokens[1::2]))
+            except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
+                self._error = exc
+        if self._error is not None:
+            raise self._error
+        return self._value
+
+
+def _base_ref_check(root: Path, base_ref: str) -> None:
+    """Raise :class:`ChangesError` naming *base_ref* when it does not resolve to a commit."""
+    try:
+        _git_bytes(root, "rev-parse", "--verify", "--quiet", f"{base_ref}^{{commit}}")
+    except OSError as exc:
+        msg = f'the base ref "{base_ref}" does not exist, so the files the work changed cannot be worked out'
+        raise ChangesError(msg) from exc
+
+
+def changed_non_test_files(root: Path, diff: DiffCache, test_root_rel: str | None, ac_root_rel: str | None) -> list[str]:
+    """Return the non-test files the work changed relative to ``diff.base_ref`` (the derived scope).
+
+    The A and M paths of the shared diff plus the untracked files git does not ignore, minus test
+    files, the AC store and refused paths; sorted, without duplicates. Other statuses are left out
+    with a warning. Nothing is staged or written.
+
+    Raises:
+        ChangesError: When the base ref does not exist or git cannot list the changes.
+    """
+    ref = diff.base_ref
+    _base_ref_check(root, ref)
+    try:
+        changes = diff.get()
+        untracked = _git_bytes(root, "ls-files", "--others", "--exclude-standard", "-z").decode("utf-8").split("\0")
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
+        msg = f'the files changed since the base ref "{ref}" cannot be worked out: {exc}'
+        raise ChangesError(msg) from exc
+    found = {rel for status, rel in changes if status in ("A", "M")}
+    for status, rel in changes:
+        if status not in ("A", "M", "D"):
+            _LOG.warning("the change of %s has status %s; it is not part of the derived scope", rel, status)
+    found.update(rel for rel in untracked if rel)
+    kept = sorted(r for r in found if not is_test_path(r, test_root_rel) and not _under(r, ac_root_rel) and not path_refusal(root, r))
+    _LOG.debug("derived scope against %s: %s", ref, kept)
+    return kept
+
+
 def prepare_fix_undone(root: Path, base_ref: str, test_root_rel: str | None,
-                       ac_root_rel: str | None = None) -> tuple[dict[str, bytes], str, str]:
+                       ac_root_rel: str | None = None, diff: DiffCache | None = None) -> tuple[dict[str, bytes], str, str]:
     """Prepare "the fix undone" from git: changed non-test files at their base content.
 
     A file the work created is left in place (deleting it would be an absence red).
@@ -269,15 +442,15 @@ def prepare_fix_undone(root: Path, base_ref: str, test_root_rel: str | None,
         base_ref: The ref the work began from.
         test_root_rel: The test root relative to *root*, or ``None``.
         ac_root_rel: The AC store relative to *root*, or ``None``; its files are not undone.
+        diff: The run's shared :class:`DiffCache`, or ``None`` to read the diff here.
 
     Returns:
         ``(files, state, detail)``; *state* is ``ready``, ``not_applicable`` or ``error``.
     """
     try:
-        tokens = _git_bytes(root, "diff", "--name-status", "-z", "--no-renames", base_ref, "--").decode("utf-8").split("\0")
         files: dict[str, bytes] = {}
         created = 0
-        for status, rel in zip(tokens[0::2], tokens[1::2]):
+        for status, rel in (diff or DiffCache(root, base_ref)).get():
             if is_test_path(rel, test_root_rel) or _under(rel, ac_root_rel):
                 continue
             if status == "A":
@@ -291,3 +464,8 @@ def prepare_fix_undone(root: Path, base_ref: str, test_root_rel: str | None,
     if not files:
         return {}, "not_applicable", f"every changed non-test file is new ({created} created); the fix undone does not apply"
     return files, "ready", ""
+
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-10-30 12:00 [python-coder]: Reads test_spec declared_replacements beside must_catch/in_scope_files from the same records; OwedName carries declared, declared_by and declared_error (conflicting declarations). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)

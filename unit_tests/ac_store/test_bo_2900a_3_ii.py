@@ -249,7 +249,7 @@ class TestAutomationInvocationClearsTheNoEntryPointRefusal(unittest.TestCase):
         # covers: BO-2900a-3
         # angle: criterion
         # --- (1) WITH a real automation script invoking the unit ---
-        ac_id_with = "BO-TEST-2900A3-AUTOMATION-YES"
+        ac_id_with = "BO-90702a-1"
         ac_root_with, test_root_with, unit_path_with = _write_unit_and_test(
             self.root / "with-automation", ac_id_with
         )
@@ -291,7 +291,7 @@ class TestAutomationInvocationClearsTheNoEntryPointRefusal(unittest.TestCase):
 
         # --- (2) paired negative: the SAME unit shape, but no automation
         # invocation anywhere -- must still be refused ---
-        ac_id_without = "BO-TEST-2900A3-AUTOMATION-NO"
+        ac_id_without = "BO-90701a-1"
         ac_root_without, test_root_without, _unit_path_without = _write_unit_and_test(
             self.root / "without-automation", ac_id_without
         )
@@ -324,7 +324,7 @@ class TestRefusalCarriesClearingActions(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         init_git_fixture_project(self.root)
-        self.ac_id = "BO-TEST-2900A3-CLEARING"
+        self.ac_id = "BO-90703a-1"
         self.ac_root, self.test_root, self.unit_path = _write_unit_and_test(
             self.root, self.ac_id
         )
@@ -382,7 +382,7 @@ class TestRelativeForwardSlashSurfaceLiteralMatching(unittest.TestCase):
         # covers: BO-2900a-3
         # angle: discrimination
         project_root = self.root / "relative-literal-clears"
-        ac_id = "BO-TEST-2900A3-RELATIVE-LITERAL-YES"
+        ac_id = "BO-90705a-1"
         ac_root, test_root, unit_path = _write_unit_and_test(project_root, ac_id)
 
         # The unit's path, as it would be authored by a real automation
@@ -444,7 +444,7 @@ class TestRelativeForwardSlashSurfaceLiteralMatching(unittest.TestCase):
         # accident for this negative case) -- kept so a future fix cannot
         # silently regress into basename-only matching.
         project_root = self.root / "relative-literal-decoy"
-        ac_id = "BO-TEST-2900A3-RELATIVE-LITERAL-DECOY"
+        ac_id = "BO-90704a-1"
         ac_root, test_root, unit_path = _write_unit_and_test(project_root, ac_id)
         real_relative_surface = unit_path.relative_to(project_root).as_posix()
 

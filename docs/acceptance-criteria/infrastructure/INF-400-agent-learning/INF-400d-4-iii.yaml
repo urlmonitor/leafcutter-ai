@@ -1,0 +1,191 @@
+id: INF-400d-4-iii
+components:
+  - infrastructure
+  - knowledge_system
+  - testing_quality
+title: "No folder inside a gated test root is quietly exempt because of what it is called"
+component: infrastructure
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a session in which no README has been read,
+  When the read-guard process is handed, one at a time, the payload for a
+    substantive edit to each of
+    `unit_tests/hooks/test_install_hooks.py`,
+    `unit_tests/docs/test_finalize_howto.py`,
+    and `tests/fixtures/test_helper.py`,
+  Then every one of the three terminates with the status that refuses the tool call,
+  And the README each refusal names is the README at the root of that file's test
+    root, not one nearer to the file,
+  And a listing can be produced, from the guard itself, of every directory beneath
+    the two test roots whose files the guard would decline to examine, and that
+    listing is empty.
+depends_on:
+  - INF-400d-4
+doc_links:
+  - path: templates/hooks/readme_read_guard.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      The name-based skip list is consulted before the gated check and matches on
+      any path component anywhere in the absolute path, not on a leading segment.
+      Two of its entries are ordinary folder names that occur inside the test roots.
+  - path: docs/known-issues/testing-quality.md
+    relationship: relates-to
+    status: exists
+    relevance: >-
+      Same family as KI-TQ-010 — a check that declines to look and reports nothing,
+      so its silence reads as approval.
+  - path: docs/testing/test-angles.md
+    relationship: describes
+    status: exists
+    relevance: >-
+      Supplies the `real_artifact` angle used for the descriptor that runs against
+      the repository's actual `unit_tests/docs/` rather than a synthetic tree — the
+      five real test files there are the evidence that this is not a corner case.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declares_side_effect: false
+it_requirements:
+  - "The skip-list semantics change applies repo-wide, to all four directories gated
+     before this change as well as the two being added. A consumer installing this
+     package beneath a path containing a skip-list component currently exempts its
+     entire repository; that is in scope and must not survive the fix."
+  - "Sizing follows from that scope: this is not a one-directory patch. Changing when
+     the skip list is consulted alters the outcome for every gated path in every
+     layout, so the change needs a repo-wide regression pass, not only the three
+     named paths."
+  - "The exemption must derive from a data property of the path, never from a
+     hard-coded name. Adding `unit_tests/docs/` (or any other specific folder) as a
+     named exception is explicitly rejected: it leaves the rule intact and the next
+     such folder exempt on creation, with nothing announcing it."
+  - "The listing required by the third clause must be computed from the guard's own
+     decision logic — the same predicate an ordinary tool call goes through — not
+     from a second copy of the skip list held by the caller or the test. A listing
+     derived from a duplicated constant agrees with itself forever while the guard
+     drifts."
+  - "The listing must be delivered to its caller (return value or stdout) and must
+     not be persisted to a repository file. `declares_side_effect: false` on this AC
+     depends on that; if a durable report is wanted, the AC must be re-enriched to
+     `declares_side_effect: true` first so the user-surface-smoker gate routes."
+  - "The guard must remain fail-open; a path the guard cannot classify must exit 0."
+test_spec:
+  - name: test_edit_under_unit_tests_hooks_refused
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Guard run as a process with a substantive edit payload for
+      unit_tests/hooks/test_install_hooks.py and no marker recorded exits 2.
+  - name: test_edit_under_unit_tests_docs_refused_skiplist_does_not_exempt
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The same payload for unit_tests/docs/test_finalize_howto.py exits 2. Measured
+      2026-09-01 with the roots gated, this path exits 0 today because "docs" is a
+      SKIP_LIST entry matched against any path component.
+  - name: test_edit_under_tests_fixtures_refused
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The same payload for tests/fixtures/test_helper.py exits 2.
+  - name: test_refusal_names_the_root_readme_for_each_of_the_three
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      For each of the three refusals, stderr names the README at the root of that
+      file's test root, not one nearer to the file.
+  - name: test_declined_directory_listing_under_both_test_roots_is_empty
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      The listing of every directory beneath unit_tests/ and tests/ whose files the
+      guard would decline to examine is empty.
+  - name: test_declined_listing_is_computed_not_a_copied_skip_list
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: behavioral
+    angle: criterion
+    description: >-
+      In a throwaway tree, create a directory under a gated test root whose name is
+      a skip-list entry and assert the listing names it; remove the directory and
+      assert the listing is empty again. A listing that is empty in both states is
+      hardcoded and proves nothing.
+  - name: test_real_unit_tests_docs_directory_is_covered
+    target_dir: unit_tests/hooks/
+    framework: unittest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Run the guard against the repository's actual unit_tests/docs/ path (six real
+      files, five of them tests) rather than a synthetic fixture, and assert the
+      substantive-edit payload exits 2 and the listing is empty for the real tree.
+delivers_to: null
+expects_from:
+  ac_id: INF-400d-4
+  contract: >-
+    `unit_tests/` and `tests/` present in GATED_PREFIXES and a decision path that
+    exits 2 for a substantive edit beneath either root. This AC asserts that the
+    name-based skip list, which is consulted BEFORE the gated check and matches any
+    path component, does not silently subtract directories from that set.
+origin_agent: BrainCandy
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-09-01'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  MEASURED, AND IT IS NOT A CORNER CASE. The guard skips any file whose absolute
+  path contains a component named in its skip list, and two of those names are
+  `docs` and `tickets`. `unit_tests/docs/` exists in this repository and holds six
+  files, five of them tests. Measured 2026-09-01 with the two roots added to the
+  gated list: a substantive edit under `unit_tests/hooks/` returns the refusing
+  status; the identical edit under `unit_tests/docs/` returns the permitting status.
+  Ship the extension as-is and that folder is exempt, permanently and invisibly,
+  while every summary of the change says the test roots are covered.
+
+  The match is on any component, not a leading one, so the exposure is larger than
+  those five files: any folder added under either root later, named `docs`,
+  `tickets`, `node_modules` or any other skip-list name, exempts itself on creation
+  with nothing announcing it. So does the whole repository, for every gated
+  directory, if a consumer installs it beneath a path with such a component in it.
+
+  WHY THE THIRD CLAUSE ASKS FOR A LISTING RATHER THAN THREE MORE EXAMPLES. Three
+  named paths prove three paths. The exemption is generated by a rule, so the
+  question worth answering is what the rule currently exempts — and that answer must
+  come from the guard's own logic, not from a second copy of the skip list written
+  into a test, which would agree with itself forever while the guard drifted.
+  Emptiness is the assertion; a non-empty listing names what to fix.
+
+  ARRIVAL COLOUR. All three clauses are red on arrival. The first two are red
+  because nothing under the test roots is gated yet; the third is red because
+  nothing can produce the listing yet. After INF-400d-4 lands and before this AC is
+  addressed, the first clause is red for exactly one of its three paths — the
+  `unit_tests/docs/` one — which is the whole point of naming the three separately
+  rather than asserting over a directory walk.
+
+  RESOLUTION IS OPEN TO THE IMPLEMENTER. Consulting the skip list only above the
+  repository root, or applying it to leading segments rather than any component, or
+  letting a gated prefix outrank it, all satisfy the clauses. Adding
+  `unit_tests/docs/` as a special case does not: it leaves the rule intact and the
+  next such folder exempt.

@@ -1,0 +1,44 @@
+id: RM-100e-4
+title: "One view shows everything genuinely under way across all lanes"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given tracks "product" (active, phase_2 under way), "technical" (active, phase_5
+    under way) and "platform" (paused, phase_8 under way)
+  When a reader asks what work is in flight
+  Then phase_2 and phase_5 are both returned, each labelled with the lane that owns it
+  And the open tickets assigned to each of those phases are returned with them
+  And phase_8 is absent, because its lane is not active
+  And the two returned phases are presented as equal streams of work, with no one of
+    them singled out as the roadmap's current phase
+  And when nothing is under way in any active lane, an empty result is returned rather
+    than an error
+depends_on:
+  - RM-100e
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+  - path: docs/roadmap.json
+    relationship: implements
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: RM-100b-1
+  contract: "The derived co-equal current-phase set, one phase per active lane"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

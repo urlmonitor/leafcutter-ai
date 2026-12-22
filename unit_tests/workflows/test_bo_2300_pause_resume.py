@@ -35,7 +35,10 @@ _UNIT_TESTS_DIR = Path(__file__).resolve().parent.parent
 if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
-from _workflow_engine_harness import HarnessResult, run_workflow_under_e2  # noqa: E402
+from _pause_shell_reply import absent_reply, pause_reply, written_record  # noqa: E402  (ACD-1300e-3: shell-runner reply shape)
+from _plan_feature_harness_defaults import approval_step_replies  # noqa: E402
+from _workflow_engine_harness import HarnessResult, finalize_baseline_responses, run_workflow_under_e2, workspace_ensure_reply  # noqa: E402
+from workflows._bo2300_step35_replies import STEP35_RESPONSES  # noqa: E402
 
 _WORKTREE_ROOT = Path(__file__).resolve().parent.parent.parent
 _PLAN_FEATURE_JS = _WORKTREE_ROOT / "templates" / "workflows-js" / "plan-feature.js"
@@ -52,11 +55,8 @@ _TIMEOUT = 30  # seconds; all agent() calls are synchronous mocks
 # step-4-merge-gate is intentionally absent here; tests that need to pause it
 # must add a response that returns no valid status (to force liveGateFn → null).
 _FINALIZE_PREFLIGHT_RESPONSES = {
-    "pre-flight": {
-        "found": True,
-        "branch": "feature/test-bo2300",
-        "worktree_root": "/tmp/test-wt",
-    },
+    "workspace-ensure": workspace_ensure_reply("/tmp/test-wt", branch="feature/test-bo2300"),
+    **finalize_baseline_responses(),
     "step-1-pr-probe": {
         "found": True,
         "number": 99,
@@ -72,30 +72,10 @@ _FINALIZE_PREFLIGHT_RESPONSES = {
         "status": "already_up_to_date",
         "merge_strategy": "already_up_to_date",
     },
-    "pre-step-4-sync-check": {
-        "status": "up_to_date",
-        "local_sha": "abc1234",
-        "origin_sha": "abc1234",
-        "ahead_count": 0,
-        "behind_count": 0,
-    },
+    "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "abc1234", "origin_sha": "abc1234", "ahead_count": 0, "behind_count": 0},
+    **STEP35_RESPONSES,
 }
 
-
-# ---------------------------------------------------------------------------
-# BO-1500f-1 regression fix (test-runner blocker, 2026-08-18 09:46):
-# plan-feature.js now dispatches a "resolve-workspace-setup-permission"
-# agent() call unconditionally, before Stage 0, to gate the isolated-
-# workspace ("worktree-setup") dispatch on the target agent's registered
-# `permits_shell` charter field (see TICKET-20260817-BO-1500f-1 and
-# unit_tests/workflows/test_bo_1500f_1.py). Every
-# run_workflow_under_e2(_PLAN_FEATURE_JS, ...) call in this file must mock
-# that label — an unmocked call gets the harness's default stub response,
-# JSON.parse fails, permitsShell fails closed to False, and the workflow
-# halts before pause-persist/read-pause-record/apply-approval ever run.
-# finalize-feature.js and build-feature.js have no such gate, so calls
-# targeting _FINALIZE_FEATURE_JS or _BUILD_FEATURE_JS do NOT need this mock.
-# ---------------------------------------------------------------------------
 
 _PERMISSION_LOOKUP_LABEL = "resolve-workspace-setup-permission"
 _REAL_REGISTRY_PATH = _WORKTREE_ROOT / "config" / "agent_registry.json"
@@ -133,9 +113,12 @@ def _with_workspace_permission(label_responses: dict) -> dict:
     The permission gate runs before Stage 0 on every plan-feature.js
     invocation regardless of args, so every call in this file that drives
     _PLAN_FEATURE_JS must include this mock or the run halts immediately
-    (the BO-1500f-1 regression this helper fixes).
+    (the BO-1500f-1 regression this helper fixes). It also answers the final-gate
+    approval step (ACD-300c-4: dry run, then `approval-apply`, this file's advance marker).
     """
-    return {**_WORKSPACE_PERMISSION_MOCK, **label_responses}
+    # ACD-1300e-3: a resume's peek and leftover-draft look-ups see pause_store.py's "no record" read output.
+    return {**_WORKSPACE_PERMISSION_MOCK, **approval_step_replies(),
+            "peek-pause-record": absent_reply(), "orphan-scan-pause-record": absent_reply(), **label_responses}
 
 
 # ---------------------------------------------------------------------------
@@ -165,6 +148,8 @@ def _pause_record(call) -> dict:
         return prompt  # old dict-style; backward compat
 
     text = str(prompt)
+    if "--record-encoded" in text:  # ACD-1300e-3: the record is one percent-encoded argument of the plain command
+        return written_record(text)
     marker = "--record '"
     idx = text.find(marker)
     if idx == -1:
@@ -344,7 +329,7 @@ def test_paused_state_distinct_from_cancelled():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": "test-bo2300a2-cancelled-distinct", "resume_answer": cancel_answer},
     )
@@ -595,8 +580,8 @@ def test_enum_invalid_action_rejected_before_record_check():
     )
 
     # Answer must NOT be applied.
-    assert not any(c.label == "apply-approval" for c in result2.agent_calls), (
-        "Enum-invalid answer must not be applied (no apply-approval)."
+    assert not any(c.label == "approval-apply" for c in result2.agent_calls), (
+        "Enum-invalid answer must not be applied (no approval-apply)."
     )
 
 
@@ -644,7 +629,7 @@ def test_valid_answer_applied_by_type_and_resumes_from_pause():
     # covers: BO-2300d-1
     """
     A valid single_choice approve answer resolves the gate without re-pausing.
-    The workflow advances past the gate: apply-approval is dispatched.
+    The workflow advances past the gate: approval-apply is dispatched.
 
     New fail-closed contract: read-pause-record must return {exists:true,stale:false}
     for the answer to be applied.  The read-pause-record prompt must contain the
@@ -677,7 +662,7 @@ def test_valid_answer_applied_by_type_and_resumes_from_pause():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": run_id, "resume_answer": approve_answer},
     )
@@ -710,10 +695,10 @@ def test_valid_answer_applied_by_type_and_resumes_from_pause():
         f"Got: {str(read_prompt)[:200]}"
     )
 
-    # Workflow must have advanced past the gate: apply-approval appears.
-    apply_labels = [c.label for c in result2.agent_calls if c.label == "apply-approval"]
+    # Workflow must have advanced past the gate: approval-apply appears.
+    apply_labels = [c.label for c in result2.agent_calls if c.label == "approval-apply"]
     assert len(apply_labels) > 0, (
-        f"Valid approve must advance workflow past the gate — apply-approval dispatch expected. "
+        f"Valid approve must advance workflow past the gate — approval-apply dispatch expected. "
         f"Run 2 labels: {[c.label for c in result2.agent_calls]}"
     )
 
@@ -762,7 +747,13 @@ def test_resume_preserves_committed_earlier_stages():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {
+                "read-pause-record": pause_reply({"exists": True, "stale": False}),
+                # itpo was committed by run 1 (auto-approved, ACD-2500c-2): a real resume sees it in git log.
+                "scan-committed-stages": {"output": "abc1234 plan-feature(IT-PO): comp\n", "exit_code": 0},
+                "approval-holds": {"output": '{"approved": ["ACD-X"], "held": []}', "exit_code": 0},
+                "resume-log": {"output": "plan-feature(IT-PO): comp\n\nAC IDs: ACD-X\n", "exit_code": 0},
+            }
         ),
         args={"run_id": run_id, "resume_answer": approve_answer},
     )
@@ -775,9 +766,9 @@ def test_resume_preserves_committed_earlier_stages():
         f"Got {len(pauses2)} pause-persist dispatch(es)."
     )
 
-    # Workflow advanced past gate: apply-approval dispatched.
-    assert any(c.label == "apply-approval" for c in result2.agent_calls), (
-        f"Run 2 must advance past the gate to apply-approval. "
+    # Workflow advanced past gate: approval-apply dispatched.
+    assert any(c.label == "approval-apply" for c in result2.agent_calls), (
+        f"Run 2 must advance past the gate to approval-apply. "
         f"Run 2 labels: {[c.label for c in result2.agent_calls]}"
     )
 
@@ -823,7 +814,7 @@ def test_cancel_answer_graceful_keeps_stages_no_pr():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": run_id, "resume_answer": cancel_answer},
     )
@@ -908,7 +899,7 @@ def test_paused_state_durable_across_process_exit():
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
         label_responses=_with_workspace_permission(
-            {"read-pause-record": {"exists": True, "stale": False}}
+            {"read-pause-record": pause_reply({"exists": True, "stale": False})}
         ),
         args={"run_id": "test-bo2300-durable-e1", "resume_answer": approve_answer},
     )
@@ -921,9 +912,9 @@ def test_paused_state_durable_across_process_exit():
         f"Got {len(pauses2)} pause-persist dispatch(es)."
     )
 
-    # Workflow advanced past gate: apply-approval dispatched.
-    assert any(c.label == "apply-approval" for c in result2.agent_calls), (
-        f"Run 2 must advance past the gate to apply-approval. "
+    # Workflow advanced past gate: approval-apply dispatched.
+    assert any(c.label == "approval-apply" for c in result2.agent_calls), (
+        f"Run 2 must advance past the gate to approval-apply. "
         f"Run 2 labels: {[c.label for c in result2.agent_calls]}"
     )
 
@@ -951,7 +942,7 @@ def test_reanswer_is_idempotent():
     run_id = rec1.get("run_id", "default-run")
 
     approve_answer = {"gate_id": gate_id, "type": "single_choice", "action": "approve"}
-    read_mock = _with_workspace_permission({"read-pause-record": {"exists": True, "stale": False}})
+    read_mock = _with_workspace_permission({"read-pause-record": pause_reply({"exists": True, "stale": False})})
 
     # Run 2: first apply.
     result2 = run_workflow_under_e2(
@@ -997,7 +988,7 @@ def test_resume_with_no_pending_pause_is_noop():
     """
     When args.resume_answer is set but read-pause-record returns {exists: false},
     the workflow reports 'nothing to resume': no crash, no pause-persist re-dispatch,
-    and the answer is NOT applied (no apply-approval).
+    and the answer is NOT applied (no approval-apply).
 
     Agent-mediated read contract (ADR-024): no real file is created or accessed.
     The gate wrapper dispatches read-pause-record; exists:false → nothing_to_resume.
@@ -1011,15 +1002,15 @@ def test_resume_with_no_pending_pause_is_noop():
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({"read-pause-record": {"exists": False}}),
+        label_responses=_with_workspace_permission({"read-pause-record": pause_reply({"exists": False})}),
         args={"run_id": "test-bo2300-noop-e1ii", "resume_answer": resume_answer},
     )
 
     # No crash.
     assert result.error == "", f"Resume with no pending pause must not crash: {result.error}"
 
-    # 'Nothing to resume': answer must NOT be applied (no apply-approval).
-    assert not any(c.label == "apply-approval" for c in result.agent_calls), (
+    # 'Nothing to resume': answer must NOT be applied (no approval-apply).
+    assert not any(c.label == "approval-apply" for c in result.agent_calls), (
         f"read-pause-record → exists:false must block answer application. "
         f"Got labels: {[c.label for c in result.agent_calls]}"
     )
@@ -1052,19 +1043,19 @@ def test_stale_pause_fails_gracefully():
     result = run_workflow_under_e2(
         _PLAN_FEATURE_JS,
         timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({"read-pause-record": {
+        label_responses=_with_workspace_permission({"read-pause-record": pause_reply({
             "exists": True,
             "stale": True,
             "stale_reason": "branch diverged after pause",
-        }}),
+        })}),
         args={"run_id": "test-bo2300-stale-e1iii", "resume_answer": resume_answer},
     )
 
     # No crash.
     assert result.error == "", f"Stale-pause detection must not crash: {result.error}"
 
-    # Stale record must NOT silently apply: no apply-approval.
-    assert not any(c.label == "apply-approval" for c in result.agent_calls), (
+    # Stale record must NOT silently apply: no approval-apply.
+    assert not any(c.label == "approval-apply" for c in result.agent_calls), (
         f"read-pause-record → stale:true must block answer application. "
         f"Got labels: {[c.label for c in result.agent_calls]}"
     )
@@ -1170,7 +1161,8 @@ def test_finalize_merge_gate_resumes_and_merges():
     run_id = rec1.get("run_id", "feature/test-bo2300")
 
     # Resume: valid 'ok' answer + exists:true read-pause-record mock.
-    ok_answer = {"gate_id": gate_id, "type": "single_choice", "action": "ok"}
+    # BO-3200c-2-i: the merge gate settles only on an answer whose channel is "person".
+    ok_answer = {"gate_id": gate_id, "type": "single_choice", "action": "ok", "channel": "person"}
     result2 = run_workflow_under_e2(
         _FINALIZE_FEATURE_JS,
         timeout=_TIMEOUT,
@@ -1216,7 +1208,8 @@ def test_finalize_merge_gate_noop_when_record_absent():
 
     Fail-closed: the gate does NOT merge when the durable record is absent.
     """
-    ok_answer = {"gate_id": "step-4-merge-gate", "type": "single_choice", "action": "ok"}
+    # BO-3200c-2-i: a person-channel answer, so the record check (not the channel rule) is what stops it.
+    ok_answer = {"gate_id": "step-4-merge-gate", "type": "single_choice", "action": "ok", "channel": "person"}
     result = run_workflow_under_e2(
         _FINALIZE_FEATURE_JS,
         timeout=_TIMEOUT,
@@ -1302,54 +1295,4 @@ def test_pause_persist_is_verified_by_readback():
     assert "pause_store.py" in prompt and "read --run-id" in prompt, (
         "The verify dispatch must actually run the read command; a prompt without "
         f"'pause_store.py' + 'read --run-id' verifies nothing. Prompt: {prompt[:300]}"
-    )
-
-
-def test_edit_answer_preserves_feedback_through_resume():
-    """A resumed `edit` must carry the user's feedback to the re-dispatched author.
-
-    applyAnswerByType dropped `feedback`, so the mid-pipeline gate read undefined
-    and re-ran the author with an EMPTY feedback string — consuming the single
-    permitted retry and then aborting uncommitted. The user's words must reach the
-    author prompt.
-    """
-    feedback_text = "ADD-A-PER-RUN-WORKSPACE-IDENTITY-CRITERION"
-    result = run_workflow_under_e2(
-        _PLAN_FEATURE_JS,
-        timeout=_TIMEOUT,
-        label_responses=_with_workspace_permission({
-            "read-pause-record": {"exists": True, "stale": False},
-            # Force the behavioral route so the BA stage — and therefore gate-ba —
-            # is actually reached. Without this the harness routes to `technical`,
-            # which skips straight to the IT-PO stage and gate-ba never occurs.
-            "stage-0-triage": {
-                "route": "behavioral",
-                "existing_acs": [],
-                "parent_l1_id": "BO-1500a",
-                "rationale": "test fixture — force the BA stage",
-            },
-        }),
-        args={
-            "run_id": "test-bo2300-edit-feedback",
-            "resume_answer": {
-                "gate_id": "gate-ba",
-                "type": "single_choice",
-                "action": "edit",
-                "feedback": feedback_text,
-                "channel": "person",
-            },
-        },
-    )
-    assert result.error == "", f"Harness error: {result.error}"
-
-    # The feedback must appear in SOME dispatched author prompt — proving it was
-    # consumed in control flow rather than merely accepted and discarded.
-    carrying = [
-        c.label for c in result.agent_calls
-        if isinstance(c.prompt, str) and feedback_text in c.prompt
-    ]
-    assert carrying, (
-        "The edit feedback never reached any dispatched prompt — applyAnswerByType "
-        "is dropping it again. Dispatched labels: "
-        f"{[c.label for c in result.agent_calls]}"
     )

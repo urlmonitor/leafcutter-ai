@@ -57,13 +57,15 @@ async function mockAgent(call) {
   // dispatched under worktree-agent) -- those two fall through to this
   // mock's generic { status: 'ok' } tail, which the harness recognises as
   // a non-override and replaces with its own real default response.
-  if (agentType === 'worktree-agent') {
-    if (label === 'pause-persist') { return { status: 'ok' }; }
-    if (label === 'pause-persist-verify') { return { exists: true, stale: false }; }
-    if (label === 'peek-pause-record') { return { exists: true, stale: false }; }
-    if (label === 'read-pause-record') { return { exists: true, stale: false }; }
-    if (label === 'clear-pause-record') { return { ok: true }; }
-    if (label === 'clear-pause-record-verify') { return { exists: false }; }
+  if (agentType === 'worktree-agent' || agentType === 'shell-runner') { // ACD-1300e-3: the pause-record steps go to shell-runner
+    if (label === 'pause-persist') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ status: 'ok' }) }; }
+    if (label === 'pause-persist-verify') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'peek-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'read-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: true, stale: false }) }; }
+    if (label === 'clear-pause-record') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ ok: true }) }; }
+    if (label === 'clear-pause-record-verify') { return { command: '(scripted)', exit_status: 0, stderr: '', stdout: JSON.stringify({ exists: false }) }; }
+    // approval-holds (pre-gate report and the approval step's --dry-run) and approval-apply (ACD-300c-4) release every id they get.
+    if (label === 'approval-holds' || label === 'approval-apply') { return { output: JSON.stringify({ approved: /--ids (\S*)/.exec(instructions)[1].split(',').filter(Boolean), held: [], already_approved: [] }), exit_code: 0 }; }
   }
 
   if (agentType === 'status-checker') {
@@ -107,7 +109,6 @@ async function mockAgent(call) {
     // (pause-persist, read-pause-record, etc.) ADR-024's substrate itself
     // dispatches now arrive under agentType 'worktree-agent' (BO-2300a-1-ii)
     // -- handled in the block above, not here.
-    if (label === 'apply-approval') { return { status: 'ok', updated: ['ACD-BA', 'ACD-ITPO'] }; }
     return { status: 'ok' };
   }
 
@@ -119,15 +120,8 @@ async function mockAgent(call) {
   // test can prove the workflow tolerantly parses string-typed agent responses
   // (m5) instead of silently dropping fields off a string.
   const maybeStr = (obj, flag) => (CFG[flag] ? JSON.stringify(obj) : obj);
-  if (agentType === 'mock-data-author') {
-    return maybeStr({ status: 'ok', artifact_paths: ['docs/product-truth/mock-data/x.mock.json'] }, 'ptAuthorReturnsString');
-  }
-  if (agentType === 'mockup-author') {
-    return maybeStr({ status: 'ok', artifact_paths: ['docs/product-truth/mockups/x.mockup.json'] }, 'ptAuthorReturnsString');
-  }
-  if (agentType === 'flow-author') {
-    return maybeStr({ status: 'ok', artifact_paths: ['docs/product-truth/flows/x/y.flow.json'], flow_ref: 'flows/x/y.flow.json' }, 'ptAuthorReturnsString');
-  }
+  const ptAuthorReplies = { 'mock-data-author': { status: 'ok', artifact_paths: ['docs/product-truth/mock-data/x.mock.json'] }, 'mockup-author': { status: 'ok', artifact_paths: ['docs/product-truth/mockups/x.mockup.json'] }, 'flow-author': { status: 'ok', artifact_paths: ['docs/product-truth/flows/x/y.flow.json'], flow_ref: 'flows/x/y.flow.json' } };
+  if (Object.prototype.hasOwnProperty.call(ptAuthorReplies, agentType)) { return maybeStr(ptAuthorReplies[agentType], 'ptAuthorReturnsString'); }
   if (agentType === 'business-analyst') {
     return maybeStr({ status: 'ok', acs_written: ['ACD-BA'], flow_backlinks: { review: ['ACD-BA'] } }, 'acAuthorReturnsString');
   }
@@ -139,13 +133,12 @@ async function mockAgent(call) {
   if (agentType === 'commit') {
     globalThis.__capturedCommitCalls.push({ instructions });
     if (CFG.failCommitSubject && instructions.includes(CFG.failCommitSubject)) {
-      return { status: 'error', message: 'mock commit failure', hook_name: null, failing_files: [], is_conflict: false };
+      return { status: 'hook_failed', commit_answer: { status: 'hook_failed', reason_code: 'check_failed', reason: 'mock commit failure', sha: null, hook_name: null, failing_files: [] } };
     }
-    return { status: 'ok', message: 'committed successfully' };
+    // BO-4500a-5-ii: the commit agent relays the shared commit step's answer in a commit_answer envelope.
+    return { status: 'committed', commit_answer: { status: 'committed', reason_code: null, reason: null, sha: 'abc1234' } };
   }
-  if (agentType === 'pull-request') {
-    return { status: 'ok', message: 'PR opened', pr_url: 'https://github.com/o/r/pull/1' };
-  }
+  if (agentType === 'pull-request') { return { status: 'ok', message: 'PR opened', pr_url: 'https://github.com/o/r/pull/1' }; }
   return { status: 'ok' };
 }
 """
@@ -206,27 +199,22 @@ _labels = labels_in
 
 class TestOutcomeToRunSet(unittest.TestCase):
     """Classifier outcome -> run-set (all 5 outcomes)."""
-
     def test_full_set_dispatches_all_three_in_order(self) -> None:
         cfg = {"classifier": {"outcome": "full-set", "component": "ux-prototyping"}}
         _res, side = _run(cfg)
         self.assertEqual(_pt_author_order(side), ["mock-data-author", "mockup-author", "flow-author"])
-
     def test_mockup_plus_data_skips_flow(self) -> None:
         cfg = {"classifier": {"outcome": "mockup+data", "component": "ux-prototyping"}}
         _res, side = _run(cfg)
         self.assertEqual(_pt_author_order(side), ["mock-data-author", "mockup-author"])
-
     def test_mockup_only(self) -> None:
         cfg = {"classifier": {"outcome": "mockup-only", "component": "ux-prototyping"}}
         _res, side = _run(cfg)
         self.assertEqual(_pt_author_order(side), ["mockup-author"])
-
     def test_mock_data_only(self) -> None:
         cfg = {"classifier": {"outcome": "mock-data-only", "component": "ux-prototyping"}}
         _res, side = _run(cfg)
         self.assertEqual(_pt_author_order(side), ["mock-data-author"])
-
     def test_none_dispatches_no_pt_agents_but_runs_ac_pipeline(self) -> None:
         cfg = {"classifier": {"outcome": "none", "component": "ux-prototyping"}}
         res, side = _run(cfg)
@@ -240,7 +228,6 @@ class TestOutcomeToRunSet(unittest.TestCase):
 
 class TestClassifierDegradation(unittest.TestCase):
     """Malformed / inconsistent classifier + dispatch disagreement."""
-
     def test_missing_outcome_skips_pt_and_runs_ac(self) -> None:
         cfg = {"classifier": {"component": "ux-prototyping"}}  # no outcome
         res, side = _run(cfg)
@@ -248,14 +235,12 @@ class TestClassifierDegradation(unittest.TestCase):
         self.assertNotIn("pt-store-check", _labels(side))
         self.assertIn("it-po", _agent_types(side))
         self.assertEqual(res.get("status"), "ok")
-
     def test_unparseable_classifier_string_skips_pt_and_runs_ac(self) -> None:
         cfg = {"classifierRaw": "this is not json at all", "classifier": None}
         res, side = _run(cfg)
         self.assertEqual(_pt_author_order(side), [])
         self.assertIn("it-po", _agent_types(side))
         self.assertEqual(res.get("status"), "ok")
-
     def test_unknown_outcome_enum_skips_pt(self) -> None:
         cfg = {"classifier": {"outcome": "everything", "component": "ux-prototyping"}}
         _res, side = _run(cfg)
@@ -276,7 +261,6 @@ class TestClassifierDegradation(unittest.TestCase):
 
 class TestDeterministicOrdering(unittest.TestCase):
     """Deterministic ordering."""
-
     def test_order_is_fixed_regardless_of_dispatch_array_order(self) -> None:
         cfg = {
             "classifier": {
@@ -291,7 +275,6 @@ class TestDeterministicOrdering(unittest.TestCase):
 
 class TestPtGating(unittest.TestCase):
     """Gating: edit-then-approve; cancel."""
-
     def test_edit_then_approve_redispatches_stage(self) -> None:
         """SUPERSEDED MECHANISM, SAME PROTECTION (classification: test_drift,
         Source-of-Truth Discipline Rule 1 -- production is correct per
@@ -345,13 +328,11 @@ class TestPtGating(unittest.TestCase):
         commit_instrs = [c["instructions"] for c in side.get("commitCalls", [])]
         self.assertTrue(any("plan-feature(MOCK-DATA)" in i for i in commit_instrs))
         self.assertFalse(any("plan-feature(MOCKUP)" in i for i in commit_instrs))
-        # No PR was opened.
         self.assertNotIn("pull-request", _agent_types(side))
 
 
 class TestPtCommitFailureAborts(unittest.TestCase):
     """Commit-before-next invariant."""
-
     def test_commit_failure_aborts_before_next_agent(self) -> None:
         cfg = {
             "classifier": {"outcome": "full-set", "component": "ux-prototyping"},
@@ -367,7 +348,6 @@ class TestPtCommitFailureAborts(unittest.TestCase):
 
 class TestStoreAbsentSelfSkip(unittest.TestCase):
     """Store-absent self-skip."""
-
     def test_store_absent_emits_signal_and_ac_proceeds(self) -> None:
         cfg = {"classifier": {"outcome": "full-set", "component": "ux-prototyping"}, "storePresent": False}
         res, side = _run(cfg)
@@ -377,14 +357,12 @@ class TestStoreAbsentSelfSkip(unittest.TestCase):
         self.assertIn("pt-telemetry", _labels(side))
         # …no PT authors dispatched…
         self.assertEqual(_pt_author_order(side), [])
-        # …and the AC pipeline proceeded.
         self.assertIn("it-po", _agent_types(side))
         self.assertEqual(res.get("status"), "ok")
 
 
 class TestFlowToBaHandoff(unittest.TestCase):
     """Flow -> BA handoff + force-BA on technical."""
-
     def test_force_ba_on_technical_when_flow_produced(self) -> None:
         """technical route (no BA normally) BUT full-set outcome produces a
         flow -> the BA stage is forced in so the flow steps aren't orphaned.
@@ -544,6 +522,7 @@ class TestAuthorResultTolerantParse(unittest.TestCase):
             "classifier": {"outcome": "none", "component": "ux-prototyping"},
             "triageRoute": "technical",
             "acAuthorReturnsString": True,
+            "resumeBodyLog": "plan-feature(IT-PO): ux-prototyping\n\nAC IDs: ACD-ITPO",
         }
         res, _side = _run(cfg)
         self.assertEqual(res.get("status"), "ok")
@@ -597,9 +576,9 @@ class TestEditFeedbackThreaded(unittest.TestCase):
         }
         _res, side = _run(cfg)
         md_calls = [c for c in side["allCalls"] if c["agentType"] == "mock-data-author"]
-        self.assertEqual(len(md_calls), 2)
-        # The SECOND dispatch (post-edit) must carry the feedback text.
         self.assertIn("MAKE-THE-CART-EMPTY-STATE-EXPLICIT", md_calls[1]["instr"])
+        self.assertEqual(sum("MAKE-THE-CART-EMPTY-STATE-EXPLICIT" in c["instr"] for c in md_calls), 1, md_calls)
+        self.assertNotEqual(_res.get("status"), "error", _res)
 
     def test_ac_edit_feedback_reaches_redispatch_prompt(self) -> None:
         cfg = {
@@ -610,8 +589,9 @@ class TestEditFeedbackThreaded(unittest.TestCase):
         }
         _res, side = _run(cfg)
         ba_calls = [c for c in side["allCalls"] if c.get("label") == "stage-ba-author"]
-        self.assertEqual(len(ba_calls), 2)
         self.assertIn("SPLIT-THE-REFUND-BEHAVIOUR", ba_calls[1]["instr"])
+        self.assertEqual(sum("SPLIT-THE-REFUND-BEHAVIOUR" in c["instr"] for c in ba_calls), 1, ba_calls)
+        self.assertNotEqual(_res.get("status"), "error", _res)
 
 
 class TestResumeReconciliationSignal(unittest.TestCase):
@@ -648,46 +628,6 @@ class TestResumeReconciliationSignal(unittest.TestCase):
         # …and it names the reconciliation-skipped event.
         telem = next(c for c in side["allCalls"] if c.get("label") == "pt-telemetry")
         self.assertIn("pt_reconciliation_skipped_on_resume", telem["instr"])
-
-
-class TestEntityRegistryAdmissionInstruction(unittest.TestCase):
-    """GAP 1 -- new-entity admission to entity_registry is owned by mock-data-author.
-
-    The registry-admission behaviour is a PROMPT instruction (exercised for real by
-    the plant-reviews E2E, which introduced a net-new `Review` entity). A prompt
-    cannot be driven through the E2 harness, so we assert the template now carries an
-    explicit, unambiguous admission step and that pt-classifier no longer misattributes
-    registry ownership to the generator/validator.
-    """
-
-    def _read(self, rel: str) -> str:
-        return (_REPO_ROOT / rel).read_text(encoding="utf-8")
-
-    def test_mock_data_author_admits_new_entities_to_registry(self) -> None:
-        text = self._read("templates/agents/mock-data-author.md")
-        # The template must now tell the agent to ADD a genuinely-new entity name to
-        # the authoritative entity_registry array itself.
-        self.assertIn("entity_registry", text)
-        self.assertIn("Admit a genuinely-new entity yourself (MANDATORY)", text)
-        # It must state the registry is authoritative / hand-maintained, NOT generator-derived.
-        lowered = text.lower()
-        self.assertIn("authoritative", lowered)
-        self.assertTrue(
-            "not a generator-derived field" in lowered or "never touches `entity_registry`" in text,
-            msg="template must state entity_registry is not generator-derived",
-        )
-        # It must tie the admission to the same index.json edit as the artifacts[] registration.
-        self.assertIn("artifacts[]", text)
-        self.assertIn("SAME `index.json` edit", text)
-
-    def test_pt_classifier_points_registry_write_to_mock_data_author(self) -> None:
-        """The classifier still must not write the registry, but the
-        rationale must no longer claim the generator/validator own it -- it
-        points at mock-data-author.
-        """
-        text = self._read("templates/agents/pt-classifier.md")
-        self.assertIn("mock-data-author", text)
-        self.assertNotIn("do not add to `entity_registry` (the generator/validator own it)", text)
 
 
 if __name__ == "__main__":

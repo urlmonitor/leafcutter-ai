@@ -48,7 +48,6 @@ from __future__ import annotations
 
 import sys
 import tempfile
-import textwrap
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -70,6 +69,7 @@ from done_proof import verify_done_eligible  # noqa: E402
 
 # mark_ac_done already exists — import succeeds.
 from mark_ac_done import mark_ac_done as _mark_done  # noqa: E402
+from unit_tests.ac_store._done_proof_test_helpers import write_ac, write_test_file  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -77,82 +77,28 @@ from mark_ac_done import mark_ac_done as _mark_done  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
-def _write_ac(
-    ac_root: Path,
-    ac_id: str,
-    *,
-    status: str = "active",
-    work_status: str = "todo",
-) -> Path:
-    """Write a minimal AC YAML using yaml.safe_dump (fixture-authenticity mandate).
+_write_ac = write_ac
+_write_py_test = _write_ts_test = write_test_file
 
-    Args:
-        ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC.
-        status: AC lifecycle status.
-        work_status: AC work status.
 
-    Returns:
-        Path to the written YAML file.
+class _SyntheticAcStoreCase(unittest.TestCase):
+    """Per test: a fresh synthetic AC store holding one active AC, plus an empty test root.
+
+    Each subclass names its AC (``ac_id``) and, when not ``todo``, its ``work_status``.
     """
-    subdir = ac_root / "test-component"
-    subdir.mkdir(parents=True, exist_ok=True)
-    path = subdir / f"{ac_id}.yaml"
-    data: dict = {
-        "id": ac_id,
-        "title": f"Synthetic test AC {ac_id}",
-        "component": "build-orchestration",
-        "level": "L2",
-        "status": status,
-        "work_status": work_status,
-        "readiness": "draft",
-        "priority": "medium",
-        "depends_on": [],
-        "amended_by": [],
-        "covered_by": [],
-        "implemented_by": [],
-        "superseded_by": None,
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return path
 
+    ac_id: str
+    work_status = "todo"
 
-def _write_py_test(test_root: Path, filename: str, content: str) -> Path:
-    """Write a Python test file (real .py with genuine test body).
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        root = Path(self._tmp.name)
+        self.ac_root = root / "acs"
+        self.test_root = root / "tests"
+        _write_ac(self.ac_root, self.ac_id, status="active", work_status=self.work_status)
 
-    Args:
-        test_root: Directory to write the test file into.
-        filename: Filename (must end in .py).
-        content: Python source; leading whitespace is dedented.
-
-    Returns:
-        Path to the written file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
-
-
-def _write_ts_test(test_root: Path, filename: str, content: str) -> Path:
-    """Write a TypeScript/Vitest test stub (real .ts/.tsx file on disk).
-
-    The file contains "// covers:<id>" comment tags and a minimal vitest
-    test body.  The actual test execution is mocked via run_vitest_and_parse;
-    the file only needs to exist on disk for tag-discovery assertions.
-
-    Args:
-        test_root: Directory to write the test file into.
-        filename: Filename (must end in .ts or .tsx).
-        content: TypeScript source; leading whitespace is dedented.
-
-    Returns:
-        Path to the written file.
-    """
-    test_root.mkdir(parents=True, exist_ok=True)
-    path = test_root / filename
-    path.write_text(textwrap.dedent(content), encoding="utf-8")
-    return path
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
 
 
 # ---------------------------------------------------------------------------
@@ -160,19 +106,10 @@ def _write_ts_test(test_root: Path, filename: str, content: str) -> Path:
 # ---------------------------------------------------------------------------
 
 
-class TestJsCoversTagDiscovery(unittest.TestCase):
+class TestJsCoversTagDiscovery(_SyntheticAcStoreCase):
     """BO-2500e-1: verify_done_eligible discovers "// covers:" in .ts/.tsx files."""
 
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.ac_root = root / "acs"
-        self.test_root = root / "tests"
-        self.ac_id = "BO-E1-TAG-001"
-        _write_ac(self.ac_root, self.ac_id, status="active")
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    ac_id = "BO-91102a-1"
 
     def test_js_covers_tag_discovered_and_linked(self) -> None:
         # covers: BO-2500e-1
@@ -291,7 +228,7 @@ class TestJsCoversTagDiscovery(unittest.TestCase):
         which requires the implementation to scan .ts files for dangling detection.
         AssertionError: current impl does not scan .ts files for dangling tags.
         """
-        deprecated_id = "BO-E1-TAG-DEPR"
+        deprecated_id = "BO-91103a-1"
         _write_ac(self.ac_root, deprecated_id, status="deprecated")
 
         _write_ts_test(
@@ -344,7 +281,7 @@ class TestJsCoversTagDiscovery(unittest.TestCase):
         RED mechanism: AssertionError — current impl does not scan .ts files,
         so no .ts entry appears in dangling_tags.
         """
-        nonexistent_id = "BO-E1-GHOST-TS-999"
+        nonexistent_id = "BO-91101a-1"
 
         _write_ts_test(
             self.test_root,
@@ -391,19 +328,10 @@ class TestJsCoversTagDiscovery(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestVitestIntegration(unittest.TestCase):
+class TestVitestIntegration(_SyntheticAcStoreCase):
     """BO-2500e-2: A passing vitest result makes a JS-covered AC eligible."""
 
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.ac_root = root / "acs"
-        self.test_root = root / "tests"
-        self.ac_id = "BO-E2-VITEST-001"
-        _write_ac(self.ac_root, self.ac_id, status="active")
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    ac_id = "BO-91104a-1"
 
     def test_passing_vitest_makes_js_ac_eligible(self) -> None:
         # covers: BO-2500e-2
@@ -599,19 +527,10 @@ class TestVitestIntegration(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestFailingVitestBlocking(unittest.TestCase):
+class TestFailingVitestBlocking(_SyntheticAcStoreCase):
     """BO-2500e-3: A FAILED or unavailable vitest blocks eligibility (fail-closed)."""
 
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.ac_root = root / "acs"
-        self.test_root = root / "tests"
-        self.ac_id = "BO-E3-FAIL-001"
-        _write_ac(self.ac_root, self.ac_id, status="active")
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    ac_id = "BO-91105a-1"
 
     def test_failing_vitest_blocks_js_ac(self) -> None:
         # covers: BO-2500e-3
@@ -722,6 +641,7 @@ class TestFailingVitestBlocking(unittest.TestCase):
             "done_proof.JsRunnerUnavailable must be defined as an Exception subclass. "
             "It does not exist yet — this assertion is the primary red mechanism.",
         )
+        assert isinstance(JsRunnerUnavailable, type)
 
         _write_ts_test(
             self.test_root,
@@ -780,6 +700,7 @@ class TestFailingVitestBlocking(unittest.TestCase):
             JsRunnerUnavailable,
             "done_proof.JsRunnerUnavailable must exist to test the fail-closed contract.",
         )
+        assert isinstance(JsRunnerUnavailable, type)
 
         _write_ts_test(
             self.test_root,
@@ -818,19 +739,10 @@ class TestFailingVitestBlocking(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestMarkAcDoneJsPath(unittest.TestCase):
+class TestMarkAcDoneJsPath(_SyntheticAcStoreCase):
     """BO-2500e-4: mark_ac_done treats JS-covered ACs via the same eligibility path."""
 
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.ac_root = root / "acs"
-        self.test_root = root / "tests"
-        self.ac_id = "BO-E4-MARK-001"
-        _write_ac(self.ac_root, self.ac_id, status="active", work_status="todo")
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    ac_id = "BO-91106a-1"
 
     def test_js_covered_ac_marked_done_via_shared_path(self) -> None:
         # covers: BO-2500e-4
@@ -939,7 +851,7 @@ class TestMarkAcDoneJsPath(unittest.TestCase):
         This test MAY pass immediately (eligible=True for passing .py test).
         That is expected — it is a no-regression assertion on the Python path.
         """
-        py_ac_id = "BO-E4-PYONLY-001"
+        py_ac_id = "BO-91107a-1"
         _write_ac(self.ac_root, py_ac_id, status="active")
 
         _write_py_test(
@@ -980,7 +892,7 @@ class TestMarkAcDoneJsPath(unittest.TestCase):
 
         This test MAY pass immediately — it is a no-regression check.
         """
-        py_ac_id = "BO-E4-PYONLY-NOJS-001"
+        py_ac_id = "BO-91108a-1"
         _write_ac(self.ac_root, py_ac_id, status="active")
 
         _write_py_test(
@@ -1014,19 +926,11 @@ class TestMarkAcDoneJsPath(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-class TestCiGateJsIntegration(unittest.TestCase):
+class TestCiGateJsIntegration(_SyntheticAcStoreCase):
     """BO-2500e-6: The CI-gate engine (verify_done_eligible) includes JS-covered ACs."""
 
-    def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        root = Path(self._tmp.name)
-        self.ac_root = root / "acs"
-        self.test_root = root / "tests"
-        self.ac_id = "BO-E6-CI-001"
-        _write_ac(self.ac_root, self.ac_id, status="active", work_status="done")
-
-    def tearDown(self) -> None:
-        self._tmp.cleanup()
+    ac_id = "BO-91109a-1"
+    work_status = "done"
 
     def test_ci_gate_verdict_includes_js_covered_acs(self) -> None:
         # covers: BO-2500e-6

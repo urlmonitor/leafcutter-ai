@@ -1,0 +1,54 @@
+id: TQ-100c-3
+components:
+  - testing_quality
+title: "The linkage integrity check blocks CI once the store is clean"
+component: testing-quality
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c.yaml
+criteria: |
+  Given the linkage integrity check (TQ-100c-2) runs in CI in report-only mode,
+  When the store and test tree carry no dangling covers tag and no done leaf
+    code AC without a covering test,
+  Then the CI step runs the check without --report-only, so any new violation
+    fails the job
+  And the 21 AC ids that covers tags name but the store does not hold (166 tags
+    on 2026-12-21) are fixed or retagged before the switch
+  And the zero-covering-tests rule applies only to done leaf ACs whose change
+    is code, so L0/L1 parents and docs/prompt ACs are not reported.
+depends_on:
+  - TQ-100c-2
+doc_links:
+  - path: scripts/ac_store/linkage_integrity_check.py
+    relationship: modifies
+    status: exists
+  - path: .github/workflows/ci.yml
+    relationship: modifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: TQ-100c-2
+  contract: "The linkage integrity check CLI with --report-only, wired as a report-only CI step."
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Split off from TQ-100c-2 on 2026-12-21 by user decision: wire the check
+  report-only first, then switch it to blocking here. On 2026-12-21 the real
+  tree reported 412 violations: 166 dangling tags (21 distinct ids, e.g.
+  ACS-100i-4, ACD-1200a-7, KI-BO-003, and bare AC-1..AC-6 ids) and 246 done ACs
+  with zero covering tests, many of them L0/L1 parents or docs ACs. The check
+  also takes minutes on the full store because it parses every AC YAML in pure
+  Python; that cost belongs here too before it gates every PR.
+change_target: code
+risk_surface: internal

@@ -36,7 +36,9 @@
  *     "record_dir": "/tmp/...",          // the worktree root for this run
  *     "args": { ... },                   // overrides the args global wholesale
  *     "resolve": {...} | null,           // resolve-target stub reply
- *     "worktree_agent": {...} | null,    // worktree-setup stub reply
+ *     "workspace_ensure": {...} | null,  // workspace-ensure stub reply (BO-4300c-3), served verbatim;
+ *                                        // absent = ready at record_dir
+ *     "historical_replies": {...},       // label -> reply for lookups only a historical driver asks
  *     "worktree_check": {...} | null,    // build-ticket.js ambient git check reply
  *     "epic": {
  *        "path": "<abs epic folder>",
@@ -230,7 +232,27 @@ const recordMode = !!scenario.tickets;
 const ticketConfigs = scenario.tickets || {};
 const ticketPaths = Object.keys(ticketConfigs);
 
-const source = readFileSync(scriptPath, "utf8").replace(
+// BO-4300c-3: a template run straight from templates/workflows-js/ carries an EMPTY WORKSPACE-ANSWER marker
+// pair; the build phase fills it from the single tracked source. Fill it the same way here, and only when the
+// pair is empty (a deployed copy already holds the block and is left untouched).
+// Every other empty `// <NAME>-START` / `// <NAME>-END` pair with a `_shared/<name>.js` source is filled the same
+// way (e.g. WRONG-VERSION-STEPS, TQ-500g-1-xx), as scripts/build_shared_blocks.py does at build.
+function fillWorkspaceAnswer(text) {
+  const names = [...new Set([...text.matchAll(/^\/\/ ([A-Z][A-Z0-9-]*)-START$/gm)].map((m) => m[1]))];
+  for (const name of names) {
+    const startMark = `// ${name}-START`;
+    const endMark = `// ${name}-END`;
+    const file = join(REPO_ROOT, "templates", "workflows-js", "_shared", `${name.toLowerCase()}.js`);
+    const start = text.indexOf(startMark);
+    const end = text.indexOf(endMark, start);
+    if (end === -1 || text.slice(start + startMark.length, end).trim() || !existsSync(file)) continue;
+    const block = readFileSync(file, "utf8").trim();
+    text = text.slice(0, start + startMark.length) + "\n" + block + "\n" + text.slice(end);
+  }
+  return text;
+}
+
+const source = fillWorkspaceAnswer(readFileSync(scriptPath, "utf8")).replace(
   /^export const meta/m,
   "const meta"
 );
@@ -245,7 +267,11 @@ const writes = [];
 const enumerations = [];
 const planReplies = [];
 const dirtyReads = [];
+const workspaceEnsureCalls = [];
 const logs = [];
+// BO-3800e-2: every remedy-declaration read the driver made, in order (the shared
+// loader read is not a phase dispatch, so `dispatched` cannot see it). Observation only.
+const declarationReads = [];
 // INF-700a-1-v: the knowledge-routing CLI calls, and ONE ordered timeline of
 // phase dispatches and routing calls together, so a test can see whether a
 // ticket's stage -> commit -> observe ran without another ticket's in between.
@@ -688,7 +714,7 @@ function epicEnumerationReply(label) {
     ? read.batches
     : buildable.length === 0
       ? []
-      : [{ batch_number: 1, tickets: buildable.map((t) => ({ path: t.path, status: "todo" })) }];
+      : [{ batch_number: 1, tickets: buildable.map((t) => ({ path: t.path, status: "todo", source_ac: t.source_ac })) }];
 
   // What the real planner OMITS from every batch because the ticket's own
   // frontmatter already reads `status: done` — the resume set. DERIVED from
@@ -747,6 +773,10 @@ async function agent(prompt, opts = {}) {
   const label = opts.label || opts.agentType || "unknown";
 
   // --- infrastructure stubs -------------------------------------------------
+  // A driver materialised from git history may ask lookups the current drivers retired; a scenario answers
+  // them verbatim with `historical_replies` (label -> reply). Such a reply is never recorded as a dispatch.
+  const historical = scenario.historical_replies || {};
+  if (Object.prototype.hasOwnProperty.call(historical, label)) return historical[label];
   if (label === "worktree-check") {
     return scenario.worktree_check === undefined
       ? { git_type: "file", branch: "feat/harness" }
@@ -763,31 +793,6 @@ async function agent(prompt, opts = {}) {
     };
   }
 
-  // BO-4000: build-feature.js checks resolve-target's own worktree_path via a
-  // repo-facts call before reusing it, rather than trusting it unconditionally.
-  // Default: reusable ONLY when the queried path (read out of the prompt,
-  // which names it verbatim) equals scenario.record_dir — the harness's own
-  // notion of "the established working copy". This reproduces every
-  // pre-BO-4000 scenario whose "resolve" reports record_dir (the dominant
-  // shape) unchanged, with no worktree-setup dispatch, while still letting a
-  // scenario that deliberately reports something ELSE (e.g. the work-store
-  // epic folder, BO-1900a-4's own observed defect shape) fall through to the
-  // "name a new location" path exactly as BO-4000's second scenario requires.
-  if (label === "worktree-facts-resolved") {
-    if (scenario.worktree_facts_resolved !== undefined) {
-      return { output: JSON.stringify(scenario.worktree_facts_resolved), exit_code: 0 };
-    }
-    const queried = (/facts "([^"]*)"/.exec(String(prompt)) || [])[1] || null;
-    const reusable = queried !== null && queried === scenario.record_dir;
-    return {
-      output: JSON.stringify({
-        exists: reusable, is_git_toplevel: reusable, is_linked_worktree: reusable,
-        is_main_checkout: false, same_repository: reusable, branch: reusable ? "harness-default" : null,
-      }),
-      exit_code: 0,
-    };
-  }
-
   // BO-100e-4: the dirty-state read; absent scenario.dirty = clean, null = unreadable.
   if (label === "worktree-dirty") {
     const spec = scenario.dirty;
@@ -799,24 +804,57 @@ async function agent(prompt, opts = {}) {
     return { output: JSON.stringify(one === undefined ? clean : one), exit_code: 0 };
   }
 
-  // BO-4000: the "name a new location" branch's own repo-facts checks. Every
-  // pre-existing scenario is indifferent to these (none asserts on them), so
-  // generic, always-succeeding defaults let the run proceed to the SAME
-  // "worktree-setup" dispatch it always reached — the one label every
-  // existing scenario already controls via scenario.worktree_agent.
-  if (label === "worktree-base") {
-    return { output: JSON.stringify({ main_checkout: "/fake/repo", worktree_base: "/fake/worktrees", layout: "dev" }), exit_code: 0 };
+  // BO-4300a-1-ia: every maker command is absolute, so a workflow first asks the shell-runner for the repository
+  // (git common dir, one `resolve-maker-path` probe). A scenario scripts it with `resolve_maker_path` (served
+  // verbatim); absent, it answers with a repository -- the same default the python engine harness scripts for this
+  // label. Infrastructure, like the workspace step: never recorded as a phase dispatch.
+  // Probes of the maker's location (BO-4300a-1-ia): `read-workspace-marker` (a handed-in workspace names its project,
+  // override `resolve_workspace_marker`) and `resolve-maker-path` (override `resolve_maker_path`); served verbatim,
+  // never recorded as phase dispatches, like the workspace step.
+  if (label === "read-workspace-marker") {
+    const named = JSON.stringify({ project_root: "/tmp/harness-default-repo" });
+    return scenario.resolve_workspace_marker !== undefined ? scenario.resolve_workspace_marker : { command: "cat", exit_status: 0, stdout: named, stderr: "" };
   }
-  if (label === "worktree-facts-location") {
-    return { output: JSON.stringify({ exists: false }), exit_code: 0 };
-  }
-  if (label === "branch-standing") {
-    return { output: JSON.stringify({ exists: false, fetch_ok: true, behind: null, ahead: null }), exit_code: 0 };
+  if (label === "resolve-maker-path") {
+    if (scenario.resolve_maker_path !== undefined) return scenario.resolve_maker_path;
+    return { command: "git rev-parse", exit_status: 0, stdout: "/tmp/harness-default-repo/.git\n", stderr: "" };
   }
 
-  if (label === "worktree-setup") {
-    if (scenario.worktree_agent !== undefined) return scenario.worktree_agent;
-    return { worktree_path: scenario.record_dir || "/fake/worktree", status: "reused" };
+  // BO-4300c-3: the ONE workspace step. A scenario scripts it with `workspace_ensure` (the reply served
+  // verbatim, so a refusal, prose or no answer can be presented); absent, the shell-runner answers ready at
+  // the scenario's own working copy -- the same default the python engine harness scripts for this label.
+  if (label === "workspace-ensure") {
+    workspaceEnsureCalls.push({ prompt: String(prompt) });
+    if (scenario.workspace_ensure !== undefined) return scenario.workspace_ensure;
+    const path = scenario.record_dir || "/fake/worktree";
+    return {
+      command: "python3 worktree.py ensure (harness default)",
+      exit_status: 0,
+      stdout: JSON.stringify({
+        schema_version: 1, status: "ok", code: "OK", verb: "ensure",
+        workspace_path: path, worktree_path: path, branch: "harness-default", created: false,
+        message: "workspace ready (harness default)",
+      }),
+      stderr: "",
+    };
+  }
+
+  // BO-4300c-4-i: a location handed in (args.worktree_path / args.workspace_path) is confirmed by ONE verify
+  // request. A scenario scripts it with `workspace_verify` (served verbatim); absent, the maker answers ready
+  // for exactly the location the request names.
+  if (label === "workspace-verify") {
+    if (scenario.workspace_verify !== undefined) return scenario.workspace_verify;
+    const named = /--path "([^"]+)"/.exec(String(prompt));
+    const path = named ? named[1] : (scenario.record_dir || "/fake/worktree");
+    return {
+      command: "python3 worktree.py verify (harness default)",
+      exit_status: 0,
+      stdout: JSON.stringify({
+        schema_version: 1, status: "ok", code: "OK", verb: "verify",
+        workspace_path: path, worktree_path: path, message: "workspace ready (harness default)",
+      }),
+      stderr: "",
+    };
   }
 
   if (RE_EPIC_ENUM.test(label)) {
@@ -941,7 +979,10 @@ async function agent(prompt, opts = {}) {
     }
     const ticketPath = ticketFromPrompt(prompt);
     const cfg = (ticketPath && ticketConfigs[ticketPath]) || {};
+    // BO-100e-1-ii: depends_on comes from the real on-disk record, omitted when it names none.
+    const deps = (ticketPath && parseRecord(ticketPath).depends_on) || [];
     const usable = {
+      ...(deps.length ? { depends_on: deps } : {}),
       ticket_path: ticketPath,
       title: cfg.title || ticketPath,
       files_touched: cfg.files_touched || ["scripts/example.py"],
@@ -1030,6 +1071,41 @@ async function agent(prompt, opts = {}) {
     return { output: typeof spec === "string" ? spec : JSON.stringify(spec), exit_code: 0 };
   }
 
+  /* --- scratch item (BO-4400f-1) ---------------------------------------------
+   * Label "scratch-item": the shell step that creates the run's labelled
+   * scratch folder. Not a phase agent. Answered from scenario.scratch_item; an
+   * ABSENT entry answers {item: null} (the workflow's fail-open path: no
+   * scratch note), so every pre-existing scenario is unchanged. */
+  if (label === "scratch-item") {
+    return { item: scenario.scratch_item === undefined ? null : scenario.scratch_item };
+  }
+
+  // --- remedy-declaration read (BO-3800b) -------------------------------------
+  // A label matching /remedy|declaration/ is the driver reading a check's
+  // remedy declaration (the shared GE-132a-1 loader) -- not a phase agent. It is
+  // answered from scenario.remedy_declarations[hook_id] (hook_id found in the
+  // prompt) and is NOT recorded as an engaged party. An ABSENT entry answers
+  // {status: "error"} so an unreadable declaration is a visible stop.
+  if (/remedy|declaration/i.test(label)) {
+    const table = scenario.remedy_declarations || {};
+    const hookId = Object.keys(table).find((h) => String(prompt).includes(h));
+    declarationReads.push({ label, hook_id: hookId || null });
+    return hookId
+      ? Object.assign({ status: "ok" }, table[hookId])
+      : { status: "error", error: "harness: no remedy declaration for this prompt" };
+  }
+
+  /* --- wrong-version command steps (TQ-500g-1-vi) -----------------------------
+   * Labels bf-wv-* / bt-wv-* (recover, list, finish): executor replies, not phase
+   * agents. Answer with the passing report each real script prints, as
+   * {stdout: <JSON>}; scenario.wrong_version[label] replaces it per label. */
+  // TQ-500g-3-vi: bf-wv-leftovers (consumer_sweep.py unlisted, after a halted chunk) answers "no unlisted test edits".
+  if (/^b[ft]-wv-(recover|list|finish|leftovers)$/.test(label)) {
+    const passing = { recover: { ok: true, restored: [] }, list: { owed: [], error: null }, finish: { gate_passed: true, verdict: null },
+      leftovers: { readable: true, unlisted: [], files: [], error: null } };
+    return { stdout: JSON.stringify((scenario.wrong_version || {})[label] || passing[label.slice(6)]) };
+  }
+
   // --- everything else is a phase-agent dispatch ----------------------------
   dispatched.push(label);
 
@@ -1049,6 +1125,9 @@ async function agent(prompt, opts = {}) {
     // whatever the agent template can key on has to be in here.
     prompt: typeof prompt === "string" ? prompt : String(prompt),
     opts_keys: Object.keys(opts || {}),
+    // BO-3800b/c: the machine-readable brief a refusal-originated engagement
+    // carries as an `opts.brief` field (null when the dispatch sent none).
+    opts_brief: opts && opts.brief !== undefined ? opts.brief : null,
     opts_ticket_path:
       opts && typeof opts.ticket_path === "string" ? opts.ticket_path : null,
   });
@@ -1114,6 +1193,9 @@ async function agent(prompt, opts = {}) {
   // Passed through only when the scenario sets it, so a handoff spec that omits
   // it reproduces the real defect shape: `status: handoff` with no target field.
   if (spec.handoff_target !== undefined) reply.handoff_target = spec.handoff_target;
+  // BO-3800a-2: the refusal's machine-readable remedy record, passed through
+  // verbatim only when the scenario sets it.
+  if (spec.remedy !== undefined) reply.remedy = spec.remedy;
   return reply;
 }
 
@@ -1198,8 +1280,10 @@ console.log(
     readbacks,
     writes,
     enumerations,
+    declaration_reads: declarationReads,
     plan_replies: planReplies,
     dirty_reads: dirtyReads,
+    workspace_ensure_calls: workspaceEnsureCalls,
     routing_calls: routingCalls,
     timeline,
     logs,

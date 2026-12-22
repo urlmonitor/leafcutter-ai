@@ -1,6 +1,8 @@
 # Allowlist for bypass tokens in commit-guardian scripts
 GENERIC_SECRET:scripts/commit_guardian/check_architecture_scaffolds.py:*
 GENERIC_SECRET:scripts/commit_guardian/check_diagram_naming.py:*
+# KM-400e-8 test fixture: a fake writer password asserted never to appear in output
+GENERIC_SECRET:tests/knowledge/_km_400e_8_support.py:*
 GENERIC_SECRET:scripts/commit_guardian/check_feedback_id.py:*
 GENERIC_SECRET:scripts/commit_guardian/check_mermaid_drift.py:*
 GENERIC_SECRET:scripts/commit_guardian/check_paths_integrity.py:*
@@ -8,14 +10,15 @@ ENTROPY_HIGH:docs/agents/README.md:429
 ENTROPY_HIGH:docs/agents/README.md:430
 ENTROPY_HIGH:docs/agents/README.md:431
 ENTROPY_HIGH:docs/agents/README.md:432
+ENTROPY_HIGH:docs/agents/README.md:*
 ENTROPY_HIGH:docs/how-to/working-with-leafcutter.md:63
 # False positive: shell example in a how-to doc setting a long SCREAMING_SNAKE env-var
 # name (LEAFCUTTER_SHARED_LAYOUT_INTEGRITY_REPORT) to a file path -- not a secret.
 # Glob, not per-line, per CLAUDE.md: line numbers in how-to prose shift.
 ENTROPY_HIGH:docs/how-to/verify-shared-layout-stays-read-only.md:*
 ENTROPY_HIGH:templates/skills/ticket-authoring/SKILL.md:42
-ENTROPY_HIGH:templates/agents/llm-expert.md:39
-ENTROPY_HIGH:templates/agents/llm-expert.md:104
+# Glob, not per-line: the skills: frontmatter block (AR-300c) shifts these PROJECT_CONTEXT.md path strings.
+ENTROPY_HIGH:templates/agents/llm-expert.md:*
 # False positives: guardrail config path constant passed as kwarg in unit tests (not a secret)
 ENTROPY_HIGH:unit_tests/test_generate_ticket_from_ac.py:*
 # False positive: file path string in module docstring of test_llm_expert_artifacts.py (PROJECT_CONTEXT.md path, not a secret)
@@ -27,7 +30,7 @@ ENTROPY_HIGH:unit_tests/test_bo_2200a_3_i.py:*
 # stale per-line entry stops suppressing without saying so.
 ENTROPY_HIGH:unit_tests/ac_store/test_bo_2900g_2_ii_store.py:*
 # False positives: pre-existing markdown file-path / doc-link references (not secrets)
-ENTROPY_HIGH:docs/agents/coding/python-coder.md:91
+ENTROPY_HIGH:docs/agents/coding/python-coder.md:*
 ENTROPY_HIGH:templates/scripts/commit_guardian/INTEGRATION.md:59
 ENTROPY_HIGH:templates/scripts/commit_guardian/INTEGRATION.md:125
 ENTROPY_HIGH:templates/scripts/commit_guardian/INTEGRATION.md:382
@@ -76,6 +79,7 @@ ENTROPY_HIGH:scripts/registry_validator.py:*
 # canonical templates/ copy of the spawn-consistency hook. Sentinel, not a credential.
 GENERIC_SECRET:scripts/spawn_bidirectionality_validator.py:*
 GENERIC_SECRET:templates/scripts/commit_guardian/card_mermaid_parser.py:*
+GENERIC_SECRET:templates/scripts/commit_guardian/check_mermaid_complexity.py:*
 GENERIC_SECRET:templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py:*
 
 # Doc-path / identifier strings in source and prompt text
@@ -374,6 +378,7 @@ ENTROPY_HIGH:scripts/ac_store/_gtfa_files_touched.py:*
 # credential. Glob, not per-line: matches the treatment of every other changelog entry
 # in this file.
 ENTROPY_HIGH:changelogs/2026-09-23-1030-an-ambiguous-reference-pattern-is-now-refused-instead-of-silently-resolving-to-an-arbitrary-file.md:*
+GENERIC_SECRET:unit_tests/build_orchestration/test_bo_4300c_1_path_keyed_canaries.py:*
 
 # GE-127e-3-i. A module-level constant holding the name of the outcome token this
 # gate prints when it cannot describe a file -- the third member of the same family
@@ -393,6 +398,11 @@ GENERIC_SECRET:templates/scripts/commit_guardian/_file_description.py:*
 ENTROPY_HIGH:unit_tests/commit_guardian/test_ge_127e_3_i_no_substitute_and_verdict_independence.py:*
 ENTROPY_HIGH:unit_tests/commit_guardian/test_ge_127e_3_i_reachability_and_deployed.py:*
 
+# BO-2400f-5-iii (2026-09-30): ENTROPY_HIGH on a long CamelCase TestCase name that
+# spells out the behaviour under test (the 2026-09-25 refusal replay). Same shape as
+# the test-class-name entries above; not reproduced here because quoting it trips
+# the scanner this entry suppresses.
+ENTROPY_HIGH:unit_tests/workflows/test_bo2400f5iii_declined_step_replay_and_boundary.py:*
 # KM-400 safe example contains placeholders only; actual credentials remain outside Git.
 ENV_FILE:knowledge/.env.example:0
 
@@ -699,6 +709,16 @@ GENERIC_SECRET:tests/kernel/entity_context/test_permissions.py:*
 # Glob, not per-line: this is a 787-line data file and a later snapshot will be longer,
 # so a pinned line number would silently stop matching.
 ENTROPY_HIGH:reports/feedback-snapshots/feedback-corpus-2026-09-30.jsonl:*
+# AR-300 slice 2 test support: RETIRED_SKILLS_TOKEN / RETIRED_SPAWN_TOKEN hold the retired
+# {{my_skills_used}} / {{my_spawn_allowlist}} placeholder strings the tests assert are gone;
+# "TOKEN" in the name trips GENERIC_SECRET. Not credentials. Glob per CLAUDE.md test-file rule.
+GENERIC_SECRET:unit_tests/prompt_assembly/_ar_300ad_support.py:*
+# AR-300 slice 2: the test's docstring names the in-run mutation environment variable and its value.
+ENTROPY_HIGH:unit_tests/prompt_assembly/test_ar_300d_3_i_last_ability.py:*
+# BO-2000g-4 real-hook proof: _BYPASS_TOKEN holds the literal "[NO-FEEDBACK-CHECK]" escape-hatch
+# string the test asserts never appears in a commit; "TOKEN" in the name trips GENERIC_SECRET.
+# Not a credential. Glob per CLAUDE.md test-file rule.
+GENERIC_SECRET:unit_tests/prompt_assembly/test_bo_2000g_4.py:*
 # TQ-600a-13-vi App fake: a fixed placeholder token string that a local test server
 # hands its jobs. Not a credential. Duplicated to the workspace-root copy.
 GENERIC_SECRET:unit_tests/suite_performance/_app_fake.py:*
@@ -714,6 +734,14 @@ GENERIC_SECRET:unit_tests/suite_performance/_flaky_harness.py:*
 # AIza*, JWTs and user:pass@host URIs (0 hits). Glob, not per-line.
 # Duplicated to the workspace-root copy per the dual-update rule.
 ENTROPY_HIGH:reports/feedback-snapshots/feedback-corpus-2026-10-09.jsonl:*
+
+# Knowledge-emission snapshot, 2026-10-12 (47 records, INF-400c-4 reopened in #1114).
+# Same false positive as the feedback snapshots: long one-line JSON records of dense
+# prose read as high entropy (11 lines flagged). Swept before this entry was added for
+# sk-*, ghp_/github_pat_, AKIA*, PEM headers, password=, secret_key, api_key, bearer,
+# authorization, xox[baprs]-, AIza*, JWTs and user:pass@host URIs (0 hits). Glob, not
+# per-line. Duplicated to the workspace-root copy per the dual-update rule.
+ENTROPY_HIGH:reports/knowledge-snapshots/knowledge-emissions-2026-10-12.jsonl:*
 
 # Closed Aura evaluation: exact immutable lines, reviewed 2026-10-09.
 # 58 existing artifact-path/SHA256 keys and 22 optional_unresolved related-doc paths.
@@ -1031,3 +1059,29 @@ ENTROPY_HIGH:tests/fixtures/_shared/query_eligibility/source-blobs.json:18
 ENTROPY_HIGH:tests/fixtures/_shared/query_eligibility/source-blobs.json:19
 ENTROPY_HIGH:tests/fixtures/_shared/query_eligibility/source-blobs.json:20
 ENTROPY_HIGH:tests/fixtures/_shared/query_eligibility/source-blobs.json:21
+
+# BO-4300e-2-ii (ticket 08, approved by the user 2026-10-12). The constant TOKEN holds a
+# marker string passed as an argument to a dummy holder process so the test can check that
+# the refusal names the running program. Not a credential; the scanner fires on the name.
+GENERIC_SECRET:unit_tests/build_orchestration/test_bo_4300e_2_ii.py:*
+
+# BO-4300c-3-i (ticket 10, user standing OK 2026-10-12 for BO-4300 test marker strings). _PATH_TOKEN
+# holds a marker the test feeds in as a hostile script_path reply and expects quoted back in the
+# halt message. Not a credential; the scanner fires on the name.
+GENERIC_SECRET:unit_tests/build_orchestration/test_bo_4300c_3_i.py:*
+
+# False positive (user-approved 2026-10-14): the rule-check tests name the family constant
+# FAMILY_DOC_TRIGGERS in findings_for(...) calls; a SCREAMING_SNAKE identifier, not a secret.
+ENTROPY_HIGH:unit_tests/ac_store/test_acd_2500a_2.py:*
+ENTROPY_HIGH:unit_tests/ac_store/test_acd_2500a_2_v.py:*
+ENTROPY_HIGH:templates/scripts/commit_guardian/_lint_scope.py:*
+ENTROPY_HIGH:tests/knowledge/test_km_400f_1_vi.py:*
+# INF-700b-1: DECISION HISTORY lines end with the mandated doc-enforcer tail tag
+# (#EPIC-ALearningAnAgentHasTodayActuallyGets/01). That token scores 4.52 against the 4.5
+# entropy threshold; it is an epic name, not a secret.
+ENTROPY_HIGH:scripts/knowledge/emit_knowledge.py:415
+ENTROPY_HIGH:scripts/knowledge/emit_knowledge.py:416
+ENTROPY_HIGH:scripts/knowledge/emit_knowledge.py:417
+ENTROPY_HIGH:scripts/knowledge/emit_knowledge.py:418
+ENTROPY_HIGH:scripts/knowledge/emit_knowledge.py:419
+ENTROPY_HIGH:scripts/knowledge/health/capture_health_report.py:32

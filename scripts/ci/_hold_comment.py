@@ -29,7 +29,9 @@ ARCHITECTURE: ``render_comment(verdict, now, previous, head_sha=)`` is pure: the
     has the shape this check renders, else a one-line summary is folded; a comment is
     "own" only with a positive int ``id`` and an ``issue_url`` ending ``/issues/{pr}``.
     Extension points: -viii adds the ``exempt`` state (``LIFT_STATES``); -ix and -xiv
-    own the wording of their states (``HELD_HEADLINES``).
+    own the wording of their states (``HELD_HEADLINES``; the headline values must not change:
+    published comments are recognised by them). Every held body carries a restore line built from
+    ``_hold_wording.RESTORE_ACTIONS``, the same source the check output uses (-xiv).
 """
 
 from __future__ import annotations
@@ -40,6 +42,8 @@ import re
 from datetime import datetime, timezone
 
 from scripts.ci._github_rest import GitHubClient, GitHubError
+from scripts.ci._hold_reads import cause_of
+from scripts.ci._hold_wording import RESTORE_ACTIONS
 from scripts.ci._notice_render import MAX_FAILING_SHOWN, code
 
 logger = logging.getLogger("post_merge_hold")
@@ -103,7 +107,7 @@ def read_event(path: str | None) -> tuple[int, str | None]:
         raise EventError(message) from exc
     pull = payload.get("pull_request") if isinstance(payload, dict) else None
     number = pull.get("number") if isinstance(pull, dict) else None
-    if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+    if not isinstance(pull, dict) or not isinstance(number, int) or isinstance(number, bool) or number < 1:
         message = "the event has no pull_request.number that is a positive integer"
         raise EventError(message)
     head = pull.get("head")
@@ -121,7 +125,7 @@ def _link(url: object) -> str:
     """A link from the API as plain text when it is a clean URL, as inert code otherwise."""
     if isinstance(url, str) and URL_RE.fullmatch(url):
         return url
-    return code(url)
+    return code(str(url))
 
 
 def _short_code(text: object, limit: int = SHORT_LIMIT) -> str:
@@ -173,7 +177,9 @@ def _run_lines(verdict: dict) -> list[str]:
         if state == RED:
             lines.append("The fix route is unavailable until the notice exists; re-running the notice job of the run above creates it.")
         return lines
-    block = notice.get("state_block") if isinstance(notice.get("state_block"), dict) else {}
+    block = notice.get("state_block")
+    if not isinstance(block, dict):
+        block = {}
     since = "Red since" if state == RED else "Not green since"
     lines.append(f"Notice: {_link(notice.get('html_url'))}")
     lines.append(f"{since}: {_short_code(block.get('red_since'), 64)}")
@@ -188,6 +194,8 @@ def _held_body(verdict: dict, now: datetime, head_sha: str | None) -> list[str]:
     lines = [HELD_HEADLINES.get(state, GENERIC_HEADLINE), "", OUTSIDE_NOTE, ""]
     if state in STATE_SENTENCES:
         lines += [STATE_SENTENCES[state], ""]
+    if state in RESTORE_ACTIONS:  # one source with the check output; code span: the red action carries a ``<notice>`` placeholder
+        lines += [f"To restore a verdict: {code(RESTORE_ACTIONS[state])}.", ""]
     if state == "could_not_read" and verdict.get("reason"):
         lines += [f"Detail: {code(str(verdict['reason'])[:300])}", ""]
     lines += [*_run_lines(verdict), "", f"Evaluated at {_stamp(now)}; {_head_text(head_sha)}."]
@@ -279,6 +287,8 @@ def list_comments(client: GitHubClient, repo: str, pr_number: int) -> list[dict]
     Raises ``GitHubError`` when a page cannot be read or a ``next`` link leaves the API's origin (it is never
     requested: the request would carry the token).
     """
+    path: str | None
+    query: dict | None
     path, query, seen, comments = f"/repos/{repo}/issues/{pr_number}/comments", {"per_page": PAGE_SIZE}, set(), []
     for _ in range(MAX_PAGES):
         payload, headers = client.get_with_headers(path, query)
@@ -320,19 +330,20 @@ def find_own(comments: list[dict], pr_number: int) -> dict | None:
     return None
 
 
-def sync_comment(client: GitHubClient, repo: str, pr_number: int, verdict: dict, now: datetime, head_sha: str | None = None) -> None:
-    """Create, edit or leave alone the check's one comment.
+def sync_comment(client: GitHubClient, repo: str, pr_number: int, verdict: dict, now: datetime, head_sha: str | None = None) -> str | None:
+    """Create, edit or leave alone the check's one comment; return None, or the cause when it could not be kept in step.
 
-    A failed list or write (``GitHubError``) is logged and never raised; any other exception is a defect and propagates.
+    A failed list or write (``GitHubError``) is logged and never raised (TQ-600a-13-ix: the caller notes the returned
+    cause in the output); any other exception is a defect and propagates.
     """
     try:
         own = find_own(list_comments(client, repo, pr_number), pr_number)
     except GitHubError as exc:
         logger.warning("post-merge hold: comments of #%s unreadable, writing none: %s", pr_number, exc)
-        return
+        return cause_of(exc)
     previous = own.get("body") if own else None
     if verdict["state"] in LIFT_STATES and (own is None or is_lifted(previous)):
-        return
+        return None
     body = {"body": render_comment(verdict, now, previous, head_sha=head_sha)}
     try:
         if own is None:
@@ -341,3 +352,5 @@ def sync_comment(client: GitHubClient, repo: str, pr_number: int, verdict: dict,
             client.patch(f"/repos/{repo}/issues/comments/{own['id']}", body)
     except GitHubError as exc:
         logger.warning("post-merge hold: the comment write on #%s was refused: %s", pr_number, exc)
+        return cause_of(exc)
+    return None

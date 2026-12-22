@@ -47,6 +47,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
+from unit_tests._standalone_package_sources import copy_runtime_sources
+
 _WORKTREE_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_ROOT_NAME = ".leafcutter"
 
@@ -321,6 +323,7 @@ def temporary_package_skill_template(name: str | None = None):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(_WORKTREE_ROOT / rel, dest)
 
+    copy_runtime_sources(_WORKTREE_ROOT, copy_root)
     copy_build_script = copy_root / "scripts" / "build.py"
     skill_dir = (copy_root / "templates" / "skills" / name).resolve()
 

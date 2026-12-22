@@ -1,0 +1,83 @@
+id: BO-4300e-2-xiv
+title: "A link to a folder at the top of a workspace is removed as a link, so clearing finishes on every platform"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a project "shop" with a ready workspace "feature/alpha" holding nothing
+    that has not reached the shared project,
+  And the top of "feature/alpha" holds a link to a folder inside the workspace
+    and a link to a folder outside the workspace that holds one file,
+  When the workspace is cleared on Linux,
+  Then the request is answered cleared, and nothing of "feature/alpha" remains
+    at its location,
+  And the folder outside the workspace and its file still exist unchanged,
+  And the bug symptom ("could not delete <link>: [Errno 20] Not a directory",
+    answered PROCESS_HOLDS_FILES on every repeated request) does not occur.
+depends_on: [BO-4300e-2, BO-4300e-2-ix]
+doc_links:
+- path: templates/scripts/worktree_remove_checks.py
+  relationship: modifies
+  status: exists
+  relevance: delete_children_first removes the top-level items of a workspace in the order BO-4300e-2-ix set; it chose os.rmdir for any item os.path.isdir reports, which follows a link.
+- path: docs/how-to/clear-a-workspace.md
+  relationship: describes
+  status: exists
+  relevance: The user-facing clearing guide; a link left in the workspace must not stop a clearing.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: templates/scripts/worktree_remove_checks.py
+  state: existing
+it_requirements:
+- A link at the top of the workspace is removed with os.unlink on POSIX, never with os.rmdir (which raises ENOTDIR on a link) and never by rmtree (which would follow it). On Windows a directory link keeps being removed with os.rmdir, as before.
+- The target of a link is never deleted, whether it lies inside or outside the workspace.
+- Edit the template source under templates/scripts/, never a deployed build output (ADR-001).
+test_intent:
+- clause: the request is answered cleared, and nothing of "feature/alpha" remains at its location
+  needs_test: true
+  reason: This is the observed defect; every repeated request failed the same way.
+- clause: the folder outside the workspace and its file still exist unchanged
+  needs_test: true
+  reason: Removing a link must never reach through it; deleting outside the landing place breaks BO-4300e-2-iii.
+test_spec:
+  - name: test_top_level_folder_links_are_removed_as_links_and_the_clear_finishes
+    target_dir: unit_tests/build_orchestration/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: Runs the real deployed maker CLI (worktree.py remove --path) on a ready workspace whose top holds a link to a folder inside it and a link to a folder outside it. The answer is ok with exit 0, nothing remains at the workspace location, and the outside folder and its file are byte-identical afterwards.
+    proves_clause: the request is answered cleared, and nothing of "feature/alpha" remains at its location
+    code_file: templates/scripts/worktree_remove_checks.py
+    convention_test_file: unit_tests/build_orchestration/test_bo_4300e_2_ix.py
+    must_catch:
+      - revert the fix
+      - remove a folder link with rmtree, following it
+delivers_to: null
+expects_from:
+  ac_id: BO-4300e-2-ix
+  contract: The ordered deletion of a workspace's top-level items (content, then the repository, then the record) in delete_children_first.
+package_surface: false
+test_required: true
+origin_agent: BrainCandy
+created: 2026-12-15
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/build_orchestration/test_bo_4300e_2_xiv.py]
+implemented_by: [templates/scripts/worktree_remove_checks.py]
+notes: |
+  Observed 2026-12-15 clearing the merged workspace fastlane/bo-3200c-2-i on WSL2 Linux:
+  its .gemini was a link to .leafcutter/gemini (left by a hand rebuild). Every remove
+  request stopped with PROCESS_HOLDS_FILES "could not delete .gemini: [Errno 20] Not a
+  directory" until the link was deleted by hand. os.path.isdir follows a link, so the link
+  was handed to os.rmdir, which removes directory links only on Windows.

@@ -1,0 +1,52 @@
+id: DK-800f
+title: "Keep the second opinion working as the way you run your assistant changes"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Today's waiting assistant now, a standalone assistant later, same behaviour.
+
+  The second opinion comes from whichever way your assistant is connected: today
+  the kernel waits for your assistant to answer, and later a standalone assistant
+  run can step in without changing any step. Nothing new is sent outside your
+  machine and no new access is granted.
+depends_on:
+  - DK-800
+  - DK-800b
+  - DK-700a-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: planned
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800f-1
+  - DK-800f-2
+  - DK-800f-3
+  - DK-800f-4
+  - DK-800f-5
+implemented_by: []
+change_target: code
+risk_surface: internal
+documentation_triggers:
+  - component-diagram
+notes: |
+  Pluggable host answerer: today the kernel's durable host wait; later the DK-700
+  standalone CLI adapter (Claude Code / Codex CLI, DK-700a-2-ii). ADR-083 §8: no
+  new permission to contact an external service, send repository context or
+  change access rights. The swap must not require touching any consuming step.

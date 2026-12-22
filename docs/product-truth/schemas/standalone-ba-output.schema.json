@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Proposed AC batch in the invocation staging directory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "files"
+  ],
+  "properties": {
+    "files": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "description": "One file per AC under the staging root. The validator checks the actual content, identity, scope and links before publication.",
+        "pattern": "^[A-Z][A-Z0-9]*-[0-9]+[a-z]+-[0-9]+(?:-[a-z]+)?\\.yaml$"
+      }
+    }
+  }
+}

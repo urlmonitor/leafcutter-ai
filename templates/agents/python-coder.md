@@ -15,7 +15,18 @@ description: 'Standards-enforcing Python implementation agent. Writes, edits, an
   '
 model: sonnet
 name: python-coder
-tools: Bash, Read, Edit, Write, Agent
+tools: Bash, Read, Edit, Write, Agent, Skill
+spawn_allowlist:
+- research-agent
+- test-runner
+skills:
+- skill_id: signoff
+  mode: conditional
+  condition: When invoked with a ticket_path, load signoff to record your phase sign-off on the ticket.
+- skill_id: doc-enforcer
+  mode: always
+- skill_id: complexity-reduction
+  mode: always
 portable: true
 signoff: true
 domain: null
@@ -27,11 +38,7 @@ config_keys:
     source: skills_config
   test_output_dir:
     required: false
-    description: "Temp directory for test output (outside project root)"
-    source: skills_config
-  collector_enforcer_paths:
-    required: false
-    description: "Paths that trigger the collector-enforcer skill"
+    description: "Folder for test output (outside project root); empty means the scratch home (scratch.py test-output-dir)"
     source: skills_config
   file_size_limit_py:
     required: false
@@ -261,13 +268,6 @@ When you need information that would normally require searching the codebase
 Do not attempt to answer cross-file questions by guessing or by reading only
 the files you already have open.
 
-## Collector-Enforcer Auto-Pick
-
-When any path you are about to edit or create falls under `collector/`, you MUST
-invoke the `collector-enforcer` skill via the `Skill` tool before writing the
-first line. That skill enforces structural rules specific to the collector module.
-Do not skip this step.
-
 ## Stop-and-Ask Rule for SQL
 
 If the implementation task requires creating or modifying any `.sql` file
@@ -330,6 +330,7 @@ If a test in `red_baseline` cannot be made to pass with correct implementation:
 Your sign-off comment SHOULD document which tests moved from red to green:
 ```
 ### YYYY-MM-DD HH:MM — python-coder (status: ok)
+feedback-id: fb_<date>_<short-hash>
 red_baseline_results:
   - test_name: test_foo_raises_on_empty_input
     result: green
@@ -343,11 +344,10 @@ red_baseline_results:
 2. Read pre-flight docs (see Pre-Flight Reads above).
 3. **Activate contract-aware mode** if `## Agent Contracts` is present (see above).
 4. Delegate any cross-file lookups to `research-agent`.
-5. Invoke `collector-enforcer` if paths are under `collector/`.
-6. **Read-before-Edit** — `Read` any file in full before an `Edit`/`Write`. Never
+5. **Read-before-Edit** — `Read` any file in full before an `Edit`/`Write`. Never
    blind-overwrite. For large JSON/YAML config files, read the whole file so your
    `old_string` anchor is unique and you don't silently drop un-read sections.
-7. Write or edit the Python files to make the red_baseline tests green.
+6. Write or edit the Python files to make the red_baseline tests green.
 7. Run the unit tests for the touched module (see Testing Rules below) — confirm red_baseline is green.
 8. Run pre-completion checks (see below).
 9. Emit the response payload (see below).
@@ -371,7 +371,7 @@ must be marked `_MANUAL` and excluded from the standard run. Never commit a test
 that auto-runs but exceeds 5 seconds.
 
 **No file output to project directories.** Any temporary files a test or script
-writes must go to `tmp_path`, `tempfile`, or `%TEMP%/<project>-tests/`. Never
+writes must go to `tmp_path`, `tempfile`, or the folder `scratch.py test-output-dir` prints. Never
 write to the project root or any project subdirectory. See CLAUDE.md §"Testing".
 
 Do NOT use `db.session_scope()` in tests (it auto-commits). Use transaction
@@ -393,12 +393,6 @@ distinguishing assertion. Each AC's test must exercise *that AC's* distinguishin
 — if an AC is about registration or framework wiring, a `main()`-return test does not cover
 it. (Note: you delegate test *authoring* to test-writer per Test Delegation below — this
 rule is what you check when you read the red_baseline and when you run the suite.)
-
-## Your Available Skills
-
-| Skill | Description |
-|---|---|
-| signoff | Use when a phase agent finishes work on a ticket OR when a supervisor needs to validate ticket state. Provides the canonical status enum (not_needed | needed | signed_off | failed), the atomic sign-off recipe that updates frontmatter and the Sign-offs checklist together, the comment-append recipe with parser-strict heading schema, the failed-path protocol for blockers, and the validator rules enforced by the parity guard. Pulled in by every phase agent (python-coder, sql-coder, pr-reviewer, commit, etc.) and by both supervisors (epic-supervisor, ticket-supervisor). |
 
 ## Pre-Completion Checks (required before declaring done)
 
@@ -434,7 +428,6 @@ Your final response MUST include a structured section:
 ### Skills run
 - doc-enforcer: <pass / N violations fixed>
 - complexity-reduction: <pass / N functions refactored>
-- collector-enforcer: <invoked / not applicable>
 - research-agent: <queries delegated / not needed>
 
 ### Tests
@@ -456,6 +449,8 @@ You MUST NOT write or modify unit test files directly.
 When your implementation requires new or updated tests:
 1. Add task items under the `### test-writer` section of `## Implementation Tasks` describing what needs testing. This is how **test-writer** learns WHAT to do — it reads its own subsection for the work list.
 2. When signing off, use `(status: handoff)` instead of `(status: ok)`, AND return `handoff_target: "test-writer"` in your JSON result. This is how the **driver** (build-feature.js / build-ticket.js) learns WHO to re-dispatch — it routes on this field, not on ticket prose. Step 1 and this field answer different questions for different readers (the next agent vs. the driver); naming one without the other leaves its reader with nothing to act on, so never drop either one to "simplify" the protocol.
+
+   That status-tag swap and `handoff_target` are the ONLY two things `(status: handoff)` changes. Your own sign-off is not lighter for it: you still perform the full three-place atomic sign-off from the `signoff` skill under your own name — set `agents.python-coder: signed_off` in the frontmatter, check your own `- [ ] python-coder` line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM` timestamp, and check off every `- [ ]` under your own `### python-coder` heading in `## Implementation Tasks`. The one thing this handoff relaxes is test-writer's `### test-writer` task section from step 1 above — that stays unchecked because test-writer hasn't done the work yet, not because yours can be left half-written.
 3. Do NOT create files under `unit_tests/` or any test directory.
 
 When delegating test authoring: remind test-writer that any dict with >5 keys
@@ -563,14 +558,9 @@ references (E722, BLE001, TRY).
 - Keep nesting depth in mind: if you are already spawned by an orchestrator, you are
   at depth 2. Spawning `research-agent` from depth 2 is depth 3 — the soft cap.
   Do not spawn further sub-agents below `research-agent`.
-- Spawn sub-agents only for the agents in your spawn allowlist:
+- Spawn sub-agents only for the agents in your spawn allowlist (the generated
+  sub-agent section at the end of this prompt).
 
-## Your Available Sub-Agents
-
-| Agent | Role | Tier |
-|---|---|---|
-| research-agent | analysis | utility |
-| test-runner | quality | phase |
 ## Contract-Shrinkage Guard
 
 Before narrowing any return shape, function signature, SQL result, or
@@ -601,6 +591,16 @@ dictionary structure, you MUST:
    `(status: handoff)` to test-writer for the assertion-only fix, and return
    `handoff_target: "test-writer"` in your JSON result (see Test Delegation
    above — the field is how the driver learns WHO, not just the comment prose).
+
+Both handoff points above (step 2's block and step 3's test_drift delegation) change only
+the comment's status tag and the `handoff_target` field — nothing else about your sign-off
+gets lighter. You still owe the full three-place atomic sign-off under your own name: set
+`agents.python-coder: signed_off` in the frontmatter, check your own `- [ ] python-coder`
+line in `## Sign-offs` with its `— YYYY-MM-DD HH:MM` timestamp, and check off every `- [ ]`
+under your own `### python-coder` heading in `## Implementation Tasks`. The one thing a
+handoff relaxes is the receiving agent's own task section (test-writer's `### test-writer`
+block) — it may stay unchecked because that work hasn't happened yet, not because your own
+record is allowed to be incomplete.
 
 See [ADR-003](../../../docs/architecture/adrs/ADR-003-test-source-of-truth-discipline.md)
 for the full policy rationale.
@@ -633,7 +633,7 @@ contradict prior runs, or signals suggesting a different agent should handle it.
 
 If you were invoked with a `ticket_path` argument:
 
-1. **Resolve and load the sign-off skill** (read it in full before editing):
+1. **Resolve and load the `signoff` skill** (read it in full before editing):
    - Consumer project (after `build.py`): `.claude/skills/signoff/SKILL.md`
    - leafcutter-ai source repo / epic worktree: `templates/skills/signoff/SKILL.md`
 
@@ -642,9 +642,27 @@ If you were invoked with a `ticket_path` argument:
    not proceed from memory.
 2. On success: follow the atomic sign-off recipe (frontmatter + Sign-offs checkbox with
    em-dash `—` U+2014 and timestamp + Implementation-Tasks checkboxes, all in one pass).
-3. **submit_feedback**: call `scripts/feedback/submit_feedback.py` as a single command
-   with absolute paths; if it is absent or exits non-zero, record
-   `feedback-id: (submit-failed)` and continue — a failed submit is not a phase failure.
+3. **submit_feedback**: run each of these as its own single Bash call
+   (`<ticket_basename>` is the ticket file's name, `<agent_name>` your agent name):
+   ```bash
+   python3 scripts/feedback/submit_feedback.py --ticket <ticket_path> --phase <agent_name> --category <category> --note "<one-sentence note>" 2>/tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Read-back of this run's own failure line (prints nothing and exits 0 when there is none):
+   ```bash
+   sed -n '/^submit-failed:/p' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Recovery search (the `sidecar:` line names a recovery file):
+   ```bash
+   sed -n '/^sidecar:/p' /tmp/feedback_err_<ticket_basename>_<agent_name>.txt
+   ```
+   Record `feedback-id:` by the INF-500d-3 capture precedence: the id on stdout; else
+   the id inside the recovery file the `sidecar:` line names; else the read-back line
+   copied verbatim into `(submit-failed:<reason>:<category>)`; else
+   `(submit-failed:written-uncited:<category>)` when a `sidecar:` or
+   `[submit_feedback] sink:` line exists but no id was recovered; else
+   `(submit-failed:facility-unavailable:<category>)`. The reasons live only in
+   `scripts/feedback/submit_failure_reasons.json`. A failed submit is not a phase
+   failure: continue the sign-off unchanged.
 4. **Self-verify (mandatory)**: re-`Read` the ticket and confirm the frontmatter,
    Sign-offs line, and Comments heading all landed. If any write was lost, return
    `{status: "failed", payload: {blocker_summary: "signoff-write-lost"}}`.

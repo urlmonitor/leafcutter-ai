@@ -185,10 +185,14 @@ covered_by:
   - BP-100k-3-iv
   - BP-100k-3-v
   - BP-100k-3-vi
-  - unit_tests/commit_guardian/test_bp_100k_3.py
+  - BP-100k-3-vii
+  - unit_tests/commit_guardian/bp_100k_3/test_bp_100k_3_build_drift_reporting.py
+  - unit_tests/commit_guardian/bp_100k_3/test_bp_100k_3_exemption_registry.py
+  - unit_tests/commit_guardian/bp_100k_3/test_bp_100k_3_function_and_main.py
 implemented_by:
   - tickets/00_inbox/epics/EPIC-BuildPipelinePhantomRemediation/08_bp100k3_drift_gates_report_gaps_not_passes.md
   - templates/scripts/commit_guardian/_drift_exemptions.py
+  - templates/scripts/commit_guardian/_drift_scan_population.py
   - templates/scripts/commit_guardian/check_build_drift.py
   - templates/scripts/commit_guardian/check_output_drift.py
   - templates/scripts/commit_guardian/commit_guardian.json

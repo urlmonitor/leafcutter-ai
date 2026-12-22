@@ -1,0 +1,57 @@
+id: RM-100f-4
+title: "A phase that everything converges on is flagged as an integration risk"
+component: roadmap
+components:
+  - roadmap
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the health check reads its convergence threshold from a single declared value,
+    and that value is set to 3 for this run
+  And phase_9 declares prerequisites in three different lanes — phase_2, phase_5 and
+    phase_8
+  And phase_7 declares exactly two prerequisites, and phase_6 declares one
+  When the roadmap health check is run
+  Then phase_9 is reported as a convergence point, naming all three prerequisites and
+    the lanes they come from, and stating that it cannot start until all three land
+  And phase_7 and phase_6 are not reported, because each has fewer incoming
+    prerequisites than the declared threshold
+  And the finding states the count of incoming prerequisites for each phase it reports,
+    so the riskiest convergence point is identifiable
+  And the finding states the threshold value it applied, taken from that same declared
+    value rather than written into the message
+  And when the declared value is changed to 2 and nothing else is edited, phase_7 is
+    reported on the next run and phase_6 is still not, and the finding states 2 as the
+    threshold it applied — so the reported set follows the declared value exactly, at
+    the boundary in both directions
+  And changing the declared value changes nothing else the health check reports
+depends_on:
+  - RM-100f
+doc_links:
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-100a-4
+  contract: "The declared cross-lane prerequisite edges, counted per receiving phase"
+origin_agent: business-analyst
+created: 2026-08-13
+amended_by:
+  - "2026-08-13 [business-analyst]: criteria made testable in response to a review finding. Previously the only constraint on the threshold was that the finding print it, which a test can assert without the threshold being right or even being used. The criteria now pin the BEHAVIOUR RELATIVE to the threshold — reported at the value, not reported below it, and the reported set follows the value when it changes — which is fully testable at the boundary while leaving the number itself to the IT PO."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  The default value of the convergence threshold is deliberately not fixed here; the
+  converged design names high fan-in as a signal without setting a number, and inventing
+  one would be the BA guessing. The value 3 in the Given is a test setting, not the
+  product default. What IS fixed is that the threshold is a single declared value the
+  finding both applies and reports, so a test can drive it and observe the boundary.

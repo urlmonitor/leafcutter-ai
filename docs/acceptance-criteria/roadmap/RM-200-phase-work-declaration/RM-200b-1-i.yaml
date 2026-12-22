@@ -1,0 +1,69 @@
+id: RM-200b-1-i
+title: "A phase that claims retired work is told so, and keeps counting nothing"
+component: roadmap
+components:
+  - roadmap
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given phase_3 names a requirement root that exists in the store but has been
+    replaced — it names its replacement and is no longer live
+  When the roadmap is validated
+  Then validation succeeds: naming a retired root is not the same fault as naming one
+    that does not exist, which RM-200b-1 refuses outright
+  And when the roadmap audit is run, it reports an advisory finding naming phase_3,
+    the retired root, and the replacement that root names, so the reader is told the
+    edit to make
+  And the retired root contributes nothing to phase_3's product areas and nothing to
+    its delivery progress — a phase that names only retired roots reports the same
+    four counts as a phase whose named roots hold no countable items, and is not
+    reported as nought per cent done on work that no longer exists
+  And the replacement is NOT followed: phase_3's work does not silently become the
+    replacement's tree, because what a phase contains is decided only by what the
+    phase itself names
+  And when phase_3 names both the retired root and its live replacement, the finding
+    is still reported for the retired root and the live replacement is counted once
+  And when phase_3 names a root that was live at the time it was written and is
+    retired later, the finding appears on the next audit with no edit to the roadmap
+depends_on:
+  - RM-200b-1
+  - RM-200a-1
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/roadmap.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: RM-200a-1
+  contract: "The resolved per-phase selection, whose named roots this AC classifies as live or retired before they are counted"
+origin_agent: business-analyst
+created: 2026-12-16
+amended_by:
+  - action: ported
+    agent: business-analyst
+    date: '2026-12-16'
+    reason: "Re-authored from RM-100d-3-ii (now superseded_by RM-200b-1-i). Criteria carried across verbatim, all seven clauses; the cross-reference to the not-found refusal now names RM-200b-1. Re-parented from the selection L2 to the reference-validation L2, whose edge case it is (exists-but-retired versus does-not-exist). Priority high kept from the original."
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: >-
+  Ported from RM-100d-3-ii on 2026-12-16 (RM-200's port list named six records and
+  omitted this one; it is ported here so nothing is lost). Decision recorded on the
+  original 2026-08-13 — advisory finding, not hard error and not silent
+  zero-progress. A hard error would break a roadmap whenever a requirement is retired
+  elsewhere, which is an edit the plan's owner did not make and may not know about; a
+  silent zero would quietly under-report a phase's progress forever. The advisory keeps
+  the roadmap valid and names the exact edit. This AC covers only the roadmap and
+  claimed-work side; the requirement-store side of retirement — what "replaced" means
+  and how a replacement is recorded — is owned by the AC-store tree and is
+  deliberately not restated here.

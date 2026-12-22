@@ -1,0 +1,46 @@
+id: DK-700f-3
+title: "Sequence diagram: direct run versus one-node automated-flow run on the same input"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the same recorded assignment input,
+  When the sequence diagram is produced,
+  Then it compares the direct run and the one-node automated-flow run
+  side by side,
+  And it marks the shared contract edges and the single shared library entry
+  both paths call.
+depends_on:
+  - DK-700f
+  - DK-700f-1
+  - DK-700f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-agent-execution.flow.json
+    relationship: related
+    status: exists
+    relevance: "The graphParity and directSuppliedInput branches the diagram depicts."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 5 — shared library entry across surfaces shown on the diagram."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  Documentation AC for DK-700f documentation_triggers: sequence-diagram.

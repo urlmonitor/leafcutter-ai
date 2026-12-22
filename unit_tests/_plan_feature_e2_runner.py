@@ -115,7 +115,11 @@ class SourceParseError(Exception):
 def read_e2_source() -> str:
     """Return the full text of the E2 runtime plan-feature.js file."""
     try:
-        return E2_PLAN_FEATURE_JS.read_text(encoding="utf-8")
+        # BO-4300c-3: the template carries an EMPTY WORKSPACE-ANSWER marker pair the build fills from the single
+        # tracked source; fill it the same way here so the body that runs has its shared helpers.
+        from _workflow_engine_harness import _fill_workspace_answer
+
+        return _fill_workspace_answer(E2_PLAN_FEATURE_JS.read_text(encoding="utf-8"))
     except OSError as exc:
         msg = f"Cannot read E2 plan-feature.js at {E2_PLAN_FEATURE_JS}: {exc}"
         raise NodeScriptError(msg) from exc
@@ -219,6 +223,24 @@ def _run_node(script_text: str, timeout: int) -> subprocess.CompletedProcess:
 _AGENT_SHIM_JS_TEMPLATE = """
 const __workspacePermissionDefault = __DEFAULT_WORKSPACE_PERMISSION_RESPONSE__;
 const __worktreeSetupDefaults = __DEFAULT_WORKTREE_SETUP_RESPONSES__;
+// ACD-1300e-3-iii: pauseAtGate's persist read-back must carry every field the run sent. A mock that answers
+// `pause-persist-verify` with a bare identity stub (a record with no `status`, or none) means "the pause was
+// stored", so the stub is answered with the record the preceding `pause-persist` command carried; a record with
+// a `status` is a deliberate read-back and is returned untouched.
+let __lastPersistPrompt = null;
+const __echoSentPauseRecord = (label, reply) => {
+  try {
+    if (typeof label !== 'string' || !/^pause-persist-verify(-retry-[0-9]+)?$/.test(label)) { return reply; }
+    if (!reply || typeof reply.stdout !== 'string' || reply.exit_status !== 0 || __lastPersistPrompt === null) { return reply; }
+    const parsed = JSON.parse(reply.stdout);
+    if (!parsed || parsed.exists !== true) { return reply; }
+    if (parsed.record && typeof parsed.record === 'object' && parsed.record.status !== undefined) { return reply; }
+    const at = __lastPersistPrompt.indexOf('--record-encoded');
+    if (at < 0) { return reply; }
+    const token = __lastPersistPrompt.slice(at + '--record-encoded'.length + 1).split(/[ \\r\\n]/)[0];
+    return Object.assign({}, reply, { stdout: JSON.stringify(Object.assign({}, parsed, { record: JSON.parse(decodeURIComponent(token)) })) });
+  } catch (e) { return reply; }
+};
 const __agentShim = async (promptOrOpts, opts) => {
   const __realAgentType = (opts && opts.agentType) || '';
   const __label = (opts && opts.label) || null;
@@ -227,12 +249,16 @@ const __agentShim = async (promptOrOpts, opts) => {
     label: __label,
     input: { instructions: (typeof promptOrOpts === 'string') ? promptOrOpts : '' },
   };
-  const __mockResult = await mockAgent(call);
+  if (typeof __label === 'string' && /^pause-persist(-retry-[0-9]+)?$/.test(__label)) { __lastPersistPrompt = call.input.instructions; }
+  const __mockResult = __echoSentPauseRecord(__label, await mockAgent(call));
   const __isDeliberateOverride = (
     __mockResult &&
     typeof __mockResult === 'object' &&
-    typeof __mockResult.output === 'string' &&
-    Object.prototype.hasOwnProperty.call(__mockResult, 'exit_code')
+    ((typeof __mockResult.output === 'string' &&
+      Object.prototype.hasOwnProperty.call(__mockResult, 'exit_code')) ||
+     (typeof __mockResult.stdout === 'string' &&
+      Object.prototype.hasOwnProperty.call(__mockResult, 'exit_status')) ||
+     __mockResult.declined === true)
   );
   if (call.label === 'resolve-workspace-setup-permission' && !__isDeliberateOverride) {
     return __workspacePermissionDefault;
@@ -398,6 +424,9 @@ def run_isolated_e2(
     names = list(func_names)
     if "parseAgentJson" not in names:
         names = ["parseAgentJson", *names]
+    # BO-4300a-1-ia: extracted functions quote interpolated paths with the shared makerQuote helper (consumer_drift).
+    if "makerQuote" not in names:
+        names = ["makerQuote", *names]
     snippets = [extract_js_function(source, name) for name in names]
     script = "'use strict';\n" + "\n".join(snippets) + "\n" + driver_js
     proc = _run_node(script, timeout=timeout)

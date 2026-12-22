@@ -1,0 +1,42 @@
+id: DK-700c-2-i
+title: "Report an authorized query that matches nothing as an explicit not-found"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given an authorized query that matches nothing,
+  When the gather runs,
+  Then an explicit not-found is reported for that query,
+  And not-found is kept distinct from a denial and from a budget-dropped result.
+depends_on:
+  - DK-700c-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/standalone-context-retrieval.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "missingEvidence branch — an explicit not-found, kept distinct from a denial."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "Decision 3 / Operational — no_evidence requires a successful search; denial is not absence."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-20
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Sources: standalone-context-retrieval/missingEvidence. Negative case; distinct disposition.

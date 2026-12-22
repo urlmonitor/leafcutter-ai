@@ -26,7 +26,14 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-_JSONL_DEFAULT = Path(__file__).resolve().parents[3] / "debugging" / "logs" / "feedback.jsonl"
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)  # trend_report and tests load this file by path
+
+import feedback_reader  # noqa: E402
+import feedback_sink  # noqa: E402
+
+_OUTPUT_ROOT, _COPY_ROOT = feedback_sink.reader_root(__file__)
 
 
 # ---------------------------------------------------------------------------
@@ -367,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         argv: Argument list. When None, uses sys.argv[1:].
 
     Returns:
-        int: Exit code (0 always — read-only, no validation failures).
+        int: Exit code (0 on success, 1 when no declared sink can be determined).
     """
     parser = argparse.ArgumentParser(
         description="Query and aggregate feedback.jsonl entries.",
@@ -388,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--jsonl",
         default=None,
-        help=f"Override JSONL input path. Default: {_JSONL_DEFAULT}",
+        help="Override JSONL input path. Default: feedback_sink from the build-time declaration.",
     )
     parser.add_argument(
         "--format",
@@ -418,8 +425,12 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
-    jsonl_path = Path(args.jsonl) if args.jsonl else _JSONL_DEFAULT
+    paths = feedback_reader.resolve(_OUTPUT_ROOT, "aggregate", _COPY_ROOT, feedback_sink=args.jsonl)
+    if paths is None:
+        return 1
+    jsonl_path = paths["feedback_sink"]
     all_entries = _read_jsonl(jsonl_path)
+    feedback_reader.report("aggregate", jsonl_path, len(all_entries), None if args.jsonl else _OUTPUT_ROOT)
 
     filtered = filter_entries(
         all_entries,
@@ -454,6 +465,9 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-15 15:00 [python-coder]: _OUTPUT_ROOT now comes from feedback_sink.reader_root, so a copy of this
+#   script in an ordinary directory finds its install's declaration by the rule submit_feedback uses; the
+#   copy root is passed to feedback_reader.resolve for the refusal. Linked and in-install runs unchanged. (AC INF-500d-4-xiv)
 # - 2026-06-03 10:30 [TICKET-20260603-AutoResolveFeedbackOnTicketCreate]: Add --json shorthand flag. (#TICKET-20260603-AutoResolveFeedbackOnTicketCreate)
 #   business-analyst.md Step 1.5 uses `aggregate.py --unresolved --json` to obtain a
 #   plain JSON list of unresolved entries. Added --json as a distinct flag (not an alias
