@@ -1,0 +1,64 @@
+id: ACD-2600a
+title: "Decide at your own pace"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every decision waits for you, and nothing is approved until you say so in full.
+
+  You can put off the final approval and the planning simply waits. Approving
+  without a valid priority keeps the question open, and running out of rounds of
+  changes still leaves you the choice to approve, ask for another draft, or stop.
+depends_on:
+  - ACD-2600
+  - BO-4600b
+  - BO-4600d
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - state-diagram
+  - how-to
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decisions 11 and 14.
+
+  FINAL GATE, JS parity (decision 11, all three adopted):
+    1. defer keeps the run paused (waiting for a person), not completed;
+    2. approve without a priority keeps the gate open; an invalid priority is refused,
+       the gate stays open and nothing is written;
+    3. the rule-check redraft and the person's edit get SEPARATE one-time budgets: a
+       rule-check redraft never uses up the person's edit, and vice versa.
+
+  EDIT CAP (decision 14; D9 of the architect's proposal): when the edit budget is
+  used up, the gate stays open with approve / redraft / cancel instead of aborting.
+  A DELIBERATE change from the JS route: the old abort's parity test is rewritten, not
+  carried (ADR-086 §5.2 still applies to every other gate behaviour).
+
+  ALSO HERE: the covered-route gate (cancel / amend / force) and every other gate in
+  the flow (ptGate, gatePo, gateBa, finalGate) use the same per-gate options from the
+  shared question shape (BO-4600, decision 8: the question type gains artifact_paths
+  and per-gate options). An answer that arrives after its question has moved on is
+  BO-4600d's shared refusal. The "cite" confirmation gate is ACD-2600d's.
+
+  FIRST-DELIVERY SLICE: the gate L2s are part of the walking-skeleton order (priority
+  high, see ACD-2600 notes).

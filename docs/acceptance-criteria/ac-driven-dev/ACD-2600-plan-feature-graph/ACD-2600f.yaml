@@ -1,0 +1,96 @@
+id: ACD-2600f
+title: "Today's planning keeps working until the new one is proven"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  You keep the planning you have until the new one proves itself on real work.
+
+  The new planning takes over only after every problem the old one ever had is
+  checked again and one real feature has been planned end to end with you answering.
+  Only then is the old planning removed, and any plan you left paused in it is named
+  to you as no longer resumable, never silently dropped.
+depends_on:
+  - ACD-2600
+  - ACD-2600a
+  - ACD-2600b
+  - ACD-2600c
+  - ACD-2600d
+  - ACD-2600e
+  - ACD-1300e
+  - BO-4600a
+  - BO-4600c
+  - DK-700a-5-x
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600f-1
+implemented_by: []
+documentation_triggers:
+  - how-to
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 2 second feature ("all roles live, KI parity tests, one real run
+  answered in Atlas, then JS removal"), settled list (coexistence), ADR-086 §5
+  (parity), §6 (retirement), §8 (paused runs). ADR-086 §9 requires every route L1 to
+  carry §5 as explicit criteria and §8 as its retirement criterion; they live here.
+
+  COEXISTENCE. Until retirement `leafcutter run plan-feature` is opt-in, the JS route
+  stays canonical, and the /plan-feature skill is untouched.
+
+  PARITY (§5).
+    - All nine planning roles run live through the ADR-083 runner (DK-700a-5-x).
+    - Every regression test of plan-feature's known issues, OPEN AND RESOLVED, runs
+      green against the graph. A test that only greps plan-feature.js does not move; a
+      test that runs a graph node re-proves its behaviour (CLAUDE.md "Verify
+      Behaviorally, Not by Grep"). The KI inventory is part of this L1. Starting set,
+      not complete: KI-ACD-20261009-resume-reclassifies,
+      KI-ACD-20261009-resume-reads-own-drafts-as-orphans,
+      KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages,
+      KI-ACD-20261022-rule-check-resolves-the-store-root-against-the-session-cwd,
+      resolved KI-BO-20260928-pause-verify-rejects-an-enveloped-read-back,
+      resolved KI-BO-20261022-pause-persist-failed-at-gate-ba-in-a-maker-workspace,
+      KI-BO-20260928-stage-commit-leaves-the-edited-parent-unstaged, ACD-1300e-1 and
+      -2, and, if PR #1509 merged, ACD-1300e-3-i..vi (ADR-086 §7.4).
+    - The deliberate change in ACD-2600a (edit cap keeps the gate open) is not a
+      parity failure; its old-abort test is rewritten.
+    - Real run (§5.3): one end-to-end run on a real request in a maker workspace, gates
+      answered by a person through Atlas (BO-4600a/c), producing a real commit and PR,
+      recorded by run id. What does not count is ACD-2600f-1.
+
+  RETIREMENT (§6). After the real run passes, plan-feature.js is removed in its OWN
+  change containing only the .js file, tests that exercise only the JS body, _shared/
+  blocks left with no consumer (workspace-answer.js goes last, with the last route),
+  and the entry-point switch including the /plan-feature skill's JS path. No behaviour
+  change rides along.
+
+  PAUSED JS RUNS (§8). Pause records are never migrated into the checkpointer. The
+  retirement change, or the install update delivering it, names every remaining
+  plan-feature pause record by run id and states it can no longer be resumed; no record
+  is deleted silently. pause_store.py goes with the last JS route that pauses
+  (finalize or plan-feature, whichever retires later). Open: ADR-086 OQ4, whether
+  plan-feature pause records name their route.
+
+  TIER RULE (ADR-086 §2): tier 1. Finalize (tier 2) and fast-lane-ship / quick-fix
+  (tier 3) wait for this real run.

@@ -1,0 +1,147 @@
+id: ACD-2600
+title: "Plan a feature once, stop anywhere, and never lose a draft or an answer"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Feature planning that keeps its place, whatever stops it.
+
+  You describe a feature and the planning works through it on its own: it drafts
+  the requirements and any designs they need, asks you at each decision, and keeps
+  every stage you approve. You can walk away at any question, answer later, and
+  the planning carries on exactly where it stopped, without asking again or
+  forgetting what you already decided. When something goes wrong you learn what
+  failed and how to carry on, and the same planning works on its own or as one
+  step of a bigger job.
+depends_on:
+  - ACD-300
+  - ACD-2500
+  - BO-4600
+  - ACS-1900
+  - ACS-1800
+  - BO-4500c
+  - DK-700f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-078-plan-feature-pause-resume-runtime.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600a
+  - ACD-2600b
+  - ACD-2600c
+  - ACD-2600d
+  - ACD-2600e
+  - ACD-2600f
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  WHAT THIS IS (product-owner, 2026-12-22, reworked after BrainCandy's review the
+  same day). /plan-feature rebuilt as its own LangGraph graph (ADR-078 option C,
+  ADR-084, ADR-086 tier 1). Binding source: BrainCandy's decisions 1-22 in
+  /tmp/claude-scratch/plan-feature-graph-decisions.md. L0/L1 text is outcome-only
+  (decision 17); every technical decision lives in these notes and the L1 notes, and
+  moves down to L2/L3 and the IT-PO fields.
+
+  BLUEPRINT. Flow leafcutter/plan-a-feature-langgraph (v2, branch
+  ac/plan-feature-langgraph-flow @ cdc5d2eca): 20 steps, 13 branches, 33 acceptance
+  scenarios, 13 missing_bindings. Steps: request, startRun, ensureWorkspace
+  (worktree.py ensure; every path from its answer), triage (strategic / behavioral /
+  technical / covered; covered-route gate answers cancel / amend / force), classifyPt,
+  draftPt (mock data, mockup, flow, in that fixed order), publishProposals, ptGate,
+  commitStage (commit_changes.py --supervised --run, subject plan-feature(STAGE):
+  component), authorPo, ruleCheck (requirement_rule_check.py --stage), gatePo,
+  authorBa, gateBa, authorItpo, designPrepass, designTests (IT PO hand-back, at most two
+  rounds), finalGate (approve_acs.py --dry-run preview), approveAcs, deliverBranch.
+  The flow's note that ADR-083 is "Proposed" is outdated: it is accepted.
+
+  FIRST-DELIVERY SLICE (decisions 2 and 18). The walking skeleton is NOT an AC; it is
+  a delivery order. Build first the L2s that give the whole path end to end: every
+  step and gate above, pause and resume from the checkpoint, per-stage commits and the
+  final approval, with the business analyst running live (DK-700f-1 thin graph node,
+  runner.run_assignment) and the other eight roles stood in by the scripted provider.
+  The BA gives those L2s priority high. Rehearsed runs prove the path but never count
+  toward the switch-over (ACD-2600f-1).
+
+  ARCHITECTURE (settled, decisions 5-8).
+    - Entry `leafcutter run plan-feature` (resume and status through `leafcutter
+      resume|status <run-id>`); the graph lives in kernel/routes/plan_feature/ and adds
+      its own package-boundary entry. The shared runtime is kernel/graph_runtime/
+      (BO-4600e).
+    - Gates pause with interrupt(); answers pass check_submission and the ledger;
+      only Atlas and the terminal count as a person (BO-4600a-d).
+    - Deterministic steps run as argv subprocesses; no Jev step; no shell-runner.
+    - Agents write proposal batches only to their output folder; the apply_proposals
+      step (ACS-1900) lands them in the workspace. Field changes to existing records
+      go through the ACS-1800 writer. Approval through approve_acs.py. The work_status
+      writer stays separate.
+    - Standalone runs deliver the branch through open_pr.py (BO-4500c); embedded runs
+      open no PR (ACD-2600e).
+    - Coexistence: the graph route is opt-in; the JS route stays canonical and the
+      /plan-feature skill is untouched until ACD-2600f retires it. Graph code never
+      calls pause_store.py (ADR-086 §3).
+
+  PLACEMENT (decision 1). A new L0 in ac-driven-dev. The ADR-086 build_orchestration
+  umbrella is NOT authored yet; when it is, its slot (b) points here and does not
+  restate this tree, and its slot (a) points to BO-4600, ACS-1900, ACS-1800 and
+  BO-4500c.
+
+  L1 MAP (decision 17).
+    a  decide at your own pace (final-gate parity, edit cap, separate budgets)
+    b  stop and pick up where you left off (resume, missing workspace, moved branch)
+    c  know why it failed and carry on (node-failure model, decision 13)
+    d  linked to the right flow or deliberately none (decision 15)
+    e  plan as one step of a bigger job (decision 3)
+    f  today's planning keeps working until the new one is proven (cutover;
+       ADR-086 §5, §6, §8), with L2 f-1 "stand-in runs never count as proof"
+
+  CROSS-TREE PREREQUISITES.
+    - ACD-300 (plan-feature behaviour to reproduce), ACD-2500 (per-role stage
+      contracts), BO-4600 (answering and run control), ACS-1900 (approved drafts land
+      exactly as reviewed), ACS-1800 (record writer; on origin/main, NOT on this branch
+      until main is merged, decision 22), BO-4500c (open_pr.py), DK-700 (another
+      session; reference only): DK-700f-1 thin node, DK-700a-2 typed results, DK-700a
+      assignment contract, DK-700a-5-x the nine planning roles.
+
+  ACD-1300d retired 2026-12-22 as superseded by BO-4600 (decision 19); ACD-1300e now
+  depends on BO-4600.
+
+  ROADMAP. phase_langgraph_migration (decision 21). That phase id does NOT exist in
+  docs/roadmap.json on this branch or on origin/main as of 2026-12-22; nothing
+  validates roadmap_phase, so it fails silently until the phase is added.
+
+  ID. ACD-2600 is the next free hundred after ACD-2500 (branch and origin/main;
+  `git log --all -S` empty; shared main tree clean). Re-verify at merge (KI-ACD-008).

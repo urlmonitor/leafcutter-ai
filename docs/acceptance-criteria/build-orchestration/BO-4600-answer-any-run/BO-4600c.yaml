@@ -1,0 +1,69 @@
+id: BO-4600c
+title: "Only your own answer counts"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Approvals count only when they came from you, never from an assistant.
+
+  Every answer keeps a note of the way it arrived. An assistant may start a piece of
+  work and follow its progress, but an answer or a stop it sends is turned away as
+  not coming from you.
+depends_on:
+  - BO-4600
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target:
+  - code
+  - config
+risk_surface: auth
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 8 (answer type gains channel_proof), settled list ("Only Atlas and
+  the terminal count as a person"), ADR-085 §3 and §5.
+
+  WHAT IT MEANS TECHNICALLY.
+    - Per-install answer key: 32 random bytes at <user config dir>/leafcutter/answer.key,
+      mode 0600, never under the repository, a workspace, the durable log root or the
+      run root (§3.3).
+    - channel_proof = HMAC-SHA256(key, run_id | interaction_id |
+      expected_state_revision | channel | sha256(canonical response)); recomputed by
+      the submission service, channel set only on a match (§3.4). Only Atlas's
+      server-side handler (`atlas`) and `leafcutter answer` (`terminal`) compute it.
+    - Every accepted ledger entry records its verified channel: atlas, terminal,
+      host_node or session. A human answer without a verified person channel is
+      rejected with the new stable code channel_unverified, after actor_mismatch and
+      before the full-model parse (§3.2). actor.kind, relayed_by and any
+      submitter-written channel field never count. Approver recorded as human only on
+      atlas or terminal (ADR-060 §2).
+    - Sessions may start and read runs; they may not answer or cancel (§5.1-5.2). The
+      installed kernel skill stops relaying and lists no answer path; installed
+      settings deny the key path and the answer command; host-CLI nodes are launched
+      with those deny rules and no TTY (§3.6, §5.3).
+    - Residual risk accepted exactly as ADR-085 §3.7 states it (same OS user); do not
+      promise more.

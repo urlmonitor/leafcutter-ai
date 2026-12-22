@@ -1,0 +1,95 @@
+id: BO-4600
+title: "Every piece of work waits for you in one place, and carries on the moment you answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Answer anything that is waiting on you yourself, in one place, with nobody in between.
+
+  When automated work needs a decision, the question waits beside the work it is
+  about, in Atlas or at your terminal. You answer once, the work carries on by
+  itself, and nobody else can answer in your place. Planning, finishing and quick
+  fixes all wait and continue the same way, so an improvement to how you answer
+  reaches all of them at once.
+depends_on: []
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600a
+  - BO-4600b
+  - BO-4600c
+  - BO-4600d
+  - BO-4600e
+implemented_by: []
+change_target:
+  - code
+  - infrastructure
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  WHAT THIS IS (product-owner, 2026-12-22, reworked after BrainCandy's review the
+  same day). The shared goal for answering a run's questions (decision 4: "its own
+  shared goal in ADR-086's shared-steps slot (the extracted answer core, `leafcutter
+  answer`, Atlas run control). Plan-feature, finalize and quick-fix depend on it").
+  It also carries the shared graph runtime (decision 5) and the detached resume
+  (decision 6), which no other tree owns. L0/L1 text is outcome-only (decision 17);
+  LangGraph, graph_runtime, the shared core, the ledger split, the run lock and the
+  HMAC move to L2/L3 and the IT-PO fields. Their detail is in the L1 notes.
+
+  L1 MAP (decision 17).
+    a  see everything waiting on you (Atlas run list, `leafcutter answer` listing,
+       artifact paths beside each question)
+    b  answer once and the work continues (answer from Atlas or the terminal, then a
+       detached resume)
+    c  only your answer counts (person channel, channel proof, sessions refused)
+    d  a stale or duplicate answer changes nothing and tells you why (shared answer
+       core, late-answer refusal, run lock)
+    e  start, check and continue any run the same way (run / resume / status verbs,
+       kernel/graph_runtime package, checkpoint, restart mechanics)
+
+  WHY build-orchestration AND NOT decision-kernel. The code lands under
+  kernel/graph_runtime/ and index.yaml maps kernel/**/*.py to decision-kernel by
+  directory pattern. Rejected anyway: ADR-084 §7 says route graphs are NOT the kernel
+  decision scheduler, decision-kernel describes intake and decision runs, and ADR-086
+  §9 puts the umbrella whose slot (a) this goal fills in build_orchestration.
+  decision_kernel stays in `components` (the answer core is extracted from
+  kernel/interaction/).
+
+  RELATION TO THE ADR-086 UMBRELLA. Not authored yet. When it is, its slot (a) MUST
+  depend_on BO-4600, ACS-1900 (approved drafts land exactly as reviewed), ACS-1800
+  (record writer) and BO-4500c (open_pr.py) without restating them; its slot (b)
+  points to ACD-2600.
+
+  SUPERSEDES ACD-1300d (decision 19, applied 2026-12-22): BO-4600a and BO-4600b
+  deliver "one place to see everything agents are waiting on" for every route.
+
+  ROADMAP. phase_langgraph_migration (decision 21); that phase id does NOT exist in
+  docs/roadmap.json yet (branch and origin/main, 2026-12-22).
+
+  ID. BO-4600 is the next free hundred after BO-4500 (branch and origin/main;
+  `git log --all -S` empty; shared main tree clean). Re-verify at merge (KI-ACD-008).

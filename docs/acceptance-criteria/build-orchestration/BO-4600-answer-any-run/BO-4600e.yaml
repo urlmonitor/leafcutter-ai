@@ -1,0 +1,84 @@
+id: BO-4600e
+title: "Start, check and continue any piece of work the same way"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every kind of work starts, reports how it is doing, and continues the same way.
+
+  Whether it is planning, finishing or a quick fix, you use the same few commands,
+  and work that stopped after a pause, a crash or a fix you made carries on from its
+  last finished step. This works in every project Leafcutter is installed into.
+depends_on:
+  - BO-4600
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - component-diagram
+  - state-diagram
+change_target:
+  - code
+  - infrastructure
+  - dependency
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 5 (code home) and ADR-084 §1.2, §5, §6, §8; the route-neutral half
+  of decision 13.
+
+  WHAT IT MEANS TECHNICALLY.
+    - New shipped package kernel/graph_runtime/: the run folder; the verbs
+      `leafcutter run <route>`, `leafcutter resume <run-id>`, `leafcutter status
+      <run-id>` and `leafcutter answer` (behaviour in BO-4600a/b); the gate node; the
+      agent-node adapter; the step-script node; the extracted answer core (BO-4600d).
+      The verbs extend the one launcher templates/bin/leafcutter; no second entry point
+      (ADR-084 §1.2).
+    - The checkpointer moves into kernel/graph_runtime/; the old path
+      kernel.persistence.checkpointer re-exports it, so there is still exactly ONE
+      factory (open_checkpointer, thread_id = run id; ADR-084 §5.1).
+    - Run folder <operational_log_root>/runs/<run-id>/ with checkpoints.sqlite and the
+      kernel run-store layout; root read through sink_resolution.py --print-location
+      root (§5.2). Resume loads the checkpoint, never rescans git or the AC store
+      (§5.3).
+    - RunRecord gains route, graph_version and failure (decision 13; no new enum
+      value).
+    - Package boundary gains two entries (decision 5): kernel/graph_runtime here,
+      kernel/routes/plan_feature with ACD-2600. langgraph and
+      langgraph-checkpoint-sqlite ship in an install-relative requirements file pinned
+      to requirements-dev.txt (start: PR #1513's
+      templates/bin/requirements-standalone-graph.txt), covered by the intra-package
+      closure guard (§6.1-6.2). E2 routes keep working without them (§6.3).
+    - Tracing through the kernel Tracer; Langfuse only when installed and configured,
+      never blocking (§8).
+
+  ROUTE-NEUTRAL RESTART (decision 13, accepted; to be written into ADR-084 as §9
+  "Node failure and restart", not yet written):
+    - `leafcutter resume` is the only restart verb; no --from <step>.
+    - Each node attempt in <stage>/attempt-<n>/ with an atomic result.json marker;
+      attempt number read from disk.
+    - Crash mid-call: status running but run lock free; resume re-runs the node; a
+      COMPLETED attempt is adopted without re-running the agent.
+    - Resume requires the exact graph_version the run started with.
+    - Before a restart the person may change provider, tier, limits or environment,
+      never graph state.
+  Which failure gets which handling is per route (plan-feature: ACD-2600c).

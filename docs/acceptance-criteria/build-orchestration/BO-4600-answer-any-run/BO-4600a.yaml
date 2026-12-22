@@ -1,0 +1,72 @@
+id: BO-4600a
+title: "See everything that is waiting on you"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  One list shows every piece of work, what it is doing, and what it needs from you.
+
+  Each waiting question is shown in full, next to the requirements and designs it is
+  about. You can see the list in Atlas or at your terminal, so nothing waits unseen
+  when Atlas is closed.
+depends_on:
+  - BO-4600
+  - BO-4600e
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+change_target:
+  - ui
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 4 (Atlas run control, `leafcutter answer`), decision 8 (artifact
+  paths), ADR-085 §1.1, §1.3, §2.1, §2.4, §4.
+
+  WHAT IT MEANS TECHNICALLY.
+    - Atlas run list: route, state (running, waiting for a person, waiting for a host
+      node, completed, failed and restartable, failed, cancelled) and any pending
+      interaction (ADR-085 §1.1).
+    - Pending questions are read read-only from the run-store files under
+      <operational_log_root>/runs/<run-id>/ (run.json, interactions/,
+      submissions/); the checkpoint database is never opened for writing (§2.1).
+    - The question is the graph's own interrupt() payload. Decision 8: the question
+      type gains artifact_paths and per-gate options; Atlas links each path to /atlas
+      or /flows/<id> (§1.3).
+    - `leafcutter answer` lists pending interactions across runs and prints the full
+      question with its artifact paths (§2.4). Every run stays answerable without
+      Atlas.
+    - Atlas binds 127.0.0.1 (dev and start), refuses non-loopback Host/Origin, and
+      writes nothing but the run-control API (§4); it never writes repository files,
+      AC records or product-truth files.
+
+  OPEN, NOT DECIDED (flag for the user): Atlas (leafcutter-web) is not in
+  config/package_boundary.json and does not ship to adopters. The terminal listing is
+  what keeps this promise in a project without Atlas.
+
+  SUPERSEDES ACD-1300d together with BO-4600b.

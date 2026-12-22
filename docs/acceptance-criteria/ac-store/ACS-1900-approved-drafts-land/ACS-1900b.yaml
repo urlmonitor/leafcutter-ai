@@ -1,0 +1,51 @@
+id: ACS-1900b
+title: "Nothing you did not approve slips in"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Only the drafts you reviewed can land, and a batch lands whole or not at all.
+
+  A draft that was not part of what you reviewed, or that changed after you reviewed
+  it, is turned away, and if any part of the batch cannot land, none of it does and
+  your project is left exactly as it was.
+depends_on:
+  - ACS-1900
+  - ACS-1900a
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: code
+risk_surface: safety
+notes: |
+  FOR BA/IT-PO
+
+  Refusals the BA should decompose (each proved by running the step on an adversarial
+  batch, per CLAUDE.md "Verify Behaviorally, Not by Grep"):
+    - a file in the batch folder that is not in the validated manifest;
+    - a file whose content hash differs from the one validated and shown at the gate
+      (changed after review);
+    - a target path outside the AC store or the product-truth tree, or escaping the
+      workspace (.., absolute path, symlink);
+    - an unvalidated batch (no passing validation record for it);
+    - a target that would overwrite an existing record the batch did not declare as
+      an amendment.
+  All-or-nothing: on any refusal or I/O error the workspace is unchanged, with no
+  partial file and no stray temp file (atomic temp + os.replace per file, staged so a
+  late failure rolls back earlier files). Never writes work_status (decision 7).

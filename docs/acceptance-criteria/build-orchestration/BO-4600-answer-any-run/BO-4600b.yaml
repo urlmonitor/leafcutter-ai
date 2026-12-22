@@ -1,0 +1,68 @@
+id: BO-4600b
+title: "Answer once and the work carries on"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Give your answer in Atlas or at your terminal, and the work picks itself back up.
+
+  Your answer is confirmed straight away; you never wait for the work to finish and
+  you can close the window. From the same place you can also stop a piece of work or
+  set going again one that stopped.
+depends_on:
+  - BO-4600
+  - BO-4600a
+  - BO-4600c
+  - BO-4600d
+  - BO-4600e
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 4 (`leafcutter answer`, Atlas run control), decision 6 (detached
+  resume), ADR-085 §1.2, §1.4, §2.2, §2.4.
+
+  WHAT IT MEANS TECHNICALLY.
+    - `leafcutter answer` reads the answer interactively and submits through the one
+      submission entry point (the ledger's submit_interaction, via the extracted
+      answer core of BO-4600d). It refuses when stdin is not a TTY or a host-CLI
+      environment marker is present (ADR-085 §3.4; proof is BO-4600c).
+    - Atlas start / answer / cancel / continue endpoints call the runner CLI with a
+      fixed argument list; the route name comes from the runner's registry, never free
+      text; Atlas never imports or runs a graph (§1.4) and writes no ledger entry,
+      checkpoint or run file itself (§2.2). Pairing-URL cookie (HttpOnly,
+      SameSite=Strict) on the write endpoints (§3.5).
+    - Decision 6: answer and Atlas only check the answer and record it in the ledger,
+      then start a detached `leafcutter resume <run-id>` and return. The ledger's
+      record and resume steps are split, so an answer recorded but never resumed
+      (crash, killed terminal) is picked up by the next resume.
+    - "Continue one that stopped" = ADR-085 §1.2 continue for a run whose process died
+      without a pending question, and the M3 restart of a failed-restartable run
+      (decision 13), both through the same detached resume.
+    - The run lock that keeps a second resumer out is BO-4600d.

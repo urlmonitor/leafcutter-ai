@@ -1,0 +1,80 @@
+id: ACD-2600d
+title: "Requirements linked to the right flow, or deliberately to none"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every new requirement points to the flow it belongs to, or plainly to none.
+
+  Before requirements are written, planning checks which flows the neighbouring
+  requirements already use and settles whether this request needs no flow, uses an
+  existing one (you confirm it with one quick question), extends one, or needs a new
+  one. You can always see which flow a requirement was written against.
+depends_on:
+  - ACD-2600
+  - DK-700a
+doc_links:
+  - path: docs/architecture/adrs/ADR-023-product-truth-flow-first-upstream-layer.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - sequence-diagram
+  - reference-doc
+change_target:
+  - code
+  - prompt
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 10 (three kinds of BA run), decision 15 (flow relation), decision
+  16 (JS link bug).
+
+  WHAT IT MEANS TECHNICALLY.
+    - A deterministic lookup node collects candidate flows and flow nodes from the
+      links of the parent AC and its siblings, plus entity overlap. It must not rely
+      only on index.json by_component, which lacks ac-store and build-orchestration.
+    - pt-classifier then sets flow_relation (none / cite / extend / create) with
+      reference_flow and nodes.
+    - A "cite" is confirmed by the person at a light gate (same answer path as every
+      gate, BO-4600).
+    - What the BA receives: none -> no flow; cite -> the flow plus at least one node;
+      extend or create -> flow-author runs first.
+    - Reconciliation runs whenever a flow is in the assignment. Trigger: "any stage
+      wrote a .flow.json" (not "the flow stage ran").
+    - The classifier's needs_flow definition and its eval set must cover data flows.
+    - New ACs carry the link to the cited or written flow: the graph-side fix for the
+      JS link bug.
+
+  DK-700 SIDE (decision 15; another session; depends_on DK-700a): the runner and
+  assignment schema make flow fields depend on flow_relation, and check mock_data only
+  when the flow declares a mock_data_ref. Closes the flow's authorBa missing binding
+  "Business-analyst assignment on the no-product-truth path".
+
+  EVIDENCE (no-flow study; do NOT bake these figures into criteria): 29 runs, about 15
+  needed no flow, about 9 should have cited an existing flow (0 linked), 5 created or
+  extended one (DK-700a-5 went wrong). JS defects not to carry over:
+  plan-feature.js:2141 ignores classifier.decision and classifier.extends; the BA gets
+  a flow only when ptFlowProduced (:2478-2492, set only at stage "flow");
+  runFlowReconciliation runs only when ptFlowProduced (:2615). 19 of 33 flows have no
+  mock_data_ref.
+
+  NOT HERE. Filing the KI for the JS link bug (decision 16) is a known-issues task, not
+  an AC. The backfill of the roughly 224 unlinked existing ACs is a separate one-off
+  job to be scheduled later.

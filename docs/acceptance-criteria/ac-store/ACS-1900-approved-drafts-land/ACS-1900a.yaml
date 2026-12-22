@@ -1,0 +1,41 @@
+id: ACS-1900a
+title: "What you approved is exactly what lands"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Approved requirements and designs arrive word for word as you reviewed them.
+
+  Nothing is reworded, reformatted or reordered on the way into your project, so what
+  you open afterwards is identical to what you approved.
+depends_on:
+  - ACS-1900
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  The validated batch (AC record YAML files and product-truth files: flows, mockups,
+  mock datasets) is copied into the workspace byte-for-byte: same bytes, same line
+  endings, same order, landing at the repo paths the batch names. Covers both kinds in
+  one step (decision 7). Prove it against a real batch produced by output.write_batch,
+  comparing bytes, not parsed YAML.
