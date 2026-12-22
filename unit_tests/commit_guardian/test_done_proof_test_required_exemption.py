@@ -66,7 +66,7 @@ def _write_done_ac(
 
     Args:
         ac_root: Root directory of the synthetic AC store.
-        ac_id: Identifier for the AC (e.g. "BO-DOCS-EXEMPT-001").
+        ac_id: Identifier for the AC (e.g. "BO-92506a-1").
         test_required: When ``False``, ``test_required: false`` is included in
             the YAML.  When ``True``, ``test_required: true`` is included.
             When ``None`` (default), the field is omitted entirely — this
@@ -157,7 +157,7 @@ class TestCheckChangedDoneAcsExemption(unittest.TestCase):
         "no reason required" gap the fixture originally (and incompletely)
         pinned.
         """
-        ac_id = "BO-DOCS-EXEMPT-CHANGED-001"
+        ac_id = "BO-92508a-1"
         ac_path = _write_done_ac(
             self.ac_root,
             ac_id,
@@ -192,7 +192,7 @@ class TestCheckChangedDoneAcsExemption(unittest.TestCase):
         False.  When test_required is True (or absent), enforcement is unchanged —
         a done AC without a covers test must still produce a violation.
         """
-        ac_id = "BO-CODE-ENFORCED-CHANGED-001"
+        ac_id = "BO-92503a-1"
         ac_path = _write_done_ac(self.ac_root, ac_id, test_required=True)
         # test_root is intentionally empty — no covers tag
 
@@ -219,7 +219,7 @@ class TestCheckChangedDoneAcsExemption(unittest.TestCase):
         data.get("test_required") returns None.  None is not False, so the exemption
         does NOT apply — standard enforcement proceeds.
         """
-        ac_id = "BO-CODE-NO-REQUIRED-CHANGED-001"
+        ac_id = "BO-92505a-1"
         ac_path = _write_done_ac(self.ac_root, ac_id, test_required=None)
         # test_root is intentionally empty — no covers tag
 
@@ -280,7 +280,7 @@ class TestCheckAllDoneAcsExemption(unittest.TestCase):
         "no reason required" gap the fixture originally (and incompletely)
         pinned.
         """
-        ac_id = "BO-DOCS-EXEMPT-ALL-001"
+        ac_id = "BO-92507a-1"
         _write_done_ac(
             self.ac_root,
             ac_id,
@@ -314,7 +314,7 @@ class TestCheckAllDoneAcsExemption(unittest.TestCase):
         is a code AC explicitly flagged as test-required; enforcement must proceed
         unchanged when no covers test is found.
         """
-        ac_id = "BO-CODE-ENFORCED-ALL-001"
+        ac_id = "BO-92502a-1"
         _write_done_ac(self.ac_root, ac_id, test_required=True)
         # test_root is intentionally empty — no covers tag
 
@@ -386,7 +386,7 @@ class TestCheckStagedDoneProofsExemption(unittest.TestCase):
         leaves the case it vacated asserted, in the opposite direction, next
         door.
         """
-        ac_id = "BO-DOCS-EXEMPT-STAGED-001"
+        ac_id = "BO-92509a-1"
         ac_path = _write_done_ac(
             self.ac_root,
             ac_id,
@@ -423,7 +423,7 @@ class TestCheckStagedDoneProofsExemption(unittest.TestCase):
         broken), so this test's purpose is to pin that correctness in place going
         forward, not to catch a new defect.
         """
-        ac_id = "BO-CODE-ENFORCED-STAGED-001"
+        ac_id = "BO-92504a-1"
         ac_path = _write_done_ac(self.ac_root, ac_id, test_required=True)
         # test_root is intentionally empty — no covers tag
 
@@ -448,7 +448,7 @@ class TestCheckStagedDoneProofsExemption(unittest.TestCase):
         continue to work unchanged after adding the test_required: false
         exemption alongside it.
         """
-        ac_id = "BO-CODE-COVERED-STAGED-001"
+        ac_id = "BO-92501a-1"
         ac_path = _write_done_ac(self.ac_root, ac_id, test_required=True)
         covers_test_path = self.test_root / "test_covers_present_staged.py"
         covers_test_path.write_text(

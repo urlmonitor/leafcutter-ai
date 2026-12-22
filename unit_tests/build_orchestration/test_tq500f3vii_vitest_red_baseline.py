@@ -32,7 +32,7 @@ import yaml
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as fx
 
-AC_ID = "TQ-FIX-3VII-TS"
+AC_ID = "TQ-94001a-1"
 TEST_NAME = "test_widget_value_is_two"
 SITE = "site"
 SPEC_REL = f"{SITE}/__tests__/widget.spec.ts"

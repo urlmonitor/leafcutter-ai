@@ -18,6 +18,19 @@
 #                including documented handoff fields and examples. BLOCKING,
 #                every PR/push, plus its focused contract regression tests.
 #
+#   web-build-typecheck / web-style — the web-app gate (BP-1400a-1, BP-1400b-1):
+#                `next build` (which runs tsc) and `next lint --max-warnings 0`
+#                over leafcutter-web/, each after a clean `npm ci`. BLOCKING: no
+#                continue-on-error on either job or any step. Both share ONE
+#                identical `Detect` step (BP-1400a-2): on a PR it diffs the
+#                'leafcutter-web/' pathspec against the base and the heavy steps
+#                run only when that matched; on a push to main they always run.
+#                The jobs themselves always run and always report, so a PR that
+#                touches no web file gets a green no-op rather than a check that
+#                never reports (the required-check deadlock BP-1400a-4 must
+#                avoid). A diff that cannot be computed fails the job. The `name:`
+#                values are the contract BP-1400a-4 adds to the required checks.
+#
 #   shipped-address-check — nothing under templates/ (including templates/docs/)
 #                or config/ carries a real-looking database connection address
 #                (INF-1100d-4 / INF-1100d-4-i). BLOCKING, full tree every run —
@@ -257,6 +270,110 @@ jobs:
 
       - name: Test Atlas contract display
         run: npm test -- components/flows/__tests__/flow-drawer.contracts.test.tsx components/flows/__tests__/flow-explorer.contracts.test.tsx lib/data/__tests__/flows.contracts.test.ts
+
+  web-build-typecheck:
+    name: Web app build and type-check (BP-1400a-1)
+    runs-on: ubuntu-latest
+    # BLOCKING (BP-1400a-1) -- no continue-on-error, on the job or on any step:
+    # a build or type error must fail the pull request. `next build` runs the
+    # TypeScript compiler, so no separate tsc step is needed. The `name:` above
+    # is a cross-AC contract (BP-1400a-4); renaming it silently drops the check
+    # from the required list. The `Detect` step is copied verbatim into
+    # web-style; unit_tests/build_pipeline/ asserts the two stay identical.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect web-app changes (leafcutter-web/)
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Event $EVENT_NAME: the web-app check runs over the whole web app."
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "origin/$BASE_REF"...HEAD -- 'leafcutter-web/')
+          if [ -n "$CHANGED" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "$CHANGED"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No file under leafcutter-web/ changed: the web-app check passes without running."
+          fi
+
+      - name: Set up Node
+        if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: leafcutter-web/package-lock.json
+
+      - name: Install web-app dependencies
+        if: steps.changed.outputs.run == 'true'
+        working-directory: leafcutter-web
+        run: npm ci
+
+      - name: Build and type-check the web app
+        if: steps.changed.outputs.run == 'true'
+        working-directory: leafcutter-web
+        run: npx next build
+
+  web-style:
+    name: Web app style (next lint) (BP-1400b-1)
+    runs-on: ubuntu-latest
+    # BLOCKING (BP-1400b-1) -- no continue-on-error, on the job or on any step:
+    # any style-rule violation must fail the pull request. --max-warnings 0
+    # makes a rule ESLint reports as a warning fail too. A separate job from
+    # web-build-typecheck so each result is visible on its own. The `name:`
+    # above is a cross-AC contract (BP-1400a-4). The `Detect` step must stay
+    # identical to web-build-typecheck's (BP-1400a-2).
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect web-app changes (leafcutter-web/)
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Event $EVENT_NAME: the web-app check runs over the whole web app."
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "origin/$BASE_REF"...HEAD -- 'leafcutter-web/')
+          if [ -n "$CHANGED" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "$CHANGED"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No file under leafcutter-web/ changed: the web-app check passes without running."
+          fi
+
+      - name: Set up Node
+        if: steps.changed.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: leafcutter-web/package-lock.json
+
+      - name: Install web-app dependencies
+        if: steps.changed.outputs.run == 'true'
+        working-directory: leafcutter-web
+        run: npm ci
+
+      - name: Lint the web app (eslint-config-next)
+        if: steps.changed.outputs.run == 'true'
+        working-directory: leafcutter-web
+        run: npx next lint --max-warnings 0
 
   component-vocab:
     name: Component vocab style (components.json)
@@ -642,6 +759,12 @@ jobs:
         # JS-covered AC would be reported as having no proof. node_modules/,
         # .next/ and dist/ are excluded by the scanner.
         run: python scripts/commit_guardian/check_done_proof.py --mode ci-changed --base origin/${{ github.base_ref }} --test-root .
+
+      - name: Linkage integrity check (TQ-100c-2, report-only)
+        # Prints dangling covers tags, done ACs with zero covering tests and
+        # done -> not-done downgrades while a covering test fails. Report-only
+        # (exit 0) until TQ-100c-3 cleans the store and switches it to blocking.
+        run: python -m scripts.ac_store.linkage_integrity_check --test-root . --ac-store-root docs/acceptance-criteria --report-only
 
   reachability-guard:
     name: Reachability guard (BO-2900b-1, forward direction)

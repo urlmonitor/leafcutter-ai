@@ -1,0 +1,178 @@
+id: BO-4500c-1-iii
+title: "The step never asks a person anything and never waits for an answer -- a gh call that would ask ends the call failed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
+criteria: |
+  Given the step is run with no terminal attached and its standard input closed,
+  When a gh call it makes would ask a question -- for example gh asking which remote to use, or
+    asking to log in --
+  Then that gh call ends without waiting,
+  And the step answers failed with reason_code step_awaited_input and the question gh printed in
+    detail.
+
+  Given a gh or git call that neither finishes nor asks, for example a push to a remote that
+    accepts the connection and never replies,
+  When the time limit the contract file sets passes,
+  Then the step ends that call and answers failed with reason_code step_timed_out,
+  And the whole call has ended by the time limit plus 10 seconds.
+
+  Given any call of the step, whichever of its four statuses it ends in,
+  When everything it wrote and read is recorded,
+  Then it asked no confirmation question of a person and read nothing from its standard input,
+  Because a person's gate belongs to the route's graph and to Atlas, never to the step.
+depends_on: [BO-4500c-1]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "OUT OF SCOPE: 'The person's confirmation. Gates belong to the graph and Atlas (ADR-085); the step never prompts.'"
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: constrains
+    status: exists
+    relevance: "Person gates are satisfied through the run-control path, never inside a step."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "The pull-request agent's Confirmation Contract halts inside a dispatch that has no user turn and is then credited as done. A step that cannot ask cannot produce that halt."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-4-iv.yaml
+    relationship: related
+    status: exists
+    relevance: "The commit step's equivalent: a supervised call never waits for a person (no terminal input, time limit from config)."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    NO TERMINAL, EVER. Every gh and git child runs with standard input closed (never inherited)
+    and with gh's and git's own interactive prompting turned off, so a would-be question ends the
+    child instead of waiting. The step itself never reads its own standard input.
+  - >-
+    RECOGNISING A QUESTION IS DATA. A child that ended because it would have asked is recognised by
+    the awaited_input_markers of config/open_pr_step.json, not by strings in code, and is answered
+    failed + step_awaited_input with the child's printed question verbatim in detail.
+  - >-
+    ONE DEADLINE PER CALL. call_time_limit_seconds is the budget for the whole step call; each child
+    gets only what remains. On expiry the step ends the child and anything it started (its process
+    group), answers failed + step_timed_out, and the call has returned within the limit plus 10
+    seconds, on Linux and on Windows hosts alike.
+  - The step never prompts a person; there is no supervised mode and no flag to enable one (BO-4500c-1 notes, ADR-085).
+test_intent:
+  - clause: that gh call ends without waiting
+    needs_test: true
+    reason: Closed stdin and disabled prompts are process settings whose absence shows only as a hang.
+  - clause: the step answers failed with reason_code step_awaited_input and the question gh printed in detail
+    needs_test: true
+    reason: Classifying a prompt refusal by the configured markers is logic that a stand-in gh printing a question can drive.
+  - clause: the step ends that call and answers failed with reason_code step_timed_out
+    needs_test: true
+    reason: Ending a child that never replies is timer and kill behaviour only a never-returning stand-in proves.
+  - clause: the whole call has ended by the time limit plus 10 seconds
+    needs_test: true
+    reason: The bound is measurable wall-clock behaviour, and an orphaned grandchild holding a pipe open would break it.
+  - clause: it asked no confirmation question of a person and read nothing from its standard input, Because a person's gate belongs to the route's graph and to Atlas, never to the step
+    needs_test: true
+    reason: Running every status path with stdin closed and stdout captured shows any prompt text or stdin read.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "call_time_limit_seconds (integer > 0) and awaited_input_markers (list of strings) read from config/open_pr_step.json through the step's one loader."
+test_spec:
+  - name: test_a_would_ask_gh_call_ends_without_waiting
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: A fake gh that blocks reading its stdin when stdin is inherited or open, and prints its question and exits when stdin is closed with prompting disabled, must return within a few seconds; the recorded child environment shows GH_PROMPT_DISABLED and GIT_TERMINAL_PROMPT=0 and stdin closed.
+    proves_clause: "that gh call ends without waiting"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_prompt_refusal_is_failed_awaited_input_with_the_question_in_detail
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The fake gh prints a configured awaited_input_marker question and exits non-zero; the answer is failed + step_awaited_input with the question verbatim in detail, and a copy of the contract with the marker removed changes the classification (markers are data).
+    proves_clause: "the step answers failed with reason_code step_awaited_input and the question gh printed in detail"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_child_that_never_replies_is_ended_and_answered_timed_out
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: With call_time_limit_seconds set to 2 in a disposable contract copy, a fake git push that accepts and never replies is killed with its process group and the answer is failed + step_timed_out.
+    proves_clause: "the step ends that call and answers failed with reason_code step_timed_out"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_whole_call_ends_within_the_limit_plus_ten_seconds_despite_a_grandchild
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The never-replying fake spawns a grandchild that holds the stdout pipe open; the measured wall clock of the step call is at most limit plus 10 seconds and no stray process remains.
+    proves_clause: "the whole call has ended by the time limit plus 10 seconds"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_no_status_path_asks_a_person_or_reads_stdin
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Each of opened, reused, refused and failed is run with stdin closed (reading it would raise) and stdout captured; stdout holds only the one answer, no question text, and the step never opened fd 0 (a FIFO stdin that records any read stays untouched).
+    proves_clause: "it asked no confirmation question of a person and read nothing from its standard input, Because a person's gate belongs to the route's graph and to Atlas, never to the step"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+  - name: test_open_pr_cli_with_closed_stdin_is_reachable_and_never_prompts
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with stdin=DEVNULL and no tty and asserts it prints one answer and exits instead of waiting.
+    proves_clause: "that gh call ends without waiting"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  USER DECISION (do not reopen): the person's confirmation is not part of the step. This record is
+  the explicit criterion for that boundary. quick-fix's prose confirmation (quick-fix.js:921)
+  becomes a graph gate; for the JS route see BO-4500c-5-iv.
+
+  Unlike the commit step there is no separate "supervised mode": the step is always unattended,
+  because it has nothing a person could be asked.

@@ -53,7 +53,9 @@ doc_links:
   relevance: Angle taxonomy used by this record's test_spec.
 assigned_agent: python-coder
 estimated_complexity: S
-delivers_to: null
+delivers_to:
+  agent: python-coder
+  contract: "build_shim_env.kept_link decides, under LEAFCUTTER_SHIM_KEEP_LINKS=1, which existing shim links a copy build leaves in place; consumed by BO-4300b-4-iii."
 expects_from:
   ac_id: BO-4300b-4
   contract: The maker's build creates no link; install and protection paths are ordinary files or committed links.

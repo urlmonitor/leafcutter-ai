@@ -43,8 +43,9 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)  # tests and callers load this file by path
 
 import feedback_reader  # noqa: E402
+import feedback_sink  # noqa: E402
 
-_OUTPUT_ROOT = Path(__file__).resolve().parents[2]
+_OUTPUT_ROOT, _COPY_ROOT = feedback_sink.reader_root(__file__)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -188,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    paths = feedback_reader.resolve(_OUTPUT_ROOT, "link_feedback", feedback_sink=args.jsonl)
+    paths = feedback_reader.resolve(_OUTPUT_ROOT, "link_feedback", _COPY_ROOT, feedback_sink=args.jsonl)
     if paths is None:
         return 1
     jsonl_path = paths["feedback_sink"]
@@ -252,6 +253,9 @@ if __name__ == "__main__":
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-15 15:00 [python-coder]: _OUTPUT_ROOT now comes from feedback_sink.reader_root, so a copy of this
+#   script in an ordinary directory finds its install's declaration by the rule submit_feedback uses; the
+#   copy root is passed to feedback_reader.resolve for the refusal. Linked and in-install runs unchanged. (AC INF-500d-4-xiv)
 # - 2026-05-18 12:45 [EPIC-AgentSystemFrictionReduction/04]: Convert _JSONL_DEFAULT to __file__-relative path. (#EPIC-AgentSystemFrictionReduction/04)
 #   CWD-relative Path("debugging/logs/feedback.jsonl") resolves incorrectly when
 #   invoked from a worktree. Fix: Path(__file__).resolve().parents[3] / "debugging" / "logs" / "feedback.jsonl".

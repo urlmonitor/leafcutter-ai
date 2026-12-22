@@ -26,7 +26,7 @@ sys.path.insert(0, str(_REPO / "scripts" / "ac_store"))
 
 from done_proof import verify_done_eligible  # noqa: E402
 
-_AC_ID = "ZZ-MANUAL-PROOF"
+_AC_ID = "ZZ-91201a-1"
 _PLUGIN = _REPO / "scripts" / "suite_performance" / "pytest_manual_deselect.py"
 _PYTEST_INI = textwrap.dedent('''\
     [pytest]

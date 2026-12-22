@@ -1,0 +1,130 @@
+id: ACS-1800a-4-i
+title: "A replaced multi-line value takes the line endings of the lines it replaces"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800a-4.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e converted to CRLF, whose notes
+    value is the last key of the file and a double-quoted string spanning 12 lines
+    with blank lines inside it,
+  When the writer sets notes to a value of 20 lines,
+  Then every line the writer produced for the notes field ends with CRLF,
+  And the file afterwards contains no bare LF byte.
+
+  Given the mixed-ending variant of the same record (CRLF on odd-numbered lines, LF on
+    even-numbered lines),
+  When the writer sets notes to a value of three lines with a blank line between the
+    second and the third,
+  Then the n-th line the writer produced for the notes field ends with the line ending
+    of the n-th line it replaced,
+  And every line outside the notes field keeps its own ending.
+depends_on: [ACS-1800a-4]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-022.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_text.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The ending rule is the one in this record's notes (n-th produced line takes the n-th
+    replaced line's ending; extra lines take the last replaced line's ending; an inserted
+    key with no replaced lines takes the file's first line ending, ACS-1800a-2-ii). It is
+    implemented once and used for single-line and multi-line values alike.
+  - >-
+    Line endings are applied to the rendered value's lines after rendering, so no LF from
+    the YAML emitter survives into a CRLF line.
+test_intent:
+  - clause: every line the writer produced for the notes field ends with CRLF
+    needs_test: true
+    reason: The emitter writes LF, so a multi-line value in a CRLF file is exactly where a bare LF slips in.
+  - clause: the file afterwards contains no bare LF byte
+    needs_test: true
+    reason: A whole-file scan for bare LF catches an LF introduced anywhere, not only in the lines the test inspects.
+  - clause: the n-th line the writer produced for the notes field ends with the line ending of the n-th line it replaced
+    needs_test: true
+    reason: The positional ending rule is new behaviour the starting copy never exercised, and only the mixed variant tests it.
+  - clause: every line outside the notes field keeps its own ending
+    needs_test: true
+    reason: A writer that normalises the whole file to one ending would pass the CRLF case and fail the mixed one.
+test_spec:
+  - name: test_cli_multi_line_notes_in_a_crlf_record_has_no_bare_lf_in_its_lines
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run set-field --field notes with a 20-line value as a subprocess on the frozen real ACS-200e converted to CRLF (notes is the last key, a 12-line quoted string with blank lines); every produced notes line ends with CRLF.
+    proves_clause: every line the writer produced for the notes field ends with CRLF
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - name: test_crlf_file_contains_no_bare_lf_byte_afterwards
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Whole-file scan of the written bytes for an LF not preceded by CR; none. The YAML emitter writes LF, so endings are applied after rendering.
+    proves_clause: the file afterwards contains no bare LF byte
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+    must_catch:
+      - revert the fix
+      - keep the LF the YAML emitter writes inside a multi-line value
+  - name: test_nth_produced_line_takes_the_ending_of_the_nth_replaced_line_in_the_mixed_variant
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Mixed variant; set notes to three lines with a blank line between the second and third; compare the ending of each produced line with the ending of the corresponding replaced line (extra lines take the last replaced line's ending).
+    proves_clause: the n-th line the writer produced for the notes field ends with the line ending of the n-th line it replaced
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+  - name: test_lines_outside_notes_keep_their_own_ending_in_the_mixed_variant
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: Read back from disk as bytes; every line outside notes has the same ending as before.
+    proves_clause: every line outside the notes field keeps its own ending
+    code_file: scripts/ac_store/_ac_record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/build_orchestration/test_bo2400e_4_crlf_preservation.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Rule fixed here: the n-th produced line takes the ending of the n-th replaced line;
+  when the new value has more lines than the old one, the extra lines take the ending
+  of the last replaced line. The starting copy only ever rewrites one line, so this
+  case has never been exercised. ACS-200e's notes value already contains the prose
+  "work_status: done" on an indented line, so this test also re-checks ACS-1800a-2.

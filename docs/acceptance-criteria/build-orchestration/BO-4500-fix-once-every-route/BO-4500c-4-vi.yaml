@@ -1,0 +1,226 @@
+id: BO-4500c-4-vi
+title: "Opened or reused is only answered once the remote branch and the review can both be seen, and the answer's number and address come from that check"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-4.yaml"
+criteria: |
+  Given the creation of a review for feature/bo-9999-demo reported success with review number 42,
+  When the step confirms the result,
+  Then it reads the remote branch feature/bo-9999-demo and finds it at the workspace's head commit,
+  And it looks up the open reviews whose head is feature/bo-9999-demo and finds number 42 with the
+    expected base,
+  And only then does it answer opened, with pr_number and pr_url taken from that look-up.
+
+  Given the creation reported success,
+  And the look-up does not list the review within the number of re-reads the contract file sets,
+    for example 3 re-reads 2 seconds apart,
+  When the step confirms the result,
+  Then it answers failed with reason_code step_unconfirmed and a reason naming the number the
+    creation reported,
+  And it never answers opened.
+
+  Given the send of the branch reported success,
+  And the remote branch is then absent, or points at a commit other than the workspace's head,
+  When the step confirms the result,
+  Then it answers failed with reason_code step_unconfirmed,
+  And this holds on the reuse path too: reused is answered only when the remote branch is at the
+    workspace's head and the reused review is still open with head feature/bo-9999-demo.
+depends_on: [BO-4500c-4, BO-4500c-1-ii]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-007.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction: assert completion against an observable side effect -- 'the remote branch exists and gh pr list --head <branch> is non-empty' (git ls-remote --heads origin <branch> and gh pr list --head <branch>)."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c.yaml
+    relationship: parent
+    status: exists
+    relevance: "Item (6): opened and reused are asserted against observable state before being reported; the PO reframing makes this the one promise a cheap implementation would skip."
+assigned_agent: python-coder
+risk_surface: safety
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/open_pr.py
+    state: to_be_created
+it_requirements:
+  - >-
+    OBSERVABLE STATE IS THE ONLY EVIDENCE (KI-BO-007 fix direction). Before opened or reused, the
+    step reads the remote branch over git's transport (it must exist at the workspace's head
+    commit) and re-runs the look-up of BO-4500c-4-i (the review must be open, head the branch, in
+    the target repository, base as expected). pr_number and pr_url in the answer come from that
+    read-back, never from the creation reply.
+  - >-
+    RE-READS. Up to confirm_rereads further look-ups spaced confirm_reread_interval_seconds apart
+    (config/open_pr_step.json), all inside call_time_limit_seconds; when none lists the review the
+    answer is failed + step_unconfirmed naming the number the creation reported (or saying none was
+    reported).
+  - The same confirmation runs on the reuse path; there is no path to opened or reused that skips it.
+test_intent:
+  - clause: it reads the remote branch feature/bo-9999-demo and finds it at the workspace's head commit
+    needs_test: true
+    reason: Trusting the push's exit code is the cheap version this record forbids, so the remote read must be observable.
+  - clause: it looks up the open reviews whose head is feature/bo-9999-demo and finds number 42 with the expected base
+    needs_test: true
+    reason: The read-back is a second gh call whose presence and arguments a recording stand-in shows.
+  - clause: only then does it answer opened, with pr_number and pr_url taken from that look-up
+    needs_test: true
+    reason: A stand-in whose creation reply and look-up disagree on the number shows which source the answer used.
+  - clause: it answers failed with reason_code step_unconfirmed and a reason naming the number the creation reported
+    needs_test: true
+    reason: A review that never appears within the re-reads must fail, which a stand-in that never lists it drives.
+  - clause: it never answers opened
+    needs_test: true
+    reason: Answering opened after the re-reads run out is the KI-BO-007 shape.
+  - clause: it answers failed with reason_code step_unconfirmed
+    needs_test: true
+    reason: A remote branch that is absent or elsewhere after a successful push is the case a push-exit-code check misses.
+  - clause: 'this holds on the reuse path too: reused is answered only when the remote branch is at the workspace''s head and the reused review is still open with head feature/bo-9999-demo'
+    needs_test: true
+    reason: A reuse path that skips confirmation is a separate branch of code from the creation path.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500c-1-ii
+  contract: "confirm_rereads (integer >= 0), confirm_reread_interval_seconds (number > 0) and call_time_limit_seconds read from config/open_pr_step.json through the step's one loader."
+test_spec:
+  - name: test_confirmation_reads_the_remote_branch_at_the_workspace_head
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After a creation reported as success the recorded git calls include an ls-remote of feature/bo-9999-demo on origin whose commit equals the workspace HEAD before opened is answered (KI-BO-007 observable-state fix direction).
+    proves_clause: "it reads the remote branch feature/bo-9999-demo and finds it at the workspace's head commit"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the remote branch check
+      - trust the push exit status
+  - name: test_confirmation_looks_the_review_up_again_with_the_expected_base
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A second gh pr list call follows the creation, and a fake that lists review 42 with a base other than the expected one is not accepted as the confirmation.
+    proves_clause: "it looks up the open reviews whose head is feature/bo-9999-demo and finds number 42 with the expected base"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the confirming read-back condition
+      - drop the expected base condition
+  - name: test_answer_number_and_address_come_from_the_lookup_not_the_creation_reply
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The fake's creation reply prints review 99 at one address while the look-up lists 42 at another; the opened answer carries 42 and its address.
+    proves_clause: "only then does it answer opened, with pr_number and pr_url taken from that look-up"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - take pr_number from the creation reply
+      - take pr_url from the creation reply
+  - name: test_review_never_listed_within_the_rereads_is_failed_unconfirmed_naming_the_number
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With confirm_rereads 3 and a short interval in a contract copy, a fake that reports creation of review 42 but never lists it gives failed + step_unconfirmed whose reason names 42, after exactly 1 plus 3 look-ups; a creation reporting no number says none was reported.
+    proves_clause: "it answers failed with reason_code step_unconfirmed and a reason naming the number the creation reported"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the re-read count
+      - report opened after the re-reads run out
+  - name: test_unconfirmed_review_is_never_answered_opened
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: In the same fixtures the status is never opened and pr_number and pr_url are null; a fake that lists the review only on the third re-read still yields opened (lag tolerance).
+    proves_clause: "it never answers opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - report opened after the re-reads run out
+  - name: test_remote_branch_absent_or_elsewhere_after_a_push_is_failed_unconfirmed
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A git wrapper whose push exits 0 but leaves the bare origin without the branch, and another that leaves it at a different commit, each give failed + step_unconfirmed.
+    proves_clause: "it answers failed with reason_code step_unconfirmed"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - drop the remote branch check
+      - trust the push exit status
+  - name: test_reuse_path_is_confirmed_the_same_way
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With review 42 found by the first look-up, reused is answered only when the remote branch is at the workspace HEAD and 42 is still open with the head branch; a remote branch elsewhere, or a review closed by the re-look, gives failed + step_unconfirmed.
+    proves_clause: "this holds on the reuse path too: reused is answered only when the remote branch is at the workspace's head and the reused review is still open with head feature/bo-9999-demo"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+    must_catch:
+      - revert the fix
+      - skip the confirmation on the reuse path
+      - drop the remote branch check
+  - name: test_open_pr_cli_refuses_to_say_opened_without_a_visible_review_end_to_end
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: Runs the real CLI as a subprocess with argv against the never-listed fixture and asserts the failed answer and exit 1 instead of opened.
+    proves_clause: "it never answers opened"
+    code_file: templates/scripts/open_pr.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - templates/scripts/open_pr.py
+  - unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
+origin_agent: business-analyst
+created: 2026-12-21
+file_findings: []
+file_findings_opened_files: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Regression test for the KI-BO-007 review half (completion side), run against the step: a reply
+  that looks clean is not evidence. The re-reads absorb GitHub's short lag between creating a
+  review and listing it; their count and spacing are configuration, not code (BO-4500c-1-ii).
+
+  NEIGHBOUR. BO-3100e-1 / BO-3100b-2 are the drive-side half (a phase verdict is checked against
+  observable state by the drive). This record makes the step's own answer trustworthy; it does not
+  replace the drive's check.

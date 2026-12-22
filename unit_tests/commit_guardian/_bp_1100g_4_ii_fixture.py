@@ -29,7 +29,7 @@ _DEPLOYED_HOOK = (
 
 _SUBPROCESS_TIMEOUT_SECONDS = 60
 
-_SHARED_AC_ID = "ZZ-BP1100G4II-LIFECYCLE"
+_SHARED_AC_ID = "ZZ-91101a-1"
 _SHARED_ANGLE = "reachability"
 _SHARED_BEHAVIOUR = "the promise-claim lifecycle demo behaviour is reachable end to end"
 

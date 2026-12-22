@@ -27,11 +27,12 @@ ARCHITECTURE: Stdlib-only; every git call goes through ``worktree_git.run_git``
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import stat
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import workspace_root
@@ -182,6 +183,57 @@ def is_link(path: Path) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & _REPARSE_POINT)
 
 
+def head_records_link(workspace: Path, path: Path, text: str) -> bool:
+    """True when HEAD records *path* as a symlink (mode 120000) whose stored target equals *text*."""
+    rel = path.relative_to(workspace).as_posix()
+    entry = wg.run_git(["ls-tree", "HEAD", "--", rel], workspace, encoding="utf-8").stdout.split()
+    if entry[:2] != ["120000", "blob"]:
+        return False
+    stored = wg.run_git(["cat-file", "blob", entry[2]], workspace, encoding="utf-8")
+    return stored.returncode == 0 and stored.stdout == text.replace(os.sep, "/")
+
+
+def shim_paths(workspace: Path) -> list[str]:
+    """The shim paths the build installs (BO-4300b-4-iii): the build's own list, never restated here.
+
+    Read from ``config/shim_paths.json`` the build publishes into the workspace's install
+    (else this maker's own install); in the package source tree, where nothing is published,
+    from ``build_helpers.shim_map`` / ``file_shims``. A published list that is not a non-empty list
+    of strings is logged and the next source is tried; no source at all is logged and empty.
+    """
+    for base in (workspace / ".leafcutter", Path(__file__).resolve().parents[1]):
+        source = base / "config" / "shim_paths.json"
+        try:
+            listed = json.loads(source.read_text(encoding="utf-8"))["shim_paths"]
+        except OSError:
+            continue
+        except (ValueError, KeyError, TypeError) as exc:
+            _log.warning("shim_paths: %s is malformed (%s); trying the next source", source, exc)
+            continue
+        if isinstance(listed, list) and listed and all(isinstance(p, str) and p for p in listed):
+            return list(listed)
+        _log.warning("shim_paths: %s is not a non-empty list of paths; trying the next source", source)
+    try:
+        import build_helpers  # noqa: PLC0415  (present only beside the build, in the source tree)
+        return [canonical for canonical, _output in (*build_helpers.shim_map, *build_helpers.file_shims)]
+    except ImportError as exc:
+        _log.warning("shim_paths: no published shim list and no build_helpers (%s); shim paths not checked", exc)
+        return []
+
+
+def linked_shim_paths(workspace: Path) -> list[str]:
+    """Shim paths, and the folders holding them, that are links the project did not commit (same stored
+    target in HEAD): folders first (``.claude``, ``scripts``), then the shim paths in list order."""
+    listed = shim_paths(workspace)
+    folders = {parent.as_posix() for rel in listed for parent in PurePosixPath(rel).parents if parent.name}
+    stray = []
+    for rel in (*sorted(folders), *listed):
+        path = workspace / rel
+        if is_link(path) and not (path.is_symlink() and head_records_link(workspace, path, os.readlink(path))):
+            stray.append(rel)
+    return stray
+
+
 def committed_inner_link(workspace: Path, path: Path) -> bool:
     """True only for a link the project itself committed that stays on an ordinary file inside *workspace*.
 
@@ -201,12 +253,7 @@ def committed_inner_link(workspace: Path, path: Path) -> bool:
         return False
     if os.path.isabs(text) or Path(text).drive:
         return False
-    rel = path.relative_to(workspace).as_posix()
-    entry = wg.run_git(["ls-tree", "HEAD", "--", rel], workspace, encoding="utf-8").stdout.split()
-    if entry[:2] != ["120000", "blob"]:
-        return False
-    stored = wg.run_git(["cat-file", "blob", entry[2]], workspace, encoding="utf-8")
-    if stored.returncode != 0 or stored.stdout != text.replace(os.sep, "/"):
+    if not head_records_link(workspace, path, text):
         return False
     target = os.path.normpath(os.path.join(os.path.realpath(str(path.parent)), text))
     root = os.path.normcase(os.path.realpath(str(workspace)))
@@ -221,8 +268,14 @@ def install_paths_regular(workspace: Path) -> bool:
     The one exception is a link the project committed into its own install
     (``committed_inner_link``, BO-4300b-4-i): the maker's restore step puts such
     a link back to keep the tree unchanged, so refusing it refused every such
-    project.
+    project. Shim paths (``shim_paths``) are inspected too (BO-4300b-4-iii): a link there that
+    HEAD does not record with the same target is refused, and each such path is logged.
     """
+    stray = linked_shim_paths(workspace)
+    if stray:
+        _log.warning("install_paths_regular: uncommitted link at shim path(s): %s", ", ".join(stray))
+        return False
+
     def refused(path: Path) -> bool:
         return is_link(path) and not committed_inner_link(workspace, path)
 
@@ -315,11 +368,23 @@ def _failed_structural(checks: dict[str, Any]) -> list[str]:
     return [k for k in _STRUCTURAL if checks.get(k) is not True]
 
 
-def _refuse_structural(failed: list[str], checks: dict[str, Any], boot: dict[str, Any]) -> dict[str, Any]:
+def not_ready_message(failed: list[str], workspace: Path | None = None) -> str:
+    """The refusal text naming each false ingredient; with *workspace*, a false ``install_paths_regular``
+    also names each uncommitted link at a shim path and the remedy (BO-4300b-4-iii)."""
+    message = "Not ready -- untrue of the workspace: " + ", ".join(failed) + "."
+    stray = linked_shim_paths(workspace) if workspace is not None and "install_paths_regular" in failed else []
+    if stray:
+        message += (" Uncommitted link at shim path(s): " + ", ".join(stray) + ". Remove the links, or merge main"
+                    " if this branch's own build still keeps them.")
+    return message
+
+
+def _refuse_structural(failed: list[str], checks: dict[str, Any], boot: dict[str, Any],
+                       workspace: Path | None = None) -> dict[str, Any]:
     """Refusal for a false structural ingredient (ON_PROTECTED_BRANCH, else VERIFY_FAILED); no location."""
     code = "ON_PROTECTED_BRANCH" if "not_protected_branch" in failed else "VERIFY_FAILED"
-    return wa.error_answer(code, "Not ready -- untrue of the workspace: " + ", ".join(failed) + ".",
-                           checks=checks, failed_ingredients=failed, bootstrap=boot)
+    return wa.error_answer(code, not_ready_message(failed, workspace), checks=checks, failed_ingredients=failed,
+                           bootstrap=boot)
 
 
 def prove_ready(workspace: Path, hub: str, *, kind: str, branch: str, project_root: Path, config_path: Path,
@@ -348,7 +413,7 @@ def prove_ready(workspace: Path, hub: str, *, kind: str, branch: str, project_ro
                                                  line_of_work=line_of_work, base_ref=base_ref)}
     failed = _failed_structural(checks)
     if failed:
-        return _refuse_structural(failed, checks, boot)
+        return _refuse_structural(failed, checks, boot, workspace)
     if kind != "scratch" and not tree_is_clean(workspace):
         # Canaries reset --hard; never run them over uncommitted work (or a tree we cannot read).
         checks["tree_clean"] = checks["working_tree_clean"] = False
@@ -366,7 +431,7 @@ def prove_ready(workspace: Path, hub: str, *, kind: str, branch: str, project_ro
                                hooks_stages_declared=stages, bootstrap=boot)
     failed = [k for k in (*_failed_structural(after), "tree_clean") if after.get(k) is not True]
     if failed:
-        return _refuse_structural(failed, checks, boot)
+        return _refuse_structural(failed, checks, boot, workspace)
     return {"checks": checks, "bootstrap": boot, "hooks_stages_declared": stages}
 
 
@@ -406,6 +471,15 @@ def stored_checks(computed: dict[str, Any], marker: dict[str, Any]) -> dict[str,
 #   leading to the shim's own output in place. A declared install command that edits that output after
 #   build.py (DIAGraph's overlay) otherwise edited a file the copied shim did not show, and once the
 #   restore put the committed link back the build record disagreed with it. (ADR-018)
+# - 2026-12-15 [python-coder/BO-4300b-4-iii]: (#TICKETLESS reason=quick-fix-ac-first)
+#   install_paths_regular also inspects the shim paths and refuses a link there that HEAD does not
+#   record (mode 120000, same stored target); it logs each path. The list comes from the build's
+#   own shim_map/file_shims, published as config/shim_paths.json (build_shim_paths), never restated
+#   here. head_records_link is shared with committed_inner_link. A committed shim link (DIAGraph,
+#   BO-4300b-4-ii) is accepted as committed, whatever it points at. A link at a folder holding shim
+#   paths (.claude, scripts) counts too. A published list that is not a non-empty list of strings
+#   is logged and the next source is tried. The refusal text (not_ready_message, also used by
+#   worktree_admin verify) names each linked path and the remedy. (ADR-018)
 # ===========================================================================
 # - 2026-10-01 00:30 [python-coder/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05]:
 #   (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/05)

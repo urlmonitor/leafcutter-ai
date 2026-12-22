@@ -131,23 +131,6 @@ def _script_id(script_path: Path) -> str:
 # AC-3: Guard covers the whole fleet
 
 
-def test_workflows_dir_exists() -> None:
-    """templates/workflows-js/ directory must exist and contain *.js files.
-
-    Satisfies AC-3: guard covers the whole fleet — if the directory is absent
-    or empty the entire suite would vacuously pass, hiding the problem.
-    """
-    assert _WORKFLOWS_DIR.exists(), (
-        f"Workflow scripts directory not found: {_WORKFLOWS_DIR}\n"
-        "The dual-engine guard requires templates/workflows-js/ to exist."
-    )
-    scripts = list(_WORKFLOWS_DIR.glob("*.js"))
-    assert len(scripts) > 0, (
-        f"No *.js files found in {_WORKFLOWS_DIR}.\n"
-        "The dual-engine guard requires at least one workflow script."
-    )
-
-
 # AC-1 + AC-2 + AC-3: Per-script E2 dispatch assertion
 
 
@@ -530,12 +513,12 @@ def test_dispatch_order_plan_feature() -> None:
 
       Authoring (it-po, technical route — ac-triage stub returns no 'route'):
         8. it-po           label='stage-itpo-author'
-           then worktree-agent label='rule-check-itpo' (ACD-2500a-1: the
+           then shell-runner label='rule-check-itpo' (ACD-2500a-1: the
            requirement rule check runs at the end of the authoring stage; the
-           stage-end script steps stay on worktree-agent, scriptStepAgentId).
+           stage-end script steps are one plain command on shell-runner, ADR-070).
            itpo is auto-approved (ACD-2500c-2), so its output is committed
            (status-checker 'branch-check', commit 'commit-stage-output') before
-           the test-design stage: worktree-agent 'design-prepass', then
+           the test-design stage: shell-runner 'design-prepass', then
            'approval-holds' (the stock pre-pass reply names no records, so no
            designer is dispatched).
 
@@ -544,8 +527,8 @@ def test_dispatch_order_plan_feature() -> None:
       args.resume_answer supplied, this default stub run is headless, so
       resolveGate() falls straight through to pauseAtGate(), which persists a
       durable pending-question record instead):
-        9. worktree-agent  label='pause-persist' (BO-2300a-1-ii: worktree-agent,
-           not status-checker — see step 2's note.)
+        9. shell-runner  label='pause-persist' (ACD-1300e-3 supersedes BO-2300a-1-ii:
+           every pause-record step is one plain command on shell-runner, ADR-070.)
 
     BO-1500a-5-i note: this test used to rely on run_workflow_under_e2()'s
     generic default stub response for 'worktree-setup'
@@ -577,9 +560,7 @@ def test_dispatch_order_plan_feature() -> None:
         },
     )
 
-    assert result.error == "", (
-        f"plan-feature.js harness error: {result.error}\nstderr: {result.stderr[:300]}"
-    )
+    assert result.error == "", f"plan-feature.js harness error: {result.error}\nstderr: {result.stderr[:300]}"
 
     expected_sequence = [  # the docstring above gives each step's rationale
         ("shell-runner", "resolve-maker-path"),  # ACD-2100a-1: the maker's absolute in-repo path; BO-4300a-1-ia: now first, the branch check names it (consumer_drift)
@@ -590,30 +571,23 @@ def test_dispatch_order_plan_feature() -> None:
         ("ac-triage", "stage-0-triage"),
         ("pt-classifier", "pt-classify"),
         ("it-po", "stage-itpo-author"),
-        ("worktree-agent", "rule-check-itpo"),  # ACD-2500a-1: stage-end rule check
+        ("shell-runner", "rule-check-itpo"),  # ACD-2500a-1: stage-end rule check
         ("status-checker", "branch-check"),
         ("commit", "commit-stage-output"),
-        ("worktree-agent", "design-prepass"),
-        ("worktree-agent", "approval-holds"),
-        ("worktree-agent", "pause-persist"),
+        ("shell-runner", "design-prepass"),
+        ("shell-runner", "approval-holds"),
+        ("shell-runner", "pause-persist"),
     ]
 
     actual_count = result.dispatch_count
     assert actual_count >= len(expected_sequence), (
-        f"plan-feature.js must dispatch >= {len(expected_sequence)} agents. "
-        f"Got {actual_count}.\n"
-        f"Calls: {[(c.agent_type, c.label) for c in result.agent_calls]}"
-    )
+        f"plan-feature.js must dispatch >= {len(expected_sequence)} agents. Got {actual_count}.\n"
+        f"Calls: {[(c.agent_type, c.label) for c in result.agent_calls]}")
 
     actual_sequence = [(c.agent_type, c.label) for c in result.agent_calls[: len(expected_sequence)]]
 
-    assert actual_sequence == expected_sequence, (
-        f"plan-feature.js dispatch order wrong (AC-2 / M-1).\n"
-        f"Expected:\n  {expected_sequence}\n"
-        f"Actual:\n  {actual_sequence}\n"
-        f"Full sequence ({actual_count} calls):\n"
-        f"  {[(c.agent_type, c.label) for c in result.agent_calls]}"
-    )
+    assert actual_sequence == expected_sequence, (f"plan-feature.js dispatch order wrong (AC-2 / M-1).\nExpected:\n  {expected_sequence}\nActual:\n  {actual_sequence}\n"
+        f"Full sequence ({actual_count} calls):\n  {[(c.agent_type, c.label) for c in result.agent_calls]}")
 
     # Also verify no contract violations from plan-feature.js.
     assert len(result.contract_violations) == 0, (

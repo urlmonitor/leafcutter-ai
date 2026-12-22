@@ -37,7 +37,7 @@ if _SCRIPTS not in sys.path:
 import _wvr_scope as scope_mod  # noqa: E402
 import _wvr_vitest as vt  # noqa: E402
 
-AC_ID = "TQ-FIX-XIX-TS"
+AC_ID = "TQ-94101a-1"
 CAUGHT, WEAK, UNDECLARED = "test_value_is_two", "test_always_defined", "test_not_declared"
 SPEC_REL = "site/__tests__/widget.spec.ts"
 WIDGET_REL = "site/widget.ts"

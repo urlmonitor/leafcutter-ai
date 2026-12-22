@@ -42,25 +42,6 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@pytest.fixture(scope="module")
-def deployed(tmp_path_factory):
-    base = tmp_path_factory.mktemp("dk700")
-    target = base / "install with spaces"
-    target.mkdir()
-    built = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/build.py"), "--target-dir", str(target), "--no-log-root"],
-        cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=600,
-    )
-    assert built.returncode == 0, (built.stdout + built.stderr)[-3000:]
-    target.rename(base / "moved consumer")
-    return base / "moved consumer" / ".leafcutter"
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    return shutil.copytree(FIXTURE / "consumer", tmp_path / "consumer with spaces")
-
-
 def run_cli(deployed, workspace, *, provider="scripted", output="./results", code=0,
             role="business-analyst", source="assignment.json"):
     existing = {p.name: p.read_bytes() for p in (workspace / "results").glob("*") if p.is_file()}
@@ -141,8 +122,16 @@ def test_typed_result_is_linked_and_costed(deployed, workspace):
     assert result.evidence or result.diagnostics
 
 
-def test_unavailable_host_does_not_fall_back_to_scripted(deployed, workspace):
+def test_unavailable_host_does_not_fall_back_to_scripted(deployed, workspace, monkeypatch):
     # covers: DK-700a-2
+    # Drop every PATH entry that holds a "claude" executable so this assertion holds
+    # even once DK-700a-2-ii implements a real Claude Code adapter -- it must never
+    # depend on whether a live "claude" CLI happens to be installed on the machine
+    # running the suite. PATH is filtered, not emptied: the POSIX launcher's
+    # "#!/usr/bin/env sh" shebang still has to find sh. See DK-700a-2-ii.
+    kept = [d for d in os.environ.get("PATH", "").split(os.pathsep)
+            if d and shutil.which("claude", path=d) is None]
+    monkeypatch.setenv("PATH", os.pathsep.join(kept))
     receipt, _ = run_cli(deployed, workspace, provider="claude", code=3)
     assert "claude" in receipt["error"].lower()
 
@@ -216,6 +205,42 @@ def test_can_move_the_installation_and_run_without_checkout(deployed, workspace)
         assert asset.is_file(), path
         assert str(ROOT) not in asset.read_text("utf8") and ROOT.as_posix() not in asset.read_text("utf8")
     run_cli(deployed, workspace)
+
+
+def test_moved_install_runs_optional_graph_without_checkout(deployed, workspace):
+    # covers: DK-700f-1
+    # angle: real_artifact
+    """Load the installed node with isolated Python and compare the CLI artifacts."""
+    direct = run_cli(deployed, workspace)
+    extra = (deployed / "requirements-standalone-graph.txt").read_text("utf8")
+    assert "-r requirements-standalone-agent.txt" in extra
+    assert "langgraph==" in extra
+    assert "langgraph" not in (deployed / "requirements-standalone-agent.txt").read_text("utf8")
+    script = """
+import json
+from pathlib import Path
+import sys
+install = Path(sys.argv[1])
+sys.path.insert(0, str(install))
+from kernel.standalone_agent import graph_node
+assert Path(graph_node.__file__).resolve().is_relative_to(install.resolve())
+assignment = json.loads(Path("assignment.json").read_text("utf8"))
+invocation, result = graph_node.run_via_graph_node(
+    assignment, workspace=Path.cwd(), install_root=install,
+    output_dir=Path.cwd() / "via_graph", provider="scripted",
+)
+assert result.invocation_id == invocation.id
+print(json.dumps(result.output_payload["files"]))
+"""
+    run = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", script, str(deployed)],
+        cwd=workspace, capture_output=True, encoding="utf-8", timeout=60,
+    )
+    assert run.returncode == 0, (run.stdout, run.stderr)
+    names = json.loads(run.stdout)
+    assert sorted(names) == sorted(direct[0]["files"]) == sorted(FILES)
+    for name in names:
+        assert (workspace / "via_graph" / name).read_bytes() == (workspace / "results" / name).read_bytes()
 
 
 def test_one_stdout_receipt_matches_published_files(deployed, workspace):

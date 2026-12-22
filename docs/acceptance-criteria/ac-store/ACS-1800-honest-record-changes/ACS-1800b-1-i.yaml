@@ -1,0 +1,166 @@
+id: ACS-1800b-1-i
+title: "A run killed mid-write leaves the original intact, and its leftover temporary copy is never read as a record"
+component: ac-store
+components:
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b-1.yaml"
+criteria: |
+  Given a frozen byte copy of the real record ACS-200e, once LF and once CRLF, and a
+    writer process that is killed outright after its new content is fully written to
+    a temporary copy and before that copy replaces the record,
+  When the kill happens,
+  Then the record is byte-identical to before.
+
+  Given the temporary copy that the killed run left behind,
+  When the writer's own lookup by id (ACS-1800a-1) is asked for ACS-200e,
+  Then it finds exactly one record, the original file, and reports no duplicate id.
+
+  Given the temporary copy that the killed run left behind,
+  When the done-proof check's walk of the store builds its map of records,
+  Then the temporary copy does not appear in that map as a record.
+
+  Given the temporary copy that the killed run left behind,
+  When the writer next changes ACS-200e,
+  Then the change lands,
+  And after that run the directory holds no temporary copy belonging to ACS-200e.
+depends_on: [ACS-1800b-1]
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800b.yaml
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_guard.py
+    state: to_be_created
+it_requirements:
+  - >-
+    TEMPORARY COPIES CAN NEVER BE READ AS RECORDS. Their names start with a dot, carry the
+    record's file name and a random part, and never end in .yaml, so neither the writer's
+    own *.yaml lookup nor the oracle's store walk (_build_ac_status_map and
+    _done_proof_composite's ac_root.rglob("*.yaml"), keyed by file stem) can match them.
+    No change to done_proof is needed or made.
+  - >-
+    STALE-COPY CLEANUP IS SCOPED AND SAFE. On its next landed or refused run on a record,
+    while holding that record's lock (ACS-1800b-3), the writer removes temporary copies
+    whose name marks them as belonging to that record file; it never removes another
+    record's copies or a file it cannot attribute. Because the lock is held, a copy being
+    written by a live invocation on the same record cannot exist at that moment.
+  - >-
+    The writer's lock is an operating-system lock that is released when the process dies
+    (ACS-1800b-3), so a killed run never leaves the record locked for the next run.
+  - >-
+    IT PO HANDBACK DECISION 2, THE KILL POINT. The kill happens at
+    _ac_record_guard.STAGE_HOOK for the stage STAGE_BEFORE_SWAP ("before_swap"), the point
+    where the temporary copy is fully written and fsynced and replace_record has not run
+    (the seam defined on ACS-1800b-3). The killed process runs the real command through
+    the test-owned seam runner defined on ACS-1800b-1. Its hook signals arrival, for
+    example by creating a marker file, and then blocks until the test sends SIGKILL.
+    Reason: this is the only point at which a complete temporary copy exists beside an
+    unreplaced record, which is the state the criteria describe.
+test_intent:
+  - clause: the record is byte-identical to before
+    needs_test: true
+    reason: A kill between the temporary write and the swap is the case that atomic replace exists for, and only a real killed process proves the original survives.
+  - clause: it finds exactly one record, the original file, and reports no duplicate id
+    needs_test: true
+    reason: A leftover copy matching the lookup would trip the duplicate-id refusal and block the record, which only a run with a real leftover shows.
+  - clause: the temporary copy does not appear in that map as a record
+    needs_test: true
+    reason: The oracle keys records by file stem, so a leftover with a matching suffix would be read as a record, and only running the real walk shows it is not.
+  - clause: the change lands
+    needs_test: true
+    reason: A leftover copy or a lock left by the killed run must not block the next change, which only a follow-up run proves.
+  - clause: after that run the directory holds no temporary copy belonging to ACS-200e
+    needs_test: true
+    reason: Cleanup on the next run is the only way the no-debris goal can hold after a kill, and a directory listing proves it happened.
+test_spec:
+  - name: test_killed_writer_leaves_the_record_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Start the real command as a subprocess on the frozen real ACS-200e (LF and CRLF) through the test-owned seam runner (unit_tests/ac_store/ac_record_seam_runner.py) with _ac_record_guard.STAGE_HOOK set so that at STAGE_BEFORE_SWAP (the temporary copy is fully written and fsynced, replace_record has not run) it creates a marker file and blocks; when the marker appears the test sends SIGKILL, then compare the record bytes with the original and keep the leftover temporary copy for the next cases.
+    proves_clause: the record is byte-identical to before
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_lookup_by_id_finds_exactly_one_record_with_a_leftover_copy_present
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: With the leftover temporary copy in place a set-field on ACS-200e does not answer refused_duplicate_id and the lookup matches only the original file name.
+    proves_clause: it finds exactly one record, the original file, and reports no duplicate id
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+    must_catch:
+      - name the temporary copy so it ends in .yaml
+      - match store files by a glob that also catches dot-prefixed temporary copies
+  - name: test_done_proof_store_walk_does_not_list_the_leftover_copy_as_a_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: seam
+    description: Call done_proof._build_ac_status_map on the store holding the leftover copy and run _done_proof_composite's ac_root.rglob("*.yaml") store walk; the leftover is in neither map (keyed by file stem). done_proof itself is unchanged.
+    proves_clause: the temporary copy does not appear in that map as a record
+    code_file: scripts/ac_store/_done_proof_composite.py
+  - name: test_next_change_lands_after_a_killed_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: Re-run the same set-field request after the kill; outcome landed (the lock left by the killed process is gone because it is an operating-system lock).
+    proves_clause: the change lands
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+  - name: test_next_run_removes_the_stale_temporary_copy_of_that_record_only
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: List the real directory after the second run; no temporary copy named for ACS-200e remains, while a planted temporary copy of another record file is untouched.
+    proves_clause: after that run the directory holds no temporary copy belonging to ACS-200e
+    code_file: scripts/ac_store/_ac_record_guard.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/done_proof.py
+  - unit_tests/build_orchestration/test_bo2400e_3_durable_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  A kill cannot run cleanup code, so "no stray partial copy is left behind" (ACS-1800b)
+  can only hold as: the leftover is never mistaken for a record, and the next writer
+  run on that record removes it. The starting copy names temp files
+  ".<name>.<random>.tmp", which no *.yaml scan matches; the criterion keeps that
+  property without fixing the name. The two consumers named are the writer's id lookup
+  and the oracle's store walk (_build_ac_status_map, and _done_proof_composite's
+  ac_root.rglob("*.yaml"), which keys records by file stem). Without this, ACS-1800a-1's duplicate-id refusal
+  could be tripped by a crash leftover.

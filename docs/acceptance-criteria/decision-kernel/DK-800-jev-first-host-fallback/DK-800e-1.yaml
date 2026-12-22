@@ -1,0 +1,155 @@
+id: DK-800e-1
+title: "A shipped Jev-only default is refused without a passing paired eval"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the shipped kernel configuration sets research.interpret_needs to engine jev,
+  And no passing paired eval result exists for that node,
+  When the shipped-defaults check runs,
+  Then the check refuses the configuration, naming the node id and the missing eval result,
+  And with a passing paired eval result for that node the same configuration is accepted,
+  And a shipped default of jev_then_host or host needs no eval result.
+depends_on:
+  - DK-800e
+  - DK-800c-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/jev_eval/__init__.py
+  state: to_be_created
+- path: kernel/jev_eval/shipped_defaults.py
+  state: to_be_created
+it_requirements:
+- The shipped-defaults check reads the shipped config/kernel_config.default.json and the stored eval results
+  only; it never reads a user override.
+- It runs in CI as a test, so a shipped jev default without a passing eval cannot merge.
+- 'Eval results are reproducible: the same inputs, expected answers and recorded engine answers yield
+  byte-identical result files.'
+- The pass bar is read from the node's own eval requirement; none is defined now (user decision 2026-12-21).
+delivers_to: null
+expects_from:
+  ac_id: DK-800c-1
+  contract: Resolved per-node engine settings from KernelConfig.jev_fallback (six node ids, engine jev_then_host
+    | jev | host, missing = jev_then_host).
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-1-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the check refuses the configuration, naming the node id and the missing eval result
+  needs_test: true
+  reason: Refusing a jev default without an eval result is the gate itself.
+- clause: with a passing paired eval result for that node the same configuration is accepted
+  needs_test: true
+  reason: Accepting with a passing result proves the gate can open.
+- clause: a shipped default of jev_then_host or host needs no eval result
+  needs_test: true
+  reason: Not demanding an eval for jev_then_host or host guards against blocking safe defaults.
+notes: |
+  Source: ADR-087 §7 first sentence ("No node's default MUST be switched to jev until Jev passes a
+  side-by-side eval"). The pass bar per node is set in that node's eval AC (ADR-087 §7 last
+  sentence); none of the six nodes is proposed for a jev default today, so no per-node pass-bar
+  AC is authored here.
+
+  IT PO 2026-12-21: user decision 2026-12-21, no per-node pass-bar requirement now; it is written
+  when a node is proposed for a jev-only default.
+test_spec:
+- name: test_shipped_jev_default_without_passing_eval_is_refused
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Copy config/kernel_config.default.json to tmp, set jev_fallback.nodes[''research.interpret_needs''].engine = ''jev'', use an empty eval-results directory. The check refuses and its message names ''research.interpret_needs'' and the missing eval result. Extra discriminating cases in the same test: a stored result for ANOTHER node and a stored result that is not passing both still refuse. Catches: the gate that always allows, one that drops the missing-eval condition, one that ignores the node id.'
+  proves_clause: the check refuses the configuration, naming the node id and the missing eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+  must_catch:
+  - drop the engine jev condition
+  - drop the missing paired eval result condition
+  - the gate always allows
+- name: test_shipped_jev_default_with_passing_eval_is_accepted
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Same temp config; write a passing eval result file for research.interpret_needs in the format paired_run.py writes (a fixture built by running the real eval on a small recorded set, not a hand-typed pass flag). The check accepts. Removing the file refuses again.
+  proves_clause: with a passing paired eval result for that node the same configuration is accepted
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_jev_then_host_and_host_defaults_need_no_eval_result
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Parametrised over engine ''jev_then_host'', ''host'' and the missing setting on temp copies of the shipped file with an empty results directory: all accepted. Also run against the real committed config/kernel_config.default.json (CI-style): accepted.'
+  proves_clause: a shipped default of jev_then_host or host needs no eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+- name: test_shipped_defaults_check_runs_on_real_committed_config
+  target_dir: tests/kernel/config/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability and real artifact: the check''s public entry is called on the real committed config/kernel_config.default.json and the repository''s real eval-results location, exactly as CI will; it must accept today and name any future jev default lacking a result.'
+  proves_clause: a shipped default of jev_then_host or host needs no eval result
+  code_file: kernel/jev_eval/shipped_defaults.py
+  to_be_created: true
+  convention_test_file: tests/kernel/config/test_config.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

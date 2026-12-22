@@ -1,0 +1,106 @@
+id: ACS-1800f-2
+title: "A change to a top-level record says plainly that it has no parent"
+component: ac-store
+components:
+  - ac_store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800f.yaml"
+criteria: |
+  Given a temporary store holding a frozen byte copy of the real L0 record ACS-1800,
+    once LF and once CRLF,
+  When the writer sets readiness to reviewed on ACS-1800,
+  Then the answer reports the change landed,
+  And the answer names the parent outcome as no parent because the record is
+    top-level,
+  And that outcome value is different from the value used for a parent that is not
+    determinable.
+depends_on: [ACS-1800f]
+doc_links:
+  - path: scripts/ac_store/ac_parent_id.py
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/_ac_record_answer.py
+    state: to_be_created
+it_requirements:
+  - >-
+    top_level is reported only when the record declares itself top-level (level L0) and
+    has no explicit parent; a derivation that returns no parent for a record that is not
+    L0 is never top_level (ACS-1800f-3). The parent outcome values are the three fixed
+    strings found, top_level and not_determinable.
+test_intent:
+  - clause: the answer reports the change landed
+    needs_test: true
+    reason: The L0 record's change must land so the parent outcome is read from a real landed answer.
+  - clause: the answer names the parent outcome as no parent because the record is top-level
+    needs_test: true
+    reason: The top-level outcome is computed from the record's level, and a writer that guesses from the id alone would misreport it.
+  - clause: that outcome value is different from the value used for a parent that is not determinable
+    needs_test: true
+    reason: Callers decide what to stage from this value alone, so a collapsed value would make a missing parent look like none.
+test_spec:
+  - name: test_cli_top_level_l0_record_change_lands
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    description: Run the real command as a subprocess for readiness reviewed on the frozen real L0 ACS-1800 in a temporary store (LF and CRLF); outcome landed.
+    proves_clause: the answer reports the change landed
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_l0_record_answers_parent_outcome_top_level
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: real_artifact
+    description: answer.parent.outcome is top_level for a record declaring level L0 with no explicit parent, read from the real answer of a real landed change.
+    proves_clause: the answer names the parent outcome as no parent because the record is top-level
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_top_level_outcome_differs_from_the_not_determinable_outcome
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Compare the top_level value with the not_determinable value produced for ACD-1401 in the same run; the two are unequal and both are members of the three fixed strings found, top_level, not_determinable.
+    proves_clause: that outcome value is different from the value used for a parent that is not determinable
+    code_file: scripts/ac_store/_ac_record_answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+    must_catch:
+      - report top_level whenever the derivation returns no parent
+      - collapse not_determinable into top_level
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The three parent outcomes are never collapsed (ACS-1800f). A caller that treats
+  "no parent" as "nothing else to stage" is right here, and would be wrong for
+  ACS-1800f-3's case, so the two values must be distinguishable by the answer alone.

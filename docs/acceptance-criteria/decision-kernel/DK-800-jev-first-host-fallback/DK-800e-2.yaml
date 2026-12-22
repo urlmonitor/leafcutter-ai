@@ -1,0 +1,134 @@
+id: DK-800e-2
+title: "An eval runs only on held-out questions never used in tuning"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given a node's tuning record listing the questions used to tune Jev's questions, thresholds or
+    prompts,
+  And an eval question set of 20 questions, none of which appears in the tuning record,
+  When the eval run starts,
+  Then the run proceeds,
+  And the eval result names the held-out set it ran on and the tuning record it was checked
+    against.
+depends_on:
+  - DK-800e
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-017-decision-kernel-context-jev.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+- path: kernel/jev_eval/__init__.py
+  state: to_be_created
+- path: kernel/jev_eval/held_out.py
+  state: to_be_created
+it_requirements:
+- The eval runs offline against recorded or fake engines in CI; a live Jev or host run is an explicitly
+  labelled separate case and never stands in for the offline result.
+- 'Eval results are reproducible: the same inputs, expected answers and recorded engine answers yield
+  byte-identical result files.'
+- The held-out check compares by question id and by input fingerprint against a tuning record whose format
+  is defined with this record (no tuning record exists today).
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-800e-2-i
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_intent:
+- clause: the run proceeds
+  needs_test: true
+  reason: A clean held-out set must be allowed to run.
+- clause: the eval result names the held-out set it ran on and the tuning record it was checked against
+  needs_test: true
+  reason: Naming the set and the tuning record makes the result auditable.
+notes: |
+  Source: ADR-087 §7 first bullet (held-out questions). Background: retrieval-needs tuning (Jev
+  0/16, host 16/16) had no held-out set (ADR-087 Context). The size 20 is an example value, not
+  the pass bar.
+test_spec:
+- name: test_disjoint_held_out_set_runs
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 20 eval questions disjoint from a tuning record of 20 whose ids are prefixes/near-names (q-1 vs q-10, q-2 vs q-20) so a substring comparison would wrongly refuse. Assert the engines are called (ScriptedJev.call_count > 0) and a result is written.
+  proves_clause: the run proceeds
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_result_names_held_out_set_and_tuning_record
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Read the result file back: it carries the held-out set path/id and the tuning record path/id plus sha256 of each file''s bytes, compared with hashlib computed in the test on the same files.'
+  proves_clause: the eval result names the held-out set it ran on and the tuning record it was checked against
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+- name: test_held_out_check_reachable_through_public_eval_entry
+  target_dir: tests/kernel/capabilities/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: public run function with files on disk; the result file appears in the real results directory.'
+  proves_clause: the run proceeds
+  code_file: kernel/jev_eval/held_out.py
+  to_be_created: true
+  convention_test_file: tests/kernel/capabilities/test_research_graph.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

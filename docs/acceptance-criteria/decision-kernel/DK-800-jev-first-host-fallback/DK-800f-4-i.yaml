@@ -1,0 +1,124 @@
+id: DK-800f-4-i
+title: "Repository excerpts withheld from Jev are withheld from the host"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+criteria: |
+  Given the data policy forbids sending repository excerpts to Jev,
+  And retrieval.rerank set to jev_then_host,
+  When the template builds a host request for that node,
+  Then the host request carries no repository excerpt,
+  And the node's result carries the same data-policy limitation it carries today.
+depends_on:
+  - DK-800f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/diagrams/c3-019-decision-kernel-context-host-worker-human.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/capabilities/jev_fallback/template.py
+  state: to_be_created
+it_requirements:
+- When data_policy.send_repo_excerpts_to_jev is false, the host request carries the same withheld-excerpt
+  state as the Jev batch.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: privacy
+test_intent:
+- clause: the host request carries no repository excerpt
+  needs_test: true
+  reason: A host request with excerpts would leak repository text the policy withholds.
+- clause: the node's result carries the same data-policy limitation it carries today
+  needs_test: true
+  reason: The data-policy limitation must stay as today.
+notes: |
+  Source: ADR-087 §4 ("data_policy.send_repo_excerpts_to_jev applies to the host request too until
+  a separate decision says otherwise"); §5 retrieval.rerank (data-policy withholding today).
+test_spec:
+- name: test_withheld_excerpts_never_reach_the_host_request
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'retrieval.rerank, config data_policy.send_repo_excerpts_to_jev False, engine ''host'', candidates whose excerpts contain a unique sentinel string: the WAITING host request payload (json.dumps) lacks the sentinel; with the policy True it contains it (so the assertion is real). Under jev_then_host Jev is not asked (rerank today skips the judgement under the policy) and no host request carries the sentinel.'
+  proves_clause: the host request carries no repository excerpt
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+  must_catch:
+  - drop the send_repo_excerpts_to_jev condition
+  - the gate always allows
+- name: test_data_policy_limitation_is_unchanged
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Same run: the result limitations contain the existing text ''data policy forbids sending excerpts to Jev'' (from kernel/capabilities/retrieval/rerank.py) and the term-hit fallback still ranks.'
+  proves_clause: the node's result carries the same data-policy limitation it carries today
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+- name: test_excerpt_withholding_reachable_through_retrieval_executor
+  target_dir: tests/kernel/retrieval/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: 'Reachability: RepositoryRetrievalExecutor().ainvoke production entry.'
+  proves_clause: the host request carries no repository excerpt
+  code_file: kernel/capabilities/jev_fallback/template.py
+  to_be_created: true
+  convention_test_file: tests/kernel/retrieval/test_pool_and_rerank.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-21'
+test_design_opened_files:
+- docs/architecture/adrs/ADR-087-jev-first-host-fallback-template.md
+- kernel/capabilities/decision/jev_support.py
+- kernel/capabilities/research/needs.py
+- kernel/contracts/retrieval_needs.py
+- kernel/capabilities/research/collect.py
+- kernel/capabilities/retrieval/rerank.py
+- kernel/capabilities/host/retrieval_needs.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/interaction/packets.py
+- kernel/interaction/submissions.py
+- kernel/capabilities/base.py
+- kernel/providers/fakes.py
+- kernel/observability/tracer.py
+- config/kernel_config.default.json
+- tests/kernel/helpers.py
+- tests/kernel/capabilities/support.py
+- tests/kernel/capabilities/host_support.py
+- tests/kernel/capabilities/test_decision_graph.py
+- tests/kernel/capabilities/test_research_graph.py
+- tests/kernel/capabilities/test_retrieval_trace.py
+- tests/kernel/config/test_config.py
+- tests/kernel/retrieval/test_pool_and_rerank.py
+- tests/kernel/retrieval/test_retrieval_needs_llm.py
+- tests/knowledge/public_retrieval_needs_support.py
+- tests/knowledge/test_public_retrieval_needs.py
+- docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700a-2-ii.yaml
+file_findings: []
+file_findings_opened_files: []

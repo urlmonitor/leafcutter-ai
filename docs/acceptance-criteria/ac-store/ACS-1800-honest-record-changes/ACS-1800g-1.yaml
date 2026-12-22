@@ -1,0 +1,244 @@
+id: ACS-1800g-1
+title: "The done-marking tool and every caller of it change records only through the writer"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+created_by: "docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800g.yaml"
+criteria: |
+  Given a temporary repository holding a frozen byte copy of the real leaf record
+    ACS-200e (work_status todo), once LF and once CRLF, whose own test tree holds a test
+    tagged "# covers: ACS-200e" that fails,
+  When the finalize close step marks ACS-200e done the way it does today, without
+    passing a test location,
+  Then work_status stays todo and the step reports the writer's refusal,
+  And the file is byte-identical to before.
+
+  Given the same repository after the tagged test is changed to pass,
+  When the finalize close step marks ACS-200e done,
+  Then work_status reads done,
+  And the step's outcome is taken from the writer's JSON answer, not from a
+    "marked <id> work_status=done" text line.
+
+  Given the done-marking tool's other callers (the build-ac agent step and the
+    ac-fulfillment-gate agent step),
+  When each marks a record done after migration,
+  Then the change goes through the writer and each caller reads the writer's answer,
+    in the same change that migrates it.
+
+  Given the migration is complete,
+  When the regression test file test_acs200f_3_mark_ac_done_anchored_write.py for
+    KI-ACS-20260925-mark-ac-done-reports-success-without-writing-the-key is run,
+  Then it exercises the writer itself, not only the old tool's own code, and every
+    test in it passes.
+depends_on: [ACS-1800g, ACS-1800e-3, ACS-1800c-2]
+doc_links:
+  - path: scripts/ac_store/mark_ac_done.py
+    relationship: describes
+    status: exists
+  - path: docs/known-issues/ac-store/open-high-ki-acs-20260925-mark-ac-done-reports-success-without-writing-the-key.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACS-1800c-2
+    contract: >-
+      The writer's single JSON answer (schema ac_record.answer.v1: outcome from the closed
+      set, operation, id, field, record_path, value_before, value_after, reason, verdict,
+      parent, stage) and its exit status (0 landed/already_set, 2 refused, 3 busy, 4
+      failed_write, 5 mismatch, 1 internal_error). Callers branch on outcome and exit
+      status only, never on free text.
+  - ac_id: ACS-1800e-1
+    contract: >-
+      set_field(id, "work_status", "done") obtains the done-proof verdict itself (decision
+      1 option b, decision 2 environment) and answers refused_done_proof with the failing
+      test and verdict when the proof fails; no caller supplies a test location or a
+      verdict.
+declared_files:
+  - path: scripts/ac_store/mark_ac_done.py
+    state: existing
+  - path: scripts/build_orchestration/_fcs_close.py
+    state: existing
+it_requirements:
+  - >-
+    DECISION 4: mark_ac_done.py becomes a THIN CALLER, not retired. It keeps its CLI
+    (--ac or --ticket, and --test-root accepted for compatibility but ignored for the verdict, with a
+    one-line notice on stderr that the writer obtains its own verdict), calls
+    ac_record.set_field for work_status, prints the writer's JSON answer unchanged on
+    stdout and exits with the writer's exit status. It keeps no read-modify-write path of
+    its own (its _set_work_status and anchored-write code are deleted). Reason: BO-202's
+    it_requirements and the ac-fulfillment-gate Step 3a name mark_ac_done.py as the one
+    writer, so keeping the entry point avoids a blocking BO-202 amendment and every caller
+    keeps working while the write itself moves into the writer.
+  - >-
+    Composite behaviour BO-202 relies on is preserved: when the writer refuses done on a
+    composite because children are unfinished, mark_ac_done sets work_status in_progress
+    through the writer (never directly) and prints both answers' outcomes. BO-202 needs no
+    blocking amendment; a wording amendment to its "One writer" constraint (the writer is
+    ac_record via mark_ac_done) is recommended and is NOT made here.
+  - >-
+    The finalize close step (_fcs_close.py) reads the outcome from the parsed JSON answer
+    and treats anything other than landed or already_set as not closed, reporting the
+    writer's reason; the "marked <id> work_status=done" text match is deleted.
+  - >-
+    IT PO HANDBACK DECISION 4, THE THIN CALLER KEEPS --ticket. build-ac.md Steps 3 and 4
+    run mark_ac_done.py --ticket <path>, and that option stays. The CLI is --ac <id> |
+    --ticket <path> (exactly one) plus --test-root, which is accepted and ignored as stated
+    above. --ticket reads the ticket's single source_ac frontmatter value with the tool's
+    existing reader and then makes the same single ac_record.set_field call as --ac, so
+    there is one writer call and one JSON answer either way. A ticket that cannot be read
+    or has no source_ac produces one answer in the writer's answer shape, built with the
+    writer's answer builder: outcome refused_input_not_accepted, id null, a reason naming
+    the ticket problem, exit status 2. Nothing is written. The old --dry-run option is
+    removed: the writer has no dry-run path, and no template or script passes it. build-ac.md keeps its command
+    line, and ACS-1800g-4 changes only how the step reads the output. Reason: a
+    build-ac-generated ticket carries exactly one source_ac, so keeping the option costs
+    one lookup and avoids changing a command that the user types by hand.
+  - >-
+    HOW THE build-ac HALF OF THE CALLER CLAUSE IS TESTED, given that the user runs Step 4.
+    The test executes the command line exactly as the template states it, not a
+    restatement. It reads templates/agents/build-ac.md, takes the mark_ac_done.py --ticket
+    command from Step 4, renders {{config.output_root}} to the temporary repository's
+    install, and runs it as a subprocess against a ticket whose source_ac is the frozen
+    ACS-200e. With the tagged test failing, stdout must be one writer answer with outcome
+    refused_done_proof and the file must be unchanged. With the test passing, the answer
+    must be landed and the file must read done. A template edit that drops the command or
+    changes its options breaks the test. The agent's reading of that answer is prompt
+    behaviour, owned by ACS-1800g-4. Reason: this runs the real user-run step end to end
+    without a person, and it fails on template drift, which a text match would not catch.
+  - >-
+    Call-site audit (CLAUDE.md "Function Signature Extension"): every caller of
+    mark_ac_done (the finalize close step, the build-ac and ac-fulfillment-gate agent
+    steps) is migrated in the same change set; the agent-template halves are ACS-1800g-4
+    and must land in the same pull request.
+test_intent:
+  - clause: work_status stays todo and the step reports the writer's refusal
+    needs_test: true
+    reason: This is the discriminating scenario that fails on today's code, where the close step writes done without a test location.
+  - clause: the file is byte-identical to before
+    needs_test: true
+    reason: A refused done must leave the LF and CRLF copies byte-for-byte intact, which only a byte comparison proves.
+  - clause: work_status reads done
+    needs_test: true
+    reason: The passing-proof path must still land through the thin caller, or the migration would block every close.
+  - clause: the step's outcome is taken from the writer's JSON answer, not from a "marked <id> work_status=done" text line
+    needs_test: true
+    reason: A step that still matched the old text line would report success without the writer's answer, the KI this record closes.
+  - clause: the change goes through the writer and each caller reads the writer's answer, in the same change that migrates it
+    needs_test: true
+    reason: A caller left on the old path keeps the unguarded write alive, which a run through each migrated caller exposes.
+  - clause: it exercises the writer itself, not only the old tool's own code, and every test in it passes
+    needs_test: true
+    reason: The KI regression test must drive the real writer, or it stays green on a thin caller that never writes.
+test_spec:
+  - name: test_finalize_close_leaves_work_status_todo_and_reports_the_refusal_when_the_tagged_test_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Temporary git repository holding the frozen real ACS-200e (LF and CRLF), its delivering ticket in a persisted closable set (digest from _fcs_records.set_digest) and a test tagged covers ACS-200e that fails; call _fcs_close.close(worktree, set_file, scripts_root) with the real scripts root. The ac result is refused with the writer's refusal reason and the loaded work_status is todo. Fails on today's code where _close_ac omits the test root and writes done.
+    proves_clause: work_status stays todo and the step reports the writer's refusal
+    code_file: scripts/build_orchestration/_fcs_close.py
+    must_catch:
+      - revert the fix
+      - skip the done proof when no test location is passed
+      - drop the verdict condition
+  - name: test_refused_close_leaves_the_ac_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: ACS-200e bytes equal before and after close(); commit_paths holds no AC path.
+    proves_clause: the file is byte-identical to before
+    code_file: scripts/build_orchestration/_fcs_close.py
+  - name: test_finalize_close_marks_done_when_the_tagged_test_passes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Same repository after the tagged test is made to pass; close() returns the ac result closed and the loaded work_status is done. Also run mark_ac_done.py as a subprocess (the thin caller) and assert its stdout is the writer's single JSON answer and its exit status equals the writer's.
+    proves_clause: work_status reads done
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_close_step_outcome_comes_from_the_json_answer_not_the_marked_text_line
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: discrimination
+    description: Point close() at a scripts root whose mark_ac_done.py prints the old text line "marked ACS-200e work_status=done" next to a JSON answer with outcome refused_done_proof (and, in a second case, a JSON landed answer with no text line); the step reports refused with the answer's reason in the first and closed in the second.
+    proves_clause: the step's outcome is taken from the writer's JSON answer, not from a "marked <id> work_status=done" text line
+    code_file: scripts/build_orchestration/_fcs_close.py
+    must_catch:
+      - match the marked text line instead of parsing the JSON answer
+      - treat any exit status zero as closed without reading the outcome
+  - name: test_every_migrated_done_caller_goes_through_the_writer_and_reads_its_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For the finalize close step, the ac-fulfillment-gate command and the build-ac command, run the migrated command line exactly as its template instructs against a temporary store, counting writer calls with the test-only sitecustomize counter on ac_record.set_field in the spawned process. For build-ac read templates/agents/build-ac.md, take the mark_ac_done.py --ticket command from Step 4, render {{config.output_root}} to the temp repo's install and run it as a subprocess against a ticket whose source_ac is frozen ACS-200e; with the tagged test failing the one writer answer is refused_done_proof and the file is unchanged, with it passing the answer is landed and the file reads done. The thin caller keeps --ticket (exactly one of --ac or --ticket, plus an accepted and ignored --test-root); an unreadable ticket or one without source_ac gives one writer-shaped answer refused_input_not_accepted with id null and exit 2. Each marks done only through the writer (counter at least 1) and surfaces the writer's JSON outcome. The mark_ac_done thin caller never writes a record file itself (a read-only store directory yields the writer's failed_write answer, not a traceback).
+    proves_clause: the change goes through the writer and each caller reads the writer's answer, in the same change that migrates it
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+  - name: test_acs200f_3_regression_file_runs_through_the_writer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Run test_acs200f_3_mark_ac_done_anchored_write.py under pytest in a subprocess with a sitecustomize counter (a test-only file the harness puts on PYTHONPATH) that records every ac_record.set_field call made by the mark_ac_done subprocesses it spawns; exit 0, same collected count, at least one writer call per test, none skipped.
+    proves_clause: it exercises the writer itself, not only the old tool's own code, and every test in it passes
+    code_file: scripts/ac_store/mark_ac_done.py
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-21"
+test_design_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/build_orchestration/_fcs_close.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: scripts/ac_store/mark_ac_done.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the done write whose proof gate runs only when the test-root option is given, the behaviour the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_fcs_close.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _close_ac runs mark_ac_done.py without a test location, which is the finalize close behaviour the criteria change.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/build_orchestration/_fcs_close.py
+origin_agent: business-analyst
+created: 2026-12-21
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-21'
+superseded_by: null
+covered_by: [ACS-1800g-1-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Writer 1 of ACS-1800g: mark_ac_done.py:305 _set_work_status, done gate at :189 run
+  only with the test-root option, which five of six callers omit. Callers include
+  _fcs_close.py:101, build-ac.md:548/:602 and ac-fulfillment-gate.md:236. The first
+  scenario is the discriminating one: it fails on today's code. mark_ac_done may stay
+  as a thin caller of the writer or be retired; either way it keeps no write path of
+  its own. BO-202 (reviewed, todo) names mark_ac_done.py --test-root as the gate's one
+  writer. That stays true if mark_ac_done becomes a thin caller; if mark_ac_done is
+  retired instead, BO-202's it_requirements need an amendment (flagged to the IT PO).
+  The agent-template halves of these callers are ACS-1800g-4.

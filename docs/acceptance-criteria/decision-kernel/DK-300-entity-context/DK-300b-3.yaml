@@ -38,9 +38,12 @@ expects_from: null
 origin_agent: business-analyst
 created: 2026-10-03
 amended_by:
+  - reason: "2026-10-12 full sixteen-case preparation supersedes the interim ten-second default with thirty seconds: all16 recognized under the supported30s setting, measured2.10-16.63s, while two ten-second attempts had deadline failures. Explicit2/10 settings remain honored; no universal completion guarantee or runtime speedup is claimed."
+  - reason: "2026-10-12 user-authorized blocker repair replaces the original two-second default with a measured ten-second default and positive configurable ceiling of thirty seconds. Unchanged full recognition measured 5.209/5.336/5.301 seconds with real source-backed cards; this is a budget correction, not a speedup or physical cold-cache guarantee. Explicit two-second settings remain honored and historical evidence is preserved."
   - reason: "IT PO review on 2026-10-03 adds technical contracts and planned test specifications under existing user authorization; readiness is now reviewed. BA criteria, implementation status and historical evidence are preserved."
 superseded_by: null
 covered_by:
+  - tests/kernel/entity_context/test_recognition_budget.py
   - 'DK-300b-3-i'
   - 'tests/kernel/entity_context/test_recognition.py::test_candidate_priority_and_work_caps_do_not_scale_with_prose'
   - 'tests/kernel/entity_context/test_recognition.py::test_caller_recognition_budget_prefers_newest_after_entire_goal'
@@ -59,12 +62,21 @@ notes: |
   Fresh-run wiring criteria were explicitly reconciled to EntityContext on 2026-10-04.
 estimated_complexity: L
 it_requirements:
-  - "entity_context config owns defaults: max_caller_chars12000,max_lookups64,max_entities16,max_ambiguity_candidates3,max_meaning_chars300,max_serialized_chars8000,max_unknowns8,max_unknown_chars128,max_seconds2.0; config model/default JSON/exported schema must agree."
+  - "entity_context config owns defaults: max_caller_chars12000,max_lookups64,max_entities16,max_ambiguity_candidates3,max_meaning_chars300,max_serialized_chars8000,max_unknowns8,max_unknown_chars128,max_seconds30.0 (positive, at most30.0); config model/default JSON/exported schema must agree."
   - "The 8000-character bound applies canonical compact meaning serialization including metadata/counters/limitations, not the separate full goal, caller claims or full checkpoint match lists."
   - "Ambiguity alternatives count as identities in the global cap. Explicit unresolved records share the same serialization allowance."
   - "Counts must expose every bound-induced reduction; simple single-family cases have exact deterministic counts, while ambiguous expansion need not satisfy an invented detected=resolved+unknown equation."
+  - "Full measured recognition elapsed time includes index admission, permission and freshness verification, scanning and lookup; no validation stage is excluded from the configured budget. Deadline exhaustion retains truthful unavailable or partial coverage and stops new work."
+  - "The configuration model, default JSON and exported schema agree on max_seconds default30.0 and positive maximum30.0; invalid or unbounded values are rejected and explicit2.0 remains valid."
 test_required: true
 test_spec:
+  - name: "test_default_recognition_budget_is_explicit_thirty_seconds"
+    target_dir: "tests/kernel/entity_context/"
+    framework: "pytest"
+    type: "behavioral"
+    angle: "boundary"
+    description: "Run test_recognition_budget.py through normal config validation and actual recognition admission; verify default30, explicit2/10/30, rejection of zero/negative/above30, committed schema parity, and truthful explicit2s refusal before index work."
+    must_catch: ["Changing only a config file while the model retains another default or maximum.", "Ignoring an explicitly configured two-second deadline.", "Reporting exhausted recognition as successful empty matching."]
   - name: "test_candidate_priority_and_work_caps_do_not_scale_with_prose"
     target_dir: "tests/kernel/entity_context/"
     framework: "pytest"
