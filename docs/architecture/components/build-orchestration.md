@@ -5,7 +5,7 @@ flight_level: L3-Component
 status: active
 type: reference
 created: 2026-07-10
-last_updated: 2026-12-21
+last_updated: 2026-12-22
 components:
   - build_orchestration
 root: true
@@ -18,6 +18,7 @@ children:
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
+  - docs/architecture/diagrams/c3-041-shared-review-step-one-call-sequence.md
   - docs/architecture/components/build-orchestration-catch-up-step.md
 ---
 
@@ -244,6 +245,16 @@ time, but no route has adopted it yet.
 - [Shared Blocks — Install-Time Fill and Identity Check — Component Diagram](../diagrams/c3-037-shared-block-install-and-identity-check-components.md) — the block sources, route templates with empty marker pairs, the install step (one step, two blocks), the commit step's configuration feeding the install, the installed routes, COMMIT-ANSWER's planned consumers, and the identity check reading installed routes.
 - [Shared blocks reference](../../reference/shared-blocks.md) — the marker grammar.
 - [Shared block install failures](../../reference/shared-block-install-failures.md) — the text of each install failure.
+
+## Sending Work for Review — One Shared Step
+
+Finished work is sent for review through one step, `templates/scripts/open_pr.py`. The routes
+move onto it under BO-4500c-5 and stop doing this by hand. It settles the account the install configuration names, sends the branch, reuses the open
+review for it or opens exactly one from the caller's title and body file, confirms that review
+can be seen, and ends every call in one JSON answer. Its vocabulary lives in
+`config/open_pr_step.json`. It never merges.
+
+- [Shared Review Step — One Call Sequence](../diagrams/c3-041-shared-review-step-one-call-sequence.md) — one call from the caller to its one answer, in the order of BO-4500c-4's notes, with every refused exit labelled `policy_` and every failed exit labelled `step_`.
 
 ## Catching Up With the Shared Line — One Step for Every Route (planned)
 
