@@ -13,6 +13,7 @@ ARCHITECTURE: Pure-function tests over the classifier, real temporary git
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def test_unknown_or_empty_diff_fails_closed_to_code(changed: list[str] | None, c
 
 
 def test_ac_flag_follows_the_ac_store(config: dict) -> None:
-    """`ac` is true exactly when an AC record changed (it keeps Proof-of-done on)."""
+    """`ac` is true exactly when an AC record changed (logged for the reader of the job)."""
     assert doc.classify(["docs/acceptance-criteria/a/B-1.yaml"], config).ac is True
     assert doc.classify(["docs/known-issues/a.md"], config).ac is False
 
@@ -148,9 +149,14 @@ def test_git_failure_returns_none(tmp_path: Path) -> None:
 def test_every_listed_guard_test_exists(config: dict) -> None:
     """A stale guard node would fail every data-only PR; catch it here first."""
     for entry in config["guard_tests"]:
-        path = entry["node"].split("::", 1)[0]
+        path, _, rest = entry["node"].partition("::")
         assert (REPO_ROOT / path).exists(), f"guard test {entry['node']} does not exist"
         assert entry.get("why"), f"guard test {entry['node']} has no reason"
+        source = (REPO_ROOT / path).read_text(encoding="utf-8") if rest else ""
+        for part in rest.split("::") if rest else []:
+            assert re.search(rf"^\s*(class|def) {re.escape(part)}\b", source, re.MULTILINE), (
+                f"guard node {entry['node']}: {part} is not defined in {path}"
+            )
 
 
 def test_tests_covering_a_changed_ac_are_added(tmp_path: Path, config: dict) -> None:
@@ -234,12 +240,10 @@ def test_required_aggregator_checks_every_branch(jobs: dict) -> None:
         assert token in script, f"aggregator never reads {token}"
 
 
-def test_done_proof_still_runs_for_code_and_ac_changes(jobs: dict) -> None:
-    """Proof-of-done is skipped only when neither code nor an AC changed."""
-    cond = str(jobs["done-proof"].get("if", ""))
-    assert "changes" in _needs(jobs["done-proof"])
-    assert "needs.changes.outputs.code == 'true'" in cond
-    assert "needs.changes.outputs.ac == 'true'" in cond
+def test_done_proof_is_not_gated_by_the_classifier(jobs: dict) -> None:
+    """Proof-of-done stays unconditional on every PR (TQ-600a-13-xxiv)."""
+    assert "if" not in jobs["done-proof"]
+    assert "changes" not in _needs(jobs["done-proof"])
 
 
 def test_changes_job_classifies_with_full_history(jobs: dict) -> None:
@@ -249,4 +253,4 @@ def test_changes_job_classifies_with_full_history(jobs: dict) -> None:
     assert checkout.get("with", {}).get("fetch-depth") == 0
     run = " ".join(str(s.get("run", "")) for s in changes["steps"])
     assert "scripts.ci.data_only_changes classify" in run
-    assert set(changes.get("outputs", {})) == {"code", "ac", "selftest"}
+    assert set(changes.get("outputs", {})) == {"code", "selftest"}

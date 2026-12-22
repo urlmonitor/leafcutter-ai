@@ -25,13 +25,13 @@
     ".github/workflows/ci.yml"
   ],
   "guard_tests": [
-    {"node": "unit_tests/docs/", "why": "doc-structure checks incl. the untagged-done AC ratchet (HIGH_WATER_MARK)"},
-    {"node": "unit_tests/ac_store/test_km_adm_005_3_composite_ratchet.py", "why": "untagged-done count sums on the live store"},
+    {"node": "unit_tests/docs/test_artifact_graph_covers_scope.py::test_untagged_done_ac_backlog_does_not_grow", "why": "the untagged-done AC ratchet (HIGH_WATER_MARK)"},
+    {"node": "unit_tests/ac_store/test_km_adm_005_3_composite_ratchet.py::test_new_ground_is_published_and_the_sum_still_holds_on_a_fixture_and_the_live_store", "why": "untagged-done count sums on the live store"},
     {"node": "unit_tests/ac_store/test_bo_2900g_2.py::TestDerivationOverRealStoreMarksStrictSubset", "why": "side-effect derivation over the real store"},
     {"node": "unit_tests/ac_store/test_bo_2900g_2_ii_store.py::TestNarrowingAddsNoNewDisagreement", "why": "side-effect allowlist has not gone stale"},
     {"node": "unit_tests/ac_store/test_derived_test_reachability_floor.py::TestRealStoreReachabilityFloor", "why": "every real AC gets its reachability floor"},
     {"node": "unit_tests/ac_store/test_authored_test_spec_survives_generation.py::TestNoRecordInTheStoreSilentlyLosesItsContract", "why": "every approved authored test_spec reaches its ticket"},
-    {"node": "unit_tests/ac_store/test_tq_600a_11_ii.py", "why": "every store record parses identically under both YAML parsers"},
+    {"node": "unit_tests/ac_store/test_tq_600a_11_ii.py::TestTq600a11iiEveryRecordAgrees", "why": "every store record parses identically under both YAML parsers"},
     {"node": "unit_tests/ac_store/test_acd_2500c_3_report.py::test_real_store_has_no_undeclared_entry_key", "why": "no undeclared test-design key in the real store"},
     {"node": "unit_tests/commit_guardian/test_ge_122e_1.py", "why": "every covers tag resolves to exactly one AC record"},
     {"node": "unit_tests/commit_guardian/test_ge_122e_3.py::TestRepairedCollectionPassesAllFourNamespaces", "why": "identifier numbering over the real collection"},
@@ -40,7 +40,8 @@
     {"node": "unit_tests/product_truth/test_uxp_700b_2_i.py", "why": "real product-truth store"},
     {"node": "unit_tests/product_truth/test_uxp_700d_1.py", "why": "real product-truth store"},
     {"node": "unit_tests/product_truth/test_uxp_700d_1_ii.py", "why": "real product-truth store"},
-    {"node": "unit_tests/product_truth/test_uxp_700d_3_i.py", "why": "example vs project-owned product-truth artifacts"},
+    {"node": "unit_tests/product_truth/test_uxp_700d_3_i.py::TestExampleArtifactDeclaresItsProductInItsOwnContent", "why": "example product-truth artifacts declare their example product"},
+    {"node": "unit_tests/product_truth/test_uxp_700d_3_i.py::TestProjectOwnedArtifactCarriesNoExampleDeclaration", "why": "project-owned product-truth artifacts carry no example declaration"},
     {"node": "unit_tests/product_truth/test_uxp_700d_4.py", "why": "per-type product-truth artifact counts"}
   ]
 }

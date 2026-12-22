@@ -16,8 +16,9 @@
 #                every non-PR event (push to main) is code, so main always runs
 #                the whole suite after a merge. On a DATA-ONLY PR:
 #                  - test-shard (8 legs) is SKIPPED and data-guards runs instead;
-#                  - done-proof runs only when an AC record changed;
-#                  - workspace-maker-windows is skipped.
+#                  - workspace-maker-windows is skipped;
+#                  - done-proof still runs (TQ-600a-13-xxiv keeps it
+#                    unconditional), so it bounds a data-only PR at ~3-5 min.
 #                A skipped job reports success to the ruleset, so the required
 #                `Test suite (pytest)` aggregator is what keeps this honest: it
 #                fails unless `changes` succeeded AND the branch it chose passed.
@@ -229,7 +230,6 @@ jobs:
     # turns red because it checks needs.changes.result first.
     outputs:
       code: ${{ steps.classify.outputs.code }}
-      ac: ${{ steps.classify.outputs.ac }}
       selftest: ${{ steps.classify.outputs.selftest }}
     steps:
       - uses: actions/checkout@v4
@@ -689,7 +689,7 @@ jobs:
           AC_ENFORCE_STRICT: "1"
         run: |
           mapfile -t GUARDS < /tmp/data-guard-tests.txt
-          python -m pytest -q -ra "${GUARDS[@]}"
+          python -m pytest -q -ra --durations=15 "${GUARDS[@]}"
 
   deployed-maker-family:
     name: Deployed workspace maker family, manual tests included (BO-4300f-4)
@@ -804,11 +804,8 @@ jobs:
 
   done-proof:
     name: Proof-of-done coverage check (BO-2500b)
-    # Skipped only on a DATA-ONLY PR that changes no AC record (KI, product
-    # truth, changelog, tickets): ci-changed mode has nothing to prove there.
-    # Any AC change keeps it on, because it is the phantom-done guard.
-    needs: [changes]
-    if: needs.changes.outputs.code == 'true' || needs.changes.outputs.ac == 'true'
+    # Deliberately NOT gated on `changes`: TQ-600a-13-xxiv requires this job
+    # (and its three databases) to run unconditionally on every pull request.
     runs-on: ubuntu-latest
     services:
       knowledge-retrieval:
