@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Pull request state as finalize reads it (PR) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.PR.fields (v2): the state of the work's pull request as code reads it from GitHub (gh pr view --json), with landed_by derived by code. Design record: no finalize code stores this record today, and there is no automatic parity with GitHub's own JSON.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "number",
+    "title",
+    "head_ref_name",
+    "head_ref_oid",
+    "state",
+    "checks",
+    "auto_merge_requested",
+    "merged_at",
+    "merge_commit_oid",
+    "landed_by",
+    "head_branch_on_hub",
+    "observed_at"
+  ],
+  "properties": {
+    "number": {"type": "integer"},
+    "title": {"type": "string"},
+    "head_ref_name": {"type": "string", "description": "equals the workspace's branch"},
+    "head_ref_oid": {"type": "string"},
+    "state": {"type": "string", "enum": ["OPEN", "CLOSED", "MERGED"]},
+    "checks": {"type": "string", "enum": ["passing", "failing", "pending"]},
+    "auto_merge_requested": {"type": "boolean", "description": "merge queued, not done"},
+    "merged_at": {"type": ["string", "null"]},
+    "merge_commit_oid": {"type": ["string", "null"]},
+    "landed_by": {
+      "type": ["string", "null"],
+      "enum": ["fast-forward", "merge-commit", "squash", "rebase", null]
+    },
+    "head_branch_on_hub": {"type": "boolean"},
+    "observed_at": {"type": "string"}
+  }
+}

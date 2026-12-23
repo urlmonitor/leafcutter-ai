@@ -1,0 +1,204 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED clearing question and answer (PersonGate) illustrative design",
+  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.PersonGate.fields (v2). The one question a person is asked about clearing (gate clear-workspace), built from the maker's check answer, and their answer; also finalize's merge-to-main gate, which belongs to the finalize flow and carries the closure set it would close (closure_set). Only a person answers; no answer means paused. Who asks and how the answer travels back belongs to the calling flow.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "asked_by",
+    "run_id",
+    "workspace_id",
+    "gate_id",
+    "reasons",
+    "question",
+    "shown",
+    "shown_from",
+    "asked_at",
+    "answer",
+    "answered_by",
+    "answered_at",
+    "outcome"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "asked_by": {
+      "type": "string",
+      "enum": [
+        "finalize",
+        "worktree"
+      ]
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "workspace_id": {
+      "type": "string"
+    },
+    "gate_id": {
+      "type": "string",
+      "enum": [
+        "merge-to-main",
+        "clear-workspace"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "not-merged",
+          "merge-proof-unavailable",
+          "unsent-work"
+        ]
+      }
+    },
+    "question": {
+      "type": "string"
+    },
+    "shown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_path",
+        "branch",
+        "pr",
+        "unsent",
+        "hub_branch"
+      ],
+      "properties": {
+        "workspace_path": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "pr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "unsent": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "commits",
+            "files"
+          ],
+          "properties": {
+            "commits": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "hub_branch": {
+          "type": "string"
+        }
+      }
+    },
+    "closure_set": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "set_digest",
+        "records"
+      ],
+      "properties": {
+        "set_digest": {
+          "type": "string",
+          "description": "the closable-set script's set_digest of the set shown; close-records closes only when the set derived again has the same digest"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ticket",
+                  "ac"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "description": "PROPOSED (decided 2026-12-22): merge-to-main only, present on every such gate. The tickets and criteria the merge would close, shown inside the one merge question; an empty records list when the merge closes nothing. Absent on clear-workspace gates"
+    },
+    "shown_from": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "asked_at": {
+      "type": "string"
+    },
+    "answer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "approve",
+        "confirmed_clear",
+        "declined",
+        null
+      ]
+    },
+    "answered_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^human(:.+)?$"
+    },
+    "answered_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "paused",
+        "merge-requested",
+        "remove-requested",
+        "cleared",
+        "kept",
+        "re-asked"
+      ]
+    }
+  }
+}

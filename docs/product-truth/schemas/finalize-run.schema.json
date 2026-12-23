@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED finalize run record (FinalizeRun) illustrative design",
+  "description": "PROPOSED, not implemented: transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.FinalizeRun.fields (v2). One finalize run under one run id, recorded at the start and kept across a pause and resume (D3): which workspace it found (D4), its maker requests in order, whether it asked GitHub to merge and whether code read the merge back, its person gates, how it ended and the one line it reports about the workspace. No code writes this record today.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "target",
+    "workspace_id",
+    "identity_kind",
+    "maker_answer_ids",
+    "pr_number",
+    "merge_requested",
+    "merge_confirmed",
+    "gate_ids",
+    "status",
+    "paused_at_gate",
+    "halted_reason",
+    "workspace_outcome",
+    "kept_reason",
+    "hub_branch_outcome",
+    "report_line",
+    "started_at",
+    "ended_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^fz-[0-9]{8}-[0-9a-f]{4}$",
+      "description": "the one run id, fz-<yyyymmdd>-<4 hex>"
+    },
+    "target": {
+      "type": "string",
+      "description": "the epic, ticket or criterion id the person gave"
+    },
+    "workspace_id": {
+      "type": ["string", "null"],
+      "description": "Workspace.id; null when locate found none"
+    },
+    "identity_kind": {
+      "type": "string",
+      "enum": ["epic", "ticket", "ac", "fastlane", "recorded-id"]
+    },
+    "maker_answer_ids": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "this run's maker requests in order; the first is always locate"
+    },
+    "pr_number": {
+      "type": ["integer", "null"]
+    },
+    "merge_requested": {
+      "type": "boolean",
+      "description": "the run asked GitHub to merge, only after a person's approve"
+    },
+    "merge_confirmed": {
+      "type": ["boolean", "null"],
+      "description": "PR MERGED read back by code; null when the run never got that far"
+    },
+    "gate_ids": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "paused_awaiting_input", "halted"]
+    },
+    "paused_at_gate": {
+      "type": ["string", "null"],
+      "enum": ["merge-to-main", "clear-workspace", null]
+    },
+    "halted_reason": {
+      "type": ["string", "null"]
+    },
+    "workspace_outcome": {
+      "type": "string",
+      "enum": ["cleared", "kept", "clearing-stopped", "finished-clearing", "nothing-to-clear", "not-made"]
+    },
+    "kept_reason": {
+      "type": ["string", "null"]
+    },
+    "hub_branch_outcome": {
+      "type": ["string", "null"],
+      "enum": ["deleted", "already_gone", "kept", null],
+      "description": "copied from the last remove answer; kept when no remove succeeded and the branch is on GitHub"
+    },
+    "report_line": {
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "ended_at": {
+      "type": ["string", "null"],
+      "description": "null while paused"
+    }
+  }
+}

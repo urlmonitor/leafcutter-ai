@@ -70,7 +70,11 @@ _TEST_ROOTS = [
 # 2026-12-14 (salvage-pr968 PR #1472): ten phantom-done build-orchestration ACs are corrected out of
 # work_status: done, so they are no longer finished records: 156 untagged (measured on this branch
 # merged with origin/main). The mark drops from 161 to 156.
-HIGH_WATER_MARK = 156
+# 2026-12-23 (workspace lifecycle redesign PR #1571): ACD-600a was a falsely-done L1 composite (all
+# four covered_by children ACD-600a-1..-4 todo) and counted here as untagged. Its work_status is
+# corrected to in_progress, so it is no longer a finished record: 155 untagged (measured on this
+# branch merged with origin/main). The mark drops from 156 to 155.
+HIGH_WATER_MARK = 155
 
 _WORK_STATUS_DONE_RE = re.compile(r"^work_status:\s*done\s*$", re.M)
 # A superseded AC (status superseded_by / superseded) has no current behaviour
