@@ -44,6 +44,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _ar_300ad_support import REPO_ROOT, installed_skill_ids, real_declarations, source_templates  # noqa: E402
 
+from scripts.suite_performance._shared_layout_producer import GRAPH_ACCESS  # noqa: E402
+
 MARK = "AR300R-MUTATED"
 
 WRAPPER = '''
@@ -96,7 +98,7 @@ def _plan(kind: str) -> dict:
 def _build(layout: Path, work: Path, plan: dict) -> tuple[subprocess.CompletedProcess, str]:
     wrapper = work / "wrapper_break_one_section.py"
     wrapper.write_text(WRAPPER, encoding="utf-8")
-    env = {**os.environ, "AR300R_CFG": json.dumps(plan)}
+    env = {**os.environ, **GRAPH_ACCESS, "AR300R_CFG": json.dumps(plan)}
     proc = subprocess.run([sys.executable, str(wrapper), str(layout / "scripts" / "build.py"), "--target-dir",
                            str(layout)], cwd=str(layout), capture_output=True, text=True, timeout=480,
                           check=False, env=env)

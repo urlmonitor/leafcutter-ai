@@ -1,0 +1,60 @@
+id: KM-400g-5-iii
+title: "A sequence diagram shows the way from the project's graph access to a specialist's answer"
+component: knowledge-management
+components: [knowledge_management, skills_system]
+level: L3
+status: active
+req_status: active
+readiness: reviewed
+priority: medium
+work_status: done
+parent: KM-400g-5
+criteria: |
+  Given a reader who wants to know why a specialist does or does not offer the graph questions
+  When they open the knowledge-management architecture documentation
+  Then a sequence diagram shows the build looking for the three settings, and both outcomes: the ability is offered in
+    the specialist's instructions, or it is left out and the build says so
+  And it shows a specialist loading the ability, asking one question and receiving either an answer with the graph's
+    version or a failure with a next step
+  And it shows that the graph is contacted only when a question is asked, never during the build
+depends_on: [KM-400g-5]
+doc_links:
+  - path: docs/architecture/components/knowledge-retrieval.md
+    relationship: modifies
+    status: exists
+    relevance: The architecture page the diagram belongs to.
+  - path: docs/how-to/ask-the-project-graph.md
+    relationship: context
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+change_target: docs
+risk_surface: internal
+package_surface: false
+declared_files:
+  - path: docs/architecture/diagrams/c3-046-graph-ability-delivery-sequence.md
+    state: to_be_created
+  - path: docs/architecture/components/knowledge-retrieval.md
+    state: existing
+it_requirements:
+  - "One diagram file, linked from the knowledge-retrieval architecture page."
+  - "The number 046 was free on 2026-12-23; check it again before writing and correct this record if it is taken."
+  - "Participants carry the names used in the how-to and the architecture page; no new terms."
+  - "Drawn from the finished behaviour of KM-400g-5, not from its plan."
+delivers_to: null
+expects_from:
+  ac_id: KM-400g-5
+  contract: "The decision as built: settings looked up once per build without contacting the graph, then the ability is written to the granted specialists or left out, and the output says which."
+test_required: false
+test_rationale: "The deliverable is a drawn sequence: the build's two outcomes, then a specialist's question and its answer or failure. That the arrows match what the build and the command really do, and that the graph is visibly untouched during the build, needs a person who compares the picture with both. The behaviour itself is tested in KM-400g-5 and KM-400g-1."
+origin_agent: business-analyst
+created: '2026-12-23'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by:
+  - docs/architecture/diagrams/c3-046-graph-ability-delivery-sequence.md
+  - docs/architecture/components/knowledge-retrieval.md
+notes: |
+  Answers the sequence-diagram trigger of KM-400g. Priority medium: nothing else waits for it.
+  Intended author: architecture-diagram-author.
