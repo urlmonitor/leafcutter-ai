@@ -5,7 +5,7 @@ flight_level: L3-Component
 status: active
 type: reference
 created: 2026-06-08
-last_updated: 2026-10-12
+last_updated: 2026-12-23
 components:
   - agent_telemetry
 related_docs:
@@ -102,12 +102,14 @@ caller omits it. All other fields are the caller's responsibility.
 | `lane` | string | Yes | Pipeline lane tag (e.g. `"fast"`, `"heavy"`). Groups records in the lane comparison report. |
 | `agent` | string | Yes | Agent identifier (e.g. `"python-coder"`, `"test-writer"`). Must match the registered agent id. |
 | `duration_ms` | integer | Yes | Wall-clock invocation duration in milliseconds. Measured and supplied by the caller. |
-| `tokens_in` | integer | Yes | Input (prompt) tokens consumed. Measured and supplied by the caller. |
-| `tokens_out` | integer | Yes | Output tokens generated. Measured and supplied by the caller. |
+| `input_tokens` | integer | Yes | Input (prompt) tokens consumed. Measured and supplied by the caller. |
+| `output_tokens` | integer | Yes | Output tokens generated. Measured and supplied by the caller. |
 | `cache_read_tokens` | integer | Yes | Tokens served from the prompt-cache. Measured and supplied by the caller. |
 | `unit_id` | string | No | Ticket or AC identifier (e.g. `"BO-2400d-1"`). Written through unchanged when present. |
 
-Additional caller-supplied keys are written to the JSONL line without modification.
+Additional caller-supplied keys are written to the JSONL line without modification. The
+exception is a token count given under an older name: it is written under its current name.
+See [Older entries](../../reference/build-telemetry.md#older-entries-and-the-old-token-names).
 
 ## Failure Behavior
 

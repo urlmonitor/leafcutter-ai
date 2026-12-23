@@ -284,13 +284,32 @@ def _render_json(rows: list[dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _token_count(record: dict, name: str, old_name: str) -> int:
+    """Return one token count of a telemetry record, whichever name it was written under.
+
+    The presence of *name* decides, not its value: a recorded 0 is not replaced
+    by the count under *old_name* (BO-2400d-6).
+
+    Args:
+        record: One parsed telemetry record.
+        name: Current field name, e.g. "input_tokens".
+        old_name: Field name older entries use, e.g. "tokens_in".
+
+    Returns:
+        int: The recorded count, or 0 when the record has neither name.
+    """
+    return record[name] if name in record else record.get(old_name, 0)
+
+
 def build_lane_comparison_report(sink_path: Path) -> dict:
     """Read telemetry JSONL records and return per-lane aggregates side by side.
 
     Groups records by their "lane" field and computes for each lane:
-    count, total_duration_ms, avg_duration_ms, total_tokens_in,
-    total_tokens_out, total_cache_read_tokens, avg_total_tokens (mean of the
-    per-invocation token sum: tokens_in + tokens_out + cache_read_tokens).
+    count, total_duration_ms, avg_duration_ms, total_input_tokens,
+    total_output_tokens, total_cache_read_tokens, avg_total_tokens (mean of the
+    per-invocation token sum: input_tokens + output_tokens + cache_read_tokens).
+    Records that still use tokens_in / tokens_out are counted too; see
+    _token_count for which name wins.
 
     A lane with no records is absent from the result (not an empty sub-dict),
     letting callers detect the single-lane case and report it gracefully.
@@ -318,21 +337,17 @@ def build_lane_comparison_report(sink_path: Path) -> dict:
     for lane, recs in lanes.items():
         count = len(recs)
         total_dur = sum(r.get("duration_ms", 0) for r in recs)
-        total_in = sum(r.get("tokens_in", 0) for r in recs)
-        total_out = sum(r.get("tokens_out", 0) for r in recs)
+        total_in = sum(_token_count(r, "input_tokens", "tokens_in") for r in recs)
+        total_out = sum(_token_count(r, "output_tokens", "tokens_out") for r in recs)
         total_cache = sum(r.get("cache_read_tokens", 0) for r in recs)
-        per_rec_totals = [
-            r.get("tokens_in", 0) + r.get("tokens_out", 0) + r.get("cache_read_tokens", 0)
-            for r in recs
-        ]
         result[lane] = {
             "count": count,
             "total_duration_ms": total_dur,
             "avg_duration_ms": total_dur / count,
-            "total_tokens_in": total_in,
-            "total_tokens_out": total_out,
+            "total_input_tokens": total_in,
+            "total_output_tokens": total_out,
             "total_cache_read_tokens": total_cache,
-            "avg_total_tokens": sum(per_rec_totals) / count,
+            "avg_total_tokens": (total_in + total_out + total_cache) / count,
         }
 
     return result
@@ -456,4 +471,7 @@ if __name__ == "__main__":
 #   failure archetypes) into a per-agent quality table. Uses agent-<id> tag convention
 #   from ticket-supervisor CFCS emits to identify the failing agent in feedback entries.
 #   Fallback: either JSONL absent -> N/A for that dimension. Both absent -> empty message.
+# - 2026-12-23 [python-coder/BO-2400d-6]: Lane comparison reads input_tokens /
+#   output_tokens, falling back per count to tokens_in / tokens_out by presence, and
+#   returns total_input_tokens / total_output_tokens with no copy under the old names. (#TICKETLESS reason=fast-lane-ac-BO-2400d-6)
 # ====================================================================
