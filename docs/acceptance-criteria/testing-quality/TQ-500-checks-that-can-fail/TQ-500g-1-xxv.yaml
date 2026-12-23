@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -129,7 +129,10 @@ test_intent:
     reason: "Alteration text in a progress line would bring weakened code back into the lane's messages."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -89,6 +89,12 @@ it_requirements:
   helpers are not available.
 - 'Composite done-proof: -1-iv and -1-vii are test_required: false. Until KI-CG-20260914-done-proof-precommit-ignores-test-required
   is fixed, the pre-commit done-proof path refuses to mark this L2 done even when every child is done.'
+- >-
+  Build order of the finish-reliability work (TQ-500g-1-xxi to -xxxvii), after origin/main is merged into the
+  branch. Records in one wave share no file. Wave 1: -xxi, -xxv, -xxx, -xxxvi. Wave 2: -xxii, -xxvii, -xxxvii.
+  Wave 3: -xxiii, -xxiv. Wave 4: -xxviii, -xxxii. Wave 5: -xxvi, -xxix. Wave 6: -xxxi. Wave 7: -xxxiii. Wave 8:
+  -xxxiv, -xxxv. In wave 5, first repeat the test that a run started by finish --wait goes on after the runner
+  agent has ended (-xxvi); -xxxi rests on it.
 test_spec:
 - name: test_every_route_invocation_yields_identical_runner_verdict
   target_dir: unit_tests/workflows/
@@ -158,6 +164,7 @@ covered_by:
   - TQ-500g-1-xxxiv
   - TQ-500g-1-xxxv
   - TQ-500g-1-xxxvi
+  - TQ-500g-1-xxxvii
 implemented_by: []
 change_target:
   - pipeline

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -71,8 +71,6 @@ declared_files:
     state: existing
   - path: scripts/build_orchestration/wrong_version_writer.py
     state: existing
-  - path: scripts/build_orchestration/gate_verdict_records.py
-    state: existing
   - path: scripts/build_orchestration/_wvg_kept.py
     state: to_be_created
 it_requirements:
@@ -83,8 +81,10 @@ it_requirements:
     progress lines and the start record. Files are written atomically with the existing helper; an answer is
     complete or absent.
   - >-
-    gate_verdict_records.py was looked at for reuse: it keeps one verdict per ticket for the /build-epic commit
-    check and has no notion of a run in progress. Its atomic write is reused, its records stay as they are.
+    gate_verdict_records.py is used and not changed: its atomic_write writes the text files, and
+    wrong_version_gate.py already imports the module. It keeps one verdict per ticket for the /build-epic commit
+    check and has no notion of a run in progress, so the kept answers do not go into its records. The answer is
+    kept as the bytes that were printed; where bytes are written, use atomic_write_bytes of _wvr_gate.py.
   - >-
     Run names. The list step's answer gains one additive key, run_id, new on every call. finish takes --run
     <run_id>; without it, it makes a new one and names it on the error stream. finish with a run_id that already
@@ -156,7 +156,10 @@ test_intent:
     reason: "A killed run that blocked every later start would lock the work for good."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -335,14 +338,7 @@ file_findings:
     found_in: null
     reason: It implements the list command and its failure shape, where the run id appears.
     decision: null
-  - file: scripts/build_orchestration/gate_verdict_records.py
-    verdict: consistent
-    line_range: null
-    found_in: null
-    reason: It keeps a gate's verdict with an atomic write that is to be reused; its own records are to stay unchanged.
-    decision: null
 file_findings_opened_files:
   - scripts/build_orchestration/wrong_version_gate.py
   - scripts/build_orchestration/_wvw_list.py
   - scripts/build_orchestration/wrong_version_writer.py
-  - scripts/build_orchestration/gate_verdict_records.py

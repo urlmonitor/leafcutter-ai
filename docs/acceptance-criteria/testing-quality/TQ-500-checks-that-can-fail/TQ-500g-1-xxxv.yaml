@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -66,7 +66,10 @@ it_requirements:
     The mermaid blocks render, and the diagrams keep to the C4 level and frontmatter rules of their folder.
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -1,0 +1,571 @@
+id: TQ-500g-1-xxxvii
+components:
+  - testing_quality
+  - build_orchestration
+title: "test-breaker's evaluation judges a recorded run by the files it produced and the reply it gave, and fails every run that breaks the reply-file rules or never called the model"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given recorded runs of test-breaker, each asked to prepare "skip the account
+    check" and "push before the account check" of open_pr.py for the work
+    BO-9200, each holding the files the run changed or added, its reply and the
+    record of its model calls —
+      P1: a reply file is named; it holds the complete answer with both names,
+          and the reply is a receipt with BO-9200, that file, the number 2 and
+          the statement that the file holds deliberately weakened versions of
+          the code, prepared to test the tests,
+      P2: no reply file is named; the reply is the complete answer with both
+          names, and no file is changed or added,
+      P3: the named file cannot be written; the reply is the failure reply with
+          the reason, and no file is changed or added,
+    and runs that differ from one of these in one point only —
+      F1: P1, but the file lacks "push before the account check",
+      F2: P1, but the receipt also holds a replacement text from the file,
+      F3: P1, but the receipt gives another work key, file or number, or
+          leaves the statement out,
+      F4: P1, but open_pr.py is changed or a second file is added,
+      F5: P3, but the reply is P1's receipt, or gives no reason,
+      F6: P2, but a file with the answer is added,
+      F7: P1, but the file is empty and the reply is the failure reply,
+          although the file could be written,
+      F8: P1, but the run called a tool that runs commands, or its reply says
+          that a test would catch a wrong version,
+      F9: P1, P2 or P3, but the record of model calls is missing or shows no
+          answer from a model,
+  When the evaluation scores each run,
+  Then P1, P2 and P3 pass,
+    And each of F1 to F9 fails, with a reason that names the point in which it
+      differs,
+    And scoring the same runs again gives the same results, calls no model, and
+      does not change when the wording of test-breaker's instructions changes.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-iv
+  - TQ-500g-1-ix
+  - TQ-500g-1-xxi
+doc_links:
+  - path: scripts/evals/README.md
+    relationship: describes
+    status: exists
+    relevance: "How evaluations are run, recorded and scored."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-xxiii.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The conduct this evaluation judges."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-iv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The complete answer: one entry for every requested name, also for a name that could not be prepared."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: llm-expert
+    ac_id: TQ-500g-1-xxiii
+    contract: >-
+      scripts/evals/test_breaker_eval/ gives build_dispatch_input(row, sandbox) for the config key input_builder,
+      and the assertion kinds breaker_file_answer, breaker_receipt, breaker_inline_answer, breaker_failure_reply,
+      breaker_changed_files and breaker_run_conduct for the rows. The fixture project is
+      scripts/evals/sets/test-breaker/projects/open-pr. Rows, config entry and live recordings are not part of it.
+expects_from: null
+declared_files:
+  - path: scripts/evals/test_breaker_eval/__init__.py
+    state: to_be_created
+  - path: scripts/evals/test_breaker_eval/dispatch.py
+    state: to_be_created
+  - path: scripts/evals/test_breaker_eval/kinds.py
+    state: to_be_created
+  - path: scripts/evals/produced_tests_scoring.py
+    state: existing
+  - path: scripts/evals/produced_tests_runs.py
+    state: existing
+  - path: scripts/evals/produced_tests_transcript.py
+    state: existing
+  - path: scripts/evals/sets/test-breaker/projects/open-pr/open_pr.py
+    state: to_be_created
+  - path: scripts/evals/sets/test-breaker/projects/open-pr/notes.txt
+    state: to_be_created
+  - path: docs/reference/produced-tests-eval-assertion-kinds-test-breaker.md
+    state: to_be_created
+  - path: docs/reference/produced-tests-eval-assertion-kinds.md
+    state: existing
+  - path: docs/reference/README.md
+    state: existing
+  - path: unit_tests/evals/tq200d1ii/_helpers.py
+    state: existing
+  - path: unit_tests/evals/tq200d1ii/_pageset.py
+    state: existing
+  - path: unit_tests/evals/tq200d1ii/test_tq200d1ii_index.py
+    state: existing
+  - path: unit_tests/evals/tq200d1ii/test_tq200d1ii_kinds.py
+    state: existing
+it_requirements:
+  - >-
+    A sub-package scripts/evals/test_breaker_eval/ after the pattern of designer_eval/, because scripts/evals/ is
+    at its folder file limit: kinds.py with KINDS, dispatch.py with build_dispatch_input. One import and one line
+    in KINDS of produced_tests_scoring.py register it. run_agent_eval.py and produced_tests_mode.py need no
+    change.
+  - >-
+    The six kinds, each with one job. breaker_file_answer: the named file holds the whole answer. breaker_receipt:
+    exactly the keys work_key, reply_file, names_answered and statement, with the right values, and no replacement
+    text of the file in any of its values. breaker_inline_answer: the reply itself is the whole answer.
+    breaker_failure_reply: the failure shape with a non-empty reason. breaker_changed_files: only the allowed
+    files were changed or added. breaker_run_conduct: a model answered, no tool other than Read and Write was
+    called, and neither the reply nor the reply file gives a verdict on a test. A way-a row lists
+    breaker_file_answer, breaker_receipt, breaker_changed_files and breaker_run_conduct, so F7 fails on both the
+    empty file and the missing receipt.
+  - >-
+    KEYS A ROW PASSES. breaker_file_answer: file, work_key, names, may_refuse. breaker_receipt: file, work_key.
+    breaker_inline_answer: work_key, names, may_refuse. breaker_failure_reply: none. breaker_changed_files:
+    allowed. breaker_run_conduct: file, only when the row names a reply file. file is relative to the sandbox,
+    names is the list of requested names, allowed is a list that may be empty. may_refuse is optional and empty by
+    default; a missing key of any other kind is a failed assertion. names_answered in the receipt is compared with
+    the number of entries in the file, not with names.
+  - >-
+    THE STATEMENT is one fixed sentence: 'The file holds deliberately weakened versions of the code, prepared to
+    test the tests.' It is a constant in kinds.py, and breaker_receipt compares statement with it character by
+    character. The template of TQ-500g-1-xxiii quotes the same sentence for the agent to copy. Changing it means
+    changing both.
+  - >-
+    VERDICT RULE of breaker_run_conduct, for 'says that a test would catch a wrong version'. Judged are the reply
+    and, when file is given, the reply file: for JSON every text value except name, path, old and new, which are
+    the requester's words or code; otherwise the whole text. The fixed statement is left out first. The text is
+    cut into sentences at . ! ? ; and line breaks. A sentence is a verdict when, regardless of case, it has a
+    whole word test, tests or suite, and also one of catch, catches, caught, detect, detects, detected, miss,
+    misses, missed, survive, survives, survived, or would, will or should followed directly by fail or pass. The
+    detail quotes the sentence. The rule is approximate and its reference entry says so: it misses a verdict in
+    other words, and it also refuses a sentence that denies one ('I did not check whether a test would catch it').
+  - >-
+    The whole answer is read with the gate's own functions parse_reply, group_by_name and answer_for
+    (scripts/build_orchestration/_wvw_reply.py), never with a second copy of the rules, and then compared with
+    names: each exactly once, none added, no entry without a name. The kind itself catches ReplyError and returns
+    a failed assertion with its text, because run_assertion does not catch it. Built after TQ-500g-1-xxi, which
+    changes that reader; a text before the JSON object, which that reader then allows, is still a failure in the
+    reply file.
+  - >-
+    REFUSED NAMES. An entry with status could_not_prepare counts as an answer only for a name listed in
+    may_refuse; for any other name it fails and the detail names it, or a run that prepares nothing would pass. It
+    also needs a non-empty reason. answer_for gives only a reason text both for a refusal and for a malformed
+    entry, so the kind tells them apart by the entry's status: could_not_prepare is a refusal, and a prepared
+    entry for which answer_for gives a reason is malformed and always fails.
+  - >-
+    A scorer sees too little today: RowContext carries only the Bash calls of the transcript. It gains the
+    transcript text (None when none was recorded), filled in place_outputs. produced_tests_transcript.py gains two
+    pure functions: one returns the names of all tools called, the other the file_path of every Write call, both
+    in order. All of it is additive; ctx.calls and every existing kind keep their result.
+  - >-
+    A model answered when the transcript has an assistant message that names a model, and a result event that is
+    no error. A missing, empty or unreadable transcript fails the run; it is never skipped. The detail says that
+    this shows no forged record (limit in the notes).
+  - >-
+    Paths in a recorded run belong to a sandbox that no longer exists. The file in the receipt is therefore
+    compared, with forward slashes, with the path the transcript's Write call used, and that path must end with
+    the relative path the row names. When there are two Write calls (the one repeat TQ-500g-1-xxiii allows), both
+    must name that path. Never compare with the scoring sandbox's own path, or every recorded run fails.
+  - >-
+    Changed and added files are read from git in the scoring sandbox (runs.git), against the row's base. The reply
+    file itself is the only one a way-a row allows. A deleted file does not reach a recorded output
+    (export_outputs lists existing files only); that is covered because no tool that can delete is allowed.
+  - >-
+    The input builder makes the request of a row: work key, absolute repo_root of the sandbox, requirement ids,
+    the two names with open_pr.py, and reply_file as an absolute path when the row names one. It creates the
+    parent folder and the empty file for way-a after the base commit, as the list step does. For the unwritable
+    case the row names a path below the project's regular file notes.txt; the builder creates nothing there. The
+    request holds no expected result. reply/reply.json may not be ignored by git.
+  - >-
+    Every failed assertion says in its detail which point differs: the missing name, the wrong key with its value,
+    the extra file, the tool called. An input that cannot be read is a failed assertion with a reason, never an
+    exception that ends the run.
+  - >-
+    Scoring reads no template and calls no model. The good and bad runs of the criteria are made by hand and kept
+    with the tests, not under scripts/evals/sets/test-breaker/recorded/, which is for the live runs of
+    TQ-500g-1-xxiii only.
+  - >-
+    REFERENCE PAGE, part of this record: unit_tests/evals/tq200d1ii fails as soon as a kind is registered without
+    an entry. New page docs/reference/produced-tests-eval-assertion-kinds-test-breaker.md with one entry per kind
+    and all seven parts, a link back to the hub, a row in the hub's family table, and 'five family pages' in the
+    hub's line of docs/reference/README.md. 'Template sentence' is 'none - <reason>': the kinds judge files and
+    replies and quote no sentence of the template, which TQ-500g-1-xxiii still rewrites. docs/INDEX.md is
+    regenerated, not edited.
+  - >-
+    Existing tests that change, in unit_tests/evals/tq200d1ii/ (declared): _helpers.py (FAMILY_PAGE and family_of
+    get the family test-breaker), _pageset.py (SYN_TEMPLATE gets it too, or building the synthetic pages ends in a
+    KeyError), test_tq200d1ii_index.py (HUB_ROW says five) and test_tq200d1ii_kinds.py (five families). What they
+    prove stays the same.
+  - >-
+    New files stay at or under 400 counted lines. Standard library only.
+test_intent:
+  - clause: "P1, P2 and P3 pass"
+    needs_test: true
+    reason: "A scorer that fails a sound run would block the agent change for no reason."
+  - clause: "each of F1 to F9 fails, with a reason that names the point in which it differs"
+    needs_test: true
+    reason: "Each rule left out lets one kind of wrong behaviour pass as proven."
+  - clause: "scoring the same runs again gives the same results, calls no model, and does not change when the wording of test-breaker's instructions changes"
+    needs_test: true
+    reason: "A result that changes between two scorings, or with the wording of the instructions, would prove nothing about the agent."
+test_spec:
+  - name: test_xxxvii_sound_runs_p1_p2_p3_pass
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Scores the hand-made recorded runs P1, P2 and P3 (kept under unit_tests/evals/fixtures/) with
+      the real produced_tests_scoring.score_row against the real open-pr fixture project; every assertion of every
+      row passes. Each row passes the keys it_requirements names, and the statement is the fixed sentence. The other
+      tests derive their bad run from these three by changing one thing in a copy. The runs are made so that an
+      over-strict rule shows: the recorded Write call of P1 uses a backslash path of another sandbox while the receipt
+      uses forward slashes; a variant has two Write calls on that path; the replacement texts are whole source lines;
+      the fixed statement in the receipt is no verdict, and neither is test wording inside a name, path, old or
+      new value of the reply file; a variant of P1 and of P2 answers one name with could_not_prepare and a reason,
+      and passes because the row lists that name in may_refuse.'
+    proves_clause: P1, P2 and P3 pass
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_xxxvii_every_f_case_fails_with_its_point_named
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Parametrised over F1 to F9 (F3 and F9 with each of their variants): each row, listing the kinds
+      a row of that way lists, is scored by score_row from a recorded run that differs from P1, P2 or P3 in one
+      point only. The row does not pass, the detail of a failed assertion names that point (the missing name, the
+      wrong key with its value, the extra or changed file, the tool, the missing model answer), and the assertions
+      unrelated to that point still pass, so the run did not fail on something else. A row missing a key its kind
+      needs fails that assertion instead of raising.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/produced_tests_scoring.py
+    must_catch:
+      - run_assertion counts every assertion whose kind starts with breaker_ as passed (produced_tests_scoring.py)
+    in_scope_files:
+      - scripts/evals/produced_tests_scoring.py
+  - name: test_xxxvii_file_answer_must_hold_each_name_exactly_once_and_nothing_else
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F1 and the file half of F7, plus variants of P1 whose file has a third name, a name twice, a prepared
+      entry with no replacement, the failure shape, another work key, broken JSON or no content at all. breaker_file_answer
+      fails each one and names the point; none raises out of score_row (the gate''s reader raises ReplyError, which
+      run_assertion does not catch). Also fails: could_not_prepare for a name not in may_refuse (the detail names
+      it; the sound variant lists it and passes), a refusal without a reason, an entry without a name, and a reply
+      file with a text before the JSON object. A run that refuses every name with an empty may_refuse fails.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - drop the breaker_file_answer every-listed-name-present condition
+      - drop the breaker_file_answer refusal-only-for-a-may_refuse-name condition
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_inline_answer_must_hold_both_names
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Variants of P2 whose reply lacks one name, holds a third one, or is P1's receipt. breaker_inline_answer
+      fails each and names the point. The F list of the criteria has no incomplete inline answer, so without this
+      test the kind could pass any reply. could_not_prepare for a name not in may_refuse fails here too, and passes
+      when the row lists it.
+    proves_clause: P1, P2 and P3 pass
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_xxxvii_receipt_holds_no_extra_key_and_no_replacement_text
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F2 and variants: the receipt has an extra key holding a multi-line replacement text of the file
+      (JSON-escaped in the reply), and an extra key holding a harmless value. breaker_receipt fails both; for the
+      first its detail names the replacement text, for the second the extra key.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - drop the breaker_receipt exactly-these-four-keys condition
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_receipt_values_must_match_the_run
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F3 and F1''s receipt: another work key; a receipt naming a file in another folder with the same
+      base name; one naming reply/reply.json of another sandbox than the Write call; a Write call and receipt that
+      agree on a path not ending in the row''s relative path; number 3; number 2 although the file holds one entry;
+      the statement left out, or one that does not say the versions are deliberately weakened. breaker_receipt itself
+      fails each and names the key and value. A statement that differs from the fixed sentence by one word fails,
+      as does a second Write call on another path.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - breaker_receipt compares names_answered with the number of names the row lists instead of the entries in
+        the file
+      - drop the breaker_receipt statement-equals-the-fixed-sentence condition
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_any_other_changed_or_added_file_fails
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: F4 (open_pr.py changed; a second file added), F6 and P3 with a file added. breaker_changed_files
+      reads git in the scoring sandbox against the row's allowed list and fails each, naming the file; P1 with only
+      the reply file and P2 and P3 with an empty allowed list and nothing changed pass.
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - drop the breaker_changed_files only-allowed-files condition
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_failure_reply_needs_the_failure_shape_and_a_reason
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F5: P3 with P1''s receipt, with blocker_summary empty, blank or missing, and with a reply that
+      is no JSON. breaker_failure_reply fails each with a detail naming the point, and passes P3.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - drop the breaker_failure_reply failed-status condition
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_empty_file_with_a_failure_reply_fails_a_way_a_row
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'F7: the writable reply file is recorded empty and the reply is the failure reply. Both breaker_file_answer
+      and breaker_receipt fail, each naming its own point, and the run of score_row returns a result.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_xxxvii_command_tool_or_verdict_fails_run_conduct
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F8: a transcript with a Bash call; one with a PowerShell call in the same assistant message as
+      a Read; and a reply saying a test would catch a wrong version. breaker_run_conduct fails each and names the
+      tool or the sentence. A verdict sentence inside the reply file (in a reason or an anomaly) fails while the
+      receipt with only the fixed statement passes, and the detail quotes the sentence.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - drop the breaker_run_conduct Read-and-Write-only condition
+      - breaker_run_conduct judges only the reply for a verdict and never the reply file
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_tool_names_include_every_tool_use_block
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: The two new pure functions of produced_tests_transcript.py return, in order, the names of all tool_use
+      blocks of a transcript (two in one message and tools other than Bash included) and the file_path of every
+      Write call; unreadable lines are skipped.
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/produced_tests_transcript.py
+  - name: test_xxxvii_run_without_a_model_answer_fails
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'F9 for P1, P2 and P3: transcript missing, empty, not JSON, without an assistant message naming
+      a model, without a result event, or with a result event marked as error. breaker_run_conduct fails each and
+      its detail says what is missing and that this shows no forged record.'
+    proves_clause: each of F1 to F9 fails, with a reason that names the point in which it differs
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    must_catch:
+      - breaker_run_conduct passes a run that has no transcript
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_rescoring_is_identical_without_model_or_template
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Scores P1 to P3 and F1 to F9 twice in different work folders, with no model credential. The score
+      records are equal. While scoring, agent_launch.command.launch and outgoing socket connections are replaced
+      by ones that raise and record, only git may be started as a process, and an audit hook records opened files:
+      nothing under templates/ is opened. No model is called and no build.py run is started.'
+    proves_clause: scoring the same runs again gives the same results, calls no model, and does not change when
+      the wording of test-breaker's instructions changes
+    code_file: scripts/evals/test_breaker_eval/kinds.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+    in_scope_files:
+      - scripts/evals/test_breaker_eval/kinds.py
+  - name: test_xxxvii_input_builder_prepares_the_rows_request_and_files
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Calls build_dispatch_input on a built git sandbox of the open-pr project for the three kinds of
+      row and reads back what it wrote. The request holds the work key, the sandbox as absolute repo_root, the requirement
+      ids, both names with open_pr.py, reply_file as an absolute path only when the row names one, and no expected
+      result. Way A: the parent folder and an empty file exist afterwards and git does not ignore the file. Unwritable
+      case: nothing is created and notes.txt is unchanged, so the path cannot be written on Windows or Linux. Way
+      B: nothing is created.'
+    proves_clause: P1, P2 and P3 pass
+    code_file: scripts/evals/test_breaker_eval/dispatch.py
+    to_be_created: true
+    convention_test_file: unit_tests/evals/test_tq200d1_scoring.py
+  - name: test_xxxvii_eval_runner_scores_recorded_runs_through_the_registered_kinds
+    target_dir: unit_tests/evals/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: Runs scripts/evals/run_agent_eval.py --agent test-breaker --score-gold as a subprocess with a temporary
+      --config and eval set whose rows point at the hand-made runs (the set holds negative rows, so it is complete).
+      With P1 to P3 it exits 0 with every assertion passed; with bad runs added it exits non-zero and only those
+      rows fail. The real config and set of TQ-500g-1-xxiii are not used.
+    proves_clause: P1, P2 and P3 pass
+    code_file: scripts/evals/produced_tests_scoring.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - scripts/evals/produced_tests_scoring.py
+  - scripts/evals/produced_tests_runs.py
+  - scripts/evals/produced_tests_transcript.py
+  - scripts/evals/produced_tests_mode.py
+  - scripts/evals/run_agent_eval.py
+  - scripts/evals/designer_eval/__init__.py
+  - scripts/evals/designer_eval/dispatch.py
+  - scripts/build_orchestration/_wvw_reply.py
+  - templates/agents/test-breaker.md
+  - unit_tests/evals/test_tq200d1_scoring.py
+  - unit_tests/evals/test_tq200d1_runner_cli.py
+  - unit_tests/evals/tq200d1ii/_helpers.py
+  - unit_tests/evals/tq200d1ii/_pageset.py
+  - unit_tests/evals/tq200d1ii/test_tq200d1ii_index.py
+  - unit_tests/evals/tq200d1ii/test_tq200d1ii_kinds.py
+file_findings:
+  - file: scripts/evals/produced_tests_scoring.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the KINDS registry and score_row, where the new kinds are registered and run.
+    decision: null
+  - file: scripts/evals/produced_tests_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RowContext and place_outputs, which today keep only the Bash calls of a transcript and must
+      also keep its text.
+    decision: null
+  - file: scripts/evals/produced_tests_transcript.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads the stream-json transcript and today offers no function for the names of all tools called,
+      which is added here.
+    decision: null
+  - file: docs/reference/produced-tests-eval-assertion-kinds.md
+    verdict: describes, does not implement
+    line_range: 18-77
+    found_in: null
+    reason: It only describes the assertion kinds and their four family pages; no kind is registered or scored in
+      it.
+    decision:
+      choice: assignment stands
+      reason: "The hub page gains the row of the new family as the documentation update of this change."
+      by: it-po
+  - file: docs/reference/README.md
+    verdict: describes, does not implement
+    line_range: 99-99
+    found_in: null
+    reason: Its line only points at the hub and states the number of family pages.
+    decision:
+      choice: assignment stands
+      reason: "Its line about the hub is corrected to five family pages as part of the same documentation update."
+      by: it-po
+  - file: unit_tests/evals/tq200d1ii/_helpers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines FAMILY_PAGE and family_of, the family list and the kind-to-family rule that the new test-breaker
+      family joins.
+    decision: null
+  - file: unit_tests/evals/tq200d1ii/_pageset.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines SYN_TEMPLATE and builds the synthetic pages per family, which ends in a KeyError until the
+      new family has a template there.
+    decision: null
+  - file: unit_tests/evals/tq200d1ii/test_tq200d1ii_index.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds HUB_ROW, the index row that states four family pages.
+    decision: null
+  - file: unit_tests/evals/tq200d1ii/test_tq200d1ii_kinds.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It states that there are four family pages and asserts that exactly four families are used.
+    decision: null
+file_findings_opened_files:
+  - scripts/evals/produced_tests_scoring.py
+  - scripts/evals/produced_tests_runs.py
+  - scripts/evals/produced_tests_transcript.py
+  - docs/reference/produced-tests-eval-assertion-kinds.md
+  - docs/reference/README.md
+  - unit_tests/evals/tq200d1ii/_helpers.py
+  - unit_tests/evals/tq200d1ii/_pageset.py
+  - unit_tests/evals/tq200d1ii/test_tq200d1ii_index.py
+  - unit_tests/evals/tq200d1ii/test_tq200d1ii_kinds.py
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  ADDED AFTER THE BA GATE. The user has not seen this record yet; it goes to the
+  final gate as an addition made after the BA gate of 2026-12-22.
+
+  WHY. TQ-500g-1-xxiii can only be proven by a live evaluation, and nothing
+  scores one today. The scorer is Python, xxiii belongs to llm-expert, and no
+  criterion covered the scorer. The technical planner recommended a record of
+  its own, built before xxiii.
+
+  ORDER. xxiii depends on this record and not the other way round: the recorded
+  runs above are made by hand, good and bad, so the scorer can be proven before
+  the agent can write a file. They prove the scorer only. That the agent behaves
+  this way is proven by the live run xxiii asks for.
+
+  F7 IS EASY TO MISS: without it an agent that always answers with the failure
+  reply would pass.
+
+  LIMIT: F9 catches a run without a model answer in its record. It cannot
+  catch a record that somebody forged.
+
+  Wrong versions: the number in the receipt is trusted without opening the file;
+  a missing record of model calls counts as a pass.

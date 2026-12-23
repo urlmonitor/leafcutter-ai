@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -86,10 +86,29 @@ it_requirements:
     adopted: an id matches ^[A-Za-z0-9._-]+$; a path holds no double quote, dollar sign, backtick or line break. A
     refused value is quoted in the message as data and never changed.
   - >-
-    Every path in a command is one double-quoted word with forward slashes. Fix it once, where gateScript,
-    acStoreRoot and the shared wrong-version flags are defined, so that the resolve, producibility, red, green,
-    mark-done and release commands gain it as well and no site is missed. Ids need no quotes after the check but
-    may have them.
+    Every path in a command is one double-quoted word with forward slashes, the script path included. Fix it once,
+    where gateScript, acStoreRoot and the shared wrong-version flags are defined, so that the resolve,
+    producibility, red, green, mark-done and release commands gain it as well and no site is missed. acStoreRoot
+    is also used in prompt text for agents, and gateScript is not: keep the bare value for prose. Ids need no
+    quotes after the check but may have them.
+  - >-
+    Also the two knowledge-routing commands, stage and observe: both pass --working-dir ${worktreePath} without
+    quotes, and knowledgeRoutingCli puts backslashes before special characters of the script path instead of
+    quoting it. All three become double-quoted words. No existing test expects the backslash form. The replacement
+    also removes that expression.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD. Quoting was tried on 2026-12-23 in a throwaway copy of the
+    package; these tests in unit_tests/workflows/ failed only because they read the command as unquoted text:
+    run_recorded in _tq500g1v_fixtures.py (its pattern leaves the closing quote behind, which breaks tests in
+    test_tq500g1v_route_halts.py, test_tq500g1v_route_sequence.py and test_tq_500g_1_xi.py); the
+    'wrong_version_runner.py recover', 'list' and 'finish' patterns in the first two of those files;
+    test_bo2600b_lane_scope_aiming.py (takes --ac-root up to the next blank, five tests);
+    test_tq500f3ii_gate_driver_contract.py (its pattern for a fast_lane.py command, two tests);
+    test_tq500f3ii_heavy_lane_red_baseline_gate.py (looks for the unquoted --test-root text in the source);
+    test_inf_700a_5_fast_lane_wiring.py (looks for 'completion_routing_cli.py stage'). Each must accept a quoted
+    path and keep what it proves; the other routes still send unquoted commands, so both forms are read.
+    test_bo2400f_10i_release_wiring.py compares the store path with backslashes and already fails on Windows
+    without this change; compare it with forward slashes.
   - >-
     The halt has a status and wording of its own ('input refused, no command carried it') and no halt cause of
     TQ-500g-1-xxxii.
@@ -123,6 +142,9 @@ amended_by:
   date: '2026-12-23'
   by: business-analyst
   directed_by: "finding of the test-design stage (2026-12-22), adopted by the plan-feature run; to be shown to the user at the final gate"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

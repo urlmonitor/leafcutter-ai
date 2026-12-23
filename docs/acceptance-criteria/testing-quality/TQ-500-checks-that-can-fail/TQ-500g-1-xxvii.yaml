@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -137,10 +137,11 @@ it_requirements:
     consist of such links); a link that cannot be made is replaced by the copied content. The object store is the
     one thing read from the workspace, and git never writes through it.
   - >-
-    Size limit: 2 GB for the ignored content that is copied. Above it no copy is made and the reason names the
-    folder and its size. The limit is one constant;
-    the environment variable LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB sets another (whole megabytes; any other value
-    is refused by name).
+    Size limit: 2 GB (2048 MB) for the ignored content that is copied. Above it no copy is made and the reason
+    names the largest folder that was to be copied, relative to the workspace and with forward slashes, and its
+    size. The size is written in megabytes of 1024 x 1024 bytes with one decimal, followed by the exact bytes:
+    '3.0 MB (3145728 bytes)'. The limit is one constant; the environment variable
+    LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB sets another (whole megabytes; any other value is refused by name).
     USER DECISION 2026-12-22.
   - >-
     FAILS CLOSED: when something a test needs is missing in the copy, the baseline fails there and the work is
@@ -186,6 +187,23 @@ it_requirements:
     New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
     unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
     warns there; a new sub-folder is also accepted.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, 1: fixtures that load the code under test from the workspace's
+    absolute path. After this change such a test is the T2 case and its row is 'invalid'. They must find the code
+    from their own file's place, as _tq500g1ix_fixtures.py and _tq500g1x_fixtures.py already do. All in
+    unit_tests/build_orchestration/: _tq500g1_fixtures.py (_HEADER, WORK in sys.path, and _probe, whose git calls
+    and file walk use WORK too), _tq500g1xiii_fixtures.py (_tests_py), _tq500g1xiv_fixtures.py (_PY_HEAD and
+    _SQL_HEAD) and _tq500g2ii_fixtures.py (the header's WORK line). Paths of logs and markers outside the
+    workspace stay absolute.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, 2: tests that expect the workspace file to be altered.
+    start_runner_until_altered in _tq500g1_fixtures.py waits for refresh_config.py in the workspace to differ and
+    would now wait 150 seconds and fail; it must wait for the test's own log to show an altered run. In
+    test_tq_500g_1_iii.py: test_resumed_drive_restores_altered_file_first (the kill now leaves the workspace as
+    written; the put-back is shown with a journal of the older version),
+    test_failed_put_back_stops_naming_the_copy (the test replaces the file in the copy) and
+    test_no_stash_and_no_other_file_changes (where the as-written copy is found). They follow the new wording of
+    TQ-500g-1-i, -iii and -xiii; until the business analyst has given it, do not weaken them.
 test_intent:
   - clause: "a copy of the code as written, uncommitted and new files included, is made outside the workspace"
     needs_test: true
@@ -227,6 +245,9 @@ amended_by:
   date: '2026-12-23'
   by: business-analyst
   directed_by: "user decision of 2026-12-22 (answer 'Refuse, limit adjustable')"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -111,6 +111,17 @@ it_requirements:
     New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
     unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
     warns there; a new sub-folder is also accepted.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, all in unit_tests/workflows/. _tq500g1v_fixtures.py: list_reply
+    gains reply_file (a path by default, null on an error), which every drive of the lane needs, because a list
+    answer without it now halts; and a stand-in gate that reads the --reply path is added beside
+    stdin_capture_gate. The latter stays, since /build-feature and the single-ticket route still send the reply on
+    standard input. test_tq500g1v_route_sequence.py: the check that --reply is '-',
+    test_test_breaker_reply_reaches_writer_byte_for_byte (the reply no longer passes through the lane; the bytes
+    in the file are what counts) and test_nothing_owed_skips_test_breaker_and_still_runs_finish.
+    test_tq500g1v_route_halts.py: the end of test_refused_or_unparseable_command_replies_fail_closed, where an
+    empty preparer reply is read from standard input. test_tq_500g_1_xi.py: only its fast-lane case of the same
+    check.
 test_intent:
   - clause: "it passes test-breaker the reply file the list step named, and passes the gate that same path"
     needs_test: true
@@ -138,7 +149,10 @@ test_intent:
     reason: "The lane must still commit on a pass and stop on a survivor."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

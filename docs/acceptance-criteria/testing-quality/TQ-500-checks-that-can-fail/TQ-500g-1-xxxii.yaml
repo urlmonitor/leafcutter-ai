@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -93,9 +93,15 @@ it_requirements:
     The halt carries wrong_version_cause, exactly one of the strings 'declined', 'timed out', 'relay failure',
     'refused by the gate'. failing_phase, gate, wrong_version_step and wrong_version_detail stay as they are.
   - >-
-    Order of decision: a readable answer of the step decides first (outcome 'timed_out' is timed out; any other
-    readable answer that does not pass is refused by the gate; for recover and list, ok false or an error is
-    refused by the gate). Then a stated decline. Everything else is a relay failure.
+    What counts as an answer of the step: for finish an object whose gate_passed is a boolean; for recover an
+    object whose ok is a boolean; for list an object whose error is a non-empty string, or whose owed and
+    to_prepare are lists and whose error is null. Any other object or text, for example {stopped_at: null} or a
+    gate_passed of 'true' or 1, is an unknown reply.
+  - >-
+    Order of decision: an answer of the step decides first. finish: gate_passed true passes; outcome 'timed_out'
+    is timed out; any other answer with gate_passed false is refused by the gate. recover with ok false and list
+    with an error text are refused by the gate. Without an answer, a stated decline is declined. Everything else,
+    an unknown reply included, is a relay failure.
   - >-
     A decline is stated, never guessed: declined is true, or the reply says that the runner refuses or that a
     permission check denied the command. A missing exit status alone is a relay failure. classifyStepReply reads
@@ -143,7 +149,10 @@ test_intent:
     reason: "No cause may lead to a pull request without a passed gate."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

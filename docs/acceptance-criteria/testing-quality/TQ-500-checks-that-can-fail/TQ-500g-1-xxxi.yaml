@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -111,6 +111,16 @@ it_requirements:
     New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
     unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
     warns there; a new sub-folder is also accepted.
+  - >-
+    The lane takes run_id from the list answer (TQ-500g-1-xxvi); a list answer without it halts as a list failure,
+    as one without reply_file does.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, all in unit_tests/workflows/. _tq500g1v_fixtures.py: list_reply
+    gains run_id, and a scripted answer for the label fastlane-wv-ask is added to green_labels and
+    wrong_version_passing. test_tq500g1v_route_halts.py, test_refused_or_unparseable_command_replies_fail_closed:
+    for the finish step the replies null, 'not json', empty, no gate_passed, and a gate_passed that is a string or
+    a number are now lost replies, followed by questions; the test must script those as lost too and still see one
+    finish, a halt and no commit. The declined case stays as it is.
 test_intent:
   - clause: "in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request"
     needs_test: true
@@ -138,7 +148,10 @@ test_intent:
     reason: "Without the line a long wait looks like a hang."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -303,6 +316,23 @@ test_spec:
     proves_clause: in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request
     code_file: templates/workflows-js/fast-lane-ship.js
     convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxi_list_answer_without_run_id_halts_as_list_failure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Parametrized over a list answer with run_id absent, null and empty, each otherwise complete (reply_file
+      present, once with a name to prepare and once with nothing to prepare): the lane halts with wrong_version_step
+      ''list'', releases the claimed requirements and dispatches no test-breaker, no finish, no question and no
+      commit. Control: the same answer with a run_id ships.'
+    proves_clause: in none of the five is anything committed before the gate's own answer has been read
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, drop the run_id condition on the list answer, so an answer without run_id goes on
+        to test-breaker and finish
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
 test_design_authorship:
   step: test-designer
   date: '2026-12-22'

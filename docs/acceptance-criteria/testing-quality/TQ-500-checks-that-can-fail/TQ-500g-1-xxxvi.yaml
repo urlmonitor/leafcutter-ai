@@ -9,7 +9,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -102,7 +102,10 @@ test_intent:
     reason: "All other agents rely on the present three rules."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -128,8 +131,6 @@ test_spec:
       of type file_path; writes_only_input: reply_file; signoff false) and E1 with tools Write only give no error.'
     proves_clause: E1 is accepted
     code_file: scripts/registry_verification_flags.py
-    must_catch:
-      - the gate always allows
     in_scope_files:
       - scripts/registry_verification_flags.py
   - name: test_each_broken_condition_is_refused_naming_template_and_condition
@@ -150,7 +151,7 @@ test_spec:
       - add Bash to the tools an excepted template may hold in registry_verification_flags.py
       - drop the signoff condition in registry_verification_flags.py
       - drop the requires_verification-is-not-true condition in registry_verification_flags.py
-      - the gate always allows
+      - validate_verification_flags skips every template that carries writes_only_input, whatever else it declares (registry_verification_flags.py)
     in_scope_files:
       - scripts/registry_verification_flags.py
   - name: test_write_without_flag_or_key_is_refused_with_todays_message
@@ -226,7 +227,10 @@ file_findings:
     line_range: 83-98
     found_in: null
     reason: It describes the template keys and the verification flag in prose but no code in it enforces any rule.
-    decision: null
+    decision:
+      choice: assignment stands
+      reason: "The page stays in this record as its documentation update and gains the new key beside requires_verification."
+      by: it-po
 file_findings_opened_files:
   - scripts/registry_verification_flags.py
   - docs/reference/agent-template-frontmatter.md
