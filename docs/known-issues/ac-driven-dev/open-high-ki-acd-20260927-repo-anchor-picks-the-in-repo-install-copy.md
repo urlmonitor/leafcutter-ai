@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-09-27'
-last_updated: '2026-09-27'
+last_updated: '2026-12-23'
 components:
   - ac_driven_dev
 related_docs:
@@ -19,8 +19,8 @@ related_docs:
 
 - **Severity:** high. Silent wrong behaviour. In the ADR-001 self-hosting layout, every `/plan-feature` run executes support scripts from a build that may be weeks older or newer than the workflow calling them. Nothing reports which copy ran. Limited to the self-hosting layout: an adopter's repo-root `.leafcutter/` is its install, so there is only one copy.
 - **Status:** open. No AC. `ACD-2100a-1`'s criteria (`done`) specify the current behaviour: *"Then the copy that executes is the one inside the repository being operated on"*. A fix therefore amends that AC.
-- **Occurrences:** 1 (`/plan-feature` run `wf_734389cf-248`, 2026-09-25; session observation)
-- **First seen:** 2026-09-25 · **Last seen:** 2026-09-25
+- **Occurrences:** 2 (`/plan-feature` run `wf_734389cf-248`, 2026-09-25; `/quick-fix` run `wf_8374df7e-cdd`, 2026-12-23, whose catch-up step stopped before the push because the in-repo copy was older than `sync_with_main.py` and did not contain it; `templates/workflows-js/quick-fix.js:900-914`; session observations)
+- **First seen:** 2026-09-25 · **Last seen:** 2026-12-23
 - **Where:** `templates/workflows-js/plan-feature.js:2091-2124` (`_buildRepoRootResolutionSnippet`), consumed by `buildRepoAnchoredResolutionCommand()` (`:2156-2168`, worktree setup via `resolveRepoAnchoredScriptPath`, `:2242`, called at `:2478`) and `buildPauseStoreCommand()` (`:2207`).
 
 ## Mechanism (verified in code)

@@ -27,6 +27,9 @@ DECISION HISTORY:
     git_error (-> step_vcs_error) and added step_index_locked detection.
   - 2026-10-16 [python-coder/BO-4500a-4-iv]: Supervised mode added here (not as a new
     sibling module) because templates/scripts/ is at its folder-density cap.
+  - 2026-12-23 12:00 [python-coder/BO-4500a-4-x]: Windows has no os.killpg, so the time
+    limit there ends the whole process tree with taskkill /F /T (as
+    open_pr_session.py does), with proc.kill() when taskkill does not succeed. (#TICKETLESS reason=quick-fix-BO-4500a-4-x)
 """
 
 from __future__ import annotations
@@ -167,6 +170,7 @@ def ceiling() -> int:
 
 _POLL_SECONDS = 0.05
 _DEFAULT_TIME_LIMIT = 1800
+_TASKKILL_TIMEOUT_SECONDS = 60  # generous: a heavily loaded machine starts and ends processes slowly
 _NO_PROMPT_ENV = {"GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": ":"}
 
 
@@ -188,8 +192,26 @@ def time_limit() -> float:
     return float(value)
 
 
+def _kill_tree_windows(proc: subprocess.Popen) -> None:
+    """End *proc* and everything it started with taskkill; proc.kill() (git alone) when that fails."""
+    try:
+        done = subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
+                              check=False, timeout=_TASKKILL_TIMEOUT_SECONDS)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"[commit_changes] taskkill did not run to the end for {proc.pid}: {exc}", file=sys.stderr)
+        proc.kill()
+        return
+    if done.returncode != 0:
+        detail = done.stderr.decode("utf-8", errors="replace").strip()
+        print(f"[commit_changes] taskkill exit {done.returncode} for {proc.pid}: {detail}", file=sys.stderr)
+        proc.kill()
+
+
 def _kill_group(proc: subprocess.Popen) -> None:
-    """End the commit and every check it started (they share one process group)."""
+    """End the commit and every check it started (process tree on Windows, process group elsewhere)."""
+    if os.name == "nt":
+        _kill_tree_windows(proc)
+        return
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except OSError:  # already gone
