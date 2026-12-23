@@ -109,7 +109,7 @@ origin_agent: business-analyst
 created: 2026-09-25
 amended_by: []
 superseded_by: null
-covered_by: [BO-4300d-2-i, BO-4300d-2-ii, BO-4300d-2-iii]
+covered_by: [BO-4300d-2-i, BO-4300d-2-ii, BO-4300d-2-iii, BO-4300d-2-iv]
 implemented_by:
 - tickets/00_inbox/epics/EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/07_TICKET-20260928-BO-4300-safe-re-request.md
 - templates/scripts/worktree.py
