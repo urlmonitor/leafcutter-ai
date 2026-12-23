@@ -82,6 +82,9 @@ it_requirements:
     name.
   - The waiting line names the addressee and the waiting step for both kinds of waiting; it is null for a run that
     waits for nothing.
+  - 'Each entry carries failure.restartable, read from the open failure on the run record and null when none is
+    recorded; it is never put into markers. The open failure is one optional run field shared with BO-4600e-1;
+    whichever is built first adds it.'
 test_intent:
   - clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of 19 steps,
       and names the person and the review of the mock data as what it waits for'
@@ -109,7 +112,9 @@ delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600f-4
     contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
-      string|null (null = waits for nothing), status one of the six states|null, markers [string].'
+      string|null (null = waits for nothing), status one of the six states|null, markers [string]
+      (never holds restartable), failure {restartable: bool}|null (null = no open failure is recorded); a run is
+      restartable when failure.restartable is true.'
   - agent: frontend-coder
     ac_id: BO-4600g-3
     contract: 'Per run: name string, progress {done,total,unit: "steps"}|null, current_step_id string|null and the
@@ -145,6 +150,136 @@ notes: |
     the route and replaced once when triage picks the branch.
   - The name verb is declared per route beside the route registry; the subject is recorded at start
     as an optional run field.
+  - Restartable arrives as failure.restartable (ADR-085 Amendment 1), not as an entry of markers; markers holds
+    only what the run command sets there, such as unreadable.
+test_spec:
+  - name: test_planning_run_carries_name_progress_and_waiting_line
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Recorded run human-work-hub-20261222: subject ''human work hub in Atlas'', 19 recorded steps with
+      4 finished, pending question at pt-gate-mockdata addressed to the person. Name is ''Plan: human work hub in
+      Atlas'', progress {done: 4, total: 19, unit: steps}, waiting_for names the person and the mock data review.
+      Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_build_run_gets_its_own_verb_and_total
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Fixture subject 'one shared test-run step (TQ-700)' (the criteria's text; the mock record's 'subject'
+      field holds a different sentence), 2 of 7 finished, step 'Build ACs' running. A hard-coded 'Plan' verb or
+      a total of 19 goes red. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).
+    proves_clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+      the progress 2 of 7 steps'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_without_subject_is_named_by_its_run_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'pf-20261222-c5b1 with no subject field (the mock record has one, so the fixture removes it) and
+      a second case with subject ''''. name equals the run id; never '''', never ''Plan: ''. Rests on kernel/graphs/run_view.py,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261222-c5b1 carries its run id as its name, never an empty name
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_skipped_step_counts_finished_and_pending_does_not
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Steps: 2 done, 1 skipped, 1 running, 1 waiting, 1 failed, 2 pending. done is 3. Goes red when
+      skipped is left out or when pending, running or failed are counted. Rests on kernel/graphs/run_view.py, which
+      does not exist yet (not opened).'
+    proves_clause: a step that was skipped counts as finished and a step that has not started never does
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_list_entry_carries_failure_restartable_and_never_as_a_marker
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Three recorded runs: open failure restartable (pf-20261222-7e20), open failure not restartable
+      (pf-20261221-9c3e), no open failure. Entries give failure {restartable: true}, {restartable: false} and failure
+      null; markers never holds ''restartable''. Deriving it from status failed, or putting it into markers, goes
+      red. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_three_callers_receive_the_same_names_progress_and_waiting_lines
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. The list is asked as a session (CLAUDECODE set), as a terminal and with Atlas's fixed
+      argument list; names, progress and waiting_for are equal and are the three values of the criteria.
+    proves_clause: all three callers receive the same names, progress and waiting lines
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_listing_starts_no_step_calls_no_model_and_changes_no_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Hash every file and list every path under the run root before and after the list (no run.lock or
+      other new file); run it in a subprocess and assert langgraph and kernel.scheduler are not imported and the
+      scripted provider records no call. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).
+    proves_clause: producing them starts no step, calls no model and changes no run file
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_step_list_recorded_at_start_is_read_back_from_run_json
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Start the build route with the scripted provider into a temporary run root; read the written run.json
+      and then the list. The step list, total and subject come from the file: after changing the route definition
+      in the test process the listed total stays the recorded one. Rests on kernel/graphs/runtime.py, which does
+      not exist yet (not opened).'
+    proves_clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+      the progress 2 of 7 steps'
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord (extra fields forbidden) and RunStorePort, and RunRecord has no subject, step list
+      or open-failure field yet, so it is the surface for the recorded fields.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: read-run-list

@@ -92,8 +92,9 @@ expects_from:
       step list in run order: steps[{id,label,actor_kind: human|llm|jev|deterministic, status: done|running|waiting_human|waiting_host|pending|skipped|failed,
       is_subgraph, level_id|null}].'
   - ac_id: BO-4600f-3
-    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared}] in the order
-      they were got; [] = works without a workspace.'
+    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared|null, state_reason: string|null}]
+      in the order they were got; [] = works without a workspace; state null = the workspace maker could not say,
+      and state_reason tells why.'
   - ac_id: BO-4600g-2
     contract: 'last_status_change {by: person|runner, channel: atlas|terminal|null, at: ISO-8601 UTC, why: string}|null;
       null = unknown.'
@@ -112,6 +113,117 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The step list and its order come from DK-900e-2; a failed run's step, cause and
     remedy are BO-4600g-3-ii's; the restart action is BO-4600a-5's (Stage 3).
+test_spec:
+  - name: test_finalize_run_detail_shows_steps_actors_workspaces_and_last_change
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The 8 steps of fin-atlas-localhost-bind-20261222 (mock record with the Stage 3 marker 'archived'
+      and its archived field removed) appear in the answer's order, each with its status and actor kind (human,
+      llm, jev, deterministic each shown in words), both workspaces (ac, then scratch with branch null and no invented
+      branch) with kind, branch, folder, cleared and state_reason null (no reason text shown; the mock data has
+      no state_reason, so the fixture adds it), and by, when, why of the last change. Re-sorting or dropping the
+      skipped step goes red. Rests on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not
+      opened).
+    proves_clause: the finalize run shows its 8 steps in run order, each with its status and whether a person, a
+      model, Jev or code does it, both workspaces with kind, branch, folder and the state cleared, and who or what
+      changed its state last, when and why
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_workspace_without_a_state_shows_the_reason_not_cleared
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'A workspace with state null and state_reason ''workspace maker did not answer'': the detail shows
+      that the state is unknown with that reason; it does not read cleared and the workspace is not dropped. Rests
+      on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not opened).'
+    proves_clause: the finalize run shows its 8 steps in run order, each with its status and whether a person, a
+      model, Jev or code does it, both workspaces with kind, branch, folder and the state cleared, and who or what
+      changed its state last, when and why
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_waiting_run_marks_the_review_step_as_current
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'human-work-hub-20261222: only ''Review the mock data'' is marked current (by current_step_id,
+      in text or aria-current, not colour). Marking the last done or first pending step goes red. Rests on leafcutter-web/components/runs/run-detail.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: the planning run marks "Review the mock data" as the step it is at now
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_run_address_renders_the_same_run_without_earlier_clicks
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: seam
+    description: 'Render app/runs/[...path]/page.tsx directly with params {path: [<run id>]} for both runs, fresh
+      module state; each shows its own run. Also pass the address through middleware and assert no redirect. Rests
+      on leafcutter-web/app/runs/[...path]/page.tsx, which does not exist yet (not opened).'
+    proves_clause: opening the address of either run in a new tab shows the same run
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_closing_the_run_returns_to_the_run_screen
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The close control is keyboard reachable and leads to /runs, also when the run was opened by address
+      (a router.back-only implementation goes red). Rests on leafcutter-web/components/runs/run-detail.tsx, which
+      does not exist yet (not opened).
+    proves_clause: closing the run returns to the run screen
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_opening_a_run_calls_only_read_commands
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: The recorded argv of every call is a read operation (list or status); no start, answer, cancel
+      or resume, and fs write functions are never called. A temporary run root is byte-identical afterwards. An
+      id with path or shell characters is refused before any call. Rests on leafcutter-web/lib/data/runs.ts, which
+      does not exist yet (not opened).
+    proves_clause: opening a run starts nothing and changes no run file
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_row_link_opens_the_detail_page_of_that_run
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders app/runs/page.tsx, takes the link of a row, renders app/runs/[...path]/page.tsx with the
+      params from that link. Only the process boundary is faked (vi.mock of node:child_process, answering per argv
+      in the shape of the run command's JSON); the real page, lib/data loader and components run. Rests on leafcutter-web/components/runs/run-row.tsx,
+      which does not exist yet (not opened).
+    proves_clause: the finalize run shows its 8 steps in run order, each with its status and whether a person, a
+      model, Jev or code does it, both workspaces with kind, branch, folder and the state cleared, and who or what
+      changed its state last, when and why
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/helpers/flow-routes.ts
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-run-detail

@@ -81,6 +81,73 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - New: DK-900e-2-ii covers one unreadable run and DK-900e-2-iii the index; no AC covers a list
     that fails as a whole.
+test_spec:
+  - name: test_unreadable_list_says_unavailable_not_empty_and_offers_retry
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Table over three failures of the list call: non-zero exit, stdout cut off half-way (truncated
+      JSON), and a timed-out call. Each renders ''Run list unavailable'', a sentence saying this is not an empty
+      list and a keyboard-reachable try-again control. Goes red when the error is swallowed into an empty array.
+      Rests on leafcutter-web/components/runs/run-list-unavailable.tsx, which does not exist yet (not opened).'
+    proves_clause: the screen reads "Run list unavailable", says that this is not an empty list, and offers to try
+      again
+    code_file: leafcutter-web/components/runs/run-list-unavailable.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unreadable_list_shows_no_count_no_empty_message_and_no_stale_runs
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: First render succeeds with four runs, then the same page is rendered again with the failing command.
+      None of the four run names, no run count and no 'no runs' text is present. Goes red when the loader caches
+      the last good answer (module variable or unstable_cache). Rests on leafcutter-web/app/runs/page.tsx, which
+      does not exist yet (not opened).
+    proves_clause: it shows no run count, no "no runs" message and none of the four earlier runs as if they were
+      current
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_retry_after_recovery_shows_the_four_runs
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Fail, then make the command answer again and activate the try-again control (assert it requests
+      a fresh server read, e.g. router.refresh or a reload of /runs), then render: all four runs and no unavailable
+      text. Goes red when the failure is remembered. Rests on leafcutter-web/components/runs/run-list-unavailable.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: when the list can be read again and the person tries again, the four runs are shown
+    code_file: leafcutter-web/components/runs/run-list-unavailable.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_runs_page_reports_a_failing_run_command
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders the default export of app/runs/page.tsx. Only the process boundary is faked (vi.mock of
+      node:child_process, answering per argv in the shape of the run command's JSON); the real page, lib/data loader
+      and components run. The command exits non-zero; the unavailable view appears and the page does not throw.
+      Rests on leafcutter-web/app/runs/page.tsx, which does not exist yet (not opened).
+    proves_clause: the screen reads "Run list unavailable", says that this is not an empty list, and offers to try
+      again
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: run-list-unavailable

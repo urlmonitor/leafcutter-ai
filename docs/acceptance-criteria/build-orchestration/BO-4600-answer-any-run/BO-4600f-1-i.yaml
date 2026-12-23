@@ -86,6 +86,70 @@ notes: |
   STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
   FOR IT-PO (business-analyst, 2026-12-22).
   - Own test: 2 of 7 steps alone makes a run that is more than half done look barely started.
+test_spec:
+  - name: test_criteria_line_comes_from_the_step_level_not_the_step_progress
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'pf-tq-700-run-tests-20261221 with 2 of 7 steps and a ''Build ACs'' level of 70 parts, 39 done.
+      progress stays {2, 7, steps} and headline_subgraph is {label: Build ACs, done: 39, total: 70, unit: ACs} with
+      step and level id. Goes red when the two counts are swapped. Rests on kernel/graphs/run_view.py, which does
+      not exist yet (not opened).'
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_step_is_per_criterion_by_route_declaration_not_by_label
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A step labelled 'Build ACs' that the route does not declare per-criterion gives no line; a differently
+      labelled declared step gives one. Rests on kernel/graphs/run_levels.py, which does not exist yet (not opened).
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_without_a_per_criterion_step_has_no_line
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'human-work-hub-20261222, and a build run whose per-criterion step has not started its parts: headline_subgraph
+      is null, never an object with 0 of 0. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: human-work-hub-20261222 carries no such line, and not a line reading 0 of 0
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_carries_the_criteria_line
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Both recorded runs are present; only the build run carries the line.
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: roll-up-status

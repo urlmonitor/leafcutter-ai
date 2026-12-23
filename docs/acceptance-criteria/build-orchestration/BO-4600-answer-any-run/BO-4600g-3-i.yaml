@@ -81,6 +81,77 @@ notes: |
   STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
   FOR IT-PO (business-analyst, 2026-12-22).
   - Shared links outlive runs; an empty page would look like an error in Atlas.
+test_spec:
+  - name: test_run_without_workspace_says_it_has_none
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'run-3e91d07a5c2b48f1 with workspaces [] and branch null: its steps and a sentence saying it works
+      without a workspace; no workspace line with empty values. Rests on leafcutter-web/components/runs/run-detail.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not with
+      an empty workspace line
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unknown_run_address_is_named_with_a_link_to_the_run_screen
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'List readable and without pf-20260101-gone: text ''No run pf-20260101-gone in this project'' and
+      a link to /runs. Rests on leafcutter-web/app/runs/[...path]/page.tsx, which does not exist yet (not opened).'
+    proves_clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to
+      the run screen
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unreadable_list_is_never_reported_as_run_not_found
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: discrimination
+    description: 'Table: list read without the id -> not found; list read with the id -> the run; list call failing
+      or cut off -> run list unavailable and no ''No run'' text. Rests on leafcutter-web/app/runs/[...path]/page.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: when the run list cannot be read, the second address reads that the run list is unavailable,
+      not that the run does not exist
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+    must_catch:
+      - drop the run-list-was-read condition
+      - drop the id-not-in-the-list condition
+      - the gate always allows
+  - name: test_address_page_answers_an_unknown_id_through_the_loader
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Renders app/runs/[...path]/page.tsx with params {path: [''pf-20260101-gone'']}. Only the process
+      boundary is faked (vi.mock of node:child_process, answering per argv in the shape of the run command''s JSON);
+      the real page, lib/data loader and components run. Rests on leafcutter-web/app/runs/[...path]/page.tsx, which
+      does not exist yet (not opened).'
+    proves_clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to
+      the run screen
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/helpers/flow-routes.ts
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-run-detail

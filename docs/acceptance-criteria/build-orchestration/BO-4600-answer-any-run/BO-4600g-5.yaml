@@ -82,3 +82,19 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - documentation_triggers how-to on BO-4600g. BO-4600b-4 also needs acting in Atlas, so it cannot
     ship with Stage 1; this AC covers reading only and BO-4600b-4 extends it.
+file_findings:
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the How-To Guides table that has to lead to the guide.
+    decision: null
+  - file: docs/architecture/components/atlas-frontend.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Views table is the screen list and names no run screen or run detail screen yet.
+    decision: null
+file_findings_opened_files:
+  - docs/INDEX.md
+  - docs/architecture/components/atlas-frontend.md

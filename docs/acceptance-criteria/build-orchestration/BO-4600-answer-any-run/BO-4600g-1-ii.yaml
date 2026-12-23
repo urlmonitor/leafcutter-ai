@@ -97,6 +97,104 @@ notes: |
     ACD-2600e-3 already promises it for planning parts and should use this field.
   - Deliberately no dependency on ACD-2600e-3: its goal depends on BO-4600b (acting in Atlas), which
     would pull Stage 2 and 3 work into Stage 1. The test uses a recorded run.
+test_spec:
+  - name: test_failed_part_carries_step_cause_remedy_and_restartable
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Part ''PDF export'' failed at author-ba, provider_unavailable, restartable: failed_parts holds
+      exactly it with node, cause, the full remedy string (compared for equality) and restartable true, in the failure
+      record shape of BO-4600e-1. Rests on kernel/graphs/run_levels.py, which does not exist yet (not opened).'
+    proves_clause: the part "PDF export" carries the business-analyst step, the cause provider unavailable, the
+      remedy in full and that it can be restarted
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failed_part_never_carries_a_provider_secret
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The provider error text holds a token-shaped marker string; it appears nowhere in step, cause or
+      remedy of the status answer. Rests on kernel/graphs/run_levels.py, which does not exist yet (not opened).
+    proves_clause: the part "PDF export" carries the business-analyst step, the cause provider unavailable, the
+      remedy in full and that it can be restarted
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_job_stays_running_and_names_no_failure_of_its_own
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Job status is running and its own failure field is null. Rests on kernel/graphs/run_levels.py,
+      which does not exist yet (not opened).
+    proves_clause: the job reads running and names no failure of its own
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_healthy_parts_carry_no_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: '''CSV export'' and ''Print view'' are not in failed_parts and carry no failure. A failure attached
+      by part order or to the parent level goes red. Rests on kernel/graphs/run_levels.py, which does not exist
+      yet (not opened).'
+    proves_clause: its parts "CSV export" and "Print view" carry no failure
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_status_names_the_failed_part
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Recorded bigger job; no dependency on ACD-2600e-3.
+    proves_clause: the part "PDF export" carries the business-analyst step, the cause provider unavailable, the
+      remedy in full and that it can be restarted
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_part_failure_is_persisted_and_read_back
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: A scripted run whose part stops on an unavailable provider writes the failure to the run folder;
+      a new store instance and a fresh status read return the same record while the run goes on. Rests on kernel/graphs/runtime.py,
+      which does not exist yet (not opened).
+    proves_clause: the part "PDF export" carries the business-analyst step, the cause provider unavailable, the
+      remedy in full and that it can be restarted
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the stored record models and RunStorePort, which hold no failure record yet, so it is the
+      surface for it.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: failed-part

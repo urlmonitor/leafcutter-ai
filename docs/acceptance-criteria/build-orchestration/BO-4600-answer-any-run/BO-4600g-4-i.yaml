@@ -87,6 +87,78 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - That the other parts keep going is ACD-2600e-3's, restarting only the failed part ACD-2600e-3-i's.
     This AC only shows a recorded run in that state and does not wait for either.
+test_spec:
+  - name: test_job_with_a_failed_part_reads_running
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'bf-20261222-01a4: the job''s state reads running, not failed. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: the job reads running
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_failed_part_shows_step_cause_and_full_remedy
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: '''PDF export'' reads failed and restartable with author-ba (its business-analyst step), provider
+      unavailable and the full remedy, rendered by the same run-failure view as a failed run. Rests on leafcutter-web/components/runs/run-failure.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: '"PDF export" reads failed and restartable, with its business-analyst step, the cause provider
+      unavailable and the remedy in full'
+    code_file: leafcutter-web/components/runs/run-failure.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_other_parts_keep_their_own_status
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: '''CSV export'' reads done, ''Print view'' running; no failure block beside them. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: '"CSV export" reads done and "Print view" reads running'
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_opening_the_failed_part_marks_its_failed_step
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The PDF export level lists its steps and marks only the business-analyst step as failed, in text.
+      Rests on leafcutter-web/components/runs/level-view.tsx, which does not exist yet (not opened).
+    proves_clause: opening "PDF export" shows its steps with the business-analyst step marked as the failed one
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_job_page_shows_the_failed_part
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders app/runs/[...path]/page.tsx for the job and follows the PDF export link. Only the process
+      boundary is faked (vi.mock of node:child_process, answering per argv in the shape of the run command's JSON);
+      the real page, lib/data loader and components run. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).
+    proves_clause: '"PDF export" reads failed and restartable, with its business-analyst step, the cause provider
+      unavailable and the remedy in full'
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: failed-part

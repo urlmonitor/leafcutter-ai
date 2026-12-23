@@ -77,6 +77,59 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Own test: filling the gap with the store's usual default "medium" would rank these runs as if
     someone had decided it.
+test_spec:
+  - name: test_run_without_criteria_has_priority_none_never_a_default
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'human-work-hub-20261222 (no criteria written yet) and run-3e91d07a5c2b48f1 (none at all): priority
+      null with priority_status ''none''; not medium, not low, not unknown.
+      Both fixtures carry a recorded empty criteria list; a missing field reads unknown (BO-4600f-2). Rests on kernel/graphs/run_priority.py,
+      which does not exist yet (not opened).'
+    proves_clause: the first two carry the priority none, and neither reads medium or low
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_runs_without_priority_come_last_earlier_start_first
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Give pf-20261222-7e20 (two medium) a LATER start than both others (09:00), so that sorting by
+      start alone or putting null first goes red. Order: 7e20, run-3e91 (08:14), human-work-hub (08:25). Rests on
+      kernel/graphs/run_priority.py, which does not exist yet (not opened).'
+    proves_clause: 'the order is pf-20261222-7e20, run-3e91d07a5c2b48f1, human-work-hub-20261222: the two without
+      a priority come last, the earlier start first'
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_shows_none_priority_last
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Asserts the three entries' order and priority_status.
+    proves_clause: 'the order is pf-20261222-7e20, run-3e91d07a5c2b48f1, human-work-hub-20261222: the two without
+      a priority come last, the earlier start first'
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: no-priority

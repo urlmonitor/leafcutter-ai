@@ -91,6 +91,69 @@ notes: |
     a failed part. BO-4600a-5 shows the same facts for a whole run but also demands a restart action,
     which works only in Stage 3 (BO-4600b-2).
   - This AC says nothing about a restart action, so it still holds once BO-4600a-5 adds one.
+test_spec:
+  - name: test_restartable_failed_run_shows_step_cause_provider_remedy
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'pf-20261222-7e20: author-ba marked failed, ''provider unavailable'', codex, the remedy compared
+      in full, and that it can be restarted; no restart button (BO-4600a-5 is Stage 3). Rests on leafcutter-web/components/runs/run-failure.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+      the provider codex, the remedy in full and that the run can be restarted
+    code_file: leafcutter-web/components/runs/run-failure.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_non_restartable_failed_run_says_it_cannot_be_restarted
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'pf-20261221-9c3e: gate-ba marked, its cause, full remedy and ''cannot be restarted'', no provider
+      line. Showing ''restartable'' for every failed run goes red. Rests on leafcutter-web/components/runs/run-failure.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and
+      that the run cannot be restarted
+    code_file: leafcutter-web/components/runs/run-failure.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_looking_at_a_failure_triggers_no_restart
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: No pairing cookie is set; rendering both runs issues only read calls and renders no control that
+      restarts. Rests on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not opened).
+    proves_clause: opening either run starts nothing and changes no run file
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_detail_view_shows_the_failure_block_for_a_failed_run
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders app/runs/[...path]/page.tsx (declared by BO-4600g-3) for both ids. Only the process boundary
+      is faked (vi.mock of node:child_process, answering per argv in the shape of the run command's JSON); the real
+      page, lib/data loader and components run. Rests on leafcutter-web/components/runs/run-detail.tsx, which does
+      not exist yet (not opened).
+    proves_clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+      the provider codex, the remedy in full and that the run can be restarted
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: failed-run-shown

@@ -20,12 +20,12 @@ criteria: |
   And decision run run-3e91d07a5c2b48f1 uses none,
   When any caller asks for the run list and for the status of each run,
   Then the finalize run names both workspaces in the order it got them, each with its kind (ac,
-    scratch), branch, folder and the state cleared,
+    scratch), folder and the state cleared, and the authoring workspace with its branch,
   And the build run names its one workspace with the kind ac, its branch, its folder and the state
     ready,
   And the decision run gives an empty set of workspaces and no branch,
   And each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of
-    creating, ready, clearing and cleared,
+    creating, ready, clearing and cleared, or is not given, with the reason, when the maker cannot say,
   And reading them makes, changes and clears no workspace.
 depends_on:
   - BO-4600f
@@ -82,12 +82,16 @@ it_requirements:
     gets it; branch and path are never rebuilt from the slug.
   - State comes from at most one read-only call of the workspace maker per list; a recorded workspace that is absent
     from its answer reads cleared.
-  - When the workspace maker cannot be asked, the state reads unknown with a reason, never cleared.
-  - The kinds and states are exactly those of docs/reference/workspace-maker-answer.md; no second vocabulary is
-    defined.
+  - 'The state is mapped from the list answer of the workspace maker in one place: ready gives ready, incomplete
+    gives creating, half-cleared gives clearing, and a recorded workspace that an ok answer does not hold gives
+    cleared.'
+  - When the workspace maker cannot be asked, does not answer ok, or gives a state outside this mapping, the state
+    is null and state_reason says why; it is never cleared and never a fifth state word. In every other case
+    state_reason is null.
+  - The kinds are exactly those of docs/reference/workspace-maker-answer.md; no second list of kinds is defined.
 test_intent:
-  - clause: the finalize run names both workspaces in the order it got them, each with its kind (ac, scratch), branch,
-      folder and the state cleared
+  - clause: the finalize run names both workspaces in the order it got them, each with its kind (ac, scratch), folder and the
+      state cleared, and the authoring workspace with its branch
     needs_test: true
     reason: Two workspaces of one run must both survive in the order they were got, which a single-workspace field
       would lose.
@@ -98,7 +102,7 @@ test_intent:
     needs_test: true
     reason: A run without a workspace would otherwise look like a run whose workspace is missing.
   - clause: each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of creating,
-      ready, clearing and cleared
+      ready, clearing and cleared, or is not given, with the reason, when the maker cannot say
     needs_test: true
     reason: A value outside the maker's vocabulary would leave the screen and later rules without a meaning for
       it.
@@ -109,19 +113,22 @@ delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600f-4
     contract: 'Per run: branch string|null and workspaces[{kind: ticket|feature|ac|fastlane|epic|scratch, slug,
-      branch, path, state: creating|ready|clearing|cleared}] in the order they were got; [] = works without a workspace.'
+      branch, path, state: creating|ready|clearing|cleared|null, state_reason: string|null}]
+      in the order they were got; [] = works without a workspace; state null = the workspace maker could not say,
+      and state_reason tells why.'
   - agent: frontend-coder
     ac_id: BO-4600g-3
-    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared}] in the order
-      they were got; [] = works without a workspace.'
-  - agent: python-coder
-    ac_id: BO-4700b-1-iv
-    contract: 'The recorded workspaces of a run in its run record: workspaces[{kind, slug, branch, path}]; path
-      is the folder the workspace maker gave.'
+    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared|null, state_reason: string|null}]
+      in the order they were got; [] = works without a workspace; state null = the workspace maker could not say,
+      and state_reason tells why.'
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'two clauses made exact: a scratch workspace has no branch; a state the maker cannot give is left out with the reason; approved by the user at the final gate'
+    date: '2026-12-23'
+    by: main-session
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -137,6 +144,142 @@ notes: |
   IT-PO (2026-12-23):
   - Workspace vocabulary: re-check kinds, states and the kept reason when branch ac/workspace-
     lifecycle-redesign merges.
+  - The maker's own words are ready, incomplete and half-cleared; the four states of the criteria are this record's
+    mapping of them. When the maker cannot say, no state is given (null with a reason), so every state that is
+    given is still one of the four.
+  - The one-sided contract is known: BO-4700b-1-iv expects the recorded workspaces from here, but this Stage 1
+    record names no Stage 3 consumer.
+test_spec:
+  - name: test_finalize_run_names_both_cleared_workspaces_in_order
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Recorded workspaces ac then scratch; an ok maker list answer holds neither. Both are named in that
+      order with kind, recorded folder, state cleared and state_reason null; the ac one with branch ac/atlas-localhost-bind,
+      the scratch one with branch null. A single-workspace field, re-sorting, an invented scratch branch, or a path
+      rebuilt from the slug goes red (record a folder that does not match the slug). Rests on kernel/graphs/run_workspaces.py,
+      which does not exist yet (not opened).
+    proves_clause: the finalize run names both workspaces in the order it got them, each with its kind (ac, scratch),
+      folder and the state cleared, and the authoring workspace with its branch
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_ready_workspace_carries_kind_branch_folder_and_state
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Fake list answer in the shape of docs/reference/workspace-maker-answer.md ({kind, slug, branch,
+      workspace_path, state: ready}) with a second unrelated workspace; the build run gets its own entry only, with
+      state_reason null. Rests on kernel/graphs/run_workspaces.py, which does not exist yet (not opened).'
+    proves_clause: the build run names its one workspace with the kind ac, its branch, its folder and the state
+      ready
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_without_workspace_gives_empty_set_and_no_branch
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: workspaces is [] and branch is null for run-3e91d07a5c2b48f1, not an entry with empty fields. Rests
+      on kernel/graphs/run_workspaces.py, which does not exist yet (not opened).
+    proves_clause: the decision run gives an empty set of workspaces and no branch
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_maker_states_map_exactly_to_the_four_states
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Table over the maker''s list answer: ready gives ready, incomplete gives creating, half-cleared
+      gives clearing, a recorded workspace that an ok answer does not hold gives cleared; each with state_reason
+      null. Kinds come through unchanged for all six (ticket, feature, ac, fastlane, epic, scratch). Any swapped
+      or passed-through word goes red. Rests on kernel/graphs/run_workspaces.py, which does not exist yet (not opened).'
+    proves_clause: each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of
+      creating, ready, clearing and cleared, or is not given, with the reason, when the maker cannot say
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_maker_that_cannot_say_gives_no_state_and_a_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Table: the maker call fails, answers status refused, answers status error, and answers ok with
+      a state outside the mapping: state is null and state_reason is non-empty. Never cleared, never ''unknown''
+      or another fifth word, also for a recorded workspace absent from a non-ok answer. Rests on kernel/graphs/run_workspaces.py,
+      which does not exist yet (not opened).'
+    proves_clause: each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of
+      creating, ready, clearing and cleared, or is not given, with the reason, when the maker cannot say
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_reading_workspaces_only_calls_the_read_only_maker_verb_once
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'A recording fake maker: at most one call per list, verb list only, never ensure or remove; the
+      workspace folders and the run root are unchanged. Rests on kernel/graphs/run_workspaces.py, which does not
+      exist yet (not opened).'
+    proves_clause: reading them makes, changes and clears no workspace
+    code_file: kernel/graphs/run_workspaces.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_and_status_name_the_workspaces
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Asks both list and status for each run; the maker is replaced by a script in the
+      temporary project.
+    proves_clause: the finalize run names both workspaces in the order it got them, each with its kind (ac, scratch),
+      folder and the state cleared, and the authoring workspace with its branch
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_workspace_from_the_maker_answer_is_written_to_run_json
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: A scripted run whose workspace step receives an ok maker answer writes kind, slug, branch and path
+      to run.json; read back by a new FileRunStore, branch and path are those of the answer. Rests on kernel/graphs/runtime.py,
+      which does not exist yet (not opened).
+    proves_clause: the build run names its one workspace with the kind ac, its branch, its folder and the state
+      ready
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - docs/reference/workspace-maker-answer.md
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord and RunStorePort, and RunRecord has no workspace field yet, so it is the surface
+      for the recorded workspaces.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-run-detail
