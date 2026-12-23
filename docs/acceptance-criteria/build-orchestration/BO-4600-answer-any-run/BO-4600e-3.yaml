@@ -40,7 +40,7 @@ depends_on:
   - BO-4600e
   - BO-4600e-2
   - DK-700a-2
-  - DK-1100
+  - DK-1100e
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements

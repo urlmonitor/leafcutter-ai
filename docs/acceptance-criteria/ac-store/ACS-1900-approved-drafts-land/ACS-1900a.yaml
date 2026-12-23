@@ -18,7 +18,7 @@ criteria: |
   you open and review is identical to what the agent proposed.
 depends_on:
   - ACS-1900
-  - DK-1100
+  - DK-1100f
 doc_links: []
 delivers_to: null
 expects_from: null
