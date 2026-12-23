@@ -414,7 +414,10 @@ Parent: [My Project — Container Diagram](../c2-001-container-diagram.md)
 - Use a relative path from the current doc's location to the parent doc.
 - The `Parent:` prefix is case-sensitive.
 
-If the file has no parent (e.g. it IS an L1-Context doc), skip Step A.
+The hook also requires the frontmatter to name the parent: `parent: <repo-relative-path-to-parent-doc>`.
+A doc with a mermaid block and no `parent:` is refused with `ARCH-PARENT-MISSING` as soon
+as it is staged. If the file has no parent (an L1-Context doc, or a doc that is itself a
+diagram root), set `root: true` in its frontmatter instead and skip Step A.
 
 ### Step B — Update the parent doc's `children:` frontmatter (`ARCH-BIDIRECTIONAL`)
 
