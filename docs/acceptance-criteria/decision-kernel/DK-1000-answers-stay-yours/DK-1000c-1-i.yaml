@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
   And case A: in this install Atlas is not installed, or is installed but cannot take answers for
@@ -90,6 +90,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 alignment sweep (2026-12-22): note added that BO-4600b-1 (Planning Flow branch) delivers the "Atlas can take the answer" install fact this record reads. Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -106,6 +109,9 @@ notes: |
   IT PO (2026-12-22, re-review): CONFLICT RESOLVED. The BA amended the criteria of DK-900e-2 and
   DK-900e-3 to the one rule; their it_requirements, test_intent and expects_from now point to this
   record's function, and this record delivers the block to both.
+  INSTALL FACT (2026-12-22): the "Atlas can take the answer in this install" fact this
+  record reads is delivered by BO-4600b-1 (Planning Flow branch, not yet on main); this
+  record reads it and does not define it.
 test_spec:
 - name: test_case_a_status_names_only_the_terminal_answer_command
   target_dir: tests/kernel/integration/

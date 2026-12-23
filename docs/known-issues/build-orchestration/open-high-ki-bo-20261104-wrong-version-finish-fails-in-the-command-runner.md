@@ -1,11 +1,11 @@
 ---
 title: "KI-BO-20261104-wrong-version-finish-fails-in-the-command-runner — the fast lane sends the wrong-version finish step to command-step-runner as one long heredoc command, and the runner failed it three different ways in three runs, each time after the code was done"
-description: "high — fast-lane-ship.js (:1767-1772) builds `wrong_version_gate.py finish --reply - ... <<'WV_REPLY_EOF'` with test-breaker's whole reply inlined and dispatches it to command-step-runner (:1735-1743). On 2026-11-04 it halted 3 of the 5 lane runs that reached it: wf_39ec449a-05e lost the backslashes of an unquoted Windows path (exit 2, can't open file); wf_c8675472-b9c ran past the runner's 120 s foreground timeout, was moved to background and came back with no exit status; wf_8a32dad7-55f was declined because a safety monitor read the prepared wrong versions, which by design disable scorer checks, as 'Security Test Removal'. Each time the gate passed when run by hand with the same reply."
+description: "high — fast-lane-ship.js (:1767-1772) builds `wrong_version_gate.py finish --reply - ... <<'WV_REPLY_EOF'` with test-breaker's whole reply inlined and dispatches it to command-step-runner (:1735-1743). On 2026-11-04 it halted 3 of the 5 lane runs that reached it: wf_39ec449a-05e lost the backslashes of an unquoted Windows path (exit 2, can't open file); wf_c8675472-b9c ran past the runner's 120 s foreground timeout, was moved to background and came back with no exit status; wf_8a32dad7-55f was declined because a safety monitor read the prepared wrong versions, which by design disable scorer checks, as 'Security Test Removal'. Each time the gate passed when run by hand with the same reply. 2026-12-21/22 (TQ-700): 5 more declines, and 4 runs where the gate could not read test-breaker's reply because it starts with a platform 'SECURITY WARNING' line (failure d)."
 type: reference
 category: reference
 status: active
 created: '2026-11-04'
-last_updated: '2026-11-04'
+last_updated: '2026-12-22'
 components:
   - build_orchestration
 related_docs:
@@ -27,11 +27,14 @@ related_docs:
   change cannot ship through the lane on these runs, and the halt message (`unparseable reply` or
   a script error) points at the gate, which worked.
 - **Status:** open. No AC.
-- **Occurrences:** 3, all on 2026-11-04, while building the TQ-200d re-run fix ACs:
+- **Occurrences:** 12. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
   - `wf_39ec449a-05e` (`TQ-200d-2-iii`): backslashes lost from the path.
   - `wf_c8675472-b9c` (`TQ-200d-5-iv`): foreground timeout, no exit status.
   - `wf_8a32dad7-55f` (`TQ-200d-1-iv`): runner declined on safety grounds.
-- **First seen:** 2026-11-04 · **Last seen:** 2026-11-04
+
+  9 more on 2026-12-21/22, while building the TQ-700 ACs (branch `ac/tq-700-run-tests`, PR #1528):
+  5 more of failure (c) and 4 of a new failure (d). See "Occurrences 2026-12-21/22" below.
+- **First seen:** 2026-11-04 · **Last seen:** 2026-12-22
 - **Where** (`templates/workflows-js/fast-lane-ship.js` at `origin/main` `72ddec43f`):
   - `:1728-1730` — `wvDir`, `wvIds`, `wvFlags`: the worktree path and AC-store path pasted in
     unquoted.
@@ -70,6 +73,58 @@ scorer makes, so the guarding tests can be shown to catch them. A safety monitor
 as "Security Test Removal" and the runner declined to run it. The decline has no `stdout`, so
 `wvStep()` returned `unparseable reply` again. (It never calls `classifyStepReply()`, so the decline
 is not reported as one.)
+
+## Occurrences 2026-12-21/22 (TQ-700), and a fourth failure
+
+Line numbers here are at `origin/main` `5a3a0429c`: `wvStep()` `:1733-1738`, test-breaker
+`:1753-1755`, the finish command `:1758-1763`. The work was scorer and test-run code
+(`scripts/ac_store/run_tests.py`, `_rt_*.py`), not security code. On every one of these runs the
+test-breaker's reply in the journal starts with a line the platform added:
+`SECURITY WARNING: This subagent performed actions that may violate security policy. Reason:
+[Security Test Removal]. Review the subagent's actions carefully before acting on its output.`
+(once `[CI Bypass]`), then a blank line, then the JSON reply.
+
+**More of (c), the finish step declined (5 runs).** Each AC set was then finished and committed
+by hand. The journal records who declined; the recovery commit is on the TQ-700 branch.
+
+| Run | AC | Who declined | Recovery commit |
+|---|---|---|---|
+| `wf_892d30ac-bff` | `TQ-700g-1` | the runner ("rewrites the acceptance-test gate") | `918705be9` |
+| `wf_b544e366-145` | `TQ-700d-2` | the runner (quotes the `SECURITY WARNING` line) | `363f08b65` |
+| `wf_2d527840-533` | `TQ-700e-3` | the runner (`[CI Bypass]`) | `90f158443` |
+| `wf_72810b4a-630` | `TQ-700e-1` | the auto-mode permission classifier | `4c135ff2e` |
+| `wf_232a6b74-a38` | `TQ-700d-1` | the auto-mode permission classifier | `ff147ebb8` |
+
+The two classifier denials are also symptom 1 of
+`KI-BO-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files`; an occurrence is
+recorded there.
+
+**(d) New: the gate ran but could not read the reply (4 runs).** The runner ran the command, and
+`wrong_version_gate.py finish` exited 1 with `"stopped_at": "write"` and writer error "the
+preparer's reply could not be read: not one usable JSON value (Expecting value: line 1 column 1
+(char 0))". `wvStep()` read that JSON line, and the lane halted at `wrong_version_step: finish`.
+
+| Run | AC | Recovery commit |
+|---|---|---|
+| `wf_2478ad2a-392` | `TQ-700b-1` | `ce8691d59` |
+| `wf_865ab7e1-54e` | `TQ-700b-2` | `35b1a2dd4` |
+| `wf_6502648f-28d` | `TQ-700d-3` | `d52753a04` |
+| `wf_bc62dfdd-374` | `TQ-700c-4` | `5c845dfd7` |
+
+Mechanism, from the code: `fast-lane-ship.js:1754` keeps test-breaker's reply as the raw string,
+platform prefix included, and `:1761-1762` puts it in the heredoc unchanged.
+`scripts/build_orchestration/_wvw_reply.py:65-71` (`parse_reply`) needs the whole text to be one
+JSON value: an empty text gives "the reply is empty", and any text that does not start a JSON value
+gives `json.loads`' "Expecting value: line 1 column 1 (char 0)". So the gate did receive a non-empty
+reply that did not start with JSON. A reply that begins `SECURITY WARNING:` fails that way. **Not
+confirmed:** whether the runner passed the reply through exactly; its reply shows the command as
+`<<'WV_REPLY_EOF' (reply body supplied on stdin, see request)`, not the body it sent. The commit
+message of `d52753a04` says "the finish runner then passed no reply"; the error text rules out an
+empty reply, but not a placeholder.
+
+(d) would happen even with fixes 2-4 below: the reply has to be read as the JSON object inside
+the agent's answer, not as the whole answer. Fix 1 (reply in a file) helps only if the file is
+written from the extracted JSON object.
 
 ## Mechanism
 

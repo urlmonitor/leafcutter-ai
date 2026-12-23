@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -24,8 +24,9 @@ criteria: |
   And it lists every key of the answer and, for each of the four statuses, which keys are
     filled and what a caller must do next,
   And it states the rules a caller can rely on: only named files and their edited structural
-    parents are committed, the message lands unchanged, checks always run with exactly one
-    retry, main, master, the default branch and a detached checkout are refused,
+    parents are committed, the message lands unchanged, checks always run and are re-run after
+    a fixing check's rewrite at most the configured retry ceiling (max_automated_fix_retries),
+    main, master, the default branch and a detached checkout are refused,
   And it shows one complete example answer for each of the four statuses,
   And it names no workflow engine, agent framework or model as a requirement for calling the step.
 depends_on: [BO-4500a-4]
@@ -70,9 +71,14 @@ amended_by:
   agent: it-po
   date: '2026-11-01'
   reason: "BO-2500a-8-iv backfill class decision of 2026-11-01, class artefact-backed: test_required false changed to true; a test is designed for this record when it is built. Criteria and readiness unchanged."
+- action: amended
+  agent: it-po
+  date: '2026-12-22'
+  reason: "Criteria aligned with the retry ceiling the user decided on 2026-10-14 for BO-4500a-3 (retry-ceiling-configured-default-3) and that the step implements (config/commit_step.json max_automated_fix_retries). 'checks always run with exactly one retry' predated that decision. Readiness unchanged."
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - docs/reference/shared-commit-step.md
 notes: |
   Satisfies BO-4500a's documentation trigger reference-doc ("the one-answer contract every caller
   reads"). Placed as an L3 under the contract L2 because BO-4500a holds its five-L2 cap with the

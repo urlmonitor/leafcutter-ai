@@ -13,14 +13,21 @@ ARCHITECTURE: Stdlib only, framework neutral: a plain command (--workspace, --ti
     --title-file, --body-file, optional --base) whose answer and exit status (0 iff
     opened or reused) are the whole interface. The vocabulary (answer keys, reason-code
     families, cleared variables, limits) lives in config/open_pr_step.json and is read by
-    open_pr_config.py, which also resolves the install configuration. A crash before an
-    answer is composed leaves standard output empty.
+    open_pr_config.py, which also resolves the install configuration. The per-call state
+    and child runner are in open_pr_session.py, the review look-up / creation / confirmation
+    in open_pr_review.py. A crash before an answer is composed leaves standard output empty.
 
 DECISION HISTORY:
   - 2026-12-21 [python-coder/BO-4500c-1, BO-4500c-2, -2-i, -2-ii, -2-iii]: Created with the
     one-answer contract and the account settling (switch then verify per host, tokens
     cleared per child, install configuration found in every layout). Push, find-or-open
     and REST fallback are the minimum the contract needs to answer opened/reused.
+  - 2026-12-22 [python-coder/BO-4500c-4]: Review look-up, creation and confirmation moved to
+    open_pr_review.py, Session to open_pr_session.py. A blank --title and a title file that
+    cannot be read are policy_title_missing (no code outside the contract is invented); a
+    body file is judged by its bytes; the repository named by the install configuration is
+    the REST target. An origin on a drive path (C:/...) is a local path, step_repo_unresolved,
+    not an ssh host named "C".
 """
 
 from __future__ import annotations
@@ -30,21 +37,21 @@ import json
 import logging
 import os
 import re
-import subprocess
 import sys
-import time
 from pathlib import Path
 
 from open_pr_config import StepError, bootstrap_answer, compose, load_contract, read_delivery
+from open_pr_review import choose, confirm, open_one, open_reviews, remote_at_head
+from open_pr_session import Session, fail, detail, json_out
 
 logger = logging.getLogger("open_pr")
 _REMOTE = re.compile(r"^(?:(?P<scheme>[a-z][a-z0-9+.-]*)://)?(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d*)?[:/](?P<path>.+?)(?:\.git)?/?$", re.I)
+_DRIVE_PATH = re.compile(r"^[A-Za-z]:[\\/]")  # C:/repos/x.git is a local path, not host "C"
 _LOGGED_IN = re.compile(r"Logged in to (\S+) (?:account|as) (\S+)")
 _ACTIVE = re.compile(r"Active account:\s*true", re.I)
 _SYMREF = re.compile(r"^ref:\s*refs/heads/(\S+)\s+HEAD\s*$", re.M)
 _REJECTED = re.compile(r"!\s*\[rejected\]")
-_PR_URL = re.compile(r"/pull/(\d+)")
-_PR_FIELDS = "number,url,headRefName,baseRefName,state"
+_ONE_TRAILING_NEWLINE = re.compile(r"\r?\n\Z")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -66,77 +73,44 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-class Session:
-    """One call's state: contract, per-child environment, deadline and what is known so far."""
-
-    def __init__(self, contract: dict, environ: dict[str, str]) -> None:
-        self.contract = contract
-        cleared = set(contract["cleared_environment_variables"])
-        self.env = {k: v for k, v in environ.items() if k not in cleared}
-        self.env["GIT_TERMINAL_PROMPT"] = "0"
-        self.deadline = time.monotonic() + float(contract["step_time_limit_seconds"])
-        self.workspace = Path.cwd()
-        self.head = self.base = self.account = None
-        self.host = self.slug = None
-
-    def run(self, tool: str, args: list[str]) -> subprocess.CompletedProcess:
-        """Run one child in the workspace under the cleaned environment; never raises on exit status."""
-        remaining = self.deadline - time.monotonic()
-        if remaining <= 0:
-            raise StepError("failed", "step_timed_out", "the step's time limit was reached")
-        try:
-            return subprocess.run([tool, *args], cwd=self.workspace, env=self.env, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL,
-                                  timeout=remaining, check=False)
-        except subprocess.TimeoutExpired as exc:
-            logger.warning("%s timed out: %s", tool, exc)
-            raise StepError("failed", "step_timed_out", f"{tool} did not finish within the time limit") from exc
-        except OSError as exc:
-            logger.warning("cannot run %s: %s", tool, exc)
-            code = "step_gh_unavailable" if tool == "gh" else "step_git_unavailable"
-            raise StepError("failed", code, f"cannot run {tool}: {exc}") from exc
-
-    def gh(self, args: list[str]) -> subprocess.CompletedProcess:
-        """Run gh."""
-        return self.run("gh", args)
-
-
-def _detail(tool: str, args: list[str], proc: subprocess.CompletedProcess) -> str:
-    """The failing call introduced by its command, its error output verbatim."""
-    output = proc.stderr if proc.stderr.strip() else proc.stdout
-    return f"$ {tool} {' '.join(args)}\n{output}"
-
-
-def _fail(session: Session, code: str, reason: str, tool: str, args: list[str], proc) -> StepError:
-    """A failed answer's error carrying the call's verbatim output."""
-    logger.warning("%s: %s", code, reason)
-    return StepError("failed", code, reason, _detail(tool, args, proc))
-
-
-def _read_text(path_text: str | None, missing: tuple[str, str]) -> str:
-    """Contents of a caller-written file; missing/not-found/empty are policy refusals."""
+def _body_file(path_text: str | None) -> str:
+    """The caller's body file as an absolute path, after checking it by its bytes (never rewritten)."""
     if not path_text:
-        raise StepError("refused", missing[0], missing[1])
+        raise StepError("refused", "policy_body_file_missing", "--body-file is required")
     path = Path(path_text)
     if not path.is_file():
-        raise StepError("refused", missing[0].replace("missing", "not_found"), f"file not found: {path}")
+        raise StepError("refused", "policy_body_file_not_found", f"body file not found: {path}")
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
+        size = len(path.read_bytes())
+    except OSError as exc:
         logger.warning("cannot read %s: %s", path, exc)
-        raise StepError("refused", missing[0].replace("missing", "unreadable"), f"cannot read {path}: {exc}") from exc
-    if not text.strip():
-        raise StepError("refused", missing[0].replace("missing", "empty"), f"file is empty: {path}")
-    return text
+        raise StepError("refused", "policy_body_file_unreadable", f"cannot read {path}: {exc}") from exc
+    if size == 0:
+        raise StepError("refused", "policy_body_file_empty", f"body file is empty: {path}")
+    return str(path.resolve())
+
+
+def _title_file_text(path_text: str) -> str:
+    """A title file's text without its one trailing newline; one that cannot be read gives no title."""
+    try:
+        text = Path(path_text).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        logger.warning("cannot read %s: %s", path_text, exc)
+        raise StepError("refused", "policy_title_missing", f"--title-file {path_text} cannot be read: {exc}") from exc
+    return _ONE_TRAILING_NEWLINE.sub("", text, count=1)
 
 
 def _title(args: argparse.Namespace) -> str:
-    """The review title from exactly one of --title / --title-file."""
-    if bool(args.title) == bool(args.title_file):
+    """The review title from exactly one of --title / --title-file, as given (blank is no title)."""
+    given = [(name, value) for name, value in (("--title", args.title), ("--title-file", args.title_file))
+             if value is not None]
+    if len(given) != 1:
         raise StepError("refused", "policy_title_missing", "give exactly one of --title or --title-file")
-    if args.title:
-        return args.title
-    return _read_text(args.title_file, ("policy_title_missing", "no title")).strip()
+    name, value = given[0]
+    text = value if name == "--title" else _title_file_text(value)
+    if not text.strip():
+        raise StepError("refused", "policy_title_missing", f"{name} holds no title")
+    return text
 
 
 def _ssh_host(session: Session, alias: str) -> str:
@@ -145,25 +119,21 @@ def _ssh_host(session: Session, alias: str) -> str:
     for line in proc.stdout.splitlines():
         if line.lower().startswith("hostname "):
             return line.split(None, 1)[1].strip()
-    raise _fail(session, "step_auth_status_unreadable", f"cannot determine the GitHub host behind {alias!r}",
-                "ssh", ["-G", alias], proc)
+    raise fail("step_auth_status_unreadable", f"cannot determine the GitHub host behind {alias!r}",
+               "ssh", ["-G", alias], proc)
 
 
 def _locate(session: Session, configured: str | None) -> None:
-    """Fill session.host and session.slug from the configured repository, else origin's URL."""
+    """Fill session.host from origin's address and session.slug from the configured repository, else origin."""
     proc = session.run("git", ["config", "--get", "remote.origin.url"])
     url = proc.stdout.strip()
     if proc.returncode != 0 or not url:
         raise StepError("refused", "policy_no_remote", "the workspace has no remote named origin")
     match = _REMOTE.match(url)
-    if not match or len(match["path"].split("/")) != 2:
+    if not match or len(match["path"].split("/")) != 2 or _DRIVE_PATH.match(url):
         raise StepError("failed", "step_repo_unresolved", f"cannot read owner/name from origin {url!r}")
-    host = match["host"] if match["scheme"] in ("http", "https") else _ssh_host(session, match["host"])
-    slug = match["path"]
-    if configured:
-        parts = configured.strip("/").split("/")
-        host, slug = (parts[0], "/".join(parts[1:])) if len(parts) == 3 else (host, configured)
-    session.host, session.slug = host, slug
+    session.host = match["host"] if match["scheme"] in ("http", "https") else _ssh_host(session, match["host"])
+    session.slug = configured or match["path"]
 
 
 def _active_accounts(output: str) -> dict[str, str]:
@@ -187,29 +157,17 @@ def _settle_account(session: Session, named: str | None) -> None:
         if proc.returncode != 0:
             raise StepError("refused", "policy_account_not_logged_in",
                             f"gh holds no login for {named}; a person must log that account in to gh "
-                            f"(gh auth login --hostname {session.host})", _detail("gh", args, proc))
+                            f"(gh auth login --hostname {session.host})", detail("gh", args, proc))
     args = ["auth", "status", "--hostname", session.host]
     proc = session.gh(args)
     active = _active_accounts(proc.stdout + proc.stderr).get(session.host.lower())
     if proc.returncode != 0 or not active:
-        raise _fail(session, "step_auth_status_unreadable",
-                    f"cannot read the active gh account for {session.host}", "gh", args, proc)
+        raise fail("step_auth_status_unreadable",
+                   f"cannot read the active gh account for {session.host}", "gh", args, proc)
     session.account = active
     if named and active != named:
         raise StepError("refused", "policy_account_mismatch",
                         f"gh's active account for {session.host} is {active}, not the configured {named}")
-
-
-def _json_out(session: Session, args: list[str], code: str, reason: str) -> object:
-    """Run gh and parse its stdout as JSON; a non-zero exit or unparsable output is failed."""
-    proc = session.gh(args)
-    if proc.returncode != 0:
-        raise _fail(session, code, reason, "gh", args, proc)
-    try:
-        return json.loads(proc.stdout)
-    except ValueError as exc:
-        raise _fail(session, "step_gh_output_unreadable", f"gh printed unreadable output: {exc}",
-                    "gh", args, proc) from exc
 
 
 def _default_branch(session: Session) -> str:
@@ -217,23 +175,27 @@ def _default_branch(session: Session) -> str:
     args = ["ls-remote", "--symref", "origin", "HEAD"]
     proc = session.run("git", args)
     if proc.returncode != 0:
-        raise _fail(session, "step_default_branch_unreadable", "cannot ask the remote for its default branch",
-                    "git", args, proc)
+        raise fail("step_default_branch_unreadable", "cannot ask the remote for its default branch",
+                   "git", args, proc)
     match = _SYMREF.search(proc.stdout)
     if not match:
-        raise _fail(session, "step_default_branch_unreadable", "the remote named no default branch",
-                    "git", args, proc)
+        raise fail("step_default_branch_unreadable", "the remote named no default branch", "git", args, proc)
     return match.group(1)
+
+
+def _has_default_branch_name(data: object) -> bool:
+    """True when *data* is {"defaultBranchRef": {"name": <non-empty text>}}, the one shape asked for."""
+    ref = data.get("defaultBranchRef") if isinstance(data, dict) else None
+    name = ref.get("name") if isinstance(ref, dict) else None
+    return isinstance(name, str) and bool(name)
 
 
 def _hosting_default_branch(session: Session) -> str:
     """The default branch the hosting service reports; only widens the protected set, never picks the base."""
-    data = _json_out(session, ["repo", "view", f"{session.host}/{session.slug}", "--json", "defaultBranchRef"],
-                     "step_default_branch_unreadable", "cannot read the repository's default branch")
-    name = (data.get("defaultBranchRef") or {}).get("name") if isinstance(data, dict) else None
-    if not isinstance(name, str) or not name:
-        raise StepError("failed", "step_default_branch_unreadable", "gh named no default branch")
-    return name
+    args = ["repo", "view", f"{session.host}/{session.slug}", "--json", "defaultBranchRef"]
+    data = json_out(session, args, "step_default_branch_unreadable", "cannot read the repository's default branch",
+                    shape=_has_default_branch_name)
+    return data["defaultBranchRef"]["name"]
 
 
 def _has_nothing_to_deliver(session: Session) -> bool:
@@ -241,94 +203,22 @@ def _has_nothing_to_deliver(session: Session) -> bool:
     args = ["fetch", "--quiet", "origin", f"refs/heads/{session.base}"]
     proc = session.run("git", args)
     if proc.returncode != 0:
-        raise _fail(session, "step_probe_failed", f"cannot read base {session.base} from the remote",
-                    "git", args, proc)
+        raise fail("step_probe_failed", f"cannot read base {session.base} from the remote", "git", args, proc)
     args = ["rev-list", "--count", "FETCH_HEAD..HEAD"]
     proc = session.run("git", args)
     if proc.returncode != 0 or not proc.stdout.strip().isdigit():
-        raise _fail(session, "step_probe_failed", "cannot compare the branch with its base", "git", args, proc)
+        raise fail("step_probe_failed", "cannot compare the branch with its base", "git", args, proc)
     return int(proc.stdout.strip()) == 0
 
 
 def _push(session: Session) -> None:
-    """Send the branch to origin and confirm it is there."""
+    """Send the branch to origin and confirm it is there, at the workspace's head commit."""
     args = ["push", "--set-upstream", "origin", session.head]
     proc = session.run("git", args)
     if proc.returncode != 0:
         code = "step_push_rejected" if _REJECTED.search(proc.stderr) else "step_push_failed"
-        raise _fail(session, code, f"git push of {session.head} failed", "git", args, proc)
-    args = ["ls-remote", "--heads", "origin", session.head]
-    proc = session.run("git", args)
-    if proc.returncode != 0 or not proc.stdout.strip():
-        raise _fail(session, "step_unconfirmed", f"{session.head} is not on the remote after the push",
-                    "git", args, proc)
-
-
-def _open_reviews(session: Session) -> list[dict]:
-    """Open reviews whose head is the branch; an unreadable look-up is never read as none."""
-    data = _json_out(session, ["pr", "list", "--repo", f"{session.host}/{session.slug}", "--head", session.head,
-                               "--state", "open", "--json", _PR_FIELDS, "--limit", "100"],
-                     "step_probe_failed", "cannot look up the existing review")
-    if not isinstance(data, list):
-        raise StepError("failed", "step_gh_output_unreadable", "gh pr list did not print a list")
-    return [pr for pr in data if isinstance(pr, dict) and pr.get("headRefName") == session.head
-            and str(pr.get("state", "OPEN")).upper() == "OPEN" and isinstance(pr.get("number"), int)]
-
-
-def _create_cli(session: Session, title: str, body_file: str) -> tuple[int | None, str | None, str]:
-    """gh pr create; returns (number, url, "") on success or (None, None, error output)."""
-    args = ["pr", "create", "--repo", f"{session.host}/{session.slug}", "--head", session.head, "--base",
-            session.base, "--title", title, "--body-file", body_file]
-    proc = session.gh(args)
-    if proc.returncode == 0:
-        url = next((ln.strip() for ln in reversed(proc.stdout.splitlines()) if ln.strip()), "")
-        match = _PR_URL.search(url)
-        if not match:
-            raise _fail(session, "step_gh_output_unreadable", "gh pr create printed no review URL", "gh", args, proc)
-        return int(match.group(1)), url, ""
-    return None, None, _detail("gh", args, proc)
-
-
-def _create_rest(session: Session, title: str, body_file: str, cli_detail: str) -> tuple[int, str]:
-    """The REST fallback for the createPullRequest block; the body still comes from the file."""
-    args = ["api", "-X", "POST", f"repos/{session.slug}/pulls", "--hostname", session.host, "-f", f"title={title}",
-            "-f", f"head={session.head}", "-f", f"base={session.base}", "-F", f"body=@{body_file}"]
-    proc = session.gh(args)
-    try:
-        data = json.loads(proc.stdout) if proc.returncode == 0 else {}
-    except ValueError:
-        data = {}
-    if not isinstance(data, dict) or not isinstance(data.get("number"), int) or not data.get("html_url"):
-        err = _fail(session, "step_rest_fallback_failed", "the REST fallback did not open the review", "gh", args, proc)
-        err.detail = f"{cli_detail}\n{err.detail}"
-        raise err
-    return data["number"], data["html_url"]
-
-
-def _create(session: Session, title: str, body_file: str) -> tuple[int, str, str]:
-    """Open the review: CLI first, REST only on the EMU createPullRequest block."""
-    number, url, error = _create_cli(session, title, body_file)
-    if number is not None:
-        return number, url, "cli"
-    if session.contract["emu_block_marker"] not in error:
-        raise StepError("failed", "step_create_failed", "gh pr create failed", error)
-    number, url = _create_rest(session, title, body_file, error)
-    return number, url, "rest"
-
-
-def _confirm(session: Session, number: int) -> dict:
-    """Read the review back by head branch; opened/reused only once it can be seen.
-
-    The listing is the authority: when the creation reply named another number than the one the
-    look-up shows for the branch, the listed review is the one reported.
-    """
-    for _ in range(int(session.contract["confirmation_attempts"])):
-        seen = _open_reviews(session)
-        if len(seen) == 1:
-            return seen[0]
-        if len(seen) > 1:
-            raise StepError("failed", "step_probe_ambiguous", f"{len(seen)} open reviews exist for {session.head}")
-    raise StepError("failed", "step_unconfirmed", f"review {number} cannot be seen after it was reported")
+        raise fail(code, f"git push of {session.head} failed", "git", args, proc)
+    remote_at_head(session)
 
 
 def _deliver(session: Session, args: argparse.Namespace) -> dict:
@@ -337,8 +227,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
         raise StepError("refused", "policy_workspace_invalid", f"--workspace is not a directory: {args.workspace}")
     session.workspace = Path(args.workspace).resolve()
     title = _title(args)
-    body_file = str(Path(args.body_file).resolve()) if args.body_file else None
-    _read_text(args.body_file, ("policy_body_file_missing", "--body-file is required"))
+    body_file = _body_file(args.body_file)
     inside = session.run("git", ["rev-parse", "--is-inside-work-tree"])
     if inside.returncode != 0:
         raise StepError("refused", "policy_workspace_invalid", f"{session.workspace} is not a git work tree")
@@ -350,24 +239,20 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     _settle_account(session, delivery["account"])
     default = _default_branch(session)
     session.base = args.base or default
-    if session.head in ("main", "master", default, _hosting_default_branch(session)):
+    if session.head in (*session.contract["always_protected_branches"], default, _hosting_default_branch(session)):
         raise StepError("refused", "policy_protected_branch", f"{session.head} is a protected branch")
     if session.head == session.base:
         raise StepError("refused", "policy_base_is_head", "the review's base is the branch itself")
     _push(session)
-    reviews = _open_reviews(session)
-    if len(reviews) > 1:
-        raise StepError("failed", "step_probe_ambiguous", f"{len(reviews)} open reviews exist for {session.head}")
-    if reviews:
-        found = _confirm(session, reviews[0]["number"])
-        session.base = found.get("baseRefName") or session.base
-        return {"status": "reused", "pr_number": found["number"], "pr_url": found.get("url")}
+    found = choose(session, open_reviews(session))
+    if found:
+        seen = confirm(session, found["number"], reuse=True)
+        session.base = seen["baseRefName"]
+        return {"status": "reused", "pr_number": seen["number"], "pr_url": seen["url"]}
     if _has_nothing_to_deliver(session):
         raise StepError("refused", "policy_nothing_to_deliver",
                         f"{session.head} holds nothing that {session.base} lacks")
-    number, url, path = _create(session, title, body_file)
-    seen = _confirm(session, number)
-    return {"status": "opened", "pr_number": seen["number"], "pr_url": seen.get("url") or url, "path_used": path}
+    return open_one(session, title, body_file)
 
 
 def _answer_fields(session: Session, args: list[str]) -> tuple[str, dict]:

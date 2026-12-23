@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given planning run wf_799e0215-411 for DK-900 is waiting at the business-analyst gate,
     with the product-owner stage (DK-900 and DK-900a to DK-900d) already saved and 25
@@ -81,7 +81,8 @@ declared_files:
 it_requirements:
   - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
   - An approval resumes the same thread (thread_id = run id) with Command(resume=...) after the submission check and the ledger write; no node before the gate runs again, and no new orchestrating session is started.
-  - The stage save calls the shared commit step through the one shared-steps module of DK-900b-3 with exactly the stage's files, and the next authoring node starts only after a 'committed' answer (BO-1500b-1).
+  - 'The stage save calls the shared commit step through the one shared-steps module of DK-900b-3 with exactly the stage''s files, and the next authoring node starts only after a ''committed'' or ''nothing_to_commit'' answer (BO-1500b-1; nothing_to_commit is not a failure, user decision BrainCandy 2026-12-22). ''hook_failed'' and ''refused'' are handled per ADR-084 Amendment 1 §9.3 as DK-900d-2-iii defines (M2 failure gate, M3 restartable stop).'
+  - 'A crashed or stopped planning run is continued only by `leafcutter resume <run-id>` (ADR-084 Amendment 1 §9.4): the route-fingerprint check (§9.5), then worktree ensure, then the next node; a stage whose attempt result.json holds a COMPLETED result is adopted, not re-run (§9.6).'
   - The next authoring node's starting context is built from checkpointed state only (saved records and product-truth references), never from the previous author's conversation.
   - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
   - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1).
@@ -118,10 +119,10 @@ delivers_to:
     contract: 'A planning run waiting at a gate: run status waiting, paused_at_gate (gate node id), an open interaction file for that gate and the run''s usage totals unchanged since the pause.'
   - agent: python-coder
     ac_id: DK-900d-2-ii
-    contract: Gate pause and continuation nodes whose pause counts as recorded only after the checkpoint and the interaction file read back as written, with step-run records naming each saved stage and its reported draft paths.
+    contract: 'Gate pause and continuation nodes whose pause counts as recorded only after the checkpoint and the interaction file read back as written, with per-attempt result records (<stage>/attempt-<n>/result.json, ADR-084 Amendment 1 §9.6) naming each saved stage and its reported draft paths, so that resume adopts a COMPLETED attempt.'
   - agent: python-coder
     ac_id: DK-900d-2-iii
-    contract: 'The stage-save node''s stored answer: the shared commit step''s JSON object verbatim (status committed | nothing_to_commit | refused | hook_failed, hook_name, failing_files, reason) and the gate it returns to.'
+    contract: 'The stage-save node''s stored answer: the shared commit step''s JSON object verbatim (status committed | nothing_to_commit | refused | hook_failed, hook_name, failing_files, reason), routed by ADR-084 Amendment 1 §9.3: hook_failed to an M2 failure gate, refused to an M3 restartable stop, nothing_to_commit on to the next stage.'
 expects_from:
   - ac_id: DK-900d-1
     contract: Typed planning steps and their usage records.
@@ -141,6 +142,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the next stage starts after committed or nothing_to_commit (user decision); hook_failed and refused follow §9.3 (M2 failure gate, M3 restartable stop) instead of returning to the gate; resume-only recovery with fingerprint check, worktree ensure and attempt adoption (§9.4, §9.5, §9.6); delivers_to contracts for DK-900d-2-ii and DK-900d-2-iii updated; note that the shared apply step is ACS-1900 (Planning Flow branch). roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900d-2-i
@@ -161,7 +165,12 @@ notes: |
   person's choice), ACD-2100a-4 (pause record found from inside a worktree),
   ACD-1300e-2 (several gates in turn), UXP-544..549 (product-truth order, surgical
   commits, crash-resume). A specialist pause inside a planning step (question or
-  handback) continues as DK-900a defines, including its stale refusal.
+  handback) continues as DK-900a defines, including its stale refusal, which changes
+  nothing (ADR-084 Amendment 1 §9.5).
+
+  SHARED APPLY STEP. The shared step that applies an approved stage is ACS-1900 (on the
+  Planning Flow branch, not yet on main); this AC calls it through the shared-steps
+  module and does not restate it.
 test_spec:
   - name: test_approval_saves_the_drafted_records_through_the_shared_commit_step_before_the_it_po
     target_dir: tests/kernel/integration/

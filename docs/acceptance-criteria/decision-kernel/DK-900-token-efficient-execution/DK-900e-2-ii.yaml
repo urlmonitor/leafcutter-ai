@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the project's run location holds gr-build-0301 with a readable record and gr-plan-0207
     whose run record was cut off mid-write,

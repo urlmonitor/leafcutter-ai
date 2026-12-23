@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the finalize route has been moved onto a graph,
   And its installed instruction text still tells the session to ask the person "merge now?" with a

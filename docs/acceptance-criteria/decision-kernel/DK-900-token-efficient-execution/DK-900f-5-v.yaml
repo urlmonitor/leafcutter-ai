@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the answer "offline stub test" for question-td-0203 at gate "test-design" of
     gr-plan-0203 was accepted and written to the ledger through the channel "terminal" at
@@ -44,6 +44,7 @@ declared_files:
 it_requirements:
   - When a run is loaded whose checkpoint is paused at an interrupt and that waiting point already has a ledger entry, the run resumes with the entry's value without presenting the question again.
   - The lookup reads only the run's own files; no in-memory state of the stopped process is assumed.
+  - 'The restarted run goes through ADR-084 Amendment 1 §9.4 resume: the §9.5 route-fingerprint check first (a mismatch refuses by name and changes nothing, so the ledger entry stays and is used once a matching graph is installed), then worktree ensure, then the node; a node attempt whose result.json holds a COMPLETED result is adopted, an unmarked one re-runs as the next attempt (§9.6).'
   - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
   - Must checkpoint through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id. No second checkpointer factory, saver, pause store or run store may be written; any new state type is added to that checkpointer's strict allowlist serializer (ADR-084 section 5.1, Amendment 2 A2.5).
 test_intent:
@@ -73,6 +74,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): added that the restarted run goes through §9.4 resume with the §9.5 route-fingerprint check and worktree ensure before any node, and the §9.6 attempt-folder adoption rule; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

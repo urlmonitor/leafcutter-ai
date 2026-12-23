@@ -12,7 +12,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 has completed with ten steps whose live usage records total 70,100 tokens
     and which names baseline gr-baseline-0300, and gr-build-0311 has failed at its red gate,

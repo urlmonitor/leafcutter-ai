@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given an agent session started gr-plan-0203 and asked the run command to tell it when the run
     next needs someone or ends,
@@ -56,6 +56,7 @@ declared_files:
     state: to_be_created
 it_requirements:
   - One blocking wait command (working name leafcutter wait <run-id>) ends only on a change into waiting for a person, waiting for a host node, completed, failed or cancelled; a finished step does not end it.
+  - 'A restartable stop (status failed with failure.restartable true, ADR-084 Amendment 1 §9.1, §9.7) wakes the wait like any failed stop; the wake-up carries failure.restartable, the failure code and the resume command, because such a run is stopped for the person to fix and resume, not ended. A failure gate (§9.1 M2) is waiting for a person and wakes the wait as any gate does. No new run state.'
   - The wait reads only the run-store files, through the same reader as DK-900e-2, with no model call and no network; it may use a file-change notification or a poll of at most 1 second, and must not busy-loop.
   - 'No lost wake-up: the wait evaluates the current state after it starts watching, so a change made before or while it starts is reported at once (DK-900e-3-i).'
   - 'The wake-up is one JSON object: run id, state, pending interaction id(s) with addressee, and for a person question the where-to-answer block taken unchanged from the one function of DK-1000c-1-i: the terminal answer command `leafcutter answer` in every case, Atlas only when the install''s Atlas-can-answer fact is true (absent fact: Atlas not named). It carries no command or field a session could use to answer; a terminal-state wake-up carries no where-to-answer block.'
@@ -120,6 +121,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): it_requirement added that a restartable stop (failed with failure.restartable, §9.1, §9.7) wakes the wait carrying the restartable flag and resume command and is not an end of the run, and that a failure gate wakes it as a person gate. Criteria unchanged (the "ends ... failed ... final state" wording is listed for the BA); roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
 - DK-900e-3-i

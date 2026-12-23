@@ -57,11 +57,32 @@ def _check_links(records: dict[str, dict], parent: str, flow: FlowContext, catal
             fail_output_rejected(f"Invalid parent or child links for {ac_id}")
 
 
+def _same_bytes(existing: Path, staged: Path) -> bool:
+    """True when ``existing`` is a file already holding exactly the staged content."""
+    return existing.is_file() and existing.read_bytes() == staged.read_bytes()
+
+
+def write_manifest(output_dir: Path, name: str, text: str) -> None:
+    """Publish one extra batch document with exclusive creation (identical content is kept)."""
+    try:
+        with TemporaryDirectory(dir=output_dir, prefix=".manifest-") as directory:
+            staged = Path(directory) / name
+            staged.write_text(text, encoding="utf-8")
+            if not _same_bytes(output_dir / name, staged):
+                os.link(staged, output_dir / name)
+    except OSError as exc:
+        fail_output_rejected(f"Manifest publication failed: {exc}")
+
+
 def write_batch(
     output_dir: Path, proposals: list[Proposal], result_files: list[str], ac_schema: dict[str, Any],
-    *, parent: str, flow: FlowContext, catalog: str,
+    *, parent: str, flow: FlowContext, catalog: str, resume: bool = False,
 ) -> None:
-    """Validate the actual staged YAML before publishing any named proposal."""
+    """Validate the actual staged YAML before publishing any named proposal.
+
+    With ``resume`` a destination already holding the identical bytes is left as it is, so a
+    replay never reapplies an interrupted write; any other existing file is still refused.
+    """
     if sorted(result_files) != sorted(proposal.filename for proposal in proposals):
         fail_output_rejected("The result and the proposed files disagree")
     records = {}
@@ -87,6 +108,8 @@ def write_batch(
             _check_links(records, parent, flow, catalog)
             for name in result_files:
                 destination = output_dir / name
+                if resume and _same_bytes(destination, stage / name):
+                    continue
                 os.link(stage / name, destination)
                 created.append(destination)
     except (OSError, UnicodeError, yaml.YAMLError, jsonschema.ValidationError) as exc:
@@ -103,4 +126,6 @@ def write_batch(
 #   Claude providers) rather than kernel.standalone_agent.ba.scripted;
 #   this module's own validation and publication logic is unchanged.
 #   (#DK-700a-2-ii)
+# - 2026-12-22 12:00 [python-coder]: write_batch(resume=True) keeps identical existing
+#   files for replay; added write_manifest for the repair manifest. (#DK-700f-5)
 # ====================================================================

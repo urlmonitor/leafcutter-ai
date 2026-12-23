@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the registered routes are the planning route and the AC-driven build route,
   When any caller asks the run command to start the route "plan-feture",

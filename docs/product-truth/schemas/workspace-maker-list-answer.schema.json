@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker list answer illustrative design",
+  "description": "Transcribed from the list answer in docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2): this project's workspaces read from their own records (no version-control listing). Not checked against the code automatically.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "list"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "landing_place": {
+      "type": "string"
+    },
+    "workspaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "slug",
+          "branch",
+          "workspace_path",
+          "workspace_path_posix",
+          "state"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "workspace_path": {
+            "type": "string"
+          },
+          "workspace_path_posix": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "incomplete",
+              "half-cleared"
+            ]
+          }
+        }
+      }
+    },
+    "repo_root": {
+      "type": "string"
+    },
+    "repo_root_posix": {
+      "type": "string"
+    },
+    "layout": {
+      "type": "string"
+    }
+  }
+}

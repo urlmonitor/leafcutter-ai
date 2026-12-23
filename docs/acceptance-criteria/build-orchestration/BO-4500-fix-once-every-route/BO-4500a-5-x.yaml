@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -21,11 +21,13 @@ criteria: |
   Then it shows, in order, the route dispatching the commit agent, the agent authoring a message
     when none was given, the agent calling the shared step, the step refusing on a protected or
     missing branch, the step running the checks, a fixing check changing a named file, the
-    single second run of the checks, and the step's answer returning to the route,
+    checks running again after that rewrite, and the step's answer returning to the route,
   And it shows each of the four answers and what the route does on each,
   And it shows the hook_failed path returning to the commit agent for autofix judgement before
     any fresh call of the step,
-  And it shows no path that runs the checks a third time within one call.
+  And it shows the re-runs within one call bounded by the configured retry ceiling
+    (max_automated_fix_retries), ending in check_unsettled when a fixing check is still
+    rewriting on the last allowed run, and no path that re-runs the checks beyond that ceiling.
 depends_on: [BO-4500a-5]
 doc_links:
   - path: docs/architecture/agent_delivery_workflows.md
@@ -57,6 +59,10 @@ amended_by:
   agent: it-po
   date: '2026-11-01'
   reason: "BO-2500a-8-iv backfill batch A, user decision of 2026-11-01: a diagram label must match a real artefact, so test_required false changed to true. Criteria and readiness unchanged."
+- action: amended
+  agent: it-po
+  date: '2026-12-22'
+  reason: "Criteria aligned with the retry ceiling the user decided on 2026-10-14 for BO-4500a-3 (retry-ceiling-configured-default-3) and that the step implements (commit_changes.py, config/commit_step.json max_automated_fix_retries, reason_code check_unsettled). This record was written two days before that decision and still said 'single second run' and 'no third run'. Readiness unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []

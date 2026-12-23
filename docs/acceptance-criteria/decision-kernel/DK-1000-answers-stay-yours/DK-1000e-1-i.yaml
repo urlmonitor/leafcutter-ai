@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the update of DK-1000e-1 is installed,
   And decision run run-7c7d6474612b438b is waiting for host work "read the files named in the

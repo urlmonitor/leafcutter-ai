@@ -40,6 +40,7 @@
       "step_vcs_error",
       "step_config_unreadable",
       "step_parent_resolver_unavailable",
+      "step_serialisation_unavailable",
       "step_timed_out"
     ],
     "check": [

@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0301 for UXP-920a-1 runs ten steps in this order:
     assemble context, write failing tests, red gate, implement, green gate,
@@ -84,7 +84,9 @@ it_requirements:
   - 'The store design gets an amendment to ADR-084 section 5 (written in parallel): Neo4j becomes only a derived, rebuildable index of run, AC, file and decision links, and the checkpointer sits behind a port. The checkpoint and run-store files stay authoritative, and starting, pausing, resuming and finishing a run must not depend on Neo4j.'
   - Live runs need every role the graph dispatches to be runnable through the ADR-083 runner (DK-700; only the business analyst runs today). Offline proof with the scripted provider does not wait for that.
   - 'Checkpoint location (decided): open_checkpointer is called with the run''s own directory, FileRunStore(<operational_log_root>).run_dir(run_id), so checkpoints.sqlite lands in <operational_log_root>/runs/<run-id>/; kernel/persistence/checkpointer.py is not changed and new state types go through its extra_types argument. Reason: the existing factory already takes a root and an allowlist, so a second location rule would be a second checkpointer contract.'
-  - 'Step-run records (decided): step runs are files steps/<step-run-id>.json in the run directory, written and read through new RunStorePort methods append_step_run and read_step_runs; whichever of DK-900a-1 and DK-900b-1 is built first adds them and the other uses them. Reason: usage, list, status and restart (DK-900c, DK-900d-2-ii, DK-900e-2) all read step runs, so they need one store surface.'
+  - 'Step-run records (decided, amended by ADR-084 Amendment 1 §9.6): each attempt of a node writes its result atomically to <stage>/attempt-<n>/result.json in the run directory as that attempt''s completion marker, with the attempt number read from disk; they are written and read through new RunStorePort methods append_step_run and read_step_runs; whichever of DK-900a-1 and DK-900b-1 is built first adds them and the other uses them. On resume a COMPLETED attempt is adopted and an unmarked one is re-run as the next attempt. Reason: usage, list, status and resume (DK-900c, DK-900d-2-ii, DK-900e-2) all read step runs, so they need one store surface.'
+  - 'Node failures follow ADR-084 Amendment 1 §9.1-§9.3: no failure ends a run for good. A failing node returns a typed NodeFailure (§9.2) recorded as the run record''s failure field (§9.7); retryable FAILED results are retried automatically up to limits.max_node_retries (config/kernel_config.default.json, default 2, a key separate from the scheduler''s limits.max_retries, owned by the typed-runner-status AC not yet written; §9.9) and then go to the M2 failure gate offering only the §9.3 answers among retry / redraft / accept_partial / cancel; restartable stops (M3) are status failed with failure.restartable true, continued by leafcutter resume <run-id>. The run status set is waiting | completed | failed, with no blocked or partial value written by a route graph.'
+  - 'Stage A roles (ADR-086 §5.1, parity: start from the hardened copy): the hardened fast-lane-ship route that stage A replaces runs test-writer, verify_red_baseline, python-coder, verify_green_and_coverage, pr-reviewer, the changelog entry (changelog_payload plus emit_entry.py, deterministic, so it is a code step here), knowledge routing, the test-breaker wrong-version preparation with wrong_version_writer and wrong_version_gate, mark_done, commit and the pull request. The pr-reviewer and test-breaker model steps and the changelog code step are not in this AC''s ten-step criteria; adding them changes the two-model-step count, the step order and the 70,100-token total, so it needs BA re-authoring of these criteria and the gr-build-0301 mock record before stage A can reach parity (listed as needs BA, 2026-12-22).'
   - 'A run waiting on an outside event (the merge-watch notification of DK-900b-1-i) is stored as RunStatus waiting_host and read as ''waiting''; the six run states have no other waiting state (decided 2026-12-21).'
   - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
@@ -104,7 +106,7 @@ test_intent:
 delivers_to:
   - agent: python-coder
     ac_id: DK-900b-1-i
-    contract: A build run whose merge-watch steps are code steps, with a run record listing each step run (id, node_id, node_kind model|code, model_called bool, context_tokens int, outcome) and the run status waiting | completed | failed | blocked.
+    contract: A build run whose merge-watch steps are code steps, with a run record listing each step run (id, node_id, node_kind model|code, model_called bool, context_tokens int, outcome) and the run status waiting | completed | failed, where a failed run carries the run record's failure (NodeFailure) and failure.restartable true marks a restartable stop that resume continues (ADR-084 Amendment 1 §9.7).
   - agent: python-coder
     ac_id: DK-900b-1-ii
     contract: A build run whose red gate is a code step calling the fast lane's existing red-baseline decision, recorded as one step run like any other.
@@ -123,6 +125,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): step output goes to <stage>/attempt-<n>/result.json instead of one file per step run under a steps folder (§9.6); node failures follow §9.1-§9.3 with the NodeFailure on the run record (§9.2, §9.7) and the retry key limits.max_node_retries (§9.9); the delivers_to run-status contract drops blocked in favour of failed with failure.restartable (§9.7). ADR-086 §5.1 stage A roles (pr-reviewer, test-breaker, changelog code step) recorded as an it_requirement and listed as needs BA, criteria unchanged. roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_1_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -139,13 +144,18 @@ notes: |
   SCOPE: build runs only. Planning orchestration as a graph is NOT an L2 here
   (PO open question returned to the caller with a recommendation; see the BA
   sign-off). DK-700f covers one node only; this is the multi-step run.
+  NEEDS BA (2026-12-22, ADR-086 §5.1): the criteria's ten steps and "two model
+  steps" predate the parity rule. The hardened fast-lane-ship route also runs
+  pr-reviewer and test-breaker (model roles) and a changelog step; the BA must
+  decide whether stage A carries them, which changes the step list, the 2/8
+  split, the 70,100 total and mock record gr-build-0301.
 test_spec:
   - name: test_exactly_two_steps_call_a_model_and_each_has_one_usage_record
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800b_1_build_run.py: run gr-build-0301 offline with the scripted provider and stub step scripts; the ten steps run in the stated order and only 'write failing tests' and 'implement' have exactly one usage record and one provider call each."
+    description: "In test_dk_900b_1_build_run.py: run gr-build-0301 offline with the scripted provider and stub step scripts; the ten steps run in the stated order and only 'write failing tests' and 'implement' have exactly one usage record and one provider call each."
     proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
     code_file: kernel/graphs/build_run.py
     to_be_created: true

@@ -41,7 +41,10 @@ it_requirements:
     - "Reuse the existing agent_telemetry.jsonl read/aggregation surface (generate_health_report.py) rather than introducing a second telemetry reader, so the comparison stays consistent with existing reporting."
     - "The report must emit cost per unit of work and time per unit of work for each lane and present the two lanes side by side."
     - "Grouping must key on the lane tag (BO-2400d-2); a run with records for only one lane must degrade gracefully (report the available lane, note the missing one) rather than crash."
-delivers_to: null
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-2400d-6
+    contract: "The per-lane comparison report whose token sums BO-2400d-6 changes."
 expects_from:
   ac_id: BO-2400d-2
   contract: "Telemetry records tagged with { lane: fast|heavy, agent } and carrying duration + token counts, grouped by lane for the side-by-side comparison."
@@ -58,7 +61,10 @@ test_spec:
     description: "The fast lane and heavy pipeline metrics are presented side by side."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - reason: "Contract symmetry only: delivers_to now names BO-2400d-6, which expects this report. Criteria, work_status and tests unchanged."
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by:

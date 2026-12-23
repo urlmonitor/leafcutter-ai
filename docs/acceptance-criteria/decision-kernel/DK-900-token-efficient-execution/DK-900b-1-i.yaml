@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0301 has pushed branch ac/UXP-920a-1, opened its pull
     request and is waiting on 6 required checks,
@@ -78,6 +78,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): roadmap_phase set to phase_langgraph_migration and test file renamed test_dk_900b_1_i_*; content already consistent with Amendment 1 (a merge watch is not a failure, §9.3).'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -92,7 +95,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800b_1_i_merge_watch.py: deliver the 4-of-6 and then the 6-of-6-merged notification; each starts exactly one merge-watch step with model_called false and no usage record, provider counter 0."
+    description: "In test_dk_900b_1_i_merge_watch.py: deliver the 4-of-6 and then the 6-of-6-merged notification; each starts exactly one merge-watch step with model_called false and no usage record, provider counter 0."
     proves_clause: "each notification starts one merge-watch step that calls no model and has no usage record"
     code_file: kernel/graphs/build_run.py
     to_be_created: true

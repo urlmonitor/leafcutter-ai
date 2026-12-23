@@ -86,6 +86,7 @@ _CONFIG_FILE_PHASE_BY_NAME: dict[str, str] = {
     "commit_step.json": "build_ac_store",
     "sync_step.json": "build_ac_store",  # BO-4500d-1
     "open_pr_step.json": "build_ac_store",  # BO-4500c-1
+    "fast_lane_roster.json": "build_ac_store",  # BO-3500a-1
     "commit_message_patterns.json": "build_ac_store",  # BP-900b-5
     "skills_config.default.json": "build_ac_store",  # BP-900b-5
     "test_requirements.schema.json": "build_ac_store",  # BP-900b-5

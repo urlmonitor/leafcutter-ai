@@ -1,5 +1,5 @@
 id: DK-900d-1-i
-title: "An authoring output that fails a format or limit check is shown at the gate with the check's result, and nothing asks a model to fix it"
+title: "An authoring output that fails a format or limit check gets the configured repair rounds, then is shown at a failure gate with the check's result and the drafts kept"
 component: decision-kernel
 components:
   - decision_kernel
@@ -10,17 +10,21 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the business-analyst step of a planning run has written six L2 records under
     the L1 DK-900b, whose limit is five L2 children,
   When the check step runs on that output,
   Then the check fails, naming DK-900b, its six L2 children and the limit of five,
   And the check step calls no model and has no usage record,
-  And the run pauses at the business-analyst gate showing the drafted records together
-    with the check's result, and offers "edit" and "cancel" but not "approve",
-  And no stage save runs and no model step is started by the run to repair the draft,
-  And when the person chooses "edit", the check's result is passed to the fresh
+  And no stage save runs while the check fails,
+  And the run starts up to the configured number of repair rounds (one by default, none
+    when set to zero), each a fresh business-analyst step that receives the check's
+    result as part of its feedback (DK-900d-3),
+  And when the check still fails after those rounds, the run pauses at a failure gate
+    showing the drafted records together with the check's result, keeps the drafts,
+    and offers "retry", "redraft" and "cancel" but not "approve",
+  And when the person chooses "redraft", the check's result is passed to the fresh
     business-analyst step as part of the feedback (DK-900d-3).
 depends_on:
   - DK-900d-1
@@ -46,6 +50,8 @@ it_requirements:
   - The check node runs the existing AC-store checks (scripts/ac_store/validate_ac_schema.py and scripts/ac_store/requirement_rule_check.py, the same checks the stage save would run) as commands and passes their result on unchanged; no format or tree-limit rule is restated in the graph.
   - The tree limit comes from the AC-store schema configuration the checks read, never a constant in the graph.
   - 'The gate''s offered choices are derived from the check result: while a check fails, approve is not offered.'
+  - 'Repair rounds (user decision 40; ADR-084 Amendment 1 §9.3 "rule check still failing after its redraft"): the number of automatic repair rounds is the configuration key limits.max_rule_check_repairs in config/kernel_config.default.json (default 1; 0 = none), read from configuration and never a constant in the graph. Each round is a fresh business-analyst attempt in its own attempt folder (§9.6) with the check result in its feedback. When the rounds are used up and the check still fails, the M2 failure gate opens (§9.1) with a NodeFailure on the run record (§9.2, §9.7: kind rule_check_failed, handling M2); the drafts are kept, retry, redraft and cancel are offered, approve is not, and the run is never ended. ''retry'' means the person has fixed the drafts by hand and the check node runs again on them, with no model step (the same meaning as DK-900d-2-iii''s retry; user decision, BrainCandy, 2026-12-23).'
+  - 'The answers a failure gate offers come from the single failure-kind to answers map in kernel/graphs/node_failure.py (BO-4600e-5), never hard-coded per gate: every M2 kind offers retry, redraft and cancel; a PARTIAL result adds accept_partial; a WAITING result with no routable addressee offers only redraft and cancel.'
   - A gate is an interrupt() node whose payload names the repository paths of the drafted AC records or product-truth files it concerns (ADR-085 section 1.3) and the choices it offers; the answer is a gate decision in the parked plan-feature-gate-decision shape, accepted only through the kernel submission check, and a person gate is satisfied only through a verified person channel, never by an agent (ADR-085 section 3, ACD-2100c).
 test_intent:
   - clause: the check fails, naming DK-900b, its six L2 children and the limit of five
@@ -54,15 +60,18 @@ test_intent:
   - clause: the check step calls no model and has no usage record
     needs_test: true
     reason: A check that calls a model would put cost back into a routine step and shows as a usage record.
-  - clause: the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers "edit" and "cancel" but not "approve"
+  - clause: no stage save runs while the check fails
     needs_test: true
-    reason: Offering approve on a failing draft would let the person approve work the save will refuse.
-  - clause: no stage save runs and no model step is started by the run to repair the draft
+    reason: A save after a failed check would commit a draft the store refuses.
+  - clause: the run starts up to the configured number of repair rounds (one by default, none when set to zero), each a fresh business-analyst step that receives the check's result as part of its feedback (DK-900d-3)
     needs_test: true
-    reason: A save or a repair model step after a failed check would commit or rewrite a draft the person has not seen.
-  - clause: when the person chooses "edit", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)
+    reason: The number of repair rounds is the cost bound; more rounds than configured, or a round without the check result, are visible in the attempt folders.
+  - clause: when the check still fails after those rounds, the run pauses at a failure gate showing the drafted records together with the check's result, keeps the drafts, and offers "retry", "redraft" and "cancel" but not "approve"
     needs_test: true
-    reason: Passing the check result into the edit feedback is what lets the fresh step fix the named failure.
+    reason: Offering approve on a failing draft would let the person approve work the save will refuse, dropping the drafts would lose the work, and a missing retry forces a redraft on a person who has already fixed the drafts by hand.
+  - clause: when the person chooses "redraft", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)
+    needs_test: true
+    reason: Passing the check result into the redraft feedback is what lets the fresh step fix the named failure.
 delivers_to: null
 expects_from:
   ac_id: DK-900d-1
@@ -77,6 +86,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): "no model step repairs the draft" replaced by configurable repair rounds via limits.max_rule_check_repairs (default 1; 0 = none; user decision 40); once used up, the M2 failure gate opens with the drafts kept, offering redraft and cancel, not approve (§9.1, §9.3 "rule check still failing after its redraft"). Title, criteria, it_requirements, test_intent, test_spec, must_catch and notes updated; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
+  - reason: 'User decision (BrainCandy, 2026-12-23): the failure gate after the repair rounds also offers retry (the person fixes the drafts by hand and the check runs again), so it offers retry, redraft and cancel, not approve; the offered answers come from the failure-kind to answers map in kernel/graphs/node_failure.py (BO-4600e-5). Criteria, it_requirements, test_intent, test_spec and notes updated.'
+    date: '2026-12-23'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -86,6 +101,11 @@ notes: |
   ASSUMPTION: "approve" is withheld while a check fails, because the stage save would
   run the same checks and fail. Risk if wrong: the person could approve a draft that
   cannot be saved and meets the failure later, at the save step (DK-900d-2-iii).
+  USER DECISION 40 (2026-12-22): repair rounds are configurable through
+  limits.max_rule_check_repairs (default 1; 0 = none); after them the M2 failure gate
+  opens and the drafts are kept (ADR-084 Amendment 1 §9.3).
+  USER DECISION (BrainCandy, 2026-12-23): that gate offers retry, redraft and cancel.
+  Retry means the person fixed the drafts by hand and the check runs again.
 test_spec:
   - name: test_check_fails_naming_the_l1_its_six_children_and_the_limit_of_five
     target_dir: tests/kernel/integration/
@@ -107,36 +127,49 @@ test_spec:
     code_file: kernel/graphs/plan_feature.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_gate_shows_drafts_and_check_result_and_offers_edit_and_cancel_not_approve
+  - name: test_failure_gate_shows_drafts_and_check_result_and_offers_retry_redraft_and_cancel_not_approve
     target_dir: tests/kernel/integration/
     framework: pytest
     type: integration
     angle: discrimination
-    description: "interrupt payload names the six draft record paths plus the check result; choices are exactly edit and cancel. Companion case: a passing check offers approve. Guards the gate that withholds approve."
-    proves_clause: "the run pauses at the business-analyst gate showing the drafted records together with the check's result, and offers \"edit\" and \"cancel\" but not \"approve\""
+    description: "With the check failing on every attempt, after the repair rounds the interrupt payload names the six draft record paths plus the check result; choices are exactly retry, redraft and cancel, as returned by the node_failure.py answers map for kind rule_check_failed; the drafts are still on disk; run.json failure is a NodeFailure with handling M2 and the run status is never failed or completed. Answering retry after fixing the drafts by hand re-runs the check node with no new model step. Companion case: a passing check offers approve. Guards the gate that withholds approve."
+    proves_clause: "when the check still fails after those rounds, the run pauses at a failure gate showing the drafted records together with the check's result, keeps the drafts, and offers \"retry\", \"redraft\" and \"cancel\" but not \"approve\""
     code_file: kernel/graphs/plan_feature.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/test_cancel.py
     must_catch:
       - "drop the check_passed condition"
       - "the gate always allows"
-  - name: test_failed_check_runs_no_stage_save_and_no_repair_model_step
+  - name: test_failed_check_runs_no_stage_save
     target_dir: tests/kernel/integration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "After the failed check the run has no commit step-run and no model step-run after the BA step; the drafts are not committed."
-    proves_clause: "no stage save runs and no model step is started by the run to repair the draft"
+    description: "While the check fails the run has no commit step-run; the drafts are not committed."
+    proves_clause: "no stage save runs while the check fails"
     code_file: kernel/graphs/plan_feature.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/test_cancel.py
-  - name: test_edit_passes_the_check_result_into_the_fresh_business_analyst_feedback
+  - name: test_repair_rounds_follow_max_rule_check_repairs
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Parametrise limits.max_rule_check_repairs over 0, 1 (default, key absent) and 2 with the check failing on every attempt: the BA node has exactly 1, 2 and 3 attempt folders, each repair attempt's input holds the check result with DK-900b, 6 and 5, and the failure gate opens only after the last round."
+    proves_clause: "the run starts up to the configured number of repair rounds (one by default, none when set to zero), each a fresh business-analyst step that receives the check's result as part of its feedback (DK-900d-3)"
+    code_file: kernel/graphs/plan_feature.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "ignore the configured repair limit"
+      - "repair rounds without the check result"
+  - name: test_redraft_passes_the_check_result_into_the_fresh_business_analyst_feedback
     target_dir: tests/kernel/integration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "Choose edit: the fresh BA step's input state keys include the check result text with DK-900b, 6 and 5."
-    proves_clause: "when the person chooses \"edit\", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)"
+    description: "At the failure gate choose redraft: the fresh BA step's input state keys include the check result text with DK-900b, 6 and 5."
+    proves_clause: "when the person chooses \"redraft\", the check's result is passed to the fresh business-analyst step as part of the feedback (DK-900d-3)"
     code_file: kernel/graphs/plan_feature.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/test_cancel.py
@@ -145,7 +178,7 @@ test_spec:
     framework: pytest
     type: integration
     angle: reachability
-    description: "Reachability: run the plan-feature graph (scripted provider, tmp run root) to the BA gate and assert the pause carries the check failure; resume with the person's 'edit' answer through the kernel submission check."
+    description: "Reachability: run the plan-feature graph (scripted provider, tmp run root) to the failure gate and assert the pause carries the check failure; resume with the person's 'redraft' answer through the kernel submission check."
     proves_clause: "the check fails, naming DK-900b, its six L2 children and the limit of five"
     code_file: kernel/graphs/plan_feature.py
     to_be_created: true

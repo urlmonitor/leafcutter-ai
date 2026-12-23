@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given live runs gr-plan-0201 and gr-build-0301 name baseline gr-baseline-0300,
   When a second session-driven measurement over a different time window is recorded,

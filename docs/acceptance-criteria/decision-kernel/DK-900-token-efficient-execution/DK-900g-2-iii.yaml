@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a clean install in "C:/work/plant shop" whose environment has neither the run engine
     nor the saved-state store installed,

@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the implement step nr-0301-4 of live run gr-build-0301 completes, and the
     provider's response reports 7,100 new input, 7,400 output, 18,300 cache-write and

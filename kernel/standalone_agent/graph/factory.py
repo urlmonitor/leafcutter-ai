@@ -21,7 +21,7 @@ ARCHITECTURE: build_specialist_graph() resolves the role's configuration (the ca
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,6 +35,7 @@ from kernel.contracts.enums import ResultStatus
 from kernel.contracts.verbatim import VerbatimJson
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent import catalog, runner
+from kernel.standalone_agent.ba.claude import Correction
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.graph.hooks import (
     GraphConfiguration, HookContext, HookRejection, TrustedHook, resolve_hooks,
@@ -74,6 +75,7 @@ class _RunnerStages:
         self.admitted: Any = None
         self.candidate: Any = None
         self.files: list[str] = []
+        self.correction: Correction | None = None
 
     def admit(self, ctx: HookContext, workspace: Path) -> None:
         """Admit the assignment through the shared runner before any hook or provider runs.
@@ -87,6 +89,9 @@ class _RunnerStages:
         self.admitted = runner.admit_assignment(
             ctx.assignment, workspace=workspace, install_root=self.install_root,
             output_dir=ctx.output_dir)
+        if self.correction:
+            self.admitted = replace(self.admitted, live_context=replace(
+                self.admitted.live_context, correction=self.correction))
 
     def invocation(self) -> CapabilityInvocation | None:
         """Return the admitted run's one validated invocation."""
@@ -96,12 +101,13 @@ class _RunnerStages:
         """Make the one provider call; the result stays private until it is published.
 
         Args:
-            ctx: The run's hook context (unused by the shared runner).
+            ctx: The run's hook context; receives the private proposals.
 
         Returns:
             CapabilityResult: The provider's private candidate result.
         """
         self.candidate = runner.produce_candidate(self.admitted, self.provider)
+        ctx.proposals = list(self.candidate.proposals)
         return self.candidate.result
 
     def validate(self) -> None:
@@ -222,13 +228,16 @@ class SpecialistGraph:
 
     def run(
         self, assignment: dict[str, Any], *, workspace: Path, output_dir: Path,
-        provider: str = "scripted",
+        provider: str = "scripted", correction: Correction | None = None,
+        on_validated: Callable[[], None] | None = None,
     ) -> GraphRun:
         """Run the graph once: hooks around one provider call, then validate and publish.
 
         Keyword-only: ``workspace`` is the consumer workspace root the run is confined to,
         ``output_dir`` the directory the validated proposals are published into, and
-        ``provider`` the selected backend ('scripted' is the offline default).
+        ``provider`` the selected backend ('scripted' is the offline default) and ``correction``
+        the typed corrective input of a second call (catalog roles only). ``on_validated`` is
+        called once validation passed, immediately before publication.
 
         Args:
             assignment: The parsed outer assignment (same as run_assignment's).
@@ -246,6 +255,8 @@ class SpecialistGraph:
         stages = (_InjectedStages(self._injected) if self._injected
                   else _RunnerStages(self.role, self._install_root.resolve(), provider))
         ctx = HookContext(role=self.role, assignment=assignment, output_dir=output_dir)
+        if isinstance(stages, _RunnerStages):
+            stages.correction = correction
         stages.admit(ctx, workspace)
         self._fire("preparation", ctx, events)
         self._fire("pre-node", ctx, events)
@@ -257,6 +268,8 @@ class SpecialistGraph:
             return GraphRun(stages.invocation(), ctx.candidate, events, "rejected")
         events.append({"phase": "validate", "hook_id": None})
         stages.validate()
+        if on_validated:
+            on_validated()
         events.append({"phase": "publish", "hook_id": None})
         stages.publish()
         return GraphRun(stages.invocation(), ctx.candidate, events, "accepted")
@@ -325,4 +338,8 @@ def build_specialist_graph(
 # - 2026-12-22 [python-coder]: New module. One generic factory and one graph class for every
 #   role, driving the runner's admit/produce/validate/publish stages so guards inspect the
 #   private candidate before the single atomic publication. (#DK-700f-4)
+# - 2026-12-22 12:00 [python-coder]: run() accepts a correction for a second call and hands the private
+#   proposals to post-validator hooks. (#DK-700f-5)
+# - 2026-12-23 [python-coder]: run() takes on_validated, so a caller can record acceptance only after
+#   validation and before the write that may be interrupted. (#DK-700f-5)
 # ====================================================================

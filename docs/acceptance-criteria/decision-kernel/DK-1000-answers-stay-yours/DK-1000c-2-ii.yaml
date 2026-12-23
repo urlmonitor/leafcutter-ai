@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the person answered "approve" for q-approve-7c7d of decision run run-7c7d6474612b438b in the
     terminal answer command and the answer was recorded with the channel "terminal",

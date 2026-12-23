@@ -844,7 +844,7 @@ The supervisor maintains a small in-memory counter dictionary keyed by `(ticket_
 
 ## §5 Commit-phase Serialization Lock
 
-The commit and pull-request phases mutate the git index and `HEAD`; they cannot run concurrently across sibling tickets in the same worktree. We enforce mutual exclusion via a tiny lock file at the worktree root.
+The commit and pull-request phases mutate the git index and `HEAD`; they cannot run concurrently across sibling tickets in the same worktree. Every commit goes through the shared commit step (`{{config.output_root}}/scripts/commit_changes.py`, contract in `docs/reference/shared-commit-step.md`), which keeps overlapping calls in one workspace apart with its own git-write guard (BO-4500a-4-ii). The supervisor takes no lock of its own.
 
 ### §5.0 Supervised commit auto-authorization
 
@@ -865,57 +865,21 @@ during a mid-drive supervisor run — the ticket would deadlock permanently.
 The interactive `/commit` confirmation gate (no `ticket_path`) is entirely
 unaffected by this rule.
 
-### §5.1 Lock file
+### §5.1 Mutual exclusion
 
-- **Path**: `<worktree_root>/.epic-commit-lock`
-- **Contents**: a single line, `<ticket_path> <pid> <ISO8601-timestamp>`, for human debugging only. The mere existence of the file is the lock.
-- **Lifetime**: held only across the commit (or pull-request) phase of one ticket; deleted on success OR failure.
+The step's git-write guard is the only exclusion. A call that cannot take it answers `refused` with `step_serialisation_unavailable`; nothing was staged or committed. Handle it as any `step`-family refusal (retry the identical call up to `max_transient_retries`, then report a blocker).
 
-### §5.2 Acquire recipe (atomic-create)
+### §5.2 Acquire
 
-The supervisor MUST use an atomic create-if-not-exists primitive.
+Nothing to acquire by hand. "Acquire the commit lock" in §5.9 means: the supervisor starts the commit phase, and the step's call takes the guard for its own duration.
 
-**Important — Shell Convention**: Each Bash tool call must be a single simple
-command. Do NOT chain with `&&`, `||`, `;`, or use subshells. The lock
-acquisition requires a dedicated helper script that encapsulates the atomic
-logic in one invocable command.
+### §5.3 Release
 
-**Bash — single-command invocation**:
-```bash
-python3 scripts/epic_lock.py --acquire --ticket "$TICKET_PATH" --worktree "$WORKTREE_ROOT"
-```
-The script exits 0 and prints `acquired=1` on success, or exits 0 and prints
-`acquired=0` if the lock already exists. On error it exits non-zero.
-
-If `epic_lock.py` is not yet available, use this single-command form:
-```bash
-bash -c 'set -C; printf "%s %s %s\n" "'"$TICKET_PATH"'" "$$" "$(date -Iseconds)" > "'"$WORKTREE_ROOT"'/.epic-commit-lock"'
-```
-Check the exit code from the Bash tool result: exit 0 = acquired, non-zero = not acquired.
-
-**Python (when supervisor is implemented in code, not bash)**:
-```python
-# O_CREAT | O_EXCL is atomic across all POSIX FSes.
-fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-os.write(fd, f"{ticket_path} {os.getpid()} {datetime.now().isoformat()}\n".encode())
-os.close(fd)
-```
-
-If acquisition fails, the supervisor MUST sleep briefly (exponential backoff starting at 250ms, capped at 8s) and retry. After 60 seconds total wait, fall through to §3.4 with blocker `commit-lock-stuck`.
-
-### §5.3 Release recipe
-
-Release is unconditional — both on success and on every failure path:
-
-```bash
-rm -f "$WORKTREE_ROOT/.epic-commit-lock"
-```
-
-Wrap the entire commit-phase invocation in a `trap`-style `finally` so the lock is released even if the supervisor itself crashes. The supervisor's child commit-agent does NOT touch the lock file directly; the supervisor owns the lock for its child's lifetime.
+Nothing to release by hand. The guard ends when the step's call returns, on success and on every failure path. "Release the lock" in §5.9 means: the commit phase is over.
 
 ### §5.4 Recovery
 
-If `/build-feature` is restarted and finds an existing `.epic-commit-lock` whose `<pid>` is not alive, it MUST log a warning and `rm -f` the stale lock before resuming. A live PID inside an unfamiliar lock means another supervisor instance is running — halt and surface to user (§3.4).
+A restarted `/build-feature` needs no recovery step: the guard lives only inside a step call. A leftover `.epic-commit-lock` file from an older run is inert; delete it.
 
 ### §5.5 Standing kill auth scope (idle-only)
 
@@ -983,45 +947,15 @@ current worktree root. Where that scoping is impossible, Step 0 skips the kill
 and relies on the commit agent's lock-failure retry. See
 `templates/agents/commit.md` Step 0.
 
-### §5.6 Stage-all-in-scope before `git commit`
+### §5.6 Commits go through the shared commit step
 
-Before invoking `git commit`, the commit-phase agent MUST run `git status` and
-stage every modified file that belongs to the epic scope — NOT just the files
-explicitly listed in the ticket's `files_touched`.
-
-**Why.** Several pre-commit hooks auto-modify files in place during the commit:
-
-- `transform-decision-history` (pre-stage) injects the current `HH:MM` into
-  date-only DECISION HISTORY timestamps and appends a `(#TICKETLESS …)` tail-tag
-  when none is present, then calls `git add` on the modified file. Write entries
-  as `YYYY-MM-DD HH:MM [Author]: … (#EPIC-Name/NN)` to avoid any transformer
-  output in the hook log.
-- `apply_sql_changes` reformats SQL files reloaded into the local DB.
-- `check_doc_frontmatter` may rewrite `last_updated:` fields.
-
-If any of those files are present in the working tree but unstaged when the
-hooks run, the hooks' rewrites collide with the unstaged version when git
-attempts to stash-pop after the hook. The commit fails with a stash-conflict
-error that requires manual recovery.
-
-**Recipe (run before `git commit`):**
+The commit phase never stages or runs `git commit` itself. It makes one call of the shared step with an explicit path list, naming every path of the epic's scope that changed (the ticket's `files_touched` plus its signed-off ticket file and any file a fixing hook rewrites), and never a directory or a sweep:
 
 ```bash
-# 1. Inspect every modified path in the worktree.
-git status --short
-
-# 2. Stage every path that belongs to the epic (NOT files owned by other
-#    in-flight branches or unrelated local work). When in doubt, prefer
-#    `git add <explicit-path>` over `git add .` so unrelated files do not
-#    get swept into the commit.
-git add <every-in-scope-path>
-
-# 3. Verify nothing in-scope is left unstaged before committing.
-git status --short
+env COMMIT_AGENT_MODE=1 python3 {{config.output_root}}/scripts/commit_changes.py --message-file <message-file> --workspace <worktree_root> <path-1> <path-2>
 ```
 
-**Cross-reference:** EPIC-AgentSupervisorPolish2 retrospective §KI-2 captures
-the original stash-conflict incident.
+The step stages the listed paths, runs the checks, takes a fixing check's rewrite into the commit and re-runs them (up to `max_automated_fix_retries`), and reports `unlisted_changes` for modified files it did not carry. Act on its answer per `templates/agents/commit.md`.
 
 ### §5.7 Interim Protocol: Gated-Agent Confirmation-Gate Deadlock
 
