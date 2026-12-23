@@ -17,7 +17,8 @@ criteria: |
   The steps around the real work — checking that new tests fail first and pass
   after, running tests, confirming the tests target the right version, saving,
   delivering and watching for a merge — follow fixed rules and never ask a model.
-  Only writing tests and writing code use the model, and each such step starts
+  Only writing tests, writing code, reviewing the change and preparing the wrong
+  versions its tests must catch use the model, and each such step starts
   fresh with just what it needs, within a set allowance, rather than an ever
   longer conversation, so waiting on a background job or a merge costs nothing.
 depends_on:
@@ -27,14 +28,17 @@ doc_links:
     relationship: related
     status: exists
     relevance: >-
-      Entities GraphRun and GraphNodeRun: gr-build-0301 ran 10 steps, of which
-      only write_failing_tests (nr-0301-2) and implement (nr-0301-4) called a
-      model, each within a 40,000-token allowance built from run state; red gate,
-      green gate, wrong-version check, commit, push and two merge-watch wake-ups
-      (nr-0301-9/10, triggered by background notifications) were code steps with
-      zero model usage. gr-build-0311 shows a failed red gate stopping the run
-      before any coding, commit or push. Baseline gr-baseline-0300: 107 wake-ups,
-      68 million of 72 million tokens.
+      Entities GraphRun and GraphNodeRun: gr-build-0301 runs the sixteen steps
+      of DK-900b-1's stage A order, of which only write failing tests
+      (nr-0301-2), implement (nr-0301-4), review (nr-0301-6) and prepare wrong
+      versions (nr-0301-9) call a model, each within its allowance built from run
+      state; the other twelve, including red gate, green gate, changelog entry,
+      wrong-version check, commit (nr-0301-12), push (nr-0301-14) and the two
+      merge-watch wake-ups (nr-0301-15/16, triggered by background
+      notifications), are code steps with zero model usage. gr-build-0311 shows a
+      failed red gate holding back coding and delivery: two test-writing attempts,
+      two failed red gates, then waiting at the failure gate. Baseline
+      gr-baseline-0300: 107 wake-ups, 68 million of 72 million tokens.
   - path: docs/architecture/adrs/ADR-054-process-representation-and-maturity-model.md
     relationship: related
     status: exists
@@ -66,6 +70,12 @@ amended_by:
 - reason: 'ADR-084 Amendment 1 / ADR-086 alignment (2026-12-22): notes record that no failure ends a build run for good (§9.1, §9.3), the ADR-086 §5.1 stage A roles conflict with the "only writing tests and writing code use the model" promise (needs PO/BA), and the §7.3 commit set; roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
   date: '2026-12-22'
   by: adr-alignment
+- reason: 'ADR-086 §5.1 parity (start from the hardened copy): the model-use promise widened from "only writing tests and writing code" to also cover reviewing the change and preparing the wrong versions, matching the hardened fast-lane-ship roles carried into stage A (DK-900b-1). An L1 wording change made by the BA at the caller''s explicit request; the PO may restate it. Mock doc_link relevance and notes updated.'
+  date: '2026-12-23'
+  by: business-analyst
+- reason: 'User decision (BrainCandy, 2026-12-23: keep the sixteen-step list and fix the ripple in the same change): the CHECKABLE BENEFIT note says a failed first check holds back coding and delivery instead of stopping the run (ADR-084 Amendment 1 §9.1); the mock doc_link relevance now describes the sixteen-step gr-build-0301 (model nodes nr-0301-2/4/6/9, merge watch nr-0301-15/16) and the redraft-then-gate gr-build-0311.'
+  date: '2026-12-23'
+  by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900b-1
@@ -86,7 +96,8 @@ notes: |
   step shows zero model usage; a wake-up on a background notification shows zero
   model usage; each model step's starting context stays within its allowance and
   is built from the run's recorded state (not from earlier conversation); a
-  failed first check stops the run before any coding or delivery step.
+  failed first check holds back every coding and delivery step (the run is not
+  ended; DK-900b-1-ii).
 
   SCOPE. Build runs (test-first through merge watch) are the measured case.
   Planning runs follow the same rule (gr-plan-0201: context assembly is a code
@@ -110,8 +121,10 @@ notes: |
     stops (DK-900b-2-i, DK-900b-3-i); a hook_failed commit opens a failure gate.
   - ADR-086 §5.1 (start from the hardened copy): the hardened fast-lane-ship
     route also runs pr-reviewer and test-breaker (model roles) and a changelog
-    step. NEEDS PO/BA: this L1's promise "only writing tests and writing code use
-    the model" conflicts with carrying those roles into stage A; the PO must
-    decide whether review and wrong-version preparation are model steps here.
+    step. RESOLVED 2026-12-23 (business-analyst, at the caller's request): stage
+    A carries those roles, so the promise now reads "only writing tests, writing
+    code, reviewing the change and preparing the wrong versions its tests must
+    catch use the model"; the changelog step is a code step. DK-900b-1 holds the
+    sixteen-step list and the token bound.
   - ADR-086 §7.3: the commit node takes over BO-4500a-5-i's commit set (coder
     files_modified, changelog entry, claimed AC records; DK-900b-3).

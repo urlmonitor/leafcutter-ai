@@ -1,5 +1,5 @@
 id: DK-900e-3
-title: An agent that started a run is told once when the run needs the person or ends, without a model
+title: An agent that started a run is told once when the run needs the person or stops, without a model
   session polling it
 component: decision-kernel
 components:
@@ -14,7 +14,7 @@ priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given an agent session started gr-plan-0203 and asked the run command to tell it when the run
-    next needs someone or ends,
+    next needs someone or stops,
   When the run finishes assemble_context, runs design_tests and pauses on question-td-0203
     addressed to the person,
   Then the agent session is woken exactly once, at the pause,
@@ -27,8 +27,10 @@ criteria: |
   And no model was called on the agent session's behalf between the start and the wake-up,
   And the agent session tells the person where to answer and neither puts the question to the
     person itself nor takes an answer from them,
-  And a run that ends completed, failed or cancelled wakes its waiting agent session the same
-    way, exactly once, with the run id and the final state.
+  And a run that completes, is cancelled or stops failed wakes its waiting agent session the
+    same way, exactly once, with the run id and the state it stopped in,
+  And a failed stop that can be resumed is reported as resumable, with the command that resumes
+    it, and not as the end of the run.
 depends_on:
 - DK-900e
 - DK-900e-2
@@ -81,9 +83,12 @@ test_intent:
   - clause: the agent session tells the person where to answer and neither puts the question to the person itself nor takes an answer from them
     needs_test: false
     reason: What the session says to the person is prompt behaviour outside this AC's code; the code guarantee (no answer path in the wake-up, a session answer refused) is tested under the other clauses and DK-900f-1-i.
-  - clause: a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state
+  - clause: a run that completes, is cancelled or stops failed wakes its waiting agent session the same way, exactly once, with the run id and the state it stopped in
     needs_test: true
-    reason: A terminal state must end the wait exactly once, or a session waits forever or is woken twice.
+    reason: A stop must end the wait exactly once, or a session waits forever or is woken twice.
+  - clause: a failed stop that can be resumed is reported as resumable, with the command that resumes it, and not as the end of the run
+    needs_test: true
+    reason: A restartable stop is not terminal (ADR-084 Amendment 1 §9.7); reporting it as ended would make the session tell the person the run is over when fixing the cause and resuming continues it.
 delivers_to:
   - agent: python-coder
     ac_id: DK-900e-3-i
@@ -124,6 +129,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): it_requirement added that a restartable stop (failed with failure.restartable, §9.1, §9.7) wakes the wait carrying the restartable flag and resume command and is not an end of the run, and that a failure gate wakes it as a person gate. Criteria unchanged (the "ends ... failed ... final state" wording is listed for the BA); roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'ADR-084 Amendment 1 §9.7 (a restartable stop is status failed with failure.restartable true and is not terminal): "a run that ends completed, failed or cancelled ... with the final state" reworded to a run that completes, is cancelled or stops failed, woken with the state it stopped in, and a new clause that a resumable failed stop is reported as resumable with the resume command, not as the end of the run; title and Given say "stops" instead of "ends". test_intent and test_spec updated, one test added.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by:
 - DK-900e-3-i
@@ -197,11 +205,24 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: Parametrise over completed, failed and cancelled endings; each wait returns once with run id and final state.
-  proves_clause: a run that ends completed, failed or cancelled wakes its waiting agent session the same way, exactly once, with the run id and the final state
+  description: Parametrise over completed, cancelled and failed stops (failed both with failure.restartable false and true); each wait returns once with run id and the state the run stopped in.
+  proves_clause: a run that completes, is cancelled or stops failed wakes its waiting agent session the same way, exactly once, with the run id and the state it stopped in
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_restartable_failed_stop_wakes_the_session_as_resumable_with_the_resume_command
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'A run stopped with status failed and failure.restartable true wakes the wait with failure.restartable true, the failure code and the resume command `leafcutter resume <run-id>`, and the wake-up does not mark the run ended; a failed stop with failure.restartable false carries no resume command.'
+  proves_clause: a failed stop that can be resumed is reported as resumable, with the command that resumes it, and not as the end of the run
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - report a restartable stop as ended
+  - drop the restartable flag from the wake-up
 - name: test_wake_up_names_atlas_as_an_answer_place_only_when_the_install_can_take_the_answer
   target_dir: tests/kernel/integration/
   framework: pytest

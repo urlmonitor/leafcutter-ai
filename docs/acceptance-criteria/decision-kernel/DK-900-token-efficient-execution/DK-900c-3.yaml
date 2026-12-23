@@ -18,9 +18,9 @@ criteria: |
     72,000,000 tokens, 107 wake-ups costing 68,000,000 tokens and 4 fresh restarts,
   And live run gr-build-0301 names gr-baseline-0300 as its baseline,
   When the run's comparison is shown,
-  Then it shows the run's per-step breakdown and its 70,100-token total beside the
-    baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts,
-    naming the baseline id and its time window,
+  Then it shows the run's per-step breakdown and its run total as DK-900c-2 computes
+    them beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh
+    restarts, naming the baseline id and its time window,
   And the baseline's figures are shown exactly as recorded and are never recomputed
     when shown,
   And the baseline is labelled as measured from a session transcript, distinct from
@@ -67,7 +67,7 @@ it_requirements:
   - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
-  - clause: it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window
+  - clause: it shows the run's per-step breakdown and its run total as DK-900c-2 computes them beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window
     needs_test: true
     reason: Setting the run's breakdown beside the named baseline's figures is the comparison the person reads, and a missing field hides the saving.
   - clause: the baseline's figures are shown exactly as recorded and are never recomputed when shown
@@ -100,6 +100,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change): the fixed 70,100-token run total is replaced by the run total DK-900c-2 computes (per-field sum of the live records, figures to be measured); test_intent and test_spec descriptions and proves_clauses updated.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900c-3-i
@@ -121,8 +124,8 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "gr-build-0301 comparison holds the per-step breakdown, 70,100 total and gr-baseline-0300's four counts, 72,000,000 total, 107 wake-ups, 68,000,000 wake-up tokens, 4 fresh restarts, id and window 2026-12-20T00:00Z to 2026-12-21T08:00Z."
-    proves_clause: "it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
+    description: "gr-build-0301 comparison holds the sixteen-row per-step breakdown and run total equal to DK-900c-2's output for the same records (no fixed figure) and gr-baseline-0300's four counts, 72,000,000 total, 107 wake-ups, 68,000,000 wake-up tokens, 4 fresh restarts, id and window 2026-12-20T00:00Z to 2026-12-21T08:00Z."
+    proves_clause: "it shows the run's per-step breakdown and its run total as DK-900c-2 computes them beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
     code_file: kernel/observability/run_usage.py
     to_be_created: true
     convention_test_file: tests/kernel/observability/test_recording_tracer.py
@@ -152,7 +155,7 @@ test_spec:
     type: integration
     angle: reachability
     description: "Reachability: subprocess entry that loads gr-build-0301 and its baseline from run directories (baseline run.json has execution mode session-driven-baseline) without LangGraph import; prints the comparison. Needs RunRecord/store support for that execution mode (kernel/persistence/base.py RunRecord has no such field and forbids extras)."
-    proves_clause: "it shows the run's per-step breakdown and its 70,100-token total beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
+    proves_clause: "it shows the run's per-step breakdown and its run total as DK-900c-2 computes them beside the baseline's four counts, total, wake-ups, wake-up tokens and fresh restarts, naming the baseline id and its time window"
     code_file: kernel/observability/run_usage.py
     to_be_created: true
     convention_test_file: tests/kernel/observability/test_recording_tracer.py

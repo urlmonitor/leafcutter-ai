@@ -53,7 +53,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, 70,100 tokens), gr-build-0311 (failed at the red gate) and baseline gr-baseline-0300 used in the scenarios.'
+    relevance: 'Approved dataset: runs gr-plan-0203 (waiting on question-td-0203), gr-build-0301 (completed, sixteen node runs in DK-900b-1''s order, four live usage records), gr-build-0311 (two test-writing attempts, two failed red gates, then waiting at the failure gate) and baseline gr-baseline-0300 used in the scenarios.'
   - path: docs/architecture/components/decision-kernel.md
     relationship: describes
     status: exists
@@ -159,6 +159,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): run_states.json mapping rewritten: route graphs never write blocked or partial (a restartable stop is failed with failure.restartable, §9.7; PARTIAL goes to the M2 failure gate offering accept_partial, §9.3); a failed run shows its NodeFailure and, when restartable, the resume command (§9.2, §9.4); stale refusals write nothing (§9.5), so stale_assignment/stale_route codes are gone; allowance and pause-not-recorded stops are restartable M3 stops. it_requirements and the run-state test_spec description updated; roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step list and the redraft-then-gate red-gate handling, and fix the ripple in the same change): the mock doc_link relevance no longer says gr-build-0301 used 70,100 tokens or that gr-build-0311 failed at the red gate; it now describes sixteen node runs with four live usage records, and two test-writing attempts ending at the failure gate. Criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by:
 - DK-900e-2-i

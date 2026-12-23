@@ -1457,7 +1457,7 @@
       "path": "mock-data/leafcutter/standalone-agent-runner.mock.json",
       "status": "active",
       "readiness": "draft",
-      "version": 6,
+      "version": 7,
       "entities": [
         "SpecialistInvocation",
         "SpecialistResult",

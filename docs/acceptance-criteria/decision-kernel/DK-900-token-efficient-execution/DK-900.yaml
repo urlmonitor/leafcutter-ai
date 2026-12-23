@@ -53,6 +53,9 @@ amended_by:
 - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): notes summarise how the tree follows §9.1-§9.10 and ADR-086 §5.1/§7.3; the IDENTIFIER note corrected (confirmed free as DK-800 on 2026-12-21, renumbered to DK-900 on 2026-12-22). Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
   date: '2026-12-22'
   by: adr-alignment
+- reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list, ADR-086 §5.1, and fix the ripple in the same change): the WHY THIS GOAL EXISTS note no longer presents gr-build-0301 as 10 steps, 2 model steps and 70,100 tokens; it now gives 16 steps, 4 model steps and a total to be measured. Criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900a
@@ -82,8 +85,12 @@ notes: |
   tokens in one orchestrating session; 68 million of them came from 107 wake-ups
   on background-task notifications, each re-reading about 635,514 tokens of
   conversation, and the specialist-cli-roles planning was restarted four times
-  as fresh sessions. The comparison graph run gr-build-0301 did a full
-  test-first build (10 steps, 2 of them model steps) for 70,100 tokens.
+  as fresh sessions. The comparison graph run gr-build-0301 was first drafted
+  as a full test-first build of 10 steps, 2 of them model steps, for 70,100
+  tokens (a mock figure). Since 2026-12-23 it follows the stage A parity list of
+  DK-900b-1 (ADR-086 §5.1): 16 steps, 4 of them model steps (write failing
+  tests, implement, review, prepare wrong versions); its total is the sum of
+  those four steps' usage records and is to be measured on a real run.
 
   WHY A NEW L0 (DK-900) AND NOT MORE CHILDREN UNDER DK-700.
   - DK-700 is "put one specialist to work standalone with the context you choose"
