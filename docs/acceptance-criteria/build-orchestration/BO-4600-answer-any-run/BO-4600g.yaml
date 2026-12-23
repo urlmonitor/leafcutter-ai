@@ -9,8 +9,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Open any piece of work and follow it down to the smallest step.
@@ -39,7 +39,10 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by:
   - BO-4600g-1

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given bigger job bf-20261222-01a4 runs the planning parts "CSV export", "PDF export" and "Print
@@ -76,7 +76,10 @@ expects_from:
       string|null, artifact_paths: [string]}}]; [] = no part failed; the status of the run stays its own.'
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given planning run pf-20261222-7e20 is failed and restartable at its step author-ba because the
@@ -78,7 +78,10 @@ expects_from:
       string|null, artifact_paths: [string]}|null.'
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

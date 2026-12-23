@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given bigger job bf-20261222-01a4 has a step "Plan the three parts" that holds three planning
@@ -127,6 +127,9 @@ amended_by:
     date: '2026-12-23'
     by: business-analyst
     directed_by: user
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
   - BO-4600g-1-i

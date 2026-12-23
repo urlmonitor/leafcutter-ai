@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run pf-tq-700-run-tests-20261221 has 2 of 7 steps finished, and its running step
@@ -76,7 +76,10 @@ expects_from:
     contract: 'Per level: progress {done: int, total: int} and its step id, label and level id.'
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

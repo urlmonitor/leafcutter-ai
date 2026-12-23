@@ -9,8 +9,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given finalize run fin-atlas-localhost-bind-20261222 used an authoring workspace on branch
@@ -129,6 +129,9 @@ amended_by:
     date: '2026-12-23'
     by: main-session
     directed_by: user
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []

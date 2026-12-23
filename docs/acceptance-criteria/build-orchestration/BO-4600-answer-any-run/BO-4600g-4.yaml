@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run pf-tq-700-run-tests-20261221 has the step "Build ACs" with 70 parts, one of them is
@@ -101,6 +101,9 @@ amended_by:
     date: '2026-12-23'
     by: main-session
     directed_by: user
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
   - BO-4600g-4-i

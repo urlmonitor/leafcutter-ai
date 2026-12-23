@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given finalize run fin-atlas-localhost-bind-20261222 completed its 8 steps and used two workspaces
@@ -100,7 +100,10 @@ expects_from:
       null = unknown.'
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by:
   - BO-4600g-3-i
