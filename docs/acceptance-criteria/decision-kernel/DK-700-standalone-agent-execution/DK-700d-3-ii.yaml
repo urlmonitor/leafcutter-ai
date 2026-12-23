@@ -98,6 +98,14 @@ test_spec:
     description: "Drives run_provider with provider claude and the recorded transport through the production dispatch and asserts the new seam behaviour."
     proves_clause: "the installed prompt marker reaches the host request, and the recorded response marker reaches the validated proposal, its final AC title and the test evidence"
     code_file: kernel/standalone_agent/providers.py
+  - name: test_recorded_transport_run_is_labelled_recorded_boundary_never_live
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A run on the recorded transport is labelled recorded-boundary evidence in its diagnostics and never 'live Claude Code'."
+    proves_clause: "exactly one adapter call and one publish occur with zero external calls, no credentials used and no live model-quality claim"
+    code_file: kernel/standalone_agent/providers.py
 test_design_authorship:
   step: test-designer
   date: "2026-12-22"
