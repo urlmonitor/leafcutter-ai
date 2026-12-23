@@ -19,6 +19,7 @@ children:
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
   - docs/architecture/diagrams/c3-041-shared-review-step-one-call-sequence.md
+  - docs/architecture/diagrams/c3-043-shared-commit-step-callers-and-commit-agent-components.md
   - docs/architecture/components/build-orchestration-catch-up-step.md
   - docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md
 ---
@@ -40,6 +41,7 @@ Build Orchestration governs how epics and tickets are dispatched to supervisors 
 
 - `templates/workflows-js/build-epic.js` — epic dispatch workflow
 - `templates/scripts/commit_changes.py` — the shared commit step every route calls; inputs and answer contract in [Shared Commit Step](../../reference/shared-commit-step.md)
+  - [Shared Commit Step — Callers and the Commit Agent's Role — Component Diagram](../diagrams/c3-043-shared-commit-step-callers-and-commit-agent-components.md) — the six routes reaching the step through the commit agent, the agent's and the step's duties, and the checks, index-lock guard and remedy_handoff.py the step uses.
 - `templates/scripts/sync_with_main.py` — planned (BO-4500d): the shared catch-up step that brings a branch up to date with the shared line; see [Catching Up With the Shared Line](#catching-up-with-the-shared-line--one-step-for-every-route-planned)
 
 ## Integration

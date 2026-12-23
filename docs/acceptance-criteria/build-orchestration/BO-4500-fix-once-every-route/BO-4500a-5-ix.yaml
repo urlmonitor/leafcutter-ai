@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -22,7 +22,8 @@ criteria: |
     plan-feature, quick-fix, fast-lane-ship, finalize-feature and build-feature -- with a
     connection to it through the commit agent,
   And it shows the commit agent's remaining responsibilities as message authoring and autofix
-    judgement, and the step's as staging, checks with one retry, branch refusal and the answer,
+    judgement, and the step's as staging, checks with re-runs bounded by the configured retry
+    ceiling, branch refusal and the answer,
   And it shows the project's checks and the commit serialisation guard as components the step
     uses,
   And it shows no connection from any route to the version-control system that bypasses the
@@ -37,7 +38,7 @@ assigned_agent: architecture-diagram-author
 estimated_complexity: S
 it_requirements:
   - >-
-    Show three layers: the shared step (staging, checks with one mechanical retry, branch refusal,
+    Show three layers: the shared step (staging, checks with re-runs bounded by max_automated_fix_retries, branch refusal,
     the answer with remedy / handoff); the commit agent (message authoring, own-context mechanical
     fix, relaying the answer and the handoff); and the depth-0 callers that engage a specialist on a
     handoff and re-offer -- each route workflow, the drive's phase loop, and, once BO-3800a lands,
@@ -58,7 +59,11 @@ test_rationale: 'The component view of committing after the migration: one share
   inspection, is the check.'
 origin_agent: business-analyst
 created: 2026-10-12
-amended_by: []
+amended_by:
+- action: amended
+  agent: it-po
+  date: '2026-12-22'
+  reason: "Criteria and it_requirements aligned with the retry ceiling the user decided on 2026-10-14 for BO-4500a-3 (retry-ceiling-configured-default-3) and that the step implements (config/commit_step.json max_automated_fix_retries). 'checks with one retry' predated that decision. Readiness unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
