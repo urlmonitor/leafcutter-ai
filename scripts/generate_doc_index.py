@@ -7,13 +7,11 @@ BUSINESS CONTEXT: Context injection at spawn time fills the window with irreleva
     docs. This script produces a lightweight index (~50-100 lines) that maps every
     doc topic to its file path and a one-line description.  Agents read the index
     first, then pull only the docs they need for the current ticket.
-ARCHITECTURE: Single-module script. Walk each canonical docs subdirectory in a
-    fixed order. For each file, extract a one-line description from the YAML
-    frontmatter ``description:`` field (if present) or fall back to the first
-    non-blank, non-heading line. Emit one Markdown table per category. Write the
-    result to ``docs/INDEX.md``.  The script is designed to be called from
-    ``build.py`` (integration) and directly from the command line
-    (``python scripts/generate_doc_index.py``).
+ARCHITECTURE: Single script, run by ``build.py`` and the CLI. Walks the docs folders
+    in declared order, describes each file (YAML frontmatter ``description:``,
+    else first body line) and writes one table per category to ``docs/INDEX.md``.
+ORDERING: entries are in case-sensitive code-point order over the forward-slash
+    repo-relative path, compared segment by segment, on every host.
 """
 
 from __future__ import annotations
@@ -25,7 +23,6 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-
 
 log = logging.getLogger(__name__)
 
@@ -293,7 +290,7 @@ def _render_directory(
         return f"## {heading}\n\nNo docs found.\n\n"
 
     glob_pattern = "**/*.md" if recursive else "*.md"
-    files = sorted(dir_path.glob(glob_pattern))
+    files = sorted(dir_path.glob(glob_pattern), key=lambda f: f.relative_to(repo_root).parts)
     files = [f for f in files if f.name not in _ALWAYS_EXCLUDE and f.is_file()]
 
     if not files:
@@ -478,3 +475,5 @@ if __name__ == "__main__":
 #   so they keep forward slashes on Windows; backslash links broke on GitHub.
 # - 2026-09-25 [python-coder]: Link targets are relative to the map's folder (KM-300a-2)
 #   (_link, map_dir); link text keeps the project-root path. Fixes docs/docs/ 404s.
+# - 2026-12-23 [python-coder]: Sort on relative .parts, not host Path objects, which
+#   compare case-insensitively on Windows and re-ordered the map (KM-300b-1). (#TICKETLESS reason=KM-300b-1-quick-fix)
