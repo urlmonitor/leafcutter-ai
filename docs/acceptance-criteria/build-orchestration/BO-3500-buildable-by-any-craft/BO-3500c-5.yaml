@@ -37,30 +37,59 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "§3 and §4 name ac_proof as a missing shared step; §4.1 makes it one module callable from a graph node and from a CLI."
+  - path: docs/reference/ac-schema.md
+    relationship: modifies
+    status: exists
+    relevance: "The store-side schema reference. Gets a size-neutral pointer to ac-proof.md only (frontmatter related_docs plus the existing See Also sibling-references line); it is over the doc-length limit, so it cannot grow."
+  - path: docs/reference/document-length-standard.md
+    relationship: describes
+    status: exists
+    relevance: "check-doc-length: 300 lines and 25 sections for a new document, frontmatter excluded; an over-limit document is judged against its own previous size and may not grow."
 assigned_agent: documentation-expert
 estimated_complexity: S
 declared_files:
   - path: docs/reference/ac-proof.md
     state: to_be_created
+  - path: docs/reference/ac-schema.md
+    state: existing
 it_requirements:
-  - "Describe the module as built: the kind table, the receipt fields, the reason codes and the CLI subcommands as named in scripts/ac_store/ac_proof.py. If a name differs from this record's wording, the built name wins."
-  - "Link the page from docs/reference/ac-schema.md where the receipt and the per-deliverable sign-off slot are described, so the store side and the build side point at each other."
-  - "State which callers run ac_proof today (the command line) and that no route runs it yet; running it inside a build is ADR-086 stage A/D work. The page must not describe a build that proves non-code work automatically."
-  - "Follow the reference genre and frontmatter conventions enforced by the doc hooks."
+  - "Describe the module as built, from scripts/ac_store/ac_proof.py and the helpers it re-exports (_ap_kind.py from BO-3500c-2, _ap_receipt.py from BO-3500c-1). The planned names this record uses are derive_proof_kind, validate_receipt, the proof_receipts field and the reason codes below. If a built name differs from this record's wording or from BO-3500c-1, BO-3500c-2 or BO-3500c-4, the built name wins."
+  - "Kind table: the kinds are the values of the shared change_target enum that ACD-1800a-1 puts in config/ac_store_schema.json $defs. There are eleven, diagram included, and tests is never one. Give each kind with its class and its proof as the built proof table states them (planned: docs and diagram are reading; ui, prompt and config are comparing; code, schema and pipeline are comparing and are proved by the lane's test differential, not by a receipt). Name the kinds that have no proof defined (planned: infrastructure, model, dependency). Take the list from the built table, not from this record."
+  - "Derivation: state that derive_proof_kind derives the kind from the deliverable's path and the registry that claims it, using one ordered table that the module holds as data, where the first match wins. A record's own change_target never decides the class: where the two disagree, the module reports defective_proof_class_declaration with remedy fix-record and uses the derived class. Name the no-match results (planned: unclaimed_path, which is refused up front; diagram_form_not_extractable; test_file_not_a_deliverable, which callers skip). Point at the module for the row-by-row table rather than copying it, so the page cannot drift from the data."
+  - "Receipt: describe proof_receipts[] in full on this page. It is the optional list that BO-3500c-1 adds to the AC record (user decision D6, 2026-12-23), with one entry per proved declared file. Each entry is keyed by path, and the path must equal a declared_files path of the same record. Every entry carries path, instrument, invocation, outcome and at (YYYY-MM-DD HH:MM). A comparing receipt adds condition_a, condition_b and difference, and a reading receipt carries none of the three. There is no class field: the class is derived and the shape is checked against it. The two shapes refused when the receipt is written are degenerate_comparison (equal conditions or an empty difference) and second_condition_on_reading_proof. Also refused: a receipt whose path is not in declared_files or derives to no proof. Do not describe a per-deliverable sign-off slot as the receipt's home: ACD-1800b-1a's deliverables[].signoff is not built. If the page mentions that slot at all, it says only that the slot is planned to point at the proof_receipts entry by path."
+  - "Up-front refusals: list BO-3500c-4's two reason codes with the remedy each names: no_proof_defined with define-proof, and proof_unavailable_here with provision. Both are emitted before any dispatch by the producibility verdict and printed by the fast_lane.py check_producibility subcommand. Keep defective_proof_class_declaration (fix-record) separate from them as a declaration defect, not a refusal."
+  - "Command line: show each ac_proof CLI subcommand as built: the derivation for one or more paths (BO-3500c-2), the member outcome and receipt candidate for one AC id, a base ref and a working tree (BO-3500c-1), and the per-kind proofs (BO-3500c-2-i..v) and the hollow-artifact guard (BO-3500c-3) where they are built. For each, show one invocation and the JSON it prints, taken from running the built command and not composed by hand. State that the CLI writes nothing to the AC store, and that persisting a receipt is the job of the one AC-record writer (ACS-1800, ac_record.set_field)."
+  - "Callers today: name the callers that exist today. They are the ac_proof command line, and the receipt validator that check_ac_schema.py (through _proof_receipts_bridge.py) and validate_ac_schema.py call on every record that carries proof_receipts. That hook refuses such a record when the receipt modules cannot be loaded. No route runs a proof or writes a receipt yet; doing so is ADR-086 stage A/D work. The page must not describe a build that proves non-code work automatically."
+  - "Cross-links without growing ac-schema.md: ac-proof.md links to docs/reference/ac-schema.md. ac-schema.md gets a size-neutral pointer only: add docs/reference/ac-proof.md to its frontmatter related_docs, and add ac-proof.md, for proof_receipts, to the existing sibling-references line in its See Also section. Add no line, table row or heading to ac-schema.md. It is 774 lines, over check-doc-length's 300-line limit, and that hook refuses any growth of an over-limit document (frontmatter excluded). Its line count outside frontmatter must be the same before and after."
+  - "Follow the reference genre and frontmatter conventions enforced by the doc hooks. ac-proof.md is a new document judged by check-doc-length: at most 300 lines outside frontmatter and at most 25 sections."
 delivers_to: null
 expects_from: null
 test_required: false
 test_rationale: >-
-  This record adds one reference page for the ac_proof module and adds no executable
-  behaviour. The kinds, receipt shapes, refusals and command line it describes are proved by
-  the BO-3500c-1 to BO-3500c-4 tests. The page's structure and frontmatter are checked at
-  commit by the documentation hooks.
+  This record adds one reference page for the ac_proof module and a size-neutral pointer to
+  it in ac-schema.md, and adds no executable behaviour. The kinds, receipt shapes, refusals
+  and command line it describes are proved by the BO-3500c-1 to BO-3500c-4 tests. The
+  page's structure, length and frontmatter are checked at commit by the documentation hooks.
+file_findings:
+  - file: docs/reference/ac-schema.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the right surface for a size-neutral pointer, because check-doc-length judges an over-limit page against its own previous size and passes it when its body line and section counts hold steady (classify_dimension), and the frontmatter related_docs list and the See Also sibling-references line (line 772) can both take the new link without adding a body line.
+    decision: null
+file_findings_opened_files:
+  - docs/reference/ac-schema.md
+  - templates/scripts/commit_guardian/check_doc_length.py
+  - templates/scripts/commit_guardian/_doc_length_ratchet.py
 origin_agent: it-po
 created: 2026-12-22
 amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- date: '2026-12-23'
+  agent: it-po
+  reason: "Re-aligned with the re-planned BO-3500c-1 and BO-3500c-2 (PR #1586). The receipt now lives in the path-keyed proof_receipts field that BO-3500c-1 adds (user decision D6), not in a per-deliverable sign-off slot. ac-schema.md describes neither, and at 774 lines it cannot grow under check-doc-length. So the field is described in full on ac-proof.md, and ac-schema.md gets a size-neutral pointer only (frontmatter related_docs and the existing See Also line). It is added to declared_files and doc_links as modifies. it_requirements now name the planned receipt fields, the reason codes (degenerate_comparison, second_condition_on_reading_proof, no_proof_defined/define-proof, proof_unavailable_here/provision, defective_proof_class_declaration/fix-record), the eleven-kind table and the CLI subcommands, and the built-name-wins rule is kept. The callers-today line now includes the two commit gates that call the receipt validator. test_rationale names the pointer edit. criteria, readiness, work_status and depends_on are untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -69,3 +98,16 @@ notes: |
   ADR-086 re-enrichment (2026-12-22). It depends on BO-3500c-1 and BO-3500c-2, which are held
   for a missing prerequisite on ACD-1800b-1a and ACD-1800a-1 (see the enrichment caveats), so
   it cannot be written before those are settled.
+
+  UPDATE, 2026-12-23 (IT PO). The prerequisite hold described above is resolved by PR #1586.
+  BO-3500c-1 no longer waits for ACD-1800b-1a: its receipt lives in a new path-keyed
+  proof_receipts field that it adds itself (user decision D6). The build order is set in
+  depends_on: ACD-1800a-1, then BO-3500c-2, then BO-3500c-1 (user decision D7). This record
+  is still written after BO-3500c-1, BO-3500c-2 and BO-3500c-4 are built, because the page
+  describes the built names. Until PR #1586 merges, read the re-planned records on the
+  ac/bo-3500c-1-c-2-replan branch.
+
+  USER DECISION, 2026-12-23 (final gate). depends_on stays [BO-3500c-1, BO-3500c-2,
+  BO-3500c-4]. The page describes what is built when it is written and marks the per-kind
+  proof subcommands (BO-3500c-2-i..v, BO-3500c-3) as not yet built if they are absent;
+  it is not held back for them. PR #1586 merged on 2026-12-23.
