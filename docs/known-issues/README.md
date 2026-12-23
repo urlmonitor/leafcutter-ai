@@ -4,7 +4,7 @@ description: "Index of open, reproducible defects in this package that are not y
 type: reference
 status: active
 created: 2026-08-19
-last_updated: 2026-10-09
+last_updated: 2026-12-23
 components:
   - infrastructure
 related_docs:

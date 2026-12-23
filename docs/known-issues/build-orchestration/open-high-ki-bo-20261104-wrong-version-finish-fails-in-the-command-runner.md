@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-11-04'
-last_updated: '2026-12-22'
+last_updated: '2026-12-23'
 components:
   - build_orchestration
 related_docs:
@@ -27,14 +27,16 @@ related_docs:
   change cannot ship through the lane on these runs, and the halt message (`unparseable reply` or
   a script error) points at the gate, which worked.
 - **Status:** open. No AC.
-- **Occurrences:** 12. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
+- **Occurrences:** 13. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
   - `wf_39ec449a-05e` (`TQ-200d-2-iii`): backslashes lost from the path.
   - `wf_c8675472-b9c` (`TQ-200d-5-iv`): foreground timeout, no exit status.
   - `wf_8a32dad7-55f` (`TQ-200d-1-iv`): runner declined on safety grounds.
 
   9 more on 2026-12-21/22, while building the TQ-700 ACs (branch `ac/tq-700-run-tests`, PR #1528):
   5 more of failure (c) and 4 of a new failure (d). See "Occurrences 2026-12-21/22" below.
-- **First seen:** 2026-11-04 · **Last seen:** 2026-12-22
+
+  1 more of failure (a) on 2026-12-23 (`DK-700d-3-ii`). See "Occurrence 2026-12-23" below.
+- **First seen:** 2026-11-04 · **Last seen:** 2026-12-23
 - **Where** (`templates/workflows-js/fast-lane-ship.js` at `origin/main` `72ddec43f`):
   - `:1728-1730` — `wvDir`, `wvIds`, `wvFlags`: the worktree path and AC-store path pasted in
     unquoted.
@@ -125,6 +127,15 @@ empty reply, but not a placeholder.
 (d) would happen even with fixes 2-4 below: the reply has to be read as the JSON object inside
 the agent's answer, not as the whole answer. Fix 1 (reply in a file) helps only if the file is
 written from the extracted JSON object.
+
+## Occurrence 2026-12-23 (DK-700d-3-ii): failure (a) again
+
+Fast-lane run `DK-700d-3-ii`, Windows. The worktree path reached the shell with its backslashes
+stripped (`C:\Users\<user>\...\dk-700d-3-ii` became a run-together `...dk-700d-3-ii\Users<user>Code...`),
+`wrong_version_gate.py finish` failed with `can't open file`, and the run halted and released the
+AC. The finish command is still built with the unquoted `wvDir` and `wvFlags`
+(`fast-lane-ship.js:1728-1730`, `:1761` at `origin/main` `6130ee68f`). Recorded in full, with the
+claim and resolve sightings, in `KI-BO-20261021-unquoted-shell-args`.
 
 ## Mechanism
 
