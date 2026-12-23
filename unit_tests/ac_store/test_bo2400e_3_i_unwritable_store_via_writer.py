@@ -215,9 +215,9 @@ class TestBuildDoesNotProceedAsThoughProgressRecorded(_UnwritableStoreCase):
             f"write cannot be made (BO-2400e-3-i). Got: {result!r}",
         )
         self.assertEqual(result["id"], _AC_ID, result)
-        self.assertNotIn(
-            "value_after",
-            result,
+        # ACS-1800c-2: every answer carries every key, so "no value after" is a null value_after.
+        self.assertIsNone(
+            result.get("value_after"),
             f"the writer must not report a value after the change when its write failed. Got: {result!r}",
         )
 

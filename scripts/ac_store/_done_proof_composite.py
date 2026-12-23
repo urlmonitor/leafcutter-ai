@@ -467,7 +467,64 @@ def _own_proof_verdict(
         "passing_tests": [],
         "failing_tests": [],
         "dangling_tags": dangling_tags,
+        "unfinished_children": [],  # every child is retired: none can be unfinished
     }
+
+
+def _children_with_failing_proof(
+    per_child_tests: dict[str, list[dict]],
+    pytest_results: dict[str, str],
+    ts_failing: list[str],
+) -> list[str]:
+    """Name the children whose linked tests did not all pass (ACS-1800e-4).
+
+    The attribution is made per child with the same classifier the oracle
+    used for the whole run (``_classify_outcomes``), so the answer cannot
+    drift from the verdict's own ``failing_tests``.
+
+    Args:
+        per_child_tests: ``{child_id: [covers-tag dicts]}`` for the leaf children.
+        pytest_results: ``{nodeid: outcome}`` from the Python phase.
+        ts_failing: Non-passing TypeScript/TSX file paths from the TS phase.
+
+    Returns:
+        Sorted child ids having at least one non-passing Python or TS test.
+    """
+    from done_proof import _classify_outcomes, _split_linked_tests_by_language
+
+    failing_ts = set(ts_failing)
+    names: list[str] = []
+    for child_id, tests in per_child_tests.items():
+        py_tests, ts_tests = _split_linked_tests_by_language(tests)
+        _, py_bad = _classify_outcomes(py_tests, pytest_results) if py_tests else ([], [])
+        if py_bad or any(str(t["file"]) in failing_ts for t in ts_tests):
+            names.append(child_id)
+    return sorted(names)
+
+
+def _children_owning_language(
+    per_child_tests: dict[str, list[dict]], *, ts: bool
+) -> list[str]:
+    """Return sorted children with at least one linked test of the given language.
+
+    Used when a whole phase could not report (incomplete pytest run, JS runner
+    unavailable): every child that relied on that phase is unfinished.
+
+    Args:
+        per_child_tests: ``{child_id: [covers-tag dicts]}`` for the leaf children.
+        ts: ``True`` for TypeScript/TSX tests, ``False`` for Python tests.
+
+    Returns:
+        Sorted child ids that have a linked test in that language.
+    """
+    from done_proof import _split_linked_tests_by_language
+
+    owners = [
+        child_id
+        for child_id, tests in per_child_tests.items()
+        if _split_linked_tests_by_language(tests)[1 if ts else 0]
+    ]
+    return sorted(owners)
 
 
 def _verify_composite_eligible(
@@ -511,6 +568,7 @@ def _verify_composite_eligible(
             "passing_tests": [],
             "failing_tests": [],
             "dangling_tags": dangling_tags,
+            "unfinished_children": sorted(e for e in covered_by if e in ac_status_map),
         }
 
     per_child_tests = {
@@ -531,6 +589,7 @@ def _verify_composite_eligible(
             "passing_tests": [],
             "failing_tests": [],
             "dangling_tags": dangling_tags,
+            "unfinished_children": uncovered_children,
         }
 
     linked_tests = [test for tests in per_child_tests.values() for test in tests]
@@ -545,6 +604,7 @@ def _verify_composite_eligible(
             "passing_tests": [],
             "failing_tests": [],
             "dangling_tags": dangling_tags,
+            "unfinished_children": _children_owning_language(per_child_tests, ts=False),
         }
 
     try:
@@ -556,6 +616,7 @@ def _verify_composite_eligible(
             "passing_tests": py_passing,
             "failing_tests": [],
             "dangling_tags": dangling_tags,
+            "unfinished_children": _children_owning_language(per_child_tests, ts=True),
         }
 
     passing_tests = py_passing + ts_passing
@@ -569,6 +630,10 @@ def _verify_composite_eligible(
         "passing_tests": passing_tests,
         "failing_tests": failing_tests,
         "dangling_tags": dangling_tags,
+        "unfinished_children": (
+            _children_with_failing_proof(per_child_tests, pytest_results, ts_failing)
+            if failing_tests else []
+        ),
     }
 
 
@@ -590,3 +655,10 @@ def _verify_composite_eligible(
 #   repay done_proof.py's file-size ratchet. A composite whose children are ALL
 #   retired falls back to the single-record rule instead of being refused
 #   unconditionally. (#TICKETLESS reason=acs-900d-4-ac-driven-no-ticket-file)
+# - 2026-12-23 [python-coder/ACS-1800e-4]: every composite verdict now carries an
+#   additive ``unfinished_children`` list naming the children that hold the
+#   composite back (uncovered, failing proof, or on a phase that could not
+#   report; ``[]`` when eligible). The oracle stays the one place the composite
+#   rule is decided; the writer forwards the list and re-derives nothing. No
+#   existing key, reason text or eligibility changed.
+#   (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
