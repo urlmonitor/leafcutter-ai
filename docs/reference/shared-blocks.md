@@ -221,6 +221,7 @@ The retry ceiling and the reason-code families are not typed in the block. The i
 - `step_config_unreadable`
 - `step_parent_resolver_unavailable`
 - `step_timed_out`
+- `step_serialisation_unavailable`
 
 ##### check
 

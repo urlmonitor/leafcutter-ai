@@ -57,10 +57,14 @@ DECISION HISTORY:
     wf_54e92369-bf9, ticket 03.
   - 2026-12-14 [python-coder]: A path deleted with `git rm` is now "known" (index plus
     HEAD tree) and commits as a deletion instead of policy_path_not_found. DIAGraph.
+  - 2026-12-23 [python-coder/BO-4500a-4-ii]: The held-index check, staging, checks and
+    recording run inside git_write_guard (BO-1600a-1), so overlapping calls in one workspace
+    each record only their own commit; an untakeable guard answers step_serialisation_unavailable.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -79,6 +83,7 @@ from commit_step_base import git_out as _git_out
 from commit_step_base import require_attribution, run_without_input, time_limit
 from commit_step_base import load_contract, lock_refusal, refuse_protected_branch
 from commit_step_parents import parent_candidates
+from commit_step_guard import git_write_guard
 
 _USAGE = (
     "usage: commit_changes.py --message-file FILE [--workspace DIR] [--supervised (--run ID | --ac-id ID)] PATH [PATH ...]\n"
@@ -488,14 +493,19 @@ def _checked_run(request: Request) -> dict:
     cwd = _start_dir(request.workspace)
     root = Path(_git_out(["rev-parse", "--show-toplevel"], cwd).strip())
     refuse_protected_branch(root)
-    _refuse_held_index(root)
-    tracked = _known_paths(root)
-    named = validate_paths(entries, cwd, root, tracked)
-    scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
-    try:
-        return _commit_in_private_index(root, named, str(Path(message_file).resolve()), scratch, limit)
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+    with contextlib.ExitStack() as stack:  # BO-4500a-4-ii: staging-to-recording is one guarded span
+        try:
+            stack.enter_context(git_write_guard(root))
+        except OSError as exc:
+            raise StepRefusal("step_serialisation_unavailable", f"the git-write guard could not be taken: {exc}") from exc
+        _refuse_held_index(root)
+        tracked = _known_paths(root)
+        named = validate_paths(entries, cwd, root, tracked)
+        scratch = Path(tempfile.mkdtemp(prefix="commit_changes_"))
+        try:
+            return _commit_in_private_index(root, named, str(Path(message_file).resolve()), scratch, limit)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
 
 
 def run(argv: list[str]) -> dict:
