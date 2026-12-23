@@ -1,5 +1,5 @@
 id: DK-900b-1
-title: "In a build run only writing tests and writing code call a model; every routine step costs zero"
+title: "In a build run only writing tests, writing code, reviewing and preparing wrong versions call a model; every routine step costs zero"
 component: decision-kernel
 components:
   - decision_kernel
@@ -12,24 +12,27 @@ readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given build run gr-build-0301 for UXP-920a-1 runs ten steps in this order:
-    assemble context, write failing tests, red gate, implement, green gate,
-    wrong-version check, commit, push, merge watch, merge watch,
+  Given build run gr-build-0301 for UXP-920a-1, whose change touches a releasable file
+    and whose criterion names 2 wrong versions its test must catch, runs sixteen steps
+    in this order: assemble context, write failing tests, red gate, implement, green
+    gate, review, changelog entry, knowledge staging, prepare wrong versions,
+    wrong-version check, mark done, commit, catch up with main, push, merge watch,
+    merge watch,
   When the run completes,
-  Then exactly two steps, write failing tests and implement, call a model, and each
-    of them has one usage record,
-  And each of the other eight steps calls no model, has no usage record and sends
+  Then exactly four steps, write failing tests, implement, review and prepare wrong
+    versions, call a model, and each of them has one usage record,
+  And each of the other twelve steps calls no model, has no usage record and sends
     a starting context of 0 tokens,
-  And the run reports 2 model steps and 8 code steps,
-  And the run's total model usage, 70,100 tokens, equals the sum of the two model
-    steps' usage, with nothing charged for deciding which step runs next.
+  And the run reports 4 model steps and 12 code steps,
+  And the run's total model usage equals the sum of the four model steps' usage
+    records, with nothing charged for deciding which step runs next.
 depends_on:
   - DK-900b
 doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: 'GraphRun gr-build-0301 and GraphNodeRun nr-0301-1..10 (node_kind, model_called, usage); invariant: red-gate, green-gate, wrong-version-check, commit, push, merge-watch, assemble-context and resume-check are always code steps.'
+    relevance: 'GraphRun gr-build-0301 and GraphNodeRun nr-0301-1..16 in these criteria''s order (node_kind, model_called, usage); model nodes nr-0301-2, -4, -6 and -9; invariant: red-gate, green-gate, changelog-entry, knowledge-staging, wrong-version-check, mark-done, commit, catch-up, push, merge-watch, assemble-context and resume-check are always code steps.'
   - path: docs/architecture/adrs/ADR-054-process-representation-and-maturity-model.md
     relationship: related
     status: exists
@@ -86,23 +89,23 @@ it_requirements:
   - 'Checkpoint location (decided): open_checkpointer is called with the run''s own directory, FileRunStore(<operational_log_root>).run_dir(run_id), so checkpoints.sqlite lands in <operational_log_root>/runs/<run-id>/; kernel/persistence/checkpointer.py is not changed and new state types go through its extra_types argument. Reason: the existing factory already takes a root and an allowlist, so a second location rule would be a second checkpointer contract.'
   - 'Step-run records (decided, amended by ADR-084 Amendment 1 §9.6): each attempt of a node writes its result atomically to <stage>/attempt-<n>/result.json in the run directory as that attempt''s completion marker, with the attempt number read from disk; they are written and read through new RunStorePort methods append_step_run and read_step_runs; whichever of DK-900a-1 and DK-900b-1 is built first adds them and the other uses them. On resume a COMPLETED attempt is adopted and an unmarked one is re-run as the next attempt. Reason: usage, list, status and resume (DK-900c, DK-900d-2-ii, DK-900e-2) all read step runs, so they need one store surface.'
   - 'Node failures follow ADR-084 Amendment 1 §9.1-§9.3: no failure ends a run for good. A failing node returns a typed NodeFailure (§9.2) recorded as the run record''s failure field (§9.7); retryable FAILED results are retried automatically up to limits.max_node_retries (config/kernel_config.default.json, default 2, a key separate from the scheduler''s limits.max_retries, owned by the typed-runner-status AC not yet written; §9.9) and then go to the M2 failure gate offering only the §9.3 answers among retry / redraft / accept_partial / cancel; restartable stops (M3) are status failed with failure.restartable true, continued by leafcutter resume <run-id>. The run status set is waiting | completed | failed, with no blocked or partial value written by a route graph.'
-  - 'Stage A roles (ADR-086 §5.1, parity: start from the hardened copy): the hardened fast-lane-ship route that stage A replaces runs test-writer, verify_red_baseline, python-coder, verify_green_and_coverage, pr-reviewer, the changelog entry (changelog_payload plus emit_entry.py, deterministic, so it is a code step here), knowledge routing, the test-breaker wrong-version preparation with wrong_version_writer and wrong_version_gate, mark_done, commit and the pull request. The pr-reviewer and test-breaker model steps and the changelog code step are not in this AC''s ten-step criteria; adding them changes the two-model-step count, the step order and the 70,100-token total, so it needs BA re-authoring of these criteria and the gr-build-0301 mock record before stage A can reach parity (listed as needs BA, 2026-12-22).'
+  - 'Stage A roles (ADR-086 §5.1, parity: start from the hardened copy): the hardened fast-lane-ship route that stage A replaces runs test-writer, verify_red_baseline, python-coder, verify_green_and_coverage, pr-reviewer, the changelog entry (changelog_payload plus emit_entry.py, deterministic, so it is a code step here), knowledge routing, the test-breaker wrong-version preparation with wrong_version_writer and wrong_version_gate, mark_done, commit and the pull request. Re-authored by the BA 2026-12-23: the criteria now carry these roles in the hardened route''s order, plus its catch-up with main (sync_with_main.py) before push: four model steps (test-writer, python-coder, pr-reviewer, test-breaker) and twelve code steps. The run total is no fixed figure: it must equal the sum of the four model steps'' usage records; each model step''s allowance is checked by DK-900b-2. The gr-build-0301 mock record follows this order (nr-0301-1..16).'
   - 'A run waiting on an outside event (the merge-watch notification of DK-900b-1-i) is stored as RunStatus waiting_host and read as ''waiting''; the six run states have no other waiting state (decided 2026-12-21).'
   - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
-  - clause: exactly two steps, write failing tests and implement, call a model, and each of them has one usage record
+  - clause: exactly four steps, write failing tests, implement, review and prepare wrong versions, call a model, and each of them has one usage record
     needs_test: true
     reason: Which steps call a model is the whole cost claim, and a misrouted step would call one silently.
-  - clause: each of the other eight steps calls no model, has no usage record and sends a starting context of 0 tokens
+  - clause: each of the other twelve steps calls no model, has no usage record and sends a starting context of 0 tokens
     needs_test: true
-    reason: Code steps with no usage record and zero starting context prove routine work is free, which a stray model call would break.
-  - clause: the run reports 2 model steps and 8 code steps
+    reason: Code steps with no usage record and zero starting context prove routine work is free, which a stray model call (for example a changelog or catch-up step routed through an agent) would break.
+  - clause: the run reports 4 model steps and 12 code steps
     needs_test: true
     reason: The model and code step counts are computed from the run and would be wrong if a step's kind were misrecorded.
-  - clause: the run's total model usage, 70,100 tokens, equals the sum of the two model steps' usage, with nothing charged for deciding which step runs next
+  - clause: the run's total model usage equals the sum of the four model steps' usage records, with nothing charged for deciding which step runs next
     needs_test: true
-    reason: The run total must equal the two model steps' usage, so any hidden orchestration charge shows up as a difference.
+    reason: The run total must equal the four model steps' usage records, so any hidden orchestration charge shows up as a difference.
 delivers_to:
   - agent: python-coder
     ac_id: DK-900b-1-i
@@ -128,6 +131,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): step output goes to <stage>/attempt-<n>/result.json instead of one file per step run under a steps folder (§9.6); node failures follow §9.1-§9.3 with the NodeFailure on the run record (§9.2, §9.7) and the retry key limits.max_node_retries (§9.9); the delivers_to run-status contract drops blocked in favour of failed with failure.restartable (§9.7). ADR-086 §5.1 stage A roles (pr-reviewer, test-breaker, changelog code step) recorded as an it_requirement and listed as needs BA, criteria unchanged. roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_1_*.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'ADR-086 §5.1 parity (start from the hardened copy): criteria re-authored to the hardened fast-lane-ship stage A sequence of sixteen steps, with review (pr-reviewer) and wrong-version preparation (test-breaker) as model steps beside test writing and implementing (4 model, 12 code), and the changelog entry, knowledge staging, mark done and catch-up with main as code steps. The fixed 70,100-token total is dropped: the run total must equal the sum of the four model steps'' usage records (no source gives a figure for the new step list). Title, test_intent, test_spec names and proves_clauses, the stage A it_requirement, the mock doc_link relevance and notes updated. Later the same day the user kept this sixteen-step list (BrainCandy, 2026-12-23); the mock doc_link relevance and notes now describe the new mock shape (nr-0301-1..16) instead of flagging the old record.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -144,49 +150,56 @@ notes: |
   SCOPE: build runs only. Planning orchestration as a graph is NOT an L2 here
   (PO open question returned to the caller with a recommendation; see the BA
   sign-off). DK-700f covers one node only; this is the multi-step run.
-  NEEDS BA (2026-12-22, ADR-086 §5.1): the criteria's ten steps and "two model
-  steps" predate the parity rule. The hardened fast-lane-ship route also runs
-  pr-reviewer and test-breaker (model roles) and a changelog step; the BA must
-  decide whether stage A carries them, which changes the step list, the 2/8
-  split, the 70,100 total and mock record gr-build-0301.
+  RESOLVED BY THE BA (2026-12-23, ADR-086 §5.1): stage A carries every role of
+  the hardened fast-lane-ship route, so the criteria list sixteen steps with four
+  model steps (write failing tests, implement, review, prepare wrong versions).
+  The Given names 2 owed wrong versions so the preparer runs, and a releasable
+  file so the changelog entry is owed. TOKEN BOUND: no fixed total; the run total
+  must equal the sum of the four model steps' usage records, and each model
+  step's starting context is held to its allowance by DK-900b-2. The real figure
+  is to be measured on stage A's first real run (ADR-086 §5.3).
+  USER DECISION (BrainCandy, 2026-12-23): this sixteen-step list stands; the
+  sibling records that quoted the old ten-step run (DK-900b-4, DK-900c-1/-2/-3/-5,
+  DK-900e-5, DK-900b-1-i) were brought to it in the same change, and the
+  gr-build-0301 mock record is updated to it in parallel.
 test_spec:
-  - name: test_exactly_two_steps_call_a_model_and_each_has_one_usage_record
+  - name: test_exactly_four_steps_call_a_model_and_each_has_one_usage_record
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_900b_1_build_run.py: run gr-build-0301 offline with the scripted provider and stub step scripts; the ten steps run in the stated order and only 'write failing tests' and 'implement' have exactly one usage record and one provider call each."
-    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    description: "In test_dk_900b_1_build_run.py: run gr-build-0301 offline with the scripted provider and stub step scripts, with 2 owed wrong versions and a releasable changed file; the sixteen steps run in the stated order and only 'write failing tests', 'implement', 'review' and 'prepare wrong versions' have exactly one usage record and one provider call each."
+    proves_clause: "exactly four steps, write failing tests, implement, review and prepare wrong versions, call a model, and each of them has one usage record"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_the_other_eight_steps_call_no_model_have_no_usage_and_zero_starting_context
+  - name: test_the_other_twelve_steps_call_no_model_have_no_usage_and_zero_starting_context
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: the eight code steps record model_called false, no usage record and starting context 0 tokens; the red gate, green gate and wrong-version steps run the existing scripts/build_orchestration/fast_lane.py and the wrong-version gate script as subprocess argv lists (no shell) and branch only on the JSON answer fields."
-    proves_clause: "each of the other eight steps calls no model, has no usage record and sends a starting context of 0 tokens"
+    description: "Same file: the twelve code steps record model_called false, no usage record and starting context 0 tokens; the red gate, green gate and wrong-version steps run the existing scripts/build_orchestration/fast_lane.py and the wrong-version writer and gate scripts as subprocess argv lists (no shell), the changelog entry runs changelog_payload and emit_entry.py the same way, and every code step branches only on the JSON answer fields."
+    proves_clause: "each of the other twelve steps calls no model, has no usage record and sends a starting context of 0 tokens"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_run_reports_two_model_steps_and_eight_code_steps
+  - name: test_run_reports_four_model_steps_and_twelve_code_steps
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: the run summary reads 2 model steps and 8 code steps computed from the step records; a step whose kind is misrecorded changes the count."
-    proves_clause: "the run reports 2 model steps and 8 code steps"
+    description: "Same file: the run summary reads 4 model steps and 12 code steps computed from the step records; a step whose kind is misrecorded changes the count."
+    proves_clause: "the run reports 4 model steps and 12 code steps"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_total_usage_70100_equals_the_sum_of_the_two_model_steps
+  - name: test_total_usage_equals_the_sum_of_the_four_model_steps_usage_records
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: the run total is 70,100 tokens, equal to the sum of the two model steps' usage, with no usage attributed to choosing the next step."
-    proves_clause: "the run's total model usage, 70,100 tokens, equals the sum of the two model steps' usage, with nothing charged for deciding which step runs next"
+    description: "Same file: with the scripted provider returning a distinct usage per model step, the run total equals the per-field sum of the four model steps' usage records, and no usage record is attributed to choosing the next step; no fixed total is asserted."
+    proves_clause: "the run's total model usage equals the sum of the four model steps' usage records, with nothing charged for deciding which step runs next"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -196,7 +209,7 @@ test_spec:
     type: unit
     angle: reachability
     description: "Same file: a subprocess starts the run through the public runtime entry; the model steps call run_assignment through kernel.standalone_agent.graph_node and the process exits 0 with the step list as JSON. The direct standalone run must still import no langgraph (guarded by unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py)."
-    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    proves_clause: "exactly four steps, write failing tests, implement, review and prepare wrong versions, call a model, and each of them has one usage record"
     code_file: kernel/standalone_agent/graph_node.py
   - name: test_run_directory_holds_checkpoint_run_record_and_step_records
     target_dir: tests/kernel/integration/
@@ -204,7 +217,7 @@ test_spec:
     type: integration
     angle: real_artifact
     description: "Same file: after the run read <root>/runs/<run-id>/ and assert checkpoints.sqlite, run.json and the step-run files written through kernel/persistence/run_store.py exist and parse, with no second record store."
-    proves_clause: "exactly two steps, write failing tests and implement, call a model, and each of them has one usage record"
+    proves_clause: "exactly four steps, write failing tests, implement, review and prepare wrong versions, call a model, and each of them has one usage record"
     code_file: kernel/persistence/run_store.py
 test_design_authorship:
   step: test-designer

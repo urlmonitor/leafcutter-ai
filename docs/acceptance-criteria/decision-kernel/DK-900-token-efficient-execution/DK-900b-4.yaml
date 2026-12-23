@@ -14,10 +14,11 @@ roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the build run of DK-900b-1, DK-900b-2 and DK-900b-3,
   When the sequence diagram is produced,
-  Then it shows the ten steps of build run gr-build-0301 in order, from assemble
-    context to the second merge watch,
-  And it marks write failing tests and implement as the only steps that call a model,
-    each starting from recorded run state within its allowance,
+  Then it shows the sixteen steps of build run gr-build-0301 in DK-900b-1's order, from
+    assemble context to the second merge watch,
+  And it marks write failing tests, implement, review and prepare wrong versions as the
+    only four steps that call a model, each starting from recorded run state within its
+    allowance,
   And it shows the merge-watch steps started by background notifications without a
     model call, the commit and push steps calling the shared commit and delivery
     steps, and the failure path after a failed red gate (one automatic redraft of
@@ -31,7 +32,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: gr-build-0301 and gr-build-0311 node runs are the paths the diagram shows.
+    relevance: gr-build-0301 (node runs nr-0301-1..16 in DK-900b-1's order, model nodes nr-0301-2, -4, -6 and -9) and gr-build-0311 (two test-writing attempts, two failed red gates, then waiting at the failure gate) are the paths the diagram shows.
   - path: docs/architecture/components/build-orchestration.md
     relationship: related
     status: exists
@@ -53,7 +54,7 @@ it_requirements:
   - The checkpointer and run directory, and the shared step scripts the code steps call, must appear as named participants (ADR-084 sections 3 and 5).
   - 'docs/architecture/components/build-orchestration.md lists its diagrams twice, in the front-matter children list and in the body''s diagram bullets; the new diagram is added to both.'
 test_required: false
-test_rationale: DK-900b-4 is a Markdown sequence diagram of one ten-step build run; it describes the run for readers and has no executable part a test could exercise.
+test_rationale: DK-900b-4 is a Markdown sequence diagram of one sixteen-step build run; it describes the run for readers and has no executable part a test could exercise.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -73,6 +74,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the diagram shows the failure path after a failed red gate (one automatic redraft, then the failure gate) instead of a stop that ends the run (§9.1, §9.3); criteria clause and it_requirement updated; roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list, ADR-086 §5.1, and fix the ripple in the same change): the diagram shows sixteen steps in DK-900b-1''s order and four model steps (adds review and prepare wrong versions); test_rationale and the mock doc_link relevance updated to the new shape.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

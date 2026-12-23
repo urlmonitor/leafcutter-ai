@@ -27,9 +27,10 @@ doc_links:
     relationship: related
     status: exists
     relevance: >-
-      Entity NodeTokenUsage: one record per model step, e.g. nu-0301-2 and
-      nu-0301-4 (claude-opus-5-5, live, from the provider response) whose sum is
-      gr-build-0301's 70,100-token total; nu-0311-2 is the scripted stand-in
+      Entity NodeTokenUsage: one record per model step, e.g. nu-0301-2, nu-0301-4,
+      nu-0301-6 and nu-0301-9 (the four model steps of DK-900b-1's sixteen-step
+      order; claude-opus-5-5, live, from the provider response) whose per-field
+      sum is gr-build-0301's run total; nu-0311-2 is the scripted stand-in
       (model scripted-offline, all zero, not in live totals, run has no baseline
       link). GraphRun.baseline_ref points live runs at gr-baseline-0300 (72
       million tokens, 107 wake-ups, four fresh restarts).
@@ -58,6 +59,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change): the mock doc_link relevance names the four model-step usage records of the new order and drops the fixed 70,100-token total. The 70,100 figure sat in this doc_link relevance, not in notes. Criteria and notes unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
 superseded_by: null
 covered_by:
   - DK-900c-1

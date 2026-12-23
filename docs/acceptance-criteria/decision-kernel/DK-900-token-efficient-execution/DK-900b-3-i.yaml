@@ -1,5 +1,5 @@
 id: DK-900b-3-i
-title: "A commit the shared step does not complete holds the run before push, with the step's answer passed on unchanged"
+title: "A commit that is not completed never reaches push: one specialist repair, then a failure gate or a restartable stop, and nothing to commit completes the run"
 component: decision-kernel
 components:
   - decision_kernel
@@ -13,17 +13,22 @@ priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a build run whose commit step receives from the shared commit step the answer
-    status "hook_failed", hook name "check-file-size" and one failing file, after
-    that step's own bounded fix-and-retries,
+    status "hook_failed", hook name "check-file-size", one failing file and a handoff
+    naming the restructuring specialist, after that step's own bounded fix-and-retries,
   When the run reads that answer,
-  Then the push and merge-watch steps do not run,
-  And the run waits at a failure gate and its record carries the shared step's
-    answer unchanged, including the status, the hook name and the failing file,
+  Then the push and merge-watch steps do not run before a commit step answers
+    "committed",
+  And the run engages the named specialist exactly once and then offers the shared
+    commit step the identical file list and commit message again,
+  And when that second offer also answers "hook_failed", the run waits at a failure
+    gate and its record carries the shared step's latest answer unchanged, including
+    the status, the hook name and the failing file,
+  And a "hook_failed" answer that names no specialist opens that failure gate at once,
+    with no specialist engaged,
   And for the answer "refused" the run stops restartably instead, its record
     carrying that answer unchanged,
-  And for the answer "nothing_to_commit" the run is not failed: the stage produced
-    nothing and the run carries on,
-  And no model step is started inside this run to repair the failure.
+  And for the answer "nothing_to_commit" the push and merge-watch steps are skipped
+    and the run completes, its record stating that the stage produced nothing.
 depends_on:
   - DK-900b-3
 doc_links:
@@ -35,6 +40,18 @@ doc_links:
     relationship: related
     status: exists
     relevance: "Checks run first and fixable failures get bounded fix-and-retries inside the shared step."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-5-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The fast lane's answer-reading rules ADR-086 §7.3 moves to this commit node: on hook_failed with a handoff, engage the named specialist at most once and re-offer the identical path list and message file."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "Section 1.3: the commit node plus a single conditional edge to the named specialist sub-graph, at most once."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: exists
+    relevance: "§9.1-§9.3: commit hook_failed goes to M2, commit refused to M3; no failure ends a run for good."
   - path: docs/architecture/components/build-orchestration.md
     relationship: describes
     status: exists
@@ -49,26 +66,29 @@ declared_files:
   - path: kernel/graphs/build_run.py
     state: to_be_created
 it_requirements:
-  - 'The commit answer is handled per ADR-084 Amendment 1 §9.3 and never ends the run for good (§9.1): hook_failed goes to the M2 failure gate offering only the answers §9.3 allows (among retry / redraft / accept_partial / cancel); refused (any step_* or policy_* code) is an M3 restartable stop, status failed with failure.restartable true, continued by leafcutter resume <run-id> after the person fixes the cause; nothing_to_commit is not a failure and records no NodeFailure (user decision, BrainCandy, 2026-12-22). For hook_failed and refused the failure is one NodeFailure on the run record whose step_answer is the shared step''s answer (§9.2, §9.7). No path writes RunStatus blocked.'
+  - 'The commit answer is handled per ADR-084 Amendment 1 §9.3 and never ends the run for good (§9.1): hook_failed goes to the M2 failure gate offering only the answers §9.3 allows (among retry / redraft / accept_partial / cancel), after the one specialist engagement below when the answer carries a handoff; refused (any step_* or policy_* code) is an M3 restartable stop, status failed with failure.restartable true, continued by leafcutter resume <run-id> after the person fixes the cause, with no specialist engaged; nothing_to_commit is not a failure and records no NodeFailure (user decision, BrainCandy, 2026-12-22): the run skips push and merge watch and ends with RunStatus completed, its commit step record holding the nothing_to_commit answer (user decision, BrainCandy, 2026-12-23). For hook_failed and refused the failure is one NodeFailure on the run record whose step_answer is the shared step''s latest answer (§9.2, §9.7). No path writes RunStatus blocked.'
   - 'Retrying a step_* code automatically up to max_transient_retries before stopping, as BO-4500a-5-i states, is not added here: §9.3 maps every refused code to M3. The fast lane''s commit set and answer-reading rules move to the commit node per ADR-086 §7.3 (see DK-900b-3).'
   - The stored answer must be equal to the shared step's printed JSON object after parsing; no field is dropped, renamed or rewritten.
-  - A remedy or handoff carried in the answer is passed on to the caller and never acted on inside the run.
+  - 'Specialist engagement (ADR-086 §1.3, BO-4500a-5-i): a hook_failed answer whose handoff names a specialist takes the commit node''s single conditional edge to that specialist, at most once per commit step: the specialist runs as one model step through kernel/standalone_agent/graph_node.py (the run_assignment contract), then the commit node calls the shared commit step again with the identical path list and message file, never re-derived. A second hook_failed, or a second handoff, opens M2 and engages no further specialist. Any remedy other than a handoff is passed on to the caller unchanged and not acted on inside the run.'
 test_intent:
-  - clause: the push and merge-watch steps do not run
+  - clause: the push and merge-watch steps do not run before a commit step answers "committed"
     needs_test: true
-    reason: Pushing after a failed commit would deliver an incomplete branch.
-  - clause: the run waits at a failure gate and its record carries the shared step's answer unchanged, including the status, the hook name and the failing file
+    reason: Pushing after a commit that did not complete would deliver an incomplete branch.
+  - clause: the run engages the named specialist exactly once and then offers the shared commit step the identical file list and commit message again
     needs_test: true
-    reason: The unchanged answer is what the person needs to repair the failure, and ending the run instead of opening the gate would lose it.
+    reason: One engagement with an identical re-offer is the ADR-086 §1.3 bound; a re-derived file list or a repeated engagement is visible in the step records.
+  - clause: when that second offer also answers "hook_failed", the run waits at a failure gate and its record carries the shared step's latest answer unchanged, including the status, the hook name and the failing file
+    needs_test: true
+    reason: The unchanged answer is what the person needs to repair the failure, and ending the run or looping instead of opening the gate would lose it.
+  - clause: a "hook_failed" answer that names no specialist opens that failure gate at once, with no specialist engaged
+    needs_test: true
+    reason: Engaging a specialist the answer does not name would add an uncounted model step; the step records show it.
   - clause: for the answer "refused" the run stops restartably instead, its record carrying that answer unchanged
     needs_test: true
     reason: A refused commit is a restartable stop, not a gate, and a wrong mode is visible in the run status and failure field.
-  - clause: 'for the answer "nothing_to_commit" the run is not failed: the stage produced nothing and the run carries on'
+  - clause: for the answer "nothing_to_commit" the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing
     needs_test: true
-    reason: Treating nothing_to_commit as a failure would stop a run that has nothing left to do, which the run status shows.
-  - clause: no model step is started inside this run to repair the failure
-    needs_test: true
-    reason: A repair model step started inside the run would add uncounted cost and is visible in the step records.
+    reason: Pushing or watching a merge with nothing new to deliver, or failing a run that has nothing left to do, is visible in the step records and the run status.
 delivers_to: null
 expects_from:
   ac_id: DK-900b-3
@@ -90,43 +110,69 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the run no longer ends "failed" on a non-committed answer (§9.1): hook_failed opens the M2 failure gate, refused is an M3 restartable stop (§9.3), the answer is kept unchanged as the NodeFailure step_answer on the run record (§9.2, §9.7); nothing_to_commit is not a failure and the run carries on (user decision, BrainCandy, 2026-12-22). Title, criteria, it_requirements, test_intent and test_spec updated; roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_3_i_*.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision (BrainCandy, 2026-12-23): on nothing_to_commit push and merge watch are skipped and the run completes, recording that the stage produced nothing. ADR-086 §1.3 / BO-4500a-5-i reconciled with ADR-084 Amendment 1 §9.3: the "no repair model step" clause is replaced by one engagement of the specialist a hook_failed handoff names, with the identical re-offer, then the M2 failure gate; a hook_failed with no handoff opens M2 at once. Title, criteria, test_intent, test_spec, two it_requirements, doc_links and notes updated.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: cost
 notes: |
-  ASSUMPTION: repairing a failed commit (e.g. engaging a restructuring specialist)
-  is outside this run; the run holds at the failure gate and reports. Risk if
-  wrong: a run that could have self-repaired waits for a person; widening this
-  later is additive.
-  USER DECISION (BrainCandy, 2026-12-22): nothing_to_commit is not a failure: the
-  stage produced nothing and the run carries on.
-  NEEDS BA (2026-12-22): (1) whether push and merge watch run after
-  nothing_to_commit in a build run (nothing new to deliver); (2) "no repair model
-  step" conflicts with ADR-086 §1.3 / BO-4500a-5-i, which engage the named
-  specialist once on a hook_failed answer that carries a handoff.
+  ADR-086 §1.3 (2026-12-23, replaces the earlier assumption that repair is outside
+  the run): the commit node has one conditional edge to the specialist a
+  hook_failed handoff names, taken at most once, as BO-4500a-5-i already states for
+  the fast lane. ADR-084 Amendment 1 §9.3 ("commit hook_failed: M2") applies after
+  that one engagement, or at once when no specialist is named. The specialist is
+  a model step on an exceptional path; DK-900b-1's four-model-step count describes
+  the run where the commit completes first time.
+  USER DECISION (BrainCandy, 2026-12-22): nothing_to_commit is not a failure.
+  USER DECISION (BrainCandy, 2026-12-23): on nothing_to_commit push and merge watch
+  are skipped and the run completes, recording that the stage produced nothing.
 test_spec:
-  - name: test_push_and_merge_watch_do_not_run_after_a_non_committed_answer
+  - name: test_push_and_merge_watch_never_run_without_a_committed_answer
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_900b_3_i_commit_failure.py: for the answer {status hook_failed, hook_name check-file-size, one failing file} assert push and merge-watch never start; a 'committed' answer still proceeds."
-    proves_clause: "the push and merge-watch steps do not run"
+    description: "In test_dk_900b_3_i_commit_failure.py: for each non-committed answer (hook_failed with and without handoff, refused, nothing_to_commit) assert push and merge-watch never start; a 'committed' answer, including one returned by the re-offer after the specialist, still proceeds to push."
+    proves_clause: "the push and merge-watch steps do not run before a commit step answers \"committed\""
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
       - "drop the committed status condition"
       - "the gate always allows"
-  - name: test_hook_failed_opens_the_failure_gate_and_stores_the_shared_answer_unchanged
+  - name: test_hook_failed_with_handoff_engages_the_specialist_once_and_reoffers_the_identical_commit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same file: a scripted hook_failed answer with a handoff naming restructuring-specialist makes the run record exactly one specialist model step, then a second commit-step subprocess call with the identical argv path list and message file; a second handoff on the re-offer engages no further specialist."
+    proves_clause: "the run engages the named specialist exactly once and then offers the shared commit step the identical file list and commit message again"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "re-derive the file list on the re-offer"
+      - "loop on repeated handoffs"
+  - name: test_second_hook_failed_opens_the_failure_gate_and_stores_the_latest_answer_unchanged
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: run.json status is waiting_human (read as 'waiting') at a failure gate, failure is a NodeFailure with kind hook_failed, handling M2, restartable false, and failure.step_answer equals the parsed printed JSON including status, hook_name and the failing file; any remedy or handoff field is passed on and not acted on."
-    proves_clause: "the run waits at a failure gate and its record carries the shared step's answer unchanged, including the status, the hook name and the failing file"
+    description: "Same file: with hook_failed on both offers, run.json status is waiting_human (read as 'waiting') at a failure gate, failure is a NodeFailure with kind hook_failed, handling M2, restartable false, and failure.step_answer equals the parsed printed JSON of the second offer including status, hook_name and the failing file."
+    proves_clause: "when that second offer also answers \"hook_failed\", the run waits at a failure gate and its record carries the shared step's latest answer unchanged, including the status, the hook name and the failing file"
+    code_file: kernel/graphs/shared_steps.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_hook_failed_without_a_handoff_opens_the_failure_gate_at_once
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: a hook_failed answer with no handoff leaves the provider counter at its value from before the commit step, records no specialist step and no second commit call, and opens the failure gate with the answer unchanged; any remedy field is passed on and not acted on."
+    proves_clause: "a \"hook_failed\" answer that names no specialist opens that failure gate at once, with no specialist engaged"
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -135,38 +181,31 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: for a 'refused' answer (one step_* and one policy_* code) run.json status is 'failed' with failure.restartable true, failure.step_answer equal to the parsed answer, push and merge-watch not run."
+    description: "Same file: for a 'refused' answer (one step_* and one policy_* code) run.json status is 'failed' with failure.restartable true, failure.step_answer equal to the parsed answer, push and merge-watch not run, and no provider call after the commit step."
     proves_clause: "for the answer \"refused\" the run stops restartably instead, its record carrying that answer unchanged"
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_nothing_to_commit_is_not_a_failure_and_the_run_carries_on
+  - name: test_nothing_to_commit_skips_push_and_merge_watch_and_completes_the_run
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: for a 'nothing_to_commit' answer the run record has no failure, the status is not 'failed' and the node after commit is entered."
-    proves_clause: "for the answer \"nothing_to_commit\" the run is not failed: the stage produced nothing and the run carries on"
+    description: "Same file: for a 'nothing_to_commit' answer the run record has no failure, run.json status is 'completed', push and merge-watch have no step record, and the commit step's record holds the nothing_to_commit answer."
+    proves_clause: "for the answer \"nothing_to_commit\" the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing"
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_no_repair_model_step_starts_inside_the_run
-    target_dir: tests/kernel/integration/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: "Same file: the provider counter keeps its value from before the commit step and the step list has no model step after it."
-    proves_clause: "no model step is started inside this run to repair the failure"
-    code_file: kernel/graphs/shared_steps.py
-    to_be_created: true
-    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - "push after nothing_to_commit"
+      - "fail the run on nothing_to_commit"
   - name: test_commit_failure_stop_is_reachable_in_a_subprocess_run
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability
-    description: "Same file: a subprocess runs the build route with a hook_failed stub commit step through the public runtime entry and prints the run status (waiting at the failure gate) and the NodeFailure as JSON."
-    proves_clause: "the push and merge-watch steps do not run"
+    description: "Same file: a subprocess runs the build route with a hook_failed stub commit step (no handoff) through the public runtime entry and prints the run status (waiting at the failure gate) and the NodeFailure as JSON."
+    proves_clause: "the push and merge-watch steps do not run before a commit step answers \"committed\""
     code_file: kernel/persistence/run_store.py
 test_design_authorship:
   step: test-designer
