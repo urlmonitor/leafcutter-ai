@@ -188,7 +188,7 @@ const VALID_PRIORITIES = ["critical", "high", "medium", "low"];
  * This is a pure function with no I/O — no try/except is warranted per the
  * project Error Handling Policy (Rule 4).
  *
- * @param {string|null} prUrl - The PR URL returned by `gh pr create`.
+ * @param {string|null} prUrl - The PR URL from the shared review step's answer (review_answer.pr_url).
  * @returns {string|null} The PR number string, or null if not extractable.
  */
 function extractPrNumber(prUrl) {
@@ -261,6 +261,49 @@ function stageDisplayName(stageKey) {
 }
 
 /**
+ * No-main-commit guard shared by the AC and product-truth commit paths (fail-CLOSED): returns null only
+ * when the authoring branch is positively confirmed to be a non-empty, non-main name; otherwise returns
+ * the structured error the caller hands back unchanged.
+ *
+ * @param {string|null} authoringWorktreePath - Absolute path to the authoring worktree.
+ * @param {string}      filesNoun   - Kind of files named in the refusal ("AC" | "product-truth").
+ * @param {string}      commitNoun  - Kind of commit named in the abort message.
+ * @param {string}      parseStage  - Stage label for the reply reader.
+ * @returns {Promise<null|{ status: "error", message: string, hook_name: null, failing_files: [], is_conflict: false }>}
+ */
+async function branchGuardRefusal(authoringWorktreePath, filesNoun, commitNoun, parseStage) {
+  const refuse = (message) => ({ status: "error", message, hook_name: null, failing_files: [], is_conflict: false });
+  let cause = "unknown error during branch check";
+  try {
+    if (!authoringWorktreePath) throw new Error("no authoring workspace path to anchor the branch check");
+    const raw = await agent(
+      `Run the following command and return its raw stdout output:\n` +
+      `git -C ${makerQuote(authoringWorktreePath)} branch --show-current\n` +
+      `Return JSON: { "output": "<raw stdout line>", "exit_code": <number> }`,
+      { agentType: "status-checker", label: "branch-check" }
+    );
+    let parsed = null;
+    try {
+      parsed = parseAgentJson(raw, { stage: parseStage, agent: "status-checker" });
+    } catch (_parseErr) { /* an unreadable reply leaves parsed null, which refuses below */ }
+    if (parsed && parsed.exit_code === 0) {
+      const current = (parsed.output || "").trim();
+      if (current.toLowerCase() === "main") return refuse(`safety: refusing to commit ${filesNoun} files to main — authoring branch invariant violated (AC BO-1500c-3)`);
+      if (current.length > 0) return null;
+      cause = "git branch --show-current returned an empty branch name";
+    } else {
+      cause = parsed ? "git branch --show-current exited non-zero (exit_code=" + parsed.exit_code + ")" : "branch check returned null or unparseable result";
+    }
+  } catch (err) {
+    cause = "agent dispatch failed: " + err.message;
+  }
+  return refuse(
+    `safety: cannot confirm authoring branch is not main — ${commitNoun} aborted to prevent ` +
+    "committing to an unknown branch (AC BO-1500c-3). Cause: " + cause
+  );
+}
+
+/**
  * Commit AC YAML files produced by a completed pipeline stage.
  *
  * Stages ONLY the files that correspond to AC IDs in the `written` array,
@@ -288,71 +331,8 @@ async function commitStageOutput(written, stageName, component, isFinal, runId, 
   const stageLabel = stageDisplayName(stageName);
 
   // Why the no-main-commit guard: docs/reference/plan-feature-workflow-rationale-helpers.md
-  {
-    let branchConfirmed = false;
-    let branchCheckError = "unknown error during branch check";
-
-    const branchCheckCmd = authoringWorktreePath ? `git -C ${makerQuote(authoringWorktreePath)} branch --show-current` : null;
-
-    try {
-      if (!branchCheckCmd) throw new Error("no authoring workspace path to anchor the branch check");
-      const branchCheckResult = await agent(
-        `Run the following command and return its raw stdout output:\n` +
-        `${branchCheckCmd}\n` +
-        `Return JSON: { "output": "<raw stdout line>", "exit_code": <number> }`,
-        { agentType: "status-checker", label: "branch-check" }
-      );
-      let branchParsed;
-      try {
-        branchParsed = parseAgentJson(branchCheckResult, { stage: "branch-check", agent: "status-checker" });
-      } catch (_parseErr) {
-        branchCheckError = "branch check response was not valid JSON";
-        branchParsed = null;
-      }
-
-      if (branchParsed && branchParsed.exit_code === 0) {
-        const currentBranch = (branchParsed.output || "").trim();
-        if (currentBranch.toLowerCase() === "main") {
-          return {
-            status: "error",
-            message:
-              "safety: refusing to commit AC files to main — authoring branch invariant violated (AC BO-1500c-3)",
-            hook_name: null,
-            failing_files: [],
-            is_conflict: false,
-          };
-        }
-        if (currentBranch.length > 0) {
-          // Positively confirmed: non-empty, non-main branch name.
-          branchConfirmed = true;
-        } else {
-          branchCheckError = "git branch --show-current returned an empty branch name";
-        }
-      } else if (branchParsed) {
-        branchCheckError =
-          "git branch --show-current exited non-zero (exit_code=" +
-          branchParsed.exit_code + ")";
-      } else {
-        branchCheckError = "branch check returned null or unparseable result";
-      }
-    } catch (branchCheckErr) {
-      branchCheckError = "agent dispatch failed: " + branchCheckErr.message;
-    }
-
-    if (!branchConfirmed) {
-      // Cannot positively confirm the branch — fail-closed: abort the commit.
-      return {
-        status: "error",
-        message:
-          "safety: cannot confirm authoring branch is not main — commit aborted to prevent " +
-          "committing to an unknown branch (AC BO-1500c-3). Cause: " + branchCheckError,
-        hook_name: null,
-        failing_files: [],
-        is_conflict: false,
-      };
-    }
-  }
-  // ---------------------------------------------------------------------------
+  const branchRefusal = await branchGuardRefusal(authoringWorktreePath, "AC", "commit", "branch-check");
+  if (branchRefusal) return branchRefusal;
 
   const displayStage = isFinal ? `${stageLabel}, final` : stageLabel;
   const componentLabel = component || "unknown-component";
@@ -624,17 +604,18 @@ async function scanOrphanedAcDrafts(acStoreDir, authoringWorktreePath) {
 }
 
 /**
- * Push the authoring branch to origin and open a pull request targeting main.
+ * Deliver the authoring branch by calling the shared review step (open_pr.py) through one
+ * pull-request dispatch, and report delivery from the step's answer (review_answer.status
+ * opened or reused) only. Anything else, or an unreadable reply, is "not delivered".
  *
  * @param {string}      authoringBranch       - Full branch name.
  * @param {string|null} authoringWorktreePath - Absolute path to the dedicated authoring worktree.
  * @param {string[]}    allAcsApproved        - AC IDs approved in this session.
  * @param {string}      component             - Component label.
  * @param {string}      priority              - Priority set at the final gate.
- * @returns {Promise<{ status: "ok"|"error", message: string, pr_url?: string }>}
+ * @returns {Promise<{ status: "ok"|"error", message: string, pr_number?: number, pr_url?: string }>}
  */
 async function deliverAuthoringBranch(authoringBranch, authoringWorktreePath, allAcsApproved, component, priority) {
-  const gitC = authoringWorktreePath ? `git -C ${makerQuote(authoringWorktreePath)}` : "git";
   const acList = allAcsApproved.length > 0 ? allAcsApproved.join(", ") : "(none)";
   const componentLabel = component || "ac-store";
   const prTitle = `chore(ac): ${componentLabel} — AC authoring session approved (${allAcsApproved.length} AC${allAcsApproved.length !== 1 ? "s" : ""})`;
@@ -649,54 +630,30 @@ async function deliverAuthoringBranch(authoringBranch, authoringWorktreePath, al
     `- [ ] Confirm readiness field is "approved" and priority is "${priority}" in each file.\n` +
     `- [ ] Confirm no ticket files were modified (AC authoring is AC-store-only).`;
 
-  // Step 1 — push the authoring branch to origin.
+  // BO-4500c-5-i: one dispatch runs the shared review step; the route reads only its answer.
+  const workspace = authoringWorktreePath || ".";
   let pushResult;
   try {
     pushResult = await agent(
       `You are delivering an AC authoring session. The user has already given final approval — ` +
       `do NOT ask for another confirmation.\n\n` +
-      `TASK: Push the authoring branch to origin and open a pull request.\n\n` +
+      `TASK: Send the authoring branch for review by running the shared review step once.\n\n` +
       `Branch: ${authoringBranch}\n` +
-      `Worktree: ${authoringWorktreePath || "(current checkout)"}\n` +
-      `Base branch: main\n` +
-      `Head branch: ${authoringBranch}\n\n` +
-      `Step 1 — Push the branch:\n` +
-      `  Run: ${gitC} push --set-upstream origin ${authoringBranch}\n` +
-      `  If the push exits non-zero, return:\n` +
-      `    { "status": "error", "message": "push failed: <stderr>", "pr_url": null }\n\n` +
-      `Step 2 — Switch to the authorized GitHub account (EMU-tolerant, e-3 fix):\n` +
-      `  Run: gh auth switch --user urlmonitor\n` +
-      `  If this exits non-zero, continue anyway (the account may already be active).\n\n` +
-      `Step 3 — Open the pull request (with REST API fallback for EMU accounts):\n` +
-      `  Attempt A — gh pr create (preferred path):\n` +
-      `    Run: gh pr create \\\n` +
-      `      --base main \\\n` +
-      `      --head "${authoringBranch}" \\\n` +
-      `      --title "${prTitle.replace(/"/g, '\\"')}" \\\n` +
-      `      --body "$(cat <<'PREOF'\n${prBody}\nPREOF\n)"\n` +
-      `    Capture the PR URL from stdout.\n` +
-      `    If gh pr create succeeds (exit 0): proceed to Step 4.\n` +
-      `    If gh pr create fails with an error containing "Enterprise Managed User",\n` +
-      `    "createPullRequest", or "GraphQL" in the stderr, fall through to Attempt B.\n` +
-      `    If gh pr create fails for any other reason, return:\n` +
-      `      { "status": "error", "message": "gh pr create failed: <stderr>", "pr_url": null }\n\n` +
-      `  Attempt B — REST API fallback (for EMU-blocked GraphQL accounts):\n` +
-      `    Determine the GitHub org/repo from the git remote URL:\n` +
-      `      Run: ${gitC} remote get-url origin\n` +
-      `      Parse the org and repo name from the URL (e.g. git@github.com:org/repo.git → org/repo).\n` +
-      `    Make the REST API call (the gh CLI's api subcommand, POST to repos/<org>/<repo>/pulls) with these fields:\n` +
-      `      title="${prTitle.replace(/"/g, '\\"')}"\n` +
-      `      head="${authoringBranch}"\n` +
-      `      base="main"\n` +
-      `      body="${prBody.replace(/"/g, '\\"').replace(/\n/g, "\\n")}"\n` +
-      `    Parse the JSON response to extract .html_url as the PR URL.\n` +
-      `    If gh api exits non-zero, return:\n` +
-      `      { "status": "error", "message": "gh api REST fallback failed: <stderr>", "pr_url": null }\n\n` +
-      `Step 4 — Return success with the PR URL from whichever path succeeded:\n` +
-      `  { "status": "ok", "message": "PR opened", "pr_url": "<url>" }\n` +
-      `  The pr_url must be the full HTTPS URL to the pull request.\n\n` +
-      `IMPORTANT: Do NOT add a sign-off to any ticket file — there is no ticket in this flow. ` +
-      `Return ONLY the JSON payload described above.`,
+      `Workspace: ${workspace}\n\n` +
+      `Step 1 — Write the two texts below, exactly as given (without the marker lines), each to its ` +
+      `own temporary file in a scratch location outside the tracked tree (for example under the system ` +
+      `temporary directory). Call them <title-file> and <body-file>.\n\n` +
+      `BEGIN-PR-TITLE\n${prTitle}\nEND-PR-TITLE\n\n` +
+      `BEGIN-PR-BODY\n${prBody}\nEND-PR-BODY\n\n` +
+      `Step 2 — Run the shared review step exactly once:\n` +
+      `python3 "{{config.output_root}}/scripts/open_pr.py" --workspace ${makerQuote(workspace)} ` +
+      `--title-file "<title-file>" --body-file "<body-file>"\n\n` +
+      `Step 3 — The step prints one JSON answer. Reply with exactly this JSON and nothing else:\n` +
+      `  { "status": "ok", "review_answer": <the step's answer, unchanged>, "earlier_answers": [] }\n` +
+      `Relay the answer verbatim: do not edit, summarise or reinterpret it, and do not retry or work ` +
+      `around a refused or failed answer. If the step cannot be run, reply with ` +
+      `{ "status": "blocker", "message": "<why>" }.\n\n` +
+      `IMPORTANT: Do NOT add a sign-off to any ticket file — there is no ticket in this flow.`,
       { agentType: "pull-request", label: "deliver-authoring-branch" }
     );
   } catch (dispatchErr) {
@@ -706,18 +663,38 @@ async function deliverAuthoringBranch(authoringBranch, authoringWorktreePath, al
     };
   }
 
-  let result;
+  let envelope;
   try {
-    result = parseAgentJson(pushResult, { stage: "deliver-authoring-branch", agent: "pull-request" });
-  } catch (_parseErr) {
-    // Non-JSON response — treat as best-effort success if we cannot tell otherwise.
+    envelope = parseAgentJson(pushResult, { stage: "deliver-authoring-branch", agent: "pull-request" });
+  } catch (parseErr) {
+    return { status: "error", message: `not delivered: reply could not be read (${parseErr.message})` };
+  }
+  let answer = envelope && typeof envelope === "object" ? envelope.review_answer : null;
+  if (typeof answer === "string") {
+    try {
+      answer = parseAgentJson(answer, { stage: "deliver-authoring-branch", agent: "review-answer" });
+    } catch (_answerErr) {
+      answer = null;
+    }
+  }
+  if (!answer || typeof answer !== "object" || typeof answer.status !== "string") {
+    const why = envelope && typeof envelope === "object" && typeof envelope.message === "string" && envelope.message
+      ? `: ${envelope.message}` : "";
+    return { status: "error", message: `not delivered: reply carried no readable review answer${why}` };
+  }
+  if (answer.status === "opened" || answer.status === "reused") {
     return {
       status: "ok",
-      message: "Branch delivery completed (response unparseable — verify PR manually).",
+      message: `review ${answer.status}`,
+      pr_number: answer.pr_number,
+      pr_url: answer.pr_url,
     };
   }
-
-  return result || { status: "error", message: "no result returned by delivery agent" };
+  const detail = [answer.reason_code, answer.reason].filter(Boolean).join(": ");
+  return {
+    status: "error",
+    message: `not delivered: status ${answer.status}${detail ? ` (${detail})` : ""}`,
+  };
 }
 
 /**
@@ -1131,67 +1108,8 @@ async function commitStageOutputProductTruth(reportedPaths, stageName, component
   const stageLabel = stageDisplayName(stageName);
 
   // Why the PT commit guard: docs/reference/plan-feature-workflow-rationale-helpers.md
-  {
-    let branchConfirmed = false;
-    let branchCheckError = "unknown error during branch check";
-    const branchCheckCmd = authoringWorktreePath ? `git -C ${makerQuote(authoringWorktreePath)} branch --show-current` : null;
-
-    try {
-      if (!branchCheckCmd) throw new Error("no authoring workspace path to anchor the branch check");
-      const branchCheckResult = await agent(
-        `Run the following command and return its raw stdout output:\n` +
-        `${branchCheckCmd}\n` +
-        `Return JSON: { "output": "<raw stdout line>", "exit_code": <number> }`,
-        { agentType: "status-checker", label: "branch-check" }
-      );
-      let branchParsed;
-      try {
-        branchParsed = parseAgentJson(branchCheckResult, { stage: "branch-check-pt", agent: "status-checker" });
-      } catch (_parseErr) {
-        branchCheckError = "branch check response was not valid JSON";
-        branchParsed = null;
-      }
-
-      if (branchParsed && branchParsed.exit_code === 0) {
-        const currentBranch = (branchParsed.output || "").trim();
-        if (currentBranch.toLowerCase() === "main") {
-          return {
-            status: "error",
-            message:
-              "safety: refusing to commit product-truth files to main — authoring branch invariant violated (AC BO-1500c-3)",
-            hook_name: null,
-            failing_files: [],
-            is_conflict: false,
-          };
-        }
-        if (currentBranch.length > 0) {
-          branchConfirmed = true;
-        } else {
-          branchCheckError = "git branch --show-current returned an empty branch name";
-        }
-      } else if (branchParsed) {
-        branchCheckError =
-          "git branch --show-current exited non-zero (exit_code=" + branchParsed.exit_code + ")";
-      } else {
-        branchCheckError = "branch check returned null or unparseable result";
-      }
-    } catch (branchCheckErr) {
-      branchCheckError = "agent dispatch failed: " + branchCheckErr.message;
-    }
-
-    if (!branchConfirmed) {
-      return {
-        status: "error",
-        message:
-          "safety: cannot confirm authoring branch is not main — product-truth commit aborted to " +
-          "prevent committing to an unknown branch (AC BO-1500c-3). Cause: " + branchCheckError,
-        hook_name: null,
-        failing_files: [],
-        is_conflict: false,
-      };
-    }
-  }
-  // -------------------------------------------------------------------------
+  const branchRefusal = await branchGuardRefusal(authoringWorktreePath, "product-truth", "product-truth commit", "branch-check-pt");
+  if (branchRefusal) return branchRefusal;
 
   const componentLabel = component || "unknown-component";
   const commitMessage =

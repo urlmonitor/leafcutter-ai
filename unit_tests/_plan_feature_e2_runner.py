@@ -427,6 +427,9 @@ def run_isolated_e2(
     # BO-4300a-1-ia: extracted functions quote interpolated paths with the shared makerQuote helper (consumer_drift).
     if "makerQuote" not in names:
         names = ["makerQuote", *names]
+    # BO-4500c-5-i: the two commit paths share the branch guard.
+    if "branchGuardRefusal" not in names:
+        names = ["branchGuardRefusal", *names]
     snippets = [extract_js_function(source, name) for name in names]
     script = "'use strict';\n" + "\n".join(snippets) + "\n" + driver_js
     proc = _run_node(script, timeout=timeout)
