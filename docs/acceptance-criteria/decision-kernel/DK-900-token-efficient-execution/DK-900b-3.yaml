@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0301 whose wrong-version check passed with 2 changed files
     on branch ac/UXP-920a-1,
@@ -69,6 +69,7 @@ it_requirements:
   - The push node must deliver through the shared pull-request step being extracted from the JS routes (open_pr.py, ADR-086 sections 4.1 and 4.3, authored in BO-4500's reserved delivery slot) and record the pushed branch and the opened pull request from its answer; it is wired to that step, and no local push or pull-request procedure stands in for it.
   - The commit and push nodes live in the one shared-steps module that the planning graph's stage save (DK-900d-2) also uses; neither graph carries its own copy.
   - The run must not stage, commit, push or open a pull request by any means other than the shared steps.
+  - 'Commit set (ADR-086 §7.3: BO-4500a-5-i''s criteria move to the commit node of the tier-3 graphs, not inlined as COMMIT-ANSWER): the commit node computes the file list it passes from the coder''s files_modified, the changelog entry path and the claimed AC record paths, never from git add -A (deleted, not narrowed); structural parents of claimed AC records come from the commit step, not from the node. The node continues only on committed; every other answer is handled per ADR-084 Amendment 1 §9.3 (DK-900b-3-i). Where this set is larger than "the 2 changed files" of the criteria, the criteria need BA re-authoring (listed as needs BA, 2026-12-22).'
   - Every deterministic step runs the shared step script as a subprocess with an argument list and no shell and parses its one JSON answer from stdout; no deterministic step is routed through an agent or the shell-runner relay (ADR-084 section 3).
   - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file the route graph reads must be carried by the graph deploy phase and covered by the intra-package closure guard (ADR-084 section 6.2).'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service or Neo4j.
@@ -110,6 +111,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-086 §7.3 / ADR-084 Amendment 1 alignment (2026-12-22): added the it_requirement that the commit node takes over BO-4500a-5-i''s computed commit set (coder files_modified, changelog entry, claimed AC records; no git add -A) and continues only on committed, other answers per §9.3; criteria unchanged and listed as needs BA. roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_3_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900b-3-i
@@ -122,13 +126,18 @@ notes: |
   yet for a shared push / open-PR step, although its L0 names "deliver". Until one
   exists, "the shared delivery step the other routes use" has no AC to point at;
   reported to the caller.
+  ADR-086 §7.3 (2026-12-22): BO-4500a-5-i's commit set and answer rules move to
+  this commit node (see it_requirements). NEEDS BA: the criteria pass "exactly the
+  2 changed files"; with the changelog entry and the claimed AC records the set
+  grows, so the criteria, the mock record nr-0301-7 and the test counts must be
+  re-authored by the BA.
 test_spec:
   - name: test_commit_step_receives_exactly_the_changed_files_and_keeps_the_answer_unchanged
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800b_3_commit_push.py: the commit node runs templates/scripts/commit_changes.py (resolved install-relative) as a subprocess argv list with --message-file and exactly the 2 changed files, no shell; the stored answer equals the parsed stdout JSON (answer_version 1) with no field dropped or renamed."
+    description: "In test_dk_900b_3_commit_push.py: the commit node runs templates/scripts/commit_changes.py (resolved install-relative) as a subprocess argv list with --message-file and exactly the 2 changed files, no shell; the stored answer equals the parsed stdout JSON (answer_version 1) with no field dropped or renamed."
     proves_clause: "the commit step calls the shared commit step every other route uses, passing exactly the 2 changed files and the commit message, and keeps that step's single machine-readable answer unchanged in the run's record"
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true

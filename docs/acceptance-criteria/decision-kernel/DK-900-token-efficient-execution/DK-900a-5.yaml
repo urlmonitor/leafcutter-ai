@@ -1,5 +1,5 @@
 id: DK-900a-5
-title: "State diagram: a pause record's open, resumed and refused-stale states"
+title: "State diagram: a pause record's open and resumed states"
 component: decision-kernel
 components:
   - decision_kernel
@@ -9,15 +9,15 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the pause record lifecycle defined by DK-900a-1, DK-900a-2 and DK-900a-3,
   When the state diagram is produced,
-  Then it shows the states open, resumed and refused-stale, with open -> resumed on
-    an answer whose assignment fingerprint matches and open -> refused-stale on an
-    answer whose fingerprint differs,
-  And it shows that resumed and refused-stale have no further transitions: a later
-    continuation attempt is refused and only added to the attempts list,
+  Then it shows the states open and resumed, with open -> resumed on an answer whose
+    fingerprints match, and an answer whose fingerprint differs refused by name and
+    leaving the pause open with nothing written,
+  And it shows that resumed has no further transitions: a later continuation
+    attempt is refused and only added to the attempts list,
   And it shows that an unanswered pause stays open with the run "waiting".
 depends_on:
   - DK-900a
@@ -28,7 +28,7 @@ doc_links:
   - path: docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
     relationship: related
     status: exists
-    relevance: RunCheckpoint.status enum open | resumed | refused-stale and its invariants.
+    relevance: RunCheckpoint.status enum and its invariants (its refused-stale value predates ADR-084 Amendment 1 §9.5 and is not drawn).
   - path: docs/acceptance-criteria/decision-kernel/DK-700-standalone-agent-execution/DK-700c-5.yaml
     relationship: related
     status: exists
@@ -49,9 +49,9 @@ declared_files:
     state: existing
 it_requirements:
   - The diagram must be linked from the decision-kernel component doc's diagram list.
-  - 'State names must match the pause record''s status values exactly: open, resumed, refused-stale.'
+  - 'State names must match the pause record''s status values exactly: open, resumed (ADR-084 Amendment 1 §9.5: a stale refusal changes nothing, so there is no refused-stale state).'
 test_required: false
-test_rationale: DK-900a-5 is a Markdown state diagram of the pause record's open, resumed and refused-stale states; it is documentation with no code path, so there is nothing a test could run against it.
+test_rationale: DK-900a-5 is a Markdown state diagram of the pause record's open and resumed states; it is documentation with no code path, so there is nothing a test could run against it.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -68,6 +68,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the refused-stale state is removed because a stale refusal changes nothing and the pause stays open (§9.5); title, criteria, state-name requirement, test_rationale and file finding updated; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -80,7 +83,7 @@ file_findings:
     verdict: consistent
     line_range: null
     found_in: null
-    reason: "It is the container overview whose 'Decision lifecycle diagrams' table is its only diagram list, so the pause-record state diagram must be linked there with a resolving relative path and its states spelled open, resumed, refused-stale exactly as the pause record stores them."
+    reason: "It is the container overview whose 'Decision lifecycle diagrams' table is its only diagram list, so the pause-record state diagram must be linked there with a resolving relative path and its states spelled open and resumed exactly as the pause record stores them."
     decision: null
 file_findings_opened_files:
   - docs/architecture/components/decision-kernel.md

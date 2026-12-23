@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given run gr-plan-0203 paused at 2026-12-21T10:15:30Z on the test designer's
     question "question-td-0203" (pause kind "question", pause record ckpt-0203), and
@@ -73,6 +73,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): roadmap_phase set to phase_langgraph_migration and test file renamed test_dk_900a_1_i_*; content already consistent with §9.3 (an unanswered routable WAITING is not a failure and keeps waiting).'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -87,7 +90,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_800a_1_i_waiting_costs_nothing.py: pause run gr-plan-0203 with ckpt-0203, deliver a background notification that is not an accepted answer, look at the run a day later with an injected clock; assert run status waiting_human (read as 'waiting'), pause status 'open', resume_attempts [] and that run.json, the interaction file and the checkpoint are byte-identical before and after."
+    description: "In test_dk_900a_1_i_waiting_costs_nothing.py: pause run gr-plan-0203 with ckpt-0203, deliver a background notification that is not an accepted answer, look at the run a day later with an injected clock; assert run status waiting_human (read as 'waiting'), pause status 'open', resume_attempts [] and that run.json, the interaction file and the checkpoint are byte-identical before and after."
     proves_clause: "the run is still \"waiting\" and ckpt-0203 is still \"open\" with no continuation attempts listed"
     code_file: kernel/graphs/pause.py
     to_be_created: true

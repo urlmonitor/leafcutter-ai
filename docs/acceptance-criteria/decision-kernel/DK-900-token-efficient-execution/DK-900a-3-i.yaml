@@ -9,17 +9,19 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the continuation of ckpt-0205 was refused as stale because UXP-920a-1-i
     changed after the pause,
   When the refusal is reported to the user,
   Then the report names the changed criterion UXP-920a-1-i and offers exactly two
-    choices: start a fresh run on the current assignment, or leave the work stopped,
+    choices: start a fresh run on the current assignment, or leave the paused run
+    waiting,
   And no fresh run starts until the user picks the fresh-start choice,
   And when the user picks it, a new run with its own run thread starts from the
     current assignment, its model usage is recorded as that new run's own, and
-    ckpt-0205 stays "refused-stale" and can never be continued afterwards.
+    ckpt-0205 stays "open" and unchanged, so the paused run is never ended by the
+    fresh start.
 depends_on:
   - DK-900a-3
 doc_links:
@@ -42,22 +44,22 @@ declared_files:
 it_requirements:
   - A fresh start must only be possible through an explicit caller choice; no default, retry or timeout may start it.
   - The fresh run gets its own run id, run directory and thread, and its usage is never added to the refused run's totals.
-  - 'A refused-stale pause record is terminal: every later continuation attempt is refused.'
+  - 'The fresh start never ends or changes the paused run: ckpt-0205 stays open and the old run stays waiting, so a later continuation is still possible once the recorded assignment and route are in place again (ADR-084 Amendment 1 §9.1: no failure ends a run for good; §9.5: the stale refusal changes nothing). Cancelling the old run is a separate, explicit cancel.'
   - Starting, resuming, answering and reading a run from the installed launcher (leafcutter run / resume / status, ADR-084 section 1.2; leafcutter answer, ADR-085 section 2.4) is DK-900e's surface; this AC provides the library behaviour that surface calls and adds no command of its own.
 test_intent:
-  - clause: 'the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped'
+  - clause: 'the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the paused run waiting'
     needs_test: true
     reason: The two offered choices and the named criterion are what the person acts on, and a missing choice strands the work.
   - clause: no fresh run starts until the user picks the fresh-start choice
     needs_test: true
     reason: A fresh run starting without the explicit choice is the silent restart the L1 forbids.
-  - clause: when the user picks it, a new run with its own run thread starts from the current assignment, its model usage is recorded as that new run's own, and ckpt-0205 stays "refused-stale" and can never be continued afterwards
+  - clause: when the user picks it, a new run with its own run thread starts from the current assignment, its model usage is recorded as that new run's own, and ckpt-0205 stays "open" and unchanged, so the paused run is never ended by the fresh start
     needs_test: true
-    reason: The new run's own thread and usage, and the stale pause staying unusable, are separate records a test can check.
+    reason: The new run's own thread and usage, and the paused run staying open and unchanged, are separate records a test can check.
 delivers_to: null
 expects_from:
   ac_id: DK-900a-3
-  contract: "A refused-stale pause record whose reason names the changed input."
+  contract: "A stale refusal returned to the caller naming the changed input, with the pause record left open and the run waiting."
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -72,6 +74,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the stale refusal changes nothing (§9.5) and no failure ends a run for good (§9.1), so the second choice is "leave the paused run waiting" and the fresh start leaves ckpt-0205 open and unchanged instead of "refused-stale" and never continuable; criteria, it_requirement, test_intent, test_spec and contract updated; roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900a_3_i_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -81,7 +86,8 @@ notes: |
   SETTLES PO OPEN QUESTION (DK-900a): "whether a refused-stale pause offers a clean
   restart path and how the user is told what changed". Decision: yes, as an
   explicit choice only; the refusal names what changed (DK-900a-3), the restart is
-  a new run with separately counted usage, and the stale pause is never reused.
+  a new run with separately counted usage. Amended 2026-12-22 (ADR-084 Amendment 1
+  §9.1, §9.5): the paused run is not ended by the fresh start and stays open.
   Reason: the L1 forbids "quietly starting over"; an opt-in restart keeps that
   promise while not stranding the work.
 test_spec:
@@ -90,8 +96,8 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800a_3_i_fresh_start_choice.py: the refusal report names UXP-920a-1-i and lists exactly two choices ('start a fresh run on the current assignment', 'leave the work stopped')."
-    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped"
+    description: "In test_dk_900a_3_i_fresh_start_choice.py: the refusal report names UXP-920a-1-i and lists exactly two choices ('start a fresh run on the current assignment', 'leave the paused run waiting')."
+    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the paused run waiting"
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -100,7 +106,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "Same file: report the refusal, wait (no default, retry or timeout) and assert runs/ still holds only the original run directory and the provider counter is 0; picking 'leave the work stopped' also starts nothing."
+    description: "Same file: report the refusal, wait (no default, retry or timeout) and assert runs/ still holds only the original run directory and the provider counter is 0; picking 'leave the paused run waiting' also starts nothing and leaves the run directory unchanged."
     proves_clause: "no fresh run starts until the user picks the fresh-start choice"
     code_file: kernel/graphs/pause.py
     to_be_created: true
@@ -108,13 +114,13 @@ test_spec:
     must_catch:
       - "drop the explicit fresh-start choice condition"
       - "the gate always allows"
-  - name: test_fresh_start_gets_its_own_run_thread_and_usage_and_stale_pause_stays_unusable
+  - name: test_fresh_start_gets_its_own_run_thread_and_usage_and_paused_run_stays_open
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: picking fresh start creates a new run id, run directory and thread from the current assignment, its usage is recorded on the new run only (the refused run's totals unchanged), and ckpt-0205 stays 'refused-stale' with every later continuation attempt refused."
-    proves_clause: "when the user picks it, a new run with its own run thread starts from the current assignment, its model usage is recorded as that new run's own, and ckpt-0205 stays \"refused-stale\" and can never be continued afterwards"
+    description: "Same file: picking fresh start creates a new run id, run directory and thread from the current assignment, its usage is recorded on the new run only (the paused run's totals unchanged), and the paused run's directory is byte-identical before and after: ckpt-0205 still reads 'open' and run.json still reads waiting_human."
+    proves_clause: "when the user picks it, a new run with its own run thread starts from the current assignment, its model usage is recorded as that new run's own, and ckpt-0205 stays \"open\" and unchanged, so the paused run is never ended by the fresh start"
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -124,7 +130,7 @@ test_spec:
     type: unit
     angle: reachability
     description: "Same file: a subprocess calls the public runtime entry with the fresh-start choice and prints the new run id as JSON; the launcher command that surfaces it is DK-900e's."
-    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the work stopped"
+    proves_clause: "the report names the changed criterion UXP-920a-1-i and offers exactly two choices: start a fresh run on the current assignment, or leave the paused run waiting"
     code_file: kernel/persistence/run_store.py
 test_design_authorship:
   step: test-designer

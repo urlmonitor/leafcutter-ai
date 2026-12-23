@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the build run of DK-900b-1, DK-900b-2 and DK-900b-3,
   When the component diagram is produced,
@@ -73,6 +73,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-086 §5.1 alignment (2026-12-22): note added that the two-model-step grouping depends on the stage A roles decision (needs BA); roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -80,6 +83,9 @@ change_target: docs
 risk_surface: internal
 notes: |
   Documentation AC for DK-900b documentation_triggers: component-diagram.
+  NEEDS BA (2026-12-22, ADR-086 §5.1): the "two model steps" grouping follows
+  DK-900b-1's criteria; if stage A carries pr-reviewer and test-breaker (model
+  roles) and a changelog code step, this diagram's groups change with them.
 file_findings:
   - file: docs/architecture/components/build-orchestration.md
     verdict: consistent

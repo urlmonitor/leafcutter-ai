@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given an install of the project whose kernel settings still name a custom decision run location
     D:/kernel-runs outside the project, through the environment setting and through the settings

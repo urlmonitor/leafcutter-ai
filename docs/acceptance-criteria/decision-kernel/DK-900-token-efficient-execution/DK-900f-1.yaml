@@ -12,7 +12,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-plan-0203 is waiting for a person on question-td-0203 and Atlas is not running,
   When the person starts the terminal answer command in an interactive terminal,
@@ -69,7 +69,7 @@ declared_files:
     state: to_be_created
 it_requirements:
   - The terminal answer command (leafcutter answer, ADR-085 section 2.4) lists every pending person interaction across all run directories under the shared run root, prints the question text verbatim from the interaction file, reads the answer interactively and submits it through the answer operation of kernel/graphs/run_control.py; it works while Atlas is not running.
-  - 'Channel proof per ADR-085 sections 3.3-3.4: a per-install key of 32 random bytes at <user config dir>/leafcutter/answer.key, created on first use, readable only by the current user (mode 0600 on POSIX, an owner-only ACL on Windows), never under the repository, a workspace, the durable log root or the run root. Proof = HMAC-SHA256(key, run_id | interaction_id | expected_state_revision | channel | sha256(canonical response)). One module, kernel/interaction/channel_proof.py, computes and verifies it and documents the canonical form so Atlas''s server-side handler can produce identical proofs.'
+  - 'Channel proof per ADR-085 sections 3.3-3.4: a per-install key of 32 random bytes at <user config dir>/leafcutter/answer.key, created on first use, readable only by the current user (mode 0600 on POSIX, an owner-only ACL on Windows), never under the repository, a workspace, the durable log root or the run root. Proof = HMAC-SHA256(key, run_id | interaction_id | expected_state_revision | channel | sha256(canonical response)). One module, kernel/interaction/channel_proof.py, computes and verifies it and documents the canonical form. Atlas does not re-implement the HMAC in Node: it runs one fixed Python helper command, kernel/interaction/channel_proof_cli.py (next to channel_proof.py; it signs and prints {"proof": hex}), with an argument list and no shell (user decision 46, 2026-12-22). The helper is declared and built by BO-4600b-1, not by this AC.'
   - The answer operation verifies the proof and only then passes the verified channel (atlas or terminal) to the interaction core (DK-900f-5). Without a valid proof the channel is session when a host-CLI marker is present and unverified otherwise, and the core refuses either for a person gate.
   - Atlas reaches the same answer operation through the run command with a fixed argument list and its proof (ADR-085 sections 1.4 and 2.2); Atlas never writes a ledger entry, checkpoint or run file. The Atlas server handler, pairing cookie and loopback binding (ADR-085 sections 3.5 and 4) are not part of this AC.
   - After an accepted answer the run continues as DK-900a-2 defines, in its own worker process under the same run id and thread; the answering command does not host the run's steps.
@@ -123,6 +123,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'Alignment (2026-12-22): Atlas runs the one fixed Python helper kernel/interaction/channel_proof_cli.py (argv list, no shell; delivered by BO-4600b-1) instead of producing identical proofs itself, never a Node HMAC re-implementation (user decision 46); it_requirement, test_spec description and notes updated. Notes also record ADR-084 Amendment 1 §9.4/§9.5 (resume order; stale refusal changes nothing). roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
 - DK-900f-1-i
@@ -137,7 +140,13 @@ notes: |
   the runner's resume command; the terminal fallback works while Atlas is not running; exactly two
   person channels (atlas, terminal) and the channel is recorded with each accepted answer.
   DK-900a-3-i owns the stale-refusal choice; this way in is where that choice is offered and
-  taken, the rule stays in DK-900a-3-i.
+  taken, the rule stays in DK-900a-3-i. Since ADR-084 Amendment 1 (2026-12-22) the stale
+  refusal changes nothing (§9.5) and the runner's resume command is §9.4 `leafcutter resume`,
+  which runs the route-fingerprint check and worktree ensure before any node.
+  USER DECISION 46 (2026-12-22): Atlas gets its proof by running the fixed Python helper
+  kernel/interaction/channel_proof_cli.py with an argument list and no shell, never by
+  re-implementing the HMAC in Node. BO-4600b-1 (Planning Flow branch) declares and delivers
+  that helper; it is deliberately not in this AC's declared_files.
 test_spec:
 - name: test_answer_command_lists_every_waiting_person_question_with_run_id
   target_dir: tests/kernel/integration/
@@ -204,7 +213,7 @@ test_spec:
   framework: pytest
   type: unit
   angle: real_artifact
-  description: HMAC-SHA256 over run_id|interaction_id|expected_state_revision|channel|sha256(canonical response) equals a fixed documented vector (so Atlas can reproduce it); the first use creates answer.key with 32 bytes at mode 0600 (POSIX) under the temporary user config dir and never under the repo, workspace or run root; the key, proof and answer text never appear in captured logs.
+  description: HMAC-SHA256 over run_id|interaction_id|expected_state_revision|channel|sha256(canonical response) equals a fixed documented vector (the same proof Atlas obtains by running the kernel/interaction/channel_proof_cli.py helper, never a Node re-implementation); the first use creates answer.key with 32 bytes at mode 0600 (POSIX) under the temporary user config dir and never under the repo, workspace or run root; the key, proof and answer text never appear in captured logs.
   proves_clause: it lists every question waiting for the person across the project's runs, including question-td-0203 with its run id gr-plan-0203
   code_file: kernel/interaction/channel_proof.py
   to_be_created: true

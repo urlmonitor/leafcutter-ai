@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b paused on question q-approve-7c7d addressed to the person
     at state revision 3,
@@ -57,6 +57,7 @@ it_requirements:
 - Every start, status and wake-up JSON object carries the run's state revision exactly as the run-store files record it, so a session can anchor on what it was shown; the revision is never derived by counting events or files.
 - The wait gains an optional time limit in seconds, accepted at least up to 300. At the limit it returns one JSON object marking 'no new stop' with the run id, the unchanged state and revision, and a documented exit code distinct from every refusal; it leaves no watcher, lock or child process behind. Codex needs this (DK-1000a-3).
 - Writes between the anchor and the next stop (the answer recorded, the run marked running, research steps) never end an anchored wait; one wait call ends at most once.
+- 'A graph run that stops restartably (status failed with failure.restartable true, ADR-084 Amendment 1 §9.1, §9.7) ends the wait like any failed stop, and the wake-up carries failure.restartable, the failure code and the resume command; such a run is a stop that needs someone, not an end, and adds no run state (§9.7). A graph run at a failure gate (§9.1 M2) is waiting for a person and wakes the wait as any gate does.'
 - 'Works for kernel decision runs exactly as for graph runs: one reader over <operational_log_root>/runs/<run-id>/ (DK-1000c-1), with no decision-only branch in the wait loop.'
 - The wait reads only run-store files, calls no model and no network, and uses a file-change notification or a poll of at most 1 second, never a busy loop.
 - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
@@ -107,6 +108,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 alignment (2026-12-22): it_requirement added that a restartable stop (failed with failure.restartable, §9.1, §9.7) ends the wait with the restartable flag and resume command and is not an end of the run, and that a failure gate (M2) wakes it as a person gate. Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
 - DK-1000a-1-i

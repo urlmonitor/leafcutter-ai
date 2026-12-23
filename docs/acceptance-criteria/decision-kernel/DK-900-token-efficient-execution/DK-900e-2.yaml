@@ -12,7 +12,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given three runs recorded in the project's run location, started from three different
     worktrees of the same project: gr-build-0301 completed, gr-plan-0203 waiting for a person
@@ -75,8 +75,8 @@ declared_files:
     state: existing
 it_requirements:
   - List, status, wait and result read only the run-store files of each run directory (run.json, interactions/, submissions/, step-run records, events) and never open checkpoints.sqlite, so Atlas can read the same files read-only (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3); these reads must not import LangGraph.
-  - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. It maps all eight RunStatus values (decided 2026-12-21): running to running, waiting_human to waiting for a person, waiting_host to waiting for a host node, completed to completed, failed to failed, cancelled to cancelled, blocked to failed with the refusal''s reason code (stale_assignment, stale_route, pause_not_recorded, allowance_exceeded; user decision 2026-12-21), and partial to failed with reason code partial (a route graph never ends partial, so a partial record is an unfinished run and is never shown as completed); and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
-  - 'A run the store records as ''blocked'' (DK-900a-3 stale refusal, DK-900b-2-i allowance stop, DK-900d-2-ii pause not recorded) is shown as ''failed'' with its refusal reason code, never as a seventh state (user decision 2026-12-21).'
+  - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. It maps all eight RunStatus values (decided 2026-12-21): running to running, waiting_human to waiting for a person, waiting_host to waiting for a host node, completed to completed, failed to failed, cancelled to cancelled; blocked and partial are never written by a route graph (ADR-084 Amendment 1 §9.7: a restartable stop is status failed with failure.restartable true; §9.3: a PARTIAL result goes to the M2 failure gate offering accept_partial, so the run is waiting for a person), and a record holding either value comes from outside the route graphs and is shown as failed with its stored reason, never as completed and never as a seventh state; and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
+  - 'A failed route run is shown with its run-record failure (ADR-084 Amendment 1 §9.2, §9.7): the failing node, kind, code and remedy, and whether it is restartable; a restartable stop (failure.restartable true, e.g. the DK-900b-2-i limit_exceeded allowance stop or the DK-900d-2-ii pause_not_recorded stop) also shows how to continue it, `leafcutter resume <run-id>` (§9.4), and is not terminal. A stale refusal (DK-900a-3, DK-900g-3-i) writes nothing (§9.5), so the run keeps its earlier state, usually waiting for a person; there are no stale_assignment or stale_route codes.'
   - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 2 A2.2).
   - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the where-to-answer block.
   - 'The where-to-answer block in status is taken unchanged from the one function of DK-1000c-1-i, never composed here: the terminal answer command `leafcutter answer` with the exact text to type in every case, and Atlas as a second place only when the install''s Atlas-can-answer fact is true (an absent fact means Atlas is not named). Every caller (agent session, Atlas, terminal) gets the same block for the same install; the fact is set by a test fixture, never hard-coded.'
@@ -156,6 +156,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): run_states.json mapping rewritten: route graphs never write blocked or partial (a restartable stop is failed with failure.restartable, §9.7; PARTIAL goes to the M2 failure gate offering accept_partial, §9.3); a failed run shows its NodeFailure and, when restartable, the resume command (§9.2, §9.4); stale refusals write nothing (§9.5), so stale_assignment/stale_route codes are gone; allowance and pause-not-recorded stops are restartable M3 stops. it_requirements and the run-state test_spec description updated; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
 - DK-900e-2-i
@@ -186,6 +189,11 @@ notes: |
   about Atlas reading the run files read-only (ADR-085 2.1), never about Atlas as an answer place.
 
   IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.
+
+  ADR-084 Amendment 1 (2026-12-22) supersedes the 2026-12-21 user decision that mapped
+  'blocked' to failed with stale and allowance reason codes: no failure ends a run for
+  good (§9.1), a restartable stop is failed with failure.restartable (§9.7), PARTIAL goes
+  to the M2 failure gate (§9.3) and a stale refusal changes nothing (§9.5).
 test_spec:
 - name: test_three_callers_receive_the_same_three_runs_with_the_same_state
   target_dir: unit_tests/standalone_agent/
@@ -200,7 +208,7 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: 'Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed, partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input, completed, cancelled, failed); each must map through kernel/graphs/run_states.json to one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled. ''blocked'' shows as failed with its refusal code. ''partial'' shows as failed with reason code partial.'
+  description: 'Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed, partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input, completed, cancelled, failed); each must map through kernel/graphs/run_states.json to one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled. A stored ''blocked'' or ''partial'' (not written by route graphs) shows as failed with its stored reason and never as completed. A failed run whose failure.restartable is true shows restartable true and the resume command; a run waiting at an M2 failure gate (a PARTIAL result offering accept_partial) shows as waiting for a person.'
   proves_clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled'
   code_file: kernel/graphs/run_control.py
   to_be_created: true

@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a build run for UXP-920a-1 whose process ended after its first four steps were saved and
     while its fifth step, the green gate, was running, with no question pending,
@@ -45,6 +45,8 @@ it_requirements:
   - Liveness is decided by an exclusive run lock the run's worker holds for its whole life and the operating system releases when the process dies; never by a stored process id alone, a heartbeat age or a timeout.
   - Status of a run whose record says running but whose lock is free reports process_alive false and can_continue true.
   - Continue starts a new worker that takes the run lock first, loads the checkpoint (thread_id = run id) and resumes from the last saved step; it never creates a new run id or run directory.
+  - '"Continue" is ADR-084 Amendment 1 §9.4 resume (`leafcutter resume <run-id>`, the only restart verb, with no --from or other way to choose the restart point). Its order is fixed: first the §9.5 route-fingerprint check (a mismatch refuses by name with the recorded and the installed fingerprint and changes nothing), then worktree ensure, then the interrupted node.'
+  - 'The interrupted fifth step is re-run as its next attempt unless its attempt folder <stage>/attempt-<n>/ already holds a result.json with a COMPLETED result, which is adopted without running the step again (ADR-084 Amendment 1 §9.6; a crash with status running and a free lock is the §9.3 crash row).'
   - Continue carries no decision and needs no channel proof (ADR-085 section 5.1); the requesting channel is recorded as a run event.
   - A step whose checkpoint was saved is never run again, and a saved model step's usage is never recorded twice.
   - Resume and continue load state from the checkpoint and the run-store files only; they never rebuild state by scanning git or the AC store (ADR-084 section 5.3).
@@ -82,6 +84,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): continue is mapped to §9.4 resume (only restart verb, no --from), running the §9.5 route-fingerprint check (refusal changes nothing) and then worktree ensure before any node; the interrupted step re-runs as its next attempt unless its attempt folder holds a COMPLETED result.json, which is adopted (§9.6). Added as it_requirements and a terminology note; the word "continue" in the criteria is kept. roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
 - DK-900f-2-i
@@ -93,6 +98,9 @@ notes: |
   Continuing carries no decision, so an agent may request it (ADR-085 5.1). ADR-084 5.3: resume
   loads state from the checkpoint, never by scanning git or the AC store. DK-900d-2-ii covers
   the planning-specific case of a pause that could not be recorded.
+  TERMINOLOGY (2026-12-22): the word "continue" in these criteria is kept; it means ADR-084
+  Amendment 1 §9.4 "resume" (`leafcutter resume <run-id>`), with the §9.5 fingerprint check
+  and worktree ensure before any node and the §9.6 attempt-folder adoption rule.
 test_spec:
 - name: test_status_of_killed_worker_reports_process_not_alive_and_can_continue
   target_dir: tests/kernel/integration/

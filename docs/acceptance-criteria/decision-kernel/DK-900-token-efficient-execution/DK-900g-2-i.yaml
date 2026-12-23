@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the clean install of DK-900g-2 in "C:/work/plant shop",
   And the project's settings name a Neo4j address and Langfuse keys and host, and neither

@@ -10,14 +10,15 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given an implement step with an allowance of 40,000 tokens whose starting context,
     assembled from the run's recorded state, measures 46,200 tokens,
   When the step is about to call the model,
   Then the model is not called and the step has no usage record,
-  And the run ends "blocked" with a reason naming the step, its allowance of 40,000
-    tokens and the assembled size of 46,200 tokens,
+  And the run stops restartably, with a failure naming the step, its allowance of
+    40,000 tokens and the assembled size of 46,200 tokens, and can be resumed once
+    the allowance is raised,
   And the starting context is never cut down to fit without saying so.
 depends_on:
   - DK-900b-2
@@ -37,14 +38,15 @@ declared_files:
 it_requirements:
   - The allowance check must run before any provider call.
   - The starting context is either sent whole or the step stops; it is never trimmed to fit.
-  - The blocked reason must carry the step id, the allowance and the measured size as structured fields as well as in plain words.
+  - 'Over the allowance is limit_exceeded in ADR-084 Amendment 1 §9.3 and is handled as M3, a restartable stop: the run record gets status failed and failure = one NodeFailure (§9.2: node = the step id, kind limit_exceeded, restartable true, remedy naming the allowance to raise) with the allowance and the measured size as structured fields as well as in plain words (§9.7). No RunStatus blocked and no automatic retry.'
+  - 'The person raises the allowance in configuration and runs leafcutter resume <run-id> (§9.4); resume runs worktree ensure and re-runs the step as its next attempt (§9.6), which measures the context again.'
 test_intent:
   - clause: the model is not called and the step has no usage record
     needs_test: true
     reason: Calling the model over the allowance is the cost overrun this check exists to stop.
-  - clause: the run ends "blocked" with a reason naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens
+  - clause: the run stops restartably, with a failure naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens, and can be resumed once the allowance is raised
     needs_test: true
-    reason: The blocked status and the reason's three values are what the person reads to fix the step.
+    reason: The restartable failure and its three values are what the person reads to fix the step, and a stop that cannot be resumed would lose the run.
   - clause: the starting context is never cut down to fit without saying so
     needs_test: true
     reason: Silent trimming would let a step work from an incomplete assignment, and only a test comparing sent and assembled context catches it.
@@ -66,6 +68,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): over the allowance is limit_exceeded, a restartable stop (M3; §9.1, §9.3): status failed with failure.restartable true and the NodeFailure on the run record (§9.2, §9.7), resumed after raising the allowance (§9.4, §9.6), instead of the run ending "blocked". Criteria clause, it_requirements, test_intent and test_spec updated; roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_2_i_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -73,7 +78,8 @@ change_target: code
 risk_surface: cost
 notes: |
   ASSUMPTION (not in the dataset): over-allowance stops the run rather than trimming
-  context. Risk if wrong: a run that could have succeeded with a trimmed context
+  context. Since ADR-084 Amendment 1 (2026-12-22) the stop is restartable (M3,
+  limit_exceeded) and never ends the run for good. Risk if wrong: a run that could have succeeded with a trimmed context
   stops instead; the opposite choice risks a model step working from a silently
   incomplete assignment. 46,200 is an illustrative value.
 test_spec:
@@ -82,7 +88,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_800b_2_i_allowance_stop.py: allowance 40,000 and assembled context 46,200; assert provider counter 0 and no usage record, and that 40,000 exactly still calls the model."
+    description: "In test_dk_900b_2_i_allowance_stop.py: allowance 40,000 and assembled context 46,200; assert provider counter 0 and no usage record, and that 40,000 exactly still calls the model."
     proves_clause: "the model is not called and the step has no usage record"
     code_file: kernel/graphs/model_step.py
     to_be_created: true
@@ -90,13 +96,13 @@ test_spec:
     must_catch:
       - "drop the allowance condition"
       - "the gate always allows"
-  - name: test_blocked_reason_names_step_allowance_and_assembled_size_as_structured_fields
+  - name: test_restartable_stop_names_step_allowance_and_assembled_size_and_resumes
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: run.json status 'blocked' and the reason names the step, 40,000 and 46,200 in words and as structured fields (step id, allowance, measured size)."
-    proves_clause: "the run ends \"blocked\" with a reason naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens"
+    description: "Same file: run.json status 'failed' with failure.kind limit_exceeded, failure.restartable true and the step, 40,000 and 46,200 in words and as structured fields (step id, allowance, measured size); then raise the allowance to 50,000 and resume: the step runs as attempt 2 and the model is called once."
+    proves_clause: "the run stops restartably, with a failure naming the step, its allowance of 40,000 tokens and the assembled size of 46,200 tokens, and can be resumed once the allowance is raised"
     code_file: kernel/graphs/model_step.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -115,7 +121,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: reachability
-    description: "Same file: a subprocess runs the model step through the public runtime entry with a 40,000 allowance and an oversized context and prints a blocked status as JSON."
+    description: "Same file: a subprocess runs the model step through the public runtime entry with a 40,000 allowance and an oversized context and prints status failed with failure.restartable true as JSON."
     proves_clause: "the model is not called and the step has no usage record"
     code_file: kernel/persistence/run_store.py
 test_design_authorship:

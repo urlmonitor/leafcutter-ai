@@ -12,7 +12,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-plan-0203 is waiting for a person on question-td-0203,
   When the person answers "offline stub test" in Atlas at 2026-12-21T10:20:00Z and then answers

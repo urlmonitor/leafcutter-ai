@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-plan-0203 is waiting for a person on question-td-0203,
   When an agent session submits the well-formed answer "offline stub test" for question-td-0203

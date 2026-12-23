@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
   And the agent session that started it is waiting on the run command for the run's next change
@@ -62,6 +62,7 @@ it_requirements:
 - After an accepted terminal answer, the decision run is continued through the kernel's existing resume path (the same service operation 'python -m kernel resume' uses), not a re-implementation, reached through one lazily imported adapter, kernel/graphs/decision_runs.py.
 - The answer is checked and recorded through the interaction core (DK-900f-5) with the verified channel terminal before any continuation step; the continuation reads the answer back from the ledger.
 - The continuation stops at the first waiting_host, waiting_human or ended status; the answer command never does host work and never answers a further question. It then prints one JSON object naming the outcome, the run id and, for host work, the host operation.
+- 'Detached continuation (user decision 6, 2026-12-22): after the answer is recorded, `leafcutter answer` starts one detached worker process that takes the run lock and continues the kernel run, then returns at once; the worker writes each state change to run.json, so the waiting session learns the stop from the run files (DK-1000a-1). The worker''s continuation goes through the same resume path as `leafcutter resume <run-id>` (ADR-084 Amendment 1 §9.4); a worker that dies mid-continuation leaves status running with the lock free, and resume re-runs from the checkpoint (§9.3 crash row). NEEDS BA: the criteria clause "then prints which of the three happened" assumes the command waits for the stop; with a detached worker the command returns before the stop is known.'
 - Continuing calls the provider (research steps). When the provider is unavailable, the answer stays recorded, the command reports provider_unavailable and that the decision waits to be continued, and a later continue carries it on. The Jev key is found by the kernel's existing lookup and is never asked for or printed.
 - 'One writer per run: while the answer command continues a run, a second resume or continue of the same run is refused with a stable reason or waits on the run store''s lock; never two writers.'
 - The waiting session's wake-up comes only from the state changes written to the run files (DK-1000a-1); the answer command sends no signal to any session.
@@ -118,6 +119,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 alignment (2026-12-22): it_requirement added for the detached continuation of user decision 6 (record the answer, start a detached worker that takes the run lock, return), continuing through the §9.4 resume path with crash handling per §9.3; notes mark the "prints which of the three happened" clause as needing BA restatement. Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-1000c-2-i
@@ -133,6 +137,13 @@ notes: |
   The wake count per answered question (target exactly one) is DK-1000a's proof from the session's
   side; this AC holds the answer command to doing the continuing. Host work stays the session's
   job (DK-1000a WHAT STAYS): the answer command never does host work, it stops there.
+
+  USER DECISION 6 (2026-12-22): `leafcutter answer` resumes kernel runs detached: it
+  records the answer, starts a detached worker that holds the run lock, and returns.
+  NEEDS BA: the clause "and then prints which of the three happened" (and its test
+  test_continuation_prints_which_of_the_three_stops_happened) still describe a command
+  that waits for the stop; the BA should restate it, e.g. the worker records which of
+  the three happened in the run files and the waiting session is woken with it.
 test_spec:
 - name: test_answer_is_recorded_once_with_channel_terminal_and_the_person_as_answerer
   target_dir: tests/kernel/integration/
