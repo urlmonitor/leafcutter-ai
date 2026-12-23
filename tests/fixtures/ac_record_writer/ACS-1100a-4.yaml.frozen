@@ -1,0 +1,299 @@
+id: ACS-1100a-4
+components:
+  - ac_store
+title: "A figure recorded in the store names the population it was drawn from, and its total is re-derived rather than believed"
+component: ac-store
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+roadmap_phase: phase_1
+created_by: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a.yaml
+criteria: |
+  Given a record in the requirements store whose text states a result against a total,
+  And that record names the population the total was drawn from, and the date it was
+    measured, in a field a tool reads rather than only in prose,
+  And a second record in the same store whose written total differs from the total
+    obtained by re-deriving the population it names,
+  When the reconciliation is run out of process against the store exactly as committed,
+  Then the second record is reported as a figure whose written total disagrees with the
+    total re-derived from the population it names, and the report states the written
+    total, the re-derived total, and the population name,
+  And the first record is reported as reconciled in that same run, so a run that reports
+    every figure as disagreeing does not satisfy this criterion,
+  And a record whose text states a result against a total but names no population at all
+    is reported as an unlabelled figure rather than passed over, and is distinguished in
+    the report from a figure whose named population disagrees,
+  And the total compared against is re-derived from the store on disk at the moment of the
+    run, never read from any total stored beside the figure, so a figure that was correct
+    when it was written and is stale now is reported rather than confirmed,
+  And two figures whose written totals are each internally plausible but which name
+    different populations are distinguished by the population they name, so agreement in
+    arithmetic is never accepted as agreement about what was counted.
+depends_on:
+  - ACS-1100a
+doc_links:
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100a-2.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The independence rule this record enforces mechanically. ACS-1100a-2 requires the total to be established without the query's own filters; this record requires that the total actually written down can be re-derived and is compared. Neither closes the other: a-2 governs how a total is computed at the moment an answer is produced, this record governs whether a total already recorded in the store still holds."
+  - path: unit_tests/docs/test_artifact_graph_covers_scope.py
+    relationship: relates-to
+    status: exists
+    relevance: "THE SHIPPED HAND-TYPED FIGURE THIS RECORD EXISTS TO STOP ROTTING. KM-ADM-005's ratchet carries its population as a module constant and its figure as prose in an edge note. ACS-1100a's notes already state the intent: when this tree builds, generate the figure and leave the shipped note working. Use it as the worked example of a figure that must become re-derivable, not as a thing to delete."
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: "Where the machine-readable population/measurement field this criterion requires must be declared, and the enforcement-is-not-single-sourced warning that applies to adding it — a new field rule added to only the JSON schema is a partial gate."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: "A per-figure reconciliation verdict — reconciled, disagreeing, unlabelled, or abstained — carrying the written total, the re-derived total and the population name, over the store as committed."
+expects_from: null
+declared_files:
+  - path: scripts/ac_store/reconcile_figures.py
+    state: to_be_created
+  - path: config/ac_store_schema.json
+    state: existing
+  - path: templates/scripts/commit_guardian/_ac_schema_validators.py
+    state: existing
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
+it_requirements:
+  - "WHAT EXISTS AND WHAT DOES NOT, MEASURED ON THIS BRANCH 2026-12-15. No record field names a figure's population or measurement date today: config/ac_store_schema.json has no such property and its top level is additionalProperties: false, so a record carrying one is refused by check-ac-schema. No tool compares a written total with a re-derived one. One population can already be re-derived: scripts/ac_store/untagged_done_count.measure(ac_root, test_roots) returns a Measurement whose finished count is the finished (work_status done) records and whose untagged list is the finished records no coverage tag names (KM-ADM-005-1, already used by unit_tests/docs/test_artifact_graph_covers_scope.py). The reconciliation reuses that function for those two populations. It must not copy its store walk, its tag reading or its exclusion rules."
+  - "THE RECORD FIELD IS A TOP-LEVEL LIST NAMED figures. Each item is an object with population (a non-empty string), total (a non-negative integer, the written total) and measured_on (a YYYY-MM-DD date), all three required, and optionally result (a non-negative integer, the count stated against the total). Unknown item keys are refused. These names are the interface contract the tests are written against before the code exists. Renaming them requires amending this record."
+  - "THE FIELD IS ADDED TO EVERY ENFORCEMENT POINT, and the load-bearing one is named. config/ac_store_schema.json gates wherever jsonschema is installed; without the property there, every record carrying it is refused. The manual-validation branch reached from check_ac_schema.py through _ac_schema_validators.py is what gates where jsonschema is absent. scripts/ac_store/validate_ac_schema.py is the agent-side validator. A rule added to one alone is a partial gate (docs/reference/ac-schema.md, 'Enforcement is not single-sourced')."
+  - "THE RECONCILIATION IS A COMMAND-LINE TOOL, scripts/ac_store/reconcile_figures.py, invoked as python scripts/ac_store/reconcile_figures.py --store-root <dir> --test-root <dir> [--test-root <dir> ...] [--format json]. The default output is a human-readable report; --format json prints one JSON object. A helper that only a unit test imports satisfies no clause, because every clause is written as out of process."
+  - "JSON REPORT CONTRACT: verdicts, a list with one object per figure: record_id, component, population, written_total, rederived_total (an integer, or null when not re-derived), measured_on, verdict (one of reconciled, disagreeing, unlabelled, abstained) and reason. A record that states a figure in prose and declares none gets one unlabelled entry with population null. contested_populations is the pairing output ACS-1100a-4-ii defines. summary holds records_examined, figures_examined, reconciled, disagreeing, unlabelled, abstained and contested_populations, so each count arrives with the total it was measured against (ACS-1100 vocabulary)."
+  - "POPULATION RULES ARE A DECLARED TABLE, data-driven, mapping a population name to the rule that re-derives it. The initial table holds finished-records (Measurement.finished) and untagged-finished-records (the length of Measurement.untagged). A population with no entry in the table is an abstention (ACS-1100a-4-i), never a pass. The AC-tree child-limit counter is out of scope under the ACS-1100a exemption."
+  - "RE-DERIVED AT RUN TIME, FROM THE STORE ON DISK. Every re-derived total is computed during the run from the --store-root and --test-root trees. No total is cached between runs, and the written total is never consulted when computing the re-derived one."
+  - "AN UNLABELLED FIGURE IS DETECTED BY ONE DECLARED PATTERN, defined once in the tool, for a count stated against a total in prose (for example '<n> of <m>'). It is applied to the record's free-text fields: title, criteria, notes and the relevance text of doc_links. A record whose prose matches and which declares no figures entry is unlabelled. The report states which fields were scanned."
+  - "EXIT STATUS: 0 only when every figure reconciled and nothing was unlabelled, abstained or contested. A stated non-zero status otherwise. A run that could not read the store root or a test root exits with a status distinct from both and says what it could not read (GE-120); it never produces a clean-looking report."
+  - "THIS TOOL WRITES NOTHING. It reads the store and reports. It does not edit figures, and it does not backfill the field onto existing records."
+  - "Must complete a whole-store pass (about 3,700 records) in under two minutes on a developer machine without running any tests. untagged_done_count.measure is a static read, and it is called at most once per run."
+  - "Error handling follows the four CLAUDE.md rules. An unreadable record is reported, with the record named, under the run's could-not-read outcome, never skipped silently."
+test_intent:
+  - clause: the second record is reported as a figure whose written total disagrees with the total re-derived from the population it names, and the report states the written total, the re-derived total, and the population name
+    needs_test: true
+    reason: The disagreeing verdict and its three stated values come from comparing a declared figure with a re-derivation the tool performs, which only an executed run can show.
+  - clause: the first record is reported as reconciled in that same run, so a run that reports every figure as disagreeing does not satisfy this criterion
+    needs_test: true
+    reason: This is the anti-vacuity control; without it a tool that reports every figure as disagreeing satisfies the first clause.
+  - clause: a record whose text states a result against a total but names no population at all is reported as an unlabelled figure rather than passed over, and is distinguished in the report from a figure whose named population disagrees
+    needs_test: true
+    reason: Passing over a record with no figures field is the silent default a new tool falls into, and it only shows when a prose-only figure is placed in the store and the report is read.
+  - clause: the total compared against is re-derived from the store on disk at the moment of the run, never read from any total stored beside the figure, so a figure that was correct when it was written and is stale now is reported rather than confirmed
+    needs_test: true
+    reason: Staleness is a change to the store between two runs, and only a second run after the change can show the total was re-derived rather than remembered.
+  - clause: two figures whose written totals are each internally plausible but which name different populations are distinguished by the population they name, so agreement in arithmetic is never accepted as agreement about what was counted
+    needs_test: true
+    reason: A tool that compares a written total with any population's total would pass a figure carrying another population's number, so the keying on the named population must be tested.
+test_spec:
+  - name: test_acs_1100a_4_disagreeing_figure_reports_written_rederived_and_population
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    surface_invoked: "python scripts/ac_store/reconcile_figures.py --store-root <tmp store> --test-root <tmp tests> --format json, as a subprocess"
+    proves_clause: the second record is reported as a figure whose written total disagrees with the total re-derived from the population it names, and the report states the written total, the re-derived total, and the population name
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+    description: >-
+      Build a temporary store with several work_status done records and some todo records, plus a
+      test tree whose coverage tags name some of the done records. Record D declares figures with
+      population finished-records and a total that differs from the number of done records the
+      test itself wrote. In the JSON report D's verdict is disagreeing, written_total equals D's
+      declared total, rederived_total equals the done count the test built, and population is
+      finished-records. Derive the expected numbers from the fixture construction, never from a
+      literal.
+  - name: test_acs_1100a_4_matching_figure_reconciled_in_the_same_run
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the first record is reported as reconciled in that same run, so a run that reports every figure as disagreeing does not satisfy this criterion
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      In the same invocation as D, record R declares population finished-records with the correct
+      total, and its verdict is reconciled. Assert both verdicts from one parsed report object;
+      never from two runs.
+    must_catch:
+      - "report every declared figure as disagreeing"
+      - "report every declared figure as reconciled"
+  - name: test_acs_1100a_4_prose_figure_without_population_is_reported_unlabelled
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: boundary
+    proves_clause: a record whose text states a result against a total but names no population at all is reported as an unlabelled figure rather than passed over, and is distinguished in the report from a figure whose named population disagrees
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Record U carries a count stated against a total in its notes (for example '12 of 20 records')
+      and no figures field. Its entry has verdict unlabelled and population null; a disagreeing
+      record in the same run keeps verdict disagreeing, so the two verdicts differ. A record with no
+      prose figure and no figures field gets no entry but is counted in records_examined.
+    must_catch:
+      - "skip records that carry no figures field"
+      - "report an unlabelled figure as disagreeing"
+  - name: test_acs_1100a_4_stale_figure_is_reported_after_the_store_changes
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: the total compared against is re-derived from the store on disk at the moment of the run, never read from any total stored beside the figure, so a figure that was correct when it was written and is stale now is reported rather than confirmed
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Run once: R is reconciled. Add one more work_status done record to the store on disk and
+      leave R untouched. Run again: R is disagreeing and its rederived_total is one higher than in
+      the first run, while its written_total is unchanged.
+    must_catch:
+      - "read the written total back as the re-derived total"
+      - "cache the re-derived total between runs"
+  - name: test_acs_1100a_4_figures_on_different_populations_are_not_conflated
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    proves_clause: two figures whose written totals are each internally plausible but which name different populations are distinguished by the population they name, so agreement in arithmetic is never accepted as agreement about what was counted
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Record P names finished-records with the correct done count and record Q names
+      untagged-finished-records with the correct untagged count. Both are reconciled, each under
+      its own population name. Record S names untagged-finished-records but carries the done count
+      and is disagreeing, even though its number is a correct total for another population. The
+      fixture must make the two counts differ.
+    must_catch:
+      - "accept a written total that equals any registered population's total"
+  - name: test_acs_1100a_4_rederivation_reuses_untagged_done_count_measure
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: seam
+    proves_clause: the second record is reported as a figure whose written total disagrees with the total re-derived from the population it names, and the report states the written total, the re-derived total, and the population name
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Real producer into real consumer. Over the same fixture store and test tree, the
+      rederived_total for finished-records equals untagged_done_count.measure(store,
+      [tests]).finished, and the one for untagged-finished-records equals the length of its
+      untagged list, called in the test process. Add a record the gate waives (test_required false
+      with a test_rationale) to the fixture so that a private copy of the counting rule that
+      ignores the waiver gives a different number.
+    must_catch:
+      - "re-derive untagged-finished-records with a private walk that ignores the done gate's waiver"
+  - name: test_acs_1100a_4_figures_field_accepted_and_malformed_figure_refused_by_every_schema_gate
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: boundary
+    proves_clause: the second record is reported as a figure whose written total disagrees with the total re-derived from the population it names, and the report states the written total, the re-derived total, and the population name
+    code_file: config/ac_store_schema.json
+    description: >-
+      A fixture record carrying a well-formed figures entry passes scripts/ac_store/validate_ac_schema.py
+      and the check-ac-schema validation, both run out of process; the same record with population
+      removed from the entry is refused by both. Run the check-ac-schema validation on both of its
+      paths, the JSON-schema path and the manual-validation fallback, the way the existing
+      check_ac_schema tests force the fallback, so a rule added to one gate only fails here.
+    must_catch:
+      - "add the figures property to config/ac_store_schema.json only"
+  - name: test_acs_1100a_4_unreadable_store_is_not_a_clean_report
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: failure
+    proves_clause: the total compared against is re-derived from the store on disk at the moment of the run, never read from any total stored beside the figure, so a figure that was correct when it was written and is stale now is reported rather than confirmed
+    code_file: scripts/ac_store/reconcile_figures.py
+    to_be_created: true
+    description: >-
+      Run with a --store-root that does not exist. The exit status is distinct from 0 and from the
+      status of a run with a disagreeing figure, and the output names the root it could not read
+      instead of reporting zero figures examined as a clean result.
+test_rationale: >-
+  Every clause is about what one run reports over a store on disk, so every entry builds a
+  temporary store and test tree and runs the tool as a separate process, then parses its JSON.
+  The anti-vacuity pairs required by the notes (a reconciled figure beside a disagreeing one, and
+  figures on two populations that both reconcile beside one that carries the wrong population's
+  number) are asserted within one invocation. Staleness is proved across two runs with the store
+  changed in between, because a single run cannot tell a re-derived total from a remembered one.
+  The seam entry binds the re-derivation to the existing untagged_done_count.measure, so a second
+  counting rule cannot drift from KM-ADM-005's, and the schema entry covers both validation paths
+  because the reference documents that one path alone is a partial gate.
+origin_agent: business-analyst
+created: 2026-09-01
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-14'
+- reason: it-po-technical-layer-added-so-the-approval-can-be-committed
+  by: it-po
+  at: 2026-12-15
+  note: 'Technical layer added; criteria, title, readiness, priority and the approval
+    entry unchanged. Store-reading code checked first: untagged_done_count.measure already
+    re-derives the finished and untagged-finished populations and is reused; no population
+    field and no reconciliation exist yet. Added declared_files (new scripts/ac_store/reconcile_figures.py,
+    plus config/ac_store_schema.json, _ac_schema_validators.py and validate_ac_schema.py
+    for the new figures field), twelve it_requirements (what exists, the figures field contract,
+    every schema enforcement point, CLI and JSON report contract, a declared population table,
+    run-time re-derivation, one prose-figure pattern for unlabelled, exit statuses, no writes,
+    latency, error handling), test_intent for all five outcome clauses, eight test_spec entries
+    (out of process over a temporary store, the reconciled-beside-disagreeing control in
+    one run, staleness across two runs, a seam test against untagged_done_count.measure,
+    both schema validation paths, an unreadable store) and test_rationale. CAVEAT: documenting
+    the figures field in docs/reference/ac-schema.md is documentation work and is not declared
+    here; it needs its own documentation requirement.'
+superseded_by: null
+covered_by:
+  - ACS-1100a-4-i
+  - ACS-1100a-4-ii
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  WHY THIS IS A RECONCILIATION AND NOT A SIXTH CHECKER. A gate cannot know whether a
+  figure is true. It can know whether the total written beside it still equals the total
+  obtained by re-deriving the population the figure names. That is a comparison of two
+  independently derived values, which is the only form of this rule that bites without
+  requiring anyone to be right.
+
+  THE MEASURED CASE, RECORDED HERE RATHER THAN IN THE CRITERIA. Two figures shipped in
+  this tree and passed both schema validation and the full pre-commit hook suite. In the
+  first, the numerator was re-measured while the denominator was carried over unchanged
+  from an earlier run. In the second, an entry count was written where a record count
+  belonged. Both are arithmetically well formed. They differ only in what they are a
+  fraction OF, which is exactly why an unlabelled denominator survives review — there is
+  nothing on the page for a reviewer to disagree with. Naming the population is what makes
+  the second kind detectable at all; re-deriving it is what makes the first kind detectable
+  later.
+
+  METHOD AND DENOMINATOR FOR THIS RECORD'S OWN CLAIMS: the two figures above were observed
+  in the ACS-1300 tree during authoring on 2026-09-01; the population is that tree's own
+  records and the observation is a direct reading of them, not a sample. No count appears
+  in the criteria of this record, deliberately — a criterion that carried a count would be
+  the defect it describes.
+
+  THE PRIOR ART IS NOT SUPERSEDED. KM-ADM-005 already satisfies the spirit of this
+  contract for one surface, in hand-written prose, and ACS-1100a's notes are explicit that
+  it must be left working. This record replaces the hand-typed constant with a generated
+  one; it does not re-asssert or delete the shipped note.
+
+  THE EXEMPTION AT ACS-1100a APPLIES UNCHANGED. The AC-tree child-limit counter keeps its
+  single shared implementation per ACS-100h-7a and is out of scope for the
+  independent-total rule. Nothing here licenses a second traversal for it.
+
+  ANTI-VACUITY IS INSIDE ONE INVOCATION, ON PURPOSE. The reconciled record and the
+  disagreeing record are asserted in the SAME run. Split apart, "a disagreeing figure is
+  reported" is satisfied by a checker that reports everything, and "a correct figure is
+  reconciled" is satisfied by one that reports nothing.

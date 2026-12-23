@@ -57,6 +57,7 @@ from typing import Any
 import yaml
 
 import _ac_record_authority as authority
+import _ac_record_done as done
 import _ac_record_guard as guard
 from _ac_record_text import (
     Refusal,
@@ -84,6 +85,8 @@ REQUEST_INPUTS = tuple(_OPTION)
 # Every environment variable the writer's own modules read (the lock directory); none of them
 # can unlock a protected field or move the store.
 ENV_VARS_READ = guard.ENV_VARS_READ
+# The locale / temp-dir / Windows system variables the oracle child inherits (done module allowlist).
+ORACLE_CHILD_ENV_PASSTHROUGH = done.ENV_VARS_READ
 _COMMANDS = {
     "set-field": tuple(o for n, o in _OPTION.items() if n != "item"),
     "add-item": tuple(o for n, o in _OPTION.items() if n != "value"),
@@ -262,12 +265,43 @@ class _Request:
     protected: list[dict[str, Any]]
 
 
-def _change_locked(req: _Request, path: Path, store: Path) -> dict[str, Any]:
+def _verdict_before_lock(req: _Request, path: Path, store: Path) -> done.Gate | None:
+    """Obtain the done verdict, before the lock, for a request whose candidate LOADS work_status done.
+
+    Keyed on the loaded candidate, never the request text. Anything the locked path answers
+    itself (unloadable record, refused request) is left to it.
+    """
+    try:
+        old_text = guard.read_record_bytes(path).decode("utf-8")
+        new_text = _build(req.mode, old_text, req.field, req.payload)[0]
+        if new_text is None or not done.needs_verdict(load_record(old_text), load_record(new_text)):
+            return None
+    except (Refusal, UnicodeDecodeError, yaml.YAMLError) as exc:
+        logger.warning("ac_record: no done verdict sought for %s; the locked path answers: %s", req.ac_id, exc)
+        return None
+    return done.prepare(req.ac_id, path, store)
+
+
+def _gate_under_lock(gate: done.Gate | None, path: Path, store: Path) -> None:
+    if gate is not None:
+        done.recheck(gate, path, store)
+
+
+def _require_gate(gate: done.Gate | None, old_text: str, new_text: str | None) -> None:
+    """A done candidate with no verdict held (the record changed since the first read) is refused."""
+    if new_text is not None and gate is None and done.needs_verdict(_loaded_record(old_text), _loaded_record(new_text)):
+        raise Refusal("refused_changed_after_read",
+                      "the record changed after it was read and now needs a done verdict; nothing was written")
+
+
+def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | None = None) -> dict[str, Any]:
     mode, ac_id, field = req.mode, req.ac_id, req.field
     original = guard.read_record_bytes(path)
     guard.at_stage(guard.STAGE_AFTER_READ, path)
+    _gate_under_lock(gate, path, store)
     old_text = original.decode("utf-8")
     new_text, before, expected = _build(mode, old_text, field, req.payload)
+    _require_gate(gate, old_text, new_text)
     # The authority check runs on the value the record will hold, for a replaced and for an
     # inserted key alike, before anything is written (ACS-1800d).
     authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
@@ -278,8 +312,9 @@ def _change_locked(req: _Request, path: Path, store: Path) -> dict[str, Any]:
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
     after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
+    extra = {"verdict": gate.verdict} if gate is not None else {}
     return _answer(ac_id, "landed", field=field, path=path.relative_to(store).as_posix(),
-                   value_before=before, value_after=after)
+                   value_before=before, value_after=after, **extra)
 
 
 def _edit(req: _Request, wait: float) -> dict[str, Any]:
@@ -288,9 +323,10 @@ def _edit(req: _Request, wait: float) -> dict[str, Any]:
     if store is None:
         raise Refusal("refused_no_store", "no docs/acceptance-criteria store at or above the working directory")
     path = _locate(store, req.ac_id)
+    gate = _verdict_before_lock(req, path, store)
     with guard.record_lock(path, wait):
         guard.remove_stale_copies(path)
-        return _change_locked(req, path, store)
+        return _change_locked(req, path, store, gate)
 
 
 def _wait_acceptable(value: Any) -> bool:
