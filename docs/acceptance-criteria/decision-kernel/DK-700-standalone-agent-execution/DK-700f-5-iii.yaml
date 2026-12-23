@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -46,7 +46,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/ba_lint_loop.py
+- path: kernel/standalone_agent/ba_lint/ba_lint_loop.py
   state: to_be_created
 it_requirements:
 - 'Checker soundness must be asserted for every check: records_checked above zero, scope equal to the proposal scope, every expected check result present and no fallback or fail-open evaluation; any breach is a checker error.'
@@ -64,13 +64,13 @@ test_intent:
   reason: Refusing to count a records_checked-zero check as a pass is the guard against fabricated success that a regression would silently remove.
 test_spec:
   - name: test_spent_budget_rejects_and_unsound_check_stops_without_publish
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: discrimination
     description: "Fail-twice gives rejected-with-evidence; first-round checker failure gives stopped-checker-failure; neither publishes."
     proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -78,46 +78,46 @@ test_spec:
       - "drop the checker soundness condition"
       - "the gate always allows"
   - name: test_evidence_covers_exactly_the_rounds_run
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: criterion
     description: "Two rounds of evidence for a spent budget, one for a first-round checker failure, no placeholder."
     proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_records_checked_zero_is_never_a_pass_or_a_correction_trigger
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: discrimination
     description: "A skipped, empty or fail-open check is a checker error, not a pass, and triggers no correction."
     proves_clause: "a skipped, empty or fail-open check (records_checked zero) is never counted as a pass and never triggers a correction"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
       - "drop the records_checked condition"
       - "the gate always allows"
   - name: test_stop_dispositions_are_reachable_through_loop_entry
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: reachability
     description: "Drives the loop entry with fail-twice and failed-checker fixtures."
     proves_clause: "it stops without publishing — a rejected-with-evidence disposition once the single correction budget is spent, or a stopped-checker-failure disposition for the unsound check, including on the first round before any correction"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_round_evidence_is_written_and_read_back
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: real_artifact
     description: "Writes round evidence to the real location and reads it back."
     proves_clause: "the retained evidence covers exactly the rounds actually run — both rounds for a spent budget, only the first round for a first-round checker failure — and no evidence is recorded for a round that never ran"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:
