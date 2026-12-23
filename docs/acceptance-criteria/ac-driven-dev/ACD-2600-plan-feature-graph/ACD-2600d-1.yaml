@@ -100,6 +100,9 @@ covered_by:
   - ACD-2600d-1-ii
   - ACD-2600d-1-iii
   - ACD-2600d-1-iv
+  - ACD-2600d-1-v
+  - ACD-2600d-1-vi
+  - ACD-2600d-1-vii
 implemented_by: []
 change_target:
   - code

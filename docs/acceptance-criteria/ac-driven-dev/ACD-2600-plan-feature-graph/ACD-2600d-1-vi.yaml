@@ -1,0 +1,109 @@
+id: ACD-2600d-1-vi
+title: "The product-truth classifier counts command-line and data journeys as flows and offers a flow without a mockup when there is no screen"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A command-line journey with sample data and no screen gets a flow and data, no mockup
+    Given the request "add a workspace repair command that checks the workspace, rebuilds its install and reports each of the three steps"
+    And the request names no screen
+    When the classifier answers
+    Then it answers that a flow is needed, mock data is needed and no mockup is needed
+    And its outcome is flow+data
+    And its dispatch lists the mock-data author and the flow author and does not list the mockup author
+
+  Scenario: A data pipeline with no sample data and no screen gets a flow only
+    Given the request "every night, pull the requirement store, rebuild its index and publish the index" that needs no sample records and names no screen
+    When the classifier answers
+    Then it answers that a flow is needed and neither mock data nor a mockup is needed
+    And its outcome is flow-only
+    And its dispatch lists only the flow author
+
+  Scenario: A change to one screen is still not a flow
+    Given the request "add a sort toggle to the parts list screen"
+    When the classifier answers
+    Then it answers that no flow is needed and a mockup is needed
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step classifyPt and branch screenlessFlow (gap G1)."
+  - path: templates/agents/pt-classifier.md
+    relationship: describes
+    status: exists
+    relevance: "S2 defines a flow as a journey across more than one screen and its outcome table has a flow only in full-set."
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    relationship: describes
+    status: exists
+assigned_agent: llm-expert
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600d-1-ii
+    contract: "Classifier answer with needs_flow true and needs_mockup false is a valid combination: (T,T,F) -> outcome 'flow+data', dispatch [mock-data-author, flow-author]; (T,F,F) -> outcome 'flow-only', dispatch [flow-author]."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. Prompt side of gap G1. ACD-2600d-1-ii (graph side, python-coder) routes the
+  design stages from the needs flags and names the pt-classifier prompt as a companion
+  surface owned elsewhere; this is that record. It sits under ACD-2600d-1 because
+  ACD-2600d-1-ii is itself an L3 and the tree has no L4; delivers_to points at
+  ACD-2600d-1-ii, the record that consumes the new outcomes.
+
+  WORK. templates/agents/pt-classifier.md: the needs_flow definition covers multi-step
+  command-line, pipeline and data journeys as well as screen journeys; the S2 outcome table
+  and the S3 routing table gain the two rows (T,T,F) flow+data and (T,F,F) flow-only; the
+  eval set gains these three scenarios. The combination table is also enforced outside the
+  prompt (OUTCOME_BY_COMBO in the validator the prompt cites, and the outcome enum of
+  docs/product-truth/schemas/pt-classifier-output.schema.json); those code and schema edits
+  are companion surfaces: split them to python-coder if they are out of llm-expert's scope.
+
+  ASSUMPTION (logged, for the user): the outcome names flow+data and flow-only are the BA's
+  proposal; the decisions name only "a flow-only outcome for a flow without screens". The
+  names follow the existing pattern (mockup+data, mock-data-only).
+
+  EVIDENCE (ACD-2600d notes item 3, G1): OUTCOME_TO_STAGES (plan-feature.js:950-956) has
+  the flow only in full-set; pt-classifier.md:91-104 defines a flow as a journey "across
+  more than one screen". Example requests are illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: classifyPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-23'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: screenlessFlow
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

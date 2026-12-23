@@ -91,6 +91,7 @@ amended_by: []
 superseded_by: null
 covered_by:
   - ACD-2600g-1-i
+  - ACD-2600g-1-ii
 implemented_by: []
 change_target:
   - code

@@ -1,0 +1,94 @@
+id: ACD-2600g-1-ii
+title: "The product owner's answer carries a tree plan that fits the limits, and it writes no behaviour requirement"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ac_store
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Eight expected behaviours are planned under two feature-level parents
+    Given a strategic request for which the product owner frames the top-level criterion ACD-3200 with the feature-level criterion ACD-3200a
+    And it expects 8 behaviours, derived from the flow slice leafcutter/plan-a-feature-langgraph nodes triage to approveAcs
+    When the product owner answers
+    Then its answer carries a tree plan whose units each give a parent, whether that parent is new, the parent's existing count, a planned count and a flow slice
+    And the plan holds ACD-3200a with planned count 5 and the new feature-level criterion ACD-3200b with planned count 3
+    And no unit's existing plus planned count exceeds 5, no top-level criterion is planned with more than 7 feature-level criteria, and the plan carries no limit override
+    And the product owner writes no behaviour-level record
+
+  Scenario: Children already in the store are counted
+    Given a request that adds 3 behaviours under the existing feature-level criterion ACD-2500a, which holds 4 behaviour criteria in the store
+    When the product owner answers
+    Then the plan holds ACD-2500a with existing count 4 and planned count 1, and one new feature-level criterion with planned count 2
+depends_on:
+  - ACD-2600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step authorPo and its missing binding 'Tree plan in the product owner's answer'."
+  - path: docs/product-truth/schemas/plan-feature-unit.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The planned-unit shape the plan's units follow."
+  - path: templates/agents/product-owner.md
+    relationship: describes
+    status: exists
+    relevance: "S7 hands off only counts of L0 and L1; the ac-tree-split skill is loaded only after a limit is exceeded."
+assigned_agent: llm-expert
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600g-1
+    contract: "Product-owner answer gains tree_plan: {units: [{unit_id: str, parent_id: str, new_parent: bool, existing_count: int, planned_count: int, flow_id: str|null, node_ids: [str]}]}; existing_count + planned_count <= 5 per unit, <= 7 feature-level per top-level, no child_limit_override. The graph re-validates the plan (ACD-2600g-1) and does not trust it."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. Prompt side of G3 (decision 24). ACD-2600g-1 (graph side: validating the plan,
+  gate payload, pre-gate limit checks) names "the product owner's answer needs a tree-plan
+  section" as a companion surface; this is that record. L3 under ACD-2600g-1 because
+  ACD-2600g is at 5 L2s.
+
+  SETTLES the flow's open binding at authorPo ("no rule says whether the plan comes from
+  the agent or from a deterministic split of its answer") in favour of the agent: the brief
+  of 2026-12-23 states "the product-owner must return a tree plan, meaning the split into
+  units fitting the size limits before writing". The graph still re-checks the plan
+  deterministically (ACD-2600g-1 it_requirements).
+
+  WORK. templates/agents/product-owner.md: before writing, count existing children in the
+  store, apply the ac-tree-split patterns (A sibling L0, C intermediate L1 split) up front
+  instead of only after a limit is exceeded, return the tree plan in the answer, and leave
+  L2/L3 writing to the analyst units. Shape per
+  docs/product-truth/schemas/plan-feature-unit.schema.json; the answer envelope is the
+  DK-700a result contract (another session).
+
+  OPEN, unchanged (from ACD-2600g-1-i): on the behavioral route the product owner does not
+  run, so this record does not cover who plans units there.
+
+  ACD-2500a is an illustrative existing L1; its real child count is not asserted.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: authorPo
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-23'

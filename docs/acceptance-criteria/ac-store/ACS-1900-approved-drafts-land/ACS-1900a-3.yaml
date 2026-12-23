@@ -1,0 +1,107 @@
+id: ACS-1900a-3
+title: "When the agent's batch is written, a manifest of every proposed file and the hash of its bytes is written into that attempt's folder"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The manifest lists exactly what the agent wrote
+    Given attempt 2 of the business-analyst stage of planning run pf-20261025-7c1e, whose agent proposes three files:
+      docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-1.yaml as a new record, with LF line endings,
+      docs/acceptance-criteria/ac-driven-dev/ACD-3200-plan-feature-subgraph/ACD-3200a-2.yaml as a new record, with CRLF line endings and no trailing newline,
+      docs/acceptance-criteria/ac-driven-dev/ACD-3150-gate-previews/ACD-3150b-2.yaml as a change to an existing record
+    When the agent's batch is written
+    Then a manifest is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside that attempt's result
+    And the manifest lists exactly those three repository paths, ACD-3200a-1.yaml and ACD-3200a-2.yaml marked as new files and ACD-3150b-2.yaml marked as a change to an existing record
+    And each entry's SHA-256 hash equals the hash recomputed from the bytes of that file in the batch
+
+  Scenario: A redraft gets its own manifest and the adopted attempt's manifest is the one used
+    Given attempt 2's manifest exists
+    And the stage is redrafted as attempt 3, whose agent proposes only ACD-3200a-1.yaml, with changed content
+    When attempt 3's batch is written and attempt 3 is adopted
+    Then attempt 3's folder holds its own manifest listing only ACD-3200a-1.yaml with the hash of its new bytes
+    And attempt 2's manifest is byte-for-byte unchanged
+    And the shared apply step is given attempt 3's batch and manifest, not attempt 2's
+
+  Scenario: An agent that proposes nothing still leaves a manifest
+    Given attempt 1 of the product-owner stage, whose agent proposes no file
+    When the agent's batch is written
+    Then that attempt's folder holds a manifest that lists no file
+depends_on:
+  - ACS-1900a
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step publishProposals ('runner.run_assignment only writes the proposal batch to its output_dir through output.write_batch') and its missing binding 'Proposal batch to workspace write'."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: "Amendment 1 section 9.6: attempt folders <stage>/attempt-<n>/ with an atomic result.json; the attempt number is read from disk."
+  - path: docs/architecture/adrs/ADR-083-standalone-agent-execution-and-context.md
+    relationship: related
+    status: exists
+    relevance: "The standalone runner whose batch write produces the manifest."
+assigned_agent: python-coder
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900a-1
+    contract: "<run dir>/<stage>/attempt-<n>/manifest.json beside result.json: {manifest_version: 1, files: [{path: string (repository-relative, forward slashes), sha256: string (hex digest of the bytes written into the batch), action: 'create'|'replace'}]}; files is [] when the agent proposed nothing. The apply step reads the manifest of the adopted attempt only."
+  - agent: python-coder
+    ac_id: ACS-1900b-2-i
+    contract: "The same manifest, whose paths and hashes the validation result must repeat."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+declares_side_effect: true
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. ACS-1900a-1's it_requirements define the manifest as an input "pending a
+  producer AC"; no record produced it. This is the producer. The contract in delivers_to
+  is the one ACS-1900a-1 already states, plus the location and the empty case.
+
+  WHERE IT IS WRITTEN (input from the session that owns the runner, 2026-12-23). The
+  standalone runner's batch write, kernel/standalone_agent/output.py write_batch (DK-700's
+  area, another session; no DK-700 AC covers write_batch output or the manifest, so
+  ACS-1900a owns it). Location: the attempt folder of the run (ADR-084 Amendment 1 §9.6),
+  as <stage>/attempt-<n>/manifest.json next to result.json, never a fixed run-level path,
+  so a retry or redraft gets its own manifest and apply_proposals reads the manifest of the
+  adopted attempt. The AC for attempt folders does not exist yet, so no depends_on names
+  it.
+
+  The hash is of the bytes as written into the batch, so a later change to a batch file is
+  caught by ACS-1900b-1-i (hash mismatch). Whether a file is new or a change comes from
+  what the agent declared in its result, never from looking at the workspace (ACS-1900a-2
+  it_requirements: "read from the manifest's action field only").
+
+  The third scenario keeps "no manifest" meaning "this batch was not written by the
+  runner", distinct from "the agent proposed nothing" (DK-900d-2-iii, decision 49:
+  nothing_to_commit is not a failure).
+
+  PLACEMENT. ACS-1900a had 2 L2s, so the producer sits beside the consumer it feeds
+  (ACS-1900a-1) without any split. Example ids are illustrative (as in ACS-1900a-1/-2).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

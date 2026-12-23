@@ -1331,7 +1331,9 @@
       "impl_status": "not_started",
       "implements": [
         "ACD-2600b-1",
-        "ACD-2600d-1"
+        "ACD-2600d-1",
+        "ACD-2600d-1-v",
+        "ACD-2600d-1-vi"
       ]
     },
     {
@@ -1538,10 +1540,12 @@
       "implements": [
         "ACS-1900a-1",
         "ACS-1900a-2",
+        "ACS-1900a-3",
         "ACS-1900b-1",
         "ACS-1900b-1-i",
         "ACS-1900b-1-ii",
         "ACS-1900b-2",
+        "ACS-1900b-2-i",
         "ACS-1900b-3",
         "ACS-1900b-3-i",
         "ACS-1900b-4",
@@ -2321,7 +2325,8 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600g-1"
+        "ACD-2600g-1",
+        "ACD-2600g-1-ii"
       ]
     },
     {
@@ -3246,8 +3251,11 @@
       "implements": [
         "ACD-2600d-1",
         "ACD-2600d-1-iii",
+        "ACD-2600d-1-vii",
         "ACD-2600d-3",
-        "ACD-2600g-2"
+        "ACD-2600d-3-i",
+        "ACD-2600g-2",
+        "ACD-2600g-2-i"
       ]
     },
     {
@@ -5590,7 +5598,8 @@
       "impl_asof": "2026-12-22",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600d-1-ii"
+        "ACD-2600d-1-ii",
+        "ACD-2600d-1-vi"
       ]
     },
     {

@@ -86,7 +86,8 @@ origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600g-2-i
 implemented_by: []
 change_target:
   - code

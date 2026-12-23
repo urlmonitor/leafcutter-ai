@@ -65,7 +65,8 @@ amended_by:
     date: '2026-12-22'
     by: it-po
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACS-1900b-2-i
 implemented_by: []
 change_target: code
 risk_surface: safety
