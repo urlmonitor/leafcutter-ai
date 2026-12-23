@@ -1,0 +1,326 @@
+id: TQ-500g-1-xxx
+components:
+  - testing_quality
+  - build_orchestration
+title: "In the fast lane a path with spaces or backslashes reaches every command whole, and an id or path with shell characters halts the run before any command"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given fast-lane runs started with —
+      P1: the workspace "C:\Work\My Projects\app" and the id TQ-9101,
+      P2: the id "TQ-9101; echo extra",
+      P3: the id "TQ-9101$(whoami)",
+      P4: the id TQ-9101, whose build set as read from the store contains the
+          id "TQ-9102`date`",
+      P5: a workspace path that contains a double quote, a dollar sign, a
+          backtick or a line break,
+  When each run is driven,
+  Then in P1 every command of the run that carries a path, the claim, recover,
+      list, finish and knowledge-routing commands among them, receives each path
+      whole, as one argument that names the intended file or folder,
+      and the gate returns its own verdict,
+    And P2 and P3 halt before any command is run and before anything is
+      claimed, with a message that names the refused value,
+    And P4 halts before the first command that would carry the id "TQ-9102`date`"
+      and leaves nothing claimed,
+    And P5 halts before the first command that would carry the path,
+    And no refused value is cleaned up and used instead,
+    And the halt says that the input was refused and that no command carried
+      it; it is not called a gate refusal.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-vi
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261021-unquoted-shell-args.md
+    relationship: describes
+    status: exists
+    relevance: "The defect, its sites in the lane, and the live case of 2026-11-04 (backslashes lost)."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (a), run wf_39ec449a-05e."
+  - path: templates/workflows-js/_shared/wrong-version-steps.js
+    relationship: relates-to
+    status: exists
+    relevance: "The rule the other routes already use for the same values. Not to be adopted here: ADR-086 allows no second consumer."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "The commands that paste paths and ids in unquoted."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    No new _shared block, no adoption of WRONG-VERSION-STEPS or any other existing block, no dispatch through
+    shell-runner. Rules live in Python; the lane only dispatches, reads the answer and halts. Merge origin/main
+    first: PR #1560 is merged and added 28 lines after the commit phase.
+  - >-
+    Size: fast-lane-ship.js holds 1311 counted lines at efff94a95 and 1336 on origin/main 11be383f6, against a
+    limit of 1000, and may not grow. Comments and blank lines do not count, so deleting comments pays for nothing.
+    Pay in the same commit with: the seven classify-then-halt blocks for a declined step (context bundle,
+    test-writer, coder, review, changelog, commit, pull request), about nine counted lines each with the same
+    shape: introduce one small helper in this file and fold the context-bundle and test-writer blocks here; the
+    later lane records fold the others. Halt objects and release calls stay byte for byte the same, guarded by the
+    existing test_bo2400f5iii tests. classifyStepReply itself stays self-contained, because tests extract it from
+    the file.
+  - >-
+    Values are checked where they enter, before the first command that carries them: the id given to the run
+    directly after it is trimmed and before the Worktree phase (P2, P3); the workspace path as soon as it is known
+    and before the resolve command (P5); every id of the build set directly after the resolver's list is parsed
+    and before the producibility and claim commands (P4). Nothing is claimed at any of the three places, so
+    nothing is released.
+  - >-
+    Rule, the same as the other routes use (wvBad in _shared/wrong-version-steps.js), written here and not
+    adopted: an id matches ^[A-Za-z0-9._-]+$; a path holds no double quote, dollar sign, backtick or line break. A
+    refused value is quoted in the message as data and never changed.
+  - >-
+    Every path in a command is one double-quoted word with forward slashes, the script path included. Fix it once,
+    where gateScript, acStoreRoot and the shared wrong-version flags are defined, so that the resolve,
+    producibility, red, green, mark-done and release commands gain it as well and no site is missed. acStoreRoot
+    is also used in prompt text for agents, and gateScript is not: keep the bare value for prose. Ids need no
+    quotes after the check but may have them.
+  - >-
+    Also the two knowledge-routing commands, stage and observe: both pass --working-dir ${worktreePath} without
+    quotes, and knowledgeRoutingCli puts backslashes before special characters of the script path instead of
+    quoting it. All three become double-quoted words. No existing test expects the backslash form. The replacement
+    also removes that expression.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD. Quoting was tried on 2026-12-23 in a throwaway copy of the
+    package; these tests in unit_tests/workflows/ failed only because they read the command as unquoted text:
+    run_recorded in _tq500g1v_fixtures.py (its pattern leaves the closing quote behind, which breaks tests in
+    test_tq500g1v_route_halts.py, test_tq500g1v_route_sequence.py and test_tq_500g_1_xi.py); the
+    'wrong_version_runner.py recover', 'list' and 'finish' patterns in the first two of those files;
+    test_bo2600b_lane_scope_aiming.py (takes --ac-root up to the next blank, five tests);
+    test_tq500f3ii_gate_driver_contract.py (its pattern for a fast_lane.py command, two tests);
+    test_tq500f3ii_heavy_lane_red_baseline_gate.py (looks for the unquoted --test-root text in the source);
+    test_inf_700a_5_fast_lane_wiring.py (looks for 'completion_routing_cli.py stage'). Each must accept a quoted
+    path and keep what it proves; the other routes still send unquoted commands, so both forms are read.
+    test_bo2400f_10i_release_wiring.py compares the store path with backslashes and already fails on Windows
+    without this change; compare it with forward slashes.
+  - >-
+    The halt has a status and wording of its own ('input refused, no command carried it') and no halt cause of
+    TQ-500g-1-xxxii.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "in P1 every command of the run that carries a path, the claim, recover, list, finish and knowledge-routing commands among them, receives each path whole, as one argument that names the intended file or folder, and the gate returns its own verdict"
+    needs_test: true
+    reason: "A path that is split or loses its backslashes stops a finished run before the gate starts."
+  - clause: "P2 and P3 halt before any command is run and before anything is claimed, with a message that names the refused value"
+    needs_test: true
+    reason: "An id with shell characters would run a command nobody wrote."
+  - clause: "P4 halts before the first command that would carry the id \"TQ-9102`date`\" and leaves nothing claimed"
+    needs_test: true
+    reason: "Ids read from the store are outside input as well, and a claim before the check would be left behind."
+  - clause: "P5 halts before the first command that would carry the path"
+    needs_test: true
+    reason: "A path with these characters cannot be carried safely in double quotes."
+  - clause: "no refused value is cleaned up and used instead"
+    needs_test: true
+    reason: "A cleaned value could name other work than the one asked for."
+  - clause: "the halt says that the input was refused and that no command carried it; it is not called a gate refusal"
+    needs_test: true
+    reason: "Calling it a gate refusal would send the operator to the tests."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- reason: "P1 covers every command that carries a path, not only claim, recover, list and finish: the two knowledge-routing commands pass the workspace unquoted as well, recover carries only the workspace and claim only the AC store. Paths can name files as well as folders, so the clause says 'the intended file or folder'."
+  date: '2026-12-23'
+  by: business-analyst
+  directed_by: "finding of the test-design stage (2026-12-22), adopted by the plan-feature run; to be shown to the user at the final gate"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (3). THE CLAIM COMMAND IS INCLUDED because it runs earlier on
+  the same runner: with a space in the path the lane stops there and never
+  reaches the gate.
+
+  NOT COVERED, STAYS OPEN IN KI-BO-20261021: the red-baseline commands of
+  /build-feature and the single-ticket route. The request limits the change to
+  the fast lane.
+
+  REGRESSION PROOF: drive the real workflow body for P1 to P5; for P1 execute the recorded
+  commands through a real shell on a repository in a folder with a space.
+  Precedent: test_tq500g1vi_review.py. Wrong versions: only the finish command
+  quoted; the store's ids left unchecked.
+test_spec:
+  - name: test_xxx_spaced_workspace_reaches_the_real_scripts_as_one_argument
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: >-
+      Workspace is a real fixture repository in a folder named 'My Projects', handed to the lane with
+      backslashes on Windows; the drive is resumed (created false) and runs through to the pull request. The
+      recorded claim, recover, list and finish commands, and the knowledge-routing stage and observe command
+      lines taken from their dispatch prompts, are executed in a real shell with only the script path (and
+      interpreter) swapped. Each path they carry, the script path and --working-dir included, arrives whole,
+      as one argument with forward slashes that names the intended file or folder under that workspace
+      (recover carries only --test-root, claim only --ac-root). Claim claims the id, finish returns a verdict,
+      and both knowledge-routing commands act on that workspace.
+    proves_clause: in P1 every command of the run that carries a path, the claim, recover, list, finish and knowledge-routing commands among them, receives each path whole, as one argument that names the intended file or folder, and the gate returns its own verdict
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, send the claim command's --ac-root path without its double quotes
+      - in fast-lane-ship.js, send the wrong-version finish command's --test-root path without its double quotes
+      - in fast-lane-ship.js, keep the workspace path's backslashes in the wrong-version commands instead of turning
+        them into forward slashes
+      - in fast-lane-ship.js, send the knowledge-routing stage command's --working-dir path without its double quotes
+      - in fast-lane-ship.js, send the knowledge-routing observe command's --working-dir path without its double quotes
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_recorded_commands_quote_every_path
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: >-
+      Every command that carries a path in a full passing drive and in a halting drive with a spaced workspace
+      (resolve, producibility, claim, red and green gates, changelog payload, knowledge-routing stage and
+      observe, scratch item, wrong-version, mark_done, catch-up, release), whether dispatched as a command or
+      written into a prompt, splits with shlex so that each path is whole in one token that names the intended
+      file or folder.
+    proves_clause: in P1 every command of the run that carries a path, the claim, recover, list, finish and knowledge-routing commands among them, receives each path whole, as one argument that names the intended file or folder, and the gate returns its own verdict
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, send the release command's --ac-root path without its double quotes
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_hostile_run_id_halts_before_any_dispatch
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'args.ac ''TQ-9101; echo extra'' and ''TQ-9101$(whoami)'': no agent dispatch at all, and the message
+      quotes the refused value unchanged.'
+    proves_clause: P2 and P3 halt before any command is run and before anything is claimed, with a message that
+      names the refused value
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, skip the character check on the run's own id before the Worktree phase
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_hostile_id_from_the_store_halts_before_claim
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'The resolver reply lists ''TQ-9101'' and ''TQ-9102`date`'': no producibility, claim or later command
+      is dispatched, no dispatched command or prompt after the resolver holds the backtick id, and no release is
+      needed.'
+    proves_clause: P4 halts before the first command that would carry the id "TQ-9102`date`" and leaves nothing
+      claimed
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, skip the character check on the build-set ids read from the resolver's list
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_hostile_workspace_path_halts_before_resolve
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Workspace answers whose path holds a double quote, a dollar sign, a backtick and a line break,
+      one run each: nothing carrying the path is dispatched after the workspace step and nothing is claimed.'
+    proves_clause: P5 halts before the first command that would carry the path
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, skip the character check on the workspace path before the resolve command
+      - in fast-lane-ship.js, accept a backtick in the workspace path check
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_refused_value_is_never_cleaned_and_used
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: For the hostile run id and the hostile store id, no later dispatch carries a stripped form of it
+      (for example 'TQ-9102date' or 'TQ-9101'), and the run does not reach claim.
+    proves_clause: no refused value is cleaned up and used instead
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, remove the shell characters from a refused build-set id and go on with the cleaned
+        id
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxx_refusal_is_named_input_refused_not_a_gate_refusal
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The halt payload says input refused and that no command carried it, has no gate 'wrong_version_gate',
+      no wrong_version_cause and no 'refused by the gate' wording.
+    proves_clause: the halt says that the input was refused and that no command carried it; it is not called a gate
+      refusal
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxx_lane_body_refuses_and_accepts_through_the_real_workflow
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'The real template under the harness with args: a plain id reaches resolve, a hostile id returns
+      the refusal with zero dispatches.'
+    proves_clause: P2 and P3 halt before any command is run and before anything is claimed, with a message that
+      names the refused value
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_tq500g1v_route_halts.py
+  - unit_tests/workflows/test_tq500g1vi_review.py
+  - unit_tests/workflows/_tq500g1v_fixtures.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the claim, resolve, gate and wrong-version commands with the paths and ids pasted in unquoted.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js

@@ -1,0 +1,236 @@
+id: TQ-500g-1-xxxvi
+components:
+  - testing_quality
+  - build_orchestration
+  - agent_registry
+title: "An agent may hold Write without the verification flag only when it declares one named file as its only output; every other case is refused"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given these agent templates, none of which declares that it verifies its
+    work —
+      E1: may read and write, and declares its input "reply_file", a file path,
+          as the only thing it writes,
+      E2: as E1, and may also run commands,
+      E3: as E1, and may also edit files,
+      E4: as E1, but the file it declares is not one of its own inputs,
+      E5: as E1, and signs off a phase,
+      E6: may read and write, and declares no such file,
+      E7: may only read, and declares such a file,
+    and E8, as E1, which also declares that it verifies its work,
+  When the package's agent templates are checked during the build,
+  Then E1 is accepted,
+    And E2, E3, E4, E5, E7 and E8 are each refused with a message that names
+      the template and the condition it breaks,
+    And E6 is refused exactly as today,
+    And E1 is accepted because of what it declares, and stays accepted under
+      another agent's name,
+    And the check of the package's own templates names every agent that uses the
+      exception, so an agent added to that list is a deliberate change,
+    And every template that does not use the exception is judged as before.
+depends_on:
+  - TQ-500g-1
+doc_links:
+  - path: scripts/registry_verification_flags.py
+    relationship: modifies
+    status: exists
+    relevance: "Holds the three present rules on write tools and the verification flag."
+  - path: docs/reference/agent-template-frontmatter.md
+    relationship: modifies
+    status: exists
+    relevance: "Describes the template keys; gains the new one."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: llm-expert
+    ac_id: TQ-500g-1-xxiii
+    contract: >-
+      The template key writes_only_input: <input name>. With it, a template whose tools are Write, or Read and
+      Write, passes the build without requires_verification: true.
+expects_from: null
+declared_files:
+  - path: scripts/registry_verification_flags.py
+    state: existing
+  - path: docs/reference/agent-template-frontmatter.md
+    state: existing
+it_requirements:
+  - >-
+    THE RULE, needed before TQ-500g-1-xxiii can build: a stated exception in scripts/registry_verification_flags.py. A template may hold Write without requires_verification:
+    true only when ALL of this is true: its frontmatter has writes_only_input: <name>; that name is an entry of
+    its own inputs list with type file_path; its tools are Write, or Read and Write, and nothing else (no Edit, no
+    Bash, no Agent, no Skill, no MCP tool); signoff is false; requires_verification is not true. The key on any
+    template that misses one condition is an error that names the condition. No agent name appears in the rule.
+    The three present rules stay as they are for every other template.
+  - >-
+    Reason for that form: the verification block asks for a git diff, which needs Bash, and the file it would
+    check is ignored by git and would not appear in the diff. The exception therefore gives up no check that could
+    have worked. validate_verification_flags(template_dir) and validate_agent_registry(package_root) keep their
+    signatures. The commit hook check_agent_verification_consistency.py judges only the opposite case (true
+    without an edit tool) and needs no change. The key is a build directive: confirm that template_compiler.py
+    strips it from the compiled agent like other unknown keys. Document it in
+    docs/reference/agent-template-frontmatter.md.
+  - >-
+    Test of the exception: the real validator on small template folders, one valid and one per broken condition,
+    plus one assertion that the package's real templates hold exactly the templates expected to use the key, so a
+    second user of the exception is a deliberate change.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+test_intent:
+  - clause: "E1 is accepted"
+    needs_test: true
+    reason: "Without the exception the build refuses test-breaker's template."
+  - clause: "E2, E3, E4, E5, E7 and E8 are each refused with a message that names the template and the condition it breaks"
+    needs_test: true
+    reason: "Each condition left out would widen the exception without anyone noticing."
+  - clause: "E6 is refused exactly as today"
+    needs_test: true
+    reason: "The present rule must not be weakened for other agents."
+  - clause: "E1 is accepted because of what it declares, and stays accepted under another agent's name"
+    needs_test: true
+    reason: "A rule tied to one name would hide the conditions."
+  - clause: "the check of the package's own templates names every agent that uses the exception, so an agent added to that list is a deliberate change"
+    needs_test: true
+    reason: "A second user of the exception must be seen in review."
+  - clause: "every template that does not use the exception is judged as before"
+    needs_test: true
+    reason: "All other agents rely on the present three rules."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22: test-breaker writes its reply file with Write but no
+  Bash (TQ-500g-1-xxiii), and the exception this needs gets a criterion of its
+  own. It was a technical note inside TQ-500g-1-xxii before.
+
+  The permission itself still reaches further than the one file; a build check
+  cannot see what an agent does at run time. TQ-500g-1-xxiii covers its conduct.
+
+  Wrong versions: the condition on inputs, on commands or on sign-off dropped;
+  the agent's name used in place of the conditions.
+test_spec:
+  - name: test_one_declared_output_file_with_read_and_write_is_accepted
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'validate_verification_flags on a temp template folder: E1 (tools Read, Write; inputs holds reply_file
+      of type file_path; writes_only_input: reply_file; signoff false) and E1 with tools Write only give no error.'
+    proves_clause: E1 is accepted
+    code_file: scripts/registry_verification_flags.py
+    in_scope_files:
+      - scripts/registry_verification_flags.py
+  - name: test_each_broken_condition_is_refused_naming_template_and_condition
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'One template per case, parametrised: E2 (plus Bash; also a case with Agent), E3 (plus Edit), E4
+      (name not among its inputs; and an input of another type), E5 (signoff true), E7 (tools Read only), E8 (requires_verification
+      true). Each yields an error naming the template file, holding ''writes_only_input'' and naming the broken
+      condition (Bash or tools, Edit, inputs, file_path, signoff, tools, requires_verification).'
+    proves_clause: E2, E3, E4, E5, E7 and E8 are each refused with a message that names the template and the condition
+      it breaks
+    code_file: scripts/registry_verification_flags.py
+    must_catch:
+      - drop the inputs condition (writes_only_input need not name one of the template's own inputs) in registry_verification_flags.py
+      - drop the file_path type condition on the named input in registry_verification_flags.py
+      - add Bash to the tools an excepted template may hold in registry_verification_flags.py
+      - drop the signoff condition in registry_verification_flags.py
+      - drop the requires_verification-is-not-true condition in registry_verification_flags.py
+      - validate_verification_flags skips every template that carries writes_only_input, whatever else it declares (registry_verification_flags.py)
+    in_scope_files:
+      - scripts/registry_verification_flags.py
+  - name: test_write_without_flag_or_key_is_refused_with_todays_message
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'E6 beside E1: E6 gets exactly "Template ''<name>'' has Edit/Write in tools but lacks requires_verification:
+      true." and E1 gets nothing.'
+    proves_clause: E6 is refused exactly as today
+    code_file: scripts/registry_verification_flags.py
+  - name: test_exception_follows_the_declaration_not_the_agent_name
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The same E1 content under the file names test-breaker.md and another-agent.md is accepted in both;
+      a test-breaker.md without the key is refused.
+    proves_clause: E1 is accepted because of what it declares, and stays accepted under another agent's name
+    code_file: scripts/registry_verification_flags.py
+    must_catch:
+      - the exception is granted to the template named test-breaker instead of by its declared conditions (registry_verification_flags.py)
+    in_scope_files:
+      - scripts/registry_verification_flags.py
+  - name: test_package_templates_using_the_exception_are_exactly_the_expected_ones
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: 'Read the real templates/agents frontmatter: the set of templates carrying writes_only_input is
+      within {''test-breaker''} (TQ-500g-1-xxiii adds it), so a second user fails here. Run the real validator on
+      a copy of that folder with one added E1 template: no error.'
+    proves_clause: the check of the package's own templates names every agent that uses the exception, so an agent
+      added to that list is a deliberate change
+    code_file: scripts/registry_verification_flags.py
+  - name: test_templates_without_the_key_are_judged_as_before
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Beside an accepted E1, the three present rules give their exact present messages: Edit without
+      the flag, the flag without Edit or Write, the flag without Bash. The real templates folder yields no error.'
+    proves_clause: every template that does not use the exception is judged as before
+    code_file: scripts/registry_verification_flags.py
+  - name: test_registry_validation_applies_the_exception_end_to_end
+    target_dir: unit_tests/reference/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'validate_agent_registry (what the build calls) on a temp package root holding copies of config/agent_registry.json
+      and templates/agents plus an E1 and an E2 template: no verification error names E1, one names E2 and writes_only_input.
+      No build.py is started.'
+    proves_clause: E1 is accepted
+    code_file: scripts/registry_validator.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/registry_verification_flags.py
+  - scripts/registry_validator.py
+  - docs/reference/agent-template-frontmatter.md
+  - unit_tests/build_orchestration/test_tq500g1vi_registry.py
+  - unit_tests/reference/test_bo4500d_1_reference_page.py
+file_findings:
+  - file: scripts/registry_verification_flags.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: validate_verification_flags implements the three rules on write tools and the verification flag.
+    decision: null
+  - file: docs/reference/agent-template-frontmatter.md
+    verdict: describes, does not implement
+    line_range: 83-98
+    found_in: null
+    reason: It describes the template keys and the verification flag in prose but no code in it enforces any rule.
+    decision:
+      choice: assignment stands
+      reason: "The page stays in this record as its documentation update and gains the new key beside requires_verification."
+      by: it-po
+file_findings_opened_files:
+  - scripts/registry_verification_flags.py
+  - docs/reference/agent-template-frontmatter.md

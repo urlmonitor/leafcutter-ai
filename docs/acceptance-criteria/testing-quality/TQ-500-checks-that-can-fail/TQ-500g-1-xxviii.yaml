@@ -1,0 +1,251 @@
+id: TQ-500g-1-xxviii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The step says openly that it runs deliberately weakened versions of the code to test the tests, and keeps the prepared versions for review"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the work BO-9200 changes open_pr.py, and 16 wrong versions of it are
+    prepared, one of them "skip the account check",
+  When the gate's finish step is run on the reply file for that work, and ends
+    in one of these ways: it passes, a wrong version survives, it times out, or
+    the reply is refused,
+  Then the command line itself can carry the statement "runs deliberately
+      weakened copies of the code, to test the tests", and the gate accepts
+      that wording and no other in that place,
+    And the first line on its error stream and its result make the same
+      statement,
+    And the result names each wrong version, the file it alters, and where the
+      prepared versions can be read,
+    And after each of the four endings the reply as it was received and every
+      prepared version are still there to read, also after a later round of the
+      same work has prepared its own,
+    And none of them appears in the repository's change status, so none can be
+      committed with the work.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-xv
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxiv
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Why the text is flagged, and the warning not to tell the runner to ignore safety checks."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-xv.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "Already keeps earlier manifests; this adds the reply as received and the refused and timed-out endings."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "Where the prepared versions are documented."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      The fixed statement as a part of the finish command line, and a result that names the wrong versions and where they are kept.
+expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    state: existing
+  - path: scripts/build_orchestration/_wvw_write.py
+    state: existing
+  - path: scripts/build_orchestration/_wvg_rounds.py
+    state: to_be_created
+it_requirements:
+  - >-
+    The statement is one constant in Python: 'runs deliberately weakened copies of the code, to test the tests'.
+    finish gains an optional --statement flag that accepts exactly this text; any other text is refused before
+    anything runs, with the accepted text in the message. The flag changes nothing else and turns no check off.
+    Routes that do not pass it keep their present command.
+  - >-
+    The first line on the error stream carries the statement, before the sweep and also when the input is refused.
+    The answer gains the additive keys statement and prepared_versions ([{name, files: [path], source}]), and kept
+    ({reply, versions}: absolute paths, null when that thing does not exist), in every shape the gate prints, the
+    timed-out and the internal-error one included.
+  - >-
+    A path the answer names stays valid. Today an earlier manifest is moved to history/<NNNN>/ by the next round
+    (_wvw_write._keep_earlier), which would break it: write each round's manifest and copies where they stay, or
+    name a place that does not move. Pins, plan and the manifest_path contract with the runner keep working.
+  - >-
+    The reply is kept as received, byte for byte, warning line included, also for a refused reply and for a reply
+    on standard input. Nothing here deletes a reply or a prepared version; they go when the workspace is cleared.
+  - >-
+    All kept places are the round folder of TQ-500g-1-xxii or lie under the git directory, so none shows in the
+    change status.
+  - >-
+    The answer names files and wrong versions, never replacement text.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "the command line itself can carry the statement \"runs deliberately weakened copies of the code, to test the tests\", and the gate accepts that wording and no other in that place"
+    needs_test: true
+    reason: "Free text in this place would let a caller word the command so that a check is avoided."
+  - clause: "the first line on its error stream and its result make the same statement"
+    needs_test: true
+    reason: "Whoever reads only the log or only the result must be told the same."
+  - clause: "the result names each wrong version, the file it alters, and where the prepared versions can be read"
+    needs_test: true
+    reason: "A result that names no place makes the review of the versions impossible."
+  - clause: "after each of the four endings the reply as it was received and every prepared version are still there to read, also after a later round of the same work has prepared its own"
+    needs_test: true
+    reason: "The endings without a pass are the ones in which somebody needs to read the versions."
+  - clause: "none of them appears in the repository's change status, so none can be committed with the work"
+    needs_test: true
+    reason: "A prepared version in the change status could be committed as code."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- reason: "depends_on gains TQ-500g-1-xxiv: the ending 'it times out' needs the overall time limit and the timed-out answer of that record. Criteria unchanged."
+  date: '2026-12-23'
+  by: business-analyst
+  directed_by: "finding of the test-design stage (2026-12-22), adopted by the plan-feature run; to be shown to the user at the final gate"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22 (b): with the reply in a file, a safety check that
+  reads the command no longer sees the altered code. The user accepted that only
+  with stated limits. This AC is the openness limit: whoever or whatever reads
+  the command is told what it does and where the content can be inspected.
+
+  The statement must stay true and plain. Do not shorten it to a neutral phrase
+  such as "runs the gate"; that would be wording chosen to avoid a check.
+
+  REGRESSION PROOF: run the real gate for each ending and open the files the result
+  names. Wrong versions: versions removed after a pass; the statement missing
+  from a refused result.
+test_spec:
+  - name: test_only_the_exact_statement_is_accepted
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: finish --statement 'runs deliberately weakened copies of the code, to test the tests' runs and
+      gives the same verdict as without it (a survivor still refuses). Any other text (a shortened one, one with
+      a trailing word, empty) exits non-zero before anything runs (no work or run folder) and the message holds
+      the accepted text.
+    proves_clause: the command line itself can carry the statement "runs deliberately weakened copies of the code,
+      to test the tests", and the gate accepts that wording and no other in that place
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - finish accepts any --statement text (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_first_error_line_and_result_carry_the_statement_also_when_refused
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'For a passing run, an unreadable reply and a refused --statement: the first line of stderr holds
+      the statement; for the first two the answer''s statement key equals it.'
+    proves_clause: the first line on its error stream and its result make the same statement
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the statement line is written only after the input has been accepted (wrong_version_gate.py)
+      - the answer returned when the writer stopped has no statement key (wrong_version_gate.finish)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_result_names_each_wrong_version_its_file_and_where_to_read_it
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Work BO-9200 changing open_pr.py with 16 named wrong versions, one 'skip the account check', finish
+      on the list step's reply file. prepared_versions lists all 16 names each with files ['open_pr.py'] and a source,
+      kept.reply and kept.versions are existing paths, the versions there hold each altered content, and no replacement
+      text is in the answer.
+    proves_clause: the result names each wrong version, the file it alters, and where the prepared versions can
+      be read
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_reply_and_versions_remain_after_every_ending_and_a_later_round
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Endings: pass, survivor, timed out (--limit-seconds, from TQ-500g-1-xxiv), refused reply with
+      a warning line, and the same on stdin. After each, kept.reply holds the bytes received and the paths named
+      hold the versions; after a second round of the same work the first answer''s paths still hold the first round''s
+      content.'
+    proves_clause: after each of the four endings the reply as it was received and every prepared version are still
+      there to read, also after a later round of the same work has prepared its own
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the prepared copies are deleted after a passing verdict (wrong_version_gate.py)
+      - the reply is kept only after it has been parsed successfully (where finish keeps the reply)
+      - each round writes its manifest and copies at the one current place again and moves the earlier round's into
+        history/ (_wvw_write.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvw_write.py
+      - scripts/build_orchestration/_wvg_rounds.py
+  - name: test_nothing_kept_appears_in_the_change_status
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Sandbox with no ignore rule for .leafcutter: after each ending git status --porcelain --untracked-files=all
+      is the same as before and git add -A --dry-run names no kept file.'
+    proves_clause: none of them appears in the repository's change status, so none can be committed with the work
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_finish_cli_with_statement_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'list, then the production finish command line with --statement on the named reply file: exit 0,
+      statement first on stderr and in the one JSON object.'
+    proves_clause: the command line itself can carry the statement "runs deliberately weakened copies of the code,
+      to test the tests", and the gate accepts that wording and no other in that place
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_write.py
+  - scripts/build_orchestration/_wvw_list.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+file_findings:
+  - file: scripts/build_orchestration/wrong_version_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the finish command line and the answer that must state what the step does.
+    decision: null
+  - file: scripts/build_orchestration/_wvw_write.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It writes the prepared versions and moves earlier rounds into history, which decides whether a named
+      path stays.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_write.py

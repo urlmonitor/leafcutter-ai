@@ -123,7 +123,11 @@ test_rationale: Being cut short is simulated with a pytest double at the runner'
   genuinely altered worktree.
 origin_agent: business-analyst
 created: 2026-09-28
-amended_by: []
+amended_by:
+- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built. The runner alters the workspace file in place today and puts it back, which is what these criteria describe. The user decided on 2026-12-22 that altered code runs only in a throwaway copy outside the workspace. X1, X2 and X3 then need no put-back of workspace files; a cut-short run is still reported as not run, and code left altered by an older run is still put back by the recovery step. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords them and their tests."
+  date: '2026-12-22'
+  by: business-analyst
+  directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"
 superseded_by: null
 covered_by: []
 implemented_by: []

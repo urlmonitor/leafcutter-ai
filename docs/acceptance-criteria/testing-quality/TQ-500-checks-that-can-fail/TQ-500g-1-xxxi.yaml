@@ -1,0 +1,356 @@
+id: TQ-500g-1-xxxi
+components:
+  - testing_quality
+  - build_orchestration
+title: "The fast lane waits for a slow gate run to end, and never takes a reply without an exit status for the end of the step"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run whose gate has an overall limit of 3600 seconds,
+    and the command runner's first reply is one of —
+      W1: "the command was moved to the background", with no exit status, while
+          the gate goes on for 25 minutes and then passes,
+      W2: the same, and the gate then reports a surviving wrong version,
+      W3: a reply with no output at all, although the gate has ended and
+          passed,
+      W4: no exit status, and the gate's process is gone without an answer,
+      W5: no exit status, and the gate is still said to be running after its
+          own limit has passed,
+  When the lane reads the reply,
+  Then in W1 the lane keeps waiting, and after the gate has ended it goes on to
+      commit and pull request,
+    And in W2 it stops with the runner's report,
+    And in W3 it takes the gate's kept answer and goes on,
+    And W4 halts as a relay failure that says the gate ended without an answer,
+    And W5 halts as timed out no earlier than the gate's own limit and no later
+      than 5 minutes after it,
+    And in none of the five is the gate started a second time,
+    And in none of the five is anything committed before the gate's own answer
+      has been read,
+    And while it waits the lane reports the gate's latest progress line.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxiv
+  - TQ-500g-1-xxvi
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (b), run wf_c8675472-b9c: 120-second limit, no exit status."
+  - path: templates/agents/command-step-runner.md
+    relationship: relates-to
+    status: exists
+    relevance: "Says nothing about long-running commands today."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "Reads any reply without a JSON line as the end of the step."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: relates-to
+    status: exists
+    relevance: "What may still change in this route."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: TQ-500g-1-xxiv
+    contract: >-
+      The gate's stated overall limit, and an answer of its own when that limit is reached.
+  - ac_id: TQ-500g-1-xxvi
+    contract: >-
+      running / final answer / ended without an answer / no such run, asked without running anything.
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    No new _shared block, no adoption of WRONG-VERSION-STEPS or any other existing block, no dispatch through
+    shell-runner. Rules live in Python; the lane only dispatches, reads the answer and halts. Merge origin/main
+    first: PR #1560 is merged and added 28 lines after the commit phase.
+  - >-
+    Size: fast-lane-ship.js holds 1311 counted lines at efff94a95 and 1336 on origin/main 11be383f6, against a
+    limit of 1000, and may not grow. Comments and blank lines do not count, so deleting comments pays for nothing.
+    Pay in the same commit with: the decline blocks of the changelog and the commit step, folded into the helper
+    of TQ-500g-1-xxx, and the separate last-JSON-line reader where the inlined parseStepJson does the same.
+  - >-
+    HOW THE LANE WAITS (decided): short questions, not one long call. The first command is finish --wait 90 with
+    the list's run_id; while the answer is not final the lane sends ask --wait 90 for the same run_id through
+    command-step-runner. Ninety seconds end inside the runner's default limit of 120, so neither the runner nor
+    its template has to change. A longer slice would rest on the runner choosing a longer tool limit, which
+    nothing guarantees, and 600 seconds is that limit's ceiling. Cost: about 40 small dispatches for a run that
+    uses all 3600 seconds, about 17 for 25 minutes, one for a run under 90 seconds.
+  - >-
+    Only two things end the waiting as the gate's answer: an object with a boolean gate_passed, or state
+    ended_without_answer or no_such_run. A reply without an exit status, with empty output or saying that the
+    command went to the background is a lost reply and leads to the next question; it is never read as the end, as
+    a pass or as a decline. Note that classifyStepReply reads a missing exit status as a decline, so it must not
+    judge this step alone.
+  - >-
+    The lane has no clock. It takes limit_seconds and limit_passed from the answer, halts as timed out when a run
+    is still 'running' with limit_passed true, and holds no limit of its own. Ask returns at the latest 60 seconds
+    after the gate's limit, which keeps W5 inside its 5 minutes.
+  - >-
+    Bounded: five lost replies in a row halt as a relay failure, and the number of questions is capped from
+    limit_seconds plus 300 seconds. A stated decline of a question ends the waiting at once (TQ-500g-1-xxxii); the
+    message then says that the run goes on until its own limit and how to ask for its answer.
+  - >-
+    finish is sent once. No later command of the lane starts a run, and nothing is committed or released while a
+    run is still going and can still be asked.
+  - >-
+    Each new progress line is reported with log(), the workflow's own output; a line that has not changed is not
+    repeated.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+  - >-
+    The lane takes run_id from the list answer (TQ-500g-1-xxvi); a list answer without it halts as a list failure,
+    as one without reply_file does.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, all in unit_tests/workflows/. _tq500g1v_fixtures.py: list_reply
+    gains run_id, and a scripted answer for the label fastlane-wv-ask is added to green_labels and
+    wrong_version_passing. test_tq500g1v_route_halts.py, test_refused_or_unparseable_command_replies_fail_closed:
+    for the finish step the replies null, 'not json', empty, no gate_passed, and a gate_passed that is a string or
+    a number are now lost replies, followed by questions; the test must script those as lost too and still see one
+    finish, a halt and no commit. The declined case stays as it is.
+test_intent:
+  - clause: "in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request"
+    needs_test: true
+    reason: "The lost run was one in which the gate was still working and later passed."
+  - clause: "in W2 it stops with the runner's report"
+    needs_test: true
+    reason: "Waiting must not turn a survivor into a pass."
+  - clause: "in W3 it takes the gate's kept answer and goes on"
+    needs_test: true
+    reason: "An empty reply after a passed gate is finished work that must not be lost."
+  - clause: "W4 halts as a relay failure that says the gate ended without an answer"
+    needs_test: true
+    reason: "A dead gate must end the waiting and be named as such."
+  - clause: "W5 halts as timed out no earlier than the gate's own limit and no later than 5 minutes after it"
+    needs_test: true
+    reason: "A halt before the gate's own limit loses work, and an open end would block the lane."
+  - clause: "in none of the five is the gate started a second time"
+    needs_test: true
+    reason: "A second start would run two gates on one workspace and one database."
+  - clause: "in none of the five is anything committed before the gate's own answer has been read"
+    needs_test: true
+    reason: "A commit before the answer would make the gate worthless."
+  - clause: "while it waits the lane reports the gate's latest progress line"
+    needs_test: true
+    reason: "Without the line a long wait looks like a hang."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  BEHAVIOUR WANTED (4), lane part. HOW it waits is the IT PO's call: a runner
+  told to use its longest limit and wait, or short questions to -xxvi through
+  the runner the lane already uses. The shell tool allows at most 600 seconds in
+  one call, so one longer call alone cannot cover 3600.
+
+  REGRESSION PROOF: drive the real workflow body with a scripted runner for W1 to W5, with
+  the kept answers produced by the real gate on small limits. Wrong versions: a
+  missing exit status read as failure; the gate dispatched twice.
+test_spec:
+  - name: test_xxxi_w1_background_reply_is_waited_out_then_ships
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'First finish reply ''the command was moved to the background'' with no exit status, then several
+      ''running'' answers, then the passing answer: commit and pull request follow, and only after the passing answer.
+      The follow-up question uses the label fastlane-wv-ask on command-step-runner with the list''s run_id.'
+    proves_clause: in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, read a finish reply without an exit status as the end of the step and halt
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_w2_survivor_after_waiting_stops_with_the_report
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'As W1 but the final answer is the runner''s own survivor verdict: halt naming test and wrong version,
+      no commit.'
+    proves_clause: in W2 it stops with the runner's report
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, go on to the commit phase when a fastlane-wv-ask answer is final, without reading
+        its gate_passed
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_w3_empty_reply_takes_the_kept_answer
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Finish reply with empty output; the question returns the kept passing answer; the run ships.
+    proves_clause: in W3 it takes the gate's kept answer and goes on
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, halt on a finish reply with empty output instead of asking for the kept answer
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_w4_gate_gone_halts_as_relay_failure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'The question answers state ''ended_without_answer'': halt with wrong_version_cause ''relay failure''
+      saying the gate ended without an answer; no further question.'
+    proves_clause: W4 halts as a relay failure that says the gate ended without an answer
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, keep asking after an answer whose state is ended_without_answer
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_w5_times_out_only_when_the_gate_says_limit_passed
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Scripted questions: many ''running'' with limit_passed false, then limit_passed true. The lane
+      keeps asking through all the false ones and halts ''timed out'' at the first true one. A second case that
+      loses five replies in a row halts as relay failure.'
+    proves_clause: W5 halts as timed out no earlier than the gate's own limit and no later than 5 minutes after
+      it
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, halt as timed out on a running answer whose limit_passed is false
+      - in fast-lane-ship.js, ignore limit_passed on a running answer and keep asking
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_finish_is_dispatched_once_in_all_five
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Parametrized over W1 to W5: exactly one dispatched command contains ''wrong_version_gate.py finish'';
+      all others are questions. Holds today for a halting lane, so it carries no alias name.'
+    proves_clause: in none of the five is the gate started a second time
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, send the finish command again after a lost reply instead of asking for the kept answer
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_nothing_is_committed_before_the_gates_own_answer
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Parametrized over W1 to W5 and over an answer with gate_passed false: no commit, mark_done or
+      release dispatch precedes the final answer, and none but release follows an answer that is not a pass.'
+    proves_clause: in none of the five is anything committed before the gate's own answer has been read
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, drop the boolean-gate_passed condition of the waiting loop, so that an answer whose
+        state is running ends the wait and goes on to commit
+      - in fast-lane-ship.js, send the commit dispatch without waiting for the wrong-version finish step's answer
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxi_latest_progress_line_is_reported_once
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Running answers with progress lines A, A, B: the lane''s log output holds A once and B once, in
+      order. The harness log() is a no-op today: drive a temp copy of the template that first reassigns log to record
+      each message as an agent() call (or add a logs field to the harness), and assert on the recorded messages.'
+    proves_clause: while it waits the lane reports the gate's latest progress line
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxi_recorded_wait_and_ask_commands_work_on_the_real_gate
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Fixture repository: execute the recorded finish --wait --run command (with a small --limit-seconds
+      appended) and the recorded ask commands for real; feed the real kept answers back into a second drive as the
+      scripted replies and assert it ships on a real pass.'
+    proves_clause: in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1vi_review.py
+  - name: test_xxxi_lane_body_waits_through_a_lost_reply
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'The real template under the harness: a lost first reply leads to a fastlane-wv-ask dispatch and
+      then to the commit dispatch.'
+    proves_clause: in W1 the lane keeps waiting, and after the gate has ended it goes on to commit and pull request
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxi_list_answer_without_run_id_halts_as_list_failure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Parametrized over a list answer with run_id absent, null and empty, each otherwise complete (reply_file
+      present, once with a name to prepare and once with nothing to prepare): the lane halts with wrong_version_step
+      ''list'', releases the claimed requirements and dispatches no test-breaker, no finish, no question and no
+      commit. Control: the same answer with a run_id ships.'
+    proves_clause: in none of the five is anything committed before the gate's own answer has been read
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, drop the run_id condition on the list answer, so an answer without run_id goes on
+        to test-breaker and finish
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_tq500g1v_route_halts.py
+  - unit_tests/workflows/test_tq500g1vi_review.py
+  - unit_tests/workflows/_tq500g1v_fixtures.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its wvStep reads any finish reply without a JSON line as the end of the step.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js

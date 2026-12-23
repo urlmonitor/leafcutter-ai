@@ -1,0 +1,625 @@
+id: TQ-500g-1-xxvii
+components:
+  - testing_quality
+  - build_orchestration
+title: "Altered code is applied and run only in a throwaway copy outside the workspace, and the workspace never holds a wrong version"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a workspace whose uncommitted work changed refresh_config.py and added
+    the new file retry_rules.py,
+    and test T1, which names "drop the retry_due condition" and fails under it,
+    and test T2, which reads refresh_config.py from the workspace's own folder
+      whatever folder it is started in,
+  When the wrong-version runs are made for that work,
+  Then a copy of the code as written, uncommitted and new files included, is
+      made outside the workspace,
+    And every alteration is applied only in that copy: each named wrong
+      version, "the fix undone", and the check that an altered file still loads,
+    And at every moment of the runs, also while a test is running under a wrong
+      version, each file of the workspace is byte for byte the code as written,
+    And T1's result is the same as it was when the code was altered in place:
+      caught,
+    And T2 is reported as invalid because it ran the workspace's code and not
+      the altered copy; it is reported neither as caught nor as survived, and
+      the work stays unfinished,
+    And when the runs are killed under a wrong version, the workspace needs no
+      putting back, and the next run removes the copy that was left behind,
+    And when the copy cannot be made, no wrong version is run, the work does
+      not pass, and the reason is given; the workspace is never altered
+      instead,
+    And when the ignored files to copy are together larger than the size limit,
+      2 GB unless the user sets another, no copy is made and the reason names
+      the largest folder and its size,
+    And when the runs end in any other way the copy is removed, and a copy that
+      cannot be removed is named in the result,
+    And a wrong version put into the test database is still put back and
+      checked after each run, as TQ-500g-2-i requires,
+    And code left altered by a run made before this change is still put back by
+      the recovery step.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-i
+  - TQ-500g-1-iii
+  - TQ-500g-1-xiii
+  - TQ-500g-2-i
+doc_links:
+  - path: scripts/build_orchestration/_wvr_gate.py
+    relationship: relates-to
+    status: exists
+    relevance: "Today the alteration is written into the workspace file and put back from a journalled copy."
+  - path: scripts/build_orchestration/_wvp_checks.py
+    relationship: relates-to
+    status: exists
+    relevance: "The load check also alters the workspace file in place today."
+  - path: scripts/build_orchestration/_cs_runs.py
+    relationship: relates-to
+    status: exists
+    relevance: "Precedent: the sweep runs its before side in an exported folder outside the workspace."
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-iii.yaml
+    relationship: relates-to
+    status: exists
+    relevance: "The done put-back AC this one amends."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "The workaround already applied by hand: a copy outside the workspace."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      Runs in which the workspace is never altered. The file route may not ship before this holds.
+expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/wrong_version_runner.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_gate.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_pytest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_trace.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_vitest.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_verdict.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_db.py
+    state: existing
+  - path: scripts/build_orchestration/_wvp_checks.py
+    state: existing
+  - path: scripts/build_orchestration/_wvp_plan.py
+    state: existing
+  - path: scripts/build_orchestration/_wvr_copy.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_copy_files.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_origin.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_wvr_origin_plugin.py
+    state: to_be_created
+it_requirements:
+  - >-
+    ONE COPY PER STEP that alters code, not one per wrong version. The runner makes one copy per run; the list
+    step makes one only when a pinned or declared Python replacement needs the load check. In the copy the present
+    RunGate applies and puts back, with the copy as its root, so the verdict rules, the row words and the journal
+    code stay. The baseline (the code as written) also runs in the copy.
+  - >-
+    HOW THE COPY IS MADE (decided). Files: every tracked and every untracked, not ignored file (git ls-files -co
+    --exclude-standard), copied byte for byte from the workspace; a deleted tracked file stays absent. Git: a
+    repository of its own that borrows the workspace's objects read-only (git clone --shared --no-checkout), with
+    the workspace's refs, HEAD and index copied, no remote that points at the workspace, and a push address that
+    reaches nothing. git status, diff, log, commit and stash in a test then work and write only into the copy.
+    Never git worktree add: it shares refs and stash with the workspace. Measured on this repository on
+    2026-12-22: 17,294 files, 154 MB, 15 s to copy, 0.3 s to clone, 138 KB of git data.
+  - >-
+    IGNORED FILES (decided), copied as real files: (a) every ignored file and folder except those in (b) and (c),
+    so generated folders such as .leafcutter/ and .claude/ and local settings are there, and files with secrets
+    such as .env too (USER DECISION 2026-12-22: the copy is private to the user and removed after the run); (b) left out: virtual
+    environments, caches (__pycache__, .pytest_cache, .mypy_cache, .ruff_cache), .leafcutter/wrong-version/ and
+    .leafcutter/paused_runs/; (c) node_modules, copied only for the project folders of vitest tests in scope.
+    Measured: the generated folders here are about 25 MB; one real site's node_modules is 11,930 files and 178 MB.
+  - >-
+    Python environment: not copied. The interpreter is resolved once from the workspace and used for the runs in
+    the copy, with the copy's own import roots first on the import path, exactly as _cs_runs._run_both does for
+    the sweep's base side. Environment variables that name a path inside the workspace (PYTHONPATH, GIT_DIR,
+    GIT_WORK_TREE) are re-pointed to the copy or removed for the test process.
+  - >-
+    NO LINK INTO THE WORKSPACE: no symbolic link, junction or hard link in the copy leads to it. A link in the
+    workspace whose target lies inside the workspace is made again with its target inside the copy (pnpm layouts
+    consist of such links); a link that cannot be made is replaced by the copied content. The object store is the
+    one thing read from the workspace, and git never writes through it.
+  - >-
+    Size limit: 2 GB (2048 MB) for the ignored content that is copied. Above it no copy is made and the reason
+    names the largest folder that was to be copied, relative to the workspace and with forward slashes, and its
+    size. The size is written in megabytes of 1024 x 1024 bytes with one decimal, followed by the exact bytes:
+    '3.0 MB (3145728 bytes)'. The limit is one constant; the environment variable
+    LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB sets another (whole megabytes; any other value is refused by name).
+    USER DECISION 2026-12-22.
+  - >-
+    FAILS CLOSED: when something a test needs is missing in the copy, the baseline fails there and the work is
+    unfinished, never caught. The detail then names the ignored folders that were left out. A failure to make the
+    copy is never answered by altering the workspace.
+  - >-
+    WHERE: a new item of the scratch home (scripts/scratch.py new_item, owner = the process), or tempfile.mkdtemp
+    when that module is not deployed; refused when the place lies inside the workspace. The path is written to the
+    run's folder under <git-dir>/leafcutter/wrong-version-runs/ BEFORE the copy is made, and the copy carries a
+    marker file with the run id. The next run and the recover step remove a recorded copy only when its marker
+    matches and no live run owns it. Reuse _cs_runs._rmtree for read-only files. The copy is private to the user.
+  - >-
+    T2, WHICH CODE DID A TEST READ. A run counts only for the altered copy. While tests run, an audit hook
+    (sys.addaudithook) in the test process and, through an inherited import path, in the Python processes it
+    starts records every open or import of an altered file at its WORKSPACE path; such a test is 'invalid' with a
+    reason that says it ran the workspace's code. A test that would be reported as survived and started a process
+    the hook cannot see, or runs under vitest, is run once more with the altered file made unloadable in the copy:
+    if it still passes, it is 'invalid' because it was not shown to read the copy. The extra run is made for such
+    survivors only.
+  - >-
+    Test ids in the rows stay repository-relative and equal to today's, so pins, verdict records and reports do
+    not change. run_runner keeps its public signature (scripts/evals/produced_tests_runs.py calls it).
+  - >-
+    The recover step keeps putting back journals that name the workspace as their root (left by an older version).
+    New journals name the copy as their root; a killed run's copy is removed, not put back.
+  - >-
+    The database put-back and its check (TQ-500g-2-i) run as today. SQL is taken from the altered copy; the
+    connection setting is the workspace's.
+  - >-
+    Same change: the wording of TQ-500g-1-i, -iii and -xiii that describes altering in place, and the tests that
+    assert it. Their criteria are the business analyst's, so the builder asks for the new wording instead of
+    writing it. Suggested order of commits: the copy with its own tests; the runner and the fix undone; the load
+    check; the T2 check.
+  - >-
+    PR #1528 (open) builds a test-run step that can be pointed at an altered copy (TQ-700d-4). Do not build on it
+    now; keep the run call in one place (_wvr_pytest.run_selected) so that a later switch is one change.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, 1: fixtures that load the code under test from the workspace's
+    absolute path. After this change such a test is the T2 case and its row is 'invalid'. They must find the code
+    from their own file's place, as _tq500g1ix_fixtures.py and _tq500g1x_fixtures.py already do. All in
+    unit_tests/build_orchestration/: _tq500g1_fixtures.py (_HEADER, WORK in sys.path, and _probe, whose git calls
+    and file walk use WORK too), _tq500g1xiii_fixtures.py (_tests_py), _tq500g1xiv_fixtures.py (_PY_HEAD and
+    _SQL_HEAD) and _tq500g2ii_fixtures.py (the header's WORK line). Paths of logs and markers outside the
+    workspace stay absolute.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, 2: tests that expect the workspace file to be altered.
+    start_runner_until_altered in _tq500g1_fixtures.py waits for refresh_config.py in the workspace to differ and
+    would now wait 150 seconds and fail; it must wait for the test's own log to show an altered run. In
+    test_tq_500g_1_iii.py: test_resumed_drive_restores_altered_file_first (the kill now leaves the workspace as
+    written; the put-back is shown with a journal of the older version),
+    test_failed_put_back_stops_naming_the_copy (the test replaces the file in the copy) and
+    test_no_stash_and_no_other_file_changes (where the as-written copy is found). They follow the new wording of
+    TQ-500g-1-i, -iii and -xiii; until the business analyst has given it, do not weaken them.
+test_intent:
+  - clause: "a copy of the code as written, uncommitted and new files included, is made outside the workspace"
+    needs_test: true
+    reason: "A copy without the uncommitted work would test the code as it was before the fix."
+  - clause: "every alteration is applied only in that copy: each named wrong version, \"the fix undone\", and the check that an altered file still loads"
+    needs_test: true
+    reason: "One alteration left in place would keep the risk the user decided to remove."
+  - clause: "at every moment of the runs, also while a test is running under a wrong version, each file of the workspace is byte for byte the code as written"
+    needs_test: true
+    reason: "Only a check during a run can show that the workspace is never altered, since a put-back hides it afterwards."
+  - clause: "T1's result is the same as it was when the code was altered in place: caught"
+    needs_test: true
+    reason: "The new way of running must not change the verdict on a sound test."
+  - clause: "T2 is reported as invalid because it ran the workspace's code and not the altered copy; it is reported neither as caught nor as survived, and the work stays unfinished"
+    needs_test: true
+    reason: "A test that reads the workspace's correct code would be reported as a false survivor."
+  - clause: "when the runs are killed under a wrong version, the workspace needs no putting back, and the next run removes the copy that was left behind"
+    needs_test: true
+    reason: "A killed run is the case that could commit a wrong version, and it must leave nothing behind for good."
+  - clause: "when the ignored files to copy are together larger than the size limit, 2 GB unless the user sets another, no copy is made and the reason names the largest folder and its size"
+    needs_test: true
+    reason: "Without the limit a large node_modules fills the disk without a word."
+  - clause: "when the copy cannot be made, no wrong version is run, the work does not pass, and the reason is given; the workspace is never altered instead"
+    needs_test: true
+    reason: "Falling back to the workspace would bring the old risk back at the worst moment."
+  - clause: "when the runs end in any other way the copy is removed, and a copy that cannot be removed is named in the result"
+    needs_test: true
+    reason: "Copies left behind silently would fill the disk and keep weakened code around."
+  - clause: "a wrong version put into the test database is still put back and checked after each run, as TQ-500g-2-i requires"
+    needs_test: true
+    reason: "The database lies outside the copy and still needs its own put-back."
+  - clause: "code left altered by a run made before this change is still put back by the recovery step"
+    needs_test: true
+    reason: "A workspace left altered by the older version must still be repaired after the update."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- reason: "Clause added for the size limit on the ignored files that are copied. It stood only in it_requirements, so no test would have been owed for it. The limit counts all these files together, not each folder."
+  date: '2026-12-23'
+  by: business-analyst
+  directed_by: "user decision of 2026-12-22 (answer 'Refuse, limit adjustable')"
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-22 (b): altered code runs only in a throwaway copy
+  outside the workspace.
+
+  CONFLICT CHECKED IN THE CODE: THE RUNNER ALTERS IN PLACE. wrong_version_runner
+  applies each alteration through RunGate, which overwrites the workspace file
+  and puts it back from a journalled copy. The load check of TQ-500g-1-xiii does
+  the same. Three done ACs describe that: TQ-500g-1-i (files identical after
+  each run), TQ-500g-1-iii (put-back when cut short) and TQ-500g-1-xiii (load
+  check through the same apply-and-put-back). Each now carries an amended_by
+  entry naming this AC. Their criteria are left as they are, because they
+  describe the code until this AC is built; whoever builds it rewords them and
+  their tests in the same change. The promise of TQ-500g and TQ-500g-1, that the
+  code is exactly as it was after each run, still holds and is made stronger.
+
+  T2 IS THE TRAP. A test that imports an installed or absolute-path module gets
+  the workspace's correct code, passes, and would be reported as a false
+  survivor. The sweep met the same problem with editable installs.
+
+  FOR THE IT PO: ignored files the tests need (node_modules, a local virtual
+  environment, generated folders) and tests that call git must work from the
+  copy. All routes use this one runner, so all of them change together.
+
+  REGRESSION PROOF: run the real gate with a fixture test that, while it runs, compares
+  the workspace file with the code as written; and a run killed under a wrong
+  version. Wrong versions: the fix undone or the load check still in place;
+  falling back to the workspace when the copy fails.
+test_spec:
+  - name: test_runs_use_a_copy_holding_uncommitted_and_new_files
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Sandbox: refresh_config.py changed and uncommitted, retry_rules.py new and untracked, an ignored
+      .env, an ignored generated folder the test needs, an ignored .venv folder. T1 (file-relative imports) logs
+      its own path and the bytes it sees to a file outside. Assert it ran outside the workspace with the workspace''s
+      bytes for both code files, .env and the generated folder present, .venv absent, and row test ids repository-relative.'
+    proves_clause: a copy of the code as written, uncommitted and new files included, is made outside the workspace
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - revert the fix
+      - the copy's file list comes from git ls-files --cached only, so untracked new files are not copied (_wvr_copy_files.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_copy_files.py
+      - scripts/build_orchestration/_wvr_copy.py
+  - name: test_named_undone_and_load_check_alterations_are_applied_in_the_copy_only
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: finish with a reply whose replacement adds module-level code that records, when executed, the module's
+      own path and the workspace file's hash (so the load check is observed too); T1 records the same under each
+      run including the fix undone. Every recorded altered path lies outside the workspace and every workspace hash
+      is the as-written one.
+    proves_clause: 'every alteration is applied only in that copy: each named wrong version, "the fix undone", and
+      the check that an altered file still loads'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+      - the load check applies the altered file in the workspace again, at _wvp_checks._executes_badly
+      - the fix undone alone is applied with a run gate rooted at the workspace (wrong_version_runner._apply_run_restore)
+    in_scope_files:
+      - scripts/build_orchestration/_wvp_checks.py
+      - scripts/build_orchestration/_wvp_plan.py
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_vitest_wrong_version_is_caught_in_the_copy_with_node_modules
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: 'With the fake node_modules/.bin/vitest of the vitest wrong-version tests: the wrong version is
+      caught, the spec''s run is outside the workspace and the workspace .ts file is unchanged.'
+    proves_clause: 'every alteration is applied only in that copy: each named wrong version, "the fix undone", and
+      the check that an altered file still loads'
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+  - name: test_workspace_files_are_as_written_while_a_test_runs_under_a_wrong_version
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: During every run T1 compares each workspace file (outside .git, caches and .leafcutter) with the
+      expected bytes and records any difference and git status; none is recorded.
+    proves_clause: at every moment of the runs, also while a test is running under a wrong version, each file of
+      the workspace is byte for byte the code as written
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - revert the fix
+      - the run gate is rooted at the workspace instead of the copy (wrong_version_runner._verdict_for)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_copy.py
+      - scripts/build_orchestration/_wvr_copy_files.py
+  - name: test_t1_is_caught_in_the_copy_as_it_was_in_place
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Hand manifest for ''drop the retry_due condition'': T1''s row is ''caught'', gate_passed follows,
+      and alteration_id equals the manifest entry''s.'
+    proves_clause: 'T1''s result is the same as it was when the code was altered in place: caught'
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+  - name: test_a_test_that_reads_workspace_code_is_invalid_not_survived_or_caught
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Parametrised T2: imports refresh_config from the workspace folder; opens and execs the workspace
+      file; does so in a child Python process. Each row is ''invalid'' with a detail saying it ran the workspace''s
+      code, gate_passed false, reason ''unfinished''.'
+    proves_clause: T2 is reported as invalid because it ran the workspace's code and not the altered copy; it is
+      reported neither as caught nor as survived, and the work stays unfinished
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - the origin plugin never installs its audit hook (_wvr_origin_plugin.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_origin_plugin.py
+      - scripts/build_orchestration/_wvr_origin.py
+  - name: test_survivor_that_hides_from_the_hook_is_shown_invalid_by_the_extra_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'T2 reads the workspace file through a child started with python -I -S (no inherited import path).
+      It passes under the alteration and also with the altered file made unloadable: result ''invalid''. A sound
+      survivor that reads the copy stays ''survived''.'
+    proves_clause: T2 is reported as invalid because it ran the workspace's code and not the altered copy; it is
+      reported neither as caught nor as survived, and the work stays unfinished
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - a survivor that started a process the hook cannot see is not run again with the altered file made unloadable
+        (_wvr_origin.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_origin.py
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_killed_run_leaves_workspace_as_written_and_next_run_removes_the_copy
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Block T1 under the alteration on a marker outside, hard-kill the runner tree. Without recover,
+      the workspace bytes are as written; the copy folder recorded under <git-dir>/leafcutter/wrong-version-runs
+      still exists. The next run removes it. Windows must show read-only git objects in the dead copy removed; open
+      handles are gone once the tree is killed. Linux the same with killpg.
+    proves_clause: when the runs are killed under a wrong version, the workspace needs no putting back, and the
+      next run removes the copy that was left behind
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - revert the fix
+      - a run leaves the recorded copy of an earlier dead run in place (_wvr_copy.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_copy.py
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_gate.py
+  - name: test_copy_failure_runs_no_wrong_version_and_never_alters_the_workspace
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: sitecustomize.py makes subprocess.Popen raise OSError for the git clone --shared command in the
+      gate processes. gate_passed false with a reason naming the copy, no wrong-version row is caught or survived,
+      T1 logs no altered run, workspace bytes unchanged.
+    proves_clause: when the copy cannot be made, no wrong version is run, the work does not pass, and the reason
+      is given; the workspace is never altered instead
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - when the copy cannot be made the runner goes on with the workspace as its root (wrong_version_runner.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_copy.py
+  - name: test_copy_is_removed_after_every_ending_and_a_stuck_copy_is_named
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'After a pass, a survivor, a failing baseline and an interrupt, the copy path T1 logged no longer
+      exists. Then sitecustomize.py makes shutil.rmtree raise PermissionError for a folder outside the workspace
+      holding refresh_config.py: the result names that path. The injected error stands for a locked file on Windows
+      and a read-only parent on Linux.'
+    proves_clause: when the runs end in any other way the copy is removed, and a copy that cannot be removed is
+      named in the result
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - the copy is removed only after a passing verdict (wrong_version_runner.py)
+      - a copy that could not be removed is only logged and not named in the result (wrong_version_runner.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_copy.py
+  - name: test_database_wrong_version_from_the_copy_is_put_back_and_checked
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'The TQ-500g-2-i stand-in driver sandbox, the suite installing the SQL from a file-relative path:
+      the wrong version is read from the copy (catalogue shows it during the test) and afterwards the catalogue
+      holds the as-written definition.'
+    proves_clause: a wrong version put into the test database is still put back and checked after each run, as TQ-500g-2-i
+      requires
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - the database put-back is skipped for a run made in the copy (wrong_version_runner._apply_run_restore)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_db.py
+  - name: test_journal_of_an_older_run_is_still_put_back_into_the_workspace
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Leave an open journal made by the real RunGate(workspace, run_dir).apply, as the older version
+      did; recover (and separately the next run) restores the bytes. The same test then runs the gate and asserts
+      the run happened outside the workspace.
+    proves_clause: code left altered by a run made before this change is still put back by the recovery step
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - recover_all drops a journal whose root is the workspace without putting its files back (_wvr_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_gate.py
+      - scripts/build_orchestration/_wvr_copy.py
+  - name: test_runner_cli_runs_in_a_throwaway_copy_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'wrong_version_runner.py run as a subprocess: exit 0, one JSON object, T1 logged a path outside
+      the workspace and that path is gone afterwards.'
+    proves_clause: a copy of the code as written, uncommitted and new files included, is made outside the workspace
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+  - name: test_ignored_files_over_the_set_limit_stop_the_copy_and_name_the_largest_folder
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Ignored folders a_small/ (100 KiB) and z_big/ (3 MiB), LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB=1,
+      runner CLI as a subprocess. gate_passed false; the reason names z_big and its size (this test accepts 3 or
+      3.x followed by M, or 3145728); no row is caught or survived, T1 logs no altered run, no copy is left and
+      the workspace is byte for byte unchanged. Control with LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB=100 on the same
+      sandbox: the gate passes and T1 ran outside the workspace.'
+    proves_clause: when the ignored files to copy are together larger than the size limit, 2 GB unless the user
+      sets another, no copy is made and the reason names the largest folder and its size
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB is not read, so the limit is always the 2 GB constant (_wvr_copy_files.py)
+      - the refusal names the first ignored folder listed instead of the largest one (_wvr_copy_files.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_copy_files.py
+      - scripts/build_orchestration/_wvr_copy.py
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_default_limit_of_2_gb_applies_when_the_variable_is_unset
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: >-
+      The check that decides whether the ignored files may be copied is given sizes, not real files. With the
+      variable unset, a total just over 2 GB is refused and one just under it is allowed. No large file is made,
+      so the test needs no disk space.
+    proves_clause: when the ignored files to copy are together larger than the size limit, 2 GB unless the user
+      sets another, no copy is made and the reason names the largest folder and its size
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - without the environment variable no size limit is applied (_wvr_copy_files.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_copy_files.py
+      - scripts/build_orchestration/_wvr_copy.py
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_limit_that_is_not_a_whole_number_is_refused_by_name
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Parametrised over ''abc'', ''1.5'' and ''2GB'' for LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB: gate_passed
+      false, the reason holds the variable''s name, no wrong version runs, no copy is made and the workspace is
+      unchanged.'
+    proves_clause: when the ignored files to copy are together larger than the size limit, 2 GB unless the user
+      sets another, no copy is made and the reason names the largest folder and its size
+    code_file: scripts/build_orchestration/wrong_version_runner.py
+    must_catch:
+      - a LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB value that is not a whole number is ignored and the 2 GB default
+        applies (_wvr_copy_files.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_copy_files.py
+      - scripts/build_orchestration/_wvr_copy.py
+      - scripts/build_orchestration/wrong_version_runner.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/_wvr_gate.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_trace.py
+  - scripts/build_orchestration/_wvr_vitest.py
+  - scripts/build_orchestration/_wvr_verdict.py
+  - scripts/build_orchestration/_wvr_db.py
+  - scripts/build_orchestration/_wvp_checks.py
+  - scripts/build_orchestration/_wvp_plan.py
+  - scripts/build_orchestration/_cs_runs.py
+  - unit_tests/build_orchestration/_tq500g1_fixtures.py
+  - unit_tests/build_orchestration/_tq500g2i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1xix_vitest_wrong_versions.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+file_findings:
+  - file: scripts/build_orchestration/wrong_version_runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It applies each wrong version to the workspace root today, which is the behaviour the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its RunGate writes the alteration into the working file and puts it back from a journal.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_pytest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It starts the test run with a working directory and import path that must point at the copy.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_trace.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the traced baseline against a root that must become the copy.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_vitest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the vitest wrong versions from the project folder of the test file.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_verdict.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the result words and rows in which the invalid result for a workspace-reading test appears.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_db.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads the altered SQL relative to the run's root and puts the database back after each run.
+    decision: null
+  - file: scripts/build_orchestration/_wvp_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its load check alters the workspace file in place today.
+    decision: null
+  - file: scripts/build_orchestration/_wvp_plan.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It calls the checks with the workspace root for the list step, where a copy is needed.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/_wvr_gate.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_trace.py
+  - scripts/build_orchestration/_wvr_vitest.py
+  - scripts/build_orchestration/_wvr_verdict.py
+  - scripts/build_orchestration/_wvr_db.py
+  - scripts/build_orchestration/_wvp_checks.py
+  - scripts/build_orchestration/_wvp_plan.py
