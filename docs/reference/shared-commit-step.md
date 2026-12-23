@@ -127,6 +127,7 @@ Caller rule: the step could not finish. The caller may retry the identical call 
 | `step_config_unreadable` | `config/commit_step.json` is missing or invalid. There is no fallback vocabulary; the step refuses. |
 | `step_parent_resolver_unavailable` | AC records were named but the resolver that finds their parents is not deployed beside the script. |
 | `step_timed_out` | A supervised commit was still running after `commit_time_limit_seconds` and was ended; nothing was committed. |
+| `step_serialisation_unavailable` | The workspace's git-write guard, which keeps two overlapping calls in one workspace from recording each other's files, could not be taken; nothing was staged or committed. |
 
 ### check (status `hook_failed`)
 
