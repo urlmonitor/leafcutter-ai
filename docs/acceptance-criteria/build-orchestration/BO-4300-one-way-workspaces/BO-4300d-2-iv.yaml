@@ -1,0 +1,65 @@
+id: BO-4300d-2-iv
+title: "Lock files left by a killed git step do not stop the next request from finishing"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a half-made workspace for "alpha" whose earlier fetch was killed part way,
+    leaving lock files for refs inside that workspace's own repository,
+  And the shared project is reachable,
+  When "alpha" is requested again,
+  Then the answer is ready and states that an incomplete workspace was completed,
+  And no FETCH_FAILED answer is caused by the leftover lock files,
+  And no lock file in the main copy of the project is removed.
+depends_on: [BO-4300d-2]
+doc_links:
+- path: templates/scripts/worktree_ensure_steps.py
+  relationship: implements
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300d-2
+  contract: Half-made identification and completion.
+package_surface: false
+it_requirements:
+- 'Only .lock files under the half-made workspace''s own .git/refs and .git/packed-refs.lock are removed,
+  and only on the path that sets up a not-yet-ready workspace, while the per-work lock is held. A ready
+  workspace and the main copy are never touched.'
+- Proof runs the DEPLOYED maker as a separate process against real temporary git repositories with a real
+  bare hub; no mock of git and no import of the maker module.
+test_required: true
+test_spec:
+- name: test_leftover_ref_locks_do_not_block_completion
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: criterion
+  description: A half-made workspace with leftover ref lock files is completed with an ok answer.
+- name: test_main_copy_lock_files_are_left_alone
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: boundary
+  description: A lock file in the main copy survives the request.
+test_rationale: The fault only shows with real git refusing to update a locked ref, so it is proven on
+  real repositories through the deployed maker.
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+- unit_tests/build_orchestration/test_bo_4300d_2_iv.py
+implemented_by:
+- templates/scripts/worktree_ensure_steps.py
