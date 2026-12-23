@@ -15,7 +15,7 @@ criteria: |
   Scenario: The reply names the unit and the ids it wrote
     Given an analyst assignment for unit u2 of planning run pf-20261223-1a2b with parent ACD-3200b, planned count 3 and the flow slice leafcutter/plan-a-feature-langgraph nodes gateBa, finalGate and approveAcs
     When the business analyst replies
-    Then the reply names unit u2, the status completed and the written ids ACD-3200b-1, ACD-3200b-2 and ACD-3200b-3
+    Then the reply names unit u2, the status done and the written ids ACD-3200b-1, ACD-3200b-2 and ACD-3200b-3
     And every record it wrote has the parent ACD-3200b
     And no record it wrote is derived from a flow node outside its slice
 
@@ -35,7 +35,7 @@ doc_links:
   - path: docs/product-truth/schemas/plan-feature-unit.schema.json
     relationship: describes
     status: exists
-    relevance: "The planned-unit shape (id, parent_id, flow_id, node_ids, planned_count, status, written_ids)."
+    relevance: "The planned-unit shape (id, parent_id, flow_id, node_ids, planned_count, status planned|done|lost|failed, written_ids); this record adds the optional not_placed list."
   - path: templates/agents/business-analyst.md
     relationship: describes
     status: exists
@@ -45,8 +45,11 @@ estimated_complexity: M
 declared_files:
   - path: templates/agents/business-analyst.md
     state: existing
+  - path: docs/product-truth/schemas/plan-feature-unit.schema.json
+    state: existing
 it_requirements:
-  - "The per-unit reply must use the field names of the delivers_to contract (unit_id, status, written_ids, not_placed) that the graph validates (ACD-2600g-2); the prompt defines no status other than completed, because a lost or unreadable reply is the graph's concern (ACD-2600g-3)."
+  - "The per-unit reply must use the field names of the delivers_to contract (unit_id, status, written_ids, not_placed) that the graph validates (ACD-2600g-2); the prompt defines no status other than done, because a lost or unreadable reply is the graph's concern (ACD-2600g-3)."
+  - "ONE STATUS VOCABULARY: unit statuses are those of docs/product-truth/schemas/plan-feature-unit.schema.json (planned, done, lost, failed), which the flow's own unit examples already use; ACD-2600g-2 and ACD-2600g-3 use the same words. The schema's status enum does not change. The schema gains one optional property, not_placed: array of {title: string}, so the unit record keeps the behaviours that did not fit and the business-analyst gate can list them; not_placed is a list on the unit, never a status."
   - "The number of records written per unit must be capped by both the unit's planned_count and the 5-per-feature-level limit counted with the parent's existing children read from the store; behaviours beyond the cap go to not_placed by title and are never written, also not as a sixth child."
   - "The analyst must write only under the unit's parent_id and derive only from the flow nodes in the unit's slice; written_ids must list exactly the records it wrote, no more and no fewer."
   - "The section 5 checkpoint batches are replaced by the per-unit reply only when the assignment names a planned unit; an assignment without a unit (the legacy JS route) keeps today's behaviour."
@@ -55,7 +58,7 @@ test_rationale: "Prompt-only deliverable for the analyst's one-unit-per-run repl
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-2
-    contract: "Analyst reply per unit: {unit_id: str, status: 'completed', written_ids: [str] (each a record whose parent is the unit's parent_id), not_placed: [{title: str}]}; the analyst writes at most the unit's planned_count records and never more than the 5-per-L1 limit counting existing children."
+    contract: "Analyst reply per unit: {unit_id: str, status: 'done', written_ids: [str] (each a record whose parent is the unit's parent_id), not_placed: [{title: str}]}; the analyst writes at most the unit's planned_count records and never more than the 5-per-L1 limit counting existing children."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
@@ -63,6 +66,9 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-23'
     by: it-po
+  - reason: unit status vocabulary aligned to plan-feature-unit.schema.json (done, not completed)
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

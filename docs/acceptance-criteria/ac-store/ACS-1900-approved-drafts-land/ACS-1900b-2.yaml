@@ -43,7 +43,7 @@ declared_files:
     state: to_be_created
 it_requirements:
   - "The step reads the validation result and never validates content itself. It lands a batch only when the result says passed and lists exactly the manifest's paths with the same hashes, so a passing result for another batch or another version of it is refused."
-  - "VALIDATION RESULT CONTRACT (IT-PO, pending a producer AC, see caveat): JSON {result_version: 1, status: 'passed' or 'failed', files: [{path: string, sha256: string}], findings: [{path: string, message: string}]}, as written by the record-schema and link check that runs when the agent writes the batch."
+  - "VALIDATION RESULT CONTRACT: JSON {result_version: 1, status: 'passed' or 'failed', files: [{path: string, sha256: string}], findings: [{path: string, message: string}]}, written into the adopted attempt's folder beside manifest.json by the publish-time record-schema step scripts/ac_store/validate_proposals.py (producer ACS-1900b-2-i), which runs on the batch after the agent wrote it and before this step."
   - "The refusal code is not_validated; when a failed result exists, its findings (path and message) are carried into the refusal unchanged."
 test_intent:
   - clause: >-
@@ -74,17 +74,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The step does not validate content itself; it refuses a batch without a passing result.
   - Which validation (decision 38, 2026-12-22): the flow order is agent -> publishProposals ->
-    ruleCheck -> gate -> commitStage, so the only validation that exists BEFORE this step is
-    the record-schema and link check output.write_batch runs when the agent writes the batch
-    (kernel/standalone_agent/output.py write_batch: jsonschema against the AC schema, then
-    _check_links). The rule check (requirement_rule_check.py) runs after landing, on the
+    ruleCheck -> gate -> commitStage, so the only validation BEFORE this step is the
+    record-schema check of the publish-time step scripts/ac_store/validate_proposals.py
+    (ACS-1900b-2-i), run by the publishProposals node on the adopted attempt's batch before it
+    calls this step. The rule check (requirement_rule_check.py) runs after landing, on the
     workspace, before the gate (ruleCheck; failure path ACD-2600a-3-ii). Batch B was a
     rule-check failure in the first draft; it is a schema failure now.
-  - GAP reported to the caller: no AC defines the validation result this step reads (who writes
-    it, where it sits relative to the batch, how it binds to the batch's hashes). Assumed here:
-    the calling route hands the step the batch folder, the proposed set and the passing
-    validation result, and the result lists the same content hashes as the proposed set. A
-    passing result for a different batch then fails as ACS-1900b-1-i.
+  - Producer (2026-12-23): ACS-1900b-2-i writes the validation result into the adopted
+    attempt's folder beside the manifest (ACS-1900a-3), listing the manifest's paths and
+    hashes; a passing result for a different batch then fails as ACS-1900b-1-i.
   - Suggested stable code: not_validated.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph

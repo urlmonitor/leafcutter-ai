@@ -60,7 +60,7 @@ test_rationale: "Prompt-only deliverable for the product owner's tree plan: how 
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-1
-    contract: "Product-owner answer gains tree_plan: {units: [{unit_id: str, parent_id: str, new_parent: bool, existing_count: int, planned_count: int, flow_id: str|null, node_ids: [str]}]}; existing_count + planned_count <= 5 per unit, <= 7 feature-level per top-level, no child_limit_override. The graph re-validates the plan (ACD-2600g-1) and does not trust it."
+    contract: "Product-owner answer gains tree_plan: {units: [{unit_id: str, parent_id: str, new_parent: bool, existing_count: int, planned_count: int, flow_slice: {flow_id: str, nodes: [str]}|null}]} (the unit shape ACD-2600g-1 reads; flow_slice is null when the flow relation is none); existing_count + planned_count <= 5 per unit, <= 7 feature-level per top-level, no child_limit_override. The graph re-validates the plan (ACD-2600g-1) and does not trust it."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23

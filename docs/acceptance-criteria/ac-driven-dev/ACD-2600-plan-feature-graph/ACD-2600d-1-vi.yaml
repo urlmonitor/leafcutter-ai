@@ -64,12 +64,14 @@ declared_files:
     state: existing
   - path: scripts/evals/label_scoring.py
     state: existing
+  - path: templates/workflows-js/plan-feature.js
+    state: existing
 it_requirements:
-  - "IT-PO DECISION (no split): the combination table is enforced in four places that must change together in one commit: the prompt's S2 outcome table and S3 routing table, the outcome enum of pt-classifier-output.schema.json and of classifier-eval.schema.json, OUTCOME_BY_COMBO in docs/product-truth/scripts/product_truth_checks.py (the validator the prompt cites) and OUTCOME_BY_COMBO in scripts/evals/label_scoring.py (the eval scorer). Each gains exactly the two rows (T,T,F) flow+data and (T,F,F) flow-only; the five existing rows are unchanged."
+  - "IT-PO DECISION (no split): the combination table is enforced in these places, which must change together in one commit with the JS copy named in the requirement below: the prompt's S2 outcome table and S3 routing table, the outcome enum of pt-classifier-output.schema.json and of classifier-eval.schema.json, OUTCOME_BY_COMBO in docs/product-truth/scripts/product_truth_checks.py (the validator the prompt cites) and OUTCOME_BY_COMBO in scripts/evals/label_scoring.py (the eval scorer). Each gains exactly the two rows (T,T,F) flow+data and (T,F,F) flow-only; the five existing rows are unchanged."
   - "The two Python tables must stay data-only rows of the existing mapping (no new branching logic); the existing (F,T,T), (F,F,T), (F,T,F), (F,F,F) and (T,T,T) rows must keep their outcome names, and every other combination stays inconsistent."
   - "The needs_flow definition must cover multi-step command-line, pipeline and data journeys as well as screen journeys, and still exclude a change to a single screen or a single component."
   - "The eval set gains these three scenarios as cases; every eval row, old and new, must pass the existing product-truth validation and the eval scorer after the change."
-  - "Companion surface, not in this record's files: the legacy JS route (templates/workflows-js/plan-feature.js OUTCOME_TO_STAGES and its OUTCOME_BY_COMBO comment) does not know the two new outcomes; how the JS route treats them until the ADR-086 cutover is open (see caveat)."
+  - "EVERY OUTCOME-TABLE COPY CHANGES IN THE SAME COMMIT, including the legacy JS route: OUTCOME_TO_STAGES in templates/workflows-js/plan-feature.js (and its OUTCOME_BY_COMBO comment) gains the same two rows, flow+data -> mock data and flow without mockup, flow-only -> flow without mock data or mockup, as the row-for-row inverse of OUTCOME_BY_COMBO (ADR-021 decision 1). The JS route stays canonical until the ADR-086 cutover (ACD-2600f), so it must keep routing: a classifier answer with either new outcome must be routed to its stages and never refused as an unknown outcome. No other JS behaviour changes."
 test_intent:
   - clause: it answers that a flow is needed, mock data is needed and no mockup is needed
     needs_test: false

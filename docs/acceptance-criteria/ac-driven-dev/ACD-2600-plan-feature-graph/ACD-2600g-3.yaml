@@ -43,7 +43,7 @@ declared_files:
     state: to_be_created
 it_requirements:
   - "An unparseable or missing unit reply must be a typed failure of that unit only: one automatic redraft (as for an output rejected for its content, ADR-084 section 9.3), then a NodeFailure of kind unit_reply_lost with handling M2 naming the unit and its parent; it must never become an empty written-ids list."
-  - "Lost and completed must be distinct unit statuses in run state; a lost unit has no written ids and is never counted as having written nothing."
+  - "Lost and done must be distinct unit statuses in run state (vocabulary of plan-feature-unit.schema.json: planned, done, lost, failed); a lost unit has no written ids and is never counted as having written nothing."
   - "The failure gate and its answers are BO-4600e-5's; this record supplies the kind, the unit and the parent, and on retry re-dispatches only units whose status is lost."
   - "Applies to both analyst and test-design units (flow condition 'business-analyst or test-design unit')."
   - "ADR-084 section 9.3 has no unit_reply_lost row; the mapping above follows the closest row and is to be confirmed when the ADR table is next amended."
@@ -69,7 +69,7 @@ test_intent:
 delivers_to: null
 expects_from:
   ac_id: ACD-2600g-2
-  contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id, status: 'completed'|'lost', written_ids, attempt}}}."
+  contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id, status: 'planned'|'done'|'lost'|'failed', written_ids, not_placed, attempt}}}."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
