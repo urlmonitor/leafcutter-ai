@@ -10,8 +10,8 @@ Routes pre-commit failures to the right model so that mechanical fixes are cheap
 
 ## When to invoke
 
-- A `git commit` failed with `pre-commit` output. Parse the failing hook IDs, dispatch fixers, retry.
-- Before running `git commit` (and after the user has asked for a thorough commit), run the optional Sonnet review pass over the staged + working diff.
+- A commit through the shared commit step (`commit_changes.py`) came back `hook_failed`, or a `git commit` failed with `pre-commit` output. Parse the failing hook IDs, dispatch fixers, make a fresh call of the step.
+- Before the commit (and after the user has asked for a thorough commit), run the optional Sonnet review pass over the working diff.
 - The user runs `/precommit-autofix` explicitly.
 
 ## Inputs
@@ -76,7 +76,7 @@ For each failing hook whose rule `category` is `structural` (judgment-tier) and 
 
 ### Step 4a.0 — Specialist handoff (before any dispatch)
 
-If the failing hook's declared remedy disposition is `engage-specialist` (today: `check-complexity` → `restructuring-specialist`, `complexity-reduction`), **do not dispatch** — this skill runs at depth 1 and ADR-019 drops nested `Agent` calls. Run `python scripts/commit_guardian/remedy_handoff.py --hook-id <hook_id>` with the hook output on stdin and return its `status: handoff` JSON unchanged to the caller; the depth-0 dispatcher engages the specialist. If it exits 1, return a blocker with its stderr reason. Skip Steps 4a.1-4a.4 and 5 for this hook, and never reset, stash, checkout, restore or bypass hooks.
+If the failing hook's declared remedy disposition is `engage-specialist` (today: `check-complexity` → `restructuring-specialist`, `complexity-reduction`), **do not dispatch** — this skill runs at depth 1 and ADR-019 drops nested `Agent` calls. Return the shared step's `handoff` (its `status: handoff` payload, see `docs/reference/shared-commit-step.md`) unchanged to the caller; the depth-0 caller engages the specialist (BO-3800a, as in `templates/agents/commit.md`). If the answer carries no `handoff`, return a blocker naming the hook. Skip Steps 4a.1-4a.4 and 5 for this hook, and never reset, stash, checkout, restore or bypass hooks.
 
 ### Step 4a.1 — Parse the originating agent
 
@@ -163,7 +163,7 @@ originating_hook: [<hook_id>]
 After the re-dispatched agent returns:
 
 - If the agent returned `AUTOFIX_RESULT: blocker`: surface the blocker to the user immediately. **Do NOT retry the commit.** Stop here and present the agent's blocker explanation.
-- If the agent returned `AUTOFIX_RESULT: fixed`: stage the changed files, then retry the commit once (see Step 5).
+- If the agent returned `AUTOFIX_RESULT: fixed`: make a fresh call of the shared step (see Step 5).
 
 ## Step 4b — Generic light-model route (mechanical-category and unclassified hooks)
 
@@ -187,20 +187,14 @@ No capsule read is performed for mechanical-tier hooks. No originator lookup is 
 
 If `len(groups) >= 2`, dispatch them **in parallel** (multiple `Agent` tool calls in one message) — they touch independent issues.
 
-## Step 5 — Re-stage and retry commit (once)
+## Step 5 — Fresh call of the shared commit step (retry once)
 
-After any fixer (mechanical route or originator re-dispatch) returns successfully (not blocker):
+This skill neither stages nor commits. After any fixer (mechanical route or originator re-dispatch) returns successfully (not blocker), make one fresh call of the shared commit step with the same path list and message file (call form and statuses: `docs/reference/shared-commit-step.md`). The call is retried once per fix. The total number of fix-and-call rounds is capped by `max_automated_fix_retries` (default 3) in `config/commit_step.json`; that budget belongs to the step, not to a loop of this skill.
 
-```bash
-git add -u
-```
+- **`committed`** → done.
+- **Still `hook_failed` on the second attempt for the same fix** → **stop immediately**. Surface the full hook output to the user. Do not bypass with `--no-verify`. The user decides next steps.
 
-Then retry the commit once.
-
-- **All green** → commit succeeds. Done.
-- **Still failing on the second attempt** → **stop immediately**. Surface the full hook output to the user. Do not retry further. Do not bypass with `--no-verify`. The user decides next steps.
-
-**The retry cap is exactly one.** A second hook failure after the retry is always surfaced — never silently re-dispatched.
+A second hook failure after the retry is always surfaced, never silently re-dispatched.
 
 If the fixer returned a blocker (Step 4a.4), do NOT execute this step — the commit is not retried on a blocker pass.
 
@@ -242,23 +236,21 @@ the originating coder's pre-completion checks emitted no warn-tier signals.
 ### Mechanical-tier example
 
 ```
-git commit -m "..."
-# pre-commit fails with check-doc-frontmatter (tier: mechanical, blocking)
+# The shared commit step answers hook_failed on check-doc-frontmatter (tier: mechanical, blocking)
 
 # Skill flow:
 # 1. Load config
 # 2. failing = [check-doc-frontmatter]
 # 3. blocking_hook_ids contains check-doc-frontmatter; tier is not judgment
 # 4b. Dispatch haiku/general-purpose fixer
-# 5. git add -u, retry commit once
-# 6. Commit succeeds
+# 5. One fresh call of the shared step
+# 6. Answer is committed
 ```
 
 ### Judgment-tier example
 
 ```
-git commit -m "..."
-# pre-commit fails with check-exception-handling (tier: judgment, blocking)
+# The shared commit step answers hook_failed on check-exception-handling (tier: judgment, blocking)
 # Hook output contains: AUTOFIX_AGENT: python-coder
 
 # Skill flow:
@@ -269,6 +261,6 @@ git commit -m "..."
 # 4a.2. Read ticket_path → find python-coder sign-off → extract context_capsule
 # 4a.3. Dispatch python-coder (sonnet) with capsule + hook output
 # 4a.4. Agent returns AUTOFIX_RESULT: fixed
-# 5. git add -u, retry commit once
-# 6. Commit succeeds
+# 5. One fresh call of the shared step
+# 6. Answer is committed
 ```
