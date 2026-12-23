@@ -2,8 +2,8 @@ id: ACD-1800a-1
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 title: "A requirement carries an explicit deliverable checklist naming each artifact's kind and responsible craft"
 component: ac-driven-dev
 level: L2
@@ -36,6 +36,15 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: config/ac_store_schema.json
+    state: existing
+  - path: templates/scripts/commit_guardian/_ac_schema_validators.py
+    state: existing
+  - path: config/guardrail_gates.yaml
+    state: existing
+  - path: templates/hooks/ticket_frontmatter_guard.py
+    state: existing
 it_requirements:
   - "The deliverable checklist is a NEW additive AC-schema field (a list of items, each `{kind, craft}`). Declare it OPTIONAL in the canonical schema config/ac_store_schema.json; do NOT tighten additionalProperties until the store is 100% backfilled (ADR-026 safety rule 1)."
   - "NO NEW KIND VOCABULARY (user decision D1, 2026-08-31). The checklist item's `kind` enum MUST be the store's EXISTING change_target enum in config/ac_store_schema.json -- code, schema, ui, infrastructure, pipeline, prompt, model, config, docs, dependency -- extended by exactly one value, `diagram` (D2). Eleven values, not five. Verified live use of the existing ten: code 1241, pipeline 884, prompt 449, docs 260, config 90, schema 73, infrastructure 32, ui 10; 3,381 of 3,694 records already carry one."
@@ -46,6 +55,9 @@ it_requirements:
   - "Tolerant reader: absence of the checklist (schema_version < 2) is legacy mode -- derive/skip, never fail (ADR-026 rule 4)."
   - "Canonical source only: edit config/ac_store_schema.json, scripts/ac_store/*.py and templates/scripts/commit_guardian/*.py; never a deployed .claude/ or scripts/commit_guardian/ build-output copy, and never the workspace-parent mirror (ADR-001 / ADR-026)."
   - "DEPLOY MANIFEST: any new module the check_ac_schema hook imports MUST be added to AC_STORE_DEPLOY_MAP in scripts/build_phases.py. Verify by running the DEPLOYED hook, not the unit tests -- those import from the source tree and mask the gap (the done_proof.py incident)."
+  - "ADDING `diagram` TO change_target REACHES TWO MORE VOCABULARY SOURCES (user decision D7, 2026-12-23). unit_tests/commit_guardian/test_check_ac_schema.py (test_ac3_change_target_enum_identical_across_sources) requires three sources to hold the same set: the change_target enum in config/ac_store_schema.json, ALLOWED_CHANGE_TARGETS in templates/hooks/ticket_frontmatter_guard.py, and the top-level keys of config/guardrail_gates.yaml (minus its _NON_CHANGE_TARGET_SECTIONS policy blocks). So the same change MUST add a `diagram` section to config/guardrail_gates.yaml, with the mandatory guardrail agents a diagram change needs, and `diagram` to ALLOWED_CHANGE_TARGETS. Otherwise that test fails."
+  - "THE PARITY TEST READS THE ENUM INLINE. Today it collects change_target's values from the property's own enum, anyOf or oneOf branches. Once change_target is a $ref into the shared $defs, it would collect an empty set and fail against the other two sources. The test must resolve the $ref to the same $defs entry. It must not be satisfied by keeping a literal copy of the values on change_target, which is the duplicated source D1 forbids."
+  - "AC_STORE_DEPLOY_MAP is defined in scripts/build_phases_ac_store.py and only re-exported by scripts/build_phases.py; add any deploy entry there."
 delivers_to:
   agent: python-coder
   contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, where `kind` is the SHARED change-target enum definition resolved by $ref rather than copied (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram -- eleven values, no `tests`), and `craft` is an id from config/agent_registry.json. Consumed by the checklist-vs-change-surface validator (ACD-1800a-2-i), by the per-deliverable sign-off store (ACD-1800b-1a), and -- at build time -- by the proof-class derivation of BO-3500c-2."
@@ -56,56 +68,141 @@ test_spec:
     framework: unittest
     type: unit
     angle: criterion
-    description: "An AC declaring a code change surface and a how-to documentation surface exposes a non-empty deliverable checklist field."
+    description: "A yaml.safe_dump record declaring a code item and a docs item in deliverables[] passes validate_ac_schema.py and the commit hook; a legacy record with no deliverables still passes (tolerant reader, ADR-026 rule 4)."
+    proves_clause: "Then the requirement carries an explicit deliverable checklist,"
+    code_file: config/ac_store_schema.json
   - name: test_checklist_one_item_per_artifact_kind
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: criterion
-    description: "The checklist enumerates exactly one item for each artifact the requirement needs -- a code item and a docs item -- and no item for tests."
+    description: "A record whose deliverables[] holds a code item and a docs item validates with exactly those two items and none for tests. Whether the list covers every artifact the requirement changes is ACD-1800a-2-i's validator, not asserted here."
+    proves_clause: "And the checklist enumerates one item per artifact the requirement needs -- a code item and a how-to documentation item,"
+    code_file: config/ac_store_schema.json
   - name: test_checklist_item_names_kind_and_craft
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: criterion
-    description: "Each checklist item carries a `kind` and a `craft` attribute."
+    description: "An item carrying both kind and craft passes; an item missing kind, or missing craft, is refused at the JSON-schema path and at the manual-validation fallback."
+    proves_clause: "And each checklist item names its kind and the craft responsible for producing it,"
+    code_file: config/ac_store_schema.json
   - name: test_checklist_kind_enum_equals_change_target_enum_plus_diagram
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: seam
-    description: "Load config/ac_store_schema.json, resolve the checklist item's kind enum and the change_target enum through their $refs, and assert the first set equals the second union {diagram} -- so the two vocabularies are provably one rather than two that currently agree."
+    description: "Load config/ac_store_schema.json, resolve the checklist item's kind enum and the change_target enum through their $refs into the same $defs entry, and assert the first set equals the second, and that both equal the ten existing values plus diagram -- so the two vocabularies are provably one rather than two that currently agree."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: config/ac_store_schema.json
   - name: test_kind_added_in_one_place_appears_in_both_enums
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: seam
     description: "Add a value to the shared $defs enum in an in-memory copy of the schema, re-resolve both references, and assert BOTH the checklist kind enum and change_target reflect it. A duplicated literal copy fails this test; a $ref passes it."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: config/ac_store_schema.json
   - name: test_checklist_kind_tests_is_rejected
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: failure
-    description: "A checklist item with kind `tests` is rejected -- asserted through validate_ac_schema.py AND through the manual-validation fallback in _ac_schema_validators.py, since that fallback is the branch that gates commits when jsonschema is absent."
+    description: "A checklist item with kind `tests` is rejected, asserted through validate_ac_schema.py AND through the manual-validation fallback in _ac_schema_validators.py (check_ac_schema._validate_file with validate_with_jsonschema patched to raise ImportError, as test_acd_200b_2.py does), since that fallback is the branch that gates commits when jsonschema is absent. The fallback today checks no change_target and no deliverables, so this fails until it gains the kind rule."
+    proves_clause: "And a test is not one of the kinds: the obligation to test the code item travels with that item and never occupies a deliverable slot of its own,"
+    code_file: templates/scripts/commit_guardian/_ac_schema_validators.py
   - name: test_checklist_kind_enum_rejects_unknown_value
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: failure
     description: "A checklist item whose kind is outside the eleven-value vocabulary fails validation at the manual-validation fallback as well as at the JSON-schema path."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: templates/scripts/commit_guardian/_ac_schema_validators.py
   - name: test_checklist_craft_must_be_registry_agent
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: unit
     angle: failure
-    description: "A checklist item whose craft is not an agent id in config/agent_registry.json fails validation."
+    description: "A checklist item whose craft is not an agent id in config/agent_registry.json fails validation; an item whose craft is a real id read from that registry passes."
+    proves_clause: "And each checklist item names its kind and the craft responsible for producing it,"
+    code_file: templates/scripts/commit_guardian/_ac_schema_validators.py
   - name: test_deployed_check_ac_schema_hook_rejects_tests_kind
     target_dir: unit_tests/ac_store/
     framework: unittest
     type: integration
     angle: deployed
     surface_invoked: "scripts/commit_guardian/check_ac_schema.py (deployed layout)"
-    description: "Build the deploy layout, then run the DEPLOYED check_ac_schema hook over a staged AC carrying kind `tests` and assert a non-zero exit with the kind named -- catches a missing AC_STORE_DEPLOY_MAP entry that source-tree unit tests cannot see."
+    description: "Request the shared deployed layout (marker shared_layout_reader, never a build.py of its own), then run the DEPLOYED check_ac_schema hook over a staged AC carrying kind `tests` and assert a non-zero exit with the kind named -- catches a missing AC_STORE_DEPLOY_MAP entry that source-tree unit tests cannot see."
+    proves_clause: "And a test is not one of the kinds: the obligation to test the code item travels with that item and never occupies a deliverable slot of its own,"
+    code_file: templates/scripts/commit_guardian/_ac_schema_validators.py
+  - name: test_ac3_change_target_enum_identical_across_sources
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: unit
+    angle: seam
+    description: "MODIFY the existing test in test_check_ac_schema.py (TestAcAxesVocabularyContractAc3). It reads change_target's values only from the property's own enum, anyOf or oneOf, so once change_target is a $ref it would collect an empty set. Make it resolve $ref (#/$defs/...) through the anyOf branches and array items to the shared enum, assert the resolved set is non-empty and holds diagram, and keep the equality with ALLOWED_CHANGE_TARGETS and the non-policy top-level keys of config/guardrail_gates.yaml. It must not pass by keeping a literal copy on change_target. Its _NON_CHANGE_TARGET_SECTIONS set already lists all four policy sections today."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: config/ac_store_schema.json
+  - name: test_diagram_is_a_change_target_in_the_guard_and_the_gates_file
+    target_dir: unit_tests/commit_guardian/
+    framework: unittest
+    type: unit
+    angle: seam
+    description: "ticket_frontmatter_guard._check_change_target on a frontmatter with change_target diagram returns no error and on tests returns one; config/guardrail_gates.yaml has a diagram section with the same six risk-surface keys as the docs section, and every agent it names is an id in config/agent_registry.json."
+    proves_clause: "And the kind is drawn from the vocabulary this store already uses to declare what a requirement changes, extended by one value for a diagram -- no second vocabulary of artifact kinds is introduced for the checklist,"
+    code_file: templates/hooks/ticket_frontmatter_guard.py
+  - name: test_validate_ac_schema_cli_accepts_diagram_and_rejects_tests_kind
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/validate_ac_schema.py as a subprocess"
+    description: "Run validate_ac_schema.py as a subprocess (cwd = tmp repo carrying a copy of the real schema) over a yaml.safe_dump record with change_target diagram, then over one with a deliverables[] item of kind tests: the first exits 0, the second exits non-zero naming tests."
+    proves_clause: "And a test is not one of the kinds: the obligation to test the code item travels with that item and never occupies a deliverable slot of its own,"
+    code_file: scripts/ac_store/validate_ac_schema.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - config/ac_store_schema.json
+  - templates/scripts/commit_guardian/_ac_schema_validators.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - scripts/ac_store/validate_ac_schema.py
+  - templates/hooks/ticket_frontmatter_guard.py
+  - config/guardrail_gates.yaml
+  - unit_tests/commit_guardian/test_check_ac_schema.py
+  - unit_tests/ac_store/test_acd_200b_2.py
+file_findings:
+  - file: config/ac_store_schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the change_target enum, inline and repeated in its string and array branches with no $defs and no diagram, which is the vocabulary the criteria extend.
+    decision: null
+  - file: templates/scripts/commit_guardian/_ac_schema_validators.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: validate_manually is the jsonschema-absent fallback the criteria must reach, but it checks only required fields, status, id and documentation_triggers today, and the module is documented as pure with no I/O, so the craft-against-registry rule needs the registry passed in or a sibling module.
+    decision: null
+  - file: config/guardrail_gates.yaml
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its top-level keys are the ten change_target values plus four policy sections and it has no diagram section.
+    decision: null
+  - file: templates/hooks/ticket_frontmatter_guard.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines ALLOWED_CHANGE_TARGETS as the same ten values without diagram, used by _check_change_target.
+    decision: null
+file_findings_opened_files:
+  - config/ac_store_schema.json
+  - templates/scripts/commit_guardian/_ac_schema_validators.py
+  - config/guardrail_gates.yaml
+  - templates/hooks/ticket_frontmatter_guard.py
 origin_agent: BrainCandy
 created: 2026-08-11
 amended_by:
@@ -118,6 +215,9 @@ amended_by:
   - date: 2026-08-31
     agent: it-po
     reason: "RESOLVES THE CONTRADICTION THE ENTRY ABOVE FLAGGED. criteria untouched; only the enrichment fields the IT PO owns were re-derived against decisions D1/D2/D3. it_requirements: the entry fixing the five-value enum is replaced by three -- (a) the kind vocabulary IS the existing change_target enum extended by `diagram` (eleven values), (b) it must be resolved by a shared JSON-Schema $ref rather than restated, because a duplicated literal is the very defect D1 names and a copy is self-consistent from the moment it drifts, and (c) `tests` is rejected outright, the code deliverable's test obligation living in this record's existing test_spec / test_required. Two further entries added: the commit-guardian paths corrected to templates/scripts/commit_guardian/ (scripts/commit_guardian/ is build output, so the old paths pointed at a copy an edit would not survive), and the AC_STORE_DEPLOY_MAP obligation with the run-the-deployed-hook verification, since source-tree unit tests mask a missing deploy entry. delivers_to restated to the eleven-value $ref'd contract and its third consumer named (BO-3500c-2's build-time proof-class derivation). test_spec: the enum test no longer quotes a literal list -- it resolves both enums from the schema and asserts set equality -- and gains a one-edit-changes-both test that a duplicated literal fails, a tests-kind rejection test asserted at BOTH the JSON-schema path and the manual-validation fallback, and a deployed-hook test. No test is a presence grep: each loads the schema or runs a validator."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decision D7 (2026-12-23): BO-3500c-2 now depends on this record for the shared change_target $defs enum with `diagram`, so the record must be buildable as written. criteria and readiness untouched. Checked against main: adding `diagram` also has to reach the other two sources that test_ac3_change_target_enum_identical_across_sources compares (config/guardrail_gates.yaml needs a `diagram` section, templates/hooks/ticket_frontmatter_guard.py ALLOWED_CHANGE_TARGETS needs the value), and that test reads change_target's enum inline, so it has to resolve the new $ref. Three it_requirements added for this; a fourth corrects where AC_STORE_DEPLOY_MAP is defined (scripts/build_phases_ac_store.py). declared_files added (it had none): the schema, the manual-validation fallback, guardrail_gates.yaml and the frontmatter guard. Whether check_ac_schema.py or validate_ac_schema.py need their own edit is for the file-aware step to report. The parity test itself is test design. test_spec left untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
