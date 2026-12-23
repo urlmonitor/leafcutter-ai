@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -27,6 +27,24 @@ doc_links:
     status: exists
     relevance: "Derived from branch coveredRoute (the resume clause) and branch pauseResume."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "The covered-route answer and the route it selects (technical with the covering ids, strategic, or cancelled) must be written to checkpointed run state by the gate node itself, before any later node starts, so a stop between the answer and the next node cannot lose it."
+  - "The triage node must not be on the path a resume takes after the covered-route gate was answered; resume continues from the checkpoint and never re-enters triage (ADR-084 section 5.3)."
+  - "The regression must be provable by stopping the process between the answer and the next node; the test seam must allow that stop without a live model."
+test_intent:
+  - clause: the run continues on the technical route with the covering id ACD-2600a-1
+    needs_test: true
+    reason: The persisted answer must drive the route after a restart, and a lost answer would fall back to a fresh triage.
+  - clause: triage is not run again
+    needs_test: true
+    reason: KI-ACD-20261104 is a resume that re-ran triage and dropped the answer, so the triage call count after resume is the guard.
+  - clause: the covered-route gate is not shown to the person again
+    needs_test: true
+    reason: Asking the person twice is the visible symptom of the lost answer and shows in the run's pending questions.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

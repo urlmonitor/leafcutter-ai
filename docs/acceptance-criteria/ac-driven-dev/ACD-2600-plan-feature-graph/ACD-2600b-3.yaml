@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -28,8 +28,30 @@ doc_links:
     status: exists
     relevance: "Derived from branch branchMovedOnResume and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_resume.py
+    state: to_be_created
+it_requirements:
+  - "The branch head must be recorded in run state after each stage commit (read from the commit step's answer or from git rev-parse as an argv step) and compared with the branch's current head right after the resume's workspace ensure, before any other node."
+  - "A mismatch must be recorded as one NodeFailure (kind branch_moved, handling M3, restartable true) whose fields name the branch, the recorded commit, the current commit and a remedy; the restartable stop and its resume are BO-4600e-1's mechanics, not reimplemented."
+  - "The check must write nothing to git or the workspace: no commit, no reset, no checkout."
+  - "Only an exact match counts as put right; whether a fast-forward containing the recorded commit is accepted is undecided and must not be decided in code (see notes)."
+  - "The comparison must branch on commit ids, never on git message text (ADR-084 section 9.2)."
+test_intent:
+  - clause: the run stops as failed and restartable, with a failure naming the branch ac/plan-feature-handback-rounds, the recorded commit 3f2a91c, the commit 8d04e7b it now points at, and what to do
+    needs_test: true
+    reason: The failure record is assembled from recorded and current heads, and a wrong source would name the wrong commits or none.
+  - clause: no commit is made and no gate is shown to the person
+    needs_test: true
+    reason: The check must stop the run before any commit or gate node, which the branch and pending questions after resume show.
+  - clause: after the branch points at 3f2a91c again and the person resumes the run, the run continues at the business-analyst gate
+    needs_test: true
+    reason: A failure that latches would strand the run, so the second resume after the fix must pass the check.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: ACD-2600e-1
+  contract: "Each committed stage in run state carries {stage: str, commit: str (full sha), branch: str, head_after_commit: str (full sha)}; head_after_commit of the last stage commit is the value compared on resume."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

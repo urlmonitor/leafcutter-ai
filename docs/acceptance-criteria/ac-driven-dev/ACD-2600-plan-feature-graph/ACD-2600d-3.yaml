@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,13 +39,47 @@ doc_links:
     status: exists
     relevance: "Derived from step authorBa (contradiction list), step gateBa (proposals at the gate) and branch retireContradicted."
 assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_contradictions.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "Field changes on existing records (superseded_by, status, req_status, amended_by) must go through the ACS-1800 record writer; new records land only through ACS-1900's apply step. The graph never edits an AC YAML file directly."
+  - "Write-locked fields may only be changed under an authorized writer identity (check_ac_governance.py): the change runs under the business-analyst or product-owner identity, never a step-script identity."
+  - "A supersede must land in the same stage commit as, or after, its successor's record, because the store refuses a superseded_by that names a missing id; the commit step must stage each changed record's parent alongside it (CLAUDE.md AC-store commits)."
+  - "The gate's answer shape gains a per-proposal approve or reject; only approved proposals are applied, and a rejected record must stay byte-identical."
+  - "The gate payload lists every proposal with the repo-relative path of the record it would change in artifact_paths, and states explicitly when there is no contradiction (never an empty section)."
+  - "Companion surface, not in this record's files: the business analyst naming contradicted criteria with one proposal each needs the analyst's prompt and result contract (templates/agents/business-analyst.md and the DK-700a result shape); this record is tested with the scripted provider returning a contradiction list."
+  - "ACS-1800 is on origin/main but not on this branch (decision 22); build only after main is merged in."
+test_intent:
+  - clause: it names BO-4300g-1 and BO-4400a-1 as contradicted, each with exactly one proposal of retire, supersede or amend and the reason for it
+    needs_test: true
+    reason: The graph must validate one proposal per contradicted id from the analyst's result, and a missing check would accept duplicates or none.
+  - clause: the business-analyst gate lists each proposal with the path of the record it would change, beside the new criteria
+    needs_test: true
+    reason: The payload is assembled from the proposals and store paths, and a wrong path would send the person to the wrong record.
+  - clause: BO-4300g-1 is marked superseded by ACD-3200a-1
+    needs_test: true
+    reason: The approved supersede must be written through the shared writer, which only reading the record afterwards proves.
+  - clause: that change is in the same stage commit as the new criteria and their parent records
+    needs_test: true
+    reason: Committing the supersede separately or without parents is the staging defect the AC-store rule warns about.
+  - clause: BO-4400a-1 is byte-for-byte unchanged
+    needs_test: true
+    reason: A rejected proposal applied by mistake would alter an approved record, which a byte comparison detects.
+  - clause: the gate states that no existing criterion is contradicted
+    needs_test: true
+    reason: An empty contradiction list must render as an explicit statement, which a template that drops empty sections would lose.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600d-3-i
 implemented_by: []
 change_target:
   - code

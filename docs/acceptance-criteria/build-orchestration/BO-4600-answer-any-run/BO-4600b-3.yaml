@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -26,6 +26,8 @@ criteria: |
     the run's folder changes because of them.
 depends_on:
   - BO-4600b
+  - UXP-1000
+  - UXP-1001
 doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: specifies
@@ -38,12 +40,103 @@ assigned_agent: frontend-coder
 estimated_complexity: M
 delivers_to: null
 expects_from: null
+declared_files:
+  - path: leafcutter-web/lib/run-control/request-guard.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/pairing.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/pair/route.ts
+    state: to_be_created
+  - path: leafcutter-web/instrumentation.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/answer/route.ts
+    state: to_be_created
+it_requirements:
+  - "One guard function is applied to every write endpoint (start, answer, cancel, continue) and runs first in each handler: before the body is parsed, before any proof is computed and before any run command starts; every GET route stays read-only (ADR-085 sections 3.5 and 4.2)."
+  - "The guard accepts only a request that carries the pairing cookie issued by this Atlas process, an Origin of exactly http://127.0.0.1:<port> or http://localhost:<port> and a Host of exactly 127.0.0.1:<port> or localhost:<port>, where <port> is the port Atlas was started on. The Host comparison is the same exact-string rule as the site-wide check in leafcutter-web/middleware.ts that UXP-1001 owns (one rule, reused, not a second definition); this AC does not edit middleware.ts."
+  - "The pairing cookie is HttpOnly and SameSite=Strict, its value is a random token of at least 128 bits held only in the Atlas server process, and it is compared in constant time."
+  - "IT-PO DECISION (open point reported): the single-use pairing link is generated when the Atlas server process starts and printed only to the terminal that started it; it is never written to a file, a log readable by the browser or any response. A later `leafcutter atlas` launcher only starts Atlas and needs no pairing code of its own, so no Python split is needed."
+  - "Each refusal is a 4xx response naming what was missing or wrong (no cookie, foreign Origin, foreign Host) with a stable reason code, decided before any run command is started."
+  - "No npm dependency is added."
+test_intent:
+  - clause: >-
+      request A is accepted
+    needs_test: true
+    reason: "The positive control shows the guard does not refuse a correctly paired loopback request."
+  - clause: >-
+      requests B, C and D are each refused with a reason naming what was missing or wrong
+    needs_test: true
+    reason: "Each request lacks a different element, so a guard that checks only one of cookie, Origin and Host lets the others through."
+  - clause: >-
+      none of B, C or D reaches the run command: the run gains no answer from them and no file in the run's folder changes because of them
+    needs_test: true
+    reason: "A guard placed after the run-command call would record the answer and then refuse, which only the run folder shows."
+test_spec:
+  - name: test_paired_loopback_request_a_is_accepted
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "Pair through the real pairing module, then POST the answer with the cookie, Origin http://127.0.0.1:<port> and Host 127.0.0.1:<port>; the guard lets it reach the stub run command."
+    proves_clause: "request A is accepted"
+    code_file: leafcutter-web/lib/run-control/request-guard.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_requests_without_cookie_with_foreign_origin_or_foreign_host_are_each_refused_with_a_reason
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "Requests B (no cookie), C (Origin https://evil.example) and D (Host rebind.example:4319) are each refused with a 4xx and a stable reason code naming what was missing or wrong, each lacking only one element so a guard that checks one condition fails."
+    proves_clause: "requests B, C and D are each refused with a reason naming what was missing or wrong"
+    code_file: leafcutter-web/lib/run-control/request-guard.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the pairing cookie condition"
+      - "drop the Origin condition"
+      - "drop the Host condition"
+      - "the gate always allows"
+  - name: test_refused_requests_never_reach_the_run_command_or_change_the_run_folder
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: real_artifact
+    description: "With a recording stub run command and a real run folder snapshot, B, C and D leave the stub uncalled, compute no proof and change no file; the guard runs before the body is parsed."
+    proves_clause: "none of B, C or D reaches the run command: the run gains no answer from them and no file in the run's folder changes because of them"
+    code_file: leafcutter-web/app/api/runs/answer/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_pairing_link_opening_and_guarded_answer_work_through_the_real_handlers
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Start the instrumentation hook to mint the pairing link, open it through the exported GET of app/api/pair/route.ts, then POST the answer route with the issued cookie."
+    proves_clause: "request A is accepted"
+    code_file: leafcutter-web/instrumentation.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/lib/run-control/request-guard.ts
+  - leafcutter-web/lib/run-control/pairing.ts
+  - leafcutter-web/app/api/pair/route.ts
+  - leafcutter-web/instrumentation.ts
+  - leafcutter-web/app/api/runs/answer/route.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by:
-  - BO-4600b-3-i
   - BO-4600b-3-ii
 implemented_by: []
 change_target:
@@ -60,6 +153,10 @@ notes: |
   - The pairing link is printed by `leafcutter atlas` (ADR-085 section 3.5). If printing it lives in
     the Python launcher and checking it in Atlas, the IT-PO may split this AC by agent.
   - Port 4319 is the Atlas port in the user's setup; the test uses whatever port it starts on.
+  - Loopback binding (2026-12-22): the draft L3 BO-4600b-3-i ("Atlas listens only on this
+    machine's own loopback address") was deleted because it duplicated the approved UXP-1000
+    (Atlas loopback only). This AC depends on UXP-1000 for the binding and on UXP-1001 for the
+    exact-string Host rule it reuses; it restates neither.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: ptGate

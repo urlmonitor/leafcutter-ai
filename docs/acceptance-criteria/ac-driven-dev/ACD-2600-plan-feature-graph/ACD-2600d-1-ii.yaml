@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -25,6 +25,24 @@ doc_links:
     status: exists
     relevance: "Derived from branch screenlessFlow and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+it_requirements:
+  - "The design-stage route must be derived from the classifier's needs flags (needs mock data, needs mockup, needs flow) as independent inputs, never from a fixed outcome-to-stages table in which a flow implies a mockup (the JS OUTCOME_TO_STAGES defect, plan-feature.js:950-956)."
+  - "The mock-data author runs only when the classification asks for a dataset, as the flow branch states ('its mock data when the flow declares a dataset')."
+  - "Companion surface, not in this record's files: the pt-classifier prompt must offer a flow without a mockup and define a flow so it covers data flows and command-line journeys (templates/agents/pt-classifier.md); tested here with the scripted provider returning those flags."
+test_intent:
+  - clause: the mock-data author and the flow author run, each followed by its own gate
+    needs_test: true
+    reason: The route is computed from the needs flags, and a flow-implies-mockup table would change which authors run.
+  - clause: no mockup author and no mockup gate run
+    needs_test: true
+    reason: Forcing a mockup on a screenless request is the G1 defect this record fixes.
+  - clause: the business analyst gets the drafted flow and derives the criteria from its steps
+    needs_test: true
+    reason: The analyst's assignment must carry the flow drafted in this run even when no mockup stage ran, which the JS route failed to do.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

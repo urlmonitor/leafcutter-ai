@@ -28,7 +28,7 @@ doc_links:
     status: exists
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
@@ -106,8 +106,9 @@ notes: |
     - Resume (§9.4): the only restart verb, no --from <step>; it runs worktree ensure
       again before any node. Before resuming the person may change provider, model
       tier, limits or environment, never graph state.
-    - Retry limit (§9.9): one configuration key, default 2; graph code never hard-codes
-      it.
+    - Retry limit (§9.9): one configuration key, limits.max_node_retries in
+      config/kernel_config.default.json, default 2, separate from the scheduler's
+      limits.max_retries; graph code never hard-codes it.
     - Runner prerequisites (§9.10) stay with DK-700.
 
   CODE HOME (decision 33). The mechanics live with the graph code in kernel/graphs/;

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -48,9 +48,44 @@ delivers_to:
     ac_id: ACS-1900c-1
     contract: "The landed files at the batch's repository paths, which the answer reads back."
 expects_from: null
+declared_files:
+  - path: scripts/ac_store/apply_proposals.py
+    state: to_be_created
+  - path: scripts/ac_store/_apply_proposals_batch.py
+    state: to_be_created
+  - path: scripts/ac_store/_apply_proposals_place.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "CODE HOME (IT-PO decision): the step is scripts/ac_store/apply_proposals.py with helper modules beside it, deployed flat like every other store module (precedent: ACS-1800's scripts/ac_store/ac_record.py and approve_acs.py); it is one Python module callable from a graph node and from a command (ADR-086 section 4.1)."
+  - "INPUT CONTRACT (IT-PO, pending a producer AC, see caveat): the step takes the batch folder, the proposed-set manifest, the validation result and the target workspace. The manifest is JSON {manifest_version: 1, files: [{path: string (repository-relative, forward slashes), sha256: string (hex digest of the bytes the agent wrote), action: 'create' or 'replace'}]}; the batch folder holds each listed file at its repository path relative to the folder."
+  - "Files are read and written as bytes: no decoding, re-encoding, newline translation, YAML or JSON load-and-dump, key sorting or trailing-newline change between batch and workspace."
+  - "Each file is placed through a temporary file in its target directory and one atomic rename, starting from the hardened pattern ACS-1800 uses (_fl_lifecycle._atomic_write_text, carried into scripts/ac_store/_ac_record_guard.py); missing parent directories inside the allowed trees are created."
+  - "The step never runs git (no staging, no commit), never writes work_status or any other field of a record it does not land, and writes nothing outside the files the manifest names (decision 7)."
+  - "Every apply_proposals module is added to the store deploy list (scripts/build_phases_ac_store.py, shared with ACS-1800c-3's writer entries) and is covered by the intra-package closure guard; no absolute or source-checkout path."
+  - "A batch of up to 200 files of up to 1 MB each lands within 5 seconds on a typical developer machine."
+  - "I/O errors are handled per the project error handling policy: every OS error becomes the step's refusal answer (ACS-1900c-2), never an unhandled trace."
+  - "Must be provable with a real batch as kernel/standalone_agent/output.py write_batch produces it and real store files with column-0 block lists in LF and CRLF (ACS-1900 standing rule); no test may need live credentials or a running provider."
+test_intent:
+  - clause: >-
+      the four files are written to the workspace at exactly the four repository paths the batch names
+    needs_test: true
+    reason: "Path mapping from batch folder to workspace is computed, and a wrong root lands files in the wrong place."
+  - clause: >-
+      each landed file is byte-identical to its copy in the batch: the same bytes, the same line endings, the same key order and the same presence or absence of a trailing newline
+    needs_test: true
+    reason: "Text-mode I/O or a parse-and-dump silently changes line endings, key order or the final newline, which only a byte comparison catches."
+  - clause: >-
+      no other file in the workspace is created, changed or deleted
+    needs_test: true
+    reason: "A stray temporary file or an index rewrite would change the workspace beyond the batch, which a whole-tree snapshot detects."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

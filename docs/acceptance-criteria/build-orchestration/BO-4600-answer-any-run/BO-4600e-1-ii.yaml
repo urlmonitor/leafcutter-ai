@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -26,7 +26,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.5: prompts and other node content do not enter the fingerprint; Alternatives: exact graph_version rejected because a prompt-only edit would strand runs."
 assigned_agent: python-coder
 estimated_complexity: S
@@ -34,9 +34,80 @@ delivers_to: null
 expects_from:
   ac_id: DK-900a-3
   contract: "The route fingerprint function."
+declared_files:
+  - path: kernel/graphs/restart.py
+    state: to_be_created
+it_requirements:
+  - "Instruction text, agent templates, prompts and other node content are never inputs of the resume check; it compares only the recorded and the installed route fingerprint (ADR-084 section 9.5)."
+  - "The resumed step reads its instructions from the installed template when it runs, never from a copy saved at run start."
+test_intent:
+  - clause: >-
+      the installed planning route still has the fingerprint sha256:4be1d07a
+    needs_test: true
+    reason: "A fingerprint that hashes node content would change on a prompt edit, which only an edit to a real template shows."
+  - clause: >-
+      the run continues at author-ba, which runs with the edited instructions
+    needs_test: true
+    reason: "A resume that reuses saved instructions would ignore the edit, which the prompt the step actually received reveals."
+  - clause: >-
+      no refusal is given
+    needs_test: true
+    reason: "An exact-version comparison passes BO-4600e-1-i and fails only here, so this case is what rules it out."
+test_spec:
+  - name: test_prompt_only_edit_leaves_the_route_fingerprint_unchanged
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A real agent template of the planning route is edited (instruction text only) and the one DK-900a-3 fingerprint function is recomputed; it still equals sha256:4be1d07a."
+    proves_clause: "the installed planning route still has the fingerprint sha256:4be1d07a"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resumed_author_ba_receives_the_edited_instructions
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The prompt captured by the scripted provider for the resumed author-ba contains the edited text, so a copy saved at run start is not used."
+    proves_clause: "the run continues at author-ba, which runs with the edited instructions"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_refusal_is_given_after_a_prompt_only_change
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The resume returns no refusal object and exits 0; a comparison on an exact graph version would pass BO-4600e-1-i and fail here."
+    proves_clause: "no refusal is given"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_continue_subprocess_resumes_after_a_prompt_only_edit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's continue operation as a subprocess after the template edit; exit code 0 and the run continues at author-ba."
+    proves_clause: "no refusal is given"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/restart.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

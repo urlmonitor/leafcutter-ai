@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -37,8 +37,39 @@ doc_links:
     status: exists
     relevance: "Derived from branch unitReplyLost and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+it_requirements:
+  - "An unparseable or missing unit reply must be a typed failure of that unit only: one automatic redraft (as for an output rejected for its content, ADR-084 section 9.3), then a NodeFailure of kind unit_reply_lost with handling M2 naming the unit and its parent; it must never become an empty written-ids list."
+  - "Lost and done must be distinct unit statuses in run state (vocabulary of plan-feature-unit.schema.json: planned, done, lost, failed); a lost unit has no written ids and is never counted as having written nothing."
+  - "The failure gate and its answers are BO-4600e-5's; this record supplies the kind, the unit and the parent, and on retry re-dispatches only units whose status is lost."
+  - "Applies to both analyst and test-design units (flow condition 'business-analyst or test-design unit')."
+  - "ADR-084 section 9.3 has no unit_reply_lost row; the mapping above follows the closest row and is to be confirmed when the ADR table is next amended."
+test_intent:
+  - clause: unit 1's 5 ids stay recorded under unit 1
+    needs_test: true
+    reason: A unit failure must not discard sibling results, which only the run state after the failure shows.
+  - clause: unit 2 is marked lost, with no written ids
+    needs_test: true
+    reason: The lost status is computed from the reply check and a wrong default would mark the unit completed.
+  - clause: the run waits at the failure gate with a failure of kind unit reply lost naming unit 2 and its parent ACD-3200b
+    needs_test: true
+    reason: The M2 mapping and the failure fields come from the unit record and a wrong mapping would stop the run instead.
+  - clause: unit 2 is never recorded as having written nothing
+    needs_test: true
+    reason: Turning an unreadable reply into an empty list is the exact JS defect (plan-feature.js:2503-2512) this record fixes.
+  - clause: only unit 2 runs again
+    needs_test: true
+    reason: Retry must select lost units only, which a stage-wide re-run would violate.
+  - clause: unit 1 does not run again and its 5 ids stay recorded
+    needs_test: true
+    reason: Re-running a completed unit would spend a model call and could replace its records, which a call counter detects.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: ACD-2600g-2
+  contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id, status: 'planned'|'done'|'lost'|'failed', written_ids, not_placed, attempt}}}."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

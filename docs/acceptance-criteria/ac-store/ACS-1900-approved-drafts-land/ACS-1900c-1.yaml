@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -47,9 +47,40 @@ expects_from:
     contract: "Landed new files."
   - ac_id: ACS-1900a-2
     contract: "Landed replacements, marked as changes."
+declared_files:
+  - path: scripts/ac_store/apply_proposals.py
+    state: to_be_created
+  - path: scripts/ac_store/_apply_proposals_answer.py
+    state: to_be_created
+it_requirements:
+  - "ANSWER CONTRACT: stdout carries exactly one JSON object and nothing else, {answer_version: 1, status: 'landed', workspace: string (absolute path), paths: [{path: string (repository-relative), action: 'created' or 'replaced', sha256: string}]}; diagnostics go to stderr; the exit code is 0."
+  - "Each sha256 is computed from a fresh read of the file in the workspace after placement, never from the bytes held in memory; if any read-back hash differs from the manifest hash, the batch is rolled back and refused as write_failed instead of reported as landed (no separate L3: the rule is ACS-1900b-5's refusal path)."
+  - "paths lists exactly the manifest's files, in manifest order."
+  - "The step runs no git command."
+  - "One implementation, two entries: a module function returning the answer mapping and a command printing it (ADR-084 section 3.1)."
+test_intent:
+  - clause: >-
+      the step prints exactly one answer document and nothing else on its standard output, with the status "landed"
+    needs_test: true
+    reason: "A graph node parses standard output, so a stray print or log line breaks the node, which only a subprocess run shows."
+  - clause: >-
+      the answer lists both repository paths, ACD-3150b-2.yaml marked "replaced" and ACD-3200a-3.yaml marked "created", each with the content hash of the file as read back from the workspace after placing it
+    needs_test: true
+    reason: "Reporting intended hashes instead of read-back ones hides a bad write, and the created or replaced mark must match the manifest."
+  - clause: >-
+      the step ends successfully
+    needs_test: true
+    reason: "The exit code must agree with the status, which callers branch on."
+  - clause: >-
+      both files are left in the workspace uncommitted: the step stages nothing and makes no commit, so the stage's commit step can be given exactly the listed paths
+    needs_test: true
+    reason: "A step that stages files would hide an extra staged file from the commit step's scope check, which only the git index shows."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -60,7 +60,67 @@ doc_links:
     status: exists
     relevance: "Section 5.2: every gate behaviour of the JS route is carried over; the final-gate parity rules come from it."
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+it_requirements:
+  - "The preview and the approval must both come from the approve_acs.py step (dry run for the preview, a real run on the released ids for the approval), run as an argv subprocess; the graph never writes readiness or priority into a record itself."
+  - "The graph must branch on the approve step's typed JSON report (approved list, held list with id, file and reason, failed list), never on its message text (ADR-084 section 9.2)."
+  - "The allowed priorities must be read from the AC-store vocabulary (the same set approve_acs.py accepts), not from a list kept in graph code."
+  - "Held records and their reasons must come from the approval rule's hold_reason vocabulary as reported by the preview; the graph must not compute its own hold rules."
+  - "Every gate answer, including defer and an approve without or with an invalid priority, must pass the shared interaction core (kernel/interaction/core.py, DK-900f-5); the gate node only maps an accepted answer to the next edge."
+  - "A deferred or re-asked final gate must leave the run in the kernel's existing RunStatus.WAITING_HUMAN; no new RunStatus value is added (ADR-084 section 9.7)."
+  - "A refused or incomplete answer must write nothing: no record, no commit and no checkpoint change other than the ledger entry the interaction core records."
+  - "Every scenario must be testable with the scripted provider and a temporary AC store, with no live model and no network."
+test_intent:
+  - clause: the answer is accepted
+    needs_test: true
+    reason: Acceptance depends on the priority check passing, which a wrong validation would silently refuse.
+  - clause: ACD-3200, ACD-3200a, ACD-3200a-1 and ACD-3200a-2 become approved with priority high
+    needs_test: true
+    reason: The release writes readiness and priority to exactly the drafted records, and a wrong id set would approve too much or too little.
+  - clause: every approved criterion is read back and shows approved with priority high
+    needs_test: true
+    reason: The read-back is the proof the write landed, and skipping it would let a lost write pass unnoticed.
+  - clause: the run goes on to delivery
+    needs_test: true
+    reason: The edge after a successful approval is routing logic that could point at the wrong node.
+  - clause: no criterion becomes approved
+    needs_test: true
+    reason: An approve without a priority or a defer must write nothing, and only reading the records after the answer shows that.
+  - clause: the final gate asks again, offering the priorities critical, high, medium and low
+    needs_test: true
+    reason: Re-asking with the allowed priorities is computed gate behaviour that the JS route had and parity requires.
+  - clause: the run is still waiting for a person at the final gate
+    needs_test: true
+    reason: The run status after a refused answer is state a wrong edge would change to completed or failed.
+  - clause: the answer is refused with a reason naming "urgent" and the allowed priorities critical, high, medium and low
+    needs_test: true
+    reason: The refusal text is built from the rejected value and the vocabulary, so a wrong vocabulary source shows in the message.
+  - clause: no criterion becomes approved and no commit is made
+    needs_test: true
+    reason: A refused priority must leave both the store and the branch untouched, which only an after-state check proves.
+  - clause: the run's state is waiting for a person at the final gate, not completed
+    needs_test: true
+    reason: The JS route once treated defer as completion, so the state after defer is the regression to guard.
+  - clause: a later answer approve with priority medium at the same gate is accepted
+    needs_test: true
+    reason: A deferred gate must still be answerable, which a closed interrupt would break.
+  - clause: ACD-3200a-2 is listed separately with the reason "reference file pending" and with no approve choice of its own
+    needs_test: true
+    reason: Splitting released from held records in the gate payload is computed from the preview and could merge them.
+  - clause: when the person answers approve with priority high, only ACD-3200, ACD-3200a and ACD-3200a-1 become approved
+    needs_test: true
+    reason: Approving a held record is the defect this clause forbids, and only the after-state of the store shows it.
+  - clause: ACD-3200a-2 is listed in the approval's result as held with the reason "reference file pending"
+    needs_test: true
+    reason: The held list in the result is read from the approve report and a wrong mapping would drop it.
+delivers_to:
+  agent: python-coder
+  contract: "Approval outcome kept in run state for the approveAcs node: {approved: [ac_id], held: [{id: str, file: str (repo-relative path), reason: str (HOLD_REASONS member)}], failed: [{id: str, file: str, reason: str}], priority: str}, taken verbatim from approve_acs.py --json; ACD-2600c-2 branches on failed being non-empty."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

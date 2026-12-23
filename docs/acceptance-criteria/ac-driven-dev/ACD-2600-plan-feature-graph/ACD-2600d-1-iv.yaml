@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -34,6 +34,39 @@ doc_links:
     status: exists
     relevance: "Derived from step draftPt ('it drafts only the next artifact in the order mock data, mockup, flow, a flow relation of extend or create gets one flow draft per flow') and branch nextPtArtifact ('the mockup author runs next, and the flow author runs after the mockup is committed')."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "Design authors must run strictly one at a time in the fixed order mock data, mockup, flow, with publishProposals, ptGate and commitStage between them; no parallel fan-out (Send) over design authors."
+  - "The next design artifact must be chosen by one routing function from the classifier's recorded needs and the list of artifacts already committed in run state (branch nextPtArtifact), so a resume picks the same next artifact."
+  - "Each flow to extend or create gets its own flow-author invocation and its own gate and commit, in the order the classifier listed them; every flow written is appended to the run's flow_ids (ACD-2600d-2)."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
+test_intent:
+  - clause: the mock-data author runs first and is the only author running
+    needs_test: true
+    reason: The first edge out of classification decides the order, and a parallel fan-out would start several authors at once.
+  - clause: the mockup author starts only after the mock data was approved at its gate and committed
+    needs_test: true
+    reason: The mockup is drafted from the committed mock data, so starting it early would draft from nothing.
+  - clause: the flow author starts only after the mockup was approved at its gate and committed
+    needs_test: true
+    reason: The flow is drafted from both earlier artifacts and the ordering edge could be wired wrongly.
+  - clause: no two design authors run at the same time
+    needs_test: true
+    reason: Concurrency is only visible in the step log's start and end order, which a test can check.
+  - clause: the mock-data author runs first
+    needs_test: true
+    reason: The order must hold when no mockup is asked for, which is a different route through the same function.
+  - clause: the flow author then runs once for the flow to extend and, after that draft was approved and committed, once for the flow to create
+    needs_test: true
+    reason: One draft per flow is the G2 fix, and a single invocation for both flows would merge them.
+  - clause: no mockup author runs
+    needs_test: true
+    reason: The route must skip the mockup when not asked for, which a fixed order list would still run.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

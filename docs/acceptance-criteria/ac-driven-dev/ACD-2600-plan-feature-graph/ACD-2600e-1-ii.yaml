@@ -7,7 +7,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -26,6 +26,29 @@ doc_links:
     status: exists
     relevance: "Derived from branch coveredRoute and its acceptance scenario."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+it_requirements:
+  - "The covered-route gate offers exactly cancel, amend and force in its payload, so the shared interaction core refuses any other answer (DK-900f-5-iv); the covering ids and their record paths are carried in artifact_paths."
+  - "Cancel at this gate completes the run with no new records and no commit, as the flow states; this differs from cancelling at any other gate (state cancelled, ACD-2600a-2) and must stay a deliberate, separately tested edge."
+  - "The answer and the route it selects are written to checkpointed run state by the gate node before any later node starts (ACD-2600b-1-i relies on this)."
+test_intent:
+  - clause: the gate shows ACD-2600a-1 with the path of its record and offers cancel, amend and force
+    needs_test: true
+    reason: The payload is built from triage's covering ids and the store, and a wrong option set would let the person pick an unsupported answer.
+  - clause: cancel completes the run with no new criteria and no commit
+    needs_test: true
+    reason: This cancel ends in completed rather than cancelled, so it is easy to route through the shared cancel handler by mistake.
+  - clause: amend continues the run on the technical route with the covering id ACD-2600a-1
+    needs_test: true
+    reason: Amend must pass the covering ids into the technical route, which a dropped field would turn into an empty scope.
+  - clause: force continues the run on the strategic route
+    needs_test: true
+    reason: Force overrides triage's verdict and its edge could be wired to the wrong route.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

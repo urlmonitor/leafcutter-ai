@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,6 +35,28 @@ doc_links:
     status: exists
     relevance: "Coexistence until retirement: the graph route is opt-in, the JS route stays canonical."
 assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+it_requirements:
+  - "The graph route is registered under the name plan-feature in the shared route registry so `leafcutter run plan-feature` starts it; registration is the only coexistence change and must not alter any template, skill, command or workflow file of the JS route."
+  - "templates/skills/plan-feature/SKILL.md, templates/commands/plan-feature.md and templates/workflows-js/plan-feature.js must stay byte-identical until retirement (ACD-2600f-4); switching the session-side entry is DK-1000b-1's, landing with the cutover."
+  - "kernel/graphs/routes.py is also declared by DK-900a-1, DK-900a-3, DK-900e-1, DK-900e-1-i, DK-900g-2-ii, DK-900g-3-i and DK-1000c-1; this record adds one registry entry only and must be built after that file exists."
+  - "The byte-identity check must compare the deployed install before and after adding the graph route, built through the shared reference layout fixture rather than a test-owned build.py run where possible."
+test_intent:
+  - clause: the old planning runs the request, exactly as before the new planning was installed
+    needs_test: true
+    reason: Installing the graph route must not change what /plan-feature does, which a build-and-dispatch check of the installed entry shows.
+  - clause: no run of the new planning is started
+    needs_test: true
+    reason: An accidental default route would start a graph run, visible as a new run record.
+  - clause: a run of the new planning starts and the old planning does not run
+    needs_test: true
+    reason: The route name must resolve to the graph, which a missing registry entry would break.
+  - clause: they are byte-for-byte identical
+    needs_test: true
+    reason: Any edit to the installed /plan-feature instructions before retirement breaks coexistence, and a byte comparison catches it.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

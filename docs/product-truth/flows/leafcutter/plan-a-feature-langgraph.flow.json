@@ -451,7 +451,7 @@
           {
             "name": "Command arguments of a stand-alone planning run",
             "direction": "consumes",
-            "reason": "ADR-084 settles the stand-alone entry (leafcutter run plan-feature, with resume <run-id> and status <run-id>), the checkpointer (open_checkpointer, thread_id = run id) and the run folder under the operational log root, and section 9.4 makes resume run worktree ensure again before any node. No decision fixes the arguments leafcutter run plan-feature takes for the request text and component, or the name of the one configuration key that holds the M1 retry limit (section 9.9 fixes only its default, 2).",
+            "reason": "ADR-084 settles the stand-alone entry (leafcutter run plan-feature, with resume <run-id> and status <run-id>), the checkpointer (open_checkpointer, thread_id = run id) and the run folder under the operational log root, and section 9.4 makes resume run worktree ensure again before any node. No decision fixes the arguments leafcutter run plan-feature takes for the request text and component. The M1 retry limit is the configuration key limits.max_node_retries in config/kernel_config.default.json (default 2, section 9.9), separate from the scheduler's limits.max_retries and owned by the typed-runner-status AC of the migration work.",
             "source": "docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json"
           }
         ]
@@ -1331,7 +1331,9 @@
       "impl_status": "not_started",
       "implements": [
         "ACD-2600b-1",
-        "ACD-2600d-1"
+        "ACD-2600d-1",
+        "ACD-2600d-1-v",
+        "ACD-2600d-1-vi"
       ]
     },
     {
@@ -1538,10 +1540,12 @@
       "implements": [
         "ACS-1900a-1",
         "ACS-1900a-2",
+        "ACS-1900a-3",
         "ACS-1900b-1",
         "ACS-1900b-1-i",
         "ACS-1900b-1-ii",
         "ACS-1900b-2",
+        "ACS-1900b-2-i",
         "ACS-1900b-3",
         "ACS-1900b-3-i",
         "ACS-1900b-4",
@@ -1752,7 +1756,6 @@
         "BO-4600b-1",
         "BO-4600b-2",
         "BO-4600b-3",
-        "BO-4600b-3-i",
         "BO-4600b-3-ii"
       ]
     },
@@ -2322,7 +2325,8 @@
       "impl_asof": "2026-12-21",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600g-1"
+        "ACD-2600g-1",
+        "ACD-2600g-1-ii"
       ]
     },
     {
@@ -3247,8 +3251,11 @@
       "implements": [
         "ACD-2600d-1",
         "ACD-2600d-1-iii",
+        "ACD-2600d-1-vii",
         "ACD-2600d-3",
-        "ACD-2600g-2"
+        "ACD-2600d-3-i",
+        "ACD-2600g-2",
+        "ACD-2600g-2-i"
       ]
     },
     {
@@ -5591,7 +5598,8 @@
       "impl_asof": "2026-12-22",
       "impl_status": "not_started",
       "implements": [
-        "ACD-2600d-1-ii"
+        "ACD-2600d-1-ii",
+        "ACD-2600d-1-vi"
       ]
     },
     {

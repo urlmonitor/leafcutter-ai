@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,13 +40,54 @@ doc_links:
     status: exists
     relevance: "Derived from steps authorBa, gateBa and designTests."
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_units.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "The analyst stage and the test-design stage must each run once per unit of the approved tree plan, each invocation given only its unit's parent and flow slice, so one invocation's context stays within one agent run's budget (G4)."
+  - "Each unit's reply must be validated (typed result, schema-valid proposal batch) and the ids it wrote recorded under the unit in checkpointed run state; units with status done must never re-run on resume. Unit statuses are the vocabulary of docs/product-truth/schemas/plan-feature-unit.schema.json (planned, done, lost, failed); a reply's not_placed list (ACD-2600g-2-i) is recorded on the unit and listed at the business-analyst gate."
+  - "Units may run one after another or as a parallel fan-out, but every unit writes into its own attempt folder (<stage>/attempt-<n>/, ADR-084 section 9.6) and the per-unit results merge by unit id, never by list position."
+  - "The final approval, every stage commit and the pull request body must take their id lists from the union of the recorded unit ids only; nothing may rediscover ids by scanning the store or git."
+  - "The test-design content (what a test plan must contain) is ACD-2500c's; this record adds only the per-unit run and recording."
+  - "Companion surface, not in this record's files: the analyst's per-unit reply shape is a DK-700a result-contract change; tested with the scripted provider returning per-unit replies."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
+test_intent:
+  - clause: the business analyst runs twice, once per unit
+    needs_test: true
+    reason: The fan-out count comes from the plan, and a single dispatch for all units is the G4 defect.
+  - clause: each run is given only its unit's parent and its unit's slice of the flow
+    needs_test: true
+    reason: Passing the whole flow to every unit would bring back the oversized context, which the recorded assignments show.
+  - clause: the ids each unit wrote are recorded under that unit
+    needs_test: true
+    reason: Per-unit recording is the input to approval and resume, and a flat list would lose which unit wrote what.
+  - clause: the business-analyst gate lists each unit's written files under the unit's parent
+    needs_test: true
+    reason: The gate payload groups files by unit, which a merged list would not show.
+  - clause: the test designer runs once per unit
+    needs_test: true
+    reason: The test-design fan-out is a second use of the same unit list and could be wired to run once.
+  - clause: each criterion that needs a test gets a test plan naming at least one test and its target directory
+    needs_test: true
+    reason: A unit that skips some of its criteria would leave them without a design, which counting the designs per criterion reveals.
+  - clause: the final approval, the stage commits and the pull request description each list exactly those 8 ids, no more and no fewer
+    needs_test: true
+    reason: The JS route committed files it never approved or listed, so the three id lists must equal the recorded union.
+delivers_to:
+  agent: python-coder
+  contract: "Per-unit results in run state: {units: {<unit_id>: {parent_id: str, status: 'planned'|'done'|'lost'|'failed' (plan-feature-unit.schema.json), written_ids: [str], not_placed: [{title: str}], attempt: int}}}; ACD-2600g-3 marks a unit lost and re-runs only units whose status is lost."
+expects_from:
+  ac_id: ACD-2600g-1
+  contract: "Approved tree plan in run state: {units: [{unit_id, parent_id, existing_count, planned_count, flow_slice}]}."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - ACD-2600g-2-i
 implemented_by: []
 change_target:
   - code

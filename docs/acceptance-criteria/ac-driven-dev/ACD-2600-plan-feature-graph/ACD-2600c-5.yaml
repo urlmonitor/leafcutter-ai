@@ -7,7 +7,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,6 +29,17 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/recover-a-failed-plan-feature-graph-run.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Written after BO-4600e-4's run reference exists; link to it for automatic retry, the failure gate's answers and the restart rules, and cover only the planning's own failure points."
+  - "The failure fields shown (step, kind, code, attempt, files, remedy) must match the NodeFailure field names the run record really carries; every message is copied from a recorded graph run."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page explaining how to read a planning run's failure and carry it on; it contains guidance and quoted run messages but no program logic, so no test can exercise it, and each quoted message is verified against a recorded failing graph run."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

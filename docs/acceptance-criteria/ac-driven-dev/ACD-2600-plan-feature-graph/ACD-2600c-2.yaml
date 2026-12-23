@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -29,11 +29,32 @@ doc_links:
     relevance: "Derived from branch approvalFails and its acceptance scenario."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Rule 9.3: an unparseable or error answer of the approve step is M3."
 assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+it_requirements:
+  - "The graph must branch on the approve step's typed failed list (ACD-2600a-1's approval outcome), never on its exit code alone or its message text (ADR-084 section 9.2)."
+  - "The failed record must end up byte-identical to its pre-approval content. If approve_acs.py already restores a record whose read-back fails, the graph relies on that and verifies it; otherwise the graph restores from a copy it took before the approval. Which applies is a file finding for the code-aware step, not a guess."
+  - "The failure must be recorded as one NodeFailure naming the approve step and the failed id (handling M3, restartable true), and no commit and no pull request may follow; the restartable stop and resume are BO-4600e-1's mechanics."
+  - "Open and not to be decided in code: what happens to the records whose approval did read back, and whether a resume re-approves all of them or only the failed one (see notes)."
+test_intent:
+  - clause: ACD-3200a-1 is put back exactly as it was before the approval and is listed as failed
+    needs_test: true
+    reason: A partial write left behind would corrupt the record, and only a byte comparison with the pre-approval file proves the restore.
+  - clause: the run stops as failed and restartable with a failure naming the approval step and ACD-3200a-1
+    needs_test: true
+    reason: The M3 mapping and the failure fields come from the approve report and would be missing if the graph read only the exit code.
+  - clause: the approval is not committed and no pull request is opened
+    needs_test: true
+    reason: A failed approval falling through to commit and delivery is the defect, and the branch and a stubbed open_pr step show it.
 delivers_to: null
-expects_from: null
+expects_from:
+  ac_id: ACD-2600a-1
+  contract: "Approval outcome in run state: {approved: [ac_id], held: [{id, file, reason}], failed: [{id: str, file: str (repo-relative path), reason: str}], priority: str}, verbatim from approve_acs.py --json; a non-empty failed list triggers this AC's M3 stop."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

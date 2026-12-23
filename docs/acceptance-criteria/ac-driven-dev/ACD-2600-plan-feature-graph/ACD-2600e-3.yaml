@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,8 +39,40 @@ doc_links:
     status: exists
     relevance: "Section 1.4: parents branch on typed state."
 assigned_agent: python-coder
-delivers_to: null
-expects_from: null
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_embedded.py
+    state: to_be_created
+it_requirements:
+  - "A planning sub-graph must never raise out of its parent's node for a cancel or a failure: it hands back a typed status (cancelled or failed with its NodeFailure), because a raise fails the whole parallel superstep and would stop the sibling parts (decision 41)."
+  - "The parent must keep each part's hand-back under the part's id with a reducer that merges per part, so one part's result never overwrites another's."
+  - "The parent's run record must expose each failed part's NodeFailure (part, node, kind, remedy) so status and Atlas can show it (BO-4600e-1 run status, BO-4600a-5); the parent itself stays running, not failed or cancelled."
+  - "Sibling parts share the parent's workspace and branch, so their stage commits must be serialized and each commit must contain only its own part's recorded files."
+test_intent:
+  - clause: the planning part hands back status cancelled, the branch, and the ids of the criteria committed so far
+    needs_test: true
+    reason: A cancel inside the part must become a typed hand-back, which a raised cancellation would replace.
+  - clause: the parent run bf-20261222-01a4 is not cancelled and goes on to the step it takes after a cancelled planning part
+    needs_test: true
+    reason: Propagating the cancel to the parent is the defect decision 3 forbids, visible in the parent's state.
+  - clause: the "PDF export" part stops as failed and restartable and runs no further step
+    needs_test: true
+    reason: The failing part must stop at its failed step, which its step log shows.
+  - clause: the "CSV export" and "print view" parts keep running to their own ends and hand back their results
+    needs_test: true
+    reason: A raise inside the parallel step would stop the siblings, which is exactly what decision 41 rules out.
+  - clause: the parent run is neither cancelled nor failed because of the "PDF export" part
+    needs_test: true
+    reason: The parent's status after one part fails is computed state that a propagated failure would flip.
+  - clause: the parent run's status shows that the "PDF export" part failed, at its business-analyst step, with the cause "provider unavailable" and its remedy
+    needs_test: true
+    reason: The parent must surface the part's NodeFailure, and a dropped failure field would hide the issue from the person.
+delivers_to:
+  agent: python-coder
+  contract: "Parent state after the parallel planning step: {parts: {<part_id>: hand-back}} where a failed part's hand-back is {status: 'failed', branch, ac_ids, priority, failure: NodeFailure with restartable true}; ACD-2600e-3-i re-enters exactly the parts whose status is failed."
+expects_from:
+  ac_id: ACD-2600e-2
+  contract: "Hand-back per planning part: {part_id: str, status: 'completed'|'cancelled'|'failed', branch: str, ac_ids: [str], priority: str|null, failure: NodeFailure|null}."
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

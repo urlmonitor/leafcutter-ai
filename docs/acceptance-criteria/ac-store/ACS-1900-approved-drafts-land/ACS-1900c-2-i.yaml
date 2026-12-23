@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -26,7 +26,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: related
-    status: planned
+    status: exists
     relevance: "Section 9.3: an unparseable or error answer from a step is an M3 stop; the graph can only branch on a parseable answer."
 assigned_agent: python-coder
 estimated_complexity: XS
@@ -34,9 +34,31 @@ delivers_to: null
 expects_from:
   ac_id: ACS-1900c-2
   contract: "The refusal answer shape."
+declared_files:
+  - path: scripts/ac_store/apply_proposals.py
+    state: to_be_created
+it_requirements:
+  - "One outer boundary around the step's entry turns every exception into a refusal answer (batch_unreadable, workspace_missing, or write_failed for any other OS error), writes the trace to stderr at WARNING or higher, and is the one place where a broad catch is allowed (project error handling policy)."
+  - "Input that cannot be read never causes any file to be created anywhere, temporary files included."
+test_intent:
+  - clause: >-
+      each prints exactly one answer document with the status "refused", an empty list of landed paths and its own reason code, and nothing else on its standard output
+    needs_test: true
+    reason: "The eight refusals of ACS-1900c-2 all start from readable input, so a step that answers only after parsing still crashes on these three."
+  - clause: >-
+      no call prints a crash trace on its standard output
+    needs_test: true
+    reason: "A trace on standard output makes the answer unparseable for the graph node."
+  - clause: >-
+      the step ends unsuccessfully each time and no file is created anywhere
+    needs_test: true
+    reason: "An early crash can still leave a created workspace directory or temporary file behind."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,7 +35,7 @@ doc_links:
     relevance: "Flow branch restartableStop: 'a resume after the run's route changed is refused by name with nothing changed'."
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: specifies
-    status: planned
+    status: exists
     relevance: "Section 9.5: route fingerprint recorded at start, compared on resume, refusal by name before worktree ensure and before any node, writes no checkpoint, run record, attempt folder or workspace."
 assigned_agent: python-coder
 estimated_complexity: M
@@ -45,9 +45,117 @@ expects_from:
     contract: "Resume of a failed-restartable run and the route_fingerprint field on the run record, set when the run starts."
   - ac_id: DK-900a-3
     contract: "The one route fingerprint function (a digest of the route's nodes, node kinds and edges, unchanged by node-body edits)."
+declared_files:
+  - path: kernel/graphs/restart.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - "SHARED FILE (flagged): kernel/graphs/run_control.py is DK-900e-1's; this AC adds only the fingerprint record at start and the check at the head of continue. The refusal replaces, for resume, the blocked/refused-stale write of DK-900a-3 (decision 34); that DK amendment still needs an owner."
+  - "The route fingerprint is recorded on run.json when the run starts and checked on resume by the one function DK-900a-3 defines in kernel/graphs/routes.py; this AC adds no second fingerprint computation."
+  - "The check runs as soon as run.json has been read: before any write, lock-file change, worktree ensure or node (ADR-084 section 9.5)."
+  - "A refused resume writes nothing: no checkpoint, run record, event, lock-file content, attempt folder or workspace file is created, changed or deleted. The refusal is the run command's one JSON object with a stable reason code, the run id, the route and both fingerprints, and a documented non-zero exit code."
+  - "The refusal leaves the run's state and open failure as they were, so the same resume succeeds once a graph with the recorded fingerprint is installed."
+test_intent:
+  - clause: >-
+      the resume is refused with a reason naming the run pf-20261222-7e20, the route plan_feature, the recorded fingerprint sha256:4be1d07a and the installed fingerprint sha256:91c3e5f2
+    needs_test: true
+    reason: "Dropping the comparison would continue a run under a different plan, which only a changed route shows."
+  - clause: >-
+      the refusal comes before the run's workspace is checked and before any step runs
+    needs_test: true
+    reason: "A check placed after worktree ensure would already have touched the workspace, which only the order of effects reveals."
+  - clause: >-
+      no file in the run's folder and no file in its workspace is created, changed or deleted
+    needs_test: true
+    reason: "A refusal that writes a blocked status or an event breaks the promise that nothing changes, which a file snapshot detects."
+  - clause: >-
+      the run still shows the state failed, marked restartable, with the same open failure
+    needs_test: true
+    reason: "Overwriting the open failure with the refusal would lose the original cause."
+  - clause: >-
+      after a planning route with the fingerprint sha256:4be1d07a is installed again, the same resume continues the run at author-ba
+    needs_test: true
+    reason: "The refusal must be recoverable, which only a second resume after reinstalling the recorded route shows."
+test_spec:
+  - name: test_resume_is_refused_naming_run_route_and_both_fingerprints
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Run pf-20261222-7e20 recorded sha256:4be1d07a; an installed route with an added step has sha256:91c3e5f2; resume returns the run command's one JSON object with a stable reason code, the run id, route plan_feature, both fingerprints and a documented non-zero exit code."
+    proves_clause: "the resume is refused with a reason naming the run pf-20261222-7e20, the route plan_feature, the recorded fingerprint sha256:4be1d07a and the installed fingerprint sha256:91c3e5f2"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the route_fingerprint comparison condition"
+      - "the gate always allows"
+  - name: test_refusal_comes_before_the_workspace_check_and_any_step
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A recording stand-in for worktree ensure and the node runner is never called when the fingerprints differ; the check runs right after run.json is read, before any write or lock-file change."
+    proves_clause: "the refusal comes before the run's workspace is checked and before any step runs"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_refused_resume_changes_no_file_in_run_folder_or_workspace
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Hash every file (name, bytes) of the real run folder and workspace before and after the refused resume; nothing is created, changed or deleted, including checkpoint, event, lock file and attempt folders."
+    proves_clause: "no file in the run's folder and no file in its workspace is created, changed or deleted"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_still_shows_failed_restartable_with_the_same_open_failure_after_the_refusal
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Status after the refusal equals status before it: state failed, restartable, the same open failure (the refusal does not overwrite the original cause)."
+    proves_clause: "the run still shows the state failed, marked restartable, with the same open failure"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_same_resume_continues_at_author_ba_once_the_recorded_route_is_installed_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After the route with sha256:4be1d07a is installed again, the same resume continues the run at author-ba."
+    proves_clause: "after a planning route with the fingerprint sha256:4be1d07a is installed again, the same resume continues the run at author-ba"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_continue_subprocess_refuses_a_changed_route_with_a_non_zero_exit
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's continue operation as a subprocess against the changed-route fixture; it prints the refusal object and exits non-zero."
+    proves_clause: "the resume is refused with a reason naming the run pf-20261222-7e20, the route plan_feature, the recorded fingerprint sha256:4be1d07a and the installed fingerprint sha256:91c3e5f2"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/restart.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

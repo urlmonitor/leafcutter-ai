@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -55,7 +55,7 @@ depends_on:
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
     relationship: describes
-    status: planned
+    status: exists
   - path: docs/architecture/components/build-orchestration.md
     relationship: related
     status: exists
@@ -68,9 +68,24 @@ delivers_to: null
 expects_from:
   ac_id: DK-900e-4
   contract: "The run reference page (the one way in, its operations, run states, records and refusal reasons) that these sections extend."
+declared_files:
+  - path: docs/reference/graph-run-control.md
+    state: to_be_created
+  - path: docs/architecture/diagrams/c3-graph-run-failure-and-restart-states.md
+    state: to_be_created
+it_requirements:
+  - "SHARED FILE (flagged): docs/reference/graph-run-control.md is created by DK-900e-4 and extended by DK-1000c-5 and DK-1000e-5. This AC adds the failure and restart sections to that page after those land; it adds no second reference page."
+  - "The state diagram labels states with the six run states of kernel/graphs/run_states.json and adds no seventh (ADR-084 section 9.7); diagram conventions per the write-c4-diagram skill. If a sequence number is allocated with scripts/next_diagram_seq.py, it is allocated immediately before publishing and the declared path is updated in the same change."
+  - "Written from the shipped code and ADR-084 Amendment 1, never from intent: the failure-record fields, the kind-to-handling table and the offered answers are quoted from kernel/graphs/node_failure.py, and the retry setting is named as limits.max_node_retries with its default (2), not the scheduler's limits.max_retries."
+  - "The plan-feature failure diagram (ACD-2600c-4) links to this diagram; this AC does not draw route-specific failure points."
+test_required: false
+test_rationale: "BO-4600e-4 writes the run-failure state diagram and adds failure and restart sections to the run reference page; both are documentation whose accuracy is checked by the documentation review against kernel/graphs/node_failure.py and ADR-084 Amendment 1, and no executable test can observe whether a diagram or a reference section is correct."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

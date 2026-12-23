@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -48,7 +48,48 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: python-coder
-delivers_to: null
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature_flows.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "The candidate lookup must be deterministic and read-only: it reads flow step and branch implements lists (and entity lists) from the product-truth store in the workspace, writes no file, makes no model call, and returns the same candidates for the same store."
+  - "The lookup must not rely only on index.json by_component, which lacks ac-store and build-orchestration; each candidate carries its basis (parent link, sibling link or entity overlap) and the linked node ids."
+  - "An empty candidate list is a normal result that routes on to classification, never an error or a NodeFailure."
+  - "The graph must accept exactly one flow_relation of none, cite, extend or create from the classifier result, reject any other value as an output rejected for its content (ADR-084 section 9.3), and require reference_flow plus at least one node on cite."
+  - "What the analyst receives must be derived from the recorded relation in one place: none gives no flow and skips every product-truth author and gate, cite gives the reference flow and cited nodes, extend or create gives the flow drafted and approved in this run."
+  - "Companion surface, not in this record's files: the pt-classifier prompt contract (templates/agents/pt-classifier.md: flow_relation, reference_flow, nodes, a needs_flow definition and eval cases that cover data flows) and the runner's relation-dependent assignment fields (DK-700a) are prerequisites owned elsewhere; this record is tested with the scripted provider returning those fields."
+  - "The lookup must finish within 2 seconds on the current product-truth store (about 33 flows)."
+test_intent:
+  - clause: the candidates are plan-a-feature-langgraph with node finalGate and basis "sibling link", and ac-lifecycle with basis "entity overlap"
+    needs_test: true
+    reason: Candidate collection and basis assignment are computed from links and entities, and a lookup keyed only on component would miss both.
+  - clause: no file in the workspace changes
+    needs_test: true
+    reason: The lookup must be read-only, which a workspace snapshot before and after proves.
+  - clause: the candidate list is empty and the run goes on to classification
+    needs_test: true
+    reason: An empty result treated as an error would stop runs that need no flow, about half of real requests.
+  - clause: it answers exactly one flow relation of none, cite, extend or create, and the run records it
+    needs_test: true
+    reason: Validating and recording the relation is graph logic that a missing check would let an unknown value through.
+  - clause: an answer of cite names a reference flow and at least one of that flow's nodes
+    needs_test: true
+    reason: A cite without nodes would leave the analyst unable to link, so the graph must reject it.
+  - clause: on none the analyst gets no flow, no product-truth author and no product-truth gate runs, and the run records the outcome none
+    needs_test: true
+    reason: Routing past every design stage on none is branch logic the JS route got wrong by keying on the flow stage.
+  - clause: on cite the analyst gets the reference flow and the cited nodes
+    needs_test: true
+    reason: plan-feature.js ignored the classifier's decision, so passing the cited flow to the analyst is the defect fix to prove.
+  - clause: on extend or create the analyst gets the flow drafted and approved in this run
+    needs_test: true
+    reason: The assignment must carry the run's own drafted flow, which a lookup of an older flow file would replace.
+delivers_to:
+  agent: python-coder
+  contract: "Run state after classification: {flow_relation: 'none'|'cite'|'extend'|'create', reference_flow: str|null (product-truth flow id, e.g. leafcutter/plan-a-feature-langgraph), cited_nodes: [str], flow_ids: [str] (every flow cited or written in the run, de-duplicated, in the order they entered the run)}; ACD-2600d-2 reads flow_ids to write back-links."
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
@@ -59,6 +100,9 @@ covered_by:
   - ACD-2600d-1-ii
   - ACD-2600d-1-iii
   - ACD-2600d-1-iv
+  - ACD-2600d-1-v
+  - ACD-2600d-1-vi
+  - ACD-2600d-1-vii
 implemented_by: []
 change_target:
   - code
