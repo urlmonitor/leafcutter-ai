@@ -6,7 +6,6 @@ carries a response marker. No network, credentials or live host process are used
 here says anything about model quality.
 """
 
-from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -58,8 +57,8 @@ def marked_prompt(deployed):
 
 
 @pytest.fixture
-def transport(monkeypatch):
-    """Replace only the process boundary; count every attempted external call."""
+def undeclared_transport(monkeypatch):
+    """Replace only the process boundary, without declaring it; count every external call."""
     from kernel.standalone_agent.ba import claude_host
 
     log = {"host": [], "external": []}
@@ -85,6 +84,15 @@ def transport(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", tripwire("socket.connect"))
     monkeypatch.setattr(urllib.request, "urlopen", tripwire("urlopen"))
     return log
+
+
+@pytest.fixture
+def transport(undeclared_transport):
+    """The substituted boundary, declared as a recording for the whole test."""
+    from kernel.standalone_agent.ba import claude_host
+
+    with claude_host.recorded_transport():
+        yield undeclared_transport
 
 
 def _published(directory: Path) -> list[dict]:
@@ -217,13 +225,7 @@ def test_recorded_transport_run_is_labelled_recorded_boundary_never_live(
 ):
     # covers: DK-700d-3-ii
     # angle: criterion
-    from kernel.standalone_agent.ba import claude_host
-
-    # Optional declaration seam: used when production offers it, never asserted on. Without it
-    # the run still happens and the label assertions below decide.
-    declare = getattr(claude_host, "recorded_transport", None)
-    with declare() if callable(declare) else nullcontext():
-        run = run_graph(build_graph(deployed, {}), workspace, provider="claude")
+    run = run_graph(build_graph(deployed, {}), workspace, provider="claude")
 
     assert run.disposition == "accepted"
     assert len(transport["host"]) == 1
@@ -233,3 +235,18 @@ def test_recorded_transport_run_is_labelled_recorded_boundary_never_live(
         f"a recorded-transport run is reported as live: note={note!r}")
     assert "recorded-boundary" in note.lower(), (
         f"a recorded-transport run is not labelled recorded-boundary evidence: note={note!r}")
+
+
+def test_undeclared_claude_run_is_labelled_live_claude_code(
+    deployed, workspace, marked_prompt, undeclared_transport,
+):
+    # covers: DK-700d-3-ii
+    # angle: criterion
+    # The control for the label above: the boundary is still substituted (no network,
+    # credentials or live process), but nothing declares it, so the default label applies.
+    run = run_graph(build_graph(deployed, {}), workspace, provider="claude")
+
+    assert run.disposition == "accepted"
+    assert len(undeclared_transport["host"]) == 1
+    assert undeclared_transport["external"] == []
+    assert run.result.diagnostics["note"] == "live Claude Code"
