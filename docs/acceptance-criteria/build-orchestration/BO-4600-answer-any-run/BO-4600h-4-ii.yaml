@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,11 +35,36 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/hub/refused-answers.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The submitted text and the reason are shown as text, never as markup.
+test_intent:
+  - clause: both are shown with time, channel, what was submitted and the reason in full
+    needs_test: true
+    reason: Each refusal has to keep its own reason, or the person repeats the mistake.
+  - clause: the question still offers approve, edit and cancel
+    needs_test: true
+    reason: Refusals must not take away answers that are still offered.
+  - clause: the hub never marks an unanswered question as out of date by its own judgement
+    needs_test: true
+    reason: A judgement by the screen could hide a question that is still open.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600h-1-i
-    contract: "The refused answers with time, channel, submitted answer and reason."
+    contract: 'refusals[{at: ISO-8601 UTC, channel: atlas|terminal|session, submitted: string, code: string, detail:
+      string}] in the order they came; [] = none.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

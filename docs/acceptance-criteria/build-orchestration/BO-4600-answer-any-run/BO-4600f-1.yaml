@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,18 +39,86 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The subject and the step list (id, label, actor kind, status) are recorded by the runner when the run starts
+    and as it advances; the read only reports them and never derives them from the current route code.
+  - 'The total is the number of steps on the path the run is on: the default path of the route is recorded at start
+    and replaced once when triage picks the branch.'
+  - The verb of the name ("Plan", "Build") is declared per route in the route registry, never guessed from the route
+    name.
+  - The waiting line names the addressee and the waiting step for both kinds of waiting; it is null for a run that
+    waits for nothing.
+test_intent:
+  - clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of 19 steps,
+      and names the person and the review of the mock data as what it waits for'
+    needs_test: true
+    reason: Name, progress and waiting line are assembled from different records, so one wrong source shows a wrong
+      line for a real run.
+  - clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and the progress
+      2 of 7 steps'
+    needs_test: true
+    reason: A second route has to get its own verb and its own total, which a rule made for planning runs only would
+      miss.
+  - clause: pf-20261222-c5b1 carries its run id as its name, never an empty name
+    needs_test: true
+    reason: A run without a recorded subject would otherwise appear with an empty or half-built name.
+  - clause: a step that was skipped counts as finished and a step that has not started never does
+    needs_test: true
+    reason: Counting a skipped step as open or a pending one as finished would silently change every progress figure.
+  - clause: all three callers receive the same names, progress and waiting lines
+    needs_test: true
+    reason: Callers that receive different figures bring back the disagreement the one run list removes.
+  - clause: producing them starts no step, calls no model and changes no run file
+    needs_test: true
+    reason: A read that starts a step, calls a model or writes a file would cost tokens or change the run it reports.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600f-4
-    contract: "Name, progress and waiting line of each run."
+    contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
+      string|null (null = waits for nothing), status one of the six states|null, markers [string].'
   - agent: frontend-coder
     ac_id: BO-4600g-3
-    contract: "Name and progress of the run."
+    contract: 'Per run: name string, progress {done,total,unit: "steps"}|null, current_step_id string|null and the
+      step list in run order: steps[{id,label,actor_kind: human|llm|jev|deterministic, status: done|running|waiting_human|waiting_host|pending|skipped|failed,
+      is_subgraph, level_id|null}].'
 expects_from:
   - ac_id: DK-900e-2
-    contract: "The one project-wide run list, which this AC extends with new fields without renaming any."
+    contract: 'The one project-wide run list: one JSON object with one entry per run (run id, one of the six states,
+      markers), which this AC extends with new fields without renaming any.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -72,6 +140,11 @@ notes: |
   - OPEN for the IT-PO: the total of a route that branches (plan_feature has 11, 13 or 19 steps in
     the mock data) is the number of steps on the path the run has taken so far; it may change once,
     when triage picks the path.
+  IT-PO (2026-12-23):
+  - Total settled: the steps on the path the run is on, recorded at start from the default path of
+    the route and replaced once when triage picks the branch.
+  - The name verb is declared per route beside the route registry; the subject is recorded at start
+    as an optional run field.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: read-run-list

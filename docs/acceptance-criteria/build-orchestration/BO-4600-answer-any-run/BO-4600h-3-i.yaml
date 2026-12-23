@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,7 +35,30 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/hub/hub-inbox.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/questions.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - '"Nothing waits" may be shown only after a complete and successful read; a list that names unreadable runs says
+    so.'
+test_intent:
+  - clause: in case A it says that nothing waits for the person and links to the run screen
+    needs_test: true
+    reason: The empty case needs its own message, or it looks like a loading error.
+  - clause: in case B it says that the questions are unavailable and offers to try again, and does not say that
+      nothing waits
+    needs_test: true
+    reason: Saying that nothing waits while the list is unreadable would let questions go unanswered.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

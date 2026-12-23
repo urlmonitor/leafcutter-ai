@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,11 +41,52 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/level-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Levels may be nested to any depth; a level with 100 parts must stay readable.
+test_intent:
+  - clause: '"Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its 7 steps
+      with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running'
+    needs_test: true
+    reason: Three levels with different parts and counts show whether the way down opens the right level each time.
+  - clause: every status, count and progress is the one the run's status gives
+    needs_test: true
+    reason: A figure computed on the screen could differ from the one other callers see.
+  - clause: 'the last level names the whole way down: the run, Build ACs, TQ-700b-4, Code (coder)'
+    needs_test: true
+    reason: Without the full path the person cannot tell where in the run a step belongs.
+  - clause: going up one level shows TQ-700b-4 again
+    needs_test: true
+    reason: Going up to the wrong level would lose the place in the run.
+  - clause: opening the address of the last level in a new tab shows that same level
+    needs_test: true
+    reason: A level that opens only by clicking cannot be shared or reloaded.
+  - clause: a step that holds no graph offers no way down
+    needs_test: true
+    reason: A way down that leads to an empty level would suggest hidden work.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600g-1
-    contract: "Status, counts and progress of every level and its parts."
+    contract: 'One level per sub-graph: {id, run_id, path[], parent_level_id|null, breadcrumb[], label, status:
+      waiting_human|running|waiting_host|failed|done|pending, counts{done,running,waiting_human,waiting_host,pending,failed,skipped:
+      int}, progress{done,total: int}, children[{id,label,actor_kind,status,is_subgraph,level_id|null,progress|null}]}.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

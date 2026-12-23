@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -31,8 +31,41 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The place read from is always named, and the fall-back to the main line happens only when the branch cannot
+    be found, not when it is slow to read.
+test_intent:
+  - clause: in case A the run carries the priority medium and names the main line as the place it was read from
+    needs_test: true
+    reason: Without the named place the person could not tell an older main-line priority from the one on the branch.
+  - clause: in case B its priority reads unknown with the reason that its criteria were not found, and it is not
+      given as none
+    needs_test: true
+    reason: Giving an unreadable priority as none would hide that criteria exist.
+  - clause: in both cases every other run is listed as usual
+    needs_test: true
+    reason: A missing branch of one run must not break the list for the others.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

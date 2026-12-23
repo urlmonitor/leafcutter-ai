@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,13 +41,53 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/workflows/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/workflows/[id]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/workflows/workflow-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/workflows.ts
+    state: to_be_created
+  - path: leafcutter-web/components/shell/nav-links.tsx
+    state: existing
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The screen describes workflows and starts none; a flow is linked only when the flow really exists in Atlas.
+test_intent:
+  - clause: the build workflow shows its steps in order with who does each, and marks each step where a person is
+      asked, with the answers it offers
+    needs_test: true
+    reason: Order, actor and answers of each step have to match the workflow, or the person expects the wrong question.
+  - clause: the inner workflow shows its 7 steps and a link back to the build workflow
+    needs_test: true
+    reason: Without the way back the person loses the outer workflow.
+  - clause: both link to the unfinished run pf-tq-700-run-tests-20261221
+    needs_test: true
+    reason: A link to another run would show the wrong work.
+  - clause: a workflow with a flow in Atlas links to it
+    needs_test: true
+    reason: A missing or dead link would cut the workflow off from its flow.
+  - clause: finalize_feature is marked as planned and offers no start
+    needs_test: true
+    reason: A start for a planned workflow would lead nowhere.
 delivers_to: null
 expects_from:
   - ac_id: BO-4700e-1
-    contract: "Every workflow with its steps, people, inner workflows and unfinished runs."
+    contract: 'workflows[{name, title, start_command string|null, availability available|planned, flow_ref|null,
+      steps[{id, label, actor_kind: human|llm|jev|deterministic, human_gate: bool, gate_options[string], sub_blueprint|null}],
+      used_by[string], active_run_ids[string]}].'
   - ac_id: BO-4700e-1-i
-    contract: "Which workflows are only planned."
+    contract: availability planned with title string, start_command null and steps [] for a workflow that is not
+      registered yet.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

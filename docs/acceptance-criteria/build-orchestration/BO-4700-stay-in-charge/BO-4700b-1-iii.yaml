@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -30,8 +30,35 @@ doc_links:
     relationship: specifies
     status: exists
     relevance: "Rules 6.4."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/person_pause.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Pause and resume follow ADR-085 Amendment 1 (rules 6.1 to 6.8); only a request with the proof of a person channel
+    counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - The refusal uses the reason code channel_unverified and comes before anything is written.
+test_intent:
+  - clause: the pause is refused because it did not come through a person channel
+    needs_test: true
+    reason: An agent session that can pause would stop work the person wants.
+  - clause: the run goes on without the marker pausing, and nothing is written to it
+    needs_test: true
+    reason: A refused request that leaves a marker or a file would pause the run after all.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -28,12 +28,46 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/priority_preview.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The new places come from the one order function of the run list (BO-4600f-2, BO-4700d-3), fed with the changed
+    priority; the preview has no order rule of its own.
+  - 'The preview only reads: it changes no criteria file, creates no branch, commit or pull request and calls no
+    hosting service.'
+test_intent:
+  - clause: the preview is refused with the reason that a run without criteria has no priority to change
+    needs_test: true
+    reason: Without criteria there is nothing to change, and any other answer would invent a file.
+  - clause: it names no file, no branch and no pull request, and no other run as moving
+    needs_test: true
+    reason: Named files or moved runs would suggest an effect that cannot happen.
+  - clause: the run stays at place 8
+    needs_test: true
+    reason: A refused preview must leave the place as it is.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700d-2
-    contract: "The refusal for a run without criteria."
+    contract: state refused with refused_reason string, ac_files_to_edit 0, target_branch null, needs_pr false and
+      displaced [].
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

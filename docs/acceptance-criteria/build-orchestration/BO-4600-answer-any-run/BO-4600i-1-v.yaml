@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,8 +40,45 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
+    state: to_be_created
+it_requirements:
+  - Exactly one shared merge step exists for all routes; no route merges in its own code.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+    read as "merged", and no token or credential reaches the output or the logs.'
+  - Failures use the failure handling of BO-4600e; no retry or failure rule is defined here.
+test_intent:
+  - clause: in case A it is retried up to the retry limit and then waits for a person at the failure gate, as BO-4600e-3
+      says
+    needs_test: true
+    reason: The rework has to follow the same retry limit and failure gate, or a failure loops or vanishes.
+  - clause: in case B the run stops as failed and restartable, as BO-4600e-1 says, and once the cause is fixed and
+      the run is resumed it continues at that step with the recorded feedback, without asking the person for it
+      again
+    needs_test: true
+    reason: Asking again for recorded feedback would make the person repeat the work.
+  - clause: in neither case does the run ask to merge pull request 1602 before the rework is finished
+    needs_test: true
+    reason: A merge question before the end of the rework would offer unfinished work.
+  - clause: pull request 1602 stays open, is not merged and receives no unfinished work
+    needs_test: true
+    reason: Unfinished work on the pull request could be merged by anyone.
+  - clause: when the person cancels the run instead, it reads cancelled and pull request 1602 is still open
+    needs_test: true
+    reason: A cancel must not close or merge what the person left open.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

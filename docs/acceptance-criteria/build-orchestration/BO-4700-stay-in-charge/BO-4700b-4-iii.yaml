@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,11 +38,39 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-controls.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Every request that changes a run passes the one guard for run control (paired browser, origin and host) before
+    anything else happens.
+  - Whether the process is gone comes from the run command; an unknown answer is shown as unknown and offers no
+    action.
+test_intent:
+  - clause: pf-20261222-c5b1 reads running, says that its process is gone and offers to continue it
+    needs_test: true
+    reason: A run without a process looks healthy unless the screen says otherwise.
+  - clause: pf-tq-700-run-tests-20261221 offers no such action
+    needs_test: true
+    reason: Offering to continue a living run could start a second process.
+  - clause: when the person continues pf-20261222-c5b1, the action is confirmed at once and the run no longer says
+      that its process is gone
+    needs_test: true
+    reason: Without the confirmed new state the person would press again.
 delivers_to: null
 expects_from:
   - ac_id: DK-900f-2
-    contract: "Whether the run's process is alive and whether it can be continued."
+    contract: process_alive bool|null and can_continue bool|null of a run, and the continue operation.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

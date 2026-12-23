@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -31,15 +31,54 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/observability/run_cost.py
+    state: to_be_created
+  - path: kernel/graphs/run_levels.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Costs are computed with exact decimal arithmetic; sums use unrounded values and only the output is rounded,
+    to four decimal places.
+  - The levels are those of BO-4600g-1; no second walk through the run is written.
+test_intent:
+  - clause: the second criterion reads 0.50 dollars, "Build ACs" 0.90 and the run 0.90
+    needs_test: true
+    reason: Costs have to add up over every level, and a level left out or counted twice shows only in the total.
+  - clause: both attempts of the second criterion are counted, also the one that was tried again
+    needs_test: true
+    reason: An attempt that was tried again still cost money.
+  - clause: each level's four token counts are the sums of its parts' counts
+    needs_test: true
+    reason: The token counts follow the same sums and could differ from the cost by one level.
+  - clause: a level that holds a step with unknown cost reads incomplete, like the run
+    needs_test: true
+    reason: Unknown costs deep inside must reach every level above, or a partial sum looks complete.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700a-2
-    contract: "Tokens and cost of every level."
+    contract: 'Per level: usage_total {input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, total_tokens:
+      int|null, cost_usd: number|null} plus complete: bool and missing[{step_id, reason}].'
 expects_from:
   - ac_id: BO-4600g-1
-    contract: "The levels of a run and their parts."
+    contract: The levels of a run (id, parent_level_id|null) with children[{id, is_subgraph, level_id|null}] at
+      every depth, every attempt included.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

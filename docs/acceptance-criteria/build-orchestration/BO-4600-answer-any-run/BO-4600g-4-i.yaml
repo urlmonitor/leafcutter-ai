@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,11 +39,41 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/level-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-failure.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The failure is shown by the same view as a failed run, so both read alike.
+test_intent:
+  - clause: the job reads running
+    needs_test: true
+    reason: The job goes on, and showing it as failed would make the person stop it.
+  - clause: '"PDF export" reads failed and restartable, with its business-analyst step, the cause provider unavailable
+      and the remedy in full'
+    needs_test: true
+    reason: The failed part has to be named with step, cause and remedy to be acted on.
+  - clause: '"CSV export" reads done and "Print view" reads running'
+    needs_test: true
+    reason: The other parts keep their own status, which a shared error view would overwrite.
+  - clause: opening "PDF export" shows its steps with the business-analyst step marked as the failed one
+    needs_test: true
+    reason: The failed step inside the part must be found without reading every step.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600g-1-ii
-    contract: "The failed part with its step, cause, remedy and whether it can be restarted."
+    contract: 'failed_parts[{level_id, label, failure {node, kind, code, attempt, remedy, restartable: bool, provider:
+      string|null, artifact_paths: [string]}}]; [] = no part failed; the status of the run stays its own.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

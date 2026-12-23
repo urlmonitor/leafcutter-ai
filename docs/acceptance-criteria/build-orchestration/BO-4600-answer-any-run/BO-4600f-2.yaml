@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -37,21 +37,80 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - There is exactly one order function for unfinished runs, and every caller and later record uses it.
+  - Criteria are read read-only from committed content of the branch of the run (its ready workspace, else the main
+    checkout or its remote-tracking branch), without a fetch and in batches; a cached value is valid only for the
+    commit it was read from.
+  - The run records the ids of its criteria as an optional field; a run whose ids are not recorded reads priority
+    unknown with a reason.
+  - The recorded branch and workspaces are one optional run field shared with BO-4600f-3; whichever is built first
+    adds it.
+test_intent:
+  - clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    needs_test: true
+    reason: The highest priority, the counts and the place read from are computed, and a wrong branch gives a believable
+      but wrong priority.
+  - clause: 'the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place 2 and
+      isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium, low), and within
+      one priority the earlier start first'
+    needs_test: true
+    reason: The order combines priority and start time, so a wrong comparison silently puts the wrong run first.
+  - clause: wf_f8df284d-7cc is given as finished, with its priority and without a place
+    needs_test: true
+    reason: A finished run with a place would push the unfinished runs down.
+  - clause: no criteria file and no run file is changed
+    needs_test: true
+    reason: Reading a priority must never leave a changed criteria file or run file behind.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600f-4
-    contract: "Priority, place and whether the run is finished."
+    contract: 'Per run: priority critical|high|medium|low|null, priority_status set|none|unknown with a reason for
+      unknown, priority_basis {ac_count, counts, read_from}|null, queue_position int|null (null = finished or unreadable),
+      list_section queue|finished|unreadable; entries arrive in display order.'
   - agent: python-coder
     ac_id: BO-4600h-1
-    contract: "The priority of the run a question belongs to."
+    contract: 'Per run: priority critical|high|medium|low|null with priority_status set|none|unknown; null sorts
+      last.'
   - agent: python-coder
     ac_id: BO-4700d-1
-    contract: "The priority, the order and the criteria they were read from."
+    contract: 'Per run: priority, priority_basis {ac_count, counts, read_from}, queue_position, the priority of
+      each criterion with its file path relative to the project, and the one order function.'
 expects_from:
   - ac_id: DK-900e-2
-    contract: "The one run list that this AC orders and extends with a priority."
+    contract: The one run list with run id, state and started_at per run, which this AC orders and extends with
+      a priority.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -70,6 +129,9 @@ notes: |
     (BO-4700d-3).
   - Finished means completed, cancelled, or failed without being restartable. A restartable failed
     run stays among the unfinished ones.
+  IT-PO (2026-12-23):
+  - The one-sided contract is known: BO-4700d-3 expects the order from here, but this Stage 1 record
+    is not given a further Stage 3 contract.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: derive-read-only-priority

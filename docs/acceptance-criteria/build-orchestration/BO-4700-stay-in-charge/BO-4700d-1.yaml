@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,15 +38,75 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/priority_preview.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The new places come from the one order function of the run list (BO-4600f-2, BO-4700d-3), fed with the changed
+    priority; the preview has no order rule of its own.
+  - 'The preview only reads: it changes no criteria file, creates no branch, commit or pull request and calls no
+    hosting service.'
+  - Raising names every criterion below the wanted priority, lowering every one above it; files are named relative
+    to the project.
+  - Place and priority are both accepted as the wish; asking for both at once, for an unknown run or for an unknown
+    priority is refused.
+test_intent:
+  - clause: the preview names the change from medium to critical, because that priority leads to place 1 and high
+      would only put the run at the end of the high runs, still at place 4
+    needs_test: true
+    reason: A wanted place has to be turned into the priority that really reaches it, and the obvious guess is wrong
+      here.
+  - clause: the new place 1, and that the other three would move down by one place each
+    needs_test: true
+    reason: The runs that move are the price of the change and must be complete.
+  - clause: the six criteria files that would change, the branch they are on and that a new pull request would be
+      needed
+    needs_test: true
+    reason: A wrong file list or branch would let the person change the wrong criteria.
+  - clause: no criteria file, run file, branch or pull request is changed or created
+    needs_test: true
+    reason: A preview that writes anything would already be the change.
+  - clause: the next run list still gives the run as medium at place 4
+    needs_test: true
+    reason: A preview that is remembered would change the list without a decision.
+  - clause: after those six files have really been changed to critical, the run list gives the places the preview
+      gave
+    needs_test: true
+    reason: A preview that does not match the real change is worthless.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700d-2
-    contract: "The preview of the change."
+    contract: 'The preview: run_id, state preview|refused, from_priority, to_priority, queue_position_before, queue_position_after,
+      ac_files_to_edit: int, ac_files[project-relative path], target_branch string|null, needs_pr: bool, displaced[{run_id,
+      from: int, to: int}].'
 expects_from:
   - ac_id: BO-4600f-2
-    contract: "The priority, the order and the criteria they were read from."
+    contract: 'Per run: priority, priority_basis {ac_count, counts, read_from}, queue_position, the priority of
+      each criterion with its file path relative to the project, and the one order function.'
+  - ac_id: BO-4700d-3
+    contract: 'The one order function with the last change per run: last_priority_change {direction: lowered|raised,
+      from, to, at: ISO-8601 UTC}|null; the preview feeds it the wanted priority.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -67,6 +127,9 @@ notes: |
     a wanted place it looks for a priority that leads there; when several do, it names the smallest
     change (ASSUMPTION). A place no priority leads to is BO-4700d-1-iii.
   - The mock data still gives high for this move. Reported to the caller as a follow-up.
+  IT-PO (2026-12-23):
+  - The mock data gives high for "move to top"; the criteria are right with critical, so the mock
+    data needs a correction.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: request-priority-change

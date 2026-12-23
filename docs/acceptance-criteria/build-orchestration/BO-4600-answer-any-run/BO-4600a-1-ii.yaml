@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -35,11 +35,46 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-index-notice.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - 'The wording follows the index status answer of DK-900e-2-iii: reason code disabled reads "not configured" and
+    unreachable reads "not reachable at <address>"; an unknown reason code is shown as given, never hidden.'
+  - A slow index status answer (up to 2 seconds) must neither delay nor block the run list.
+test_intent:
+  - clause: 'in case A the screen reads "Run index: unavailable (not configured)"'
+    needs_test: true
+    reason: The notice is chosen from the reason code, and a wrong mapping would send the person after the wrong
+      fix.
+  - clause: 'in case B it reads "Run index: unavailable (not reachable at bolt://localhost:7687)"'
+    needs_test: true
+    reason: The address comes from the answer, so a fixed or missing address would mislead the person.
+  - clause: in both cases all four runs are listed with the states of BO-4600a-1
+    needs_test: true
+    reason: The run list does not depend on the index, and coupling the two would hide runs whenever the index is
+      down.
+  - clause: in neither case does the screen show an empty list or a count of zero
+    needs_test: true
+    reason: An empty list or a zero would read as if no run existed, which is the failure this record forbids.
 delivers_to: null
 expects_from:
   - ac_id: DK-900e-2-iii
-    contract: "The index status answer: available, or unavailable with the reason not configured or not reachable and the address."
+    contract: 'The index status answer: state available|unavailable, reason_code disabled|unreachable|null, address
+      string|null.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

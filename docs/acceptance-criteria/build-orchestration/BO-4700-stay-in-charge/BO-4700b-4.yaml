@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -42,15 +42,57 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/api/runs/[id]/pause/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/[id]/continue/route.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-controls.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Every request that changes a run passes the one guard for run control (paired browser, origin and host) before
+    anything else happens.
+  - The confirmation comes from the answer of the run command, never from an assumption of the screen; a request
+    without an answer reads as unconfirmed.
+  - Resume uses the same continue address as BO-4600b-2; no second one is made.
+  - A second click while a request is under way must not send a second request.
+test_intent:
+  - clause: each action is confirmed with the run command's answer before the run takes a further step
+    needs_test: true
+    reason: A confirmation before the run command has answered would claim something that may be refused.
+  - clause: the first reads running with the marker pausing, and says that the current step finishes first
+    needs_test: true
+    reason: Without the hint about the current step the person thinks the pause did not work.
+  - clause: the second reads running without the marker paused
+    needs_test: true
+    reason: A marker that stays after the resume would make the person resume twice.
+  - clause: a control the run's status gives as not usable is shown switched off with its reason
+    needs_test: true
+    reason: A control that is hidden, or on although it cannot work, would mislead the person.
+  - clause: Atlas itself writes no run file
+    needs_test: true
+    reason: A run file written by Atlas would bypass the checks of the runner.
 delivers_to: null
 expects_from:
   - ac_id: BO-4700b-1
-    contract: "The pause and its answer."
+    contract: 'The answer to a pause: run_id, outcome applied|refused, status, markers[pausing|paused], pause {pause_id,
+      channel, requested_at, effective_at|null, resume_node|null}, reason_code|null, detail|null.'
   - ac_id: BO-4700b-2
-    contract: "The resume and its answer."
+    contract: 'The answer to a resume: run_id, outcome applied|refused, status, markers, resume_node|null, reason_code|null,
+      detail|null.'
   - ac_id: BO-4700b-3
-    contract: "Which control can be used, and why not."
+    contract: 'controls {pause,resume,cancel,archive,unarchive: {enabled: bool, command: string, disabled_code:
+      string|null, disabled_reason: string|null}}.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

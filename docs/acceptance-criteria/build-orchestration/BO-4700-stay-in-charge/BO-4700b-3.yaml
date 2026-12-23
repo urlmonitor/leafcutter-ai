@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,18 +41,62 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/control_availability.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'The rule that offers a control is the rule that refuses it: both use one function, so they cannot disagree.'
+  - Every control (pause, resume, cancel, archive, unarchive) is always given, with enabled, disabled code and disabled
+    reason; a run waiting for a host node can be cancelled, and a run whose process is gone can also be resumed.
+test_intent:
+  - clause: 'exactly these controls can be used: running: pause and cancel, waiting on a question: cancel, paused:
+      resume and cancel, failed and restartable: resume and cancel, completed: archive, completed and archived:
+      unarchive'
+    needs_test: true
+    reason: Six cases with five controls each are decided by one rule, and one wrong cell offers a control that
+      fails.
+  - clause: each control that cannot be used names its reason, for example "Only a running run can be paused."
+    needs_test: true
+    reason: A control that is off without a reason leaves the person guessing.
+  - clause: a run marked pausing cannot be paused again
+    needs_test: true
+    reason: A second pause request during a pause would be refused or recorded twice.
+  - clause: a control given as usable is not refused for the run's state when it is used at once
+    needs_test: true
+    reason: An offered control that is refused at once shows that offer and check have drifted apart.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700b-4
-    contract: "Which control can be used, and why not."
+    contract: 'controls {pause,resume,cancel,archive,unarchive: {enabled: bool, command: string, disabled_code:
+      string|null, disabled_reason: string|null}}.'
   - agent: frontend-coder
     ac_id: BO-4700c-2
-    contract: "Which control can be used, and why not."
+    contract: 'controls {pause,resume,cancel,archive,unarchive: {enabled: bool, command: string, disabled_code:
+      string|null, disabled_reason: string|null}}.'
 expects_from:
   - ac_id: DK-900f-2
-    contract: "Whether a stopped run can be continued."
+    contract: can_continue bool|null and process_alive bool|null of a run, with the reason when it cannot be continued.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

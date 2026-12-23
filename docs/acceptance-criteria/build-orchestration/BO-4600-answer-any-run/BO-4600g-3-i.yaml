@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,7 +38,35 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - '"Not found" may be shown only after the run list was really read and does not hold the id.'
+test_intent:
+  - clause: run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not with an empty
+      workspace line
+    needs_test: true
+    reason: An empty workspace line would look like missing data.
+  - clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to the run
+      screen
+    needs_test: true
+    reason: A blank page for an unknown id would leave the person without an explanation.
+  - clause: when the run list cannot be read, the second address reads that the run list is unavailable, not that
+      the run does not exist
+    needs_test: true
+    reason: Calling a run non-existent while the list is unreadable would be a false statement.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

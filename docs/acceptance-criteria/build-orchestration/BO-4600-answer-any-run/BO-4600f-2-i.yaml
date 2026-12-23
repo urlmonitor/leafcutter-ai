@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -30,8 +30,38 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - 'None and unknown stay two different values: none means the run has no criteria, unknown means they could not
+    be read and carries a reason; both are ordered after every run with a priority.'
+test_intent:
+  - clause: the first two carry the priority none, and neither reads medium or low
+    needs_test: true
+    reason: A default such as medium would invent a priority nobody set.
+  - clause: 'the order is pf-20261222-7e20, run-3e91d07a5c2b48f1, human-work-hub-20261222: the two without a priority
+      come last, the earlier start first'
+    needs_test: true
+    reason: Runs without a priority would otherwise be sorted among the prioritised ones or lose their start order.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

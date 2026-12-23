@@ -9,7 +9,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -42,18 +42,82 @@ doc_links:
   - path: docs/architecture/components/worktree-manager.md
     relationship: describes
     status: exists
+  - path: docs/reference/workspace-maker-answer.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_workspaces.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The runner records each workspace (kind, slug, branch, path) from the answer of the workspace maker when it
+    gets it; branch and path are never rebuilt from the slug.
+  - State comes from at most one read-only call of the workspace maker per list; a recorded workspace that is absent
+    from its answer reads cleared.
+  - When the workspace maker cannot be asked, the state reads unknown with a reason, never cleared.
+  - The kinds and states are exactly those of docs/reference/workspace-maker-answer.md; no second vocabulary is
+    defined.
+test_intent:
+  - clause: the finalize run names both workspaces in the order it got them, each with its kind (ac, scratch), branch,
+      folder and the state cleared
+    needs_test: true
+    reason: Two workspaces of one run must both survive in the order they were got, which a single-workspace field
+      would lose.
+  - clause: the build run names its one workspace with the kind ac, its branch, its folder and the state ready
+    needs_test: true
+    reason: Kind, branch, folder and state come from two sources and have to describe the same workspace.
+  - clause: the decision run gives an empty set of workspaces and no branch
+    needs_test: true
+    reason: A run without a workspace would otherwise look like a run whose workspace is missing.
+  - clause: each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of creating,
+      ready, clearing and cleared
+    needs_test: true
+    reason: A value outside the maker's vocabulary would leave the screen and later rules without a meaning for
+      it.
+  - clause: reading them makes, changes and clears no workspace
+    needs_test: true
+    reason: A read that makes or clears a workspace could destroy work.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600f-4
-    contract: "The run's workspaces and branch."
+    contract: 'Per run: branch string|null and workspaces[{kind: ticket|feature|ac|fastlane|epic|scratch, slug,
+      branch, path, state: creating|ready|clearing|cleared}] in the order they were got; [] = works without a workspace.'
   - agent: frontend-coder
     ac_id: BO-4600g-3
-    contract: "Every workspace with kind, branch, folder and state."
+    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared}] in the order
+      they were got; [] = works without a workspace.'
   - agent: python-coder
     ac_id: BO-4700b-1-iv
-    contract: "The workspace the run records as its own."
+    contract: 'The recorded workspaces of a run in its run record: workspaces[{kind, slug, branch, path}]; path
+      is the folder the workspace maker gave.'
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
@@ -70,6 +134,9 @@ notes: |
     cleared workspace is remembered at all needs the run to record it; the workspace lifecycle tree
     (branch ac/workspace-lifecycle-redesign, unmerged) may own the state list. Check at merge.
   - One workspace can serve several runs; each of them names it.
+  IT-PO (2026-12-23):
+  - Workspace vocabulary: re-check kinds, states and the kept reason when branch ac/workspace-
+    lifecycle-redesign merges.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-run-detail

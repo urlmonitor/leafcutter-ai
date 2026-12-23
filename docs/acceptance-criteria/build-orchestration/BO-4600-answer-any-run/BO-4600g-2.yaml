@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -33,15 +33,62 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/service.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The last change (by person or runner, channel, time, why) is written together with the state change in one store
+    update, so the two can never disagree.
+  - A run recorded before this field existed gives the last change as unknown; it is never derived from file times.
+  - Times are recorded in UTC.
+test_intent:
+  - clause: 'the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last change'
+    needs_test: true
+    reason: The runner's own change must carry its time and its reason, or a finished run cannot be explained.
+  - clause: the second names the person, the channel Atlas, 07:54:42 and the cancel
+    needs_test: true
+    reason: A cancel by the person that reads as the runner's doing would hide who decided it.
+  - clause: the third names 08:38:00 and the question it asked as the reason; reading a run is never given as a
+      change
+    needs_test: true
+    reason: Counting a read as a change would overwrite the reason on every refresh.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4600g-3
-    contract: "Who or what changed the state last, when and why."
+    contract: 'last_status_change {by: person|runner, channel: atlas|terminal|null, at: ISO-8601 UTC, why: string}|null;
+      null = unknown.'
 expects_from:
   - ac_id: DK-900e-2
-    contract: "The run status answer, which this AC extends with the last change."
+    contract: The run status answer, one JSON object per run, which this AC extends with last_status_change.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

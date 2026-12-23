@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -44,15 +44,59 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The address is /runs/<run id> and, for a level inside the run, /runs/<run id>/<step>/...; ids from the address
+    are checked before they are passed to the run command.
+  - Every text that comes from a run is shown as text, never as markup.
+test_intent:
+  - clause: the finalize run shows its 8 steps in run order, each with its status and whether a person, a model,
+      Jev or code does it, both workspaces with kind, branch, folder and the state cleared, and who or what changed
+      its state last, when and why
+    needs_test: true
+    reason: Steps, actors, workspaces and last change come from several fields, and a missing or re-ordered one
+      changes the story of the run.
+  - clause: the planning run marks "Review the mock data" as the step it is at now
+    needs_test: true
+    reason: Without the right current step the person looks at the wrong place.
+  - clause: opening the address of either run in a new tab shows the same run
+    needs_test: true
+    reason: An address that depends on earlier clicks cannot be shared.
+  - clause: closing the run returns to the run screen
+    needs_test: true
+    reason: Losing the way back would strand the person on one run.
+  - clause: opening a run starts nothing and changes no run file
+    needs_test: true
+    reason: Opening a run must stay free of any effect on it.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600f-1
-    contract: "Name and progress of the run."
+    contract: 'Per run: name string, progress {done,total,unit: "steps"}|null, current_step_id string|null and the
+      step list in run order: steps[{id,label,actor_kind: human|llm|jev|deterministic, status: done|running|waiting_human|waiting_host|pending|skipped|failed,
+      is_subgraph, level_id|null}].'
   - ac_id: BO-4600f-3
-    contract: "Every workspace with kind, branch, folder and state."
+    contract: 'Per run: workspaces[{kind, slug, branch, path, state: creating|ready|clearing|cleared}] in the order
+      they were got; [] = works without a workspace.'
   - ac_id: BO-4600g-2
-    contract: "Who or what changed the state last, when and why."
+    contract: 'last_status_change {by: person|runner, channel: atlas|terminal|null, at: ISO-8601 UTC, why: string}|null;
+      null = unknown.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,10 +38,33 @@ doc_links:
     status: exists
 assigned_agent: frontend-coder
 estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/runs/run-cost.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+test_intent:
+  - clause: the second step of run A reads "unknown" with the reason, and not 0 or an empty cell
+    needs_test: true
+    reason: An empty cell or a zero would hide that the figure is missing.
+  - clause: run A's totals read incomplete and name that step
+    needs_test: true
+    reason: Without the named step the person cannot judge how much is missing.
+  - clause: gr-build-0311 is marked as a practice run with zero tokens, and shows no estimate as if it had been
+      a live run
+    needs_test: true
+    reason: A practice run with an estimate would be mistaken for real spending.
 delivers_to: null
 expects_from:
   - ac_id: BO-4700a-1-i
-    contract: "Unknown costs and the incomplete totals with the missing step."
+    contract: 'cost_usd null with unknown_reason string for a step; per total complete: bool and missing[{step_id,
+      reason}], given for tokens and cost separately.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

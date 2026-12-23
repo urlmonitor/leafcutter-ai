@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -48,18 +48,64 @@ doc_links:
     status: exists
 assigned_agent: frontend-coder
 estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/runs-overview.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Every text that comes from a run is shown as text, never as markup.
+  - The screen must stay usable with 100 runs.
+test_intent:
+  - clause: the unfinished runs come first, in the order the run list gives, and the finished ones follow in a section
+      of their own
+    needs_test: true
+    reason: A re-sorted or mixed list would contradict the order every other caller sees.
+  - clause: each row shows the run's name, one of the six states, its finished and total steps, what it waits for,
+      the kind and state of its workspaces, its branch and its priority, each exactly as the run list gives it
+    needs_test: true
+    reason: Each cell shows another field, and a swapped or recomputed one would mislead without any error.
+  - clause: a marker such as restartable stands beside the state and never in its place
+    needs_test: true
+    reason: A marker in place of the state would hide which of the six states the run is in.
+  - clause: a run with no priority reads "none" and a run without a workspace says so
+    needs_test: true
+    reason: An empty cell would leave open whether the value is none or missing.
+  - clause: the screen offers no way to change a priority or the order
+    needs_test: true
+    reason: A control for priority or order would offer a write path that does not exist.
+  - clause: the screen says that it lists runs and is not the plan board
+    needs_test: false
+    reason: The sentence is fixed text without any logic behind it.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600f-1
-    contract: "Name, progress and waiting line of each run."
+    contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
+      string|null (null = waits for nothing), status one of the six states|null, markers [string].'
   - ac_id: BO-4600f-1-i
-    contract: "The finished and total criteria line."
+    contract: 'Per run: headline_subgraph {step_id, label, level_id, done: int, total: int, unit: "ACs"}|null; null
+      = the run has no such step.'
   - ac_id: BO-4600f-1-ii
-    contract: "The number of failed steps inside the run."
+    contract: 'Per run: failed_leaf_count int|null (null = unknown, only for an unreadable run).'
   - ac_id: BO-4600f-2
-    contract: "Priority, place and whether the run is finished."
+    contract: 'Per run: priority critical|high|medium|low|null, priority_status set|none|unknown with a reason for
+      unknown, priority_basis {ac_count, counts, read_from}|null, queue_position int|null (null = finished or unreadable),
+      list_section queue|finished|unreadable; entries arrive in display order.'
   - ac_id: BO-4600f-3
-    contract: "The run's workspaces and branch."
+    contract: 'Per run: branch string|null and workspaces[{kind: ticket|feature|ac|fastlane|epic|scratch, slug,
+      branch, path, state: creating|ready|clearing|cleared}] in the order they were got; [] = works without a workspace.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

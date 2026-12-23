@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,20 +40,87 @@ doc_links:
     relationship: specifies
     status: exists
     relevance: "Rules 6.1, 6.3, 6.4."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/person_pause.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/graphs/run_states.json
+    state: to_be_created
+  - path: kernel/interaction/channel_proof.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - Pause and resume follow ADR-085 Amendment 1 (rules 6.1 to 6.8); only a request with the proof of a person channel
+    counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - 'Every change is one atomic compare-and-update in the run store: two requests at the same time leave one valid
+    result, and a crash leaves either the old or the new state.'
+  - pausing and paused are markers in the one state data file; the six states stay as they are.
+  - The person pause is a record of its own, separate from a gate pause of the route, and never enters the list
+    of open questions.
+  - The runner looks for a pause request between two steps at every level of the run; a running step is never interrupted.
+test_intent:
+  - clause: between the two times the run reads running with the marker pausing, and author-ba is not interrupted
+    needs_test: true
+    reason: Interrupting the running step would lose the work it is doing.
+  - clause: author-ba's result is kept
+    needs_test: true
+    reason: A result thrown away by the pause would have to be paid for twice.
+  - clause: after 23:02:03 the run reads waiting for a person with the marker paused, names author-itpo as the step
+      it will resume at, and author-itpo has not started
+    needs_test: true
+    reason: The run must stop exactly before the next step and know where to go on.
+  - clause: the pause is recorded with the person, the channel Atlas and its time
+    needs_test: true
+    reason: Without person, channel and time nobody can tell who stopped the run.
+  - clause: the run shows no open question, is not in the list of open questions, and names how to resume it instead
+    needs_test: true
+    reason: A pause shown as a question would ask for an answer that does not exist.
+  - clause: every caller sees the same state and markers, and no seventh state exists
+    needs_test: true
+    reason: A seventh state would leave callers without a meaning for it.
 delivers_to:
   - agent: python-coder
     ac_id: BO-4700b-2
-    contract: "The open pause with the step to resume at."
+    contract: 'The open pause: pause {pause_id, channel: atlas|terminal, requested_at, effective_at|null, resume_node|null};
+      null = no open pause.'
   - agent: frontend-coder
     ac_id: BO-4700b-4
-    contract: "The pause and its answer."
+    contract: 'The answer to a pause: run_id, outcome applied|refused, status, markers[pausing|paused], pause {pause_id,
+      channel, requested_at, effective_at|null, resume_node|null}, reason_code|null, detail|null.'
 expects_from:
   - ac_id: DK-900f-1
-    contract: "The person channels and their proof, used for a pause as for an answer."
+    contract: The person channels (atlas, terminal) and the check of their proof, bound to one slot; here the slot
+      pause:<run id>.
   - ac_id: DK-900e-2
-    contract: "The run list and status, which gain the markers pausing and paused."
+    contract: The run list and status with the six states and the markers list, which gains pausing and paused.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

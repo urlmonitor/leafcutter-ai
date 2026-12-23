@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -42,12 +42,81 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-delivers_to: null
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+  - path: kernel/graphs/priority_changes.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The last change of the priority of a run is remembered once for the project, at <operational_log_root>/kernel/priority_changes/<run
+    id>.json, outside the run folder and outside every workspace; writing is atomic and safe when several callers
+    ask at once.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - The time of a change is the time of the commit that changed the priority on the branch of the run, not the time
+    somebody asked; commits since the remembered one are replayed in order, so a change nobody saw still counts.
+  - Priorities are compared only when they were read from the same place; a changed place is a new starting point
+    and counts as no change.
+  - Asking for the list writes this memory only; it changes no criteria file and no file in a run folder, and calls
+    no model and no network.
+  - A damaged memory file is rebuilt from the history of the branch and logged at WARNING; it never breaks the list.
+  - The order stays the one order function of BO-4600f-2, extended here and written nowhere else.
+test_intent:
+  - clause: all three receive pf-tq-700-run-tests-20261221 as medium at place 3, ahead of isolated-ba-evaluation-20261220
+      at place 4 although that run started earlier
+    needs_test: true
+    reason: The earlier start would win by plain sorting, so only the rule for lowered runs gives this place.
+  - clause: wf_9e362833-4f2 stays at place 1 and pf-20261222-4d1a moves up to place 2
+    needs_test: true
+    reason: The runs around the changed one have to close up correctly.
+  - clause: 'the run command remembers the last change of each run''s priority, lowered or raised: here from high,
+      to medium, on 2026-12-22 at 09:10'
+    needs_test: true
+    reason: Without the remembered change the order falls back to the start time.
+  - clause: a caller that asks later, from another workspace of the project and after every earlier process has
+      ended, receives the same order
+    needs_test: true
+    reason: A memory kept in one process or one workspace would give each caller another order.
+  - clause: inside one priority the runs whose last change was a lowering stand first, the latest lowering at the
+      top
+    needs_test: true
+    reason: Several lowered runs need the newest first, the reverse of every other order here.
+  - clause: 'all others follow in one queue, the earlier time first: the time of the raise for a run whose last
+      change was a raise, and the start time for a run whose priority never changed'
+    needs_test: true
+    reason: Raised and unchanged runs share one queue with two kinds of time, which are easily mixed up.
+  - clause: runs with the same time stand by start time, the earlier first
+    needs_test: true
+    reason: Equal times without a fixed rule would let places jump from read to read.
+  - clause: asking for the list changes no criteria file and no file in a run's folder
+    needs_test: true
+    reason: A read that changes criteria or run files would alter what it reports.
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-4700d-1
+    contract: 'The one order function with the last change per run: last_priority_change {direction: lowered|raised,
+      from, to, at: ISO-8601 UTC}|null; the preview feeds it the wanted priority.'
 expects_from:
   - ac_id: BO-4600f-2
-    contract: "The priority, the order and the criteria they were read from."
+    contract: 'Per run: priority critical|high|medium|low|null, priority_basis {ac_count, counts, read_from}, started_at,
+      and the one order function that this AC extends.'
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []
@@ -81,6 +150,11 @@ notes: |
     of the raised run, because its start time counts.
   - The change itself is made in the criteria files, outside Atlas. The order of the open questions
     (BO-4600h-1) is not affected.
+  IT-PO (2026-12-23):
+  - Settled: the memory lives outside the run folder, and the time of a change is the time of its
+    commit.
+  - BO-4600f-2 does not name this record as a consumer, because a Stage 1 record gains no further
+    Stage 3 contract.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: request-priority-change

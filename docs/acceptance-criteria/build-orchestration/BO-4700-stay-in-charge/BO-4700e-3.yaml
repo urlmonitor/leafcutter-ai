@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,6 +45,25 @@ doc_links:
     status: exists
 assigned_agent: documentation-expert
 estimated_complexity: M
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/reference/graph-run-control.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - Must follow the how-to conventions of docs/how-to/documentation/write-how-to.md and extend docs/how-to/drive-a-graph-run.md;
+    no second guide is written.
+  - Screenshots must show no user name, home folder path, token or other private data.
+  - State names, markers and command names must be exactly those of the run command and of docs/reference/graph-run-control.md;
+    the guide links to that reference instead of restating it.
+  - docs/INDEX.md must lead to the guide.
+  - docs/reference/graph-run-control.md must name the new commands, markers and reason codes of ADR-085 Amendment
+    1.
+test_required: false
+test_rationale: The deliverable is the guide and reference text for run control, cost, priority preview and the
+  workflow catalogue; a reader follows it by hand, and nothing in it is loaded or run by the package.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -39,11 +39,38 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/questions.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The next question is taken from a fresh read made after the confirmation, never from the list loaded earlier.
+  - Text typed for a question is kept for that question only and is not stored beyond the page.
+test_intent:
+  - clause: the hub shows the confirmation and opens the new critical question, which is now first, with its own
+      context
+    needs_test: true
+    reason: A question that arrived in the meantime is first only when the list is read again.
+  - clause: nothing the person typed for the answered question appears in the new one
+    needs_test: true
+    reason: Text carried over could be sent as the answer to another question.
+  - clause: when the person answers the last open question, the hub says that nothing waits
+    needs_test: true
+    reason: After the last question an old list would open an answered one again.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600b-1
-    contract: "The run command's confirmation of an answer given in Atlas."
+    contract: 'The answer of the run command to an answer sent from Atlas: accepted with interaction id and time,
+      or refused with reason code and reason.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

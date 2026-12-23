@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -33,24 +33,81 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_levels.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - A step record names the place of the step inside the run (its parent path and label) as an optional field; a
+    record without it is a top-level step.
+  - The roll-up order is written once and used for every level; levels may be nested to any depth.
+  - An attempt that was followed by another attempt is marked as superseded, so the failed-step count (BO-4600f-1-ii)
+    can leave it out.
+  - The seven counts of a level add up to the number of its parts, parts that have not started included.
+test_intent:
+  - clause: '"Plan the three parts" reads running, with 1 of 3 parts finished, 1 running and 1 failed'
+    needs_test: true
+    reason: A level with a failed and a running part shows whether the fixed order is followed.
+  - clause: 'the status of a sub-graph is the first of these that any of its parts has: waiting for a person, running,
+      waiting for a host node, failed; if none has one of these it reads done when every part is done or skipped,
+      and pending otherwise'
+    needs_test: true
+    reason: Each place in the order decides what the person sees first, and one swapped pair hides a waiting question.
+  - clause: the counts name how many parts are done, running, waiting for a person, waiting for a host node, pending,
+      failed and skipped, and add up to the number of parts
+    needs_test: true
+    reason: Counts that do not add up to the parts would show parts as lost.
+  - clause: all three callers receive the same status and the same counts
+    needs_test: true
+    reason: Different answers for different callers would undo the one status.
 delivers_to:
   - agent: python-coder
     ac_id: BO-4600f-1-i
-    contract: "The finished and total counts of each sub-graph."
+    contract: 'Per level: progress {done: int, total: int} and its step id, label and level id.'
   - agent: python-coder
     ac_id: BO-4600f-1-ii
-    contract: "The status of every part at every level of a run."
+    contract: Every level of a run with children[{id, status, is_subgraph, level_id|null}] down to the innermost
+      steps, superseded attempts marked as such.
   - agent: frontend-coder
     ac_id: BO-4600g-4
-    contract: "Status, counts and progress of every level and its parts."
+    contract: 'One level per sub-graph: {id, run_id, path[], parent_level_id|null, breadcrumb[], label, status:
+      waiting_human|running|waiting_host|failed|done|pending, counts{done,running,waiting_human,waiting_host,pending,failed,skipped:
+      int}, progress{done,total: int}, children[{id,label,actor_kind,status,is_subgraph,level_id|null,progress|null}]}.'
   - agent: python-coder
     ac_id: BO-4700a-1-ii
-    contract: "The levels of a run and their parts."
+    contract: The levels of a run (id, parent_level_id|null) with children[{id, is_subgraph, level_id|null}] at
+      every depth, every attempt included.
 expects_from:
   - ac_id: DK-900e-2
-    contract: "The run status answer with its step list."
+    contract: 'The run status answer with its step list in run order: step id, status and outcome per step.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -73,6 +130,9 @@ notes: |
   - NOTE for the IT-PO: "none of these, but some parts done and some pending" reads pending by this
     order. That is right between two parts of a live run only for a moment; say so if the runner can
     rest there.
+  IT-PO (2026-12-23):
+  - By the fixed order a level with some parts done, some pending and none running reads pending;
+    this occurs only for the moment between two parts.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: roll-up-status

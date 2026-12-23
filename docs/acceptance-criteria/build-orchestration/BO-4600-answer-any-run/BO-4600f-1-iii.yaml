@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -30,8 +30,41 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Unknown is given as null together with the marker unreadable and its reason; no figure, date or text is guessed
+    from the folder.
+test_intent:
+  - clause: pf-20261025-x0c9 carries its id as its name, the marker unreadable and the reason
+    needs_test: true
+    reason: An unreadable run without id, marker and reason would vanish or look healthy.
+  - clause: its state, progress, waiting line and failed-step count are given as unknown, not as 0 or as an empty
+      text
+    needs_test: true
+    reason: A zero or an empty text would be read as a real figure.
+  - clause: human-work-hub-20261222 carries the name, progress and waiting line of BO-4600f-1
+    needs_test: true
+    reason: One damaged folder must not take the figures of the readable runs with it.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

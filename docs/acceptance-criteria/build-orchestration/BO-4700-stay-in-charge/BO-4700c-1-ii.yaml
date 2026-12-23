@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -32,12 +32,44 @@ doc_links:
     relationship: specifies
     status: exists
     relevance: "Rules 7.3, 7.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_archive.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Archive and unarchive follow ADR-085 Amendment 1 (rules 7.1 to 7.6); only a request with the proof of a person
+    channel counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - 'Every change is one atomic compare-and-update in the run store: two requests at the same time leave one valid
+    result, and a crash leaves either the old or the new state.'
+test_intent:
+  - clause: every caller that asks for the run list receives it again, completed and without the marker archived
+    needs_test: true
+    reason: A marker that stays for one caller would keep the run hidden there.
+  - clause: its steps, times, tokens and files are the same as before it was archived
+    needs_test: true
+    reason: A changed step, time or count would falsify the record of the run.
+  - clause: unarchiving a run that is not archived is refused and changes nothing
+    needs_test: true
+    reason: Unarchiving a run that is not archived must not write a false entry.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700c-2
-    contract: "The unarchive."
+    contract: 'The answer to an unarchive: run_id, outcome applied|refused, markers without archived, reason_code|null,
+      detail|null.'
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

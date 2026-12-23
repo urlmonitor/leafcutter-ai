@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -37,7 +37,33 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/middleware.ts
+    state: existing
+  - path: leafcutter-web/lib/run-control/guard.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'Refusal is the default: every request to a run-control address that is not a plain read is refused unless pairing,
+    origin and host all pass, so a new action is protected without being listed.'
+  - The refusal tells the person how to pair, and reveals neither the token nor which part of the check was close.
+test_intent:
+  - clause: all eight requests are refused with the reason
+    needs_test: true
+    reason: Eight combinations of action and caller have to be refused, and one gap lets another page control runs.
+  - clause: the run command is not called for any of them and no run file changes
+    needs_test: true
+    reason: A check that runs after the call would refuse only in appearance.
+  - clause: the run screen can still be read
+    needs_test: true
+    reason: Reading must stay possible, or the person loses sight of the runs.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

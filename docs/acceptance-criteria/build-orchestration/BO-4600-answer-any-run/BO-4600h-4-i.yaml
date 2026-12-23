@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,10 +38,37 @@ doc_links:
     status: exists
 assigned_agent: frontend-coder
 estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Whether Atlas can take the answer and the terminal command come from the where-to-answer block of the run command,
+    never from a rule of the screen.
+test_intent:
+  - clause: the question, the three options with their consequences and the context are shown in full
+    needs_test: true
+    reason: The person still has to read the whole question to answer it elsewhere.
+  - clause: no answer button is offered
+    needs_test: true
+    reason: A button that cannot work would make the person believe the answer was given.
+  - clause: the exact terminal command to answer it is shown, and Atlas is not named as a place to answer
+    needs_test: true
+    reason: A wrong command or a second place would send the person to a dead end.
+  - clause: once the person has answered in the terminal, the question is no longer in the hub's list
+    needs_test: true
+    reason: An answered question that stays listed would be answered twice.
 delivers_to: null
 expects_from:
   - ac_id: DK-1000c-1-i
-    contract: "Where to answer: the terminal command always, Atlas only when it can take the answer."
+    contract: 'where_to_answer {terminal: string (the exact command, always), atlas: string|null (null = Atlas cannot
+      take the answer)}.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

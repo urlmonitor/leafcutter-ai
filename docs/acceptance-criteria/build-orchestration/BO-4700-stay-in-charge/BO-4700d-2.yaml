@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -46,15 +46,61 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/components/runs/priority-preview.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/runs-overview.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/[id]/priority-preview/route.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The address of the preview only reads, and no address that changes a priority exists.
+  - Everything that can be asked by dragging can also be asked with the keyboard.
+test_intent:
+  - clause: each time a preview shows what the run command answers, with the files, the branch, the pull request
+      it would need and the runs that would move
+    needs_test: true
+    reason: Three ways to ask lead to one preview, and each has to pass on the right wish.
+  - clause: the first two previews name the priority critical and place 1, and the third says that with high the
+      run stays at place 4, behind the other high runs
+    needs_test: true
+    reason: The screen has to show the answer given and not the priority that was expected.
+  - clause: dragging the row to place 2 shows that no priority leads there and names place 1 as the nearest place
+      that can be reached
+    needs_test: true
+    reason: An unreachable place needs its own view, or it looks like a preview without files.
+  - clause: the preview says that nothing has been changed and offers no way to carry it out
+    needs_test: true
+    reason: A button to carry it out would offer a write path that does not exist.
+  - clause: after it is closed, the row stands at place 4 with the priority medium again
+    needs_test: true
+    reason: A row that stays where it was dropped would show a change that never happened.
+  - clause: moving run-3e91d07a5c2b48f1, which has no criteria, shows the reason for the refusal and leaves the
+      row where it was
+    needs_test: true
+    reason: A silent refusal would look like a fault of the screen.
 delivers_to: null
 expects_from:
   - ac_id: BO-4700d-1
-    contract: "The preview of the change."
+    contract: 'The preview: run_id, state preview|refused, from_priority, to_priority, queue_position_before, queue_position_after,
+      ac_files_to_edit: int, ac_files[project-relative path], target_branch string|null, needs_pr: bool, displaced[{run_id,
+      from: int, to: int}].'
   - ac_id: BO-4700d-1-i
-    contract: "The refusal for a run without criteria."
+    contract: state refused with refused_reason string, ac_files_to_edit 0, target_branch null, needs_pr false and
+      displaced [].
   - ac_id: BO-4700d-1-iii
-    contract: "The answer for a place no priority leads to, with the nearest reachable place."
+    contract: 'The answer without a new place: the wanted place, the reason, and nearest {queue_position: int, priority:
+      critical|high|medium|low}; no files, branch, pull request or displaced runs.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

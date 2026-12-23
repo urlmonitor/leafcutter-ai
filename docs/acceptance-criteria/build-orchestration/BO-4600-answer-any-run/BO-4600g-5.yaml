@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,11 +41,33 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: documentation-expert
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+  - path: docs/architecture/components/atlas-frontend.md
+    state: existing
+it_requirements:
+  - Must follow the how-to conventions of docs/how-to/documentation/write-how-to.md and extend docs/how-to/drive-a-graph-run.md;
+    no second guide is written.
+  - Screenshots must show no user name, home folder path, token or other private data.
+  - State names, markers and command names must be exactly those of the run command and of docs/reference/graph-run-control.md;
+    the guide links to that reference instead of restating it.
+  - docs/INDEX.md must lead to the guide.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The screen list in docs/architecture/components/atlas-frontend.md must name the run screen and the run detail
+    screen.
+test_required: false
+test_rationale: The deliverable is the part of the how-to guide that teaches reading the Atlas run screen, with
+  screenshots and an index entry; it adds no program behaviour, so only a reader can judge whether the steps are
+  right.
 delivers_to:
   - agent: documentation-expert
     ac_id: BO-4600i-2
-    contract: "The guide's part on reading the run screen, which this AC continues."
+    contract: The part "Read the run screen" of docs/how-to/drive-a-graph-run.md, which BO-4600i-2 continues and
+      links to instead of repeating it.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22

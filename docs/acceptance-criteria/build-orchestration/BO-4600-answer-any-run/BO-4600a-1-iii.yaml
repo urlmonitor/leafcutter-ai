@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -36,7 +36,36 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-list-unavailable.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - A non-zero exit, a timeout and an unparseable or cut-off answer all count as "the run list cannot be read";
+    the waiting time for the run command is bounded.
+  - Earlier run data must never be served from a cache as if it were current.
+test_intent:
+  - clause: the screen reads "Run list unavailable", says that this is not an empty list, and offers to try again
+    needs_test: true
+    reason: A swallowed read error would leave the person with a blank screen and no way on.
+  - clause: it shows no run count, no "no runs" message and none of the four earlier runs as if they were current
+    needs_test: true
+    reason: Showing a zero or cached runs would present missing data as fact.
+  - clause: when the list can be read again and the person tries again, the four runs are shown
+    needs_test: true
+    reason: A retry that keeps the earlier failure would leave the screen unusable until it is reloaded.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

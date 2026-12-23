@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -31,8 +31,42 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/priority_preview.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The new places come from the one order function of the run list (BO-4600f-2, BO-4700d-3), fed with the changed
+    priority; the preview has no order rule of its own.
+  - 'The preview only reads: it changes no criteria file, creates no branch, commit or pull request and calls no
+    hosting service.'
+test_intent:
+  - clause: the preview gives the new place 3, ahead of isolated-ba-evaluation-20261220, and pf-20261222-4d1a moving
+      up to place 2
+    needs_test: true
+    reason: A lowered run stands at the top of its new group, which plain sorting by start time gets wrong.
+  - clause: it names 69 files to change and not 70
+    needs_test: true
+    reason: The criterion that already has the wanted priority must not be counted.
+  - clause: after those 69 files have really been changed, the run list gives the places the preview gave
+    needs_test: true
+    reason: The preview has to use the same rule as the real list for lowered runs.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

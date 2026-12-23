@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -30,8 +30,34 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+it_requirements:
+  - Exactly one shared merge step exists for all routes; no route merges in its own code.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+    read as "merged", and no token or credential reaches the output or the logs.'
+test_intent:
+  - clause: no second merge is tried and the pull request is not opened again
+    needs_test: true
+    reason: A second merge or a reopened pull request would undo what somebody decided elsewhere.
+  - clause: the run reads completed and names, in case A, that the pull request was already merged, and in case
+      B that it was closed without a merge
+    needs_test: true
+    reason: The two cases end alike but mean the opposite, so the record has to name which one it was.
+  - clause: 'until the answer arrives the question stays open: no caller guesses its state from GitHub'
+    needs_test: true
+    reason: Closing the question from GitHub would let the list change without the person.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

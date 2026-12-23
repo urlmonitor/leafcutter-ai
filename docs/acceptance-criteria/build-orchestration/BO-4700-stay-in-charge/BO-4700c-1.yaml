@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -38,17 +38,76 @@ doc_links:
     relationship: specifies
     status: exists
     relevance: "Rules 7.1, 7.2, 7.4, 7.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_archive.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+  - path: kernel/interaction/channel_proof.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - Archive and unarchive follow ADR-085 Amendment 1 (rules 7.1 to 7.6); only a request with the proof of a person
+    channel counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - 'Every change is one atomic compare-and-update in the run store: two requests at the same time leave one valid
+    result, and a crash leaves either the old or the new state.'
+  - archived is a marker, not a state; the state stays as it was.
+  - The normal list says how many archived runs it left out, so a shortened list is never mistaken for the whole.
+  - Archiving several runs answers for each run on its own.
+test_intent:
+  - clause: an agent session, the Atlas screen and a terminal that ask for the run list no longer receive them
+    needs_test: true
+    reason: Callers that filter by themselves would show different lists.
+  - clause: when a caller asks for the archived runs too, all three are listed with the marker archived and the
+      same state as before
+    needs_test: true
+    reason: Archived runs that cannot be found again would be as good as deleted.
+  - clause: status, result and token counts of each can still be read by its run id
+    needs_test: true
+    reason: Hiding a run from the list must not hide its record.
+  - clause: each run records who archived it, through which channel and when
+    needs_test: true
+    reason: Without person, channel and time nobody can tell why a run is missing.
+  - clause: no run file, branch, pull request or workspace is deleted, moved or cleared
+    needs_test: true
+    reason: A clean-up as a side effect would destroy work the person wanted to keep.
 delivers_to:
   - agent: frontend-coder
     ac_id: BO-4700c-2
-    contract: "The archive and the list with or without archived runs."
+    contract: 'The answer to an archive: run_id, outcome applied|refused, markers, archived {channel: atlas|terminal,
+      at}|null, reason_code|null, detail|null; and the run list with or without archived runs plus the number left
+      out.'
 expects_from:
   - ac_id: DK-900e-2
-    contract: "The one run list, which leaves archived runs out unless asked for them."
+    contract: The one run list, which leaves archived runs out unless asked for them and then marks them archived.
   - ac_id: DK-900f-1
-    contract: "The person channels and their proof."
+    contract: The person channels (atlas, terminal) and the check of their proof, bound to one slot; here archive:<run
+      id> and unarchive:<run id>.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
@@ -65,6 +124,9 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - ADR-085 Amendment 1 section 7. There is no delete. DK-900e-2 and BO-4600a-1 say "every run"; by
     7.4 that now means every run that is not archived. Reported to the caller.
+  IT-PO (2026-12-23):
+  - DK-900e-2 and BO-4600a-1 speak of every run; with this record that means every run that is not
+    archived.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: archive-run

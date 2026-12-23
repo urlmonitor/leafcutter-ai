@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -44,6 +44,35 @@ doc_links:
     status: exists
 assigned_agent: frontend-coder
 estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Which of the cases applies is told by the reason code of the refusal, never by its wording.
+  - Until the start of a run from Atlas (BO-4600b-2) is available, "start fresh" names the terminal command instead
+    of a button.
+test_intent:
+  - clause: in no case does the hub move on to another question by itself
+    needs_test: true
+    reason: Moving on after a refusal would hide that the answer was not taken.
+  - clause: in case A it shows the reason, the same answers and the typed comment
+    needs_test: true
+    reason: Losing the typed comment would make the person write it again.
+  - clause: in case B it shows that the question was answered through the terminal at 08:44, offers no answer any
+      more and offers the next question
+    needs_test: true
+    reason: Offering answers to a question already answered would lead to a second refusal.
+  - clause: in case C it names the changed criterion, shows that the run has stopped, and offers exactly the two
+      choices start fresh and leave stopped; nothing starts until the person picks one
+    needs_test: true
+    reason: Starting without the person's choice would begin a run on changed criteria.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst

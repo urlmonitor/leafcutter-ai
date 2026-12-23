@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,11 +45,28 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: documentation-expert
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - Must follow the how-to conventions of docs/how-to/documentation/write-how-to.md and extend docs/how-to/drive-a-graph-run.md;
+    no second guide is written.
+  - Screenshots must show no user name, home folder path, token or other private data.
+  - State names, markers and command names must be exactly those of the run command and of docs/reference/graph-run-control.md;
+    the guide links to that reference instead of restating it.
+  - docs/INDEX.md must lead to the guide.
+test_required: false
+test_rationale: The deliverable is the part of the how-to guide about working through open questions up to the merge
+  question, with screenshots of real runs; the behaviour it describes is proven at the hub and merge records, and
+  the prose itself runs nothing.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600g-5
-    contract: "The guide's part on reading the run screen, which this AC continues."
+    contract: The part "Read the run screen" of docs/how-to/drive-a-graph-run.md, which BO-4600i-2 continues and
+      links to instead of repeating it.
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

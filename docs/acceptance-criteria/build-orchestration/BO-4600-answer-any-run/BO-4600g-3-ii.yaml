@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -42,11 +42,40 @@ doc_links:
     relationship: related
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-failure.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The restart line states what the run command says; until the restart action of BO-4600a-5 is available, the
+    screen shows the fact and offers no button that does not work.
+test_intent:
+  - clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable, the provider
+      codex, the remedy in full and that the run can be restarted
+    needs_test: true
+    reason: Cause, provider and remedy must reach the person in full to be of use.
+  - clause: pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and that the
+      run cannot be restarted
+    needs_test: true
+    reason: A run that cannot be restarted has to say so, or the person tries in vain.
+  - clause: opening either run starts nothing and changes no run file
+    needs_test: true
+    reason: Looking at a failure must not trigger a restart.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600e-1
-    contract: "The open failure of a run: step, cause, provider, remedy and whether it can be restarted."
+    contract: 'The open failure of a run: failure {node, kind, code, attempt, remedy, restartable: bool, provider:
+      string|null, artifact_paths: [string]}|null.'
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []

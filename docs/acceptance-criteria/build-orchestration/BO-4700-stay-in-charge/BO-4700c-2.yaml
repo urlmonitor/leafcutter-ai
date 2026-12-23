@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,15 +40,56 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: S
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/api/runs/[id]/archive/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/[id]/unarchive/route.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-controls.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/runs-overview.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Every request that changes a run passes the one guard for run control (paired browser, origin and host) before
+    anything else happens.
+  - Whether archived runs are shown is asked of the run command, never filtered on the screen.
+  - A run is taken off the list only after the run command has confirmed the archive.
+test_intent:
+  - clause: the screen confirms it, says that nothing was deleted, and the run is no longer listed
+    needs_test: true
+    reason: Without the confirmation the person may think the run was deleted.
+  - clause: when the person switches on "show archived", the run is listed among the finished runs with the marker
+      archived beside its state
+    needs_test: true
+    reason: The marker has to stand beside the state, or the archived run looks active.
+  - clause: when the person unarchives it and switches "show archived" off again, the run is still listed
+    needs_test: true
+    reason: A run that stays hidden after it was brought back is lost to the person.
+  - clause: nowhere does the screen offer to delete a run
+    needs_test: true
+    reason: A delete action would offer what the user ruled out.
 delivers_to: null
 expects_from:
   - ac_id: BO-4700c-1
-    contract: "The archive and the list with or without archived runs."
+    contract: 'The answer to an archive: run_id, outcome applied|refused, markers, archived {channel: atlas|terminal,
+      at}|null, reason_code|null, detail|null; and the run list with or without archived runs plus the number left
+      out.'
   - ac_id: BO-4700c-1-ii
-    contract: "The unarchive."
+    contract: 'The answer to an unarchive: run_id, outcome applied|refused, markers without archived, reason_code|null,
+      detail|null.'
   - ac_id: BO-4700b-3
-    contract: "Which control can be used, and why not."
+    contract: 'controls {pause,resume,cancel,archive,unarchive: {enabled: bool, command: string, disabled_code:
+      string|null, disabled_reason: string|null}}.'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []

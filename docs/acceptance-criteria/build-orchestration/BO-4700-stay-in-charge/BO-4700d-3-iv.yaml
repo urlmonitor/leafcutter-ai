@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,8 +40,48 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: related
     status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/priority_changes.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The last change of the priority of a run is remembered once for the project, at <operational_log_root>/kernel/priority_changes/<run
+    id>.json, outside the run folder and outside every workspace; writing is atomic and safe when several callers
+    ask at once.
+  - The time of a change is the time of the commit that changed the priority on the branch of the run, not the time
+    somebody asked; commits since the remembered one are replayed in order, so a change nobody saw still counts.
+  - Priorities are compared only when they were read from the same place; a changed place is a new starting point
+    and counts as no change.
+  - A priority that cannot be read leaves the remembered value as it was.
+test_intent:
+  - clause: in case A pf-20261222-4d1a is still high at place 3 and pf-tq-700-run-tests-20261221 still high at place
+      2
+    needs_test: true
+    reason: Changing some criteria without changing the highest one is no change of the run.
+  - clause: in case B pf-20261222-7e20 is still at place 5, after isolated-ba-evaluation-20261220
+    needs_test: true
+    reason: A gap in reading would otherwise count as two changes.
+  - clause: in case C pf-tq-700-run-tests-20261221 counts as lowered from high to medium and stands at the top of
+      the medium group
+    needs_test: true
+    reason: A real change that happened during the gap must still be noticed.
+  - clause: in case D isolated-ba-evaluation-20261220 is still at place 4, ahead of pf-20261222-7e20
+    needs_test: true
+    reason: A run that reads the same again after the gap must keep its place.
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -64,6 +104,9 @@ notes: |
   - OPEN for the IT-PO: when the branch is gone and the main line holds older criteria (BO-4600f-2-ii),
     the run can read lower or higher although nobody changed it. Compare only values read from the same
     place, or say why not.
+  IT-PO (2026-12-23):
+  - Settled: values read from different places (branch, main line) are never compared; the change of
+    place is a new starting point.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: request-priority-change

@@ -8,7 +8,7 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,13 +41,48 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/hub/[question]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/hub/question-context.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/questions.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The question itself is shown by the same view as BO-4600a-3; no second question view is written.
+  - Every question, context and answer text is shown as text, never as markup.
+test_intent:
+  - clause: the question as BO-4600a-3 shows it and what the two earlier steps produced stand on the same screen,
+      without opening another page
+    needs_test: true
+    reason: Context on another page would force the detour this record removes.
+  - clause: each answer shows what it leads to, for example "The run goes on to the mockups." for approve
+    needs_test: true
+    reason: An answer without its consequence, or with that of another answer, invites a wrong decision.
+  - clause: a link opens the run at the step where it waits
+    needs_test: true
+    reason: A link to the run without the step would leave the person searching.
+  - clause: no way to send the work back to an earlier step is offered besides the question's own answers
+    needs_test: true
+    reason: An extra way back would offer an action the run does not know.
 delivers_to: null
 expects_from:
   - ac_id: BO-4600a-3
-    contract: "The question in full with its file links and only the answers it offers."
+    contract: The view of one question in full with its file links and only the answers it offers, reusable inside
+      the hub.
   - ac_id: BO-4600h-2
-    contract: "What the earlier steps produced."
+    contract: 'context_from_earlier_steps[{step_id, label, produced: string, ref: project-relative path|null}] in
+      run order ([] = none) and actions[{id, label, consequences: string|null}].'
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by: []
