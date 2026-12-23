@@ -8,11 +8,16 @@ BUSINESS CONTEXT: DK-700a-2-ii completes the specialist under the same versioned
     never silently falls back to the scripted provider.
 ARCHITECTURE: Launch the native 'claude' executable without a shell, in an empty temporary
     directory with only the role instructions on disk, and send the assignment evidence over
-    stdin. No tool is offered ('--tools ''); one turn only; never retried on failure.
+    stdin. No tool is offered ('--tools ''); one turn only; never retried on failure. A caller
+    that substitutes a recording for the process declares it with recorded_transport(), so the
+    run is never labelled live evidence (DK-700d-3-ii).
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 import math
 import os
@@ -25,6 +30,32 @@ from typing import Any
 
 from kernel.contracts.capability import Usage
 from kernel.standalone_agent.errors import fail_output_rejected, fail_provider_unavailable
+
+
+_RECORDED: ContextVar[bool] = ContextVar("claude_recorded_transport", default=False)
+
+
+@contextmanager
+def recorded_transport() -> Iterator[None]:
+    """Declare that the process boundary is a recording for the duration of the block.
+
+    Yields:
+        None: Runs made inside the block are recorded-boundary evidence.
+    """
+    token = _RECORDED.set(True)
+    try:
+        yield
+    finally:
+        _RECORDED.reset(token)
+
+
+def evidence_label() -> str:
+    """Name the kind of evidence a Claude run made now would be.
+
+    Returns:
+        str: The recorded-boundary label inside recorded_transport(), else the live label.
+    """
+    return "recorded-boundary evidence" if _RECORDED.get() else "live Claude Code"
 
 
 def find_claude() -> str:
@@ -160,4 +191,6 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
 #   boundary from the consumer workspace and from the offline scripted suite;
 #   the host runs tool-free in a throwaway temp directory and is never retried
 #   on failure. (#DK-700a-2-ii)
+# - 2026-12-23 11:51 [python-coder]: Added recorded_transport() and evidence_label()
+#   so a declared recording is never reported as a live run. (#DK-700d-3-ii)
 # ====================================================================

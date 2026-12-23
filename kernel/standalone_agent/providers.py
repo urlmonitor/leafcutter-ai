@@ -23,6 +23,7 @@ from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext, author
+from kernel.standalone_agent.ba.claude_host import evidence_label
 from kernel.standalone_agent.ba.records import Proposal
 from kernel.standalone_agent.ba.scripted import build_proposals
 from kernel.standalone_agent.errors import fail_provider_unavailable
@@ -95,7 +96,7 @@ def run_provider(
             "attempt": invocation.attempt,
             "input_fingerprint": invocation.input_fingerprint,
             "capability_version": invocation.capability_version,
-            "note": "live Claude Code" if provider == "claude" else "offline stand-in",
+            "note": evidence_label() if provider == "claude" else "offline stand-in",
         },
     )
     return result, proposals
@@ -109,4 +110,7 @@ def run_provider(
 #   scripted branch; every other provider name — including 'codex' —
 #   still raises ProviderUnavailableError naming itself, without ever
 #   calling the Claude host boundary. (#DK-700a-2-ii)
+# - 2026-12-23 11:51 [python-coder]: The claude note comes from
+#   claude_host.evidence_label(), so a declared recorded transport is labelled
+#   recorded-boundary evidence, not live. (#DK-700d-3-ii)
 # ====================================================================
