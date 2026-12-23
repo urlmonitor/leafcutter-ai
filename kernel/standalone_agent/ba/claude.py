@@ -14,7 +14,7 @@ ARCHITECTURE: Project admitted inputs to one JSON evidence payload. Accept only 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from kernel.contracts.capability import Usage
@@ -40,6 +40,15 @@ Do not invent actions, dependencies or unsupported outcomes. No markdown or comm
 
 
 @dataclass(frozen=True)
+class Correction:
+    """The typed input of the one corrective call: facts, rejected draft and diagnostics."""
+
+    approved_facts: dict[str, Any]
+    rejected_draft: dict[str, str]
+    diagnostics: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class LiveContext:
     """Only material that passed admission, plus the remaining invocation budgets."""
 
@@ -49,6 +58,7 @@ class LiveContext:
     catalog: dict[str, Any]
     seconds: float
     tokens: int
+    correction: Correction | None = None
 
 
 def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> str:
@@ -66,7 +76,9 @@ def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> st
     needed = {key for node in flow.nodes.values() for key in node.entities}
     if not needed.issubset(entities):
         fail_admission("Missing catalog entities: " + ", ".join(sorted(needed - entities.keys())))
+    correction = {"correction": asdict(context.correction)} if context.correction else {}
     return json.dumps({
+        **correction,
         "goal": context.goal,
         "parent": {"id": parent.id, "title": parent.title, "criteria": parent.criteria},
         "flow": flow.flow_id, "nodes": nodes,
@@ -142,4 +154,6 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
 #   call and mechanical record assembly local to kernel.standalone_agent.ba.records,
 #   so the two providers can never diverge in identity, link or filename shape.
 #   (#DK-700a-2-ii)
+# - 2026-12-22 12:00 [python-coder]: Added the typed Correction input and sent it with the evidence, so a
+#   live corrective call receives the rejected draft and its diagnostics. (#DK-700f-5)
 # ====================================================================

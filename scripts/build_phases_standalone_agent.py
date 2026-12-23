@@ -30,6 +30,11 @@ _REQUIRED = {
     "kernel/standalone_agent/runner.py",
     "kernel/standalone_agent/cli.py",
     "kernel/standalone_agent/graph_node.py",
+    "kernel/standalone_agent/ba_lint/__init__.py",
+    "kernel/standalone_agent/ba_lint/ac_lint.py",
+    "kernel/standalone_agent/ba_lint/ac_snapshot.py",
+    "kernel/standalone_agent/ba_lint/ba_lint_loop.py",
+    "kernel/standalone_agent/output.py",
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
 
@@ -96,3 +101,5 @@ def build_standalone_agent_runtime(
 #   installed direct-run CLI keeps zero dependency on a running scheduler or graph
 #   service (DK-700f-1-i) while DK-700f-1's thin graph node ships for callers who opt in.
 #   (#DK-700f-1/graph-node-parity)
+# - 2026-12-22 12:00 [python-coder]: Required the lint loop, snapshot, lint and output
+#   modules so a missing one fails the build. (#DK-700f-5)
