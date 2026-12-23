@@ -157,8 +157,13 @@ def _known_facts(outcome: str, listed: dict | None) -> dict:
 
 
 def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
-           exc_type: str | None = None, listed: dict | None = None) -> dict:
-    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i, TQ-700e-4, TQ-700c-4)."""
+           exc_type: str | None = None, listed: dict | None = None,
+           tail: str | None = None) -> dict:
+    """The per-test result entry for one node id (TQ-700e-2, TQ-700e-2-i, TQ-700e-4, TQ-700c-4).
+
+    Every entry carries the same keys; ``traceback_tail`` and ``rerun_command`` are null unless
+    the test failed or errored (TQ-700g-2). ``rerun_command`` is filled in by the step.
+    """
     known = meta.get(nodeid) or {**_NO_META, "file": nodeid.split("::")[0]}
     outcome = fold_test_outcome(reports)
     # A failed collection report (when == "collect") means no test of the file was reached.
@@ -168,7 +173,9 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
     never_ran = outcome == "not-run" or collect_failed or setup_failed
     entry = {"nodeid": nodeid, **known, "outcome": outcome,
              "kind": _kind_of(outcome, never_ran, exc_type),
-             "message": message}
+             "message": message,
+             "traceback_tail": tail if outcome in ("failed", "error") else None,
+             "rerun_command": None}
     entry.update(_known_facts(outcome, listed))
     if collect_failed and outcome == "error":
         entry["reason"] = "collection_error"
@@ -181,7 +188,7 @@ def _entry(nodeid: str, meta: dict, reports: list, message: str | None,
 
 def build_results(meta: dict, reports: dict, messages: dict, *,
                   include_unreported: bool = False, exc_types: dict | None = None,
-                  known: dict | None = None) -> dict:
+                  known: dict | None = None, tails: dict | None = None) -> dict:
     """Build the structured results from per-test meta, reports and messages.
 
     Args:
@@ -192,6 +199,7 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
             is listed as not-run instead of being left out (TQ-700e-2).
         exc_types: node id -> class name of the exception the run observed (TQ-700e-4).
         known: node id -> ``{ticket_ref, expiry}`` of its known-failing list entry (TQ-700c-4).
+        tails: node id -> last lines of the failure's traceback, verbatim (TQ-700g-2).
 
     Returns:
         ``{"tests": [...], "collected": int, "nodeids": [...]}``.
@@ -201,7 +209,9 @@ def build_results(meta: dict, reports: dict, messages: dict, *,
         order = [*meta, *(n for n in reports if n not in meta)]
     seen = exc_types or {}
     listed = known or {}
-    tests = [_entry(n, meta, reports.get(n, []), messages.get(n), seen.get(n), listed.get(n))
+    cut = tails or {}
+    tests = [_entry(n, meta, reports.get(n, []), messages.get(n), seen.get(n), listed.get(n),
+                    cut.get(n))
              for n in order]
     return {"tests": tests, "collected": max(len(meta), len(reports)), "nodeids": list(meta)}
 
@@ -216,6 +226,12 @@ def replay_known(events: list[dict]) -> dict:
     """Fold the streamed events into node id -> known-failing list facts (TQ-700c-4)."""
     return {e["nodeid"]: e["known"] for e in events
             if e.get("k") == "report" and e.get("nodeid") and e.get("known")}
+
+
+def replay_tails(events: list[dict]) -> dict:
+    """Fold the streamed events into node id -> traceback tail (TQ-700g-2)."""
+    return {e["nodeid"]: e["traceback_tail"] for e in events
+            if e.get("k") == "report" and e.get("nodeid") and e.get("traceback_tail")}
 
 
 def replay_events(events: list[dict]) -> tuple[dict, dict, dict]:

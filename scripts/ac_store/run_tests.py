@@ -56,6 +56,7 @@ from _rt_outcomes import (  # noqa: E402
     replay_exc_types,
     rebase_nodeid,
     replay_known,
+    replay_tails,
 )
 import _rt_environment as env  # noqa: E402
 from _rt_layout import LayoutVerdict, check_layout  # noqa: E402
@@ -120,7 +121,8 @@ def _not_run_entry(nodeid: str, tests: list[dict] | None = None) -> dict:
     file = nodeid.split("::")[0]
     entry = {"nodeid": nodeid, "file": file, "function": None, "case_id": None,
              "outcome": "not-run", "kind": "not-run", "reason": "not_collected", "covers": [],
-             "message": "the requested test was not collected"}
+             "message": "the requested test was not collected",
+             "traceback_tail": None, "rerun_command": None}
     for test in tests or []:
         if test.get("reason") == "collection_error" and (test["nodeid"] == file or test.get("file") == file):
             entry.update(outcome="error", reason="collection_error", message=test.get("message"))
@@ -167,7 +169,8 @@ def _read_stream(path: Path) -> dict | None:
     if not events:
         return None
     results = build_results(*replay_events(events), include_unreported=True,
-                            exc_types=replay_exc_types(events), known=replay_known(events))
+                            exc_types=replay_exc_types(events), known=replay_known(events),
+                            tails=replay_tails(events))
     results["strict_values"] = [e.get("value") for e in events if e.get("k") == "strict"]
     return results
 
@@ -291,6 +294,21 @@ def ac_statuses(request: rq.Request) -> dict[str, str]:
     return build_ac_work_status_cache(request.ac_root)
 
 
+def attach_rerun_commands(tests: list[dict], request: rq.Request) -> None:
+    """Give each failed or errored entry the argument list that re-runs exactly that test (TQ-700g-2).
+
+    The list invokes this step (never a shell string) with the test root, the store when one was
+    named, and the entry's own node id as the only requested path.
+    """
+    for test in tests:
+        if test.get("outcome") not in ("failed", "error") or test.get("reason") == "not_collected":
+            continue
+        command = [sys.executable, str(Path(__file__).resolve()), "--test-root", str(request.test_root)]
+        if request.ac_root is not None:
+            command += ["--ac-root", str(request.ac_root)]
+        test["rerun_command"] = [*command, "--paths", test["nodeid"]]
+
+
 def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed: bool,
             results: dict | None) -> None:
     """Fill tests, collected, outcome and reason from the session's end state."""
@@ -309,6 +327,7 @@ def _finish(answer: dict, request: rq.Request, exit_code: int | None, completed:
     missing = _missing_requested(wanted, tests)
     tests.extend([_not_run_entry(n, tests) for n in missing])
     attach_work_status(tests, ac_statuses(request))
+    attach_rerun_commands(tests, request)
     outcomes = [t["outcome"] for t in tests]
     answer["tests"], answer["exit_code"] = tests, exit_code
     answer["counts"] = count_outcomes(outcomes)

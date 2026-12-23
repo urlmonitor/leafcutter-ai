@@ -15,12 +15,14 @@ ARCHITECTURE: Loaded into the pytest child with ``-p _rt_plugin``; the step
 
 from __future__ import annotations
 
+import ast
 import inspect
 import json
 import logging
 import os
 import re
 import sys
+from pathlib import Path
 
 import pytest
 from _rt_outcomes import build_results
@@ -34,6 +36,8 @@ _META: dict[str, dict] = {}
 _MESSAGES: dict[str, str] = {}
 _KNOWN: dict[str, dict] = {}
 _EXC_TYPES: dict[str, str] = {}
+_TAILS: dict[str, str] = {}
+TAIL_LINES = 15
 _EXC_PROPERTY = "rt_exc_type"
 _STRICT_SEEN: list[str | None] = []
 
@@ -98,12 +102,46 @@ def _emit(event: dict) -> None:
         _LOG.warning("could not stream a result event: %s", exc)
 
 
+def _find_def(body: list, name: str):
+    """The function definition called *name* directly inside *body*, or None."""
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+            return node
+    return None
+
+
+def _ast_source(item) -> str | None:
+    """Source text of the test as DEFINED in its file, resolved from the syntax tree (TQ-700g-2-ii).
+
+    A decorator that renames or hides the function cannot change this: the node is found by the
+    collected name, inside its class when it has one. None when the file or node cannot be read.
+    """
+    name = getattr(item, "originalname", None) or item.name
+    try:
+        text = Path(str(item.path)).read_text(encoding="utf-8")
+        tree = ast.parse(text)
+    except (OSError, ValueError, SyntaxError, AttributeError) as exc:
+        _LOG.warning("cannot resolve %s from its source file: %s", item.nodeid, exc)
+        return None
+    scope = tree.body
+    owner = getattr(item, "cls", None)
+    if owner is not None:
+        holder = next((n for n in scope if isinstance(n, ast.ClassDef) and n.name == owner.__name__), None)
+        if holder is None:
+            return None
+        scope = holder.body
+    node = _find_def(scope, name)
+    return None if node is None else ast.get_source_segment(text, node)
+
+
 def _covers_of(item) -> list[str]:
     """Every AC id on the covers tag of the test's source (empty when unreadable)."""
-    try:
-        source = inspect.getsource(item.function)
-    except (OSError, TypeError, AttributeError):
-        return []
+    source = _ast_source(item)
+    if source is None:
+        try:
+            source = inspect.getsource(item.function)
+        except (OSError, TypeError, AttributeError):
+            return []
     ids: list[str] = []
     for match in _COVERS_RE.finditer(source):
         ids.extend(t for t in re.split(r"[\s,]+", match.group(1).strip()) if t)
@@ -184,6 +222,9 @@ def _record(report) -> None:
         text = getattr(crash, "message", None) or str(report.longrepr)
         # Object memory addresses differ run to run; fix them so one request repeats exactly (TQ-700d-4).
         _MESSAGES[report.nodeid] = _ADDRESS_RE.sub(r"\g<1>0x0", text)
+        if report.nodeid not in _TAILS:
+            full = _ADDRESS_RE.sub(r"\g<1>0x0", str(getattr(report, "longreprtext", "") or report.longrepr))
+            _TAILS[report.nodeid] = "\n".join(full.splitlines()[-TAIL_LINES:])
     elif report.outcome == "skipped" and wasxfail is None and report.nodeid not in _MESSAGES:
         # A skip's longrepr is (file, line, "Skipped: <reason>"); keep the reason (TQ-700e-1-i).
         longrepr = report.longrepr
@@ -192,7 +233,7 @@ def _record(report) -> None:
     _emit({"k": "report", "nodeid": report.nodeid, "when": when, "outcome": report.outcome,
            "wasxfail": None if wasxfail is None else str(wasxfail),
            "message": _MESSAGES.get(report.nodeid), "exc_type": _EXC_TYPES.get(report.nodeid),
-           "known": _KNOWN.get(report.nodeid)})
+           "known": _KNOWN.get(report.nodeid), "traceback_tail": _TAILS.get(report.nodeid)})
 
 
 def pytest_runtest_logreport(report):
@@ -211,7 +252,8 @@ def pytest_sessionfinish(session, exitstatus):
     path = os.environ.get("RT_RESULTS_FILE")
     if not path or hasattr(session.config, "workerinput"):
         return
-    results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES, known=_KNOWN)
+    results = build_results(_META, _REPORTS, _MESSAGES, exc_types=_EXC_TYPES, known=_KNOWN,
+                            tails=_TAILS)
     results["strict_values"] = list(_STRICT_SEEN)
     try:
         with open(path, "w", encoding="utf-8") as handle:
