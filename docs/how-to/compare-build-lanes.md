@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-07-21
+last_updated: 2026-12-23
 components:
   - build_orchestration
 related_docs:
@@ -64,8 +64,11 @@ the underlying JSONL file yourself.
 ### Option A — Python API (recommended for scripting)
 
 ```python
+import sys
 from pathlib import Path
-from scripts.agent-health.generate_health_report import build_lane_comparison_report
+
+sys.path.insert(0, "scripts/agent-health")  # hyphenated folder, not a package
+from generate_health_report import build_lane_comparison_report
 
 sink = Path("debugging/logs/agent_telemetry.jsonl")
 report = build_lane_comparison_report(sink)
@@ -76,8 +79,8 @@ report = build_lane_comparison_report(sink)
 #     "count": 14,
 #     "total_duration_ms": 18200,
 #     "avg_duration_ms": 1300.0,
-#     "total_tokens_in": 7000,
-#     "total_tokens_out": 4200,
+#     "total_input_tokens": 7000,
+#     "total_output_tokens": 4200,
 #     "total_cache_read_tokens": 3500,
 #     "avg_total_tokens": 1050.0,
 #   },
@@ -123,8 +126,8 @@ Each record has the following fields:
 | `lane` | string | Build lane the agent was invoked under (e.g. `"fast"`, `"heavy"`) |
 | `agent` | string | Agent identifier (e.g. `"python-coder"`, `"pr-reviewer"`) |
 | `duration_ms` | int | Wall-clock milliseconds from invocation start to completion |
-| `tokens_in` | int | Input tokens consumed in this invocation |
-| `tokens_out` | int | Output tokens generated in this invocation |
+| `input_tokens` | int | Input tokens consumed in this invocation |
+| `output_tokens` | int | Output tokens generated in this invocation |
 | `cache_read_tokens` | int | Tokens served from the prompt cache (not billed at full rate) |
 | `ts` | string | ISO-8601 UTC timestamp written by the emitter |
 | `unit_id` | string | Optional identifier for the unit of work (e.g. AC id or ticket slug) |
@@ -167,7 +170,7 @@ per-AC comparisons).
 
 **Interpretation rule:** "Time per unit of work" = `avg_duration_ms`. Lower is better.
 
-### `total_tokens_in`, `total_tokens_out`, `total_cache_read_tokens` — token volumes
+### `total_input_tokens`, `total_output_tokens`, `total_cache_read_tokens` — token volumes
 
 These three fields represent aggregate token volumes across all invocations in the
 lane. Use them to understand the raw traffic volumes, but they scale with `count`
@@ -176,11 +179,11 @@ each invocation is cheaper.
 
 | Field | What it represents |
 |---|---|
-| `total_tokens_in` | Prompt tokens sent to the model across all invocations |
-| `total_tokens_out` | Completion tokens received across all invocations |
+| `total_input_tokens` | Prompt tokens sent to the model across all invocations |
+| `total_output_tokens` | Completion tokens received across all invocations |
 | `total_cache_read_tokens` | Tokens served from the cache across all invocations |
 
-A high `total_cache_read_tokens` relative to `total_tokens_in` signals that
+A high `total_cache_read_tokens` relative to `total_input_tokens` signals that
 context reuse is working well — cached tokens are cheaper than freshly processed
 input tokens, so high cache utilization lowers cost per invocation.
 
@@ -191,7 +194,7 @@ fast["avg_total_tokens"]  =  1 050
 heavy["avg_total_tokens"] = 12 400
 ```
 
-`avg_total_tokens` is the mean of `(tokens_in + tokens_out + cache_read_tokens)`
+`avg_total_tokens` is the mean of `(input_tokens + output_tokens + cache_read_tokens)`
 per invocation. It is the single most important cost metric. A lower value means
 each invocation of this lane consumes fewer tokens on average.
 
@@ -218,7 +221,7 @@ When comparing two lanes, read the metrics in this order:
    similar or larger ratio than the duration comparison.
 
 4. **Is context caching working in the fast lane?**
-   Check `fast["total_cache_read_tokens"]` relative to `fast["total_tokens_in"]`.
+   Check `fast["total_cache_read_tokens"]` relative to `fast["total_input_tokens"]`.
    A cache-read ratio above 30% suggests good prompt reuse.
 
 5. **Are totals consistent with the counts?**
@@ -271,7 +274,8 @@ skips malformed lines and logs a WARNING to stderr. Records without a `lane` fie
 are also silently skipped (they contribute to neither lane's aggregate). Numeric
 fields that are missing from a record default to `0` via `dict.get("field", 0)`,
 so a record with no `duration_ms` is counted in `count` but contributes 0 to
-`total_duration_ms`.
+`total_duration_ms`. Token counts in older entries are still counted; see
+[Older entries](../reference/build-telemetry.md#older-entries-and-the-old-token-names).
 
 To find malformed or lane-less records in the sink:
 
