@@ -1,0 +1,286 @@
+id: TQ-500g-1-xxii
+components:
+  - testing_quality
+  - build_orchestration
+title: "The gate accepts test-breaker's reply as a file as well as on standard input, and the list step names a fresh place for that file"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the work TQ-9101 owes two wrong versions,
+    and the workspace folder is "C:\Work\My Projects\app",
+  When the list step is run for the work, a reply is put in the file it names,
+    and the gate's finish step is given that file's path,
+  Then the list step's answer names one reply file for this round, outside
+      everything the repository's change status reports,
+    And finish reaches the same verdict, with the same rows, as when the same
+      reply text is given on standard input,
+    And standard input keeps working unchanged for the routes that use it,
+    And a path at which no file exists is refused with a message naming the
+      path; it is never read as "nothing was owed",
+    And an empty file while a name still needs preparing is refused the way an
+      empty reply on standard input is,
+    And a reply left by an earlier round of the same work is never read in this
+      round: when nothing new was put in this round's file, finish refuses,
+    And when no name needs preparing, finish run on this round's file, still
+      empty, goes on exactly as it does today with an empty reply.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-ix
+  - TQ-500g-1-xi
+  - TQ-500g-1-xxi
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Fix direction 1: the reply in a file, not in the command."
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    relationship: relates-to
+    status: exists
+    relevance: "Today only a reply on standard input is supported."
+  - path: docs/reference/wrong-version-runs.md
+    relationship: relates-to
+    status: exists
+    relevance: "The finish command section states the present rule."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: llm-expert
+    ac_id: TQ-500g-1-xxiii
+    contract: >-
+      The list step's answer gains one key, reply_file (str, or null when the step failed): the absolute path, with
+      forward slashes, of this round's reply file. The file exists and is empty until the preparer fills it.
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxix
+    contract: >-
+      The same key in the list answer, and a finish step whose reply argument is that path or the standard-input mark.
+expects_from: null
+declared_files:
+  - path: scripts/build_orchestration/_wvw_list.py
+    state: existing
+  - path: scripts/build_orchestration/wrong_version_writer.py
+    state: existing
+  - path: scripts/build_orchestration/wrong_version_gate.py
+    state: existing
+  - path: scripts/build_orchestration/_wvg_rounds.py
+    state: to_be_created
+it_requirements:
+  - >-
+    PLACE OF THE REPLY FILE (decided): <workspace>/.leafcutter/wrong-version/<work-key>/<round>/reply.json,
+    workspace being the git top level of --test-root. Not under the git directory: a maker workspace is a clone
+    whose git directory is <workspace>/.git, and Claude Code treats .git as a protected path, so an agent's Write
+    there can be refused. Not in the scratch home: that lies outside the workspace and its items expire after 24
+    hours, while this file must be kept for a re-run. The workspace is where the lane's test-writer and coder
+    already write; an agent's Write into this folder was tried on 2026-12-22 and worked.
+  - >-
+    The folder .leafcutter/wrong-version/ carries its own .gitignore holding the single line '*', written before
+    anything else in it, so change status, add-all and a commit never see the content in any consumer project,
+    whatever that project's own .gitignore says. One function in the new _wvg_rounds.py owns the location; no
+    other file spells the path.
+  - >-
+    The list step with --work-key creates a new round folder on every call, with a name never used before for this
+    work, and an EMPTY reply.json in it. Its answer gains one additive key, reply_file: the absolute path with
+    forward slashes, or null without --work-key or when the step failed. All present keys keep their value and
+    order. No earlier round is changed or removed.
+  - >-
+    finish --reply takes '-' (standard input, unchanged byte for byte) or a path. A path that does not exist, is a
+    folder or cannot be read is refused by naming the path. An empty file is an empty reply and goes through the
+    existing rule in _wvw_write._prepare_reply, so nothing decides a second time whether a reply was owed.
+  - >-
+    finish only reads the reply file; it never changes, moves or deletes it.
+  - >-
+    New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
+    (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
+    in requirements-dev.txt, not a dependency of a consumer project. Every new file stays at or under 400 counted
+    lines and no changed file over the limit grows.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+test_intent:
+  - clause: "the list step's answer names one reply file for this round, outside everything the repository's change status reports"
+    needs_test: true
+    reason: "The location is computed, and a place inside the change status would let the weakened code be committed."
+  - clause: "finish reaches the same verdict, with the same rows, as when the same reply text is given on standard input"
+    needs_test: true
+    reason: "Two ways in must not give two verdicts for the same reply."
+  - clause: "standard input keeps working unchanged for the routes that use it"
+    needs_test: true
+    reason: "The other routes depend on standard input, and a changed default would break them."
+  - clause: "a path at which no file exists is refused with a message naming the path; it is never read as \"nothing was owed\""
+    needs_test: true
+    reason: "Reading a missing file as an empty reply would hide that the preparer never wrote one."
+  - clause: "an empty file while a name still needs preparing is refused the way an empty reply on standard input is"
+    needs_test: true
+    reason: "An empty file with names owed must stop the work, not pass it."
+  - clause: "a reply left by an earlier round of the same work is never read in this round: when nothing new was put in this round's file, finish refuses"
+    needs_test: true
+    reason: "Reusing an earlier round's reply would judge the present code with old alterations."
+  - clause: "when no name needs preparing, finish run on this round's file, still empty, goes on exactly as it does today with an empty reply"
+    needs_test: true
+    reason: "A work with nothing to prepare must still pass through finish."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  BEHAVIOUR WANTED (2), Python part.
+
+  WHY THE LIST STEP NAMES THE FILE. The lane already runs it, so no step is
+  added, and the place is decided in Python where the LangGraph route can use
+  the same answer. The exact location is the IT PO's call. The work's own
+  folder beside the manifest is the natural candidate; check that an agent may
+  write there, since it lies under the git directory.
+
+  REGRESSION PROOF: run list and finish as real commands on a fixture repository in a
+  folder with a space. Wrong versions: missing file read as empty; last round's
+  reply reused.
+test_spec:
+  - name: test_list_names_an_empty_reply_file_outside_the_change_status
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Sandbox built under a folder with a space (''My Projects''), with no ignore rule for .leafcutter.
+      Run list --work-key: reply_file is absolute, written with forward slashes, exists and is empty; after writing
+      text into it, git status --porcelain --untracked-files=all is unchanged and git add -A --dry-run does not
+      name it.'
+    proves_clause: the list step's answer names one reply file for this round, outside everything the repository's
+      change status reports
+    code_file: scripts/build_orchestration/wrong_version_writer.py
+    must_catch:
+      - the list step creates the round folder without writing the '*' .gitignore into .leafcutter/wrong-version/
+        (_wvg_rounds.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_rounds.py
+      - scripts/build_orchestration/_wvw_list.py
+  - name: test_reply_file_gives_the_same_verdict_and_rows_as_stdin
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: In the space-holding sandbox, run finish with --reply <file> and, for a second work key with its
+      own reply text, with --reply -. Assert equal gate_passed and equal rows (test, wrong_version, result, alteration_id)
+      and that the reply file is byte for byte unchanged afterwards.
+    proves_clause: finish reaches the same verdict, with the same rows, as when the same reply text is given on
+      standard input
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_stdin_reply_is_used_and_the_round_file_is_ignored
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: 'Run list (a round file now exists), put a refusing text into reply_file, then run finish --reply
+      - with a sound reply on stdin: the stdin reply decides and the gate passes.'
+    proves_clause: standard input keeps working unchanged for the routes that use it
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_missing_reply_path_is_refused_by_name_even_when_nothing_is_owed
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Sandbox that owes no named wrong version (the discrimination-only store used by the gate CLI tests).
+      finish --reply <path that does not exist> exits 1, gate_passed false and the printed answer or error stream
+      names the path. Repeat with a folder path. A path with a space is used.
+    proves_clause: a path at which no file exists is refused with a message naming the path; it is never read as
+      "nothing was owed"
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - finish reads a --reply path that does not exist as an empty reply, at the point that opens the path (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_empty_reply_file_with_names_owed_is_refused_like_empty_stdin
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: finish with the round's untouched empty file and finish with empty stdin (fresh work keys) print
+      the same writer.error, stopped_at 'write', exit 1.
+    proves_clause: an empty file while a name still needs preparing is refused the way an empty reply on standard
+      input is
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_earlier_rounds_reply_is_not_read_in_a_later_round
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'list, write a sound reply into round 1''s file but do not run finish (no pins), list again: the
+      second reply_file is a different path, round 1''s file is unchanged, and finish on the second path refuses
+      with the empty-reply wording.'
+    proves_clause: 'a reply left by an earlier round of the same work is never read in this round: when nothing
+      new was put in this round''s file, finish refuses'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - list --work-key hands out the same round folder again for one work and leaves its reply.json as it was (_wvg_rounds.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_rounds.py
+      - scripts/build_orchestration/_wvw_list.py
+  - name: test_empty_round_file_with_nothing_owed_passes_like_empty_stdin
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Nothing-owed sandbox: list, then finish on the untouched round file exits 0 with stopped_at null
+      and the same verdict rows as finish with empty stdin.'
+    proves_clause: when no name needs preparing, finish run on this round's file, still empty, goes on exactly as
+      it does today with an empty reply
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_list_then_finish_on_the_named_file_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'Both real command lines as subprocesses in the space-holding sandbox: list --work-key, copy the
+      reply into reply_file, finish --reply <that path>; exit 0, one JSON object on each stdout.'
+    proves_clause: finish reaches the same verdict, with the same rows, as when the same reply text is given on
+      standard input
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_list.py
+  - scripts/build_orchestration/wrong_version_writer.py
+  - scripts/build_orchestration/_wvw_write.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_wvw_list.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the list step's answer, which must gain the reply file.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_writer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It implements the list command and its failure shape, where the new key appears.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its finish command accepts only '-' for --reply today, which is the behaviour the criteria change.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_wvw_list.py
+  - scripts/build_orchestration/wrong_version_writer.py
+  - scripts/build_orchestration/wrong_version_gate.py
