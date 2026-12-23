@@ -39,6 +39,7 @@ def kill_git_holding_ref_locks(repo: Path, refs) -> list[Path]:
     proc = subprocess.Popen(["git", "update-ref", "--stdin"], cwd=str(repo), env=raw_env(),
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
+        assert proc.stdin is not None and proc.stdout is not None  # both are PIPE
         script = "start\n" + "".join(f"update {ref} {sha}\n" for ref in refs) + "prepare\n"
         proc.stdin.write(script.encode("utf-8"))  # bytes: update-ref rejects the CRLF of text mode
         proc.stdin.flush()
