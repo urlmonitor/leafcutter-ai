@@ -16,11 +16,16 @@ related_docs:
 
 # KI-BO-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows — the time limit crashes the step and leaves the commit running
 
-> Filed 2026-12-23. Index: [build-orchestration.md](../build-orchestration.md).
+> Filed 2026-12-23. Index: [build-orchestration.md](../../build-orchestration.md).
 
 - **Severity:** high, Windows only. The caller gets a traceback instead of an answer, while the
   commit it believes ended is still running and can still write to the workspace.
-- **Status:** open. BO-4500a-4-vii is `done` and requires the step to end "the commit and every
+- **Status:** **RESOLVED 2026-12-23** by `BO-4500a-4-x`: on Windows the step now ends the whole
+  process tree with `taskkill /F /T`, falls back to `proc.kill()` when that does not succeed, and
+  answers `step_timed_out`. Covered by
+  `unit_tests/build_orchestration/test_bo_4500a_4_x_timed_out_commit_process_tree.py`. The fix does
+  not explain the missing files described under "Seen at the same time"; that cause stays unknown.
+  Original line, preserved: open. BO-4500a-4-vii is `done` and requires the step to end "the commit and every
   process it started" and answer with a timed-out reason code. Neither happens on Windows.
 - **Occurrences:** 1
 - **First seen:** 2026-12-23 · **Last seen:** 2026-12-23

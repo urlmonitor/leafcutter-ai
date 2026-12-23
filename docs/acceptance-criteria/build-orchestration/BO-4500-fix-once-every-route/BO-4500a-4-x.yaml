@@ -31,7 +31,7 @@ criteria: |
     unattended") must not occur
 depends_on: [BO-4500a-4, BO-4500a-4-vii]
 doc_links:
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows.md
     relationship: describes
     status: exists
     relevance: "The known issue this requirement closes: symptom, reproduction and fix direction."
@@ -85,6 +85,7 @@ amended_by: []
 superseded_by: null
 covered_by:
   - unit_tests/build_orchestration/test_bo_4500a_4_x_timed_out_commit_process_tree.py
-implemented_by: []
+implemented_by:
+  - templates/scripts/commit_step_base.py
 notes: |
   Authored by /quick-fix. Root cause: _kill_group calls os.killpg, which Windows Python does not have, and catches only OSError, so the proc.kill() fallback is never reached; proc.kill() alone would also end only git and leave the checks it started running. On Windows the whole process tree must be ended, the way templates/scripts/open_pr_session.py _kill_group already does it (taskkill /F /T /PID; on this machine a tree kill on git also ended a hook's child, both as a plain child and through exec), with proc.kill() as the fallback; the taskkill timeout must leave room for a heavily loaded machine. POSIX behaviour stays as it is. Known issue: KI-BO-20261223-commit-step-cannot-end-a-timed-out-commit-on-windows. The broken done criterion is BO-4500a-4-vii; its parent BO-4500a-4 is the right parent for the new L3 criterion (next free id BO-4500a-4-x). The test must run on Windows and also be meaningful on Linux: a real hook whose child process keeps writing a heartbeat outlasts a short limit, the answer is refused / step_timed_out, no commit is recorded, and the heartbeat stops.
