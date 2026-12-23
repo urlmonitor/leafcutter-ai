@@ -174,3 +174,175 @@ notes: |
   REGRESSION PROOF: start the real gate, drop its output, then ask. Kill it for S3.
   Wrong versions: a dead process read as running for ever; last round's pass
   returned for this round.
+test_spec:
+  - name: test_ask_on_a_live_run_answers_running_with_progress_and_limit
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Sandbox whose covering test, under the alteration only, waits on a release file outside the workspace
+      (file-relative imports, so it still works from a copy). finish --run R1 --wait 1 returns state 'running';
+      ask --run R1 prints state 'running', a non-empty progress line and limit_seconds, exits non-zero and has no
+      gate_passed key.
+    proves_clause: S1 answers "running" with the latest progress line and the overall limit
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_ask_returns_the_finished_answer_byte_for_byte
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'One passing run and one with a survivor, each in the foreground with --run: ask prints the same
+      stdout bytes and exits with the same status. A second finish with that run id prints the same answer and runs
+      no test.'
+    proves_clause: S2 returns the final answer exactly as the run printed it, passed or not passed
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - ask exits 0 for a kept answer whose gate did not pass (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_killed_run_is_ended_without_an_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Start finish --run R1 as a process, wait until the run log shows the altered run, kill its whole
+      tree (taskkill /T on Windows, killpg on Linux). ask --wait 1 prints state 'ended_without_answer', non-zero,
+      no gate_passed. Windows must show the msvcrt lock released by the system, Linux the flock released, with no
+      process id check needed.
+    proves_clause: S3 answers "ended without an answer", which is never a pass
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - a run without an answer is reported 'running' without testing whether its lock is held (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_unknown_run_is_no_such_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'ask with a run id never started, on a work with and without earlier runs: state ''no_such_run'',
+      non-zero, no gate_passed.'
+    proves_clause: S4 answers that no such run exists, which is never a pass
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - an unknown run id is reported as ended_without_answer instead of no_such_run (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_asking_runs_no_test_and_changes_nothing
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'In each of S1 to S4: snapshot every file of the workspace and of <git-dir>/leafcutter (bytes)
+      and the test run log around ask and assert equality (in S1 compare the run log and workspace only). Plant
+      an open recovery journal whose file differs before asking S4: it stays open and the file stays.'
+    proves_clause: asking runs no test and changes nothing
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - ask runs the runner's recover step before it answers (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvg_kept.py
+  - name: test_earlier_runs_answer_is_never_returned_for_a_new_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: R1 passes. list --work-key gives a run_id that differs from the one before. ask for the new id
+      is no_such_run; while R2 is blocked it is 'running'; after R2 is killed it is 'ended_without_answer', never
+      R1's answer.
+    proves_clause: an answer from an earlier run of the same work is never returned for this one
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - ask returns the newest kept answer of the work whatever run id it is asked about (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_second_finish_while_one_runs_starts_nothing_and_names_it
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: R1 blocked. finish --run R2 --wait 1, and finish without --run, exit non-zero with state 'running'
+      and run_id R1; the test run log gains no line.
+    proves_clause: when the finish step is started for TQ-9101 while a run for TQ-9101 is still going, no second
+      run begins, and the answer names the one that is going
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - finish starts a run without taking the work's file lock (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_new_start_is_allowed_after_a_run_ended_without_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: After R1 was killed, finish --run R2 runs to a printed answer with gate_passed true.
+    proves_clause: when the earlier run is in state S3, a new start is allowed
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - finish refuses to start while the work has any run folder without an answer, whether or not its lock is
+        held (_wvg_kept.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_kept.py
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_detached_finish_lives_on_and_is_asked_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: list, then finish --wait 1 --run <run_id> started from a shell-like parent process in its own group,
+      which exits afterwards (on Linux the group is then killed with killpg); ask --wait 120 later prints the full
+      passing answer. Windows must show the detached child outliving its starter (break-away refused falls back
+      to start without it); Linux must show a new session.
+    proves_clause: S1 answers "running" with the latest progress line and the overall limit
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_list.py
+  - scripts/build_orchestration/wrong_version_writer.py
+  - scripts/build_orchestration/gate_verdict_records.py
+  - scripts/build_orchestration/_wvr_gate.py
+  - unit_tests/build_orchestration/_tq500g1_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+file_findings:
+  - file: scripts/build_orchestration/wrong_version_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its finish command prints the answer once and keeps no run, which is the behaviour the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_wvw_list.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the list step's answer, which must gain the run id.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_writer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It implements the list command and its failure shape, where the run id appears.
+    decision: null
+  - file: scripts/build_orchestration/gate_verdict_records.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It keeps a gate's verdict with an atomic write that is to be reused; its own records are to stay unchanged.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_list.py
+  - scripts/build_orchestration/wrong_version_writer.py
+  - scripts/build_orchestration/gate_verdict_records.py

@@ -16,8 +16,8 @@ criteria: |
     and tests are finished and green,
     and it halts at the finish step as declined, timed out or relay failure,
   When the operator reads the halt message,
-  Then every file the run wrote is still in the workspace, unchanged and
-      uncommitted, on the run's branch,
+  Then every file the run wrote, except the AC records it claimed, is still in
+      the workspace, unchanged and uncommitted, on the run's branch,
     And the message says that the code and tests are finished and green, that
       the gate has not refused them, and names the workspace and the branch,
     And it gives exactly one command, whole and ready to paste, that re-runs
@@ -103,7 +103,7 @@ it_requirements:
     unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
     warns there; a new sub-folder is also accepted.
 test_intent:
-  - clause: "every file the run wrote is still in the workspace, unchanged and uncommitted, on the run's branch"
+  - clause: "every file the run wrote, except the AC records it claimed, is still in the workspace, unchanged and uncommitted, on the run's branch"
     needs_test: true
     reason: "Finished code that is changed or removed at the halt is the loss this work exists to prevent."
   - clause: "the message says that the code and tests are finished and green, that the gate has not refused them, and names the workspace and the branch"
@@ -129,7 +129,11 @@ test_intent:
     reason: "The two earlier steps can fail in the same ways and need the same help."
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+- reason: "The AC records the run claimed are excepted, because releasing the claims at the halt rewrites them. Every other file the run wrote stays covered, for example documentation, configuration and the changelog entry."
+  date: '2026-12-23'
+  by: business-analyst
+  directed_by: "finding of the test-design stage (2026-12-22), adopted by the plan-feature run; to be shown to the user at the final gate"
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -154,3 +158,146 @@ notes: |
   REGRESSION PROOF: drive the real workflow body to each halt, take the command out of
   the message and execute it on the fixture workspace. Wrong versions: a command
   that depends on the current folder; a command offered after a refusal.
+test_spec:
+  - name: test_xxxiii_halt_leaves_every_written_file_but_claimed_records_as_it_was
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Fixture repository where the run has written, uncommitted on its branch, code files, test files, a
+      changelog entry, a document and the claimed AC records. Drive to each of the three causes, then execute
+      for real every command the lane dispatched after the wrong-version halt (the release). Every written
+      file except the claimed AC records, which alone are left out of the comparison, is still there, byte for
+      byte unchanged and uncommitted; HEAD and branch are unchanged and the stash is empty.
+    proves_clause: every file the run wrote, except the AC records it claimed, is still in the workspace, unchanged and uncommitted, on the run's branch
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1vi_review.py
+  - name: test_xxxiii_message_says_green_not_refused_and_where
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For declined, timed out and relay failure the message says code and tests are finished and green,
+      the gate has not refused them, and names the workspace and the branch.
+    proves_clause: the message says that the code and tests are finished and green, that the gate has not refused
+      them, and names the workspace and the branch
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxiii_exactly_one_re_run_command_on_its_own_line
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Workspace 'My Projects'. The message holds exactly one line that runs wrong_version_gate.py finish,
+      equal to the lane's own command minus --wait and --run, with no here-document, redirect, backtick or variable.
+      An ask command may appear only when a run may still be going.
+    proves_clause: it gives exactly one command, whole and ready to paste, that re-runs the finish step only
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, keep --wait and --run in the re-run command printed by the halt
+      - in fast-lane-ship.js, print the wrong-version list command beside the finish re-run command after a finish
+        halt
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxiii_command_from_the_message_gives_a_verdict_from_any_folder
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Take the command out of the halt message and execute it with cwd an unrelated temp folder, in bash
+      and, when pwsh is present, in PowerShell (only the script path swapped, the interpreter folder prepended to
+      PATH). It prints the gate's verdict from the kept reply file; no agent is involved.
+    proves_clause: that command, run from any folder, returns the gate's verdict without building anything again
+      and without asking test-breaker again, because it uses the reply file that was kept
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1vi_review.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, write the test root in the printed re-run command relative to the current folder
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxiii_printed_command_carries_the_statement
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The command in the message carries --statement with the fixed text.
+    proves_clause: the command carries the statement that it runs deliberately weakened copies of the code, to test
+      the tests
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxiii_after_a_decline_the_operator_decides
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The message adds who declined, the reason word for word and that running the command is the operator's
+      decision; no dispatch after the decline carries the finish command.
+    proves_clause: after a decline the message also says who declined and why, and that whether to run the command
+      is the operator's decision; the lane does not run it
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxiii_refused_by_the_gate_gives_report_and_no_command
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'A survivor verdict: the message holds the report and no line running wrong_version_gate.py, wherever
+      in the result payload. Holds today, so it carries no alias name.'
+    proves_clause: when the gate did refuse the work, the message gives the gate's report and no such command
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, drop the not-refused-by-the-gate condition, so that the halt prints the re-run command
+        after a refusal too
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxiii_recover_and_list_halts_give_their_own_command
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Halts at recover (created false) and at list for a relay failure and a decline: exactly one command,
+      the step''s own, which runs for real from another folder.'
+    proves_clause: a halt at the recover or list step gives that step's own command in the same way
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, print the finish command for a halt at the list step
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxiii_lane_body_halt_offers_the_command
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: The real template under the harness with args and a lost finish reply returns a message holding
+      the re-run command.
+    proves_clause: it gives exactly one command, whole and ready to paste, that re-runs the finish step only
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_tq500g1v_route_halts.py
+  - unit_tests/workflows/test_tq500g1vi_review.py
+  - unit_tests/workflows/_tq500g1v_fixtures.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its wvHalt builds the halt message and releases the claims, and gives no re-run command today.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js

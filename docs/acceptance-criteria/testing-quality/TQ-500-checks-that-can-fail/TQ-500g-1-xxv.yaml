@@ -146,3 +146,159 @@ notes: |
   REGRESSION PROOF: start the real gate, read its error stream while it runs, and note
   when each line arrived. Wrong versions: lines held back until the end; a
   progress line on standard output.
+test_spec:
+  - name: test_each_step_writes_a_start_and_an_end_line
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Run finish on a sandbox with test_a.py and test_b.py in the sweep and three wrong versions. The
+      error stream holds a start and an end line (the words 'start' and 'end' are pinned by this test) for the sweep,
+      the preparation, the run on the code as written, each wrong version by name with '1 of 3', '2 of 3', '3 of
+      3' (the fix undone may add to the total; assert the named ones' numbers and one shared total), and the recording
+      of the proven replacements.
+    proves_clause: 'a line appears when each step starts and when it ends: the sweep, the preparation, the run on
+      the code as written, each wrong version by name and number ("2 of 3"), and the recording of the proven replacements'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_each_test_file_start_is_announced
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: With fast test_a.py and test_b.py, a line naming each file appears during the sweep.
+    proves_clause: a line appears when a test file starts, naming that file
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the progress plugin reports no start of a test file (_wvg_progress_plugin.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_progress_plugin.py
+      - scripts/build_orchestration/_wvg_progress.py
+  - name: test_heartbeat_at_least_every_60_seconds_while_a_test_runs
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'The working-tree version of test_b.py sleeps 75 s, the base version does not (listed as strengthened).
+      The one deliberately slow test of this record (about 80 s), in its own file. Read stderr line by line with
+      arrival times: after test_b''s start line, a line arrives within 62 s holding step, test_b.py, seconds so
+      far, the limit that applies and the seconds since a test last finished (at least 55), and no gap in that step
+      exceeds 62 s.'
+    proves_clause: while test_b.py runs, a new line appears at least every 60 seconds with the step, the file, the
+      seconds so far, the limit that applies, and the seconds since a test last finished
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - no heartbeat line is written while the gate waits for a test run (_wvg_progress.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_progress.py
+      - scripts/build_orchestration/_wvr_pytest.py
+  - name: test_lines_can_be_read_while_the_gate_is_still_running
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: test_b.py waits on a release file (bounded). A reader thread on the live stderr pipe must receive
+      the sweep start line and the test_b.py start line within 30 s while finish is still running; then release
+      it. Holds on Windows and Linux; readline on the pipe, no PTY.
+    proves_clause: each line can be read as soon as it is due, not only when the gate ends
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - each process holds its progress lines back and writes them to the error stream only when it ends (_wvg_progress.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_progress.py
+  - name: test_stdout_holds_exactly_one_json_object
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'finish, and consumer_sweep.py check and wrong_version_runner.py run called alone: json.loads of
+      the whole stripped stdout succeeds and no progress line is in it.'
+    proves_clause: the standard output still holds exactly one JSON object and nothing else
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - progress lines are written to standard output instead of the error stream (_wvg_progress.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_progress.py
+  - name: test_no_progress_line_holds_alteration_text
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Each replacement's new text carries a unique marker and a unique old line. Neither the markers
+      nor any diff line appears on the error stream or in the progress file; names appear as in must_catch.
+    proves_clause: no line contains the text of an alteration
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the line announcing a wrong version also prints the altered content of its file (wrong_version_runner.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvg_progress.py
+  - name: test_finish_cli_reports_progress_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'The production finish command line as a subprocess: exit 0, one JSON object on stdout and step
+      lines on stderr.'
+    proves_clause: 'a line appears when each step starts and when it ends: the sweep, the preparation, the run on
+      the code as written, each wrong version by name and number ("2 of 3"), and the recording of the proven replacements'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/consumer_sweep.py
+  - scripts/build_orchestration/_cs_runs.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_vitest.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+  - unit_tests/build_orchestration/_tq500g3ii_fixtures.py
+file_findings:
+  - file: scripts/build_orchestration/wrong_version_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the steps one after the other and passes their error stream through, where step lines belong.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the baseline and each wrong version that the lines must announce.
+    decision: null
+  - file: scripts/build_orchestration/consumer_sweep.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the sweep step whose start, end and files must be reported.
+    decision: null
+  - file: scripts/build_orchestration/_cs_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It makes the sweep's one test run over all files, where the current file is not visible today.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_pytest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It launches the test run and waits for it, which is where plugins load and a heartbeat would be due.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_vitest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It groups and starts the vitest files, so it knows which files a line must name.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/consumer_sweep.py
+  - scripts/build_orchestration/_cs_runs.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_vitest.py

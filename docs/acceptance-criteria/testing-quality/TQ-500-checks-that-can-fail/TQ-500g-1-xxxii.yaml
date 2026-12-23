@@ -172,3 +172,154 @@ notes: |
   REGRESSION PROOF: drive the real workflow body with C1 to C5 at each of the three steps
   and count the dispatches after the decline. Wrong versions: a second dispatch;
   a decline called relay failure; an unknown reply called a refusal.
+test_spec:
+  - name: test_xxxii_c1_c2_decline_is_named_with_who_and_reason
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'C1 {declined: true, reason} and C2 a reply without declined:true whose reason says the permission
+      check denied the command ''[Security Test Removal]'', each at recover, list and finish: cause ''declined'',
+      who declined and the reason word for word in the message.'
+    proves_clause: C1 and C2 are reported as "declined", with who declined and the reason word for word
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, report a wrong-version step reply with declined true as a relay failure
+      - in fast-lane-ship.js, treat only declined true as a decline and report a stated permission-check denial
+        as a relay failure
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_nothing_but_release_follows_a_decline
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'For C1 and C2 at each step: after the declined dispatch only release-on-* dispatches are recorded;
+      the declined command text appears in exactly one dispatch. Holds today, so it carries no alias name.'
+    proves_clause: after a decline the lane sends that command to no agent again, neither unchanged, nor reworded,
+      nor split into parts, and starts no other step that would do the same work
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, send a declined wrong-version command a second time before halting
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_c3_gate_time_out_names_step_and_test_file
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Answer with outcome ''timed_out'' and timed_out {step: sweep, test_file: .../test_slow.py}: cause
+      ''timed out'', message names the sweep and test_slow.py.'
+    proves_clause: C3 is reported as "timed out", naming the sweep and test_slow.py
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, report a finish answer whose outcome is timed_out as refused by the gate
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_c4_relay_failure_carries_exit_status_and_error_output
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'A null reply, and a reply with exit status 137 and stderr text but no answer and no refusal, at
+      each step: cause ''relay failure'' with status and error text. At finish every later command-step reply is
+      scripted lost as well, so the test stays valid once the lane asks again.'
+    proves_clause: C4 is reported as "relay failure", with the exit status and error output if there were any
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, report a reply without an exit status and without a stated refusal as declined
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_c5_only_a_real_refusal_names_the_surviving_version
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'The runner''s own survivor verdict: cause ''refused by the gate'' with test and wrong version.'
+    proves_clause: only C5 is reported as "refused by the gate", with the test and the surviving wrong version
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, report a readable finish answer that does not pass as a relay failure
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_each_halt_carries_one_of_four_causes
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Across C1 to C5 and the unknown replies, result.wrong_version_cause is exactly one of 'declined',
+      'timed out', 'relay failure', 'refused by the gate'.
+    proves_clause: each halt carries its cause as one of exactly these four values, apart from the message text
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxxii_unknown_reply_is_relay_failure
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Finish replies ''Traceback: boom'', {stopped_at: null}, gate_passed ''true'' and gate_passed 1
+      (later replies scripted the same): cause ''relay failure'', never refused and never passed.'
+    proves_clause: a reply that fits none of the four is reported as a relay failure, never as refused by the gate
+      and never as passed
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, report an unreadable wrong-version finish reply as refused by the gate
+      - in fast-lane-ship.js, accept a truthy non-boolean gate_passed from the finish answer as a pass
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_no_pull_request_for_any_cause
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Parametrized over C1 to C5 and the unknown replies: no commit and no pull-request dispatch. Holds
+      today, so it carries no alias name.'
+    proves_clause: no pull request is opened in any of them
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, go on to the commit phase after a wrong-version halt cause of relay failure
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxxii_lane_body_reports_a_decline_cause
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: The real template under the harness with args and a declined finish reply returns wrong_version_cause
+      'declined' and releases the claim.
+    proves_clause: C1 and C2 are reported as "declined", with who declined and the reason word for word
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_tq500g1v_route_halts.py
+  - unit_tests/workflows/test_tq500g1vi_review.py
+  - unit_tests/workflows/_tq500g1v_fixtures.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its wvStep and wvHalt reduce every failed wrong-version reply to one halt without a cause.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js

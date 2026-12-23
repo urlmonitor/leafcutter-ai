@@ -80,3 +80,19 @@ notes: |
   DOCUMENTATION TRIGGERS of TQ-500g: component-diagram and sequence-diagram. One
   AC because the same agent updates both existing diagrams for the same change.
   Under TQ-500g-1 and not TQ-500g-5 for the reason given in -xxxiv.
+file_findings:
+  - file: docs/architecture/diagrams/c3-035-wrong-version-runner-components.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It draws the components, with the reply on standard input and test-breaker writing nothing.
+    decision: null
+  - file: docs/architecture/diagrams/c3-036-wrong-version-run-sequence.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It draws the alteration applied in the working tree and put back.
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/diagrams/c3-035-wrong-version-runner-components.md
+  - docs/architecture/diagrams/c3-036-wrong-version-run-sequence.md

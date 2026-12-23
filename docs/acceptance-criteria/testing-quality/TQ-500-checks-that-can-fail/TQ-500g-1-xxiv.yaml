@@ -204,3 +204,233 @@ notes: |
   REGRESSION PROOF: run the real gate with a small overall limit and a fixture test that
   sleeps. Wrong versions: the limit applied per step; a time-out worded as a
   survivor; the child stopped and the grandchild left.
+test_spec:
+  - name: test_slow_sweep_and_baseline_runs_are_judged_on_their_result
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Scaled clock instead of 423 s: a sitecustomize.py on PYTHONPATH wraps the import of done_proof
+      so _resolve_pytest_timeout_seconds returns 2.0 in every child process (this stands for the 30 + 300 s per-file
+      rule). An edited, listed existing test file and the covering test each sleep 6 s; finish --limit-seconds 120.
+      Assert outcome ''passed'', sweep.passed true with no inconclusive item. Keep this file apart from the other
+      gate tests (slow).'
+    proves_clause: L1's sweep finishes and is judged on its result; it is not called inconclusive for running longer
+      than 330 seconds
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+      - the sweep's two pytest runs keep done_proof's per-file timeout instead of the time left, at the run_selected
+        call in _cs_runs._run_side
+      - the run on the code as written keeps done_proof's per-file timeout instead of the time left, at its run
+        in wrong_version_runner._baseline
+    in_scope_files:
+      - scripts/build_orchestration/_cs_runs.py
+      - scripts/build_orchestration/consumer_sweep.py
+      - scripts/build_orchestration/_wvr_pytest.py
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_limit_reached_during_the_sweep_answers_timed_out_with_step_and_file
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: An edited listed test file test_slow.py sleeps 120 s. finish --limit-seconds 6 returns within 36
+      s wall time, exit 1, gate_passed false, outcome 'timed_out', timed_out.step names the sweep and timed_out.test_file
+      ends with test_slow.py.
+    proves_clause: 'in L2 and L4 the gate answers within 30 seconds after the limit: it does not pass, it says that
+      it timed out, and it names the step (sweep, or the third wrong version) and the test file it was on'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - an answer cut at the overall deadline is given outcome 'refused' instead of 'timed_out' (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvg_limits.py
+  - name: test_limit_reached_in_third_wrong_version_names_it_and_its_file
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'The covering test sleeps 300 s only under the third named alteration (it reads the altered line).
+      finish --limit-seconds 30 answers within 60 s: outcome ''timed_out'', timed_out.number 3, timed_out.wrong_version
+      the third name, timed_out.test_file the covering test file.'
+    proves_clause: 'in L2 and L4 the gate answers within 30 seconds after the limit: it does not pass, it says that
+      it timed out, and it names the step (sweep, or the third wrong version) and the test file it was on'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_timed_out_answer_lists_decided_rows_and_is_worded_apart
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same fixture as the third-version case: timed_out.rows holds the decided rows of the first two
+      wrong versions; no survivors entry, no row with result ''survived'', and neither ''survived'' nor ''weakened''
+      nor ''inconclusive'' in reason. Control runs with a real survivor and with a weakened test give outcome ''refused''.'
+    proves_clause: a timed-out answer is worded and marked differently from a surviving wrong version and from a
+      weakened test, and lists the rows already decided
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the timed-out answer's rows list is left empty where the gate prints it (wrong_version_gate.py)
+      - the run cut at the overall deadline is recorded as a survived row (wrong_version_runner._drive)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/wrong_version_runner.py
+      - scripts/build_orchestration/_wvr_verdict.py
+  - name: test_no_test_process_outlives_a_cut_run_or_the_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Env LEAFCUTTER_DONE_PROOF_PYTEST_TIMEOUT_SECONDS=5. Under the first alteration the test starts
+      a child that starts a grandchild (DEVNULL stdio), writes both pids and exits, so the grandchild's parent is
+      gone; on Linux and macOS also one grandchild with start_new_session=True; then the test hangs. The test run
+      under the next wrong version writes whether those pids are alive; the pytest test asserts none, and again
+      after finish has exited. Windows must show both gone although the middle parent ended (liveness by OpenProcess/GetExitCodeProcess,
+      ctypes). Linux must show both gone including the new-session one; a zombie in /proc/<pid>/stat counts as gone.
+    proves_clause: after the gate has answered, no test process it started is still running
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the pytest child of a wrong-version run is started directly instead of through the guard program, at the
+        launch in _wvr_pytest._run_and_read
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_pytest.py
+      - scripts/build_orchestration/_wvg_guard.py
+      - scripts/build_orchestration/_wvg_tree.py
+  - name: test_hanging_run_is_not_run_and_the_later_wrong_versions_still_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Three named wrong versions, the covering test hangs under the first only; env per-run timeout 5,
+      finish --limit-seconds 120. Assert the first has result not_run with the limit in the detail, the next two
+      are caught, gate_passed false, outcome 'refused'.
+    proves_clause: in L3 only the hanging run is cut short and reported as not run; the two later wrong versions
+      are run, and the work does not pass
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - a wrong-version run that exceeds its own per-run limit ends the whole drive instead of only that run (wrong_version_runner._drive)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_runner.py
+  - name: test_time_already_used_is_taken_from_every_later_step
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'sitecustomize.py makes each of the sweep, writer write and runner run processes sleep 12 s at
+      start (match on the first script argument in sys.orig_argv, so a guard process in front does not sleep too).
+      finish --limit-seconds 20: each delay alone is under the limit, their sum is not. Assert outcome ''timed_out'',
+      the answer within 50 s, and timed_out.step names the preparation (the step running at second 20), not the
+      runs.'
+    proves_clause: no inner step may run past the end of the overall limit
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+      - finish gives each inner step a new deadline of the full limit counted from that step's start instead of
+        the one set when finish started (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvg_limits.py
+  - name: test_answer_states_the_overall_limit_default_and_given
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: limit_seconds is 3600 without the flag and 77 with --limit-seconds 77, in a passing answer and
+      in a refused one (empty reply with names owed).
+    proves_clause: the gate states its overall limit in a form a waiting step can read, so the waiting step takes
+      its own limit from the gate and is always the longer of the two
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the answer's limit_seconds is 3600 whatever --limit-seconds was given (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvg_limits.py
+  - name: test_finish_cli_accepts_an_overall_limit_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: The production command line with --limit-seconds 60 on the standard sandbox exits 0 with outcome
+      'passed', limit_seconds 60 and timed_out null.
+    proves_clause: the gate states its overall limit in a form a waiting step can read, so the waiting step takes
+      its own limit from the gate and is always the longer of the two
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/consumer_sweep.py
+  - scripts/build_orchestration/_cs_runs.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_vitest.py
+  - scripts/build_orchestration/_wvp_checks.py
+  - scripts/build_orchestration/_wvr_db.py
+  - scripts/build_orchestration/_wvr_verdict.py
+  - scripts/build_orchestration/_fl_vitest_red.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+  - unit_tests/build_orchestration/_tq500g3ii_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1_fixtures.py
+file_findings:
+  - file: scripts/build_orchestration/wrong_version_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the 3600-second limit that is applied to each inner step separately.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_runner.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It drives the baseline and each wrong-version run, which must take their time from the one deadline.
+    decision: null
+  - file: scripts/build_orchestration/consumer_sweep.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the sweep step and builds the sweep answer that must report running out of time.
+    decision: null
+  - file: scripts/build_orchestration/_cs_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Both sweep runs are made here on the per-file time budget the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_pytest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It sets the time budget of each pytest run and starts the test process.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_vitest.py
+    verdict: behaviour found elsewhere
+    line_range: null
+    found_in: scripts/ac_store/_done_proof_phase_helpers.py
+    reason: It only calls the vitest launcher; the run's 120-second limit and process start are in the third file.
+    decision: null
+  - file: scripts/build_orchestration/_wvp_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its load check runs a child interpreter on its own time budget, an inner step that must fit the limit.
+    decision: null
+  - file: scripts/build_orchestration/_wvr_db.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the database put-back time budget, an inner limit that must fit inside the overall one.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/wrong_version_runner.py
+  - scripts/build_orchestration/consumer_sweep.py
+  - scripts/build_orchestration/_cs_runs.py
+  - scripts/build_orchestration/_wvr_pytest.py
+  - scripts/build_orchestration/_wvr_vitest.py
+  - scripts/build_orchestration/_wvp_checks.py
+  - scripts/build_orchestration/_wvr_db.py
+  - scripts/ac_store/_done_proof_phase_helpers.py

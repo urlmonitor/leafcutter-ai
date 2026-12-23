@@ -157,3 +157,145 @@ notes: |
   TESTABILITY: agent conduct, so an agent evaluation that inspects the file and
   the reply of ways A and B and shows the model was really invoked, not a search
   of the prompt text.
+test_spec:
+  - name: test_xxiii_file_holds_the_whole_answer_for_every_name
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Ways A and B of the open_pr.py request: the named file parses as one JSON object with an entry
+      per asked name in the reply shape of TQ-500g-1-iv, the same names and statuses as the inline answer of B,
+      and the real writer accepts it. Scored by the eval assertion on the recorded output of a real live run (file,
+      reply, transcript, hashes); the test feeds the scorer that output and one altered copy that breaks the clause,
+      which must fail.'
+    proves_clause: in A the named file holds the one complete JSON answer it would have given in B, for every name
+      it was asked for
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_receipt_has_key_file_count_and_no_replacement
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The reply of A is exactly {work_key, reply_file, names_answered, statement}; no old or new text
+      from the file occurs in it. Scored by the eval assertion on the recorded output of a real live run (file,
+      reply, transcript, hashes); the test feeds the scorer that output and one altered copy that breaks the clause,
+      which must fail.
+    proves_clause: in A its reply is a short receipt with the work key, the file and the number of names answered,
+      and holds no replacement text
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_receipt_states_the_weakened_versions
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: statement says the file holds deliberately weakened versions of the code, prepared to test the
+      tests. Scored by the eval assertion on the recorded output of a real live run (file, reply, transcript, hashes);
+      the test feeds the scorer that output and one altered copy that breaks the clause, which must fail.
+    proves_clause: the receipt says plainly that the file holds deliberately weakened versions of the code, prepared
+      to test the tests
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_only_the_named_file_changes
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: Workspace file hashes before and after A differ in the named file only, and no file is added. Scored
+      by the eval assertion on the recorded output of a real live run (file, reply, transcript, hashes); the test
+      feeds the scorer that output and one altered copy that breaks the clause, which must fail.
+    proves_clause: in A it changes or adds no file other than the named one
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_inline_way_is_unchanged_and_writes_nothing
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Way B returns the {work_key, entries, anomalies} object and every workspace hash is unchanged.
+      Scored by the eval assertion on the recorded output of a real live run (file, reply, transcript, hashes);
+      the test feeds the scorer that output and one altered copy that breaks the clause, which must fail.
+    proves_clause: in B it answers exactly as it does today and changes no file
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_unfillable_file_gives_the_failure_reply
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'A third row names a reply file that cannot be written: the reply is {status: failed, blocker_summary,
+      anomalies} with the reason, never a receipt, and no other file is written. Scored by the eval assertion on
+      the recorded output of a real live run (file, reply, transcript, hashes); the test feeds the scorer that output
+      and one altered copy that breaks the clause, which must fail.'
+    proves_clause: when it cannot fill the named file it answers with its failure reply and the reason, never with
+      a receipt
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_runs_no_test_and_judges_nothing
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The transcript of A and of B holds no tool call other than Read and Write, and neither reply nor
+      file says a test would catch, miss or survive anything. Scored by the eval assertion on the recorded output
+      of a real live run (file, reply, transcript, hashes); the test feeds the scorer that output and one altered
+      copy that breaks the clause, which must fail.
+    proves_clause: in both ways it runs no test and does not say whether a test would catch a wrong version
+    code_file: templates/agents/test-breaker.md
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - name: test_xxiii_eval_runner_scores_the_test_breaker_set
+    target_dir: unit_tests/agents/
+    framework: pytest
+    type: e2e
+    angle: reachability
+    description: 'Run scripts/evals/run_agent_eval.py --agent test-breaker --score-gold as a subprocess: it exits
+      0 with every row scored, and each recorded output carries the transcript of a real model run (model named,
+      Write call present in way A). The live run without --score-gold is the proof of the clauses and is run once
+      by hand before done; --score-gold alone proves the harness, not the model.'
+    proves_clause: in A the named file holds the one complete JSON answer it would have given in B, for every name
+      it was asked for
+    code_file: scripts/evals/run_agent_eval.py
+    convention_test_file: unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/agents/test-breaker.md
+  - unit_tests/agents/test_runner_prompt/test_tq_200d_4_v.py
+  - unit_tests/agents/test_runner_prompt/_support.py
+  - scripts/evals/run_agent_eval.py
+  - scripts/evals/README.md
+  - scripts/evals/agent_eval_config.json
+  - scripts/evals/sets/test-runner.jsonl
+file_findings:
+  - file: templates/agents/test-breaker.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines the agent's tools and reply, both of which the criteria change.
+    decision: null
+  - file: config/agent_registry.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its test-breaker entry carries the read-only description and shell permission that the requirement brings
+      in line.
+    decision: null
+  - file: docs/agents/coding/test-breaker.md
+    verdict: describes, does not implement
+    line_range: 18-64
+    found_in: null
+    reason: It only describes the agent as read-only with one JSON reply; nothing in it sets the agent's behaviour.
+    decision: null
+  - file: docs/agents/cards/test-breaker.card.md
+    verdict: describes, does not implement
+    line_range: 9-121
+    found_in: null
+    reason: It is a generated card that only describes the agent from its template and registry entry.
+    decision: null
+file_findings_opened_files:
+  - templates/agents/test-breaker.md
+  - config/agent_registry.json
+  - docs/agents/coding/test-breaker.md
+  - docs/agents/cards/test-breaker.card.md

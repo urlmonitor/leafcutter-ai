@@ -113,3 +113,62 @@ notes: |
   DOCUMENTATION TRIGGER of TQ-500g: reference-doc. Placed under TQ-500g-1 and
   not under TQ-500g-5, because -5 is done and a new open child would make a done
   parent unfinished. No behaviour AC may be closed by pointing at this one.
+file_findings:
+  - file: docs/reference/wrong-version-runs.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the operator page the criteria change and still says only standard input is supported.
+    decision: null
+  - file: docs/how-to/fast-lane-build.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its commit step points the operator to the wrong-version runs that this change alters.
+    decision: null
+  - file: docs/reference/consumer-test-sweep.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It states how the sweep inside finish runs and when it is inconclusive, which the new overall limit
+      affects.
+    decision: null
+  - file: docs/reference/wrong-version-pins.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It states where earlier manifests are kept, which the kept prepared versions affect.
+    decision: null
+  - file: docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It records the decline and slow-file defects whose status the requirement updates.
+    decision: null
+  - file: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It records the command-runner failures whose status the requirement updates.
+    decision: null
+  - file: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It records the security-code decline whose status the requirement updates.
+    decision: null
+  - file: docs/known-issues/build-orchestration/open-high-ki-bo-20261021-unquoted-shell-args.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It records the unquoted-argument defect whose status the requirement updates.
+    decision: null
+file_findings_opened_files:
+  - docs/reference/wrong-version-runs.md
+  - docs/how-to/fast-lane-build.md
+  - docs/reference/consumer-test-sweep.md
+  - docs/reference/wrong-version-pins.md
+  - docs/known-issues/build-orchestration/open-high-ki-bo-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files.md
+  - docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+  - docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+  - docs/known-issues/build-orchestration/open-high-ki-bo-20261021-unquoted-shell-args.md

@@ -145,3 +145,170 @@ notes: |
   REGRESSION PROOF: run the real finish command on a fixture repository with forms A
   to G. Wrong versions a test must catch: taking the first object found (E);
   taking the last of two (D); dropping the notice (A).
+test_spec:
+  - name: test_finish_with_warning_line_prepares_and_judges_like_the_bare_reply
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Run the real finish CLI twice, each on a fresh x.build sandbox (pins would leak otherwise): form
+      B (g.reply_text()) and form A (the literal SECURITY WARNING line, an empty line, then the same object) on
+      stdin. Assert both exit 0 and the writer entries, verdict rows (test, wrong_version, result, alteration_id)
+      and gate_passed are equal.'
+    proves_clause: in A it prepares and runs the same alteration as in B and reaches the same verdict
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_warning_line_is_kept_word_for_word_as_preparer_notice
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Form A: out[''writer''][''preparer_notice''] equals the warning line exactly, without the surrounding
+      blank lines. Form B: the key is present and is null.'
+    proves_clause: in A the gate's result carries the warning line word for word as a notice about the preparer's
+      reply, and in B that notice is null
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+      - parse_reply drops the text before the object and hands no notice on (_wvw_reply.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_notice_neither_passes_nor_fails_the_work
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A notice whose text contains the words 'failed' and 'declined' before a sound reply still gives
+      gate_passed true and the same rows; the same notice before a reply with a surviving alteration still gives
+      gate_passed false with reason 'survivor'.
+    proves_clause: the notice neither passes nor fails the work
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the write step reports written false whenever the preparer notice is not null (_wvw_write.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_warning_without_object_is_refused_and_shows_the_warning
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Form C: exit 1, stopped_at ''write'', writer.error starts with "the preparer''s reply could not
+      be read" and the warning line is in the result (writer.preparer_notice).'
+    proves_clause: C is refused with "the preparer's reply could not be read", and the warning line is in the result
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the refusal answer of the write step carries preparer_notice null (_wvw_write.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_two_whole_objects_are_refused_as_two_answers
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Form D, the second object being a complete reply for the same work key with another replacement:
+      exit 1, writer.error says two answers were found, written false, no manifest at the current path.'
+    proves_clause: D is refused with a reason that says two answers were found; neither one is used
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - revert the fix
+      - when two whole objects stand in the reply, parse_reply returns the last one instead of refusing (_wvw_reply.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_cut_off_object_is_refused_and_its_inner_replacement_is_not_the_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Form E: the warning line, then the reply text cut directly after its first complete replacement
+      object. Exit 1, writer.error starts with the unreadable wording, written false, no manifest, workspace bytes
+      unchanged. No must_catch: a reader that moves on to the inner object is refused by the present shape check
+      too, so no such wrong version changes an observable result.'
+    proves_clause: E is refused as unreadable; the complete replacement inside the cut-off answer is never taken
+      for the answer
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_braces_inside_a_replacement_old_text_are_not_a_second_object
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Form F: the sandbox file holds the literal text ''{"retry": true}'' on a line the replacement''s
+      old text covers. Assert one answer is read, the name is prepared and the gate reaches the same verdict.'
+    proves_clause: F is read as one answer, because text inside O is not a second object
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - parse_reply looks for a second object from the character after the first object's opening brace instead
+        of after its end (_wvw_reply.py)
+    in_scope_files:
+      - scripts/build_orchestration/_wvw_reply.py
+      - scripts/build_orchestration/_wvw_write.py
+  - name: test_failed_shape_after_warning_is_the_preparers_own_failure
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Form G: writer.error starts with ''the preparer reported failure:'' and holds the blocker_summary,
+      not the unreadable wording.'
+    proves_clause: G is reported as the preparer's own failure with its reason, not as an unreadable reply
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_refused_replies_run_no_wrong_version
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'Parametrised over C, D, E and G: verdict is null, gate_passed false, no <git-dir>/leafcutter/wrong-version-runs
+      folder exists and x.snapshot(sb) is unchanged.'
+    proves_clause: in C, D, E and G no wrong version is run and the gate does not pass
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_finish_cli_reads_a_prefixed_reply_end_to_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: The production command line (wrong_version_gate.py finish ... --reply -) as a subprocess with form
+      A on stdin exits 0, prints exactly one JSON object and writes the manifest.
+    proves_clause: in A it prepares and runs the same alteration as in B and reaches the same verdict
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - scripts/build_orchestration/wrong_version_gate.py
+  - scripts/build_orchestration/_wvw_reply.py
+  - scripts/build_orchestration/_wvw_write.py
+  - scripts/build_orchestration/wrong_version_writer.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1ix_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - unit_tests/build_orchestration/test_tq500g1v_gate_finish_cli.py
+file_findings:
+  - file: scripts/build_orchestration/_wvw_reply.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: parse_reply reads the whole reply text as one JSON value, which is the reading the criteria change.
+    decision: null
+  - file: scripts/build_orchestration/_wvw_write.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It loads the reply and builds the write step's success and refusal answers, which must gain the notice.
+    decision: null
+  - file: scripts/build_orchestration/wrong_version_writer.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its internal-error answer is one of the shapes that must carry the notice key.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_wvw_reply.py
+  - scripts/build_orchestration/_wvw_write.py
+  - scripts/build_orchestration/wrong_version_writer.py
