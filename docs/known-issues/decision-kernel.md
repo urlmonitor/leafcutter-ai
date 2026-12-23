@@ -1,0 +1,40 @@
+---
+title: "Known issues — decision-kernel"
+description: "Open, observed defects in the decision kernel (kernel/): intake, routing, capabilities, interactions, run records and the host adapters. Recorded on sight and read before adding new capability to this component."
+type: reference
+category: reference
+status: active
+created: '2026-12-23'
+last_updated: '2026-12-23'
+components:
+  - decision_kernel
+related_docs:
+  - docs/known-issues/README.md
+  - docs/architecture/components/decision-kernel.md
+---
+
+# Known issues — decision-kernel
+
+Observed defects in this component that are **not yet fixed**. Read it before adding new capability
+here.
+
+**Adding an issue.** Write a new file in [`decision-kernel/`](decision-kernel/) with the id form
+`KI-DK-YYYYMMDD-short-slug` and add one row to the table below. File naming and the severity scale
+are in [README.md](README.md).
+
+**Hitting an existing issue.** Increment `Occurrences` and update `Last seen`. Do not add a
+duplicate entry.
+
+Fixed issues move to `decision-kernel/resolved/`.
+
+**Open: 1** (0 blocker, 0 high, 1 low) · **Resolved: 0**
+
+## Open
+
+| Severity | Issue | File |
+|---|---|---|
+| `low` | KI-DK-20261223-asking-for-ideas-by-schema-is-refused — a run whose caller names `leafcutter.options.v1` ends blocked with `no_capability`, although the kernel can generate ideas and its own skill allows the field; graded medium | [open-low-ki-dk-20261223-asking-for-ideas-by-schema-is-refused.md](decision-kernel/open-low-ki-dk-20261223-asking-for-ideas-by-schema-is-refused.md) |
+
+## Resolved
+
+None yet.
