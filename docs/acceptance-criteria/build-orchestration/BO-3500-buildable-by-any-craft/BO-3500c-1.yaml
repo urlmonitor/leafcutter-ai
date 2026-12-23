@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a member of a group whose deliverable is not code, and for which no passing
@@ -59,7 +59,7 @@ criteria: |
   Then that member is not marked finished,
   And the run does not report success,
   And the reason given names the member and the proof that failed — not a missing test.
-depends_on: [BO-3500c]
+depends_on: [BO-3500c, BO-3500c-2]
 doc_links:
   - path: docs/known-issues/build-orchestration.md
     relationship: related
@@ -68,93 +68,370 @@ doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
     status: exists
-    relevance: "Where a requirement's proof obligation and its record of being finished are defined. The recorded proof this criterion requires is a store-side field and must agree with the per-deliverable sign-off accounting that ACD-1800b owns."
+    relevance: "Where a requirement's proof obligation and its record of being finished are defined. The receipt this criterion requires is a store-side field (`proof_receipts`, keyed by a declared file's path) and the per-deliverable sign-off accounting ACD-1800b will add must point at it rather than hold a second copy."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The receipt validator and the per-member finished decision are part of the `ac_proof` shared step that §3/§4 list as missing; §4.1 requires one Python module callable from a graph node and from a CLI, §2.2 forbids marking done an AC the graph could not prove, §7.1 freezes templates/workflows-js/fast-lane-ship.js."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "The component the ac_proof module and the lane gates belong to."
+  - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800.yaml
+    relationship: related
+    status: exists
+    relevance: "The one AC-record writer (ac_record.set_field). Persisting a receipt and marking a member done go through it, not through a second writer in ac_proof (ACS-1800g-5 reports any new writer)."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: config/ac_store_schema.json
+    state: existing
+  - path: templates/scripts/commit_guardian/_proof_receipts_bridge.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/check_ac_schema.py
+    state: existing
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
+  - path: scripts/ac_store/_ap_receipt.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
 it_requirements:
-  - "WHERE THE RECEIPT IS STORED (the open question this record left the IT PO). It is a `receipt` sub-object on the per-deliverable sign-off slot ACD-1800b-1a defines: `deliverables[].signoff.receipt`, on the AC record itself. Never in a grouping ticket body, never in a side file, never in run telemetry only — a proof written somewhere the store does not read is a record nothing counts. Declare it additive and OPTIONAL in config/ac_store_schema.json and do not tighten additionalProperties pre-backfill (ADR-026 rule 1)."
-  - "SLOT INDEPENDENCE MUST SURVIVE (ACD-1800b-1a's second it_requirement). Writing one deliverable's receipt must not mutate, clear or re-order any sibling slot."
-  - "RECEIPT SHAPE, DISCRIMINATING BY CLASS. Common to every receipt: {instrument, invocation, outcome, at}. A COMPARING-class proof adds {condition_a, condition_b, difference} — all three required, `difference` non-empty, and condition_a != condition_b. A READING-class proof carries NONE of those three. There is NO `class` field on the receipt: the class is derived (BO-3500c-2) and the shape is validated against the derived class, so a reader tells the class from the shape and an author cannot choose it."
-  - "TWO WRITE-TIME REJECTIONS, AND THEY NEED NO RUN AT ALL. (a) A comparing-class receipt whose two conditions are equal, or whose `difference` is empty, is rejected at the moment of writing. (b) A reading-class receipt carrying any of condition_a / condition_b / difference is rejected at the moment of writing. Both are pure shape checks over a candidate record — implement and TEST them as such. They are the cheapest real tests in this tree and must not be specified as end-to-end runs."
-  - "ENFORCE AT EVERY GATE THAT ACTUALLY RUNS, AND KNOW WHICH IS LOAD-BEARING: config/ac_store_schema.json (the JSON-schema path), templates/scripts/commit_guardian/_ac_schema_validators.py (the manual-validation fallback — the authoritative branch when jsonschema is absent), templates/scripts/commit_guardian/check_ac_schema.py, and the agent-side scripts/ac_store/validate_ac_schema.py. A rule added only to the JSON schema is a partial/no-op gate; the receipt tests must assert the rejection through the fallback as well."
-  - "THE CLASS CHECKED AGAINST IS THE DERIVED ONE (user decision D4), resolved by BO-3500c-2's registry table from the deliverable's path — never a value read off the record. If a record carries a proof-class field, report it as a defective declaration in the BO-3500a-2 reason-code family; do not honour it, and do not silently ignore it either."
-  - "THE LAST SCENARIO NEEDS ITS OWN TEST WITH THE PROOF FORCED TO FAIL. An implementation that establishes proofs correctly and then marks the member finished regardless satisfies every other assertion on this record. The reason given must name the member and the proof that failed — never 'missing test', which sends the reader looking for a test that was never supposed to exist (the KI-BO-013 vocabulary cost)."
-  - "'No test to point at' must not be reachable as a reason to finish the member, to drop it from the group, to stop producing it, or to pass over it silently. Those are three different doors and all three are open today."
-  - "DEPLOY MANIFEST: any new module the receipt validator adds and a hook imports MUST be added to AC_STORE_DEPLOY_MAP in scripts/build_phases.py, or the deployed check_ac_schema hook raises ModuleNotFoundError and — once required — blocks every merge. Verify by running the DEPLOYED hook; the unit tests import from the source tree and mask the gap."
-  - "NO PRESENCE-ONLY ASSERTIONS (check_presence_only_assertions.py is a live ratchet). The rejection tests execute the validator; the run-level tests execute a run and read the real store on disk afterwards."
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
+  config_schema_fragment:
+    proof_receipts:
+      type: array
+      description: "Build evidence for a record's non-code deliverables: one entry per proved declared file. Optional; absence means no receipt yet. The reading/comparing rules are checked by the receipt validator against the class derive_proof_kind returns for `path`, not by this fragment."
+      items:
+        type: object
+        required: [path, instrument, invocation, outcome, at]
+        additionalProperties: false
+        properties:
+          path:
+            type: string
+            minLength: 1
+            description: "Must equal a path in the same record's declared_files."
+          instrument:
+            type: string
+            minLength: 1
+          invocation:
+            type: string
+            minLength: 1
+          outcome:
+            type: string
+            minLength: 1
+          at:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$'
+          condition_a:
+            type: string
+            minLength: 1
+          condition_b:
+            type: string
+            minLength: 1
+          difference:
+            type: string
+            minLength: 1
+        dependencies:
+          condition_a: [condition_b, difference]
+          condition_b: [condition_a, difference]
+          difference: [condition_a, condition_b]
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store templates/scripts/commit_guardian"
+    - "python -m pytest unit_tests/ac_store unit_tests/build_orchestration -q"
+    - "python scripts/ac_store/validate_ac_schema.py docs/acceptance-criteria"
+  constraints:
+  - "WHERE THE RECEIPT LIVES (decided 2026-12-23, replacing deliverables[].signoff.receipt). A new optional top-level list `proof_receipts` on the AC record, one entry per proved deliverable, keyed by `path`, which must equal a path in the same record's declared_files. Why it moved: on today's main config/ac_store_schema.json has no `deliverables` and no `signoff` (ACD-1800a-1 and ACD-1800b-1a are both todo, readiness reviewed, roadmap phase_acbuild_2a, which ADR-086 §2.2 calls not started); ACD-1800b-1a's criteria still list a tests deliverable, which user decision D3 forbids; and ACD-1800a-1's deliverables[] items are {kind, craft} with no path, while D4 needs the deliverable's path to derive the class. declared_files[].path is that path and exists today. Never in a ticket body, a side file or run telemetry only. Additive and optional: every existing record stays valid (ADR-026 rule 1)."
+  - "RECEIPT SHAPE, DISCRIMINATING BY CLASS. Every receipt: {path, instrument, invocation, outcome, at}, `at` in the signoff-skill format YYYY-MM-DD HH:MM. A comparing-class receipt adds condition_a, condition_b and difference: all three present, difference non-empty, condition_a != condition_b. A reading-class receipt carries none of the three. A receipt with only some of the three is malformed whatever its class. There is no class field: the class is derived (BO-3500c-2) and the shape is checked against it, so a reader tells the class from the shape and an author cannot choose it."
+  - "TWO WRITE-TIME REJECTIONS THAT NEED NO RUN. (a) A comparing-class receipt whose two conditions are equal, or whose difference is empty, is refused with the reason that a comparison recording no difference is not a comparison. (b) A reading-class receipt carrying condition_a, condition_b or difference is refused. Both are pure checks over a candidate record. Implement and test them as such, never as end-to-end runs."
+  - "ONE VALIDATOR, CALLED UNCONDITIONALLY BY EVERY GATE (decided 2026-12-23 on the test-designer's file finding). The full receipt check lives in one function in scripts/ac_store/_ap_receipt.py, re-exported by scripts/ac_store/ac_proof.py. It has two parts. The first is a record-level entry point taking the record and repo_root. It checks the class-independent shape and the declared_files membership, derives each receipt's class with derive_proof_kind, and calls the second. The second is the pure per-receipt validate_receipt(receipt, proof_class) delivered to BO-3500c-3. The check has exactly three callers. (a) ac_proof calls it before it emits a receipt candidate. (b) templates/scripts/commit_guardian/check_ac_schema.py calls it through a new sibling bridge, templates/scripts/commit_guardian/_proof_receipts_bridge.py, with one call in _validate_file that does NOT depend on whether jsonschema ran. _validate_file already has repo_root. This follows the _declared_files_bridge.py precedent, which keeps check_ac_schema.py under the file-size ratchet. (c) scripts/ac_store/validate_ac_schema.py imports _ap_receipt directly, as it already imports declared_files, and calls it once in _validate_file with _infer_repo_root(path), unconditionally. The rule is NOT placed in templates/scripts/commit_guardian/_ac_schema_validators.py. validate_manually runs only when jsonschema did not, and it takes no repo_root, so a rule there is blind on the jsonschema path and cannot derive the class. The fragment in config/ac_store_schema.json is the JSON-schema layer's copy of the class-independent shape only. The same receipt must get the same verdict from both gates, with jsonschema present and absent."
+  - "THE BRIDGE FAILS CLOSED FOR A RECORD THAT CARRIES RECEIPTS. _declared_files_bridge.py fails open (no messages when its seam cannot be imported). The receipt bridge must not copy that. If _ap_receipt or _ap_kind cannot be loaded, a record that carries proof_receipts is refused, with a message that names the missing module. A record without proof_receipts is unaffected. A fail-open receipt gate would pass a borrowed proof without a word, which is the failure this record exists to stop."
+  - "THE CLASS CHECKED AGAINST IS THE DERIVED ONE (user decision D4): derive_proof_kind(path, repo_root=<repository being validated>) from BO-3500c-2, never a value read off the record. A class-like key on a receipt is refused by the item's additionalProperties and reported as a defective declaration in the BO-3500a-2 reason-code family ({reason_code, ac_id, ..., remedy: 'fix-record'}). A receipt whose path is not in declared_files, derives to the no-match sentinel, or derives to a kind with no proof defined is refused: no receipt proves a kind that has no proof."
+  - "HOOK IMPORT DIRECTION AND DEPLOY MANIFEST. The bridge reaches scripts/ac_store through _ac_store_locator.ensure_ac_store_on_syspath(), exactly as _declared_files_bridge.py reaches declared_files.py. Direction stays commit_guardian -> ac_store. The bridge ships with the commit-guardian template directory, the same way _declared_files_bridge.py ships; neither has a named entry in a deploy map. Add _ap_receipt.py and BO-3500c-2's _ap_kind.py (and ac_proof.py if the bridge imports it) to AC_STORE_DEPLOY_MAP, beside declared_files.py. The map is defined in scripts/build_phases_ac_store.py and only re-exported by scripts/build_phases.py. Verify by running the DEPLOYED check_ac_schema hook from a consumer layout built outside this workspace (CLAUDE.md deploy-manifest rule). If the build's closure guard names a data file the derivation reads, declare it in the deploy list; never suppress the guard."
+  - "THE FINISHED DECISION, SCOPED TO WHAT THE MODULE OWNS (ADR-086 §2.2, §4.1, §7.1). ac_proof computes a per-member outcome: finished only when the declared artifact is in this run's own diff against its base ref AND the proof for the member's derived kind was established in this run with a receipt the validator accepts. A failed outcome's reason names the member's ac_id and the proof that failed, never a missing test. Having no test is not an input to the outcome at all: a member with no possible test cannot be finished for that reason, cannot be dropped from the verdict, and cannot be passed over silently. The CLI prints the member outcome and the receipt candidate as JSON for one AC id, a base ref and a working tree. ac_proof writes nothing to the store. Persisting the receipt and marking a member done belong to the one AC-record writer (ACS-1800, ac_record.set_field; ACS-1800g-5 reports any second writer), called by the ADR-086 stage A/D graph node. That wiring is not built here, and templates/workflows-js/fast-lane-ship.js is not edited."
+  - "Code-family members are unchanged: code, schema and pipeline stay proved by the lane's test differential (verify_red_baseline then verify_green_and_coverage in scripts/build_orchestration/fast_lane.py). A receipt is required for a member whose derived kind is not one of those three."
+  - "THE LAST SCENARIO NEEDS ITS OWN TEST WITH THE PROOF FORCED TO FAIL. An implementation that establishes proofs correctly and then reports the member finished regardless satisfies every other assertion on this record."
+  - "SEAM WITH ACD-1800b. When ACD-1800b-1a is built, its per-deliverable sign-off must point at the proof_receipts entry by path, not hold a second copy. This record neither waits for ACD-1800b-1a nor creates deliverables[]."
+  - "NO PRESENCE-ONLY ASSERTIONS (check_presence_only_assertions.py is a live ratchet). The rejection tests execute the validator through check_ac_schema._validate_file with jsonschema available AND with it unavailable, and through validate_ac_schema.py. After the schema change, validate_ac_schema.py over the whole store must still pass: no existing record carries proof_receipts."
 delivers_to:
-  agent: python-coder
-  contract: "deliverables[].signoff.receipt on the AC record: {instrument: str, invocation: str, outcome: str, at: 'YYYY-MM-DD HH:MM'}, plus — for a COMPARING-class proof only — {condition_a: str, condition_b: str, difference: str}, with difference non-empty and condition_a != condition_b. A READING-class receipt carries none of those three. No class field. Consumed by BO-3500c-3's hollow-artifact guard (a degenerate comparison IS a hollow artifact), by the done gate, and by any later audit that must tell what was checked without re-running it."
+  - agent: python-coder
+    ac_id: BO-3500c-3
+    contract: "validate_receipt(receipt: dict, proof_class: 'reading'|'comparing') -> {valid: bool, reason_code: str|null, reason: str|null}, from scripts/ac_store/_ap_receipt.py, re-exported by scripts/ac_store/ac_proof.py; pure, never raises on a malformed receipt. A comparing receipt with condition_a == condition_b or an empty difference returns valid false, reason_code 'degenerate_comparison', reason stating that a comparison recording no difference is not a comparison. A reading receipt carrying any condition field returns valid false, reason_code 'second_condition_on_reading_proof'. BO-3500c-3 consumes this rejection as the mechanism for the comparing kinds' hollow cases."
+  - agent: python-coder
+    contract: "The stored receipt: proof_receipts[] on the AC record, each {path: <a declared_files path>, instrument: str, invocation: str, outcome: str, at: 'YYYY-MM-DD HH:MM'}, plus {condition_a: str, condition_b: str, difference: str} for a comparing-class proof only. No class field. Produced as receipt candidates by the per-kind proofs BO-3500c-2-i..v and checked by validate_receipt before any write; read back by the AC-record writer's callers and by any later audit that must tell what was checked without re-running it."
 expects_from:
-  ac_id: ACD-1800b-1a
-  contract: "deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?} — independent per-deliverable slots stored on the AC record itself, onto which `receipt` attaches as an additive sub-object. Slot independence is a property this record must preserve, not re-derive."
+  ac_id: BO-3500c-2
+  contract: "derive_proof_kind(path, repo_root=...) -> {kind, class: 'reading'|'comparing'|null, proof, claimed_by, component} or the no-match sentinel {no_match: true, reason, path}, importable from scripts/ac_store/ac_proof.py (implemented in scripts/ac_store/_ap_kind.py). The receipt validator checks each receipt against this derived class and refuses a receipt whose path yields the sentinel or a null class."
 test_spec:
   - name: test_comparing_receipt_with_identical_conditions_is_rejected_at_write
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
     angle: failure
-    description: "NO RUN. Hand the validator a candidate record whose comparing-class receipt has condition_a == condition_b; assert the write is refused and the reason states that a comparison recording no difference is not a comparison."
-  - name: test_comparing_receipt_with_empty_difference_is_rejected_at_write
+    description: "NO RUN. Call validate_receipt on a comparing-class receipt with condition_a == condition_b and a non-empty difference; assert valid is false, reason_code is degenerate_comparison and the reason states that a comparison recording no difference is not a comparison. Also assert it never raises on a malformed receipt (a non-dict, a dict missing every field)."
+    proves_clause: "And the reason given is that a comparison recording no difference is not a comparison — so a proof borrowed from a kind that only reads the artifact is caught by the shape of the receipt rather than by trusting whoever produced it."
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_comparing_receipt_with_empty_or_missing_difference_is_rejected_at_write
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
     angle: failure
-    description: "NO RUN. A comparing-class receipt whose `difference` is empty or absent is refused at write time."
+    description: "NO RUN. A comparing-class receipt whose difference is empty, blank or absent is refused with reason_code degenerate_comparison; a receipt carrying only some of condition_a, condition_b and difference is refused as malformed whatever its class."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_reading_receipt_carrying_a_second_condition_is_rejected_at_write
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
     angle: failure
-    description: "NO RUN. A reading-class receipt carrying condition_a, condition_b or difference is refused at write time."
+    description: "NO RUN. A reading-class receipt carrying condition_a, condition_b or difference, each alone and all together, returns valid false with reason_code second_condition_on_reading_proof."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished."
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_validator_accepts_only_a_receipt_whose_shape_matches_its_class
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "GATE. Over a matrix of receipts, valid is true only for a comparing receipt with all five base fields plus condition_a != condition_b and a non-empty difference, and for a reading receipt with the five base fields and none of the three. Each single-defect variant (equal conditions, empty difference, one condition missing, a condition on a reading receipt, a blank base field, an at that is not YYYY-MM-DD HH:MM) returns valid false."
+    proves_clause: "And where the proof is one that compares two conditions, the receipt states both conditions and the difference observed between them,"
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+    must_catch:
+      - drop the condition_a differs from condition_b condition
+      - drop the difference is non-empty condition
+      - drop the all three condition fields present condition
+      - drop the reading receipt carries no condition field condition
+      - the gate always allows
   - name: test_receipt_rejections_fire_in_the_manual_validation_fallback
     target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    angle: deployed
-    description: "Run the same three degenerate receipts through _ac_schema_validators.py with jsonschema unavailable, and assert each is refused — the JSON-schema path alone is not the gate that runs."
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Load check_ac_schema from templates/scripts/commit_guardian/ the way test_acd_200b_2.py does (fresh module, validate_with_jsonschema patched to raise ImportError so the manual fallback runs) and call _validate_file with repo_root on a yaml.safe_dump record whose declared_files hold a path that derives comparing (and one that derives reading) in the tmp repo. The three degenerate receipts (equal conditions, empty difference, a condition on a reading receipt) each produce an error; a well-formed receipt of each class produces none."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: templates/scripts/commit_guardian/_proof_receipts_bridge.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_bridge_fails_closed_when_the_receipt_modules_cannot_be_loaded
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Load check_ac_schema fresh as test_acd_200b_2.py does, and make _ap_receipt (then _ap_kind) unimportable for the bridge, for example by pointing _ac_store_locator at an empty tmp directory or setting the module's sys.modules entry to None. A yaml.safe_dump record carrying proof_receipts is refused with a message naming the missing module; a record without proof_receipts yields no error from the bridge. _declared_files_bridge.py fails open and returns no messages, so a copy of it passes the second assertion and fails the first."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: templates/scripts/commit_guardian/_proof_receipts_bridge.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_receipt_rejections_also_fire_when_jsonschema_validates_the_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Same records and assertions as the fallback test with jsonschema NOT patched out. _validate_file runs validate_manually only when jsonschema did not run, so a class rule placed only in the fallback is blind here and the commit passes; assert the degenerate receipts are refused on this path as well."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: templates/scripts/commit_guardian/check_ac_schema.py
+  - name: test_commit_hook_refuses_degenerate_receipts_and_accepts_a_well_formed_one
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "templates/scripts/commit_guardian/check_ac_schema.py as a subprocess"
+    description: "Run check_ac_schema.py as a subprocess in a tmp repo (HOOK_ROOT, HOOK_TEST_STAGED_FILES, HOOK_NO_GIT=1, as test_acd_200b_2.py does) over a record carrying proof_receipts. A degenerate receipt exits non-zero and the output names the receipt's path and the reason; a well-formed receipt exits 0."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: templates/scripts/commit_guardian/check_ac_schema.py
+  - name: test_agent_side_validator_refuses_the_same_receipts_as_the_hook
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/validate_ac_schema.py as a subprocess"
+    description: "Run validate_ac_schema.py as a subprocess (cwd = tmp repo) over the same records as the hook test; assert the same accept/refuse verdict for every receipt. validate_ac_schema.py has no manual fallback and skips schema checks when jsonschema is absent, so the receipt rule must be called unconditionally, as its declared_files seam is."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: scripts/ac_store/validate_ac_schema.py
   - name: test_receipt_class_checked_is_the_derived_one_not_a_declared_one
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. In a tmp repo built from copies of the real registries, a record whose declared file derives comparing carries a reading-shaped receipt (no conditions): refused. The same shape on a record whose file derives reading: accepted. A receipt carrying a class-like key is refused. The record's own change_target does not change the verdict."
+    proves_clause: "Then the class of proof it is checked against is the one the member's deliverable resolves to, and never a class the receipt or the requirement claims for itself."
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+    must_catch:
+      - take the class from a field on the receipt
+      - take the class from the record's change_target
+      - the gate always allows
+  - name: test_receipt_for_a_path_outside_declared_files_or_with_no_defined_proof_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A receipt whose path is not in the record's declared_files, one whose path derives to the no-match sentinel, and one whose path derives to a kind with no proof (class null) are each refused; none is validated against a default class."
+    proves_clause: "Then the class of proof it is checked against is the one the member's deliverable resolves to, and never a class the receipt or the requirement claims for itself."
+    code_file: scripts/ac_store/_ap_receipt.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_proof_receipts_schema_fragment_is_optional_and_refuses_a_class_key
+    target_dir: unit_tests/ac_store/
+    framework: pytest
     type: unit
     angle: seam
-    description: "A record whose deliverable path derives to the comparing class but which declares itself reading-class is validated against the comparing shape, and the declaration is reported as a defect."
-  - name: test_member_not_marked_done_when_its_proof_fails
+    description: "Load the real config/ac_store_schema.json and validate a yaml.safe_dump copy of a real store record with jsonschema: with no proof_receipts it stays valid; with a well-formed receipt it is valid; a class-like key, a malformed at, a condition_a without condition_b and difference, and an empty path are each refused. A reader can tell the class from the shape because no class field exists."
+    proves_clause: "And a reader can therefore tell from the receipt alone which class of proof was applied, without re-running anything and without inferring it from the kind of artifact."
+    code_file: config/ac_store_schema.json
+  - name: test_deployed_hook_carries_the_receipt_gate
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: "Request shared_reference_layout (marker shared_layout_reader), assert _ap_receipt.py and _ap_kind.py are deployed beside the other ac_store modules, then run the DEPLOYED check_ac_schema hook over a degenerate-receipt record and assert it exits non-zero naming the receipt rather than dying with ModuleNotFoundError. A source-tree run cannot see a missing AC_STORE_DEPLOY_MAP entry. Never spawn a build.py of its own."
+    proves_clause: "Then it is rejected at the moment of writing and the member is not finished,"
+    code_file: scripts/build_phases_ac_store.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_2_hold_report.py
+  - name: test_member_is_finished_only_when_its_artifact_is_in_the_diff_and_its_proof_is_accepted
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. In a tmp git repo with a base commit, run ac_proof's member outcome over the four cells of (artifact changed against the base ref or not) x (a receipt the validator accepts or refuses, supplied through the proof-table entry for the member's derived kind). Only the changed-and-accepted cell is finished; a code-family member is left to the lane's test differential and needs no receipt."
+    proves_clause: "Then the member is finished only if its declared artifact was produced in this run and a proof appropriate to that artifact was established in this run,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - drop the artifact is in this run's diff condition
+      - drop the receipt accepted by the validator condition
+      - finish a member because it has no test
+      - the gate always allows
+  - name: test_member_whose_proof_fails_is_not_finished
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
-    description: "Run with the proof forced to fail; assert the member is not done on disk. An implementation that derives proofs correctly and marks done regardless passes every other test here and fails only this one."
-  - name: test_run_does_not_report_success_when_a_proof_fails
+    description: "THE FORCED-FAILURE TEST. A ui-kind member (a real-shaped path under leafcutter-web in a tmp repo) whose file changed in the diff but whose proof instrument is absent or fails: assert the outcome is not finished. An implementation that establishes proofs correctly and reports finished regardless passes every other assertion here and fails only this one. The store file is byte-identical afterwards."
+    proves_clause: "Then that member is not marked finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_failed_proof_reason_names_the_member_and_the_proof_not_a_missing_test
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: criterion
-    description: "The run's terminal outcome is failure and the reason names the member and the proof — not a missing test."
-  - name: test_finished_non_code_member_carries_a_receipt_readable_after_the_run
-    target_dir: unit_tests/build_orchestration/
-    framework: pytest
-    type: integration
-    angle: real_artifact
-    description: "After a successful run, read the member's YAML from disk and assert the receipt carries instrument, invocation, outcome and at, with the class-appropriate condition fields."
-  - name: test_receipt_write_leaves_sibling_slots_untouched
-    target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    angle: seam
-    description: "Write a receipt onto one deliverable slot and assert the sibling slots are byte-identical, still present and still unsigned."
-  - name: test_absent_test_is_not_a_reason_to_finish_or_to_drop_the_member
+    description: "For the same failed member, the outcome's reason contains the member's ac_id and the name of the proof that failed, and contains no 'no test' or 'missing test' wording."
+    proves_clause: "And the reason given names the member and the proof that failed — not a missing test."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_absent_test_is_not_a_reason_to_finish_the_member
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
     angle: failure
-    description: "For a member with no possible passing test, assert it is neither marked done without a proof nor removed from the resolved group — the two distinct doors of the first scenario, closed in one test."
+    description: "A member with no test_spec and no possible passing test, artifact changed, no accepted receipt: not finished. Adding or removing a test_spec on the record does not change any outcome."
+    proves_clause: "And having no test to point at is never on its own a reason to treat the member as finished,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_absent_test_is_not_a_reason_to_drop_or_pass_over_the_member
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A group of three members, one with no possible test: the outcome list holds an entry for every member including that one, with a stated outcome, never silently omitted."
+    proves_clause: "And having no test to point at is never on its own a reason to leave the member out of the group, to stop producing it, or to pass over it in silence."
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_ac_proof_cli_prints_the_member_outcome_and_a_receipt_candidate_and_writes_nothing
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI as a subprocess"
+    description: "Run the ac_proof CLI as a subprocess in a tmp git repo for one AC id, a base ref and a working tree; assert JSON on stdout with the member outcome and a receipt candidate carrying instrument, invocation, outcome and an at in YYYY-MM-DD HH:MM, the class-appropriate condition fields, and no class field. Feed the candidate to validate_receipt and to the proof_receipts schema fragment: both accept it. The AC store files are byte-identical afterwards (ac_proof writes nothing; persisting a receipt is the stage A/D node's job through ac_record.set_field and is not tested here)."
+    proves_clause: "Then that member carries a receipt of what was checked, stating the instrument that was used, the exact invocation that was made, the outcome that invocation returned, and when it was made,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - templates/scripts/commit_guardian/_declared_files_bridge.py
+  - scripts/ac_store/validate_ac_schema.py
+  - config/ac_store_schema.json
+  - scripts/build_phases_ac_store.py
+  - unit_tests/ac_store/test_acd_200b_2.py
+  - unit_tests/ac_store/test_acd_2500c_2_hold_report.py
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: config/ac_store_schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the canonical record schema where the optional proof_receipts field belongs, next to declared_files whose paths the receipt keys on, and it has no proof_receipts today.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_schema.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _validate_file is the commit-gate per-record pass, it already receives repo_root and makes an unconditional declared_files call through a bridge, so it is the right surface for one unconditional receipt call.
+    decision: null
+  - file: scripts/ac_store/validate_ac_schema.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _validate_file is the agent-side per-record pass, it infers the repo root and calls the declared_files seam unconditionally, but it has no manual fallback and skips schema checks without jsonschema, so the receipt call must not depend on that path.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines AC_STORE_DEPLOY_MAP, the deploy list the new _ap_receipt.py and _ap_kind.py must be added to, and it does not list either today.
+    decision: null
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference file because it is a same-area ac_store helper that centralises a refusal verdict dict and its reason constants in one place and ships through AC_STORE_DEPLOY_MAP, which is the shape _ap_receipt.py must follow.
+    decision: null
+file_findings_opened_files:
+  - config/ac_store_schema.json
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/build_phases_ac_store.py
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "User decision D5 — the recorded proof is given a discriminating SHAPE. The original second scenario asked only that the member 'record what was checked', which a conforming implementation satisfies with a sentence. Replaced with a receipt whose fields differ by class of proof, plus two write-time rejection scenarios and the derive-don't-declare clause from D4. This converts 'the weakest kind's proof was borrowed' (BO-3500c-2, second scenario) from something an implementer must be trusted not to do into a shape mismatch a validator sees, detectable without re-running anything."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "ADR-086 re-enrichment. criteria and user decisions D1-D5 untouched; only the enrichment fields the IT PO owns were re-derived against today's main. The receipt moves from deliverables[].signoff.receipt (not in config/ac_store_schema.json; ACD-1800b-1a unbuilt and its criteria still name a tests deliverable against D3; deliverables[] items carry no path for D4's derivation) to a new optional, path-keyed proof_receipts field this record adds itself. expects_from moves from ACD-1800b-1a to BO-3500c-2, whose delivers_to already names this record's validator. Validator placed in the framework-neutral ac_proof module (scripts/ac_store/_ap_receipt.py, re-exported by ac_proof.py), the same module the approved siblings name. AC_STORE_DEPLOY_MAP corrected to scripts/build_phases_ac_store.py. The finished decision is scoped to what ac_proof owns: persisting and done-marking go through the ACS-1800 writer from the ADR-086 stage A/D graph node, and fast-lane-ship.js is not edited (§7.1). it_requirements in the structured form with the reference-file-pending marker; declared_files added."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decisions D6 and D7, recorded. D6: the receipt stays in the path-keyed proof_receipts field this record adds, not in ACD-1800b-1a's deliverables[].signoff slot. D7: depends_on gains BO-3500c-2, the producer of derive_proof_kind that this record's validator checks receipts against (the depends_on edit was made by the coordinator on the user's answer). criteria untouched."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Decision on the test-designer's file finding about _ac_schema_validators.py (assignment stands). check_ac_schema._validate_file runs validate_manually only when jsonschema did not run, and validate_manually takes no repo_root, so a receipt rule there would be blind on the jsonschema path and unable to derive the class. The receipt check is now called unconditionally from check_ac_schema._validate_file, through a new sibling bridge templates/scripts/commit_guardian/_proof_receipts_bridge.py (precedent: _declared_files_bridge.py, which ships with the commit-guardian template directory and reaches scripts/ac_store through _ac_store_locator), and directly from scripts/ac_store/validate_ac_schema.py's _validate_file (precedent: its declared_files seam call). declared_files: _ac_schema_validators.py removed; the bridge (to_be_created), check_ac_schema.py and validate_ac_schema.py (existing) added. The bridge fails closed for a record carrying proof_receipts, unlike the declared-files bridge. criteria and test_spec untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -227,3 +504,28 @@ notes: |
       proof) directly to the write path and assert it is refused. These are cheap,
       deterministic, and are the only tests in this tree that catch a borrowed proof
       after the fact.
+
+  IT-PO RE-ENRICHMENT, 2026-12-23 (ADR-086). WHERE THE RECEIPT LIVES: in a new optional
+  top-level field, proof_receipts, keyed by a declared file's path, which this record adds
+  itself. It does not wait for ACD-1800b-1a's deliverables[].signoff slot. Checked on
+  today's main: config/ac_store_schema.json has neither `deliverables` nor `signoff`, and
+  both ACD-1800a-1 and ACD-1800b-1a are todo in phase_acbuild_2a (ADR-086 §2.2: not
+  started). Two further reasons rule out depending on ACD-1800b-1a. Its criteria still
+  name a tests deliverable, which D3 forbids. And a deliverables[] item is {kind, craft}
+  with no path, while D4 needs a path to derive the class from; declared_files supplies
+  that path today. When ACD-1800b-1a is built, its sign-off slot should point at the
+  receipt by path, so the store side and the build side read one record of evidence.
+
+  WHAT IS BUILT HERE AND WHAT IS NOT. Built: the proof_receipts schema field, one pure
+  receipt validator called by every commit gate that runs, and the per-member finished
+  outcome in the ac_proof module with its CLI. Not built: writing the receipt onto the
+  record during a run and marking the member done. Under ADR-086 that is the stage A/D
+  graph node calling the one AC-record writer (ACS-1800); until stage D lands, a non-code
+  AC is refused by name, never marked done.
+
+  USER DECISIONS, 2026-12-23.
+    - D6: the receipt stays in proof_receipts, keyed by a declared file's path and added
+      by this record. It does not wait for ACD-1800b-1a's deliverables[].signoff slot.
+    - D7: depends_on gains BO-3500c-2, because this record consumes its derive_proof_kind
+      (BO-3500c-2's delivers_to names it). depends_on is now [BO-3500c, BO-3500c-2], so
+      the fast lane builds BO-3500c-2, and through it ACD-1800a-1, first.

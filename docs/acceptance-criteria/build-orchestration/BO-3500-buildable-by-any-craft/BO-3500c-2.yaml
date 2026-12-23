@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_1
 criteria: |
   Given members whose artifacts are of different kinds — a written page, a diagram, a
@@ -53,7 +53,7 @@ criteria: |
   And no kind's proof is "the artifact exists", except where existence together with
     the further checks defined for that kind is the whole of what that kind can be
     held to.
-depends_on: [BO-3500c]
+depends_on: [BO-3500c, ACD-1800a-1]
 doc_links:
   - path: docs/known-issues/build-orchestration.md
     relationship: related
@@ -63,26 +63,90 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The kinds a requirement may declare its deliverables to be. The vocabulary this criterion keys off is the change-target one already defined there and already carried by the large majority of records — it has a value for a screen and a value for a prompt. The one value it lacks is a diagram, which is the single addition this tree asks for."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+    relevance: "The derivation and the proof table are the core of the `ac_proof` shared step that §3/§4 list as missing; §4.1 requires one Python module callable from a graph node and from a CLI, §2.2 requires an AC whose deliverable cannot be proved to be refused by name, §7.1 freezes templates/workflows-js/fast-lane-ship.js."
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: "The component the ac_proof module and the lane gates belong to."
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1800-ac-as-unit-of-work/ACD-1800a-1.yaml
+    relationship: related
+    status: exists
+    relevance: "Owns the one schema edit this record consumes: change_target refactored onto a shared $defs enum and extended by `diagram`. Not built on 2026-12-23."
 assigned_agent: python-coder
 estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/_ap_kind.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_proof.py
+    state: to_be_created
 it_requirements:
-  - "THE KIND VOCABULARY IS THE STORE'S EXISTING change_target ENUM PLUS ONE VALUE (user decisions D1/D2/D3). config/ac_store_schema.json already defines it: code, schema, ui, infrastructure, pipeline, prompt, model, config, docs, dependency — ten values on 3,381 of 3,694 records (code 1241, pipeline 884, prompt 449, docs 260, config 90, schema 73, infrastructure 32, ui 10). Add `diagram`, giving eleven. `tests` is NOT among them. Resolve the enum through the SAME shared $defs $ref ACD-1800a-1 introduces; do not copy the list into the proof selector, or proof selection and the store drift and each is then correct against itself."
-  - "THE PROOF CLASS IS DERIVED FROM PATH + CLAIMING REGISTRY, NEVER DECLARED (user decision D4). Deterministic, single pass, FIRST MATCH WINS, held as ONE ordered table — not a chain of ifs spread across the per-kind proof modules. The order, and the registries that resolve it: (1) config/agent_registry.json — agents[].template_path claims templates/agents/*.md -> prompt; (2) config/skill_registry.json — skills[].template_path claims templates/skills/<id>/ -> prompt; (3) templates/scripts/commit_guardian/commit_guardian.json — hooks_manifest entries claim their hook script paths -> pipeline; (4) scripts/build_phases.py — AC_STORE_DEPLOY_MAP and the sibling phase deploy maps claim deployed modules -> pipeline; (5) leafcutter-web/vitest.config.ts — the include globs (**/*.test.{ts,tsx}) and the leafcutter-web/ root claim front-end sources -> ui; (6) docs/components.json — components[].primary_code claims remaining source paths -> code, or schema for .sql; (7) docs/components.json — components[].detail_ref and docs/**/*.md -> docs, and a doc whose frontmatter declares a diagram_type from config/diagram_types.json, or a structured diagram source, -> diagram; (8) config/** and repo-root *.json|*.yaml|*.toml|*.ini not claimed above -> config; (9) NO MATCH -> no derived kind, which is BO-3500c-4's up-front refusal and NEVER a default to the cheapest class."
-  - "WHY FIRST-MATCH-WINS AND WHY THE ORDER IS THAT ONE: the earlier entries are the narrower, more authoritative claims (a file a registry names explicitly) and the later ones are broad path patterns. A templates/agents/*.md file is also under a components[].primary_code glob for some components; without a fixed order it would resolve to two kinds on two runs. State the order as data so it is auditable, and make the ordering itself testable."
-  - "A RECORD THAT STATES ITS OWN PROOF CLASS IS A DEFECTIVE DECLARATION, reported in the same reason-code family as BO-3500a-2 and never honoured. This is the record's fourth scenario and it is the one most likely to be dropped as pedantry: the second scenario — the load-bearing one — is otherwise defeated by an author typing a weaker class."
-  - "PROOF STRENGTHS ARE ORDERED AND THE REJECTION MUST NAME THE OWED PROOF. Applying the written-page proof to a screen, a prompt or a config member is rejected with 'this kind owes the <named> proof', not 'failed' — an implementer must read which stronger check is due."
-  - "EVERY ONE OF THE ELEVEN VALUES NEEDS AN ENTRY IN THE PROOF TABLE, INCLUDING `model` AND `dependency`, WHICH CURRENTLY HAVE ZERO LIVE RECORDS. 'Refused up front, no proof defined' is a legitimate entry; a MISSING entry is a fall-through, and a fall-through defaults to optimism (the fail-open shape BO-3500d-2-i names). Iterate the resolved enum in the test so a value added later cannot slip through unmapped."
-  - "NO KIND'S PROOF IS 'THE ARTIFACT EXISTS'. Existence may be a clause only where the further checks defined for that kind are also applied."
-  - "DEPLOY MANIFEST: the derivation table module will be imported by both the lane and the commit-guardian receipt validator; add it to the deploy list in scripts/build_phases.py and verify by running the DEPLOYED hook, not the source-tree unit tests."
-  - "NO PRESENCE-ONLY ASSERTIONS. Every test below resolves a real path against the real registries or executes a proof; a test that greps the table for a kind name passes on a table nothing consults."
+  reference_file_path: scripts/ac_store/_done_proof_automation_gate.py
+  config_schema_fragment:
+    derive_proof_kind_result:
+      oneOf:
+        - type: object
+          required: [kind, class, proof, claimed_by, component]
+          properties:
+            kind:
+              type: string
+              description: "A value of the shared change_target $defs enum (ACD-1800a-1); never `tests`."
+            class:
+              type: [string, "null"]
+              enum: [reading, comparing, null]
+              description: "null only for a kind whose proof-table entry is no_proof_defined."
+            proof:
+              type: string
+              description: "Name of the proof-table entry for the kind, or no_proof_defined."
+            claimed_by:
+              type: object
+              required: [rule, source, entry]
+              properties:
+                rule:
+                  type: integer
+                  minimum: 1
+                source:
+                  type: string
+                  description: "The registry file or path rule that matched, e.g. config/agent_registry.json."
+                entry:
+                  type: string
+                  description: "The matching entry, e.g. an agent id, a skill id or the matched pattern."
+            component:
+              type: [string, "null"]
+              description: "The docs/components.json component whose primary_code covers the path, independent of the kind."
+        - type: object
+          required: [no_match, reason, path]
+          properties:
+            no_match:
+              const: true
+            reason:
+              type: string
+              enum: [unclaimed_path, diagram_form_not_extractable, test_file_not_a_deliverable]
+            path:
+              type: string
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+  post_write_commands:
+    - "ruff check scripts/ac_store"
+    - "python -m pytest unit_tests/build_orchestration -q"
+  constraints:
+  - "THE KIND VOCABULARY IS THE STORE'S change_target ENUM, EXTENDED BY `diagram` (user decisions D1/D2/D3): eleven values, never `tests`. Read it at runtime through the shared $defs $ref that ACD-1800a-1 introduces in config/ac_store_schema.json. No literal list in the proof table or in the tests. CHECKED 2026-12-23: not built yet. The schema has no $defs, and change_target is still an inline ten-value enum, repeated in its string branch and its array branch, with no `diagram`. This record cannot pass until ACD-1800a-1 lands, and it must not make that edit itself: ACD-1800a-1 owns the one edit, and two records making it is the duplicated source D1 forbids. The usage counts in the BA notes (3,381 of 3,694 records) date from 2026-08-31 and were not re-measured."
+  - "THE CLASS IS DERIVED FROM PATH AND CLAIMING REGISTRY, NEVER DECLARED (user decision D4). One ordered table held as data, single pass, first match wins; not a chain of ifs spread over the per-kind proofs. Sources checked against main on 2026-12-23: (1) config/agent_registry.json agents[].template_path, an exact path such as templates/agents/it-po.md (all 63 agents carry one) -> prompt, entry = agent id. (2) config/skill_registry.json skills[].template_path, a directory written with a leading `leafcutter/` (for example leafcutter/templates/skills/signoff/); strip that prefix before matching, and claim only *.md files under the directory -> prompt, entry = skill id. A script inside a skill directory is not a prompt and falls through. The same row also claims templates/commands/*.md, the slash-command prompts that no registry names (user decision D8, 2026-12-23) -> prompt, with claimed_by source 'templates/commands/*.md' and entry = the command file's stem. (3) templates/scripts/commit_guardian/** -> pipeline. The source is hooks_manifest.hooks[].entry in templates/scripts/commit_guardian/commit_guardian.json. Those entries are command strings naming the DEPLOYED path ({{config.output_root}}/scripts/commit_guardian/<x>.py, five under .../hooks/), so map that prefix back to its template root. The hooks' helper modules ship from the same root and are claimed with it. (4) The source side of AC_STORE_DEPLOY_MAP (defined in scripts/build_phases_ac_store.py and only re-exported by scripts/build_phases.py) and of RULE_CHECK_DEPLOY_MAP (scripts/build_phases_ac_store_rc.py) -> pipeline. (5) Source files (.ts, .tsx, .js, .jsx, .css) under leafcutter-web/, the root that holds leafcutter-web/vitest.config.ts, and outside its test.exclude globs (node_modules/**, .next/**, fixtures/**) -> ui. Its test.include glob (**/*.test.{ts,tsx}) names the component tests the screen proof runs, not the sources. (6) Diagram, and TERMINAL: a docs/**/*.md whose frontmatter diagram_type is a key of config/diagram_types.json .diagram_types, a docs/agents/cards/*.card.md spawn card, or a JSON file whose top-level $schema names a diagram-source schema in the registry BO-3500c-2-ii adds under config/. A form listed in BO-3500c-2-ii's extractor table -> diagram. Any other diagram form -> the no-match sentinel with reason diagram_form_not_extractable. This row never falls through to docs. (7) docs/**/*.md and docs/components.json components.<id>.detail_ref -> docs. components is an object keyed by id, not a list. (8) config/** and repo-root *.json, *.yaml, *.yml, *.toml or *.ini -> config. (9) docs/components.json components.<id>.primary_code, which holds exact paths or directory prefixes ending in `/` (117 entries, no globs) -> code, or schema for *.sql. (10) Source-file fallback: *.py, *.js, *.mjs, *.ts, *.tsx or *.sh not claimed above -> code, *.sql -> schema. (11) No match -> sentinel unclaimed_path, which goes to BO-3500c-4's up-front refusal and is never a default to the cheapest class. Test files (unit_tests/**, tests/**, *.test.ts, *.test.tsx) are not deliverables (D3). They return the sentinel test_file_not_a_deliverable, which callers skip rather than refuse. Positions 1, 2, 5 and 8 are cited by BO-3500c-2-iv, -iii and -v: keep them."
+  - "WHY THIS ORDER, AND WHAT IT CORRECTS. The 2026-08-31 table put components primary_code at position 6, ahead of docs and config. But primary_code names docs/how-to/, docs/glossary.md, docs/roadmap.json, config/ac_store_schema.json, config/agent_registry.json and config/skill_registry.json. So every how-to page and those config files would have derived to code, and the docs and config kinds would rarely have been reached. The same table claimed whole skill directories as prompts, so templates/skills/security-scanner/scripts/scan_secrets.py would have derived to prompt. Narrow claims that a registry names come first, broad path patterns last. Row 10 exists because primary_code does not cover, for example, scripts/build_orchestration/; without it BO-3500c-4 would refuse every existing code member there. Code's proof is the lane's test differential, the strongest the project has, so row 10 is no default to a cheap class. Hold the order as data and make it testable."
+  - "EVERY MATCH ALSO CARRIES `component`: the docs/components.json component whose primary_code covers the path, or null. It is independent of the kind. BO-3500c-2-v uses it to find the component that reads a setting."
+  - "REGISTRIES ARE READ UNDER THE REPOSITORY ROOT GIVEN. derive_proof_kind(path, repo_root=...) reads the sources above under repo_root, the working tree or repository being checked, never from the deployed install. A source absent there (for example no leafcutter-web/ in a consumer project) means its row claims nothing. An absent source must never make a path derive to a cheaper class. Apart from those reads the function is pure and deterministic: the same path and tree always give the same answer."
+  - "ONE PROOF-TABLE ENTRY PER VOCABULARY VALUE. docs -> written-page proof (BO-3500c-2-i, reading). diagram -> diagram proof (BO-3500c-2-ii, reading). ui -> screen proof (BO-3500c-2-iii, comparing). prompt -> prompt proof (BO-3500c-2-iv, comparing). config -> setting proof (BO-3500c-2-v, comparing). code, schema, pipeline -> the lane's test differential (verify_red_baseline then verify_green_and_coverage in scripts/build_orchestration/fast_lane.py, comparing), which this record does not change. infrastructure, model, dependency -> an explicit no_proof_defined entry that BO-3500c-4 refuses up front. A per-kind proof not yet built is an entry whose instrument is absent, so it is refused, never a fall-through. Iterate the resolved enum in the tests so that a value added later cannot slip through unmapped."
+  - "A RECORD THAT STATES ITS OWN PROOF CLASS IS A DEFECTIVE DECLARATION, NEVER HONOURED. On a record that statement is its change_target. Where the class of the record's change_target, read through the proof table, differs from the class derived from its declared_files, report {reason_code: 'defective_proof_class_declaration', ac_id, declared: <change_target>, derived: <kind>, remedy: 'fix-record'} in the BO-3500a-2 reason-code family, and use the derived class. BO-2500f-1-i relies on this."
+  - "PROOF STRENGTHS ARE ORDERED AND A REJECTION NAMES THE OWED PROOF. Applying the written-page proof to a ui, prompt or config member is rejected with the member's kind and 'this kind owes the <named> proof' as fields, never a bare 'failed'."
+  - "NO KIND'S PROOF IS 'THE ARTIFACT EXISTS'. Existence may be one clause only where the further checks defined for that kind are also applied."
+  - "PART OF THE ac_proof MODULE, FRAMEWORK-NEUTRAL (ADR-086 §3, §4.1, §7.1). derive_proof_kind and the proof table live in scripts/ac_store/_ap_kind.py and are re-exported by scripts/ac_store/ac_proof.py. A CLI subcommand on ac_proof prints the derivation for one or more paths as JSON. Every consumer (BO-3500c-1, -2-i..v, -3, -4, BO-2500f-1-i, BO-2500f-2) calls this one function. It is not wired into templates/workflows-js/fast-lane-ship.js. Deploy: BO-3500c-1 adds _ap_kind.py to AC_STORE_DEPLOY_MAP, because its hook import is the one that needs it. If this record lands first and something deployed imports the module, the entry moves here."
+  - "NO PRESENCE-ONLY ASSERTIONS. Every test resolves a real path against the real registries of a fixture tree or executes a proof. A test that greps the table for a kind name passes on a table nothing consults."
 delivers_to:
   - agent: python-coder
-    contract: 'derive_proof_kind(path) -> {kind: <one of the eleven change-target values plus
-      diagram>, claimed_by: <registry id>, class: ''reading''|''comparing''} or a no-match
-      sentinel that routes to BO-3500c-4''s refusal. Single ordered resolution table, consumed
-      by every per-kind proof (BO-3500c-2-i..v), by BO-3500c-1''s receipt-shape validator
-      (which checks the receipt against the DERIVED class), by BO-3500c-3''s hollow guard
-      and by BO-3500c-4''s up-front refusal. One derivation call site for all of them.'
+    contract: "derive_proof_kind(path, repo_root=...) -> {kind: <a value of the shared change_target enum, eleven with diagram, never tests>, class: 'reading'|'comparing'|null, proof: <proof-table entry name or no_proof_defined>, claimed_by: {rule: int, source: str, entry: str}, component: <components.json id>|null} or the no-match sentinel {no_match: true, reason: 'unclaimed_path'|'diagram_form_not_extractable'|'test_file_not_a_deliverable', path}. Implemented in scripts/ac_store/_ap_kind.py and importable from scripts/ac_store/ac_proof.py, with the proof table it keys. One ordered resolution table and one call site, consumed by every per-kind proof (BO-3500c-2-i..v), by BO-3500c-1's receipt validator (which checks a receipt against the DERIVED class), by BO-3500c-3's hollow guard and by BO-3500c-4's up-front refusal."
   - agent: python-coder
     ac_id: BO-2500f-1-i
     contract: 'derive_proof_kind(path) applied to a record''s declared_files: the derived
@@ -93,68 +157,181 @@ delivers_to:
       the class a check-method verification must meet for that kind.'
 expects_from:
   ac_id: ACD-1800a-1
-  contract: "The shared change-target enum definition in config/ac_store_schema.json, reached by $ref rather than copied, already extended with `diagram` and already excluding `tests`. This record consumes that one definition; it must not restate the values."
+  contract: "The shared change-target enum definition in config/ac_store_schema.json (a $defs entry that change_target itself $refs), reached by $ref rather than copied, already extended with `diagram` and already excluding `tests`. This record consumes that one definition; it must not restate the values. Not present on main on 2026-12-23."
 test_spec:
   - name: test_kind_vocabulary_equals_change_target_enum_plus_diagram
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: seam
-    description: "Resolve the proof table's key set and the schema's change_target enum at runtime and assert the first equals the second union {diagram}; the test must not carry a literal list of its own."
+    description: "Read the real config/ac_store_schema.json, follow the $ref into the shared $defs change_target enum (ACD-1800a-1), and assert the proof table's key set equals it, eleven values with diagram and never tests. The test carries no literal list of its own and reads no inline enum."
+    proves_clause: "And no second, parallel vocabulary of artifact kinds is introduced for the purpose of choosing a proof,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_tests_is_not_a_selectable_kind
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: failure
-    description: "`tests` resolves to no kind and selects no proof; a member attempting it is rejected rather than routed."
+    description: "derive_proof_kind on a real test path (unit_tests/ac_store/test_acd_200b_2.py, and tests/ and *.test.ts / *.test.tsx paths made in a tmp tree) returns the sentinel with reason test_file_not_a_deliverable, never a kind. The kind set holds no tests value and asking the proof table for one is refused rather than routed."
+    proves_clause: "And a test is not one of the kinds — the obligation to test a code deliverable travels with that deliverable and is never a deliverable of its own."
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_each_derivable_kind_gets_its_own_defined_proof_and_class
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Against the real repo root, one real path per derivable kind (an agent template, a skill SKILL.md, a templates/commands/*.md file, a commit_guardian template, a docs page, a config json, a leafcutter-web source, a scripts/*.py not claimed above, a *.sql) derives a result whose proof equals the proof-table entry for that kind and whose class is reading for docs and diagram, comparing for ui, prompt, config, code, schema and pipeline. Assert kind, class, proof and component together."
+    proves_clause: "Then the proof applied to a member is the one defined for that member's kind of artifact,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_proof_class_derived_from_path_and_claiming_registry
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "A path under leafcutter-web matched by the vitest include globs derives to ui/comparing; a templates/agents/*.md path named by agent_registry derives to prompt/comparing; a docs/**/*.md path derives to docs/reading. Assert kind, claimed_by and class."
+    description: "Real registries only. The first agent in config/agent_registry.json resolves from its template_path to prompt, rule 1, source config/agent_registry.json, entry its id. A skill's SKILL.md under the leafcutter/-prefixed template_path of config/skill_registry.json resolves to prompt, rule 2, entry its id. templates/commands/plan-feature.md resolves to prompt with claimed_by source templates/commands/*.md and entry plan-feature (D8). A templates/scripts/commit_guardian file named by hooks_manifest.hooks[].entry in commit_guardian.json (deployed path mapped back to its template root) resolves to pipeline, rule 3. A leafcutter-web source outside the vitest.config.ts test.exclude globs resolves to ui, rule 5."
+    proves_clause: "Then the class is derived from where the deliverable sits and which of this project's registries claims it, and the requirement's own statement of its class is not honoured,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_resolution_order_is_first_match_wins
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: boundary
-    description: "Construct a path claimed by two registries at different table positions and assert it resolves to the earlier one, deterministically across repeated calls."
-  - name: test_declared_proof_class_is_ignored_and_reported_as_a_defect
-    target_dir: unit_tests/build_orchestration/
-    framework: pytest
-    type: integration
-    angle: failure
-    description: "A screen member declaring itself reading-class still gets the screen proof applied; assert both the applied proof and the emitted defective-declaration reason code."
-  - name: test_written_page_proof_applied_to_a_screen_is_rejected
-    target_dir: unit_tests/build_orchestration/
-    framework: pytest
-    type: integration
-    angle: failure
-    description: "THE SECOND SCENARIO'S TEST. Produce a screen member whose file exists and changed in the diff and assert the member is NOT finished — the implementation that applies the page proof to everything fails only here."
-  - name: test_rejection_names_the_owed_proof
-    target_dir: unit_tests/build_orchestration/
-    framework: pytest
-    type: integration
-    angle: criterion
-    description: "The rejection carries the member's kind and the name of the proof that kind requires, as fields."
-  - name: test_unclaimed_path_yields_no_kind_and_routes_to_the_refusal
+    description: "Real overlaps, repeated calls identical. A docs/how-to page is covered by components primary_code and by the docs row and resolves to docs, not code. config/agent_registry.json is named by primary_code and matched by the config row and resolves to config. A SKILL.md inside a registered skill directory resolves to prompt while a script in the same directory (templates/skills/security-scanner/scripts/scan_secrets.py) is not a prompt and falls through to the source-file fallback. A path matched by rows 3 and 10 resolves to row 3."
+    proves_clause: "Then the proof applied to a member is the one defined for that member's kind of artifact,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_diagram_row_is_terminal_and_never_falls_through_to_docs
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: failure
-    description: "A path no registry claims returns the no-match sentinel and the caller routes it to BO-3500c-4's refusal — assert the routing, not merely the sentinel."
+    description: "A docs/**/*.md written with frontmatter diagram_type set to a real key of config/diagram_types.json (for example data_flow) and a diagram form that BO-3500c-2-ii's extractor table does not list resolves to the sentinel with reason diagram_form_not_extractable, never to docs. The same page without diagram_type resolves to docs. Ungrounded today: which forms the extractor table lists is BO-3500c-2-ii's to settle."
+    proves_clause: "Then the class is derived from where the deliverable sits and which of this project's registries claims it, and the requirement's own statement of its class is not honoured,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_derivation_reads_the_registries_under_the_given_repo_root
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "Copy the real agent_registry.json, skill_registry.json, commit_guardian.json and components.json into a tmp tree (real shape, never a typed literal) and add an agent whose template_path is a new templates/agents/ file: it derives to prompt under that repo_root. In a tmp tree without the registries, or without leafcutter-web, the same paths do not derive to a cheaper class: the agent path yields the unclaimed_path sentinel, the .tsx falls to code. The deployed install is never read."
+    proves_clause: "Then the class is derived from where the deliverable sits and which of this project's registries claims it, and the requirement's own statement of its class is not honoured,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_declared_proof_class_is_ignored_and_reported_as_a_defect
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "GATE. A record whose change_target is docs (reading) but whose declared_files hold a real leafcutter-web source (derives ui, comparing): the result uses the derived kind and class, and one report {reason_code: defective_proof_class_declaration, ac_id, declared, derived, remedy: fix-record} is emitted. A record whose change_target agrees with the derived class emits no report."
+    proves_clause: "And the run reports the declared class as a defective declaration rather than adopting it — so a stronger proof cannot be escaped by typing a weaker one."
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - honour the declared class instead of the derived one
+      - drop the declared class differs from derived class condition
+      - the gate always allows
+  - name: test_written_page_proof_applied_to_a_screen_prompt_or_config_is_rejected
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "THE SECOND SCENARIO'S TEST, at the proof-selection check this record owns. Present the written-page proof for a member whose derived kind is ui, then prompt, then config: each is rejected as insufficient, and for docs it is accepted. The implementation that applies the page proof to everything fails only here. The finished decision around it belongs to BO-3500c-1."
+    proves_clause: "Then it is rejected as insufficient for that member and the member is not finished,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+    must_catch:
+      - apply the written-page proof to every kind
+      - drop the proof matches the derived kind condition
+      - the gate always allows
+  - name: test_rejection_names_the_owed_proof
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The rejection for ui, prompt and config carries the member's kind and, as fields, the proof-table name of the proof that kind owes ('this kind owes the <named> proof'), read from the table and never a bare 'failed'."
+    proves_clause: "And the rejection names the kind and the proof that kind requires — so an implementer reads which stronger check is owed rather than that something failed."
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_unclaimed_path_yields_the_sentinel_and_no_default_class
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: "A path no row claims (an unregistered file under templates/agents/ and a root-level file with no known extension) returns {no_match: true, reason: unclaimed_path, path} and no class, never the cheapest class. Routing the sentinel to BO-3500c-4's refusal is that record's test and is not asserted here."
+    proves_clause: "Then each kind has a proof defined for it, or is refused up front for having none,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
   - name: test_every_vocabulary_value_maps_to_a_proof_or_an_explicit_refusal
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: unit
     angle: boundary
-    description: "Iterate the resolved eleven-value enum and assert each has a table entry — a defined proof or an explicit no-proof-defined refusal. A value with no entry fails, so a later addition cannot fall through."
+    description: "Iterate the enum resolved through the schema $ref (eleven values) and assert each has a proof-table entry: a defined proof with its class, or an explicit no_proof_defined entry with class null for infrastructure, model and dependency. A value with no entry fails, so a later addition cannot fall through."
+    proves_clause: "Then each kind has a proof defined for it, or is refused up front for having none,"
+    code_file: scripts/ac_store/_ap_kind.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+  - name: test_derivation_is_reachable_from_the_ac_proof_cli
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/ac_proof.py CLI as a subprocess"
+    description: "Run the ac_proof derivation subcommand as a subprocess against the real repo root for an agent template, a docs page, a test file and an unclaimed path; assert exit 0 and JSON whose entries equal the in-process derive_proof_kind results, with the sentinel carried as data for the last two."
+    proves_clause: "Then the class is derived from where the deliverable sits and which of this project's registries claims it, and the requirement's own statement of its class is not honoured,"
+    code_file: scripts/ac_store/ac_proof.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
+  - config/ac_store_schema.json
+  - config/agent_registry.json
+  - config/skill_registry.json
+  - config/diagram_types.json
+  - templates/scripts/commit_guardian/commit_guardian.json
+  - docs/components.json
+  - leafcutter-web/vitest.config.ts
+  - unit_tests/build_orchestration/test_bo2400f_12_producibility.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_automation_gate.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Chosen as the reference file because it is a same-area ac_store helper that centralises a verdict dict and its constants in one place and ships through AC_STORE_DEPLOY_MAP, which is the shape _ap_kind.py must follow.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_automation_gate.py
 origin_agent: BrainCandy
 created: 2026-08-31
 amended_by:
   - date: 2026-08-31
     agent: business-analyst
     reason: "User decisions D1, D2, D3 and D4. The record's flagged seam defect is resolved: proof selection keys off the store's EXISTING change-target vocabulary (ten values, already carrying a screen value and a prompt value, on 3,381 of 3,694 records) extended by `diagram`, rather than off a new five-value kind enum — which would have been the fourth overlapping artifact vocabulary in the repo (D1, D2). `tests` is dropped as a kind: it is a proof, not an artifact, and with ACD-1800b-1a's independent per-deliverable slots a `tests` kind permits a signed-off code deliverable beside an unstarted tests deliverable (D3). A fourth scenario is added requiring the class of proof to be DERIVED rather than declared, because the second scenario — this record's load-bearing assertion — is otherwise defeated by an author typing a weaker class (D4)."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "ADR-086 re-enrichment. criteria and user decisions D1-D4 untouched; only the enrichment fields the IT PO owns were re-derived against today's main. Resolution table checked against the real registries and corrected: skill_registry template_path carries a leading 'leafcutter/' and claims whole directories (now *.md only); hooks_manifest entries name deployed paths (mapped back to templates/scripts/commit_guardian/); AC_STORE_DEPLOY_MAP lives in scripts/build_phases_ac_store.py, with RULE_CHECK_DEPLOY_MAP beside it; the vitest include glob names tests, not sources; components is keyed by id and primary_code has no globs; primary_code moved behind docs and config because it names docs/how-to/ and config/*.json; diagram made terminal ahead of docs; a source-file fallback and a test-file sentinel added. Proof table filled for all eleven values. derive_proof_kind placed in scripts/ac_store/_ap_kind.py, re-exported by ac_proof.py, the module the approved siblings name. expects_from ACD-1800a-1 kept and confirmed unbuilt (no $defs, no diagram). it_requirements in the structured form with the reference-file-pending marker; declared_files added."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decisions D7 and D8, recorded. D7: depends_on gains ACD-1800a-1, the producer of the shared change_target $defs enum with `diagram` that this record consumes (the depends_on edit was made by the coordinator on the user's answer). D8: resolution-table row 2 (prompt) also claims templates/commands/*.md, so the slash-command prompts get the prompt proof instead of an up-front refusal; BO-2500f-3-iii relies on this for templates/commands/inspect.md. Row positions unchanged. criteria untouched."
 superseded_by: null
 covered_by: [BO-3500c-2-i, BO-3500c-2-ii, BO-3500c-2-iii, BO-3500c-2-iv, BO-3500c-2-v]
 implemented_by: []
@@ -222,3 +399,22 @@ notes: |
   asserting the member is NOT finished. The fourth fails the implementation that reads a
   proof-class field off the record — test it by authoring a screen member that declares
   itself reading-class and asserting the screen proof is still the one applied.
+
+  IT-PO RE-ENRICHMENT, 2026-12-23 (ADR-086). THE VOCABULARY DEPENDENCY IS REAL AND
+  UNBUILT. ACD-1800a-1 owns moving change_target onto a shared $defs enum and adding
+  `diagram`. On today's main config/ac_store_schema.json has neither. This record keeps
+  consuming that one definition instead of making the edit itself, because two records
+  owning one schema edit is the duplicated source D1 forbids. ACD-1800a-1 is buildable
+  on its own: python-coder, schema plus validators, its depends_on only its L1 parent.
+  USER DECISION D7 (2026-12-23): depends_on gains ACD-1800a-1 and is now
+  [BO-3500c, ACD-1800a-1], so the fast lane builds ACD-1800a-1 ahead of this record.
+
+  USER DECISION D8 (2026-12-23): the prompt row (row 2) also claims
+  templates/commands/*.md, the slash-command prompts no registry names. Without it they
+  would be refused up front, and BO-2500f-3-iii expects templates/commands/inspect.md to
+  get the prompt proof of BO-3500c-2-iv.
+
+  THE TABLE WAS CHECKED AGAINST THE REAL REGISTRIES. The corrections are listed in
+  amended_by. The one that changes behaviour most is the order: components primary_code
+  names docs/how-to/ and several config/*.json files, so with primary_code ahead of docs
+  and config, the docs and config kinds were rarely reachable.
