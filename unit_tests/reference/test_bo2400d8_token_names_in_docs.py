@@ -37,6 +37,7 @@ def _read(page: str) -> str:
 def _load(name: str):
     path = _REPO_ROOT / "scripts" / "agent-health" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(f"_bo2400d8_{name}", path)
+    assert spec is not None and spec.loader is not None, f"cannot load {path}"
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
