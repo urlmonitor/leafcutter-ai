@@ -154,6 +154,12 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_done_proof_phase_helpers.py", "_done_proof_phase_helpers.py"),
     ("scripts/ac_store/_done_proof_composite.py", "_done_proof_composite.py"),
     ("scripts/ac_store/ac_retirement.py", "ac_retirement.py"),  # ACS-900d-4: MUST deploy (see DECISION HISTORY)
+    ("scripts/ac_store/ac_record.py", "ac_record.py"),  # ACS-1800c-3: the writer command + its five siblings
+    ("scripts/ac_store/_ac_record_text.py", "_ac_record_text.py"),
+    ("scripts/ac_store/_ac_record_guard.py", "_ac_record_guard.py"),
+    ("scripts/ac_store/_ac_record_answer.py", "_ac_record_answer.py"),
+    ("scripts/ac_store/_ac_record_authority.py", "_ac_record_authority.py"),
+    ("scripts/ac_store/_ac_record_done.py", "_ac_record_done.py"),
     # _done_proof_entry_point_gate.py (BO-2900a-1): third done_proof.py sibling,
     # imported at module scope; same failure mode and second-copy note as above.
     ("scripts/ac_store/_done_proof_entry_point_gate.py", "_done_proof_entry_point_gate.py"),

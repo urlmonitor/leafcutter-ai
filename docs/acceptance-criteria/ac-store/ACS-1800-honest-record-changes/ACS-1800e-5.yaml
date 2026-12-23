@@ -6,7 +6,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -34,6 +34,9 @@ doc_links:
   - path: docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800e.yaml
     relationship: describes
     status: exists
+  - path: docs/architecture/diagrams/c3-045-ac-record-writer-work-status-states.md
+    relationship: implements
+    status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
 delivers_to: null
@@ -43,8 +46,10 @@ expects_from:
       The work_status transitions the writer allows and the single guard (the writer's
       own passing verdict, composite rule inside it) on transitions into done.
 declared_files:
-  - path: docs/architecture/diagrams/c3-ac-record-writer-work-status-states.md
+  - path: docs/architecture/diagrams/c3-045-ac-record-writer-work-status-states.md
     state: to_be_created
+  - path: docs/architecture/components/phantom-done-prevention.md
+    state: existing
 it_requirements:
   - >-
     The diagram follows the repository's diagram conventions (write-c4-diagram skill,

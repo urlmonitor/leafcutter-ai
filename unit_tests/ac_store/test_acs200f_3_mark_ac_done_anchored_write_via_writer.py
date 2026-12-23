@@ -19,8 +19,10 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts" / "ac_store"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling _via_writer_done_proof helper
 
 import ac_record  # noqa: E402
+from _via_writer_done_proof import make_proof_tree  # noqa: E402
 
 _AC_ID = "ZZ-100a-1"
 
@@ -54,6 +56,7 @@ def _store_dir(root: Path) -> Path:
 def _write_record(root: Path, newline: str) -> Path:
     """Write the synthetic record to disk with an explicit line ending."""
     path = _store_dir(root) / f"{_AC_ID}.yaml"
+    make_proof_tree(root, [_AC_ID])  # ACS-1800e: done needs a passing tagged test in a git work tree
     path.write_bytes(newline.join(_RECORD_LINES).encode("utf-8") + newline.encode("utf-8"))
     return path
 

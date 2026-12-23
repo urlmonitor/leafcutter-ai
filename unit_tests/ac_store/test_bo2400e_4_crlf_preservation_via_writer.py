@@ -26,8 +26,10 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts" / "ac_store"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling _via_writer_done_proof helper
 
 import ac_record  # noqa: E402
+from _via_writer_done_proof import make_proof_tree  # noqa: E402
 
 _AC_STORE_DIR = (
     _REPO_ROOT / "docs" / "acceptance-criteria" / "build-orchestration" / "BO-2400-fast-lane-build"
@@ -68,6 +70,8 @@ class _StoreCase(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.tmp_path = self.root / "docs" / "acceptance-criteria" / "build-orchestration"
         self.tmp_path.mkdir(parents=True)
+        # ACS-1800e: writing done needs a passing tagged test in a git work tree holding the store
+        make_proof_tree(self.root, [_AC_ID])
         self.fixture_path = self.tmp_path / "BO-2400a-3-i.yaml"
         self.original_bytes = _make_crlf_fixture(self.tmp_path, "BO-2400a-3-i.yaml")
         previous = os.getcwd()

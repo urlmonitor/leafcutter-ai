@@ -42,6 +42,12 @@ DECISION HISTORY:
     the file as found (no rollback), all under the lock; an unreadable record named for
     the id answers ``refused_unreadable_record`` naming the cause.
     (#TICKETLESS reason=acs-1800c-ac-driven-no-ticket-file)
+  - 2026-12-23 [python-coder/ACS-1800c-2]: Every answer is the ``ac_record.answer.v1`` mapping
+    built by _ac_record_answer.py (closed outcome set, fifteen keys, exit status, one write to
+    stdout); an unexpected exception becomes ``internal_error`` in both entries. [ACS-1800c-3]:
+    ``main`` only parses and prints; the authority and done gates stay in ``_change_locked``,
+    shared by ``set_field`` / ``add_item`` and the command; every writer module is deployed.
+    (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -51,11 +57,13 @@ import logging
 import math
 import sys
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+import _ac_record_answer as answers
 import _ac_record_authority as authority
 import _ac_record_done as done
 import _ac_record_guard as guard
@@ -91,19 +99,9 @@ _COMMANDS = {
     "set-field": tuple(o for n, o in _OPTION.items() if n != "item"),
     "add-item": tuple(o for n, o in _OPTION.items() if n != "value"),
 }
-_SUCCESS = ("landed", "already_set")
-_EXIT = {"refused_busy": 3, "failed_write": 4, "not_landed_read_back_mismatch": 5}
+_exit_status = answers.exit_status  # the one exit-status rule lives in _ac_record_answer
 _DEFAULT_WAIT = 10.0
 _MAX_WAIT = 60.0
-
-
-def _answer(ac_id: Any, outcome: str, reason: str = "", **extra: Any) -> dict[str, Any]:
-    """Build one answer; every answer, refusals included, carries the record ``id``."""
-    answer: dict[str, Any] = {"outcome": outcome, "id": ac_id}
-    if reason:
-        answer["reason"] = reason
-    answer.update(extra)
-    return answer
 
 
 def _find_store(start: Path) -> Path | None:
@@ -263,6 +261,7 @@ class _Request:
     payload: Any
     evidence: Any
     protected: list[dict[str, Any]]
+    where: dict[str, str]
 
 
 def _verdict_before_lock(req: _Request, path: Path, store: Path) -> done.Gate | None:
@@ -306,15 +305,15 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     # inserted key alike, before anything is written (ACS-1800d).
     authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
     if new_text is None:
-        return _answer(ac_id, "already_set", field=field, value_before=before, value_after=before)
+        return answers.build(mode, ac_id, field, "already_set", where=req.where,
+                             parts={"value_before": before, "value_after": before})
     candidate = _candidate_text(new_text.encode("utf-8"))
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
     after = _read_back(path, field, before, {**_loaded_record(old_text), field: expected})
-    extra = {"verdict": gate.verdict} if gate is not None else {}
-    return _answer(ac_id, "landed", field=field, path=path.relative_to(store).as_posix(),
-                   value_before=before, value_after=after, **extra)
+    return answers.build(mode, ac_id, field, "landed", where=req.where, parts={
+        "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None})
 
 
 def _edit(req: _Request, wait: float) -> dict[str, Any]:
@@ -322,7 +321,9 @@ def _edit(req: _Request, wait: float) -> dict[str, Any]:
     store = _find_store(Path.cwd())
     if store is None:
         raise Refusal("refused_no_store", "no docs/acceptance-criteria store at or above the working directory")
+    req.where["store_root"] = store.relative_to(store.parents[1]).as_posix()
     path = _locate(store, req.ac_id)
+    req.where["record_path"] = path.relative_to(store).as_posix()
     gate = _verdict_before_lock(req, path, store)
     with guard.record_lock(path, wait):
         guard.remove_stale_copies(path)
@@ -337,21 +338,22 @@ def _wait_acceptable(value: Any) -> bool:
 
 def _guarded(mode: str, ac_id: str, field: str, payload: Any, unaccepted: dict[str, Any],
              wait: float, evidence: Any = None) -> dict[str, Any]:
+    refuse = partial(answers.build, mode, ac_id, field, "refused_input_not_accepted")
     if not _wait_acceptable(wait):
-        return _answer(ac_id, "refused_input_not_accepted",
-                       f"the wait limit {wait!r} is not accepted; it must be a number of seconds from 0")
+        return refuse(f"the wait limit {wait!r} is not accepted; it must be a number of seconds from 0")
     if unaccepted:
-        names = ", ".join(sorted(unaccepted))
-        return _answer(ac_id, "refused_input_not_accepted",
-                       f"the input {names} is not accepted (requested field {field})")
+        return refuse(f"the input {', '.join(sorted(unaccepted))} is not accepted (requested field {field})")
+    where: dict[str, str] = {}
     try:
-        req = _Request(mode, ac_id, field, payload, evidence, authority.load_protected_fields())
+        req = _Request(mode, ac_id, field, payload, evidence, authority.load_protected_fields(), where)
         return _edit(req, wait)
     except Refusal as refusal:
-        return _answer(ac_id, refusal.outcome, refusal.reason, **refusal.extra)
+        return answers.build(mode, ac_id, field, refusal.outcome, refusal.reason, where, refusal.extra)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         logger.warning("ac_record: change of %s.%s failed: %s", ac_id, field, exc)
-        return _answer(ac_id, "failed_io", f"the change could not be made: {exc}")
+        return answers.build(mode, ac_id, field, "failed_write", f"the change could not be made: {exc}", where)
+    except Exception as exc:  # noqa: BLE001 - no exception reaches a caller; every outcome is an answer
+        return answers.from_exception(mode, ac_id, field, exc, where)
 
 
 def set_field(ac_id: str, field: str, value: Any, *, evidence: Any = None,
@@ -389,32 +391,30 @@ def _parse_args(argv: list[str]) -> tuple[str, dict[str, str], list[str]]:
 
 def _command_answer(argv: list[str]) -> dict[str, Any]:
     command, options, unknown = _parse_args(argv)
-    field = options.get("--field", "?")
+    field = options.get("--field")
     ac_id = options.get("--id")
+    refuse = partial(answers.build, command, ac_id, field, "refused_input_not_accepted")
     if command not in _COMMANDS:
-        return _answer(ac_id, "refused_input_not_accepted", f"the command {command or '(none)'} is not accepted")
+        return refuse(f"the command {command or '(none)'} is not accepted")
     if unknown:
-        return _answer(ac_id, "refused_input_not_accepted",
-                       f"the input {', '.join(unknown)} is not accepted (requested field {field})")
+        return refuse(f"the input {', '.join(unknown)} is not accepted (requested field {field or '?'})")
     payload_opt = "--value-json" if command == "set-field" else "--item-json"
     missing = [o for o in ("--id", "--field", payload_opt) if o not in options]
     if missing:
-        return _answer(ac_id, "refused_input_not_accepted", f"missing input {', '.join(missing)}")
+        return refuse(f"missing input {', '.join(missing)}")
     try:
         payload = json.loads(options[payload_opt])
     except ValueError:
-        return _answer(ac_id, "refused_input_not_accepted", f"the input {payload_opt} is not valid JSON")
+        return refuse(f"the input {payload_opt} is not valid JSON")
     wait = _wait_limit(options.get("--wait-limit"))
     if wait is None:
-        return _answer(ac_id, "refused_input_not_accepted",
-                       f"the input --wait-limit must be a number of seconds from 0 to {_MAX_WAIT:g}")
+        return refuse(f"the input --wait-limit must be a number of seconds from 0 to {_MAX_WAIT:g}")
     evidence = None
     if "--evidence-json" in options:
         try:
             evidence = json.loads(options["--evidence-json"])
         except ValueError:
-            return _answer(ac_id, "refused_input_not_accepted",
-                           f"the input --evidence-json is not valid JSON (requested field {field})")
+            return refuse(f"the input --evidence-json is not valid JSON (requested field {field})")
     entry = set_field if command == "set-field" else add_item
     return entry(options["--id"], field, payload, evidence=evidence, wait_limit_seconds=wait)
 
@@ -430,24 +430,13 @@ def _wait_limit(text: str | None) -> float | None:
     return value if _wait_acceptable(value) and value <= _MAX_WAIT else None
 
 
-def _exit_status(outcome: str) -> int:
-    """Exit status of an outcome: 0 success, 1 internal, 2 refused, 3 busy, 4 failed_write, 5 mismatch."""
-    if outcome in _SUCCESS:
-        return 0
-    if outcome in _EXIT:
-        return _EXIT[outcome]
-    return 2 if outcome.startswith("refused_") else 1
-
-
 def main(argv: list[str] | None = None) -> int:
     """Run the command; print one JSON answer; return the exit status that agrees with its outcome."""
-    answer = _command_answer(list(sys.argv[1:] if argv is None else argv))
     try:
-        print(json.dumps(answer, ensure_ascii=True))
-    except (OSError, ValueError) as exc:
-        logger.warning("ac_record: cannot print the answer: %s", exc)
-        return 1
-    return _exit_status(answer["outcome"])
+        answer = _command_answer(list(sys.argv[1:] if argv is None else argv))
+    except Exception as exc:  # noqa: BLE001 - an unexpected error is an internal_error answer, not a traceback
+        answer = answers.from_exception(None, None, None, exc)
+    return answers.emit(answer)
 
 
 if __name__ == "__main__":

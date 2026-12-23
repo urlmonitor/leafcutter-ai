@@ -49,8 +49,10 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts" / "ac_store"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling _via_writer_done_proof helper
 
 import ac_record  # noqa: E402
+from _via_writer_done_proof import make_proof_tree  # noqa: E402
 
 _AC_STORE_DIR = (
     _REPO_ROOT
@@ -148,7 +150,9 @@ class TestRecordSurvivesInterruptedWrite(_InStoreCase):
         on disk must still contain exactly its pre-update content --
         byte-identical, not merely "close enough" or "still valid YAML".
         """
-        (answer,) = _run_induced_failure(["BO-2400e-3"], "done")
+        # in_progress, not done: the subject is the write mechanics, and a done request is gated on
+        # a done proof that cannot run under the child's file-size limit (ACS-1800e).
+        (answer,) = _run_induced_failure(["BO-2400e-3"], "in_progress")
         self.assertEqual(
             answer["outcome"],
             "failed_write",
@@ -173,7 +177,8 @@ class TestRecordSurvivesInterruptedWrite(_InStoreCase):
         """The record's size on disk must be greater than zero after a
         failed update, and it must still parse as YAML.
         """
-        _run_induced_failure(["BO-2400e-3"], "done")
+        (answer,) = _run_induced_failure(["BO-2400e-3"], "in_progress")  # write mechanics, not done (ACS-1800e)
+        self.assertEqual(answer["outcome"], "failed_write", answer)
 
         size = self.fixture_path.stat().st_size
         self.assertGreater(
@@ -213,6 +218,8 @@ class TestConcurrentReaderNeverSeesPartialRecord(_InStoreCase):
     def setUp(self) -> None:
         super().setUp()
         self.fixture_path = self.tmp_path / "BO-2400e-3-i.yaml"
+        # the racing write is a real done write: it needs a passing tagged test in a git work tree (ACS-1800e)
+        make_proof_tree(self.tmp_path.parents[2], ["BO-2400e-3-i"])
         # one line rewritten to todo so the writer's change to done is a real write, not already_set
         text = _rewrite_to_todo_precondition(_AC_FIXTURE_SOURCE_2)
         lines = text.splitlines(keepends=True)

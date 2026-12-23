@@ -48,7 +48,7 @@ def test_lookup_by_id_finds_exactly_one_record_with_a_leftover_copy_present(tmp_
     answer = answer_of(run_cli(tmp_path, *REQUEST))
     assert answer["outcome"] != "refused_duplicate_id", answer
     assert answer["outcome"] == "landed", answer
-    assert answer["path"].endswith(path.name), answer
+    assert answer["record_path"].endswith(path.name), answer  # ACS-1800c-2: the old "path" key is record_path
 
 
 @pytest.mark.parametrize("name", NAMES)
