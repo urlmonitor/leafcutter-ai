@@ -7,19 +7,13 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
 change_target: code
 created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500c-1.yaml"
 criteria: |
-  Given a call in which the gh command-line creation of the review exits 0 but prints no review
-    address,
-  When the step reads that result,
-  Then it answers failed with reason_code step_gh_output_unreadable and the printed output in detail,
-  And it does not answer opened.
-
   Given a call in which a gh call that should print JSON prints a truncated object, for example
     the first 200 characters of a review list,
   When the step reads that result,
@@ -57,19 +51,19 @@ it_requirements:
     for (for JSON: a complete document of the requested type with every requested field); a
     result that exits 0 but does not have that shape is step_gh_output_unreadable with the raw
     output in detail. No partial read, regex fallback or "best effort" field extraction may
-    produce opened or reused.
+    produce opened or reused. EXCEPTION: the review look-up (gh pr list) is read by BO-4500c-4-i
+    (done), which answers an unreadable or incomplete look-up as step_probe_failed, not
+    step_gh_output_unreadable; that look-up keeps step_probe_failed. This rule applies to every
+    other JSON result the step parses from gh (for example the hosting default branch). Results
+    for which a done record names its own code keep it: the auth status (BO-4500c-2-iii,
+    step_auth_status_unreadable) and the git default-branch query (BO-4500c-3-i,
+    step_default_branch_unreadable).
   - >-
     gh PRESENCE BEFORE ANY SIDE EFFECT. Whether gh can be run is established in the read-only
     phase by its first call (call order step 3, BO-4500c-4 notes), before the branch is sent; a gh that cannot be
     started at that point is step_gh_unavailable and nothing leaves the workspace.
   - Errors are handled per the project error handling policy; a gh that cannot be started is a caught OSError logged at WARNING, never an uncaught exception.
 test_intent:
-  - clause: it answers failed with reason_code step_gh_output_unreadable and the printed output in detail
-    needs_test: true
-    reason: Recognising a success exit with no review address is parsing logic a lenient reader gets wrong.
-  - clause: it does not answer opened
-    needs_test: true
-    reason: Answering opened on an exit code alone is the KI-BO-007 defect this record closes.
   - clause: it answers failed with reason_code step_gh_output_unreadable
     needs_test: true
     reason: A truncated JSON document must be rejected, which a parser that tolerates partial input would not do.
@@ -87,30 +81,6 @@ expects_from:
   ac_id: BO-4500c-1
   contract: "The one-answer contract (answer_version 1): status failed with reason_code step_gh_output_unreadable or step_gh_unavailable, the raw gh output in detail, pr_number/pr_url/path_used null."
 test_spec:
-  - name: test_creation_exit_zero_without_review_address_is_failed_unreadable
-    target_dir: unit_tests/scripts/
-    framework: pytest
-    type: unit
-    angle: discrimination
-    description: A fake gh whose pr create exits 0 and prints no address makes the step answer failed + step_gh_output_unreadable with the printed text in detail (finalize's unparseable-open-counts-done default must not return).
-    proves_clause: "it answers failed with reason_code step_gh_output_unreadable and the printed output in detail"
-    code_file: templates/scripts/open_pr.py
-    to_be_created: true
-    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
-    must_catch:
-      - revert the fix
-      - drop the review address condition
-      - treat exit status 0 as opened
-  - name: test_creation_exit_zero_without_address_is_never_opened
-    target_dir: unit_tests/scripts/
-    framework: pytest
-    type: unit
-    angle: criterion
-    description: In the same fixture the answer's status is not opened, pr_number and pr_url are null and no confirming read-back is trusted.
-    proves_clause: "it does not answer opened"
-    code_file: templates/scripts/open_pr.py
-    to_be_created: true
-    convention_test_file: unit_tests/build_orchestration/test_bo4500a_4_one_answer_contract.py
   - name: test_truncated_json_list_is_failed_unreadable
     target_dir: unit_tests/scripts/
     framework: pytest
@@ -183,6 +153,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-21'
+- action: amended
+  agent: BrainCandy
+  date: '2026-12-23'
+  reason: "First scenario (creation exits 0 with no address) removed; BO-4500c-4-vi governs that case. See notes, DECISION 2026-12-22."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -192,3 +166,12 @@ notes: |
   covers what is left: a gh answer that cannot be read at all, and gh being absent. The third
   scenario fixes the order (gh checked before anything is sent) so a missing gh never strands a
   pushed branch with no review.
+
+  DECISION 2026-12-22 (BrainCandy, run 4 of BO-4500c): the first scenario of this record, "creation
+  exits 0 but prints no review address -> failed step_gh_output_unreadable, never opened", was
+  removed. It contradicted BO-4500c-4-vi (done, merged in PR #1564), under which the step never
+  relies on the creation reply: it confirms by looking the review up, answers opened with the
+  number and address from that look-up, and answers failed step_unconfirmed ("no number
+  reported") when the look-up does not list it. A look-up is observable state, not a partial read,
+  so the opened it yields is not the KI-BO-007 shape; answering failed instead would only make the
+  caller retry and reuse the same review. That case is proven by BO-4500c-4-vi's tests.

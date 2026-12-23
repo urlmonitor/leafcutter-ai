@@ -36,6 +36,14 @@ FAULTS = (
     ("no install_config", "install_config", _DROP),
     ("no denial marker", "emu_denial_marker", _DROP),
     ("no confirmation spacing", "confirmation_interval_seconds", _DROP),
+    ("no statuses", "statuses", _DROP),
+    ("empty statuses", "statuses", []),
+    ("no protected branches", "always_protected_branches", _DROP),
+    ("protected branch not text", "always_protected_branches", ["main", 7]),
+    ("empty protected branches", "always_protected_branches", []),
+    ("empty awaited-input markers", "awaited_input_markers", []),
+    ("no awaited-input markers", "awaited_input_markers", _DROP),
+    ("empty awaited-input marker", "awaited_input_markers", [""]),
 )
 
 
@@ -140,6 +148,48 @@ def test_missing_or_schema_invalid_contract_is_failed_step_config_unreadable_nam
         ans = S.answer_of(world.run(env=world.env({OVERRIDE: str(path)})))
         assert (ans["status"], ans["reason_code"], ans["answer_version"]) == ("failed", "step_config_unreadable", None), (label, ans)
         assert str(path) in ans["reason"], (label, ans)
+
+
+def _on_branch(tmp_path: Path, name: str, branch: str) -> S.World:
+    """A rich world whose workspace sits on a new branch *branch* (two commits ahead of main)."""
+    world = F.rich_world(tmp_path, name)
+    T.git(world, "checkout", "-q", "-b", branch)
+    return world
+
+
+def test_protected_branch_names_are_read_from_the_contract_file(tmp_path):
+    # covers: BO-4500c-1-ii
+    # angle: discrimination
+    # catches: main/master held in the step's code (the file's always_protected_branches list changes nothing).
+    master = _on_branch(tmp_path, "master", "master")
+    refused = S.answer_of(master.run())
+    assert (refused["status"], refused["reason_code"]) == ("refused", "policy_protected_branch"), refused
+    only_main = _copy(tmp_path, "only_main.json", always_protected_branches=["main"])
+    master_again = _on_branch(tmp_path, "master-again", "master")
+    ans = S.answer_of(master_again.run(env=master_again.env({OVERRIDE: str(only_main)})))
+    assert ans["status"] == "opened", ans  # master is protected only because the file says so
+    release = _on_branch(tmp_path, "release", "release")
+    assert S.answer_of(release.run())["status"] == "opened"
+    widened = _copy(tmp_path, "widened.json", always_protected_branches=["main", "master", "release"])
+    release_again = _on_branch(tmp_path, "release-again", "release")
+    ans = S.answer_of(release_again.run(env=release_again.env({OVERRIDE: str(widened)})))
+    assert (ans["status"], ans["reason_code"]) == ("refused", "policy_protected_branch"), ans
+    assert release_again.kinds().count("push") == 0, release_again.kinds()
+
+
+def test_a_status_outside_the_contracts_statuses_is_a_contract_violation(tmp_path):
+    # covers: BO-4500c-1-ii
+    # angle: discrimination
+    # catches: statuses held in code or derived from the families instead of read from the statuses key.
+    without_refused = _copy(tmp_path, "no_refused.json", statuses=["opened", "reused", "failed"])
+    world, env = _world_for(tmp_path, "w", without_refused)
+    world.checkout("main")  # an otherwise plain refusal: policy_protected_branch
+    ans = S.answer_of(world.run(env=env))
+    assert (ans["status"], ans["reason_code"]) == ("failed", "step_internal_error"), ans
+    assert "refused" in ans["reason"], ans
+    plain, env_plain = _world_for(tmp_path, "plain", _copy(tmp_path, "plain.json"))
+    plain.checkout("main")
+    assert S.answer_of(plain.run(env=env_plain))["status"] == "refused"
 
 
 def test_unreadable_contract_makes_no_gh_call_and_sends_no_branch(tmp_path):

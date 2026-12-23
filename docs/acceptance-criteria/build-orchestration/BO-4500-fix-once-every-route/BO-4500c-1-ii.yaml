@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -83,10 +83,13 @@ it_requirements:
     awaited_input_markers (the prompt-refusal texts gh and git print with no terminal, pinned from
     captured output). Every one of these is read from the file at run time; none has a default in
     code. Key names follow the file as first shipped (PR #1552 and #1564); renaming a shipped key
-    is breaking under the VERSIONING rule below. NOT YET BUILT (2026-12-22): statuses (the
-    statuses are read from status_families today), always_protected_branches (main and master are
-    still held in templates/scripts/open_pr.py) and awaited_input_markers; this record stays todo
-    until they are read from the file.
+    is breaking under the VERSIONING rule below. statuses, always_protected_branches and
+    awaited_input_markers were added in run 4 of BO-4500c (2026-12-23) and are read from the file.
+    MARKER PROVENANCE: "To get started with GitHub CLI" was captured from gh run with an empty
+    config directory; "could not read Username" / "could not read Password" / "terminal prompts
+    disabled" are git's own prompt-refusal texts (git prompt.c / credential.c); "could not prompt"
+    and "when not running interactively" are gh wording not yet captured from a live run. Adding a
+    captured text later is an additive data edit.
   - >-
     VERSIONING. Adding a code, a key or a marker is additive. Renaming or removing a code, moving
     it between families, or removing a key is breaking and changes answer_version in the same edit

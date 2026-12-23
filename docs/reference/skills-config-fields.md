@@ -3,7 +3,7 @@ title: 'Reference: skills_config.json Fields'
 type: reference
 status: active
 created: 2026-05-27
-last_updated: 2026-11-17
+last_updated: 2026-12-23
 components:
 - infrastructure
 related_docs:
@@ -115,6 +115,9 @@ Controls how `build.py` and agents locate project-wide resources.
 | `changelog_categories_path` | string | `.claude/changelog_categories.md` | Path to a Markdown file containing project-specific commit categorization rules. Read by changelog-agent at runtime. If absent, changelog-agent falls back to conventional-commit prefix heuristics only. |
 | `precommit_autofix_config_path` | string | `.claude/precommit-autofix.json` | Path to the precommit-autofix routing config JSON used by the pre-commit autofix hook. |
 | `test_output_dir` | string | `""` | Folder for longer-lived test output. Empty (default) means the scratch home: `scratch.py test-output-dir` prints a fresh labelled folder in `worktree_cleanup.scratch_root`. A legacy system-temp value (`%TEMP%/...`, `/tmp/...`) is treated as empty; any other value is used as given and should be outside the project root. |
+| `github_delivery` | object | absent | Where the [Shared Review Step](shared-review-step.md) (`open_pr.py`, read by `read_delivery` in `templates/scripts/open_pr_config.py`) delivers work; holds `account` and `repository`. An absent key, an absent member or a `null` member means the install names none; a value that is not an object is refused (`policy_account_config_invalid`). The shipped default (`config/skills_config.default.json`) does not carry the key, so it sets neither member. |
+| `github_delivery.account` | string or `null` | absent | GitHub login gh is switched to before any review call. Absent means no switch is made and the step works under the account gh reports as active. A value that is not a non-empty string is refused (`policy_account_config_invalid`). |
+| `github_delivery.repository` | string or `null` | absent | The repository reviews are opened against, as `owner/name`. Absent means the repository behind `origin`. A value that is not a non-empty `owner/name` string is refused (`policy_account_config_invalid`). |
 
 ---
 
