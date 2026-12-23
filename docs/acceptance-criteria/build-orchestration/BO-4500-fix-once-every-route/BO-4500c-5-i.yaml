@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -230,3 +230,14 @@ notes: |
 
   Who writes the description file: the dispatched agent (the E2 workflow body has no filesystem).
   The text is the one plan-feature already composes (:641-650); the step never authors it.
+
+  BUILT 2026-12-23 (fast lane, finished by hand): deliverAuthoringBranch dispatches the
+  pull-request agent once to write the description file and run open_pr.py with every path
+  quoted, and reports delivered only on review_answer.status opened or reused (exact match),
+  whatever the envelope says. Stayed within ADR-086 7.1: no shell-runner dispatch, no new shared
+  block. Base branch is no longer pinned to main; the step uses the repository's default.
+  WRONG-VERSION RUN NOT DONE: the session's safety layer flagged the prepared wrong versions
+  (Security Weaken) and the runner declined them. By the user's decision, an independent review
+  of the tests replaced it, and its gaps were closed with tests in
+  unit_tests/workflows/test_bo4500c_5_i_plan_feature_delivery.py and
+  test_bo4500c_5_i_route_delivery.py.
