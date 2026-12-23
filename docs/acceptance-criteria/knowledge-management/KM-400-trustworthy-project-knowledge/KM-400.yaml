@@ -73,6 +73,8 @@ amended_by:
   knowledge visible rather than a false assurance (KM-400e, KM-400d). The previous entry''s
   statement that KM-400e and KM-400f are unfinished is now superseded. The scope boundaries
   in notes are unchanged. No criteria, covered_by or title changed.'
+- '2026-12-23: main session added a seventh L1, KM-400g (ask a relationship question in one step), on
+  the user''s instruction; covered_by gains it. 7 L1s against a cap of 7, no waiver. No criteria change.'
 superseded_by: null
 covered_by:
 - KM-400a
@@ -81,6 +83,7 @@ covered_by:
 - KM-400d
 - KM-400e
 - KM-400f
+- KM-400g
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

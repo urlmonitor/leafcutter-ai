@@ -1,0 +1,109 @@
+id: KM-400g-1
+title: "One short command answers a relationship question in readable lines"
+component: knowledge-management
+components: [knowledge_management]
+level: L2
+status: active
+req_status: active
+readiness: approved
+priority: high
+work_status: done
+parent: KM-400g
+criteria: |
+  Given a published project graph and no request file and no prepared environment variables
+  When someone asks for the tests of a requirement, the decisions of a component, the dependents of a record or the
+    tree under a requirement, naming only the question and the record
+  Then the answer is plain text with one line per record found, each with its identity
+  And requirements also show their level, work status and title, and decisions also show their title
+  And the tree is indented by parent and holds every descendant, also under a top-level goal
+  And each question returns only records of that relationship
+depends_on: [KM-400a-2, KM-500e-4]
+doc_links:
+  - path: docs/how-to/ask-the-project-graph.md
+    relationship: context
+    status: exists
+  - path: docs/how-to/run-knowledge-retrieval.md
+    relationship: context
+    status: exists
+  - path: docs/reference/knowledge-retrieval-answers.md
+    relationship: context
+    status: exists
+  - path: docs/architecture/adrs/ADR-062-standalone-knowledge-retrieval.md
+    relationship: context
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: knowledge/ask/cli.py
+    state: existing
+  - path: knowledge/ask/questions.py
+    state: existing
+  - path: knowledge/ask/render.py
+    state: existing
+  - path: knowledge/__main__.py
+    state: existing
+it_requirements:
+  - "Reuse the registered operations get_entities, get_related_tests, get_relevant_adrs, get_declared_dependents and get_ac_descendants through KnowledgeService; add no operation and no Cypher (ADR-062)."
+  - "get_ac_descendants must be sent with root_id and an explicit answer scope (all levels, root excluded); without that scope it returns an empty partial answer."
+  - "One request reaches two levels at most and discloses about 40 requirements; a larger or deeper tree is assembled from several requests pinned to the first answer's source revision."
+  - "The JSON contract of the retrieve command stays unchanged."
+test_required: true
+test_spec:
+  - name: test_each_question_prints_only_its_own_relationship
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run the real main for all four questions against a store holding records of every relationship and compare the printed identities."
+    covers: [KM-400g-1]
+    code_file: knowledge/ask/cli.py
+    must_catch:
+      - "the tree question is sent without its scope and prints nothing"
+  - name: test_tree_reaches_the_third_level_below_a_goal
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "Ask for the tree of an L0 whose L3 records lie beyond one request's depth; every descendant is printed, indented under its parent."
+    covers: [KM-400g-1]
+    code_file: knowledge/ask/questions.py
+    must_catch:
+      - "L3 records below an L0 are left out"
+  - name: test_wide_tree_is_not_cut_by_the_response_budget
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "Ask for a tree with more records than one response can disclose; all are printed."
+    covers: [KM-400g-1]
+    code_file: knowledge/ask/questions.py
+    must_catch:
+      - "the answer stops at the response budget"
+  - name: test_later_requests_stay_on_the_first_revision
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Publish a new generation between two requests of one answer; the answer keeps the first revision."
+    covers: [KM-400g-1]
+    code_file: knowledge/ask/questions.py
+    must_catch:
+      - "one answer mixes two project versions"
+test_rationale: "Runs the real main, service and request validation; only the database adapter is replaced."
+origin_agent: main-session (user-commissioned, 2026-12-23)
+created: '2026-12-23'
+amended_by: []
+superseded_by: null
+covered_by:
+  - tests/knowledge/test_km_400g_ask.py
+implemented_by:
+  - knowledge/ask/cli.py
+  - knowledge/ask/questions.py
+  - knowledge/ask/render.py
+  - knowledge/__main__.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Named by the user on 2026-12-23: tests of a requirement, decisions of a component, dependents, requirement tree.
