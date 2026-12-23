@@ -2,7 +2,7 @@ id: ACD-1800b-1a
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A per-deliverable sign-off record is stored on the requirement itself, in independent slots"
 component: ac-driven-dev
@@ -12,8 +12,8 @@ req_status: draft
 work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
-  Given a requirement whose deliverable checklist lists a code item, a tests item,
-    and a documentation item,
+  Given a requirement whose deliverable checklist lists a code item, a documentation
+    item, and a diagram item,
   When a sign-off for the code deliverable is recorded,
   Then a sign-off record for the code deliverable is stored on the requirement
     itself,
@@ -22,7 +22,7 @@ criteria: |
     ticket,
   And each of the other two deliverables retains its own independent, still-unsigned
     slot.
-depends_on: [ACD-1800b, ACD-1800a]
+depends_on: [ACD-1800b, ACD-1800a, ACD-1800a-1]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -30,45 +30,238 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: config/ac_store_schema.json
+    state: existing
+  - path: scripts/ac_store/deliverable_signoff.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/_deliverable_signoff_bridge.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/check_ac_schema.py
+    state: existing
+  - path: scripts/ac_store/validate_ac_schema.py
+    state: existing
+  - path: scripts/build_phases_ac_store.py
+    state: existing
 it_requirements:
-  - "Per-deliverable sign-off records are a NEW additive AC-schema structure (e.g. deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}). Declare optional/additive in config/ac_store_schema.json; do not tighten additionalProperties pre-backfill (ADR-026 rule 1)."
-  - "Slots are independent: recording a sign-off on one deliverable MUST NOT mutate, clear, or re-order any sibling slot."
-  - "`by` resolves to an agent_registry id or a human author; `at` is a timestamp in the signoff-skill convention (local YYYY-MM-DD HH:MM). Store on the AC record, never in the grouping ticket body."
+  - "Per-deliverable sign-off records are a NEW additive AC-schema structure: deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}, attached to the deliverables[] items ({kind, craft}) that ACD-1800a-1 defines. Declare it optional/additive in config/ac_store_schema.json; do not tighten additionalProperties pre-backfill (ADR-026 rule 1). This record neither creates deliverables[] nor re-declares its kind enum: kind is ACD-1800a-1's shared change_target $defs entry (eleven values, diagram included, no tests), referenced, never copied."
+  - "Slots are independent: recording a sign-off on one deliverable MUST NOT mutate, clear, or re-order any sibling slot or any other field of the record."
+  - "`by` resolves to an agent_registry id or a human author; `at` is a timestamp in the signoff-skill convention (local YYYY-MM-DD HH:MM); `reason` is required when status is not_applicable. Store on the AC record, never in the grouping ticket body."
+  - "NO SECOND COPY OF A PROOF (user decision D6, recorded on BO-3500c-1). The sign-off record holds who, when, status and reason only. It carries no proof content (no instrument, invocation, outcome, condition_a, condition_b or difference); the item's additionalProperties refuses such keys. The proof receipt lives only in BO-3500c-1's path-keyed proof_receipts[]. A later link from a slot to a proof is by declared_files path into proof_receipts, never a copied receipt; that link is not built here, so this record does not wait for BO-3500c-1."
+  - "SIGNING NEVER STANDS IN FOR MISSING TESTS (user decision D3: the test obligation travels with the code deliverable). A signed_off status on a deliverable of kind `code` is refused unless the same record declares its test obligation: a non-empty test_spec, or test_required: false with a present test_rationale. Rationale presence is decided by is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py, the function the commit-side rationale rule already loads; deliverable_signoff.py imports it from there, inside scripts/ac_store, and never restates it. Do NOT call or import validate_test_contract or anything else from templates/scripts/commit_guardian/: that check fires only for an approved, unbuilt leaf code AC, while this rule holds whatever the record's readiness, and the import direction is commit_guardian -> ac_store only. _done_proof_phase_helpers.py is read, not edited. If it is not already deployed with the AC store, the AC_STORE_DEPLOY_MAP entry goes in scripts/build_phases_ac_store.py, which is already declared. The refusal holds at the write path and at both commit gates. A sign-off is never evidence that tests pass: the existing done-proof gate stays required and nothing in this record weakens or bypasses it."
+  - "ENFORCE ON THE GATES THAT RUN. The record-level sign-off checks (shape, no proof keys, the code-slot test-obligation rule) live in one function in scripts/ac_store/deliverable_signoff.py, beside the write function. It is called unconditionally, whether or not jsonschema ran, from templates/scripts/commit_guardian/check_ac_schema.py through a sibling bridge (templates/scripts/commit_guardian/_deliverable_signoff_bridge.py, precedent _declared_files_bridge.py, direction commit_guardian -> ac_store) and from scripts/ac_store/validate_ac_schema.py. Not in _ac_schema_validators.validate_manually, which runs only when jsonschema did not. The bridge fails closed for a record that carries a signoff: if the module cannot be loaded, that record is refused with the module named; a record without signoffs is unaffected. Both gates give the same verdict for the same record."
+  - "DEPLOY MANIFEST: add scripts/ac_store/deliverable_signoff.py to AC_STORE_DEPLOY_MAP, which is defined in scripts/build_phases_ac_store.py and only re-exported by scripts/build_phases.py. Verify by running the DEPLOYED check_ac_schema hook from a consumer layout built outside this workspace; source-tree unit tests mask a missing entry."
   - "Dual-record during the cutover: readers dual-read ticket-body OR AC sign-offs until the single atomic move off the ticket (ADR-026 load-bearing invariant + phase_acbuild_2)."
-  - "Canonical source: scripts/ac_store/ + config/ac_store_schema.json only (never a deployed .claude/ copy)."
-  - "The stored record shape MUST match what the signoff skill (ACD-1800b-1b) writes -- keep the two in spec-parity via the normative definition in docs/reference/ac-schema.md; do not rely on a code import bridging the .py/.md boundary."
+  - "Canonical source: scripts/ac_store/, templates/scripts/commit_guardian/ and config/ac_store_schema.json only (never a deployed .claude/ or scripts/commit_guardian/ copy, ADR-001)."
+  - "ONE NORMATIVE DEFINITION, NOT IN ac-schema.md. The sign-off shape is defined once, as a named $defs entry in config/ac_store_schema.json that deliverables[] items reference; the Python write path and both gates read it, and the signoff skill (ACD-1800b-1b) names it as the shape it writes. Do not grow docs/reference/ac-schema.md (774 lines, over the doc-length limit) and do not rely on a code import across the .py/.md boundary. The prose description belongs to ACD-1800b-3, on its own reference page (docs/reference/deliverable-signoff.md, planned)."
+  - "Legacy records stay valid: after the schema change, validate_ac_schema.py over the whole store still passes, since no existing record carries deliverables[] or a signoff."
 delivers_to:
   agent: llm-expert
-  contract: "Per-deliverable sign-off record schema on the AC: deliverables[].signoff = {status: needed|signed_off|not_applicable, by: <agent_registry id|human>, at: <YYYY-MM-DD HH:MM>, reason?: <str for not_applicable>}. The signoff skill (ACD-1800b-1b) writes this exact shape onto the AC instead of the ticket body."
+  contract: "Per-deliverable sign-off record on the AC, defined once as a named $defs entry in config/ac_store_schema.json and attached to each deliverables[] item: deliverables[].signoff = {status: needed|signed_off|not_applicable, by: <agent_registry id|human>, at: <YYYY-MM-DD HH:MM>, reason: <str, required for not_applicable>}. No proof fields: the proof receipt stays in BO-3500c-1's proof_receipts[]. signed_off on a kind-code item is refused unless the record declares its test obligation (test_spec, or test_required false with test_rationale). The signoff skill (ACD-1800b-1b) writes this exact shape onto the AC instead of the ticket body."
 expects_from:
   ac_id: ACD-1800a-1
-  contract: "deliverables[] checklist field ({kind, craft}) onto which each per-deliverable sign-off slot attaches."
+  contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, kind resolved by $ref to the shared change_target $defs enum (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram, no tests), craft an id from config/agent_registry.json. Each item is the attachment point of one sign-off slot."
 test_spec:
   - name: test_signoff_record_stored_on_requirement
     target_dir: unit_tests/ac_store/
-    framework: unittest
-    type: unit
-    description: "Recording a code-deliverable sign-off stores a record on the AC record itself."
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Write a yaml.safe_dump record with deliverables code, documentation and diagram (a test_spec declared) to a tmp store file, call the deliverable_signoff write function to sign the code item, then re-read the YAML FROM DISK and assert the code item now carries signoff {status: signed_off, by, at}. No ticket file is involved."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_signoff_record_captures_who_and_when
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "The stored sign-off record carries `by` and `at`."
+    angle: criterion
+    description: "The stored sign-off carries `by` (an agent_registry id or a human author) and `at` in local YYYY-MM-DD HH:MM; a status not_applicable without `reason` is refused, with `reason` it is accepted; an `at` in another format is refused."
+    proves_clause: "And the record identifies who signed it and when,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_signoff_not_written_to_ticket_body
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "Recording a sign-off does not write to the grouping ticket body."
+    angle: criterion
+    description: "Put a grouping ticket markdown file in the tmp tree beside the AC store, record a sign-off, and assert the ticket file is byte-identical afterwards and the sign-off exists only in the AC YAML."
+    proves_clause: "And the record is stored on the requirement, not in the body of the grouping ticket,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_sibling_deliverable_slots_remain_independent
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "After signing the code deliverable, the tests and docs slots remain present and unsigned."
+    angle: seam
+    description: "After signing the code deliverable, the documentation and diagram slots remain present, in their original order and still unsigned (no signoff, or status needed), and every other field of the record is unchanged. Compare the parsed record before and after, excluding only the code item's signoff."
+    proves_clause: "And each of the other two deliverables retains its own independent, still-unsigned slot."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_signed_off_code_slot_is_refused_when_no_test_obligation_is_declared
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "GATE, over the one record-level check function in deliverable_signoff.py and the write function. A code item with status signed_off is refused when the record has no test_spec and no test_required: false, and when it has test_required: false with a blank or missing test_rationale. It is accepted with a non-empty test_spec, or with test_required: false plus a real test_rationale. A documentation or diagram item signed_off with no test obligation is accepted, a code item with status needed or not_applicable (with reason) is accepted, and the refused write leaves the file on disk unchanged. The obligation predicate must be the repo's existing one (the test_spec / test_required false plus reason-present rule the commit hook already applies), not a restated copy: the test feeds the same borderline test_rationale values (whitespace only, a copied reason) to the hook's rule and to this check and asserts the same verdict. Concern kept on record: validate_test_contract in _ac_schema_validators.py only fires for an approved, unbuilt leaf code AC, so the sign-off check cannot call it as is. A sign-off is never evidence that tests pass, so the test also asserts a signed_off code item does not change done-proof."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+    must_catch:
+      - drop the kind is code condition
+      - drop the status is signed_off condition
+      - drop the test obligation is declared condition
+      - the gate always allows
+  - name: test_signoff_with_a_proof_key_is_refused_and_no_receipt_is_copied
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: "Each of instrument, invocation, outcome, condition_a, condition_b, difference (alone, and all together) on a signoff makes the record-level check refuse it, naming the key, and the write function refuses to store it. A signoff holding only status, by, at and reason is accepted. Nothing in the write path reads or writes proof_receipts."
+    proves_clause: "And the record identifies who signed it and when,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_signoff_schema_def_is_optional_and_refuses_proof_keys
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "Load the real config/ac_store_schema.json and validate yaml.safe_dump copies of a real store record with jsonschema: no deliverables stays valid, a deliverable with no signoff is valid, a well-formed signoff is valid, a proof key, a status outside needed|signed_off|not_applicable, and an `at` that is not YYYY-MM-DD HH:MM are each refused. The sign-off shape is one named $defs entry that the deliverables items reference (never a second copy of the item shape). Needs ACD-1800a-1's deliverables[] and shared $defs; the shipped schema has neither today."
+    proves_clause: "And the record identifies who signed it and when,"
+    code_file: config/ac_store_schema.json
+  - name: test_signoff_refusals_fire_in_check_ac_schema_with_and_without_jsonschema
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Load check_ac_schema from templates/scripts/commit_guardian/ fresh as test_acd_200b_2.py does and call _validate_file with repo_root on yaml.safe_dump records. Run it twice per record: with validate_with_jsonschema patched to raise ImportError (the validate_manually fallback runs) and unpatched (jsonschema ran). A signed_off code item without a test obligation and a signoff carrying a proof key each produce an error in BOTH runs; a well-formed record produces none. A check placed only in validate_manually passes the unpatched run and fails here."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: templates/scripts/commit_guardian/check_ac_schema.py
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_validate_ac_schema_refuses_the_same_signoffs_with_and_without_a_schema
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Call scripts/ac_store/validate_ac_schema._validate_file on the same records, once with a loaded schema and once with schema=None (what main() passes when jsonschema is not importable). Both refuse the code-slot-without-obligation and proof-key records and accept the well-formed one, because the check is called unconditionally and not inside the schema branch."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/ac_store/validate_ac_schema.py
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_commit_hook_refuses_bad_signoffs_and_accepts_a_good_one
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "templates/scripts/commit_guardian/check_ac_schema.py as a subprocess"
+    description: "Run check_ac_schema.py as a subprocess in a tmp repo (HOOK_ROOT, HOOK_TEST_STAGED_FILES, HOOK_NO_GIT=1, as test_acd_200b_2.py does) over records with a signoff: a code item signed_off with no test obligation, and a proof key on a signoff, exit non-zero and the output names the item and the reason; a well-formed signed record exits 0."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: templates/scripts/commit_guardian/check_ac_schema.py
+  - name: test_both_gates_give_the_same_verdict_for_every_signoff_record
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "scripts/ac_store/validate_ac_schema.py as a subprocess, compared with the hook subprocess"
+    description: "Run validate_ac_schema.py as a subprocess (cwd = tmp repo) over the same record matrix as the hook test and assert, record by record, the same accept/refuse verdict as the hook (exit code zero versus non-zero). The matrix covers well-formed, code-without-obligation, proof key, bad status and a legacy record with no deliverables."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/ac_store/validate_ac_schema.py
+  - name: test_bridge_fails_closed_when_the_signoff_module_cannot_be_loaded
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Load check_ac_schema fresh and make deliverable_signoff unimportable for the bridge (point _ac_store_locator at an empty tmp directory, or set sys.modules['deliverable_signoff'] to None). A record whose deliverables carry a signoff is refused with a message naming deliverable_signoff; a record with deliverables and no signoff, and a legacy record with no deliverables, yield no error from the bridge. _declared_files_bridge.py fails open and returns [], so a bridge copied from it passes the second assertion and fails the first."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: templates/scripts/commit_guardian/_deliverable_signoff_bridge.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_deployed_check_ac_schema_hook_finds_deliverable_signoff
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: "Request shared_reference_layout (marker shared_layout_reader). Assert scripts/ac_store/deliverable_signoff.py is deployed beside the other ac_store modules and that scripts/ac_store/AC_STORE_DEPLOY_MAP names it exactly once, then run the DEPLOYED check_ac_schema hook over a code-signed-off-without-obligation record and assert it exits non-zero naming the sign-off rule and not with ModuleNotFoundError or a fail-closed 'module cannot be loaded' message. Never spawn a build.py of its own."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/build_phases_ac_store.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_2_hold_report.py
+  - name: test_legacy_records_without_deliverables_stay_valid
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run validate_ac_schema.py as a subprocess over the real docs/acceptance-criteria/ac-driven-dev folder (and over a tmp copy of a record with no deliverables) and assert exit 0 with an `OK: all N` line where N is greater than zero, so the run is not a no-op. No existing record carries deliverables[] or signoff, so the new optional structure must not change any verdict."
+    proves_clause: "Then a sign-off record for the code deliverable is stored on the requirement itself,"
+    code_file: scripts/ac_store/validate_ac_schema.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/deliverable_signoff.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/build_phases_ac_store.py
+  - config/ac_store_schema.json
+  - templates/scripts/commit_guardian/_deliverable_signoff_bridge.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - templates/scripts/commit_guardian/_declared_files_bridge.py
+  - templates/scripts/commit_guardian/_ac_schema_validators.py
+  - templates/scripts/commit_guardian/_ac_test_rationale_validators.py
+  - unit_tests/ac_store/test_acd_200b_2.py
+  - unit_tests/ac_store/test_acd_2500c_2_hold_report.py
+  - unit_tests/ac_store/_rule_check_fixtures.py
+  - docs/acceptance-criteria/build-orchestration/BO-3500-buildable-by-any-craft/BO-3500c-1.yaml
+file_findings:
+  - file: config/ac_store_schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the schema where the signoff $defs entry and its deliverables[] reference belong, but today it holds no deliverables field and no $defs block, so the change depends on ACD-1800a-1 landing first.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_ac_schema.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _validate_file is the commit gate and already makes one unconditional bridge call for declared_files after the jsonschema or validate_manually branch, which is the slot for the sign-off bridge call.
+    decision: null
+  - file: scripts/ac_store/validate_ac_schema.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its _validate_file is the agent-side gate and calls the declared_files seam unconditionally after the schema branch, so the sign-off check can sit beside that call and run when schema is None.
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines AC_STORE_DEPLOY_MAP at line 83, the tuple that must gain the deliverable_signoff.py entry beside declared_files.py.
+    decision: null
+file_findings_opened_files:
+  - config/ac_store_schema.json
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/build_phases_ac_store.py
 origin_agent: it-po
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision D3 (recorded on BO-3500c-2) and ACD-1800a-1: a test is never a deliverable kind; the obligation to test travels with the code deliverable. The criteria's example checklist listed 'a code item, a tests item, and a documentation item', which contradicted that decision. Replaced the tests item with a diagram item, so the three items are all kinds the vocabulary allows (code, docs, diagram). The behaviour is unchanged: a sign-off for one deliverable is stored on the requirement with who and when, and the other two deliverables keep their own independent, unsigned slots. criteria only; it_requirements, test_spec and readiness are left to the IT PO and test-designer stages. Still stale after this pass: test_spec test_sibling_deliverable_slots_remain_independent says 'the tests and docs slots'."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Re-derived the IT PO fields against the BA's code/documentation/diagram checklist and decisions D3, D6 and ACD-1800a-1's {kind, craft} deliverables. criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: kind is ACD-1800a-1's shared $defs enum, referenced; the sign-off holds no proof content and the receipt stays in BO-3500c-1's proof_receipts[] (D6); signed_off on a code slot is refused unless the record declares its test obligation, and a sign-off never replaces the done-proof gate (D3); the checks are called unconditionally from both commit gates through a fail-closed bridge; AC_STORE_DEPLOY_MAP named in scripts/build_phases_ac_store.py; the normative shape moves from docs/reference/ac-schema.md (774 lines, over the doc-length limit) to a named $defs entry in config/ac_store_schema.json, prose to ACD-1800b-3 on a planned page. declared_files added (it had none). estimated_complexity M -> L (six files). delivers_to and expects_from restated to match. Still stale, for the test-designer: test_sibling_deliverable_slots_remain_independent says 'the tests and docs slots' (now documentation and diagram), and test_spec has no test for the code-slot refusal, the no-proof-keys refusal, the both-gates verdict or the deployed hook."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Decision on the test-designer's finding about the test-obligation rule (assignment stands). check-ac-schema's validate_test_contract fires only for an approved, unbuilt leaf code AC, and it lives in commit_guardian, which deliverable_signoff.py in scripts/ac_store must not import from. The it_requirement now names the source of the predicate: a non-empty test_spec, or test_required: false with a rationale that is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py accepts, imported inside ac_store. The helper is read, not edited, so declared_files is unchanged; a deploy entry, if one is needed, goes in the already-declared scripts/build_phases_ac_store.py. criteria, readiness and test_spec untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -82,3 +275,10 @@ notes: |
   signing off is in ACD-1800b-1b. SUPERSESSION INTENT carried from the parent:
   replaces the sign-offs-in-ticket clause of ACD-400b-4 (do NOT edit ACD-400b-4 here;
   governance records the supersession separately).
+
+  USER DECISIONS, 2026-12-23 (final gate). Approved, priority medium. depends_on gains
+  ACD-1800a-1, because the deliverables[] field and the shared change_target $defs this
+  slot attaches to are created there and are not on main yet. The rule that a signed_off
+  status needs a declared test obligation covers kind code only (D3 as written); schema,
+  pipeline and config can be added later if a gap shows up. This record is no longer on
+  the BO-3500 build path: BO-3500c-1 keeps its receipt in proof_receipts (D6).
