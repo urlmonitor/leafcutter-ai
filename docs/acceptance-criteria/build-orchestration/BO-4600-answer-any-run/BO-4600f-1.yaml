@@ -1,0 +1,74 @@
+id: BO-4600f-1
+title: "Stage 1: Each entry of the run list carries a readable name, its finished and total steps, and what the run waits for"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds three runs:
+      planning run human-work-hub-20261222, started with the subject "human work hub in Atlas", with
+        4 of its 19 steps finished, waiting for a person at the step that reviews the mock data,
+      build run pf-tq-700-run-tests-20261221, started for "one shared test-run step (TQ-700)", with
+        2 of its 7 steps finished and the step "Build ACs" running,
+      planning run pf-20261222-c5b1, started without a recorded subject, with 5 of its 13 steps
+        finished,
+  When an agent session, the Atlas screen and a terminal each ask for the run list,
+  Then human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+    19 steps, and names the person and the review of the mock data as what it waits for,
+  And pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+    the progress 2 of 7 steps,
+  And pf-20261222-c5b1 carries its run id as its name, never an empty name,
+  And a step that was skipped counts as finished and a step that has not started never does,
+  And all three callers receive the same names, progress and waiting lines,
+  And producing them starts no step, calls no model and changes no run file.
+depends_on:
+  - BO-4600f
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes read-run-list, scan-runs-overview."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: "Name, progress and waiting line of each run."
+  - agent: frontend-coder
+    ac_id: BO-4600g-3
+    contract: "Name and progress of the run."
+expects_from:
+  - ac_id: DK-900e-2
+    contract: "The one project-wide run list, which this AC extends with new fields without renaming any."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600f-1-i
+  - BO-4600f-1-ii
+  - BO-4600f-1-iii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New fields on the answer of DK-900e-2: display name, progress (done, total, unit), waiting line.
+    They are produced once, by the run command; Atlas computes none of them (user decision 2026-12-22).
+  - ASSUMPTION: the name is the kind of work plus the subject recorded at start, not a new thing a
+    person types. No source says who writes the name.
+  - OPEN for the IT-PO: the total of a route that branches (plan_feature has 11, 13 or 19 steps in
+    the mock data) is the number of steps on the path the run has taken so far; it may change once,
+    when triage picks the path.

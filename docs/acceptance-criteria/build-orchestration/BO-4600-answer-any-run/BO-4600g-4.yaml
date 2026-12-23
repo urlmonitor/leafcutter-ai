@@ -1,0 +1,62 @@
+id: BO-4600g-4
+title: "Stage 1: In Atlas the person goes down into a step that is itself a graph, level by level to a part's attempts, and back up"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has the step "Build ACs" with 70 parts, one of them is
+    TQ-700b-4 with 7 steps, and its step "Code (coder)" holds two attempts,
+  When the person opens "Build ACs", then TQ-700b-4, then "Code (coder)",
+  Then "Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its 7
+    steps with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running,
+  And every status, count and progress is the one the run's status gives,
+  And the last level names the whole way down: the run, Build ACs, TQ-700b-4, Code (coder),
+  And going up one level shows TQ-700b-4 again,
+  And opening the address of the last level in a new tab shows that same level,
+  And a step that holds no graph offers no way down.
+depends_on:
+  - BO-4600g
+  - BO-4600g-3
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node drill-into-subgraph."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: "Status, counts and progress of every level and its parts."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600g-4-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the drill-down. That sub-graphs run inside the parent's run is ACD-2600e-2's and is not
+    needed to build this screen: build runs have sub-graphs too.

@@ -1,0 +1,53 @@
+id: BO-4700a-1-i
+title: "Stage 3: A step with unknown token counts or a model without a price has an unknown cost, and every total that holds it is marked incomplete"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run A has two live model steps, one costing 0.0024 dollars and one whose provider sent no
+    token counts,
+  And run B has two live model steps, one costing 0.0024 dollars and one with known counts on a model
+    that is not in the price list,
+  When any caller reads the cost of each run,
+  Then in both runs the second step's cost reads unknown with its reason, and never 0,
+  And the cost of both runs reads 0.0024 dollars and incomplete, naming the step that is missing,
+  And the token total of run A is incomplete and that of run B is complete.
+depends_on:
+  - BO-4700a-1
+  - DK-900c-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes usage-incomplete, read-run-cost."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700a-2-i
+    contract: "Unknown costs and the incomplete totals with the missing step."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Missing counts are DK-900c-1-i's; the missing price is an addition: a new model is the usual way
+    a price list goes out of date.

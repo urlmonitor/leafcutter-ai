@@ -1,0 +1,62 @@
+id: BO-4600g-5
+title: "Stage 1: How-to: read the Atlas run screen, from the list down to a nested step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the guide for driving a run,
+  When a reader who wants to know what is running follows its part on the Atlas run screen,
+  Then it takes them, in order, through: opening the screen; the six states and what a marker beside
+    a state means; finished and total steps and the line that counts criteria; what a run waits for;
+    where the priority comes from and that it cannot be changed there; opening a run; going down into
+    a nested step and back up,
+  And it says what the screen shows when a run cannot be read, when the run index is unavailable and
+    when the run list is unavailable,
+  And every screenshot comes from a real run,
+  And it needs nothing from answering, starting or stopping runs in Atlas,
+  And it extends the existing guide instead of adding a second one.
+depends_on:
+  - BO-4600g
+  - BO-4600f-4
+  - BO-4600g-3
+  - BO-4600g-4
+  - DK-900f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: related
+    status: exists
+    relevance: "Nodes scan-runs-overview, open-run-detail, drill-into-subgraph."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to:
+  - agent: documentation-expert
+    ac_id: BO-4600i-2
+    contract: "The guide's part on reading the run screen, which this AC continues."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - documentation_triggers how-to on BO-4600g. BO-4600b-4 also needs acting in Atlas, so it cannot
+    ship with Stage 1; this AC covers reading only and BO-4600b-4 extends it.

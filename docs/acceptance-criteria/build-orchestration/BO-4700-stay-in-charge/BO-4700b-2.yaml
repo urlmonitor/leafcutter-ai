@@ -1,0 +1,64 @@
+id: BO-4700b-2
+title: "Stage 3: The person resumes a paused run, and it goes on at the step where it stopped, under the same id and in the same workspace"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused before author-itpo with three steps finished,
+  When the person resumes it through Atlas,
+  Then the resume is recorded with the person, the channel Atlas and its time, and the marker paused
+    is gone,
+  And the run's workspace is checked, and made again if it is missing, before any step runs,
+  And the run reads running and goes on at author-itpo under the same run id,
+  And none of the three finished steps runs again,
+  And a second resume of the same pause is refused and starts no second process.
+depends_on:
+  - BO-4700b
+  - BO-4700b-1
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node resume-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.5."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700b-4
+    contract: "The resume and its answer."
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "The one resume command that continues a run at a recorded step."
+  - ac_id: BO-4700b-1
+    contract: "The open pause with the step to resume at."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700b-2-i
+  - BO-4700b-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 6.5: person check, route check, record and clear the pause, workspace,
+    continue, in this order. There is no separate "unpause" command.

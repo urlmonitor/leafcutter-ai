@@ -1,0 +1,70 @@
+id: BO-4600g-3
+title: "Stage 1: Opening a run in Atlas shows its steps in order, where it is now, its workspaces and its last change, at an address that can be shared"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given finalize run fin-atlas-localhost-bind-20261222 completed its 8 steps and used two workspaces
+    that are cleared,
+  And planning run human-work-hub-20261222 waits at its step "Review the mock data",
+  When the person opens each of them from its row on the Atlas run screen,
+  Then the finalize run shows its 8 steps in run order, each with its status and whether a person, a
+    model, Jev or code does it, both workspaces with kind, branch, folder and the state cleared, and
+    who or what changed its state last, when and why,
+  And the planning run marks "Review the mock data" as the step it is at now,
+  And opening the address of either run in a new tab shows the same run,
+  And closing the run returns to the run screen,
+  And opening a run starts nothing and changes no run file.
+depends_on:
+  - BO-4600g
+  - BO-4600a-1
+  - BO-4600f-1
+  - BO-4600f-3
+  - BO-4600g-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-run-detail."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-1
+    contract: "Name and progress of the run."
+  - ac_id: BO-4600f-3
+    contract: "Every workspace with kind, branch, folder and state."
+  - ac_id: BO-4600g-2
+    contract: "Who or what changed the state last, when and why."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600g-3-i
+  - BO-4600g-3-ii
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The step list and its order come from DK-900e-2; a failed run's step, cause and
+    remedy are BO-4600g-3-ii's; the restart action is BO-4600a-5's (Stage 3).

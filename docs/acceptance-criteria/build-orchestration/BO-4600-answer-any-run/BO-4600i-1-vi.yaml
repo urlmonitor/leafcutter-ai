@@ -1,0 +1,51 @@
+id: BO-4600i-1-vi
+title: "Stage 2: If the pull request was already merged or closed when the person requests changes, no rework starts and the run ends saying what it found"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 waits on "Merge pull request 1602?",
+  And case A: pull request 1602 was merged on GitHub in the meantime,
+  And case B: it was closed there without a merge,
+  When the person answers request changes with the feedback "Name the refused criterion in the
+    message." in each case,
+  Then the feedback is recorded, but no rework step starts and no model is called,
+  And nothing is added to the branch and no pull request is opened or opened again,
+  And the run reads completed and names, in case A, that the pull request was already merged, and in
+    case B that it was closed without a merge, and in both that the feedback was not worked in.
+depends_on:
+  - BO-4600i-1
+  - BO-4600i-1-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - BO-4600i-1-ii covers the same two cases for the answer merge. Own test: a check made only before a
+    merge lets the run work on a branch whose pull request is already gone.

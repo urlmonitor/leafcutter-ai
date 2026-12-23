@@ -1,0 +1,53 @@
+id: BO-4700d-3-i
+title: "Stage 3: Of two lowered runs in one group, the one lowered last stands first; lowered together, the earlier start stands first"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the four runs of BO-4700d-3 at their first places, before any priority was lowered,
+  And case A: pf-tq-700-run-tests-20261221 is lowered to medium at 09:10 and pf-20261222-4d1a, started
+    2026-12-22 07:20, is lowered to medium at 09:25,
+  And case B: both are lowered to medium by one and the same change at 09:10,
+  When any caller asks for the run list in each case,
+  Then in case A the order is wf_9e362833-4f2, pf-20261222-4d1a, pf-tq-700-run-tests-20261221,
+    isolated-ba-evaluation-20261220,
+  And in case B it is wf_9e362833-4f2, pf-tq-700-run-tests-20261221, pf-20261222-4d1a,
+    isolated-ba-evaluation-20261220,
+  And the order in case A is the same whether or not anyone asked for the list between 09:10 and 09:25.
+depends_on:
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - Case A follows from the user's rule: each lowered run goes to the top at the moment it is lowered.
+    Case B (confirmed by the user, 2026-12-23): with equal times the start time decides.
+  - Own test: remembering only that a run was lowered, and not when, passes BO-4700d-3 and fails case A.
+  - Two raised runs are BO-4700d-3-v.

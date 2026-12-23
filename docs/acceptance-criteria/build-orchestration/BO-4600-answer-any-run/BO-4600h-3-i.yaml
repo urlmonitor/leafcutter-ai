@@ -1,0 +1,53 @@
+id: BO-4600h-3-i
+title: "Stage 2: When no question is open the hub says that nothing waits for you, and only when the list could really be read"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given case A: the list of open questions was read and holds none,
+  And case B: the list of open questions cannot be read,
+  When the person opens the hub in each case,
+  Then in case A it says that nothing waits for the person and links to the run screen,
+  And in case B it says that the questions are unavailable and offers to try again, and does not say
+    that nothing waits.
+depends_on:
+  - BO-4600h-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node inbox-empty."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: a hub that treats a failed read as an empty list tells the person they are done while
+    runs wait.

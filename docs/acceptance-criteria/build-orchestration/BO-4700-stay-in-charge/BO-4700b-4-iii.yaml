@@ -1,0 +1,58 @@
+id: BO-4700b-4-iii
+title: "Stage 3: A run whose process is gone says so in Atlas and offers to continue it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser, planning run pf-20261222-c5b1 that reads running although its process is
+    gone and that asks nothing, and build run pf-tq-700-run-tests-20261221 whose process is alive,
+  When the person opens the Atlas run screen,
+  Then pf-20261222-c5b1 reads running, says that its process is gone and offers to continue it,
+  And pf-tq-700-run-tests-20261221 offers no such action,
+  And when the person continues pf-20261222-c5b1, the action is confirmed at once and the run no
+    longer says that its process is gone.
+depends_on:
+  - BO-4700b-4
+  - DK-900f-2
+  - BO-4600e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes continue-after-crash, restart-failed-run."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: DK-900f-2
+    contract: "Whether the run's process is alive and whether it can be continued."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Continuing is DK-900f-2's, keeping or repeating the interrupted attempt BO-4600e-2's, restarting
+    a failed run BO-4600a-5's and BO-4600b-2's. New: only the display and the action here.

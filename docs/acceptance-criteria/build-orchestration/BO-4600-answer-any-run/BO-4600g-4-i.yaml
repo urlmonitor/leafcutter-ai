@@ -1,0 +1,59 @@
+id: BO-4600g-4-i
+title: "Stage 1: When one part of a bigger job failed, the drill-down shows which part, at which step and why, while the job and the other parts keep their own status"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given bigger job bf-20261222-01a4 runs the planning parts "CSV export", "PDF export" and "Print
+    view", and "PDF export" stopped as failed and restartable at its business-analyst step because
+    its provider is unavailable,
+  When the person opens the job in Atlas,
+  Then the job reads running,
+  And "PDF export" reads failed and restartable, with its business-analyst step, the cause provider
+    unavailable and the remedy in full,
+  And "CSV export" reads done and "Print view" reads running,
+  And opening "PDF export" shows its steps with the business-analyst step marked as the failed one.
+depends_on:
+  - BO-4600g-4
+  - BO-4600g-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node failed-part."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600g-1-ii
+    contract: "The failed part with its step, cause, remedy and whether it can be restarted."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - That the other parts keep going is ACD-2600e-3's, restarting only the failed part ACD-2600e-3-i's.
+    This AC only shows a recorded run in that state and does not wait for either.

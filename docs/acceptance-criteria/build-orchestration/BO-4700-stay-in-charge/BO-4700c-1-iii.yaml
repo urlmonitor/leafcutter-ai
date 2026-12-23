@@ -1,0 +1,49 @@
+id: BO-4700c-1-iii
+title: "Stage 3: An agent session can neither archive nor unarchive a run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run A is completed and in the normal list, and run B is completed and archived,
+  When an agent session asks to archive run A and to unarchive run B,
+  Then both requests are refused because they did not come through a person channel,
+  And run A is still in the normal list and run B still archived.
+depends_on:
+  - BO-4700c-1
+  - BO-4700c-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes archive-run, unarchive-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 7.3."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 7.3: an agent session must not hide a run from the person's view.

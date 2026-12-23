@@ -56,6 +56,8 @@ amended_by: []
 superseded_by: null
 covered_by:
   - BO-4600a-1-i
+  - BO-4600a-1-ii
+  - BO-4600a-1-iii
 implemented_by: []
 change_target: ui
 risk_surface: contract_boundary

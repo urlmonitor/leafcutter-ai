@@ -1,0 +1,71 @@
+id: BO-4700a-1
+title: "Stage 3: Each model step and the run carry an estimated cost in US dollars, with the price list and date it is based on"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given completed run run-bcb0b6ce3bd04c6b has two live model steps and five steps without a model:
+      "Classify the intent" on claude-haiku-5-5 with 9,305 input, 1,144 output, 29,729 cache-read
+        and 4,971 cache-write tokens,
+      the step in which the host writes the ideas, on claude-sonnet-5-6, with 47,218 input, 4,191
+        output, 165,460 cache-read and 17,829 cache-write tokens,
+  And the price list of 2026-12-22 gives, in dollars per million input, output, cache-read and
+    cache-write tokens, 0.10, 0.50, 0.01 and 0.125 for claude-haiku-5-5 and 2.00, 10.00, 0.10 and
+    2.50 for claude-sonnet-5-6,
+  When an agent session, the Atlas screen and a terminal each read the cost of the run,
+  Then the first step costs 0.0024 dollars, the second 0.1975, each of the other five 0, and the run
+    0.1999,
+  And the cost is marked as an estimate and names the source and the date of the price list,
+  And all three callers receive the same figures,
+  And the token counts are exactly those of DK-900c-2.
+depends_on:
+  - BO-4700a
+  - DK-900c-1
+  - DK-900c-2
+  - DK-900e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-run-cost."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700a-2
+    contract: "The estimated cost per step and run with price source and date."
+expects_from:
+  - ac_id: DK-900c-1
+    contract: "Four token counts and the model of each live model step."
+  - ac_id: DK-900c-2
+    contract: "The per-step breakdown and the run's token totals."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700a-1-i
+  - BO-4700a-1-ii
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: no AC covers dollars. Tokens stay DK-900c's and are not measured again.
+  - The estimate is what the same tokens would cost through the API; runs on a subscription carry no
+    real price per call.
+  - OPEN for the IT-PO: the usage record holds one cache-write count and no storage time; the mock
+    data prices it as the 5-minute kind. Which price applied to an old run after a price change is
+    answered by the date it names; a stored price per run would be a further field.

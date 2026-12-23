@@ -1,0 +1,83 @@
+id: BO-4700d-3
+title: "Stage 3: A run whose priority was really changed stands at the top of its new group when it was lowered and at the end when it was raised, for every caller"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the unfinished runs wf_9e362833-4f2 (high) at place 1, pf-tq-700-run-tests-20261221 (high,
+    started 2026-12-21 21:40) at place 2, pf-20261222-4d1a (high) at place 3 and
+    isolated-ba-evaluation-20261220 (medium, started 2026-12-20 22:58) at place 4,
+  And the 69 high criteria of pf-tq-700-run-tests-20261221 are changed to medium on its branch
+    ac/tq-700-run-tests on 2026-12-22 at 09:10,
+  When an agent session, the Atlas screen and a terminal each ask for the run list,
+  Then all three receive pf-tq-700-run-tests-20261221 as medium at place 3, ahead of
+    isolated-ba-evaluation-20261220 at place 4 although that run started earlier,
+  And wf_9e362833-4f2 stays at place 1 and pf-20261222-4d1a moves up to place 2,
+  And the run command remembers the last change of each run's priority, lowered or raised: here from
+    high, to medium, on 2026-12-22 at 09:10,
+  And a caller that asks later, from another workspace of the project and after every earlier process
+    has ended, receives the same order,
+  And inside one priority the runs whose last change was a lowering stand first, the latest lowering
+    at the top,
+  And all others follow in one queue, the earlier time first: the time of the raise for a run whose
+    last change was a raise, and the start time for a run whose priority never changed,
+  And runs with the same time stand by start time, the earlier first,
+  And asking for the list changes no criteria file and no file in a run's folder.
+depends_on:
+  - BO-4700d
+  - BO-4600f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-2
+    contract: "The priority, the order and the criteria they were read from."
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700d-3-i
+  - BO-4700d-3-ii
+  - BO-4700d-3-iii
+  - BO-4700d-3-iv
+  - BO-4700d-3-v
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - User decisions 2026-12-23: lowered = top of the new group, raised = end of the new group. EXTENDS
+    the order of BO-4600f-2 (priority, then start time). BO-4600f-2 stays as it is and does not depend
+    on this AC; as long as no priority was changed, both give the same order.
+  - This AC is the one written-out order inside a group. Its cases: raised BO-4700d-3-ii, two lowered
+    BO-4700d-3-i, two raised BO-4700d-3-v, a run that starts later BO-4700d-3-iii, what counts as a
+    change BO-4700d-3-iv. The preview uses the same order (BO-4700d-1).
+  - WHAT THE RUN COMMAND MUST REMEMBER, per run: the last priority it could read, and for the last
+    lowering or raise the priority before, the priority after and the time of the change. The criteria
+    show only today's priority, so the order cannot be worked out from them alone.
+  - WHERE is the IT-PO's choice, but not in the run's folder: BO-4600a-1 promises that reading the list
+    leaves every file there unchanged.
+  - The time is that of the change to the criteria on the branch the priority is read from, not the
+    time somebody first asked for the list (BO-4700d-3-i).
+  - CONSEQUENCE: a run that started before a raise but writes its first criteria after it stands ahead
+    of the raised run, because its start time counts.
+  - The change itself is made in the criteria files, outside Atlas. The order of the open questions
+    (BO-4600h-1) is not affected.

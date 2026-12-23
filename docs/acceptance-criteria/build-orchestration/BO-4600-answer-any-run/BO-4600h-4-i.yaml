@@ -1,0 +1,56 @@
+id: BO-4600h-4-i
+title: "Stage 2: Where Atlas cannot take the answer, the hub shows the whole question without answer buttons and names the terminal command"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given Atlas in this install cannot take answers for decision runs, and decision run
+    run-3e91d07a5c2b48f1 waits for a ranked choice among three options,
+  When the person opens its question in the hub,
+  Then the question, the three options with their consequences and the context are shown in full,
+  And no answer button is offered,
+  And the exact terminal command to answer it is shown, and Atlas is not named as a place to answer,
+  And once the person has answered in the terminal, the question is no longer in the hub's list.
+depends_on:
+  - BO-4600h-4
+  - DK-1000c-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node atlas-cannot-answer."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: DK-1000c-1-i
+    contract: "Where to answer: the terminal command always, Atlas only when it can take the answer."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-1000c-1-i decides where to answer; this AC only shows it.

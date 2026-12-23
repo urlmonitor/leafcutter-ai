@@ -1,0 +1,68 @@
+id: BO-4700b-4
+title: "Stage 3: From Atlas the person pauses a running run and resumes a paused one, and each action is confirmed at once"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser, build run pf-tq-700-run-tests-20261221 running and
+    isolated-ba-evaluation-20261220 paused,
+  When the person pauses the first and resumes the second in Atlas,
+  Then each action is confirmed with the run command's answer before the run takes a further step,
+  And the first reads running with the marker pausing, and says that the current step finishes first,
+  And the second reads running without the marker paused,
+  And a control the run's status gives as not usable is shown switched off with its reason,
+  And Atlas itself writes no run file.
+depends_on:
+  - BO-4700b
+  - BO-4600f-4
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4700b-3
+  - BO-4600b-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes pause-run, resume-run."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700b-1
+    contract: "The pause and its answer."
+  - ac_id: BO-4700b-2
+    contract: "The resume and its answer."
+  - ac_id: BO-4700b-3
+    contract: "Which control can be used, and why not."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700b-4-i
+  - BO-4700b-4-ii
+  - BO-4700b-4-iii
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Start, cancel and restart from Atlas are BO-4600b-2's and are not written again.

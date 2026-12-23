@@ -1,0 +1,67 @@
+id: BO-4700c-1
+title: "Stage 3: The person archives a finished run, which hides it from the normal list for every caller and deletes nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a completed run fin-atlas-localhost-bind-20261222, a cancelled run and a failed run that
+    cannot be restarted,
+  When the person archives each of them,
+  Then an agent session, the Atlas screen and a terminal that ask for the run list no longer receive
+    them,
+  And when a caller asks for the archived runs too, all three are listed with the marker archived and
+    the same state as before,
+  And status, result and token counts of each can still be read by its run id,
+  And each run records who archived it, through which channel and when,
+  And no run file, branch, pull request or workspace is deleted, moved or cleared.
+depends_on:
+  - BO-4700c
+  - DK-900e-2
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node archive-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 7.1, 7.2, 7.4, 7.5."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700c-2
+    contract: "The archive and the list with or without archived runs."
+expects_from:
+  - ac_id: DK-900e-2
+    contract: "The one run list, which leaves archived runs out unless asked for them."
+  - ac_id: DK-900f-1
+    contract: "The person channels and their proof."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700c-1-i
+  - BO-4700c-1-ii
+  - BO-4700c-1-iii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 section 7. There is no delete. DK-900e-2 and BO-4600a-1 say "every run"; by
+    7.4 that now means every run that is not archived. Reported to the caller.

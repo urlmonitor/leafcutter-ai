@@ -1,0 +1,53 @@
+id: BO-4700b-2-ii
+title: "Stage 3: If the workflow changed while the run was paused, the resume is refused and the pause stays as it was"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused before author-itpo, and since then an update
+    installed a planning route with an additional step,
+  When the person resumes it,
+  Then the resume is refused before the workspace is checked and before any step runs, naming the
+    run, the route and both versions as BO-4600e-1-i does,
+  And the run still carries the same open pause, with its first time and the same step to resume at,
+  And the pause still keeps the workspace.
+depends_on:
+  - BO-4700b-2
+  - BO-4600e-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node route-changed."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.5."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - BO-4600e-1-i covers a failed run. Own test: clearing the pause before the route check would leave
+    a run that is neither paused nor running.

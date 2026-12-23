@@ -1,0 +1,60 @@
+id: BO-4700b-1-iv
+title: "Stage 3: A paused run keeps its workspace: no clearing removes it until the run is resumed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - worktree_manager
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused by the person before author-itpo and works in the
+    workspace on branch ac/isolated-ba-evaluation, which holds no unsaved work,
+  When the workspace maker is asked to clear that workspace, by a person, by a workflow and by the
+    regular clean-up,
+  Then each time the workspace is kept, with a paused run as the reason, naming the run, the step it
+    will resume at and the time of the pause,
+  And after the person has resumed the run, that pause no longer keeps the workspace.
+depends_on:
+  - BO-4700b-1
+  - BO-4600f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node pause-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.7."
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-3
+    contract: "The workspace the run records as its own."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 6.7. The clearing rules belong to the workspace lifecycle flow (branch
+    ac/workspace-lifecycle-redesign, unmerged); this AC adds only the pause made by a person. Check
+    for overlap when that branch merges.

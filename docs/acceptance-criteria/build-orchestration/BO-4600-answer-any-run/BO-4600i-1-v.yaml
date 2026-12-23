@@ -1,0 +1,63 @@
+id: BO-4600i-1-v
+title: "Stage 2: If working in the feedback fails, the run handles it like any other failure, and the merge question is asked only after the rework is finished"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the person requested changes on pull request 1602 and gr-build-0301 is working the feedback in,
+  And case A: the step that does the rework fails on every attempt, each time marked retryable,
+  And case B: the provider of that step is unavailable,
+  When the run handles the failure in each case,
+  Then in case A it is retried up to the retry limit and then waits for a person at the failure gate, as
+    BO-4600e-3 says,
+  And in case B the run stops as failed and restartable, as BO-4600e-1 says, and once the cause is fixed
+    and the run is resumed it continues at that step with the recorded feedback, without asking the
+    person for it again,
+  And in neither case does the run ask to merge pull request 1602 before the rework is finished,
+  And pull request 1602 stays open, is not merged and receives no unfinished work,
+  And when the person cancels the run instead, it reads cancelled and pull request 1602 is still open.
+depends_on:
+  - BO-4600i-1
+  - BO-4600i-1-iii
+  - BO-4600e-1
+  - BO-4600e-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node submit-answer."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - No failure behaviour of its own: retry is BO-4600e-3's, the failure gate and its answers
+    BO-4600e-5's, the restartable stop and the resume BO-4600e-1's, the cancel DK-900f-1-iv's.
+  - A commit that the shared step does not complete ends the run as failed (DK-900b-3-i). The pull
+    request then stays open and no longer appears among the open questions, as after leave open.
+  - Own test: falling back to the merge question after a failed rework would offer the person the
+    change they have just turned down.

@@ -1,0 +1,57 @@
+id: BO-4600h-1-i
+title: "Stage 2: A waiting question names the answers that were refused for it, with time, channel and reason"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given human-work-hub-20261222 waits at its mock-data review, which offers approve, edit and cancel,
+  And an agent session's "approve" was refused at 08:39 because it came through no person channel,
+  And "defer" from Atlas was refused at 08:40 because the question does not offer it,
+  When any caller reads the waiting question,
+  Then it names both refused answers in the order they came, each with its time, its channel, what
+    was submitted and the reason,
+  And the question is still open with the same three answers, and neither refused answer counts as an
+    answer,
+  And a question that had no refusals names none.
+depends_on:
+  - BO-4600h-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node answer-refused."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600h-4-ii
+    contract: "The refused answers with time, channel, submitted answer and reason."
+expects_from:
+  - ac_id: DK-900f-5
+    contract: "The refusal of an answer with its reason."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The refusals are DK-900f-1-i, DK-900f-1-iii and DK-900f-5-ii to -iv. DK-900f-5-iv writes no
+    ledger entry on a refusal, so the refused attempts must be kept somewhere other than the answer
+    ledger. Where is the IT-PO's choice.

@@ -1,0 +1,53 @@
+id: BO-4600f-1-i
+title: "Stage 1: A run that works through many criteria in one step also says how many of them are finished"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has 2 of 7 steps finished, and its running step
+    "Build ACs" holds one part per criterion, 39 of 70 finished,
+  And planning run human-work-hub-20261222 has no step that works per criterion,
+  When any caller asks for the run list,
+  Then pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line
+    "Build ACs" with 39 of 70 ACs,
+  And human-work-hub-20261222 carries no such line, and not a line reading 0 of 0.
+depends_on:
+  - BO-4600f-1
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, roll-up-status."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: "The finished and total criteria line."
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: "The finished and total counts of each sub-graph."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: 2 of 7 steps alone makes a run that is more than half done look barely started.

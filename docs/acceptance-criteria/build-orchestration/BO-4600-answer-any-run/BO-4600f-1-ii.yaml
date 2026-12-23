@@ -1,0 +1,55 @@
+id: BO-4600f-1-ii
+title: "Stage 1: Each entry of the run list says how many steps failed inside the run, at any depth, without counting an attempt that was tried again"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given bigger job bf-20261222-01a4 is running and one step failed inside its planning part "PDF
+    export", two levels below the run,
+  And build run pf-tq-700-run-tests-20261221 is running, and inside TQ-700b-4 the first coding
+    attempt left the tests red and a second attempt is running,
+  When any caller asks for the run list,
+  Then bf-20261222-01a4 carries 1 failed step,
+  And pf-tq-700-run-tests-20261221 carries 0 failed steps,
+  And the state of both runs still reads running.
+depends_on:
+  - BO-4600f-1
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, failed-part."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: "The number of failed steps inside the run."
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: "The status of every part at every level of a run."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - A failed sub-graph is not counted on top of its failed step: only the innermost failed step
+    counts, so one failure is never shown as three.

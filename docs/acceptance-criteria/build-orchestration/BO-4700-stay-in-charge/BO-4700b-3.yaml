@@ -1,0 +1,68 @@
+id: BO-4700b-3
+title: "Stage 3: A run's status says for each control whether it can be used now, and if not, why"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given six runs: one running, one waiting for a person on a question, one paused, one failed and
+    restartable, one completed, and one completed and archived,
+  When any caller asks for the status of each,
+  Then exactly these controls can be used:
+      running: pause and cancel,
+      waiting on a question: cancel,
+      paused: resume and cancel,
+      failed and restartable: resume and cancel,
+      completed: archive,
+      completed and archived: unarchive,
+  And each control that cannot be used names its reason, for example "Only a running run can be
+    paused.",
+  And a run marked pausing cannot be paused again,
+  And a control given as usable is not refused for the run's state when it is used at once.
+depends_on:
+  - BO-4700b
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4700c-1
+  - DK-900f-1-iv
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes pause-run, resume-run, cancel-run, archive-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700b-4
+    contract: "Which control can be used, and why not."
+  - agent: frontend-coder
+    ac_id: BO-4700c-2
+    contract: "Which control can be used, and why not."
+expects_from:
+  - ac_id: DK-900f-2
+    contract: "Whether a stopped run can be continued."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the same rule decides both the offer and the refusal, so the screen and the run command
+    cannot disagree. A run whose process is gone and that asks nothing can be resumed too.

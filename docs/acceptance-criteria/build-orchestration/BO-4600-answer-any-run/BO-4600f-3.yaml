@@ -1,0 +1,72 @@
+id: BO-4600f-3
+title: "Stage 1: The run list and the run's status name every workspace the run uses, with the kind and state the workspace maker gives"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - worktree_manager
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given finalize run fin-atlas-localhost-bind-20261222 used an authoring workspace on branch
+    ac/atlas-localhost-bind and a scratch workspace, and the maker has cleared both since,
+  And build run pf-tq-700-run-tests-20261221 uses one authoring workspace on branch ac/tq-700-run-tests
+    that is ready,
+  And decision run run-3e91d07a5c2b48f1 uses none,
+  When any caller asks for the run list and for the status of each run,
+  Then the finalize run names both workspaces in the order it got them, each with its kind (ac,
+    scratch), branch, folder and the state cleared,
+  And the build run names its one workspace with the kind ac, its branch, its folder and the state
+    ready,
+  And the decision run gives an empty set of workspaces and no branch,
+  And each kind is one of ticket, feature, ac, fastlane, epic and scratch, and each state is one of
+    creating, ready, clearing and cleared,
+  And reading them makes, changes and clears no workspace.
+depends_on:
+  - BO-4600f
+  - DK-900e-2
+  - DK-900e-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, open-run-detail."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: "The run's workspaces and branch."
+  - agent: frontend-coder
+    ac_id: BO-4600g-3
+    contract: "Every workspace with kind, branch, folder and state."
+  - agent: python-coder
+    ac_id: BO-4700b-1-iv
+    contract: "The workspace the run records as its own."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. The kinds and states come from the workspace maker's own answers (user decision 2026-12-22). That a
+    cleared workspace is remembered at all needs the run to record it; the workspace lifecycle tree
+    (branch ac/workspace-lifecycle-redesign, unmerged) may own the state list. Check at merge.
+  - One workspace can serve several runs; each of them names it.

@@ -1,0 +1,51 @@
+id: BO-4700e-1-i
+title: "Stage 3: A workflow that does not exist as a route yet is given as planned, without a start command"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the route decision is registered, and the workflow finalize_feature is announced but not
+    registered as a route,
+  When any caller asks for the workflows,
+  Then decision is given as available with its start command,
+  And finalize_feature is given as planned, with its title and no start command,
+  And once finalize_feature is registered, it is given as available without any other change to the
+    catalogue.
+depends_on:
+  - BO-4700e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node browse-blueprints."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700e-2
+    contract: "Which workflows are only planned."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - OPEN: no source says where an announced workflow is written down. Default: beside the registered
+    routes, marked as planned. The IT-PO decides.

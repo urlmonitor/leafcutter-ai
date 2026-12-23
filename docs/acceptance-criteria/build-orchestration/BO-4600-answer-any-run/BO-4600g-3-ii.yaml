@@ -1,0 +1,64 @@
+id: BO-4600g-3-ii
+title: "Stage 1: Opening a failed run shows the step it failed at, the cause, the remedy and whether it can be restarted"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 is failed and restartable at its step author-ba because the
+    provider codex was unavailable, with the remedy "The codex provider is unavailable; switch the
+    business-analyst provider in config or restore it, then run leafcutter resume.",
+  And planning run pf-20261221-9c3e is failed at its step gate-ba because its assignment changed while
+    it waited, cannot be restarted, and has the remedy "Start a fresh run on the current criteria, or
+    leave this one stopped.",
+  When the person opens each of them in Atlas, in a browser that is not paired,
+  Then pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+    the provider codex, the remedy in full and that the run can be restarted,
+  And pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and
+    that the run cannot be restarted,
+  And opening either run starts nothing and changes no run file.
+depends_on:
+  - BO-4600g-3
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-run-detail, failed-run-shown."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "The open failure of a run: step, cause, provider, remedy and whether it can be restarted."
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - New: BO-4600f-4 shows only the state and the marker restartable, BO-4600g-1-ii and BO-4600g-4-i only
+    a failed part. BO-4600a-5 shows the same facts for a whole run but also demands a restart action,
+    which works only in Stage 3 (BO-4600b-2).
+  - This AC says nothing about a restart action, so it still holds once BO-4600a-5 adds one.

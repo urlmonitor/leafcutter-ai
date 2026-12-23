@@ -1,0 +1,64 @@
+id: BO-4700c-2
+title: "Stage 3: In Atlas the person archives a finished run, shows the archived runs and brings one back"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser and completed run fin-atlas-localhost-bind-20261222 on the Atlas run screen,
+  When the person archives it,
+  Then the screen confirms it, says that nothing was deleted, and the run is no longer listed,
+  And when the person switches on "show archived", the run is listed among the finished runs with the
+    marker archived beside its state,
+  And when the person unarchives it and switches "show archived" off again, the run is still listed,
+  And nowhere does the screen offer to delete a run.
+depends_on:
+  - BO-4700c
+  - BO-4600f-4
+  - BO-4700c-1
+  - BO-4700c-1-ii
+  - BO-4700b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes archive-run, unarchive-run."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700c-1
+    contract: "The archive and the list with or without archived runs."
+  - ac_id: BO-4700c-1-ii
+    contract: "The unarchive."
+  - ac_id: BO-4700b-3
+    contract: "Which control can be used, and why not."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - "Show archived" is off each time the screen is opened. ASSUMPTION; the ADR only says that archived
+    runs are hidden by default.

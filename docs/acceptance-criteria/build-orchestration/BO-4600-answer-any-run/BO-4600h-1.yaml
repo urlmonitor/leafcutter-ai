@@ -1,0 +1,65 @@
+id: BO-4600h-1
+title: "Stage 2: The run command gives the open questions of all runs as one ordered list, most important and then oldest first"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given exactly these questions are open at 2026-12-22 08:45:
+      pf-20261222-4d1a (priority high) asks since 07:58 how to go on after a partial result,
+      run-3e91d07a5c2b48f1 (no priority) asks since 08:31 for a ranked choice,
+      human-work-hub-20261222 (no priority) asks since 08:38 for a review of its mock data,
+  And pf-20261222-7e20 is failed and restartable and asks nothing,
+  And wf_f8df284d-7cc is completed, its pull request is open on GitHub, and it asks nothing,
+  When an agent session, the Atlas screen and a terminal each ask for the open questions,
+  Then each receives exactly the first three, in that order: the highest priority first, within one
+    priority the oldest question first, and questions of runs without a priority last,
+  And each names its run, a title, the kind of question, its place and its age: 46, 14 and 7 minutes,
+  And neither pf-20261222-7e20 nor wf_f8df284d-7cc is in the list, because no run asked,
+  And nothing is read from git or GitHub to make the list.
+depends_on:
+  - BO-4600h
+  - DK-900e-2
+  - DK-1000c-1
+  - BO-4600f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-hub-inbox."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600h-3
+    contract: "The ordered list of open questions."
+expects_from:
+  - ac_id: DK-1000c-1
+    contract: "Decision runs in the same list, each with its waiting question."
+  - ac_id: BO-4600f-2
+    contract: "The priority of the run a question belongs to."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the order, the place, the title and the age. The questions themselves are DK-900e-2's and
+    DK-1000c-1's; this is a view of that one list, not a second waiting list.
+  - The approval of a pull request appears here only when the run asks it (BO-4600i-1).

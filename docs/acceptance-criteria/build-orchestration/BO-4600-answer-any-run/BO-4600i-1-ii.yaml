@@ -1,0 +1,49 @@
+id: BO-4600i-1-ii
+title: "Stage 2: If the pull request was already merged or closed elsewhere, the person's answer merges nothing and the run ends saying what it found"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 waits on "Merge pull request 1602?",
+  And case A: the person merged pull request 1602 on GitHub in the meantime,
+  And case B: the person closed it there without merging,
+  When the person answers merge in each case,
+  Then no second merge is tried and the pull request is not opened again,
+  And the run reads completed and names, in case A, that the pull request was already merged, and in
+    case B that it was closed without a merge,
+  And until the answer arrives the question stays open: no caller guesses its state from GitHub.
+depends_on:
+  - BO-4600i-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The question may outlive the pull request because nothing reads GitHub while the run waits
+    (user decision 2026-12-22).

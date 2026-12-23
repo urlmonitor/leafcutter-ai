@@ -1,0 +1,82 @@
+id: BO-4600i-1
+title: "Stage 2: A run that opened a pull request asks at its end whether to merge it, and merges only on the person's answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 has finished its work on branch ac/UXP-920a-1 and opened pull request
+    1602 for it,
+  When the run reaches its end,
+  Then it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the
+    address of the pull request and the state of its required checks at that moment,
+  And it offers exactly the answers merge, request changes and leave open, each with what it leads to,
+  And the question is in the one list of open questions like every other question,
+  And while it waits, pull request 1602 is not merged and no model is called,
+  And when the person answers merge, exactly pull request 1602 is merged once and the run reads
+    completed, naming the merge,
+  And when the person answers request changes with feedback, nothing is merged and the run works the
+    feedback in before it asks again,
+  And when the person answers leave open, nothing is merged and the run reads completed, naming the
+    pull request as still open,
+  And an answer that does not come from a person merges nothing and the run keeps waiting.
+depends_on:
+  - BO-4600i
+  - DK-900b-3
+  - DK-900f-1
+  - DK-900f-5
+  - BO-4600a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-hub-inbox, work-on-item, submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: DK-900b-3
+    contract: "The opened pull request named in the run's record."
+  - ac_id: DK-900f-5
+    contract: "The one core that checks and records the person's answer."
+  - ac_id: BO-4600a-2
+    contract: "The question shape with the files it is about."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600i-1-i
+  - BO-4600i-1-ii
+  - BO-4600i-1-iii
+  - BO-4600i-1-iv
+  - BO-4600i-1-v
+  - BO-4600i-1-vi
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New, user decision 2026-12-22. Checked first: BO-4600, DK-900 and DK-1000 do not promise it.
+    BO-3200c-2-i holds the same rule for the old finalize route; this AC is for graph runs.
+  - CONFLICT reported to the caller: ACD-2600e-1 (last scenario) says a planning run reads completed
+    once its pull request is open. With this decision it reads waiting for a person first. A planning
+    part inside a bigger job opens no pull request (ACD-2600e-2) and so asks nothing.
+  - One waiting list: Atlas never lists pull requests from git or GitHub. A run started before this
+    exists never asks.
+  - The three answers are the user's decision of 2026-12-23. Request changes is BO-4600i-1-iii (the
+    rework and the second question), -iv (no feedback), -v (the rework fails) and -vi (the pull
+    request is already merged or closed).
+  - The merge itself uses the shared delivery step, not a copy in a
+    route; BO-4500 has no merge step yet (gap for the IT-PO).

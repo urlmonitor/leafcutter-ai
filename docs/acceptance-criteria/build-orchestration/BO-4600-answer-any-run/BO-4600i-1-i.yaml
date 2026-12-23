@@ -1,0 +1,52 @@
+id: BO-4600i-1-i
+title: "Stage 2: If the pull request changed or can no longer be merged when the person says merge, nothing is merged and the run asks again with the reason"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 asked "Merge pull request 1602?" when the branch stood at commit 4f2a91c with
+    all required checks green,
+  And case A: another commit 88d03be was pushed to the branch since,
+  And case B: a required check has turned red since,
+  And case C: the branch now conflicts with the main line,
+  When the person answers merge in each case,
+  Then nothing is merged,
+  And the run asks again, naming what changed: the new commit 88d03be, the red check by its name, or
+    the conflict,
+  And the person's first answer stays on record and is not used for the new question,
+  And the run neither fixes the branch nor waits for the checks by itself.
+depends_on:
+  - BO-4600i-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - An approval counts for what the person saw. Own test: merging whatever the branch holds at the
+    time of the answer passes BO-4600i-1 and fails case A.

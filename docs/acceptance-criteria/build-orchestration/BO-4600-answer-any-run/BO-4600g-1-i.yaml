@@ -1,0 +1,49 @@
+id: BO-4600g-1-i
+title: "Stage 1: A part that waits or fails deep inside a run shows at every level above it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has four levels: the run, its step "Build ACs", the
+    criterion TQ-700b-4 inside it, and the two attempts of its step "Code (coder)",
+  And case A: the second attempt is running,
+  And case B: the second attempt waits for a person,
+  And case C: the second attempt failed and no other part of the run is running or waiting,
+  When the status of the run is read in each case,
+  Then "Code (coder)", TQ-700b-4 and "Build ACs" each read running in case A, waiting for a person
+    in case B and failed in case C,
+  And the three levels agree in every case; none of them still shows the status of an earlier case.
+depends_on:
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes roll-up-status, drill-into-subgraph."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: a roll-up that looks only one level down passes BO-4600g-1 and fails here.

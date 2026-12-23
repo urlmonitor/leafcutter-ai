@@ -1,0 +1,61 @@
+id: BO-4600h-2
+title: "Stage 2: A waiting question carries what the earlier steps of its run produced, so it can be decided without opening the run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given human-work-hub-20261222 waits at its mock-data review, its step "Classify the request" ended
+    with "Strategic; no existing ACs cover it." and its step "Draft the mock data" ended with "One
+    dataset for runs, drill-down levels, questions and blueprints.",
+  And another run waits at its very first step,
+  When any caller reads the waiting question of each run,
+  Then the first carries both steps in run order, each with its name and the one sentence it recorded
+    when it ended,
+  And the sentences are the recorded ones; no model is called to write or shorten them,
+  And the second carries an empty context and not an error,
+  And the question's own text, its answers and its files are the same as before.
+depends_on:
+  - BO-4600h
+  - BO-4600a-2
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node work-on-item."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600h-4
+    contract: "What the earlier steps produced."
+expects_from:
+  - ac_id: BO-4600a-2
+    contract: "The waiting question with its files, which this AC extends with context."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. ASSUMPTION: each step that produces something records one sentence on its result when it
+    ends. Which steps count as context is the route's choice; the default is every finished step that
+    recorded a sentence.
+  - For kernel decisions DK-1000d-1 already shows proposals, choices and why research cannot settle
+    the question.

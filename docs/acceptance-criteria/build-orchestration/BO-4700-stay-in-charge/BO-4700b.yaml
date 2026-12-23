@@ -1,0 +1,76 @@
+id: BO-4700b
+title: "Stage 3: Pause work and let it carry on later"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+  - worktree_manager
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Take a break without losing what is already done.
+
+  When you pause, the current step finishes and nothing new starts until you resume; then the
+  work goes on at the next step, in the same place, without repeating finished steps. Only
+  you can pause and resume it, and you always see which actions are possible right now and
+  why others are not.
+depends_on:
+  - BO-4700
+  - BO-4600b
+  - BO-4600e
+  - BO-4600f
+  - DK-900e-2
+  - DK-900f-1
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4700b-3
+  - BO-4700b-4
+implemented_by: []
+documentation_triggers: []
+documentation_rationale: "The Stage 3 how-to under BO-4700e covers this; a second guide would repeat it."
+change_target:
+  - code
+  - ui
+risk_surface: auth
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 3 of the Atlas work dashboard. SOURCE: ADR-085 Amendment 1; user decisions
+  2026-12-22 and 2026-12-23.
+
+  BOUNDARY. A paused run is waiting for a person, marked paused; there is no seventh state,
+  and it is not in the list of open questions. Cancel and continue belong to BO-4600b-2;
+  this L1 adds only the confirmation before a cancel and the offer to continue a run whose
+  process is gone. If the workflow's steps changed during the pause, resuming is refused
+  (BO-4600e-1-i) and the pause stays.
+
+  NO EDGE TO BO-4700c ON PURPOSE. Children cross both ways (b-3 needs c-1, b-4-i needs c-2,
+  c-2 needs b-3), so an edge between the two L1s would make each wait for the other. In
+  practice b and c are finished together.

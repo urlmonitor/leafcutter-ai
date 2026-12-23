@@ -1,0 +1,50 @@
+id: BO-4600f-2-ii
+title: "Stage 1: When a run's branch is gone, its priority is read from the main line and says so; when nothing can be read it is unknown, not none"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 names six criteria and its branch no longer exists,
+  And case A: the six criteria are on the main line, all medium,
+  And case B: none of the six can be found anywhere,
+  When any caller asks for the run list in each case,
+  Then in case A the run carries the priority medium and names the main line as the place it was read
+    from,
+  And in case B its priority reads unknown with the reason that its criteria were not found, and it
+    is not given as none,
+  And in both cases every other run is listed as usual.
+depends_on:
+  - BO-4600f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node derive-read-only-priority."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Case A is in the mock data. Case B is an addition by the business analyst: none would claim that
+    the run has no criteria. ASSUMPTION: an unknown priority is ordered like none.

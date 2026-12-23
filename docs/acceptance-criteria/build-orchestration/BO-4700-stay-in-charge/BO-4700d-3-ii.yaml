@@ -1,0 +1,50 @@
+id: BO-4700d-3-ii
+title: "Stage 3: A run whose priority is raised stands at the end of its new group, and an earlier lowering no longer counts"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given pf-tq-700-run-tests-20261221, started 2026-12-21 21:40, was lowered from high to medium and
+    stands at place 3, as in BO-4700d-3,
+  When its 69 criteria are changed back to high at 10:30 and any caller asks for the run list,
+  Then it stands at place 3, as the last of the high runs, behind pf-20261222-4d1a at place 2, although
+    that run started later,
+  And wf_9e362833-4f2 stays at place 1 and isolated-ba-evaluation-20261220 at place 4,
+  And its earlier lowering no longer counts: it does not stand at the top of the high group,
+  And when it is lowered to medium once more, it stands at the top of the medium group again.
+depends_on:
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - User decision 2026-12-23, the same rule as in the mock data ("raise -> end of new group").
+  - Own test: sorting a raised run by start time puts it at place 2; a lowering that is never forgotten
+    puts it at place 1.

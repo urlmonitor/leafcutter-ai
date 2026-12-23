@@ -1,0 +1,69 @@
+id: BO-4700d-1
+title: "Stage 3: The run command previews what another priority or place in the list would need, and writes nothing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the unfinished runs wf_9e362833-4f2 (high) at place 1, pf-tq-700-run-tests-20261221 (high) at
+    place 2, pf-20261222-4d1a (high) at place 3 and isolated-ba-evaluation-20261220 at place 4 with
+    six criteria, all medium,
+  And no unfinished run is critical,
+  When any caller asks what moving isolated-ba-evaluation-20261220 to the top would need,
+  Then the preview names the change from medium to critical, because that priority leads to place 1 and
+    high would only put the run at the end of the high runs, still at place 4,
+  And the new place 1, and that the other three would move down by one place each,
+  And the six criteria files that would change, the branch they are on and that a new pull request
+    would be needed,
+  And no criteria file, run file, branch or pull request is changed or created,
+  And the next run list still gives the run as medium at place 4,
+  And after those six files have really been changed to critical, the run list gives the places the
+    preview gave.
+depends_on:
+  - BO-4700d
+  - BO-4600f-2
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700d-2
+    contract: "The preview of the change."
+expects_from:
+  - ac_id: BO-4600f-2
+    contract: "The priority, the order and the criteria they were read from."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700d-1-i
+  - BO-4700d-1-ii
+  - BO-4700d-1-iii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. There is deliberately no way to carry the change out (user decision 2026-12-22); an "apply" would be a
+    new user decision.
+  - The preview promises only places the real list then gives; both use the one order of BO-4700d-3. For
+    a wanted place it looks for a priority that leads there; when several do, it names the smallest
+    change (ASSUMPTION). A place no priority leads to is BO-4700d-1-iii.
+  - The mock data still gives high for this move. Reported to the caller as a follow-up.

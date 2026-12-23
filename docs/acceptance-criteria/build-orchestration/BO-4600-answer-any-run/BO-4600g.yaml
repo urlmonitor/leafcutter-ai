@@ -1,0 +1,70 @@
+id: BO-4600g
+title: "Stage 1: Look inside any piece of work and see exactly where it is"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Open any piece of work and follow it down to the smallest step.
+
+  You see its steps in order, who does each one, where it is now, and who or what changed
+  it last, when and why. Where a step contains smaller parts, you can go down into them and
+  back up; if a part failed, you see which one, why and what to do about it, while the rest
+  keeps its own status.
+depends_on:
+  - BO-4600
+  - BO-4600a-1
+  - BO-4600e-1
+  - DK-900e-2
+  - DK-900f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600g-1
+  - BO-4600g-2
+  - BO-4600g-3
+  - BO-4600g-4
+  - BO-4600g-5
+implemented_by: []
+documentation_triggers:
+  - how-to
+change_target:
+  - code
+  - ui
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 1 of the Atlas work dashboard, read-only. SOURCE: user decisions 2026-12-22 and
+  2026-12-23 (split of the approved drafts over new parents).
+
+  BOUNDARY. BO-4600a-4 and a-5 own which answers or restart a failure of the whole run offers.
+  This L1 owns the inside of a run: steps, sub-graphs, their combined status, a failed part,
+  and reading why a whole run failed (BO-4600g-3-ii). It offers no action.
+
+  DEPENDS ON BO-4600e-1 for the failure record a failed part shows, and DK-900f-3 for the
+  guide the Stage 1 how-to extends. No edge to BO-4600b. No edge to BO-4600f on purpose:
+  see the notes of BO-4600f.

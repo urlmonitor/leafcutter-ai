@@ -1,0 +1,70 @@
+id: BO-4700d-2
+title: "Stage 3: In Atlas the person asks for another priority or place and sees the preview, while the list stays as it is"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the list of BO-4700d-1 on the Atlas run screen,
+  When the person moves isolated-ba-evaluation-20261220 to the top, once by dragging its row and once by
+    choosing "move to top", and then chooses the priority high for it,
+  Then each time a preview shows what the run command answers, with the files, the branch, the pull
+    request it would need and the runs that would move,
+  And the first two previews name the priority critical and place 1, and the third says that with high
+    the run stays at place 4, behind the other high runs,
+  And dragging the row to place 2 shows that no priority leads there and names place 1 as the nearest
+    place that can be reached,
+  And the preview says that nothing has been changed and offers no way to carry it out,
+  And after it is closed, the row stands at place 4 with the priority medium again,
+  And moving run-3e91d07a5c2b48f1, which has no criteria, shows the reason for the refusal and leaves
+    the row where it was.
+depends_on:
+  - BO-4700d
+  - BO-4600f-4
+  - BO-4700d-1
+  - BO-4700d-1-i
+  - BO-4700d-1-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes request-priority-change, priority-change-refused."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700d-1
+    contract: "The preview of the change."
+  - ac_id: BO-4700d-1-i
+    contract: "The refusal for a run without criteria."
+  - ac_id: BO-4700d-1-iii
+    contract: "The answer for a place no priority leads to, with the nearest reachable place."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Atlas works out no place and no priority itself; it shows the run command's answer for the gesture
+    used.

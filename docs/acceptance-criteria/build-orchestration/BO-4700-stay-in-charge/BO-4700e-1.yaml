@@ -1,0 +1,62 @@
+id: BO-4700e-1
+title: "Stage 3: The run command describes every workflow: who does each step, where a person is asked, and which workflows run inside it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the registered build route runs, inside its step "Build ACs", one graph per criterion with 7
+    steps,
+  And build run pf-tq-700-run-tests-20261221 is unfinished,
+  When any caller asks for the workflows,
+  Then the build route is given with a title, the command that starts it, and its steps in order, each
+    with whether a person, a model, Jev or code does it,
+  And each step where a person is asked is marked and names the answers it offers,
+  And the step "Build ACs" names the inner workflow, the inner workflow is given with its own 7 steps,
+    names the build route as the one it runs inside, and has no start command,
+  And pf-tq-700-run-tests-20261221 is named as an unfinished run of both,
+  And the steps and their order are the ones a run of the route really has; asking starts no run.
+depends_on:
+  - BO-4700e
+  - DK-900e-1
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node browse-blueprints."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700e-2
+    contract: "Every workflow with its steps, people, inner workflows and unfinished runs."
+expects_from:
+  - ac_id: DK-900e-1
+    contract: "The registered routes and the command that starts each."
+  - ac_id: DK-900e-2
+    contract: "The unfinished runs of each route."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700e-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: no AC covers a catalogue. The steps come from the route itself, not from a second, hand-kept
+    description that can go out of date. A linked flow owns the detailed contract of each step.

@@ -1,0 +1,75 @@
+id: BO-4600g-1
+title: "Stage 1: Every sub-graph inside a run carries one combined status and the counts of its parts, by one fixed order"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given bigger job bf-20261222-01a4 has a step "Plan the three parts" that holds three planning
+    parts: "CSV export" done, "PDF export" failed and "Print view" running,
+  When an agent session, the Atlas screen and a terminal each ask for the status of the job,
+  Then "Plan the three parts" reads running, with 1 of 3 parts finished, 1 running and 1 failed,
+  And the status of a sub-graph is the first of these that any of its parts has: waiting for a
+    person, running, waiting for a host node, failed; if none has one of these it reads done when
+    every part is done or skipped, and pending otherwise,
+  And the counts name how many parts are done, running, waiting for a person, waiting for a host
+    node, pending, failed and skipped, and add up to the number of parts,
+  And all three callers receive the same status and the same counts.
+depends_on:
+  - BO-4600g
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node roll-up-status."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-4600f-1-i
+    contract: "The finished and total counts of each sub-graph."
+  - agent: python-coder
+    ac_id: BO-4600f-1-ii
+    contract: "The status of every part at every level of a run."
+  - agent: frontend-coder
+    ac_id: BO-4600g-4
+    contract: "Status, counts and progress of every level and its parts."
+  - agent: python-coder
+    ac_id: BO-4700a-1-ii
+    contract: "The levels of a run and their parts."
+expects_from:
+  - ac_id: DK-900e-2
+    contract: "The run status answer with its step list."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600g-1-i
+  - BO-4600g-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. The order is the one of the approved flow (step roll-up-status). It is written once, in the
+    run command; Atlas applies no order of its own.
+  - The six run states stay as DK-900e-2 has them. done, skipped and pending are statuses of a part,
+    not of a run.
+  - The state of the run itself stays DK-900e-2's: a cancelled run reads cancelled whatever its
+    parts say.
+  - NOTE for the IT-PO: "none of these, but some parts done and some pending" reads pending by this
+    order. That is right between two parts of a live run only for a moment; say so if the runner can
+    rest there.

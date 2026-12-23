@@ -1,0 +1,56 @@
+id: BO-4700a-2-i
+title: "Stage 3: Unknown figures read \"unknown\", incomplete totals name the missing step, and a practice run is marked as such"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run A of BO-4700a-1-i, and practice run gr-build-0311 that was served by scripted answers,
+  When the person opens the cost of each in Atlas,
+  Then the second step of run A reads "unknown" with the reason, and not 0 or an empty cell,
+  And run A's totals read incomplete and name that step,
+  And gr-build-0311 is marked as a practice run with zero tokens, and shows no estimate as if it had
+    been a live run.
+depends_on:
+  - BO-4700a-2
+  - BO-4700a-1-i
+  - DK-900c-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes usage-incomplete, offline-run."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700a-1-i
+    contract: "Unknown costs and the incomplete totals with the missing step."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-900c-2-i keeps practice runs out of live totals; this AC only shows the mark.

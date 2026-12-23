@@ -1,0 +1,62 @@
+id: BO-4700e-2
+title: "Stage 3: In Atlas the person browses the workflows, sees where a person comes in, and follows one into the workflows inside it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the workflows of BO-4700e-1 and BO-4700e-1-i,
+  When the person opens the catalogue in Atlas, opens the build workflow and then the workflow inside
+    its step "Build ACs",
+  Then the build workflow shows its steps in order with who does each, and marks each step where a
+    person is asked, with the answers it offers,
+  And the inner workflow shows its 7 steps and a link back to the build workflow,
+  And both link to the unfinished run pf-tq-700-run-tests-20261221,
+  And a workflow with a flow in Atlas links to it,
+  And finalize_feature is marked as planned and offers no start.
+depends_on:
+  - BO-4700e
+  - BO-4600g-3
+  - BO-4700e-1
+  - BO-4700e-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node browse-blueprints."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-blueprints.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700e-1
+    contract: "Every workflow with its steps, people, inner workflows and unfinished runs."
+  - ac_id: BO-4700e-1-i
+    contract: "Which workflows are only planned."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Starting an available workflow uses the start of BO-4600b-2.

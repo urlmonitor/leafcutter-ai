@@ -1,0 +1,76 @@
+id: BO-4700b-1
+title: "Stage 3: A person can pause a running run: it finishes its current step, stops before the next one and is shown as waiting for a person, marked paused"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run isolated-ba-evaluation-20261220 is running its step author-ba, with author-itpo
+    as the next step,
+  When the person pauses it through Atlas at 23:00:41 and author-ba ends at 23:02:03,
+  Then between the two times the run reads running with the marker pausing, and author-ba is not
+    interrupted,
+  And author-ba's result is kept,
+  And after 23:02:03 the run reads waiting for a person with the marker paused, names author-itpo as
+    the step it will resume at, and author-itpo has not started,
+  And the pause is recorded with the person, the channel Atlas and its time,
+  And the run shows no open question, is not in the list of open questions, and names how to resume
+    it instead,
+  And every caller sees the same state and markers, and no seventh state exists.
+depends_on:
+  - BO-4700b
+  - DK-900e-2
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node pause-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.1, 6.3, 6.4."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-4700b-2
+    contract: "The open pause with the step to resume at."
+  - agent: frontend-coder
+    ac_id: BO-4700b-4
+    contract: "The pause and its answer."
+expects_from:
+  - ac_id: DK-900f-1
+    contract: "The person channels and their proof, used for a pause as for an answer."
+  - ac_id: DK-900e-2
+    contract: "The run list and status, which gain the markers pausing and paused."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700b-1-i
+  - BO-4700b-1-ii
+  - BO-4700b-1-iii
+  - BO-4700b-1-iv
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rules 6.1, 6.3 and 6.4. A gate counts as a next step too: the run then stops
+    before it asks.
+  - When no process holds the run any more, the pause takes effect at once (6.1).
+  - Cancelling a paused run works as DK-900f-1-iv says (6.8); no AC of its own.
+  - The reference of the operations (DK-900e-4) must gain pause, archive and unarchive.

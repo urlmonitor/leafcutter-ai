@@ -1,0 +1,55 @@
+id: BO-4700a-1-ii
+title: "Stage 3: Every sub-graph carries the tokens and estimated cost of all its parts, and the levels add up to the run's total"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose step "Build ACs" holds two criteria: the first with one coding attempt of
+    0.40 dollars, the second with two coding attempts of 0.30 and 0.20 dollars, and no other model
+    step,
+  When any caller reads the cost of the run,
+  Then the second criterion reads 0.50 dollars, "Build ACs" 0.90 and the run 0.90,
+  And both attempts of the second criterion are counted, also the one that was tried again,
+  And each level's four token counts are the sums of its parts' counts,
+  And a level that holds a step with unknown cost reads incomplete, like the run.
+depends_on:
+  - BO-4700a-1
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-run-cost."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700a-2
+    contract: "Tokens and cost of every level."
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: "The levels of a run and their parts."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: DK-900c-2 lists steps and the run total; it has no totals per level. An attempt that was
+    repeated still cost money, although BO-4600f-1-ii does not count it as failed.

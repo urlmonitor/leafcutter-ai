@@ -1,0 +1,53 @@
+id: BO-4700c-1-ii
+title: "Stage 3: The person brings an archived run back into the normal list, unchanged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given fin-atlas-localhost-bind-20261222 is completed and archived,
+  When the person unarchives it,
+  Then every caller that asks for the run list receives it again, completed and without the marker
+    archived,
+  And its steps, times, tokens and files are the same as before it was archived,
+  And unarchiving a run that is not archived is refused and changes nothing.
+depends_on:
+  - BO-4700c-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node unarchive-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 7.3, 7.5."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700c-2
+    contract: "The unarchive."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rules 7.3 to 7.5.

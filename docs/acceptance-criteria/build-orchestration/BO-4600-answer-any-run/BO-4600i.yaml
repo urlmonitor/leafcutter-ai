@@ -1,0 +1,71 @@
+id: BO-4600i
+title: "Stage 2: Approve finished work before it is merged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Finished work asks before it is merged, and you decide.
+
+  When work has opened a pull request, it asks you at its end whether to merge it, as one
+  more question in the same list. You can merge it, request changes with your feedback, which
+  the work takes up before it asks you again, or leave it open, which ends the work and
+  leaves the pull request as it is.
+depends_on:
+  - BO-4600
+  - BO-4600a
+  - BO-4600g
+  - BO-4600h
+  - DK-900b-3
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600i-1
+  - BO-4600i-2
+implemented_by: []
+documentation_triggers:
+  - how-to
+change_target:
+  - code
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 2 of the Atlas work dashboard. SOURCE: user decision 2026-12-22 (a pull request is
+  approved only as a question the run itself asks) and 2026-12-23 (three answers: merge,
+  request changes, leave open).
+
+  BOUNDARY. No pull request is ever listed from git or GitHub. After "leave open" the run
+  is finished and the pull request is no longer in the list of open questions. Only a
+  person's answer merges (DK-900f-1). The delivery itself is the shared step (DK-900b-3).
+
+  THREE ANSWERS (business-analyst, 2026-12-23). BO-4600i-1 offers merge, request changes and
+  leave open. The feedback, the rework and the second question are BO-4600i-1-iii to -vi.
+
+  OPEN CONFLICT (raised by the business analyst). ACD-2600e-1 lets a planning run read
+  completed once its pull request is open; with this L1 it first waits for the person.

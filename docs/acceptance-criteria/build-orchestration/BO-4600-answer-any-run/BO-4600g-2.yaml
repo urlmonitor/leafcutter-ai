@@ -1,0 +1,56 @@
+id: BO-4600g-2
+title: "Stage 1: A run's status says who or what changed its state last, when and why"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run run-bcb0b6ce3bd04c6b completed at 2026-12-22 08:02:30 with 5 proposals in its report,
+  And run wf_7d736c0d-ece was cancelled by the person through Atlas at 2026-12-22 07:54:42,
+  And run human-work-hub-20261222 has waited for a person since 2026-12-22 08:38:00, and was read
+    many times since,
+  When any caller asks for the status of each run,
+  Then the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last
+    change,
+  And the second names the person, the channel Atlas, 07:54:42 and the cancel,
+  And the third names 08:38:00 and the question it asked as the reason; reading a run is never given
+    as a change.
+depends_on:
+  - BO-4600g
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-run-detail."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600g-3
+    contract: "Who or what changed the state last, when and why."
+expects_from:
+  - ac_id: DK-900e-2
+    contract: "The run status answer, which this AC extends with the last change."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. "Last changed" is the change of state, not the last write to the run's folder.

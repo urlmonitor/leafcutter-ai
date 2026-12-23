@@ -1,0 +1,61 @@
+id: BO-4600i-1-iii
+title: "Stage 2: When the person requests changes, the run works the feedback in on the same branch and pull request and then asks again as a new question"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 waits on "Merge pull request 1602?" with its branch ac/UXP-920a-1 at commit
+    4f2a91c,
+  When the person answers request changes through Atlas with the feedback "Name the refused criterion
+    in the message.",
+  Then the feedback is recorded word for word with the person, the channel Atlas and the time,
+  And the run reads running under the same run id and works the feedback in on branch ac/UXP-920a-1,
+  And the result is added to pull request 1602 as the new commit 7c91e5d; no second branch and no
+    second pull request is opened,
+  And the run then waits for a person again and asks a new question about pull request 1602, naming
+    the feedback it worked in, the new commit 7c91e5d and the state of the required checks at that
+    moment, with the same three answers,
+  And pull request 1602 is not merged at any time before the person answers merge to the new question,
+  And a merge sent for the first question is refused, because that question is already answered.
+depends_on:
+  - BO-4600i-1
+  - DK-900b-3
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes submit-answer, open-hub-inbox."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - User decision 2026-12-23. Recording the answer and refusing a second one are DK-900f-5's; the commit
+    and the push are the shared steps of DK-900b-3. New: the way back into the work and the second
+    question.
+  - Which steps the rework runs is the route's choice. ASSUMPTION: it passes the same tests and checks
+    as the first change before it reaches the pull request.
+  - ASSUMPTION: there is no limit on rounds, because every round needs a person's answer. The automatic
+    retry limit (BO-4600e-3) counts failures and not these rounds.

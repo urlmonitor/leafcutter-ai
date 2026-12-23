@@ -1,0 +1,50 @@
+id: BO-4700d-1-ii
+title: "Stage 3: Lowering a priority puts the run at the top of its new group, and only the criteria that would really change are counted"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given pf-tq-700-run-tests-20261221 stands at place 2 with 69 high criteria and 1 medium one,
+  And pf-20261222-4d1a (high) stands at place 3 and isolated-ba-evaluation-20261220 (medium) at place
+    4,
+  When any caller asks what the priority medium would need for the first,
+  Then the preview gives the new place 3, ahead of isolated-ba-evaluation-20261220, and
+    pf-20261222-4d1a moving up to place 2,
+  And it names 69 files to change and not 70,
+  And after those 69 files have really been changed, the run list gives the places the preview gave.
+depends_on:
+  - BO-4700d-1
+  - BO-4700d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node request-priority-change."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The rule and the numbers are the mock data's. The real list keeps the same rule (BO-4700d-3, user
+    decision 2026-12-23). Preview and list must use one rule, not two copies of it.

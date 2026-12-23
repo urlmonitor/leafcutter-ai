@@ -1,0 +1,60 @@
+id: BO-4600h-5
+title: "Stage 2: Once an answer is confirmed, the hub opens the question that is now first, without a detour through the list"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the three open questions of BO-4600h-1 and a paired browser,
+  And while the person reads the first one, a run with the priority critical asks a new question,
+  When the person answers the question of pf-20261222-4d1a and the answer is confirmed,
+  Then the hub shows the confirmation and opens the new critical question, which is now first, with
+    its own context,
+  And nothing the person typed for the answered question appears in the new one,
+  And when the person answers the last open question, the hub says that nothing waits.
+depends_on:
+  - BO-4600h
+  - BO-4600h-3
+  - BO-4600h-4
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-next-item, submit-answer."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600b-1
+    contract: "The run command's confirmation of an answer given in Atlas."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-5-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - "Now first" is read again after the confirmation, not taken from the list loaded earlier. The
+    answer itself, its channel and the run carrying on are BO-4600b-1's.

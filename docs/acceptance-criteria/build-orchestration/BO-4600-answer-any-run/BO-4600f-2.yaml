@@ -1,0 +1,72 @@
+id: BO-4600f-2
+title: "Stage 1: The run list gives each run the highest priority among its criteria and puts the unfinished runs in that order"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given these unfinished runs:
+      wf_9e362833-4f2, started 2026-12-21 17:59, whose 35 criteria are all high,
+      pf-20261222-4d1a, started 2026-12-22 07:20, with one high and three medium criteria on its
+        branch ac/resume-skip-approved,
+      isolated-ba-evaluation-20261220, started 2026-12-20 22:58, whose 6 criteria are all medium,
+  And wf_f8df284d-7cc, completed, whose 6 criteria are all medium,
+  When any caller asks for the run list,
+  Then pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch
+    ac/resume-skip-approved as the place they were read from,
+  And the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place 2
+    and isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium,
+    low), and within one priority the earlier start first,
+  And wf_f8df284d-7cc is given as finished, with its priority and without a place,
+  And no criteria file and no run file is changed.
+depends_on:
+  - BO-4600f
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes derive-read-only-priority, scan-runs-overview."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: "Priority, place and whether the run is finished."
+  - agent: python-coder
+    ac_id: BO-4600h-1
+    contract: "The priority of the run a question belongs to."
+  - agent: python-coder
+    ac_id: BO-4700d-1
+    contract: "The priority, the order and the criteria they were read from."
+expects_from:
+  - ac_id: DK-900e-2
+    contract: "The one run list that this AC orders and extends with a priority."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600f-2-i
+  - BO-4600f-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: no existing AC covers the priority of a run. It is read-only in every stage; Stage 3 adds
+    a preview (BO-4700d-1) and the place of a run whose priority was really lowered or raised
+    (BO-4700d-3).
+  - Finished means completed, cancelled, or failed without being restartable. A restartable failed
+    run stays among the unfinished ones.

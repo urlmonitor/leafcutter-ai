@@ -1,0 +1,77 @@
+id: BO-4600f-4
+title: "Stage 1: The Atlas run screen shows unfinished runs first, each row with state, progress, what it waits for, workspace, branch and priority"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the run list holds one run in each of the six states, pf-20261222-7e20 among them as failed
+    and restartable,
+  When the person opens the Atlas run screen,
+  Then the unfinished runs come first, in the order the run list gives, and the finished ones follow
+    in a section of their own,
+  And each row shows the run's name, one of the six states, its finished and total steps, what it
+    waits for, the kind and state of its workspaces, its branch and its priority, each exactly as the
+    run list gives it,
+  And a marker such as restartable stands beside the state and never in its place,
+  And a run with no priority reads "none" and a run without a workspace says so,
+  And the screen offers no way to change a priority or the order,
+  And the screen says that it lists runs and is not the plan board.
+depends_on:
+  - BO-4600f
+  - BO-4600a-1
+  - BO-4600f-1
+  - BO-4600f-1-i
+  - BO-4600f-1-ii
+  - BO-4600f-2
+  - BO-4600f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, read-run-list."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-1
+    contract: "Name, progress and waiting line of each run."
+  - ac_id: BO-4600f-1-i
+    contract: "The finished and total criteria line."
+  - ac_id: BO-4600f-1-ii
+    contract: "The number of failed steps inside the run."
+  - ac_id: BO-4600f-2
+    contract: "Priority, place and whether the run is finished."
+  - ac_id: BO-4600f-3
+    contract: "The run's workspaces and branch."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - BO-4600a-1 owns listing every run with route, state and question; this AC adds only the columns
+    and sections. The plan board is UXP-900; its "in flight" headline is not reused (user decision 2026-12-22).
+  - Stage 1 only shows. Markers pausing, paused and archived arrive with Stage 3 and are shown by
+    the same rule.

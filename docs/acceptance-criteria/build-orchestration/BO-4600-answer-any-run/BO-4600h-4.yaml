@@ -1,0 +1,65 @@
+id: BO-4600h-4
+title: "Stage 2: A question opened in the hub shows what earlier steps produced beside the question, its files and its answers, with a link to where the run waits"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given human-work-hub-20261222 waits at its mock-data review with the context of BO-4600h-2, four
+    files and the answers approve, edit and cancel, each with what it leads to,
+  When the person opens the question in the hub,
+  Then the question as BO-4600a-3 shows it and what the two earlier steps produced stand on the same
+    screen, without opening another page,
+  And each answer shows what it leads to, for example "The run goes on to the mockups." for approve,
+  And a link opens the run at the step where it waits,
+  And no way to send the work back to an earlier step is offered besides the question's own answers.
+depends_on:
+  - BO-4600h
+  - BO-4600a-3
+  - BO-4600h-2
+  - BO-4600h-3
+  - BO-4600g-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node work-on-item."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600a-3
+    contract: "The question in full with its file links and only the answers it offers."
+  - ac_id: BO-4600h-2
+    contract: "What the earlier steps produced."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-4-i
+  - BO-4600h-4-ii
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The question text, links and answers are BO-4600a-3's and BO-4600a-3-i's, a failure question is
+    BO-4600a-4's. New here: the context, what an answer leads to and the link into the run.
