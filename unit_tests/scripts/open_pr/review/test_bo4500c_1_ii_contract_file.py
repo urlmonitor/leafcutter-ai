@@ -27,7 +27,7 @@ import _bo4500c_support as S  # noqa: E402
 OVERRIDE = "LEAFCUTTER_OPEN_PR_STEP_CONFIG"
 _DROP = object()
 # (what is wrong, the contract key, its wrong value or _DROP): each is refused by the schema AND the step.
-FAULTS = (
+FAULTS: tuple[tuple[str, str, object], ...] = (
     ("no answer_keys", "answer_keys", _DROP),
     ("answer_version as text", "answer_version", "1"),
     ("no time limit", "step_time_limit_seconds", 0),
