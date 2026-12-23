@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,7 +40,23 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "S7 hands off only counts of L0 and L1; the ac-tree-split skill is loaded only after a limit is exceeded."
+  - path: templates/skills/ac-tree-split/SKILL.md
+    relationship: describes
+    status: exists
+    relevance: "Patterns A (sibling L0) and C (intermediate L1 split) the product owner applies up front."
 assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/product-owner.md
+    state: existing
+it_requirements:
+  - "The tree plan's limits must be the store's own child limits (5 behaviour criteria per feature-level criterion, 7 feature-level per top-level, as check_ac_limits enforces them); the prompt must not introduce a different number, and the plan must never carry child_limit_override."
+  - "existing_count must come from reading the store's current children of each parent, never from an estimate; a new parent has existing_count 0."
+  - "The tree plan's unit fields must use the names of the delivers_to contract, which the graph re-validates (ACD-2600g-1); a field the graph does not read must not be required of the agent."
+  - "On the graph route the product owner writes only L0 and L1 records; it must not write an L2 or L3 record, and leaves them to the analyst units."
+  - "The ac-tree-split skill is applied before writing on the graph route; its use after a limit is exceeded on the legacy JS route is unchanged."
+test_required: false
+test_rationale: "Prompt-only deliverable for the product owner's tree plan: how a live model splits a strategic request into units is LLM behaviour no unit test can run, and the graph re-checks every plan deterministically against the limits in ACD-2600g-1, which carries the executable tests."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-1
@@ -48,7 +64,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -77,6 +77,73 @@ test_intent:
       the question text and the offered choices of both questions are the same as the gate recorded them
     needs_test: true
     reason: "Extending the question shape must not alter the fields the person decides on, which only a before-and-after comparison shows."
+test_spec:
+  - name: test_pending_question_lists_the_two_paths_in_the_gates_order
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A gate raises its question naming the ACD-3210a-1.yaml path then the flow path; run status read through run_control returns both paths in that order, not sorted, not de-duplicated, not normalised."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_question_without_paths_reports_an_empty_list_including_an_old_interaction_file
+    target_dir: tests/kernel/contracts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A HumanQuestion built without artifact_paths, and an interaction file written before the field existed, both load and report an empty list rather than failing or omitting the key; extra=forbid stays on."
+    proves_clause: "the pending question of pf-20261025-7a52 lists an empty set of paths"
+    code_file: kernel/contracts/interaction.py
+    convention_test_file: tests/kernel/contracts/test_models.py
+  - name: test_question_text_and_choices_are_unchanged_by_the_new_field
+    target_dir: tests/kernel/contracts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For both questions, question text and choices (ids, labels, order) read back through status equal what the gate recorded byte for byte, compared against a snapshot taken before the field is set."
+    proves_clause: "the question text and the offered choices of both questions are the same as the gate recorded them"
+    code_file: kernel/contracts/interaction.py
+    convention_test_file: tests/kernel/contracts/test_models.py
+  - name: test_artifact_paths_survive_the_real_interaction_file_round_trip
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The shared interaction core writes the question to a real run folder through the file run store; the interaction file is read back from disk and holds the paths, and status reads them from that file and not from the checkpoint."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/interaction/core.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_command_status_reports_the_paths_when_run_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's status operation as a subprocess against a run folder holding a waiting gate with two paths; the one JSON object on stdout lists them in order and the exit code is 0."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/contracts/interaction.py
+  - kernel/interaction/core.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/contracts/test_models.py
+file_findings:
+  - file: kernel/contracts/interaction.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines HumanQuestion, the persisted question shape with question text and choices that gains artifact_paths.
+    decision: null
+file_findings_opened_files:
+  - kernel/contracts/interaction.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

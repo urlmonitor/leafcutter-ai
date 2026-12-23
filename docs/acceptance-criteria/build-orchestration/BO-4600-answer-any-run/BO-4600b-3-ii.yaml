@@ -46,6 +46,49 @@ test_intent:
       the person's first browser stays paired and its actions are still accepted
     needs_test: true
     reason: "Consuming the link must not revoke the cookie already issued, which an action after the refused openings shows."
+test_spec:
+  - name: test_second_openings_are_refused_and_issue_no_cookie
+    target_dir: leafcutter-web/__tests__/bo-4600b-3-ii/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "After the first opening, the same link opened again from the same browser and from a second browser each get a 4xx with a reason and no Set-Cookie; two concurrent openings of a fresh link yield at most one cookie."
+    proves_clause: "both second openings are refused and no pairing cookie is issued to either"
+    code_file: leafcutter-web/lib/run-control/pairing.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the token-consumed condition"
+      - "the gate always allows"
+  - name: test_first_browser_stays_paired_after_the_refused_openings
+    target_dir: leafcutter-web/__tests__/bo-4600b-3-ii/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "After both refused openings the first browser's cookie still passes the guard on an answer request."
+    proves_clause: "the person's first browser stays paired and its actions are still accepted"
+    code_file: leafcutter-web/lib/run-control/pairing.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_pair_route_is_reachable_through_its_real_get_handler
+    target_dir: leafcutter-web/__tests__/bo-4600b-3-ii/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Call the exported handler of app/api/pair/route.ts with the printed link's token and assert the first opening sets an HttpOnly SameSite=Strict cookie."
+    proves_clause: "both second openings are refused and no pairing cookie is issued to either"
+    code_file: leafcutter-web/app/api/pair/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/lib/run-control/pairing.ts
+  - leafcutter-web/app/api/pair/route.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

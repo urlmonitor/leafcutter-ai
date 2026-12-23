@@ -66,6 +66,71 @@ test_intent:
       all three paths are shown in the order the question names them
     needs_test: true
     reason: "Grouping paths by kind is a natural implementation and silently reorders them."
+test_spec:
+  - name: test_mock_dataset_path_is_plain_text_marked_no_view
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The plan-feature-runs.mock.json path renders in full as plain text with a no-view mark and no anchor element."
+    proves_clause: "the mock dataset path is shown in full as plain text marked as having no view"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_missing_record_path_is_plain_text_marked_not_found
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "ACD-3210a-9.yaml is a kind with a view but the file is genuinely absent from a real temporary repository root; it renders as plain text marked not found, while an existing record of the same kind links. The existence check is read-only."
+    proves_clause: "the ACD-3210a-9.yaml path is shown in full as plain text marked as not found"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the file-exists condition"
+      - "drop the kind-has-a-view condition"
+      - "the gate always allows"
+  - name: test_flow_path_in_the_mixed_list_is_still_a_link
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "In the three-path list the flow path renders as a link to its flow view, so the no-view and not-found handling did not turn every path into plain text."
+    proves_clause: "the flow path is shown as a link to its flow view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_three_paths_keep_the_questions_order
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The rendered order is mock dataset, missing record, flow, exactly as named; grouping by kind would put the flow link first."
+    proves_clause: "all three paths are shown in the order the question names them"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_pt_gate_mockdata_question_card_is_reachable_from_a_run_status
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the question card from a stub run status for pf-20261025-7c1e at pt-gate-mockdata and assert all three path treatments appear."
+    proves_clause: "the flow path is shown as a link to its flow view"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/question-card.tsx
+  - leafcutter-web/lib/run-control/artifact-links.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

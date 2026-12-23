@@ -80,6 +80,66 @@ test_intent:
       approve, edit with feedback and cancel are the only answers the screen offers for this question
     needs_test: true
     reason: "A hard-coded answer set would offer answers the gate does not accept, which only a question with its own choices exposes."
+test_spec:
+  - name: test_question_text_is_shown_in_full_as_plain_text
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A 312-character question containing markup-like characters renders with every character present, in the document text, not cut short, and none interpreted as HTML or markdown."
+    proves_clause: "the question text is shown in full, character for character as recorded, and never cut short"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_ac_record_path_links_to_the_requirements_view
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: "The ACD-3210a-1.yaml path maps to a link whose href is that record's /atlas view and the card renders that link."
+    proves_clause: "ACD-3210a-1.yaml is shown as a link that opens that record in Atlas's requirements view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_flow_file_path_links_to_the_flow_view_with_the_flow_id_derived_from_the_path
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: "docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json maps to /flows/leafcutter/plan-a-feature-langgraph through the existing flow URL helper; the .flow.json suffix and the directory prefix are not left in the id."
+    proves_clause: "plan-a-feature-langgraph.flow.json is shown as a link that opens the flow leafcutter/plan-a-feature-langgraph in Atlas's flow view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_card_offers_only_the_questions_own_choices_in_recorded_order
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A question offering approve, edit with feedback and cancel renders exactly three controls in that order; a second question offering only two choices renders two, so a hard-coded answer set fails."
+    proves_clause: "approve, edit with feedback and cancel are the only answers the screen offers for this question"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_run_screen_question_card_is_reachable_for_a_waiting_run
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the question card from a stub run command status answer for pf-20261025-b402 (paths, choices and text as recorded) and assert text, both links and the three answers appear."
+    proves_clause: "the question text is shown in full, character for character as recorded, and never cut short"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/question-card.tsx
+  - leafcutter-web/lib/run-control/artifact-links.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

@@ -112,6 +112,105 @@ test_intent:
       once author-ba completes, the run's status shows the state running and names no open failure
     needs_test: true
     reason: "A failure left open after the step succeeds would show a healthy run as failed."
+test_spec:
+  - name: test_provider_unavailable_stops_the_run_failed_and_restartable
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A scripted provider raises the runner's stable provider-unavailable code at author-ba on attempt 1; run.json records status failed with an open failure restartable true, mapped through the one failure-kind map to M3."
+    proves_clause: "the run stops in the state failed, marked restartable"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_status_names_step_cause_provider_attempt_and_remedy
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run status read from run.json (not the checkpoint) names author-ba, kind provider unavailable, provider codex, attempt 1 and the remedy text exactly as quoted."
+    proves_clause: "the run's status names the step author-ba, the cause \"provider unavailable\", the provider codex, attempt 1 and the remedy \"The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume.\""
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_automatic_retry_and_no_other_provider_is_tried
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The scripted provider call counter shows exactly one call to codex and none to any other provider; no attempt 2 folder exists."
+    proves_clause: "no automatic retry runs and no other provider is tried"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_after_switching_provider_continues_the_same_run_at_author_ba
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Configuration is changed to claude and the run is resumed by run id through restart; the run keeps its id and thread and author-ba runs under claude."
+    proves_clause: "after the person switches the business-analyst provider to claude in configuration and resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_finished_steps_do_not_run_again_and_add_no_usage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step records and usage records for ensure-workspace, triage-request and author-po are identical in count before and after the resume."
+    proves_clause: "ensure-workspace, triage-request and author-po do not run again and none of their model usage is counted again"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_status_shows_running_with_no_open_failure_once_author_ba_completes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The failure is cleared in the same run.json write that records the step's completion; status never shows running together with an open failure, and RunRecord loads files written before the new fields. Concern kept on record: a failure left open after the step succeeds would show a healthy run as failed."
+    proves_clause: "once author-ba completes, the run's status shows the state running and names no open failure"
+    code_file: kernel/persistence/base.py
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_continue_operation_resumes_a_failed_restartable_run_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's status and continue operations as subprocesses against a run folder holding the provider-unavailable stop; status prints failed and restartable, continue exits 0 and the run proceeds."
+    proves_clause: "the run stops in the state failed, marked restartable"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_open_failure_is_written_to_the_real_run_json
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The failure path writes run.json through the file run store to a real run folder; the file is read back from disk and holds route, route_fingerprint and the open failure with the ADR-084 section 9.2 fields."
+    proves_clause: "the run's status names the step author-ba, the cause \"provider unavailable\", the provider codex, attempt 1 and the remedy \"The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume.\""
+    code_file: kernel/persistence/base.py
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/node_failure.py
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/restart.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord, the run.json model that gains route, route_fingerprint and the open failure.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

@@ -71,6 +71,64 @@ test_intent:
       none of B, C or D reaches the run command: the run gains no answer from them and no file in the run's folder changes because of them
     needs_test: true
     reason: "A guard placed after the run-command call would record the answer and then refuse, which only the run folder shows."
+test_spec:
+  - name: test_paired_loopback_request_a_is_accepted
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "Pair through the real pairing module, then POST the answer with the cookie, Origin http://127.0.0.1:<port> and Host 127.0.0.1:<port>; the guard lets it reach the stub run command."
+    proves_clause: "request A is accepted"
+    code_file: leafcutter-web/lib/run-control/request-guard.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_requests_without_cookie_with_foreign_origin_or_foreign_host_are_each_refused_with_a_reason
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "Requests B (no cookie), C (Origin https://evil.example) and D (Host rebind.example:4319) are each refused with a 4xx and a stable reason code naming what was missing or wrong, each lacking only one element so a guard that checks one condition fails."
+    proves_clause: "requests B, C and D are each refused with a reason naming what was missing or wrong"
+    code_file: leafcutter-web/lib/run-control/request-guard.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the pairing cookie condition"
+      - "drop the Origin condition"
+      - "drop the Host condition"
+      - "the gate always allows"
+  - name: test_refused_requests_never_reach_the_run_command_or_change_the_run_folder
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: real_artifact
+    description: "With a recording stub run command and a real run folder snapshot, B, C and D leave the stub uncalled, compute no proof and change no file; the guard runs before the body is parsed."
+    proves_clause: "none of B, C or D reaches the run command: the run gains no answer from them and no file in the run's folder changes because of them"
+    code_file: leafcutter-web/app/api/runs/answer/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_pairing_link_opening_and_guarded_answer_work_through_the_real_handlers
+    target_dir: leafcutter-web/__tests__/bo-4600b-3/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Start the instrumentation hook to mint the pairing link, open it through the exported GET of app/api/pair/route.ts, then POST the answer route with the issued cookie."
+    proves_clause: "request A is accepted"
+    code_file: leafcutter-web/instrumentation.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/lib/run-control/request-guard.ts
+  - leafcutter-web/lib/run-control/pairing.ts
+  - leafcutter-web/app/api/pair/route.ts
+  - leafcutter-web/instrumentation.ts
+  - leafcutter-web/app/api/runs/answer/route.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

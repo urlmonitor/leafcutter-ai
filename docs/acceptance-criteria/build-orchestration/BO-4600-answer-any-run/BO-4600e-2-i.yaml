@@ -47,6 +47,45 @@ test_intent:
       the files in the attempt 1 and attempt 2 folders are left as they were
     needs_test: true
     reason: "Reusing a folder overwrites an earlier attempt's partial output, which a before-and-after snapshot detects."
+test_spec:
+  - name: test_next_attempt_number_comes_from_the_folders_on_disk
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Saved state says attempt 1 while attempt-1 and attempt-2 folders exist without markers; resume runs the agent as attempt 3 in a new attempt-3 folder, and creating a folder with an existing number fails rather than reusing it. Concern kept on record: a number taken from the checkpoint would give attempt 2 and write into an existing folder."
+    proves_clause: "the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_attempt_one_and_two_files_are_left_as_they_were
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Files in the real attempt-1 and attempt-2 folders are hashed before and after the resume and are identical."
+    proves_clause: "the files in the attempt 1 and attempt 2 folders are left as they were"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_continue_subprocess_numbers_the_next_attempt_from_disk
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's continue operation as a subprocess over the disagreeing disk and state fixture; an attempt-3 folder appears."
+    proves_clause: "the business-analyst agent runs as attempt 3, with its output in a new attempt 3 folder"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/attempts.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

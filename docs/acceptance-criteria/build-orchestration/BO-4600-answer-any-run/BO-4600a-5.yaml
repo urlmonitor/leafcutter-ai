@@ -67,6 +67,60 @@ test_intent:
       gr-build-0311 shows the state failed and offers no restart action
     needs_test: true
     reason: "Offering restart for every failed run is the obvious wrong implementation, and only a non-restartable failed run catches it."
+test_spec:
+  - name: test_restartable_failed_run_shows_state_mark_step_cause_provider_and_remedy
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "pf-20261222-7e20 shows state failed, a restartable mark on the failure (not a seventh state), step author-ba, cause provider unavailable, provider codex and the remedy in full."
+    proves_clause: "pf-20261222-7e20 shows the state failed, marked restartable, the step author-ba, the cause provider unavailable with the provider codex, and the remedy in full"
+    code_file: leafcutter-web/components/runs/failure-panel.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_restartable_run_offers_a_restart_action
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A failed run whose open failure has restartable true offers one restart action; a run reported can_continue offers it too."
+    proves_clause: "pf-20261222-7e20 offers a restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_failed_run_without_a_restartable_failure_offers_no_restart_action
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "gr-build-0311 failed with no restartable failure, and a failed run with refusal code stale_route, show state failed and no restart action; the decision reads the typed flags only, so remedy or state text that mentions restart changes nothing."
+    proves_clause: "gr-build-0311 shows the state failed and offers no restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+    must_catch:
+      - "drop the restartable condition"
+      - "drop the can_continue condition"
+      - "the gate always allows"
+  - name: test_failed_run_screen_is_reachable_with_both_runs_from_a_stub_run_command
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the runs page from a stub run command listing pf-20261222-7e20 and gr-build-0311; assert the restart action appears on the first only."
+    proves_clause: "pf-20261222-7e20 offers a restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/failure-panel.tsx
+  - leafcutter-web/components/runs/run-actions.tsx
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

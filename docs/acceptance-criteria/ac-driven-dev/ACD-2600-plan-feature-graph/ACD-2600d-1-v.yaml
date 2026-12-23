@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -49,7 +49,33 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "The classifier's output contract the new answer fields must be added to."
+  - path: docs/product-truth/schemas/plan-feature-flow-candidates.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The lookupFlows candidate list ({flow_id, node_ids, basis}) the classifier reads as input."
+  - path: docs/architecture/adrs/ADR-021-plan-feature-product-truth-phase.md
+    relationship: describes
+    status: exists
+    relevance: "The always-on classifier and its output contract on the product-truth phase."
 assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/pt-classifier.md
+    state: existing
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/classifier-eval.schema.json
+    state: existing
+  - path: docs/product-truth/classifier/eval.jsonl
+    state: existing
+it_requirements:
+  - "The three answer fields (flow_relation, reference_flow, nodes) must be added in the same change to the prompt's S4 output example and rules, to docs/product-truth/schemas/pt-classifier-output.schema.json and to docs/product-truth/schemas/classifier-eval.schema.json, so the prompt, its output schema and the eval rows never disagree; both schemas keep additionalProperties false."
+  - "IT-PO DECISION on the existing fields: decision and extends stay beside flow_relation (they describe create-or-extend for every artifact kind, and the JS route and the eval scorer still read them). flow_relation extend must come with decision extend and extends naming the reference flow; flow_relation is the only field the graph routes on."
+  - "The classifier must take reference_flow and nodes only from the candidate list in its input (plan-feature-flow-candidates.schema.json shape); it must never name a flow or node id that is not in that list, and on an empty list it answers none or create."
+  - "The eval set gains at least one case per relation (none, cite, extend, create), these four scenarios as the starting set, each carrying its candidate list as input; every new row must pass the existing product-truth validation of the eval set."
+  - "The change must not break the legacy JS route, which reads the same prompt: the fields it reads today keep their names, types and meaning."
+test_required: false
+test_rationale: "Prompt-and-contract deliverable for the pt-classifier flow relation: which relation a live model picks for a request is an LLM judgement no unit test can reproduce, so it is proved by the four new eval cases scored through scripts/evals/run_agent_eval.py, while the graph side that routes on the relation is tested with the scripted provider in ACD-2600d-1."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600d-1
@@ -57,7 +83,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

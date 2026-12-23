@@ -98,6 +98,100 @@ test_intent:
       the run waits at the failure gate with an open failure naming the step author-ba and attempt 1
     needs_test: true
     reason: "A non-retryable failure must reach M2 at once with its first attempt named."
+test_spec:
+  - name: test_retryable_failure_runs_as_attempts_one_two_and_three_in_their_own_folders
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With limits.max_node_retries 2 and a scripted FAILED retryable result on every attempt, exactly three attempt folders exist (attempt-1 to attempt-3), counted on disk."
+    proves_clause: "author-ba runs as attempts 1, 2 and 3, each with its output in its own attempt folder"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_nobody_is_asked_while_retries_remain
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No interaction file and no gate exist after attempts 1 and 2 fail."
+    proves_clause: "nobody is asked anything while retries remain"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_after_attempt_three_fails_the_run_waits_at_the_failure_gate_with_the_typed_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The open failure has handling M2 and names author-ba, attempt 3, the failure code of the last attempt and a remedy."
+    proves_clause: "only after attempt 3 fails does the run wait for a person at the failure gate, with its open failure naming the step author-ba, attempt 3, the failure code and a remedy"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_limit_zero_sends_the_first_failure_straight_to_the_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With limits.max_node_retries 0 in the configuration, attempt 1 fails and the gate opens with no attempt 2."
+    proves_clause: "the first failed attempt goes to the failure gate with no retry"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_absent_setting_defaults_the_limit_to_two
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With the key absent from the loaded configuration, three attempts run before the gate; the scheduler's limits.max_retries is not read."
+    proves_clause: "when the setting is absent from the configuration, the limit is 2"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_failure_not_marked_retryable_is_never_retried
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "A FAILED result without retryable on attempt 1, with retries remaining, starts no attempt 2; the decision reads the typed retryable field only, never output or error text."
+    proves_clause: "no attempt 2 starts"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the retryable condition"
+      - "drop the retries-remaining condition"
+      - "the gate always allows"
+  - name: test_non_retryable_failure_waits_at_the_gate_naming_the_step_and_attempt_one
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The run waits at the failure gate with an open failure naming author-ba and attempt 1."
+    proves_clause: "the run waits at the failure gate with an open failure naming the step author-ba and attempt 1"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_retry_loop_is_reachable_through_a_real_graph_run_with_the_scripted_provider
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive a real compiled graph through the run command's start operation as a subprocess with the scripted provider failing retryably; three attempt folders appear and the run waits at the failure gate."
+    proves_clause: "author-ba runs as attempts 1, 2 and 3, each with its output in its own attempt folder"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/attempts.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

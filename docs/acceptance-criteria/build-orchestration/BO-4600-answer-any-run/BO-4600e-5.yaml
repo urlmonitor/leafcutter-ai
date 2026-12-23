@@ -122,6 +122,119 @@ test_intent:
       accept partial is not offered
     needs_test: true
     reason: "Offering accept partial without a partial result would let the run continue with nothing written."
+test_spec:
+  - name: test_partial_result_waits_at_the_failure_gate_naming_step_cause_and_written_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A PARTIAL result that wrote ACD-3200a-1 and not ACD-3200a-2 leaves the run waiting with an open failure (handling M2) naming author-ba, the cause partial result and the path of ACD-3200a-1."
+    proves_clause: "the run waits at the failure gate with an open failure naming the step author-ba, the cause partial result and the path of ACD-3200a-1"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_partial_result_gate_offers_exactly_retry_redraft_accept_partial_and_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The question's offered answers come from the one kind map in node_failure.py and equal the four choices in that order."
+    proves_clause: "the gate offers exactly retry, redraft, accept partial and cancel"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_accept_partial_keeps_the_written_file_and_the_run_goes_on_to_the_next_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After the accept partial answer through the submission check, the real ACD-3200a-1 file on disk is byte-identical, nothing is redrafted or deleted, the step is recorded finished with that output and the run waits at the gate after author-ba."
+    proves_clause: "when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the gate after author-ba with it"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_waiting_result_with_no_addressee_waits_at_the_failure_gate_naming_the_cause
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A WAITING result addressed to no person and no role in the installed catalog opens the failure gate (not the question gate) with cause waiting with no addressee, decided from typed requests."
+    proves_clause: "the run waits at the failure gate with an open failure naming the step author-ba and the cause waiting with no addressee"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unroutable_waiting_gate_offers_exactly_redraft_and_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The offered answers for the unroutable waiting kind are redraft and cancel only; retry and accept partial are absent."
+    proves_clause: "the gate offers exactly redraft and cancel"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_output_rejected_for_content_gets_one_automatic_redraft_without_asking
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After a content rejection on attempt 1 no interaction file exists and the scripted provider is called once more as a new attempt; the redraft is independent of the M1 retry limit."
+    proves_clause: "author-ba drafts once more without asking the person"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_second_content_rejection_opens_the_gate_after_exactly_one_redraft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "When the redraft is rejected too, the failure gate opens with an open failure naming the rejection, and the attempt folders show exactly two attempts, no loop."
+    proves_clause: "when that redraft is rejected for its content too, the run waits at the failure gate with an open failure naming the rejection"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_missing_prerequisite_goes_to_the_failure_gate_naming_dk_700a_2
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Admission refusing for prerequisite_missing DK-700a-2 reaches the failure gate (M2) with the prerequisite named, while role_unavailable, assignment_invalid and limit_exceeded stay M3."
+    proves_clause: "the run waits at the failure gate with an open failure naming the missing prerequisite DK-700a-2"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_accept_partial_is_not_offered_for_a_missing_prerequisite
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "For prerequisite_missing the offered answers are retry, redraft and cancel; a submitted accept partial is refused by the core. Guards offering accept partial where nothing was written."
+    proves_clause: "accept partial is not offered"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the partial-result condition"
+      - "the gate always allows"
+  - name: test_failure_gate_is_reachable_through_a_real_graph_run_and_the_status_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive a real compiled graph with the scripted provider returning a partial result, then run the run command's status operation as a subprocess; it shows the waiting run with the open failure and four offered answers."
+    proves_clause: "the gate offers exactly retry, redraft, accept partial and cancel"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/node_failure.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

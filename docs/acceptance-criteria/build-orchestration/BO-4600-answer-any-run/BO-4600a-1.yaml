@@ -84,6 +84,68 @@ test_intent:
       opening and refreshing the screen leaves every file in every run's folder unchanged
     needs_test: true
     reason: "A read path that touches a run file, a lock or the checkpoint would corrupt runs silently, which a before-and-after file snapshot detects."
+test_spec:
+  - name: test_run_screen_shows_exactly_the_four_runs_with_route_and_state_as_listed
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A stub run command lists pf-20261025-7c1e completed, pf-20261025-b402 waiting, pf-20261025-e9a3 cancelled and gr-build-0311 failed; the screen shows exactly those four with route and state strings unchanged and composes no state string."
+    proves_clause: "it shows exactly these four runs, each with its route and its state as the run list reports it"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_waiting_run_shows_its_waiting_step_and_that_a_question_waits
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "pf-20261025-b402 shows step gate-ba and a waiting-question mark taken from the status part of the answer, not from the state."
+    proves_clause: "for pf-20261025-b402 it shows the waiting step gate-ba and that a question waits for the person"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_runs_and_states_shown_equal_the_run_commands_list_for_the_same_project
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "Run the same stub list operation directly and through lib/data/runs.ts with a state value the screen has no reason to know (a seventh label); the rendered states equal the command's, so a second state mapping inside Atlas shows as a difference."
+    proves_clause: "the runs and states shown equal what the run command's list returns for the same project at the same moment"
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_opening_and_refreshing_the_screen_leaves_every_run_file_unchanged
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: real_artifact
+    description: "A real run location with four run folders is hashed file by file (names, bytes, mtimes) before and after opening and refreshing the screen; nothing differs and no checkpoints.sqlite is opened or created."
+    proves_clause: "opening and refreshing the screen leaves every file in every run's folder unchanged"
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_run_screen_page_is_reachable_and_lists_runs_through_the_run_command
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the app/runs/page.tsx server component with LEAFCUTTER_REPO_ROOT pointing at a stub install; it spawns the stub run command with a fixed argument list and shows the four runs."
+    proves_clause: "it shows exactly these four runs, each with its route and its state as the run list reports it"
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:

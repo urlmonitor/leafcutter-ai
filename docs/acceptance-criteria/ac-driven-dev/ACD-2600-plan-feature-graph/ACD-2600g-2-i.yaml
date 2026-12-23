@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -41,6 +41,17 @@ doc_links:
     status: exists
     relevance: "Sections 5 and 8 assume one run decomposes a whole L1 with checkpoint batches of 5; that changes to one planned unit per run."
 assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/business-analyst.md
+    state: existing
+it_requirements:
+  - "The per-unit reply must use the field names of the delivers_to contract (unit_id, status, written_ids, not_placed) that the graph validates (ACD-2600g-2); the prompt defines no status other than completed, because a lost or unreadable reply is the graph's concern (ACD-2600g-3)."
+  - "The number of records written per unit must be capped by both the unit's planned_count and the 5-per-feature-level limit counted with the parent's existing children read from the store; behaviours beyond the cap go to not_placed by title and are never written, also not as a sixth child."
+  - "The analyst must write only under the unit's parent_id and derive only from the flow nodes in the unit's slice; written_ids must list exactly the records it wrote, no more and no fewer."
+  - "The section 5 checkpoint batches are replaced by the per-unit reply only when the assignment names a planned unit; an assignment without a unit (the legacy JS route) keeps today's behaviour."
+test_required: false
+test_rationale: "Prompt-only deliverable for the analyst's one-unit-per-run reply: which behaviours a live model finds and places for a unit is LLM behaviour no unit test can reproduce, and the graph validates each unit's reply and records its ids in ACD-2600g-2, where the executable tests live."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600g-2
@@ -48,7 +59,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

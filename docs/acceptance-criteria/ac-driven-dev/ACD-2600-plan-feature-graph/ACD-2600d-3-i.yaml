@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -40,6 +40,17 @@ doc_links:
     status: exists
     relevance: "The analyst gets no amend list today; it only flags contradictions to the user in prose."
 assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/business-analyst.md
+    state: existing
+it_requirements:
+  - "The reply's contradiction list must use the field names and values of plan-feature-contradictions.schema.json proposals (ac_id, change retire|supersede|amend, superseded_by, reason) and must leave out decision, which only the gate fills."
+  - "The list must always be present in the reply, empty when nothing is contradicted; a missing list is a malformed reply, never an empty one."
+  - "superseded_by is set only on supersede and must be one of the ids the same reply wrote; retire and amend carry superseded_by null."
+  - "The analyst must find contradicted criteria by reading the store and must never write, edit or re-save a contradicted record; the prompt's existing ban on modifying earlier L2/L3 records stays, and the prose flag becomes the typed proposal."
+test_required: false
+test_rationale: "Prompt-only deliverable for the analyst's typed contradiction list: spotting which stored criteria a request contradicts is LLM judgement no unit test can reproduce, so it is proved by running the real prompt, while ACD-2600d-3 tests the gate and apply side on a scripted reply that carries the list."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600d-3
@@ -47,7 +58,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

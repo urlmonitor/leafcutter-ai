@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -36,7 +36,22 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Section 1 step 8 calls product-truth flows hand-reviewed and approved; that wording is what this record changes."
+  - path: docs/product-truth/schemas/plan-feature-flow-backlinks.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The back-link rows (flow id, node id) -> written ids that the analyst lists only for a flow approved in this run."
 assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/business-analyst.md
+    state: existing
+it_requirements:
+  - "The analyst must decide draft or approved only from the typed flow marking in its assignment (draft | approved_in_run, computed by ACD-2600d-1-iii); it must never infer approval from the flow file's readiness or from earlier wording that calls every flow approved."
+  - "On draft: every link to that flow uses relationship related with a stated draft marking, no doc_links entry uses implements for it, and the reply carries no flow_backlinks row for it. On approved_in_run: derived records use implements naming the node, and the reply carries one back-link row per (flow id, node id)."
+  - "The prompt must state explicitly what the analyst does when the assignment carries no flow marking (the legacy JS route before the ADR-086 cutover); that behaviour is open (see caveat) and must not be left implicit."
+  - "Only section 1 step 8 and the sections that restate it change; the analyst's other authoring rules stay as they are."
+test_required: false
+test_rationale: "Prompt-only deliverable for the business analyst's draft-flow rule: whether a live model links a draft flow as related and lists no back-link is LLM behaviour no unit test can run, so it is proved by running the real prompt, while the marking it acts on is computed and tested in ACD-2600d-1-iii."
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600d-1-iii
@@ -44,7 +59,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

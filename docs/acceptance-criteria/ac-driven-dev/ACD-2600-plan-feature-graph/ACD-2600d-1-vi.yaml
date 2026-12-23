@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
+readiness: reviewed
 priority: medium
 roadmap_phase: phase_langgraph_migration
 criteria: |
@@ -45,7 +45,53 @@ doc_links:
   - path: docs/product-truth/schemas/pt-classifier-output.schema.json
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-021-plan-feature-product-truth-phase.md
+    relationship: describes
+    status: exists
+    relevance: "Decision 1: the outcome enum and OUTCOME_TO_STAGES as the row-for-row inverse of the validator's OUTCOME_BY_COMBO."
 assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/pt-classifier.md
+    state: existing
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/classifier-eval.schema.json
+    state: existing
+  - path: docs/product-truth/classifier/eval.jsonl
+    state: existing
+  - path: docs/product-truth/scripts/product_truth_checks.py
+    state: existing
+  - path: scripts/evals/label_scoring.py
+    state: existing
+it_requirements:
+  - "IT-PO DECISION (no split): the combination table is enforced in four places that must change together in one commit: the prompt's S2 outcome table and S3 routing table, the outcome enum of pt-classifier-output.schema.json and of classifier-eval.schema.json, OUTCOME_BY_COMBO in docs/product-truth/scripts/product_truth_checks.py (the validator the prompt cites) and OUTCOME_BY_COMBO in scripts/evals/label_scoring.py (the eval scorer). Each gains exactly the two rows (T,T,F) flow+data and (T,F,F) flow-only; the five existing rows are unchanged."
+  - "The two Python tables must stay data-only rows of the existing mapping (no new branching logic); the existing (F,T,T), (F,F,T), (F,T,F), (F,F,F) and (T,T,T) rows must keep their outcome names, and every other combination stays inconsistent."
+  - "The needs_flow definition must cover multi-step command-line, pipeline and data journeys as well as screen journeys, and still exclude a change to a single screen or a single component."
+  - "The eval set gains these three scenarios as cases; every eval row, old and new, must pass the existing product-truth validation and the eval scorer after the change."
+  - "Companion surface, not in this record's files: the legacy JS route (templates/workflows-js/plan-feature.js OUTCOME_TO_STAGES and its OUTCOME_BY_COMBO comment) does not know the two new outcomes; how the JS route treats them until the ADR-086 cutover is open (see caveat)."
+test_intent:
+  - clause: it answers that a flow is needed, mock data is needed and no mockup is needed
+    needs_test: false
+    reason: Which flags a live model sets for a request is an LLM judgement, proved by the new eval case rather than a unit test.
+  - clause: its outcome is flow+data
+    needs_test: true
+    reason: The outcome is derived from the flags through OUTCOME_BY_COMBO in the validator and the eval scorer, and a missing row rejects or mis-scores a valid answer.
+  - clause: its dispatch lists the mock-data author and the flow author and does not list the mockup author
+    needs_test: false
+    reason: The dispatch list is advisory model output written from the S3 table, and the graph routes from the needs flags in ACD-2600d-1-ii, where that routing is tested.
+  - clause: it answers that a flow is needed and neither mock data nor a mockup is needed
+    needs_test: false
+    reason: Recognising a screenless data pipeline as a flow is the model's judgement, proved by the pipeline eval case.
+  - clause: its outcome is flow-only
+    needs_test: true
+    reason: The (T,F,F) row is new in both Python tables, and without it the validator reports the answer as an inconsistent combination.
+  - clause: its dispatch lists only the flow author
+    needs_test: false
+    reason: Like the other dispatch list it is advisory model text that no code in this record computes.
+  - clause: it answers that no flow is needed and a mockup is needed
+    needs_test: false
+    reason: Keeping a single-screen change out of the flow definition is a model judgement guarded by the existing and new eval cases.
 delivers_to:
   - agent: python-coder
     ac_id: ACD-2600d-1-ii
@@ -53,11 +99,16 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
-change_target: prompt
+change_target:
+  - prompt
+  - code
 risk_surface: contract_boundary
 notes: |
   FOR IT-PO

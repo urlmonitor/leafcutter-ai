@@ -69,6 +69,56 @@ test_intent:
       in each case the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the reason
     needs_test: true
     reason: "Each of the three admission codes must reach M3, and a mapping that misses one is caught only by running all three."
+test_spec:
+  - name: test_blocked_result_stops_the_run_restartable_naming_the_prerequisite
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A BLOCKED result naming DK-700a-2 stops the run failed and restartable with an open failure naming author-ba and the prerequisite copied unchanged, classified from the typed result status."
+    proves_clause: "the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite \"DK-700a-2\""
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_blocked_and_admission_refusals_neither_retry_nor_open_the_failure_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the blocked result and the three admission refusals, the scripted provider call counter stays at one, no attempt 2 folder exists and no interaction file is written."
+    proves_clause: "no automatic retry runs and the failure gate is not opened"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_admission_code_stops_the_run_restartable_with_its_code_as_failure_code
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "role_unavailable, assignment_invalid and limit_exceeded each, run separately, stop the run failed and restartable with an open failure naming author-ba and keeping the stable code as the failure code; a map missing one fails here."
+    proves_clause: "in each case the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the reason"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_blocked_result_stop_is_reported_by_the_run_command_status_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the graph to the blocked stop, then run the run command's status operation as a subprocess; it prints failed with the restartable open failure."
+    proves_clause: "the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite \"DK-700a-2\""
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/node_failure.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:
