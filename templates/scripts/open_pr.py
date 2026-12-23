@@ -183,14 +183,19 @@ def _default_branch(session: Session) -> str:
     return match.group(1)
 
 
+def _has_default_branch_name(data: object) -> bool:
+    """True when *data* is {"defaultBranchRef": {"name": <non-empty text>}}, the one shape asked for."""
+    ref = data.get("defaultBranchRef") if isinstance(data, dict) else None
+    name = ref.get("name") if isinstance(ref, dict) else None
+    return isinstance(name, str) and bool(name)
+
+
 def _hosting_default_branch(session: Session) -> str:
     """The default branch the hosting service reports; only widens the protected set, never picks the base."""
-    data = json_out(session, ["repo", "view", f"{session.host}/{session.slug}", "--json", "defaultBranchRef"],
-                    "step_default_branch_unreadable", "cannot read the repository's default branch")
-    name = (data.get("defaultBranchRef") or {}).get("name") if isinstance(data, dict) else None
-    if not isinstance(name, str) or not name:
-        raise StepError("failed", "step_default_branch_unreadable", "gh named no default branch")
-    return name
+    args = ["repo", "view", f"{session.host}/{session.slug}", "--json", "defaultBranchRef"]
+    data = json_out(session, args, "step_default_branch_unreadable", "cannot read the repository's default branch",
+                    shape=_has_default_branch_name)
+    return data["defaultBranchRef"]["name"]
 
 
 def _has_nothing_to_deliver(session: Session) -> bool:
@@ -234,7 +239,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     _settle_account(session, delivery["account"])
     default = _default_branch(session)
     session.base = args.base or default
-    if session.head in ("main", "master", default, _hosting_default_branch(session)):
+    if session.head in (*session.contract["always_protected_branches"], default, _hosting_default_branch(session)):
         raise StepError("refused", "policy_protected_branch", f"{session.head} is a protected branch")
     if session.head == session.base:
         raise StepError("refused", "policy_base_is_head", "the review's base is the branch itself")

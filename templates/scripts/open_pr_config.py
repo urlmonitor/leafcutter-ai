@@ -21,6 +21,9 @@ DECISION HISTORY:
     answer key (null); the contract's shape is checked key by key like its schema; two contract
     keys added (emu_denial_marker, confirmation_interval_seconds); github_delivery.repository
     must be owner/name.
+  - 2026-12-22 [python-coder/BO-4500c-1-ii]: Three additive keys (statuses, always_protected_branches,
+    awaited_input_markers) are required and shape-checked; compose() accepts a status only when the
+    file lists it. answer_version stays 1 (additive under the VERSIONING rule).
 """
 
 from __future__ import annotations
@@ -36,8 +39,9 @@ logger = logging.getLogger("open_pr")
 
 CONTRACT_NAME = "open_pr_step.json"
 CONTRACT_ENV = "LEAFCUTTER_OPEN_PR_STEP_CONFIG"
-_REQUIRED = ("answer_version", "answer_keys", "status_families", "reason_codes",
-             "cleared_environment_variables", "emu_block_marker", "emu_denial_marker",
+_REQUIRED = ("answer_version", "answer_keys", "statuses", "status_families", "reason_codes",
+             "cleared_environment_variables", "always_protected_branches", "awaited_input_markers",
+             "emu_block_marker", "emu_denial_marker",
              "confirmation_attempts", "confirmation_interval_seconds",
              "step_time_limit_seconds", "install_config")
 # The one vocabulary the code carries: the keys of the answer printed when the contract cannot be read.
@@ -87,6 +91,9 @@ def _places(value: object) -> bool:
 _SHAPES = (
     ("answer_version", lambda v: _is_number(v, 1) and isinstance(v, int), "an integer of at least 1"),
     ("answer_keys", lambda v: isinstance(v, dict) and bool(v), "a non-empty object"),
+    ("statuses", lambda v: _names(v) and bool(v), "a non-empty list of non-empty strings"),
+    ("always_protected_branches", lambda v: _names(v) and bool(v), "a non-empty list of non-empty strings"),
+    ("awaited_input_markers", lambda v: _names(v) and bool(v), "a non-empty list of non-empty strings"),
     ("status_families", lambda v: isinstance(v, dict) and all(_names(x) for x in v.values()),
      "an object of lists of strings"),
     ("reason_codes", lambda v: isinstance(v, dict) and all(_names(x) for x in v.values()),
@@ -150,7 +157,7 @@ def compose(contract: dict, status: str, fields: dict) -> dict:
     code = fields.get("reason_code")
     if unknown:
         problem = f"answer key(s) not declared in the contract: {', '.join(unknown)}"
-    elif status not in contract["status_families"]:
+    elif status not in contract["statuses"]:
         problem = f"status {status!r} is not declared in the contract"
     elif (code is None) != (not allowed_codes(contract, status)) or (code and code not in allowed_codes(contract, status)):
         problem = f"reason_code {code!r} is not allowed for status {status!r}"
