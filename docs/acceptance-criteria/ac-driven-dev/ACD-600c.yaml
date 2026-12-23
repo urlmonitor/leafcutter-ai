@@ -1,0 +1,88 @@
+id: ACD-600c
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A parent requirement is finished as soon as everything beneath it is proven finished"
+component: ac-driven-dev
+level: L1
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  When the last piece is proven done, the whole is done, and nobody has to look.
+
+  When a build finishes the last open requirement beneath a parent, the parent is
+  recorded as finished in that same change, and then its own parent is considered,
+  up to the overall goal. If work finished some other way leaves a parent open that
+  could be closed, a check names that parent, so it is not forgotten.
+
+  No parent is ever closed without proof. A parent that cannot be closed stays exactly
+  as it was and is named with the reason, such as the piece still unfinished or the
+  proof that is missing. Marking a piece done still never marks its parent by itself:
+  closing parents is a separate step that asks for each parent by name.
+documentation_triggers: []
+documentation_rationale: "Adds no command to learn: finished parents close inside the existing build routes, and every parent left open is named with what is needed."
+depends_on: [ACD-600]
+doc_links:
+  - docs/architecture/agent_delivery_workflows.md
+assigned_agent: null
+estimated_complexity: null
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISIONS, 2026-12-23 (settled, do not reopen):
+    1. Location: BOTH. The build routes (fast lane and finalize-feature) close a
+       finished parent in the same commit as its last child, and a check names every
+       closable parent that another route left open. A post-merge hook is not the
+       place, because it only changes the local checkout.
+    2. Home: this new L1 under ACD-600, not under ACS-1800. ACS-1800e is done and full
+       at 5 children, and ACS-1800 is full at 7.
+
+  Rules for the BA (from the request):
+    - One definition of proof. Closing goes through the existing writer and proof
+      (scripts/ac_store/mark_ac_done.py, done_proof.py, _done_proof_composite.py). No
+      second definition of "composite" or "proven".
+    - Retired children (superseded, deprecated) do not count. A parent whose children
+      are all retired is not finished by that.
+    - A live child missing from its parent's covered_by still counts: while it is open,
+      the parent stays open (33 such children on main at 6130ee68f, for
+      example UXP-400a under UXP-400).
+    - Parent records can lack work_status or hold not_started or in_progress. They are
+      considered like any other open parent.
+    - The check only names parents. It does not change any record.
+
+  Existing rules kept, none amended:
+    - ACS-1800e-4: marking a child done never marks its parent; the writer changes only
+      the record it was asked to change. The roll-up is its own step and makes one
+      request per parent, by name.
+    - ACS-1400c-3-i: correcting a child list never re-judges whether the parent is
+      finished. A child-list repair does not start the roll-up.
+    - ACD-400a-5 and ACD-400a-5-i: a parent that is buildable itself is not finished
+      just because its children are. It stays open, with "no test of its own" as the
+      reason, until its own proof exists.
+    - BO-2400f-9-ii: the fast lane already marks leaves first, then composites, within
+      its own build set. The gap is the structural parent left out of that set.
+
+  Watch point, finalize-feature: its flow (docs/product-truth, node close-records) closes
+  exactly the records its merge question listed, on the work's branch before the merge.
+  Parents the roll-up would close must therefore already be in that list.
+
+  Watch point, proof: ACS-1800e-4 records that a parent with its own passing tagged test is
+  judged by that test and not by its children, so the proof alone can accept a parent
+  with an open child. The roll-up must therefore ask only for parents whose live
+  children are all done.
+
+  Out of scope: closing the existing backlog (116 open parents at 6130ee68f, of which
+  80 pass the proof) is a separate PR.
+  Related known issues: KI-ACD-20260925 (gate marks L2 composite done), KI-ACS-20261217
+  (composite child status differs between pre-commit and CI), KI-ACS-20260914
+  (composite proof drops path leaves).
