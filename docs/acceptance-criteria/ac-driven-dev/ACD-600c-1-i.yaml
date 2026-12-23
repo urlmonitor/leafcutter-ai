@@ -1,0 +1,49 @@
+id: ACD-600c-1-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A live child its parent does not list still keeps the parent open and is named"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L1 parent BO-9500a lists only BO-9500a-1, which is done and proven,
+  And the store also holds the live child BO-9500a-2, which BO-9500a does not list and
+    which is todo,
+  When the roll-up considers BO-9500a,
+  Then the file of BO-9500a is byte-identical to before, including its child list,
+  And the answer names BO-9500a-2 as the open child and says that BO-9500a does not list it.
+
+  Given the same store, but BO-9500a-2 is done and no test proves it,
+  When the roll-up considers BO-9500a,
+  Then BO-9500a stays open and the answer names BO-9500a-2 as the child without proof.
+depends_on: [ACD-600c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+  - path: docs/reference/ac-id-hierarchy.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  33 such children existed on main at 6130ee68f, for example UXP-400a under UXP-400.
+  The shared composite rule reads the parent's list, so it cannot see them. The children
+  of a parent are therefore the listed ones plus every record whose parent is this one,
+  found with the store's one parent derivation (ac-id-hierarchy.md) or its explicit parent
+  field. This adds children to look at; each is judged by the shared proof.
+  Repairing the list belongs to ACS-1400.

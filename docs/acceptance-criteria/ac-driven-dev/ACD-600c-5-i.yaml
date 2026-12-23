@@ -1,0 +1,43 @@
+id: ACD-600c-5-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A parent the check could not judge is named, never passed off as not closable"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a store where the record of BO-9500a-2, a listed child of the open parent BO-9500a,
+    cannot be read, and BO-9600a is closable,
+  When a person runs the check for closable parents,
+  Then it still names BO-9600a as closable,
+  And it names BO-9500a as not judged, with the unreadable record as the reason.
+
+  Given the test tree cannot be found,
+  When a person runs the check,
+  Then it says that it could not judge any parent and why,
+  And it does not say that no parent is closable,
+  And it reports a failed run, which is different from a run that found nothing.
+depends_on: [ACD-600c-5]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  "Nothing is closable" and "nothing could be judged" must not look alike. The failed run
+  only tells the person who ran the command; no commit or CI job waits on it (ACD-600c-5).

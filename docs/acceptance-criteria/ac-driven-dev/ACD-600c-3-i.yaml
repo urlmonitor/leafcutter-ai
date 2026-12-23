@@ -1,0 +1,38 @@
+id: ACD-600c-3-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A fast-lane run that stops after closing a parent leaves that parent as it was"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a fast-lane run has marked BO-2400d-8 done and closed its parent BO-2400d, which
+    read todo before,
+  When the commit is refused and the run releases its claims,
+  Then BO-2400d-8 reads todo again,
+  And the file of BO-2400d is byte-identical to its state before the run,
+  And the run's result does not list BO-2400d as closed.
+depends_on: [ACD-600c-3]
+doc_links:
+  - path: docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Releasing covers the records the run claimed (BO-2400f-10). The parent was never claimed,
+  so without this rule it would stay done over a child that is todo again.

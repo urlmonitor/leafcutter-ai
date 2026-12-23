@@ -1,0 +1,66 @@
+id: ACD-600c-4
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "Finalize names the parents it would close in its merge question and closes exactly those with their last child"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given branch EPIC-Alpha built the ticket alpha-02.md with source criterion BO-9100a-2,
+    both still open, and BO-9100a-2 has a passing test,
+  And BO-9100a is todo, its only other child BO-9100a-1 is done and proven, and its parent
+    BO-9100 has another open child, BO-9100b,
+  When finalize prepares its merge question,
+  Then the question lists alpha-02.md, BO-9100a-2 and BO-9100a, each with its path and
+    current status, and marks BO-9100a as a parent that closes with BO-9100a-2,
+  And no record has changed yet.
+
+  Given a person approved that question and the list is unchanged,
+  When finalize closes the records,
+  Then alpha-02.md, BO-9100a-2 and BO-9100a read done in one commit on the work's branch,
+    made before the merge is requested,
+  And no record outside the list changes,
+  And the run's report lists BO-9100a as closed, and BO-9100 as not closed because BO-9100b
+    is open.
+depends_on: [ACD-600c, ACD-600c-2]
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/finalize-feature.flow.json
+    relationship: implements
+    status: exists
+  - path: docs/architecture/components/finalize.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/build-orchestration/BO-400-ticket-status-source-of-truth/BO-400e-3-ii.yaml
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACD-600c-2
+    contract: >-
+      The report-only roll-up for the question, and the closing roll-up for the approved list.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: [ACD-600c-4-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Flow: leafcutter/finalize-feature, nodes prepare-merge, answer-gates and close-records.
+  A list that changed after the answer is asked again by the flow's existing branch
+  closure-set-changed; a parent that became closable or stopped being so is such a change.
+
+  NEEDS A DECISION: BO-400e-3-ii (done) limits the closable set to the ticket the branch was
+  built for and its source criterion, both changed by the branch. A parent is neither. The
+  user decision of 2026-12-23 needs parents in that list, so BO-400e-3-ii needs an amendment
+  that admits a parent only when its last open child is in the same set. A parent is still
+  found by climbing from a listed child, never by searching the store for candidates.
+  BO-400e-3-iii stays true: closing a child does not close its parent, and every record
+  outside the list keeps its status.

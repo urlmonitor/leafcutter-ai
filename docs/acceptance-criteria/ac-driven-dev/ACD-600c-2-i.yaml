@@ -1,0 +1,51 @@
+id: ACD-600c-2-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "One run reads the store and the test tree once, however many parents it considers"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a store with a four-level family in which one finished record leads to three
+    closable parents, and a test tree with a passing test for each of its leaves,
+  When the roll-up closes all three parents in one run,
+  Then the store is scanned once and the test tree is scanned once in that run,
+  And each linked test is run at most once,
+  And the second and third parent are judged with the parents closed before them counted
+    as done.
+
+  Given a second family in the same store with one closable parent,
+  When the roll-up considers all four parents in one run,
+  Then the number of store scans and test tree scans is still one each.
+depends_on: [ACD-600c-2]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  On the Windows machine named in the request, one mark_ac_done call re-reads 6303 records
+  and the whole test tree and takes minutes. One call per parent would multiply that.
+
+  A scan is a walk over all records or all test files. Re-reading the one record being
+  closed, right before it is changed, is not a scan and stays allowed: the proof must still
+  hold at the moment of writing.
+
+  For the IT PO: the writer reads everything again on each call today, so it needs a way to
+  use what the run has already read. That way must not let a caller supply a verdict or
+  skip the proof (ACS-1800e).

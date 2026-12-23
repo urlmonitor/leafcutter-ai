@@ -1,0 +1,78 @@
+id: ACD-600c-1
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A parent is closed by name only when every live child is done and proven; otherwise it stays unchanged with the reason"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a store where the L1 parent BO-9500a has no work_status, no test of its own and
+    the live children BO-9500a-1 and BO-9500a-2, both done with a passing test each,
+  When the roll-up considers BO-9500a,
+  Then it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done,
+  And the answer lists BO-9500a as closed,
+  And the result is the same when BO-9500a first held todo, not_started or in_progress.
+
+  Given the same store, but BO-9500a-2 has no work_status or holds todo, not_started or
+    in_progress, and BO-9500a has a passing test of its own,
+  When the roll-up considers BO-9500a,
+  Then the writer is not asked about BO-9500a, and its file is byte-identical to before,
+  And the answer lists BO-9500a as not closed and names BO-9500a-2 as the open child.
+
+  Given the same store, but BO-9500a-2 is done and no test proves it,
+  When the roll-up considers BO-9500a,
+  Then the file of BO-9500a is byte-identical to before,
+  And the answer lists BO-9500a as not closed and names BO-9500a-2 as the child without proof.
+
+  Given both children are done and proven, and the writer refuses to close BO-9500a,
+  When the roll-up considers BO-9500a,
+  Then the file of BO-9500a is byte-identical to before,
+  And the answer lists BO-9500a as not closed with the writer's own reason.
+depends_on: [ACD-600c]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/how-to/prove-ac-done.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: >-
+    The judgement of one parent: closable, or not closable with a reason (open child, child
+    without proof, no test of its own, no live child, writer refusal), and the closing of
+    one closable parent by name.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: [ACD-600c-1-i, ACD-600c-1-ii, ACD-600c-1-iii]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  WHY THE ROLL-UP CHECKS THE CHILDREN ITSELF. The shared proof judges a parent with its
+  own passing test by that test, not by its children (ACS-1800e-4, second known residual).
+  Asking the writer first would close such a parent over an open child. The second
+  scenario gives the parent its own passing test for exactly this reason.
+
+  WHY THE WRITER IS NOT ASKED ABOUT AN UNFINISHED PARENT. Per the request, the writer sets
+  an unfinished composite to in_progress. That would break "stays byte-identical".
+
+  ONE DEFINITION. Composite, retired and proven come from the shared modules
+  _done_proof_composite.py, ac_retirement.py and done_proof.py. Closing goes through
+  mark_ac_done.py with the test root. ACS-1800g-1 (todo) later moves that tool onto the
+  record writer; the roll-up keeps calling the tool by name and needs no change.
+
+  Kept: ACS-1800e-4 (closing a child never closes its parent by itself) and
+  ACS-1400c-3-i (repairing a child list does not start the roll-up).

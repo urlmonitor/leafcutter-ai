@@ -1,0 +1,42 @@
+id: ACD-600c-4-i
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A listed parent stays open when the child it was waiting for is not closed after all"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a person approved a list holding alpha-02.md, its source criterion BO-9100a-2 and the
+    parent BO-9100a,
+  And closing alpha-02.md is refused, so BO-9100a-2 stays open,
+  When finalize closes the records,
+  Then the file of BO-9100a is byte-identical to before,
+  And the run's report lists BO-9100a as left open and names BO-9100a-2 as the open child.
+depends_on: [ACD-600c-4]
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/finalize-feature.flow.json
+    relationship: implements
+    status: exists
+  - path: docs/acceptance-criteria/build-orchestration/BO-400-ticket-status-source-of-truth/BO-400e-3-iv.yaml
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The question is a forecast: it assumes every listed child closes. BO-400e-3-iv keeps a
+  criterion open when its ticket is refused, so the parent is judged again at closing time.
+  Being on the approved list allows a parent to close; it does not prove it.

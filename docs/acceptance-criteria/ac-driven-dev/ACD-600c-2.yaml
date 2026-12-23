@@ -1,0 +1,73 @@
+id: ACD-600c-2
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "The roll-up climbs one parent at a time to the overall goal and stops at the first one that cannot be closed"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L0 BO-9500 has the live children BO-9500a (todo) and BO-9500b (done and proven),
+  And BO-9500a has the live children BO-9500a-1 and BO-9500a-2, both done and proven,
+  When the roll-up starts from the finished record BO-9500a-2,
+  Then BO-9500a is closed first and BO-9500 second, each by its own request by name,
+  And the answer lists both in that order.
+
+  Given the same store, but BO-9500a-1 is todo,
+  When the roll-up starts from BO-9500a-2,
+  Then the answer names BO-9500a as not closed because BO-9500a-1 is open,
+  And BO-9500 is not considered, and both files are byte-identical to before.
+
+  Given a roll-up from BO-9500a-2 has closed BO-9500a and BO-9500,
+  When the same roll-up runs again,
+  Then no file in the store changes and the answer lists nothing as closed.
+
+  Given BO-9500a is already done and proven and BO-9500 is still todo,
+  When the roll-up starts from BO-9500a-2,
+  Then BO-9500a is left unchanged and BO-9500 is closed.
+
+  Given BO-9500a-2 is still todo and has a passing test,
+  When the roll-up is asked only to report which parents would close if BO-9500a-2 were done,
+  Then the answer names BO-9500a and BO-9500 in that order,
+  And no file in the store changes.
+depends_on: [ACD-600c, ACD-600c-1]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/reference/ac-id-hierarchy.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  agent: python-coder
+  contract: >-
+    The roll-up from a list of finished records up to the L0, in a closing form and in a
+    report-only form that treats named records as done. The answer lists closed parents in
+    order and every parent not closed with its reason.
+expects_from:
+  - ac_id: ACD-600c-1
+    contract: >-
+      The judgement and closing of one parent, with the reason when it stays open.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: [ACD-600c-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The fourth scenario covers a run that stopped halfway: a parent that is already done is
+  passed through, not taken as the end of the climb.
+
+  The report-only form exists because finalize must name the parents in its question before
+  the children are closed (ACD-600c-4), and because the check changes no record
+  (ACD-600c-5). It uses the same judgement as the closing form.
+
+  When several finished records share a parent, that parent is considered once, after all
+  of them.

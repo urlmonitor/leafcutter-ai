@@ -1,0 +1,53 @@
+id: ACD-600c-1-iii
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A parent that is built itself stays open until it has proof of its own"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L2 parent BO-9500a-1 is todo, has no test of its own and no test-free
+    declaration, and its only children BO-9500a-1-i and BO-9500a-1-ii are done and proven,
+  When the roll-up considers BO-9500a-1,
+  Then the file of BO-9500a-1 is byte-identical to before,
+  And the answer lists BO-9500a-1 as not closed with the reason "no test of its own".
+
+  Given the same store with a passing test tagged for BO-9500a-1,
+  When the roll-up considers BO-9500a-1,
+  Then BO-9500a-1 is closed.
+depends_on: [ACD-600c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/reference/test-free-declarations.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Keeps ACD-400a-5: an L2 or L3 record describes work of its own and is finished by being
+  built; an L0 or L1 rolls up from its children. ACD-400a-5 rejects "has children" and
+  "nobody is assigned" as signs of a pure roll-up record, so the level decides.
+
+  STRICTER THAN THE SHARED PROOF, ON PURPOSE. The proof accepts an L2 without its own test
+  once its children are proven (ACS-1800e-4, third scenario). The roll-up asks for one
+  thing more before it asks the writer; it changes nothing in the proof or the writer.
+  A complete test-free declaration counts as the parent's own proof.

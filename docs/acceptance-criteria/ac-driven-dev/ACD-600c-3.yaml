@@ -1,0 +1,63 @@
+id: ACD-600c-3
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "The fast lane closes finished parents after its built set and before its commit"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given BO-2400d is todo, its children BO-2400d-1 to BO-2400d-7 are done and proven,
+    BO-2400d-8 is todo, and BO-2400f, another child of BO-2400, is open,
+  And the fast lane was pointed at BO-2400d-8 and left BO-2400d out of its build set,
+  When the run has marked BO-2400d-8 done and goes on to its commit,
+  Then BO-2400d is closed before the commit is made,
+  And one commit holds both the BO-2400d-8 and the BO-2400d record,
+  And the done-proof checks at commit time and on the pull request accept BO-2400d,
+  And the run's result lists BO-2400d as closed, and BO-2400 as not closed with BO-2400f
+    named as an open child.
+
+  Given the same store, but BO-2400d-3 is todo,
+  When the run has marked BO-2400d-8 done and goes on to its commit,
+  Then the BO-2400d record is not part of the commit,
+  And the run succeeds, and its result names BO-2400d-3 as the reason BO-2400d stays open.
+depends_on: [ACD-600c, ACD-600c-2]
+doc_links:
+  - path: docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/fast-lane-build.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: ACD-600c-2
+    contract: >-
+      The closing roll-up from the list of records the run marked done.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: [ACD-600c-3-i]
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  BO-2400f-9-ii already marks leaves, then composites, inside the run's own build set. The
+  gap is the structural parent, which the run leaves out when it resolves the set. The
+  roll-up starts from every record the run marked done.
+
+  A parent that stays open is information, not a stale-todo error (BO-2400f-9-i covers only
+  the built set).
+
+  KNOWN RISK. KI-ACS-20260914 and KI-ACS-20261217 record that the pre-commit and the CI
+  proof can disagree on a parent. The clause that both accept BO-2400d makes that visible
+  here: a parent that CI refuses would turn the run's pull request red.

@@ -34,7 +34,7 @@ origin_agent: product-owner
 created: 2026-12-23
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by: [ACD-600c-1, ACD-600c-2, ACD-600c-3, ACD-600c-4, ACD-600c-5]
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

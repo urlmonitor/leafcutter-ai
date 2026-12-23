@@ -1,0 +1,43 @@
+id: ACD-600c-1-ii
+components:
+  - ac_driven_dev
+readiness: draft
+priority: medium
+title: "A retired child neither blocks a parent nor finishes it"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L1 parent BO-9500a has the live child BO-9500a-1, done and proven, the
+    deprecated child BO-9500a-2 at todo, and the child BO-9500a-3 at todo, superseded by the
+    existing live record BO-9600a-1,
+  When the roll-up considers BO-9500a,
+  Then BO-9500a is closed.
+
+  Given the L1 parent BO-9500b, whose only children BO-9500b-1 and BO-9500b-2 are both
+    deprecated and read done,
+  When the roll-up considers BO-9500b,
+  Then the file of BO-9500b is byte-identical to before,
+  And the answer lists BO-9500b as not closed because it has no live child.
+depends_on: [ACD-600c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Retired is the shared rule of ACS-900d-4 (ac_retirement.py): a superseded record counts
+  as retired only when every named successor exists and none is the record itself.
