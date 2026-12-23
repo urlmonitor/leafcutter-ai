@@ -204,6 +204,16 @@ def _flag(argv: list[str], name: str) -> str:
     return argv[argv.index(name) + 1]
 
 
+def _children_not_done(ac_id: str, ac_root: Path, test_root: Path) -> list[str]:
+    """For a composite *ac_id*, the children check_done_proof's own rule calls not done and proven."""
+    from _done_proof_composite import _collect_all_covered_ids, _resolve_child_ac, _unproven_composite_children
+
+    record = _resolve_child_ac(ac_root, ac_id)
+    if record is None or not _composite_child_ids(record.get("covered_by")):
+        return []
+    return _unproven_composite_children(record, ac_root, _collect_all_covered_ids(test_root))
+
+
 def oracle_child_main(argv: list[str]) -> int:
     """Child entry: print one JSON verdict object for the id, store and test root in *argv*; 3 on an oracle error."""
     try:
@@ -212,6 +222,11 @@ def oracle_child_main(argv: list[str]) -> int:
 
         with contextlib.redirect_stdout(sys.stderr):
             raw = done_proof.verify_done_eligible(ac_id, ac_root=Path(ac_root), test_root=Path(test_root))
+            # The commit hook also demands every child be done (ACD-400a); the writer agrees with it.
+            unfinished = _children_not_done(ac_id, Path(ac_root), Path(test_root)) if raw.get("eligible") else []
+        if unfinished:
+            raw = {"eligible": False, "unfinished_children": unfinished,
+                   "reason": f"children of {ac_id} are not done and proven: {', '.join(unfinished)}"}
         eligible = raw.get("eligible") is True
         reason = str(raw.get("reason") or "")
         if eligible and not reason:

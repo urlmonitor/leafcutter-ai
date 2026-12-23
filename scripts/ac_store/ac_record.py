@@ -320,7 +320,7 @@ def _edit(req: _Request, wait: float) -> dict[str, Any]:
     _check_request(req.field, req.payload)
     store = _find_store(Path.cwd())
     if store is None:
-        raise Refusal("refused_no_store", "no docs/acceptance-criteria store at or above the working directory")
+        raise Refusal("refused_unknown_id", "no docs/acceptance-criteria store at or above the working directory")
     req.where["store_root"] = store.relative_to(store.parents[1]).as_posix()
     path = _locate(store, req.ac_id)
     req.where["record_path"] = path.relative_to(store).as_posix()

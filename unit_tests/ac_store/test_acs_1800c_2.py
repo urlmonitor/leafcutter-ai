@@ -163,3 +163,22 @@ def test_busy_invocation_does_not_alter_the_record_the_first_invocation_left(run
     assert load(seen["bytes_after_a"]) == {**original, "work_status": "in_progress"}
     assert seen["bytes_after_a"] != seen["bytes_after_busy"]
     assert seen["paths"]["ACS-200e"].read_bytes() == seen["bytes_after_a"]
+
+
+# covers: ACS-1800c-2
+def test_a_request_with_no_store_in_scope_answers_inside_the_closed_set(tmp_path):
+    """Run from a directory with no docs/acceptance-criteria at or above it, the writer answers
+    refused_unknown_id (exit 2) with a reason naming the missing store - an outcome inside the
+    closed set, not internal_error - and writes nothing."""
+    from _ac_record_1800b_support import set_args
+    from _ac_record_1800c_support import seam_run
+
+    empty = tmp_path / "no_store_here"
+    empty.mkdir()
+    proc = seam_run(empty, [], *set_args("ACS-200e", "work_status", "in_progress"))
+    answer = strict_json(proc.stdout)
+    _assert_v1(answer, "no_store")
+    assert (answer["outcome"], proc.returncode) == ("refused_unknown_id", 2), answer
+    assert "no docs/acceptance-criteria store" in answer["reason"], answer
+    assert (answer["store_root"], answer["record_path"]) == (None, None), answer
+    assert list(empty.iterdir()) == []

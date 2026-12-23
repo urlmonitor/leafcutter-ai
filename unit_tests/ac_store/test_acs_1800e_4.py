@@ -151,3 +151,37 @@ def test_composite_lands_once_both_children_are_done_and_proven(tmp_path, ending
     proc, answer = run_cmd(family.root, _done_args(PARENT))
     assert answer["outcome"] == "landed", (proc.returncode, answer)
     assert loaded_work_status(family.bytes_of(PARENT)) == "done"
+
+
+@pytest.mark.parametrize("ending", ENDINGS)
+def test_composite_is_refused_while_a_tagged_child_is_still_todo(tmp_path, ending):
+    # covers: ACS-1800e-4
+    # angle: discrimination
+    """A child with a passing covers tag but work_status todo is still unfinished: done on the parent is
+    refused naming that child, as the commit hook's composite rule would refuse it (ACD-400a)."""
+    family = make_family(tmp_path, ending)
+    family.tag_test(CHILD_II, "acs_1100a_4_ii_proof")
+    before = family.bytes_of(PARENT)
+    proc, answer = run_cmd(family.root, _done_args(PARENT))
+    assert answer["outcome"] == "refused_done_proof", (proc.returncode, answer)
+    assert answer["verdict"]["unfinished_children"] == [CHILD_II], answer
+    assert CHILD_II in answer["reason"], answer
+    assert family.bytes_of(PARENT) == before
+
+
+@pytest.mark.parametrize("ending", ENDINGS)
+def test_retiring_a_record_without_authority_is_refused_so_done_stays_unproven(tmp_path, ending):
+    # covers: ACS-1800e-3
+    # angle: discrimination
+    """status and superseded_by retire a record, and a retired record passes the done proof with no test.
+    Both are refused without a requirement-defining role's authority, so done on the untagged child stays
+    refused and its file is unchanged."""
+    family = make_family(tmp_path, ending)
+    before = family.bytes_of(CHILD_II)
+    for field, value in (("superseded_by", f'["{CHILD_I}"]'), ("status", '"superseded_by"')):
+        _, answer = run_cmd(family.root, ["set-field", "--id", CHILD_II, "--field", field, "--value-json", value])
+        assert answer["outcome"] == "refused_no_authority", (field, answer)
+        assert field in answer["reason"], (field, answer)
+    _, answer = run_cmd(family.root, _done_args(CHILD_II))
+    assert answer["outcome"] == "refused_done_proof", answer
+    assert family.bytes_of(CHILD_II) == before

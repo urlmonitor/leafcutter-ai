@@ -42,6 +42,7 @@ below by hand.
 | Doc | What it's for |
 |---|---|
 | [ac-schema.md](ac-schema.md) | Field-by-field schema for AC YAML records: required/optional fields, the status lifecycle, the composition depth rules, and the pre-commit hooks that enforce them. |
+| [ac-record-writer.md](ac-record-writer.md) | The AC-record writer: request inputs, the closed outcome table with exit statuses, the fifteen answer keys, addressing and write rules, the wait limit, protected fields and evidence, done refusals, and the parent and stage placeholders. |
 | [ac-id-hierarchy.md](ac-id-hierarchy.md) | AC identifier format and full regex, the id-derived `derive_parent_id()` parent algorithm with its L0â€“L3 level table, and the direct-children scope rule governing every `covered_by` list. |
 | [requirement-rule-check.md](requirement-rule-check.md) | CLI flags, JSON report, dispositions, the seven rule families, fail-closed paths and `/plan-feature` use of the requirement rule check. |
 | [artifact-knowledge-graph-data-map.md](artifact-knowledge-graph-data-map.md) | Node and edge type map for the cross-artifact knowledge graph (ACs, tickets, tests, flows, mockups, changelog entries, components), with a per-edge enforcement and shape trust rating. |
