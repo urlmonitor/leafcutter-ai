@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-12-22
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 components:
   - build_orchestration
 related_docs:
@@ -130,10 +130,11 @@ Example: a record declaring `documentaton-expert` (misspelled) gives
 Both refusals happen before anything is claimed or dispatched, and nothing is
 substituted: a refused member is never quietly handed to a different craft.
 
-**Note on `dispatch_plan`.** `dispatch_plan` also refuses (exit 1) when a member's
-craft is not on the roster, but it does not consult the agent registry, so it
-reports `"reason_code": "unresolvable_craft"` for any off-roster craft, registered
-or not. Use `check_producibility` to tell the two refusals apart.
+**`dispatch_plan` refuses the same way.** `dispatch_plan` also refuses (exit 1)
+when a member's craft is not on the roster, and it labels the refusal by the same
+rule: a registered craft gives `capability_gap` / `add-capability`, an unknown name
+gives `unresolvable_craft` / `fix-record`. Its refusal entry carries `ac_id`,
+`declared_producer`, `reason_code` and `remedy`.
 
 ---
 
