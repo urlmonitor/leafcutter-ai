@@ -1,0 +1,111 @@
+id: GE-120e-1-iv
+title: "The contract-shrinking check reads a staged diff with non-ASCII text in full and gives its normal verdict on every platform"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a computer whose default text encoding is not UTF-8 (cp1252 on Windows), with no
+    encoding override set,
+  And an ordinary commit whose staged diff holds a right curly quote (UTF-8 bytes E2 80 9D),
+    a left arrow (UTF-8 bytes E2 86 90) and one byte that is not valid UTF-8 (a raw 0x97),
+  And further down in the same diff, a production code change and a skip newly added to an
+    existing test,
+  When the contract-shrinking check runs on that commit,
+  Then the commit is refused and the report names the test file that gained the skip.
+
+  Given the same computer and the same non-ASCII text, in a commit that weakens no test,
+  When the contract-shrinking check runs on that commit,
+  Then the commit goes ahead and the check does not report that it could not check.
+
+  Given the same computer and a merge in progress, where the author's own staged change holds
+    the same non-ASCII text, the production code change and the added skip,
+  When the contract-shrinking check runs on that merge commit,
+  Then the commit is refused and the report names the test file that gained the skip, not a
+    warning that the author's change could not be worked out.
+
+  Coverage note: cover this by running the check on real git repositories, so the diff comes
+  from git itself. A test that hands the check a prepared diff skips the read that fails. A
+  diff holding only an em dash, an ellipsis or a check mark proves nothing: their bytes are
+  all defined in cp1252.
+depends_on:
+  - GE-120e-1
+doc_links:
+  - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120e-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: describes
+    status: exists
+    relevance: "The check takes the author's change from one shared source, so that source must read git output the same way as the check does."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
+    relationship: related
+    status: exists
+    relevance: "The observed defect, with its occurrences on merges of main."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/scripts/commit_guardian/check_contract_shrinking.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_authored_change.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_operation_record.py
+    state: existing
+it_requirements:
+  - "Every git call in the three declared files must read git output as UTF-8, whatever the platform or locale. A byte that is not valid UTF-8 must be replaced, never raised."
+  - "All three files change together. If only the check's own read is fixed, the shared source still fails on a merge, and the check then skips the test-weakening scan and lets the commit through."
+  - "The result must not depend on PYTHONUTF8 or PYTHONIOENCODING being set by the person who commits."
+  - "On an ordinary commit, the change set taken from the shared source must stay the same as today for a diff that could already be read (ADR-038, decision 5)."
+  - "check-doc-frontmatter uses the same shared source. Its verdicts must not change for a change set that could already be read."
+  - "check_contract_shrinking.py was over the project's file-size limit when ticket TICKET-20261007 measured it, so the change must not make it longer."
+  - "Edit the templates only and rebuild, so that the deployed checks match (ADR-001)."
+  - "Out of scope: the other checks that read git output with the locale encoding (KI-CG-20260927)."
+test_intent:
+  - clause: "the commit is refused and the report names the test file that gained the skip"
+    needs_test: true
+    reason: "This is the defect: the check crashes on these bytes today, and a fix that cuts the diff off at the bad byte would miss the skip after it."
+  - clause: "the commit goes ahead and the check does not report that it could not check"
+    needs_test: true
+    reason: "A fix that refuses, or gives up on, every diff with non-ASCII text would still pass the other two scenarios or hide the failure."
+  - clause: "the commit is refused and the report names the test file that gained the skip, not a warning that the author's change could not be worked out"
+    needs_test: true
+    reason: "A merge uses a second read through the shared source, and fixing only the first read turns the crash into a silent skip of the scan."
+delivers_to: null
+expects_from:
+  ac_id: GE-120e-1
+  contract: "The shared authored-change source, whose full diff text and name-status list this record requires to be read as UTF-8."
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Source: known issue KI-CG-20260914 and ticket TICKET-20261007-ContractShrinkingHookDecodesUtf8.
+  The ticket holds the cause, the reproduction and the list of git calls. Its line numbers are
+  older than the current files.
+
+  PLACEMENT. An L3 child of GE-120e-1, because that record owns the shared source and the
+  verdict the check reaches from it. GE-120a has no free child slot and GE-120a-1 is already
+  done, so neither can take an unbuilt child.
+
+  NOT A DUPLICATE OF
+    - GE-120a-1: what a check says when it could not look. Here the check can look.
+    - GE-120e-1: which content is the author's. It does not say how git output is read.
+    - BO-4500a-4-viii: the same cause in the shared commit step, a different script.
+    - BP-100f-4: what the build prints to a console, the output side.
+
+  The case where the diff really cannot be read is GE-120e-1-v. This record can be approved and
+  built without waiting for the decision that record needs.

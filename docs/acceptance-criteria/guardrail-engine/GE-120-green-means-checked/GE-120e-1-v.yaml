@@ -1,0 +1,120 @@
+id: GE-120e-1-v
+title: "When the staged diff cannot be read, the contract-shrinking check says it could not check and why, never a traceback or a clean pass"
+component: guardrail-engine
+components:
+  - commit_guardian
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a commit for which the contract-shrinking check cannot get the staged diff from git:
+    git cannot be started, git reports an error, git takes too long, or git ends normally but
+    no text comes back,
+  When the check runs on that commit,
+  Then it reports the could-not-check outcome that GE-120a-1 defines, not a clean pass,
+  And it prints one message that names the git command and the cause,
+  And its output holds no traceback,
+  And the outcome and the message are the same kind whether the read that failed was the full
+    staged diff or the author's own part of a merge.
+
+  Open decision, to be made by the person at the approval gate: does an unreadable diff block
+  the commit, or is it only announced while the commit goes ahead? The options are in the
+  notes. Do not approve this record until the choice is written into these criteria.
+depends_on:
+  - GE-120e-1
+  - GE-120e-1-iv
+  - GE-120a-1
+doc_links:
+  - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120e-1.yaml
+    relationship: parent
+    status: exists
+  - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120a-2.yaml
+    relationship: related
+    status: exists
+    relevance: "Requires each check to record whether a could-not-check outcome blocks or only announces. The open decision here is that choice for this one check."
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+    relevance: "Holds the shared outcome vocabulary, including could-not-check."
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: describes
+    status: exists
+    relevance: "Decision 6: a git failure is could-not-check and never widens the change set."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
+    relationship: related
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/scripts/commit_guardian/check_contract_shrinking.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_authored_change.py
+    state: existing
+it_requirements:
+  - "Use the shared outcome vocabulary from GE-120a-1. Do not add a second one. A caller must be able to tell could-not-check from a clean pass without reading prose."
+  - "Both shapes of a failed read must be handled: no text coming back although git reported success (seen on Windows), and an error raised while reading (seen on Linux and macOS)."
+  - "A git call that ends normally with no text object must count as a failed read. A diff that was read and is empty stays an ordinary result (GE-120e-1-i)."
+  - "A failed read must never make the check fall back to a wider change set (ADR-038, decision 6)."
+  - "Failures must be handled as specific, expected errors and logged at WARNING or higher, per the project error handling policy."
+  - "The block-or-announce choice must be made in one place for both reads, so that GE-120a-2 can later take it over as recorded data."
+  - "Must not make check_contract_shrinking.py longer (file-size limit), and must be made in the templates and rebuilt (ADR-001)."
+test_intent:
+  - clause: "it reports the could-not-check outcome that GE-120a-1 defines, not a clean pass"
+    needs_test: true
+    reason: "A failed read that looks like a clean pass would let weakened tests through unnoticed."
+  - clause: "it prints one message that names the git command and the cause"
+    needs_test: true
+    reason: "The message is built from the failure, and without the command and cause the person cannot tell a tool fault from a finding."
+  - clause: "its output holds no traceback"
+    needs_test: true
+    reason: "The traceback is the observed symptom, and each way the read can fail takes its own path to it."
+  - clause: "the outcome and the message are the same kind whether the read that failed was the full staged diff or the author's own part of a merge"
+    needs_test: true
+    reason: "The two reads are handled in different places and give different results today, so fixing one leaves the other wrong."
+delivers_to: null
+expects_from:
+  ac_id: GE-120a-1
+  contract: "The shared could-not-check outcome value, reported in a form a caller can tell from a clean pass without reading prose."
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  OPEN DECISION. An unreadable diff: block the commit, or only announce it?
+
+  Today the check does both, depending on which read fails. According to the ticket, a failed
+  read of the full staged diff stops the commit, and a failed read of the author's part of a
+  merge prints a warning and lets the commit through.
+
+    Option A, announce: the commit goes ahead with an unmissable could-not-check message.
+      For: nothing was found, and GE-120e promises that a block is always about something you
+      did. KI-CG-20260914 asks for this. A tool fault cannot stop unrelated work.
+      Against: a weakened test can get through if nobody reads the message. A failed read of
+      the full staged diff blocks today, so this loosens that case.
+    Option B, block: the commit stops with the could-not-check message.
+      For: weakened tests never get through unchecked.
+      Against: the person is stopped by a fault they did not cause and may learn to skip the
+      check. A failed read during a merge lets the commit through today, so this tightens that
+      case. Existing tests for GE-120e-1 may expect it to go through and would need a look.
+
+  Planner's recommendation: option A. Once GE-120e-1-iv is built, text encoding no longer
+  causes a failed read, so what is left is rare git trouble. This is advice, not the decision.
+  When the choice is made, replace the open-decision paragraph in the criteria with one more
+  outcome line ("And the commit goes ahead" or "And the commit is refused") and add its
+  test_intent entry.
+
+  PLACEMENT. An L3 child of GE-120e-1, because that record already says a change set that cannot
+  be worked out is a could-not-check outcome. GE-120a-1 states the general rule and is done, so
+  it cannot take an unbuilt child. GE-120a-2 covers how every check records its choice, not how
+  this check reports the failure.
+
+  ORDER. It depends on GE-120e-1-iv because both change the same git reads in the same files.
