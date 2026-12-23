@@ -416,7 +416,7 @@ def _command_answer(argv: list[str]) -> dict[str, Any]:
         except ValueError:
             return refuse(f"the input --evidence-json is not valid JSON (requested field {field})")
     entry = set_field if command == "set-field" else add_item
-    return entry(options["--id"], field, payload, evidence=evidence, wait_limit_seconds=wait)
+    return entry(options["--id"], options["--field"], payload, evidence=evidence, wait_limit_seconds=wait)
 
 
 def _wait_limit(text: str | None) -> float | None:

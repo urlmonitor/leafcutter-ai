@@ -85,7 +85,7 @@ def _home() -> str:
 
 def _trusted_path(home: str) -> str:
     try:
-        base = os.confstr("CS_PATH") if hasattr(os, "confstr") else os.defpath
+        base = (os.confstr("CS_PATH") if hasattr(os, "confstr") else None) or os.defpath
     except (ValueError, OSError) as exc:
         logger.warning("ac_record: cannot read the system path: %s", exc)
         base = os.defpath
