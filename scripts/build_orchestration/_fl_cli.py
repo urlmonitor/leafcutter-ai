@@ -124,6 +124,12 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     )
     vgc.add_argument("--test-root", required=True, metavar="DIR", help="Root of test tree.")
     vgc.add_argument("--ac-root", required=True, metavar="DIR", help="Root of AC YAML store.")
+    vgc.add_argument(
+        "--red-baseline-nodeids",
+        default="",
+        metavar="IDS",
+        help="Comma-separated red-baseline node ids (relative to --test-root) judged by exact nodeid.",
+    )
 
     # --- heavy_lane_gate (TQ-500f-3-ii) ---
     hlg = subparsers.add_parser(

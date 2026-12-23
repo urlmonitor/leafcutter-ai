@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from _fl_common import verify_done_eligible
+from _fl_step import _call_step
 
 
 def verify_green_and_coverage(
@@ -25,6 +25,7 @@ def verify_green_and_coverage(
     ac_ids: list[str],
     test_root: Path,
     ac_root: Path,
+    baseline_nodeids: list[str] | None = None,
 ) -> dict:
     """Check that all batch tests pass and every AC id has at least one covering test.
 
@@ -52,7 +53,15 @@ def verify_green_and_coverage(
         ac_ids: Batch of AC ids to verify.
         test_root: Root directory to scan for ``*.py`` test files.
         ac_root: Root directory of the AC YAML store (forwarded to
-            verify_done_eligible for active-status resolution).
+            the step for AC work-status resolution).
+        baseline_nodeids: Optional red-baseline node ids (relative to
+            *test_root*). Each is requested by exact nodeid and judged by its
+            own entry; one that no longer runs is named not-run /
+            not_collected and makes green false (TQ-700f-2-i).
+
+    The verdict also carries ``failing`` (entries with nodeid, outcome, reason)
+    and ``run_id`` (the step answer judged, TQ-700f-2). Only ``passed`` counts
+    as passing.
 
     Returns:
         Dict with keys:
@@ -69,41 +78,39 @@ def verify_green_and_coverage(
         ``failing_tests`` (list[str])
             pytest nodeids of tests that did not pass.
     """
-    all_green = True
-    coverage_ok = True
-    uncovered_ac_ids: list[str] = []
-    failing_tests: list[str] = []
-    seen_failing: set[str] = set()
-
-    for ac_id in ac_ids:
-        verdict = verify_done_eligible(
-            ac_id,
-            ac_root=ac_root,
-            test_root=test_root,
-        )
-
-        verdict_failing_tests: list[str] = verdict.get("failing_tests", [])
-        if not verdict.get("eligible", False) and not verdict_failing_tests:
-            # Ineligible with no failing_tests means no covering test exists
-            # at all (leaf: "no linked test found"; composite: "no coverable
-            # children" / "uncovered children: ..." — see done_proof).  An
-            # ineligible verdict WITH failing_tests means a covering test
-            # exists but failed — a green concern, not a coverage concern.
-            uncovered_ac_ids.append(ac_id)
-            coverage_ok = False
-
-        for nodeid in verdict_failing_tests:
-            if nodeid not in seen_failing:
-                seen_failing.add(nodeid)
-                failing_tests.append(nodeid)
-                all_green = False
-
+    answer = _call_step(Path(test_root), [], ac_ids=list(ac_ids), ac_root=Path(ac_root))
+    tests = _answer_tests(answer)
+    failing = _not_passing(tests)
+    # an answer that judged nothing (error, empty selection) is never a pass
+    judged = answer.get("outcome") in ("passed", "failed")
+    covered = {c["ac_id"] if isinstance(c, dict) else c for t in tests for c in t.get("covers") or []}
+    uncovered_ac_ids = [ac for ac in ac_ids if ac not in covered]
+    if baseline_nodeids:
+        base = _answer_tests(_call_step(Path(test_root), list(baseline_nodeids)))
+        seen = {e["nodeid"] for e in failing}
+        failing.extend(e for e in _not_passing(base) if e["nodeid"] not in seen)
     return {
-        "green": all_green,
-        "coverage_ok": coverage_ok,
+        "green": judged and not failing,
+        "coverage_ok": not uncovered_ac_ids,
         "uncovered_ac_ids": uncovered_ac_ids,
-        "failing_tests": failing_tests,
+        "failing_tests": [e["nodeid"] for e in failing],
+        "failing": failing,
+        "run_id": answer.get("run_id"),
     }
+
+
+def _answer_tests(answer: dict) -> list[dict]:
+    """The per-test entries of a step answer (dicts carrying a nodeid)."""
+    return [t for t in answer.get("tests") or [] if isinstance(t, dict) and "nodeid" in t]
+
+
+def _not_passing(tests: list[dict]) -> list[dict]:
+    """Entries whose outcome is not ``passed``: xfailed, xpassed, skipped, not-run and errors all count."""
+    return [
+        {"nodeid": t["nodeid"], "outcome": t.get("outcome"), "reason": t.get("reason")}
+        for t in tests
+        if t.get("outcome") != "passed"
+    ]
 
 
 # ====================================================================

@@ -460,6 +460,11 @@ def _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, facts: dict) -> di
 # ---------------------------------------------------------------------------
 
 
+def _csv(text: str) -> list[str]:
+    """Split a comma-separated CLI value into its non-empty, stripped items."""
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for the fast-lane pipeline gates.
 
@@ -534,11 +539,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if gate_verdict["gate_passed"] else 1
 
     if args.subcommand == "verify_green_and_coverage":
-        ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
         green_verdict = verify_green_and_coverage(
-            ac_ids=ac_ids,
+            ac_ids=_csv(args.ac_ids),
             test_root=Path(args.test_root),
             ac_root=Path(args.ac_root),
+            baseline_nodeids=_csv(args.red_baseline_nodeids),
         )
         print(json.dumps(green_verdict))
         return 0 if (green_verdict["green"] and green_verdict["coverage_ok"]) else 1

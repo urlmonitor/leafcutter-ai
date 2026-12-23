@@ -130,10 +130,14 @@ def _gate_env() -> dict:
     return env
 
 
-def _call_step(test_root: Path, nodeids: list[str]) -> dict:
-    """Run ``run_tests.py --test-root ... --paths <nodeids>`` and parse its one JSON answer."""
-    cmd = [sys.executable, str(_AC_STORE_DIR / "run_tests.py"), "--test-root", str(test_root),
-           "--paths", *nodeids]
+def _call_step(test_root: Path, nodeids: list[str], *, ac_ids: list[str] | None = None,
+               ac_root: Path | None = None) -> dict:
+    """Run ``run_tests.py --test-root ... --paths <nodeids>`` (or ``--ac-ids``) and parse its one JSON answer."""
+    cmd = [sys.executable, str(_AC_STORE_DIR / "run_tests.py"), "--test-root", str(test_root)]
+    if ac_ids:
+        cmd += ["--ac-root", str(ac_root), "--ac-ids", *ac_ids]
+    else:
+        cmd += ["--paths", *nodeids]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=_STEP_TIMEOUT_SECONDS, check=False,
                               env=_gate_env())
