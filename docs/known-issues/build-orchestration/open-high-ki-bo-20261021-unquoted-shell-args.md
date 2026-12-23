@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-21'
-last_updated: '2026-11-04'
+last_updated: '2026-12-23'
 components:
   - build_orchestration
 related_docs:
@@ -27,9 +27,10 @@ related_docs:
   lines is pasted into a shell command, so a value with shell metacharacters runs a command the
   workflow never wrote. That is an injection surface in the package's own build path.
 - **Status:** open, no AC. Not fixed here, by instruction.
-- **Occurrences:** 2. Found by reading the code on 2026-10-21, during the review of PR #1299. That
-  PR fixed this pattern in its own new code. First live occurrence 2026-11-04 (see below).
-- **First seen:** 2026-10-21 · **Last seen:** 2026-11-04
+- **Occurrences:** 3. Found by reading the code on 2026-10-21, during the review of PR #1299. That
+  PR fixed this pattern in its own new code. First live occurrence 2026-11-04, again 2026-12-23
+  (see below).
+- **First seen:** 2026-10-21 · **Last seen:** 2026-12-23
 - **Where** (line numbers at `origin/main` `fd93f92c6`):
   - `templates/workflows-js/fast-lane-ship.js`, the wrong-version block from TQ-500g-1-v (#1280,
     `1c312fd90`). All three commands go to `command-step-runner` through `wvStep` (:1951-1958).
@@ -64,6 +65,21 @@ same step failed two other ways that day, which quoting does not fix; those are 
 `KI-BO-20261104-wrong-version-finish-fails-in-the-command-runner`. At `origin/main` `72ddec43f`
 the wrong-version lines cited below have moved to `:1728-1730` (shared pieces), `:1735-1743`
 (`wvStep`), `:1751` (recover), `:1756` (list) and `:1769-1771` (finish).
+
+**Live occurrence, 2026-12-23 (backslashes again; claim and resolve too).** Fast-lane run
+`DK-700d-3-ii`, Windows. The command relay (shell-runner / command-step-runner) delivered the
+worktree path with its backslashes stripped: `C:\Users\<user>\...\dk-700d-3-ii` reached the
+shell as a run-together string of the form `...dk-700d-3-ii\Users<user>Code...`. The
+wrong-version finish step then failed with `can't open file`, and the run halted and released
+the AC. The same stripping hit the claim and resolve commands on earlier runs (run ids not
+recorded here). Still unquoted at `origin/main` `6130ee68f`: resolve
+(`select_connected --ac ${targetAc} --ac-root ${acStoreRoot}`, `fast-lane-ship.js:818`), claim
+(`claim --ac-ids ${batchIdsCsv} --ac-root ${acStoreRoot}`, `:1063-1064`), and the wrong-version
+pieces (`wvDir` `:1728`, `wvFlags` `:1730`, used by list `:1749` and finish `:1761`). Only the
+recover command quotes its `--test-root` (`:1745`). **Not verified:** whether the relay agent or
+the shell dropped the separators; the run-together shape quoted above is as observed.
+The finish-step failure is also recorded as failure (a) in
+`KI-BO-20261104-wrong-version-finish-fails-in-the-command-runner`.
 
 ## Symptom
 
