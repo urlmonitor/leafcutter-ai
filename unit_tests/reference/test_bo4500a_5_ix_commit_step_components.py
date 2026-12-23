@@ -76,7 +76,7 @@ def _route_problems(routes: dict[str, str | None], rels: list[tuple[str, str]], 
     return problems
 
 
-def _step_problems(nodes: dict[str, tuple[str, str]], rels: list[tuple[str, str]], named: dict[str, str | None]) -> list[str]:
+def _step_problems(nodes: dict[str, tuple[str, str]], rels: list[tuple[str, str]], named: dict[str, str]) -> list[str]:
     """Return the block, git, agent-to-step and step-dependency problems."""
     agent, step, git, block = named["commit agent"], named["commit_changes.py"], named["git"], named["COMMIT-ANSWER"]
     problems: list[str] = []
@@ -116,11 +116,12 @@ def _duty_problems(nodes: dict[str, tuple[str, str]], agent: str, step: str) -> 
 def check_topology(text: str) -> list[str]:
     """Return every way the drawn topology departs from BO-4500a-5-ix."""
     nodes, rels = parse(text)
-    named = {k: _find(nodes, k) for k in ("commit agent", "commit_changes.py", "git", "COMMIT-ANSWER", "Project checks",
+    found = {k: _find(nodes, k) for k in ("commit agent", "commit_changes.py", "git", "COMMIT-ANSWER", "Project checks",
                                           "serialisation guard", "remedy_handoff.py", "Specialist")}
-    problems = [f"node: no single node labelled '{k}'" for k, v in named.items() if v is None]
+    problems = [f"node: no single node labelled '{k}'" for k, v in found.items() if v is None]
     if problems:
         return problems
+    named = {k: v for k, v in found.items() if v is not None}
     agent, step, block = named["commit agent"], named["commit_changes.py"], named["COMMIT-ANSWER"]
     routes = {r: _find(nodes, r) for r in ROUTES}
     problems += [f"route: {r} not drawn" for r, i in routes.items() if i is None]

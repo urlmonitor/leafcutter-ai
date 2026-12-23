@@ -72,7 +72,7 @@ def example_answers(text: str) -> dict[str, dict]:
     """{status heading: parsed JSON of the first json block under it}."""
     answers: dict[str, dict] = {}
     lines = _section(text, "Example Answers")
-    heading = None
+    heading = ""
     capturing = False
     buf: list[str] = []
     for line in lines:
