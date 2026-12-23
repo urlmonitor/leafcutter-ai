@@ -43,6 +43,11 @@
     "RetrievalRequest",
     "RunnerEvalCase",
     "RoleContract",
+    "Workspace",
+    "MakerAnswer",
+    "ClearingVerdict",
+    "PersonGate",
+    "FinalizeRun",
     "LintSubgraphRun",
     "BaLintRound",
     "AcStoreSnapshot",
@@ -435,27 +440,38 @@
       "id": "leafcutter/finalize-feature",
       "type": "flow",
       "title": "Finalize a feature (merge & close)",
-      "summary": "The real finalize-feature.js pipeline that lands a committed feature branch on main: capture a pre-merge test baseline on main, open the PR if it is missing, merge origin/main into the worktree…",
-      "kind": "data",
+      "summary": "Finished work is tested against main, merged after a person agrees, and its workspace cleared once the merge is proven.",
+      "kind": "user",
       "source": "real",
       "component": "build-pipeline",
       "path": "flows/leafcutter/finalize-feature.flow.json",
       "status": "active",
-      "readiness": "approved",
-      "version": 2,
-      "entities": [],
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "FinalizeRun",
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "PersonGate",
+        "ClearingVerdict"
+      ],
       "impl_summary": {
         "done": 0,
         "in_progress": 1,
-        "not_started": 6,
-        "total": 7,
-        "asof": "2026-07-20"
+        "not_started": 48,
+        "total": 49,
+        "asof": "2026-12-22"
       },
       "tags": [
         "build-pipeline",
         "finalize",
         "merge",
-        "pipeline"
+        "pipeline",
+        "workspace-lifecycle",
+        "merge-proof",
+        "person-gate",
+        "pause-resume"
       ]
     },
     {
@@ -1477,6 +1493,116 @@
       ]
     },
     {
+      "id": "leafcutter/workspaces",
+      "type": "mock_data",
+      "title": "Workspaces across their lifecycle",
+      "summary": "The canonical workspace dataset: twenty-one workspace states from fresh to half-cleared, each with the workspace maker's answer (ensure, locate, list, the proposed read-only check with its two forms of merge proof and its paused runs, remove and its refusals, and finalize's scratch copy), the GitHub PR state, the code-decided clearing verdict, the one person question built from check, and finalize runs, under the 2026-12-21 decisions and the 2026-12-22 review gate on safe automatic clearing (merged with nothing unsent, or empty and idle 7 days), hub-branch deletion only on proven merge, pausing, and one identity per piece of work named from the request and found by name or recorded id.",
+      "component": "build-orchestration",
+      "path": "mock-data/leafcutter/workspaces.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "Workspace",
+        "PR",
+        "MakerAnswer",
+        "ClearingVerdict",
+        "PersonGate",
+        "FinalizeRun"
+      ],
+      "tags": [
+        "build-orchestration",
+        "workspaces",
+        "workspace-maker",
+        "workspace-lifecycle",
+        "finalize-feature",
+        "cleanup-pass",
+        "clearing",
+        "discard-token",
+        "hub-branch",
+        "merge-proof",
+        "check-verb",
+        "scratch-copy",
+        "pause-hold",
+        "record-verb"
+      ]
+    },
+    {
+      "id": "leafcutter/workspace-lifecycle",
+      "type": "flow",
+      "title": "Workspace lifecycle: make, find, prove safe, clear",
+      "summary": "A workspace is made, found, proven safe and cleared, its GitHub branch deleted, and an unattended pass clears the rest.",
+      "kind": "user",
+      "source": "real",
+      "component": "build-orchestration",
+      "path": "flows/leafcutter/workspace-lifecycle.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "tags": [
+        "build-orchestration",
+        "workspaces",
+        "workspace-maker",
+        "workspace-lifecycle",
+        "cleanup-pass",
+        "clearing",
+        "hub-branch",
+        "merge-proof",
+        "check-verb",
+        "discard-token"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 41,
+        "total": 41,
+        "asof": "2026-12-22"
+      }
+    },
+    {
+      "id": "leafcutter/workspace-in-workflows",
+      "type": "flow",
+      "title": "Workspaces in every workflow: where each one starts and who clears it",
+      "summary": "Each workflow names its workspace once, records new ids on it and never clears it; finalize, the pass or a person does.",
+      "kind": "user",
+      "source": "real",
+      "component": "build-orchestration",
+      "path": "flows/leafcutter/workspace-in-workflows.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 1,
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "tags": [
+        "build-orchestration",
+        "workspaces",
+        "workspace-lifecycle",
+        "workspace-identity",
+        "cleanup-pass",
+        "clearing",
+        "interactive-commands"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 20,
+        "total": 20,
+        "asof": "2026-12-22"
+      }
+    },
+    {
       "component": "decision-kernel",
       "id": "leafcutter/standalone-agent-wrapper",
       "summary": "Run one scoped specialist from supplied inputs and validate the files it proposes.",
@@ -1714,6 +1840,16 @@
       "mock_data": [],
       "mockups": []
     },
+    "build-orchestration": {
+      "flows": [
+        "leafcutter/workspace-in-workflows",
+        "leafcutter/workspace-lifecycle"
+      ],
+      "mock_data": [
+        "leafcutter/workspaces"
+      ],
+      "mockups": []
+    },
     "build-pipeline": {
       "flows": [
         "leafcutter/deliver-a-feature",
@@ -1857,6 +1993,20 @@
       },
       "flows": {}
     },
+    "ClearingVerdict": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-in-workflows",
+          "leafcutter/workspace-lifecycle"
+        ],
+        "build-pipeline": [
+          "leafcutter/finalize-feature"
+        ]
+      }
+    },
     "Commit": {
       "canonical_mock_data": {},
       "flows": {
@@ -1949,6 +2099,16 @@
       "flows": {
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
+        ]
+      }
+    },
+    "FinalizeRun": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {
+        "build-pipeline": [
+          "leafcutter/finalize-feature"
         ]
       }
     },
@@ -2054,6 +2214,20 @@
       },
       "flows": {}
     },
+    "MakerAnswer": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-in-workflows",
+          "leafcutter/workspace-lifecycle"
+        ],
+        "build-pipeline": [
+          "leafcutter/finalize-feature"
+        ]
+      }
+    },
     "MockData": {
       "canonical_mock_data": {},
       "flows": {
@@ -2091,9 +2265,16 @@
       }
     },
     "PR": {
-      "canonical_mock_data": {},
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
       "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-in-workflows",
+          "leafcutter/workspace-lifecycle"
+        ],
         "build-pipeline": [
+          "leafcutter/finalize-feature",
           "leafcutter/how-acs-are-built"
         ]
       }
@@ -2105,6 +2286,20 @@
       "flows": {
         "ux-prototyping": [
           "fern-and-fig/checkout-and-pay"
+        ]
+      }
+    },
+    "PersonGate": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-in-workflows",
+          "leafcutter/workspace-lifecycle"
+        ],
+        "build-pipeline": [
+          "leafcutter/finalize-feature"
         ]
       }
     },
@@ -2220,6 +2415,20 @@
         ],
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
+        ]
+      }
+    },
+    "Workspace": {
+      "canonical_mock_data": {
+        "build-orchestration": "leafcutter/workspaces"
+      },
+      "flows": {
+        "build-orchestration": [
+          "leafcutter/workspace-in-workflows",
+          "leafcutter/workspace-lifecycle"
+        ],
+        "build-pipeline": [
+          "leafcutter/finalize-feature"
         ]
       }
     }
@@ -2585,15 +2794,23 @@
     "leafcutter/finalize-feature": {
       "component": "build-pipeline",
       "level": "pipeline",
-      "entities": [],
+      "entities": [
+        "FinalizeRun",
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "PersonGate",
+        "ClearingVerdict"
+      ],
+      "mock_data_ref": "leafcutter/workspaces",
       "path": "flows/leafcutter/finalize-feature.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
         "done": 0,
         "in_progress": 1,
-        "not_started": 6,
-        "total": 7,
-        "asof": "2026-07-20"
+        "not_started": 48,
+        "total": 49,
+        "asof": "2026-12-22"
       },
       "expands": [],
       "parents": [
@@ -2987,6 +3204,52 @@
           "step": "retrieve"
         }
       ]
+    },
+    "leafcutter/workspace-in-workflows": {
+      "component": "build-orchestration",
+      "level": "journey",
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "mock_data_ref": "leafcutter/workspaces",
+      "path": "flows/leafcutter/workspace-in-workflows.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 20,
+        "total": 20,
+        "asof": "2026-12-22"
+      },
+      "expands": [],
+      "parents": []
+    },
+    "leafcutter/workspace-lifecycle": {
+      "component": "build-orchestration",
+      "level": "pipeline",
+      "entities": [
+        "Workspace",
+        "MakerAnswer",
+        "PR",
+        "ClearingVerdict",
+        "PersonGate"
+      ],
+      "mock_data_ref": "leafcutter/workspaces",
+      "path": "flows/leafcutter/workspace-lifecycle.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 41,
+        "total": 41,
+        "asof": "2026-12-22"
+      },
+      "expands": [],
+      "parents": []
     }
   },
   "by_ac": {
@@ -4137,14 +4400,16 @@
       },
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "closeacs",
+        "node": "close-records",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "Workspace"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "ACD-600b": [
@@ -4414,27 +4679,31 @@
     "BO-400b": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "closeacs",
+        "node": "close-records",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "Workspace"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "BO-400c-2": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "archive",
+        "node": "close-records",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "Workspace"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "BO-530-1": [
@@ -4543,14 +4812,17 @@
     "BO-800": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "openpr",
-        "node_kind": "step",
-        "flow_kind": "data",
+        "node": "open-pr",
+        "node_kind": "branch",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "PR",
+          "Workspace"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "BO-800a": [
@@ -7422,64 +7694,73 @@
         "flow": "leafcutter/finalize-feature",
         "node": "baseline",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "MakerAnswer"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "FIN-100b": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "mergemain",
+        "node": "trial-merge",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "PR"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "FIN-100c": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "postmerge",
+        "node": "triage",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
+        "mock_data": "leafcutter/workspaces",
         "entities": [],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "FIN-100d": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "postmerge",
-        "node_kind": "step",
-        "flow_kind": "data",
+        "node": "regression-found",
+        "node_kind": "branch",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "FinalizeRun"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "FIN-100f": [
       {
         "flow": "leafcutter/finalize-feature",
-        "node": "mergepr",
+        "node": "request-merge",
         "node_kind": "step",
-        "flow_kind": "data",
+        "flow_kind": "user",
         "screen": null,
-        "mock_data": null,
-        "entities": [],
+        "mock_data": "leafcutter/workspaces",
+        "entities": [
+          "FinalizeRun",
+          "PR"
+        ],
         "source": "real",
-        "asof": "2026-07-20"
+        "asof": "2026-12-22"
       }
     ],
     "KM-400b-3": [

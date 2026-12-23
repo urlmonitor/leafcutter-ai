@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given an unrelated project at a path containing a space ("C:/work/plant shop") with no
     Leafcutter source checkout,
@@ -71,7 +71,7 @@ declared_files:
     state: existing
 it_requirements:
   - The graph-run deploy phase lives beside the standalone specialist's phase and reuses its copy and install-relative helpers from scripts/build_phases_standalone_agent.py by import; no copied helper (DK-700e-1). A new phase module is used so the standalone phase module stays unchanged.
-  - The carried set is the closure of the graph entry modules (kernel/graphs/, kernel/persistence/checkpointer.py and run_store.py, kernel/interaction/core.py and channel_proof.py, kernel/observability/run_usage.py and tracer.py, and every module and data file they import or read) as computed by the intra-package closure guard; no whole-package copy of kernel/ and nothing from kernel.scheduler, kernel.capabilities or kernel.service (ADR-084 sections 6.2 and 7).
+  - The carried set is the closure of the graph entry modules (kernel/graphs/, kernel/persistence/checkpointer.py and run_store.py, kernel/interaction/core.py, channel_proof.py and channel_proof_cli.py (the fixed proof helper Atlas runs, user decision 46, built by BO-4600b-1), kernel/observability/run_usage.py and tracer.py, and every module and data file they import or read) as computed by the intra-package closure guard; no whole-package copy of kernel/ and nothing from kernel.scheduler, kernel.capabilities or kernel.service (ADR-084 sections 6.2 and 7).
   - Each carried package is classified in config/package_boundary.json. The phase reads its run-package list from one declaration and fails, naming the first missing package, when a declared run package is absent from the source.
   - templates/bin/requirements-standalone-graph.txt pins langgraph==1.2.12 and langgraph-checkpoint-sqlite==3.1.1, equal to requirements-dev.txt; it lists neither neo4j nor langfuse, and requirements-standalone-agent.txt gains neither graph pin (ADR-084 sections 6.1 and 8.2, Amendment 2 A2.4). Moving the checkpointer to 3.2.0 is a separate change to both files.
   - No carried file may embed an absolute build-machine or source path (DK-700e-2).
@@ -132,6 +132,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'Alignment (2026-12-22): kernel/interaction/channel_proof_cli.py, the fixed proof helper Atlas runs (user decision 46; built by BO-4600b-1), added to the carried set next to channel_proof.py; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900g-1-i

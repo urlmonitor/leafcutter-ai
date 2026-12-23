@@ -9,15 +9,16 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the pause-and-continue behaviour of DK-900a-1, DK-900a-2 and DK-900a-3,
   When the sequence diagram is produced,
   Then it shows, in order, the model step pausing with a "waiting" result, the pause
-    record being saved, the person or calling workflow answering, the check step
-    comparing assignment fingerprints, and the two outcomes: the same run continuing
-    from the saved completed steps, or a "blocked" refusal naming what changed,
-  And it marks the check step and the refusal as making no model call,
+    record being saved, the person or calling workflow answering, the check
+    comparing fingerprints before any node runs, and the two outcomes: the same run
+    continuing from the saved completed steps, or a refusal by name that changes
+    nothing (the pause stays open),
+  And it marks the check and the refusal as making no model call,
   And it shows the second-attempt refusal of DK-900a-2-i and the opt-in fresh start
     of DK-900a-3-i as separate paths.
 depends_on:
@@ -48,6 +49,7 @@ it_requirements:
   - The diagram must be linked from the decision-kernel component doc's diagram list.
   - Steps that make no model call must be visibly marked as such in the diagram.
   - The pause must be shown as interrupt() persisted in the run's checkpoint and run-store files, and the answer as entering through the submission check and ledger (ADR-084 sections 4 and 5).
+  - 'The continue path must show the ADR-084 Amendment 1 resume order: fingerprint check (route fingerprint from the run record, assignment fingerprint from the pause record), then worktree ensure, then the continuing node (§9.4, §9.5); the refusal path must show that nothing is written (§9.5).'
 test_required: false
 test_rationale: DK-900a-4 is a Markdown sequence diagram of pausing, answering and continuing or refusing a graph run; it contains no executable behaviour, so no test can observe it and its review is visual.
 delivers_to: null
@@ -66,6 +68,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the refusal outcome is a refusal by name that changes nothing (the pause stays open) instead of a "blocked" refusal (§9.5), and the check runs before any node, followed by worktree ensure on the continue path (§9.4); roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

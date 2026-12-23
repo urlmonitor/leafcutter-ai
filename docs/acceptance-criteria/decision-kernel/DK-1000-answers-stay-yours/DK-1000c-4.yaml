@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the how-to guide for starting, following and answering runs (DK-900f-3),
   When a reader who has not read the program follows it with a decision started by /leafcutter

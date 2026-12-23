@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-23'
-last_updated: '2026-10-23'
+last_updated: '2026-12-22'
 components:
   - build_orchestration
 related_docs:
@@ -24,8 +24,10 @@ related_docs:
   and weaken the requirement or the test, or re-prepare blind and hope the next reply is
   faithful. Only a manual trace shows which is true.
 - **Status:** open, no AC.
-- **Occurrences:** 2 alterations in 1 drive (2026-10-22, TQ-500g-2-ii).
-- **First seen:** 2026-10-22 · **Last seen:** 2026-10-22
+- **Occurrences:** 4 alterations in 2 drives (2026-10-22, TQ-500g-2-ii; 2026-12-22,
+  TQ-700f-1, where pinning made them stick, see
+  [Occurrence 2026-12-22](#occurrence-2026-12-22-the-no-op-got-pinned)).
+- **First seen:** 2026-10-22 · **Last seen:** 2026-12-22
 - **Where** (line numbers at `origin/main` `212a126bf`):
   - `templates/agents/test-breaker.md`:140-171, the `## Replacements` rules. They ask for a
     minimal change that "does what the name says" (:158), that still loads (:163) and that
@@ -69,6 +71,31 @@ at the decision point were caught by the same tests.
    It cannot tell a change on a dead path from a change on the live path.
 3. **A pass is read as the test's fault.** `read_one` maps every `PASSED` to `survived`. So a
    no-op alteration and a weak test give the same row.
+
+## Occurrence 2026-12-22: the no-op got pinned
+
+On TQ-700f-1 (work key `TQ-700f-1`, branch `ac/tq-700-run-tests`), test-breaker prepared two
+names as replacements that are equivalent to the code as written:
+
+1. "the step reports a red verdict itself" became `_fl_step.py`'s outcome map
+   `"xfailed": "XFAIL"` → `"FAILED"`. The gate counts both tokens as red, so nothing changed.
+2. "the gate keeps a second definition of red" added the xfailed entries to `red` in
+   `fast_lane.py`. They were already red there.
+
+Both survived, as in the first occurrence. This time the survival also **stuck**.
+`_wvp_store.promote` (`scripts/build_orchestration/_wvp_store.py`:240) pins every name whose
+rows are all `caught` or `survived` (`_PASSING`, :38). Later `finish` runs reapply the pinned
+replacement and ignore the reply's new entry for that name. So re-preparing, the workaround
+above, did nothing until an operator cleared each pin with
+`wrong_version_writer.py reset --work-key TQ-700f-1 --name <name>`. That needs the user's
+approval. Once reset, faithful replacements (the step's `entry["red"]` for failed/xfailed, and
+error entries folded into `red`) were caught by the unchanged tests.
+
+So the cost of a no-op went up: it no longer just costs a re-prepare. It needs an operator
+reset, and a re-prepare without one looks like the tests still miss it.
+
+Added fix direction: pin only `caught` rows, or keep a `survived` name unpinned until a
+person has confirmed the survivor. A pin should record a test that works, not a doubt.
 
 ## Detection
 

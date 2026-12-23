@@ -230,6 +230,12 @@ ENTROPY_HIGH:changelogs/2026-09-01-0915-a-claimed-kind-of-proof-is-a-declaration
 ENTROPY_HIGH:docs/architecture/adrs/ADR-042-product-truth-checker-outcome-vocabulary.md:*
 ENTROPY_HIGH:docs/architecture/adrs/ADR-043-journey-record-carries-its-own-behind-mark.md:*
 
+# docs/product-truth/mock-data/leafcutter/workspaces.mock.json holds sample workspace-maker
+# answers: placeholder commit SHAs and discard tokens made by hashing labels, for a
+# neutral sample project (acme/shop). No real credentials. Glob, not per-line: the
+# dataset is extended in place as the workspace lifecycle redesign proceeds.
+ENTROPY_HIGH:docs/product-truth/mock-data/leafcutter/workspaces.mock.json:*
+
 # unit_tests/product_truth/test_uxp_700d_1.py repeats a long CamelCase test class name
 # in both its module docstring and its class definition -- same "CamelCase class
 # names" false-positive pattern as the other test files globbed above. The name
@@ -237,6 +243,11 @@ ENTROPY_HIGH:docs/architecture/adrs/ADR-043-journey-record-carries-its-own-behin
 # the very scanner it suppresses (same lesson as the template-marker entry above).
 # Glob, not per-line: the file's docstring and class layout can still shift.
 ENTROPY_HIGH:unit_tests/product_truth/test_uxp_700d_1.py:*
+
+# unit_tests/build_orchestration/test_bo_4300b_2_v.py: its TestCase class name is a
+# long CamelCase phrase -- the same false-positive pattern as above (name not quoted
+# here for the same reason). Flagged when the file arrived through a merge of main.
+ENTROPY_HIGH:unit_tests/build_orchestration/test_bo_4300b_2_v.py:*
 
 # unit_tests/ac_store/test_uxp700d2_reachability.py's TestCase class name is a long
 # CamelCase identifier -- same false-positive pattern as the other test-class-name

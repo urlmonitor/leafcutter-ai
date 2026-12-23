@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given baseline record gr-baseline-0300, recorded once from the orchestrating
     session's transcript for 2026-12-20T00:00Z to 2026-12-21T08:00Z, with input

@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b is waiting for a person on q-approve-7c7d,
   And the agent session that started it is waiting on the run command for the run's next change,

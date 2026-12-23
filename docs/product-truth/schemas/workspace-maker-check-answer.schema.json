@@ -1,0 +1,295 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED workspace maker check answer illustrative design",
+  "description": "PROPOSED read-only verb check, transcribed from docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2, records with realization target). Changes nothing and takes no lock, but answers IN_PROGRESS while another request holds the work. The OK answer carries what a clearing would lose (after a pruning fetch and the GitHub merge proof), the programs working inside, emptiness, idle days and the codes a plain remove would refuse with now. Decided 2026-12-22: unsent commits are walked on HEAD and on the recorded branch (walked), and a half-made workspace (marker_state creating) is checked too, with head null and empty meaning no commits and no files. Decided at the review gate of 2026-12-22: the merge is proven by either of two forms (merged PR read from GitHub, or the workspace HEAD reachable from origin/main after the pruned fetch, see merge_proof.head_on_main and proven_by), and pause records are reported as holding the workspace (paused_runs). No code emits this verb today.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "check"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "step": {
+      "type": "string"
+    },
+    "holder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pid",
+        "host",
+        "started"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "host": {
+          "type": "string"
+        },
+        "started": {
+          "type": "number"
+        }
+      }
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "workspace_path_posix": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "marker_state": {
+      "type": "string",
+      "enum": [
+        "creating",
+        "ready",
+        "clearing"
+      ]
+    },
+    "head": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "null for a half-made workspace that has no commit yet (decided 2026-12-22)"
+    },
+    "walked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "PROPOSED: the lines walked for unsent commits, always HEAD and the workspace's recorded branch, so a workspace checked out off its own branch cannot hide unsent commits (decided 2026-12-22)"
+    },
+    "hub_branch_on_hub": {
+      "type": "boolean"
+    },
+    "unsent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commits",
+        "files"
+      ],
+      "properties": {
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "discard_token": {
+      "type": "string",
+      "description": "present only when unsent is non-empty; recomputed from the workspace, never stored"
+    },
+    "holders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "pid": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "merge_proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "reachable",
+        "pr",
+        "state",
+        "landed_by",
+        "pr_head_oid",
+        "workspace_head",
+        "head_matches",
+        "proven"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "github"
+          ]
+        },
+        "reachable": {
+          "type": "boolean",
+          "description": "false when GitHub could not be asked, an authentication failure included"
+        },
+        "error": {
+          "type": "string",
+          "description": "only when not reachable"
+        },
+        "pr": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "OPEN",
+            "CLOSED",
+            "MERGED",
+            null
+          ]
+        },
+        "landed_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "fast-forward",
+            "merge-commit",
+            "squash",
+            "rebase",
+            null
+          ]
+        },
+        "pr_head_oid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_head": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "null for a half-made workspace with no commit"
+        },
+        "head_matches": {
+          "type": "boolean"
+        },
+        "head_on_main": {
+          "type": "boolean",
+          "description": "PROPOSED second form of proof (decided 2026-12-22): the workspace HEAD is reachable from origin/main after the check's pruned fetch. Read from git, not from GitHub, so it holds also when GitHub cannot be asked and when the work landed with no pull request (a direct merge by ship). Absent in records that predate it"
+        },
+        "proven_by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "pr-merged",
+            "head-on-main",
+            null
+          ],
+          "description": "PROPOSED: which form proved the merge; pr-merged (GitHub reachable, PR MERGED; with head_matches the PR head's commits count as sent) is preferred when both hold; null when not proven. Absent in records that predate it"
+        },
+        "proven": {
+          "type": "boolean",
+          "description": "true iff (reachable and the PR state is MERGED) or head_on_main; unproven means a clearer that can ask a person asks, and the clean-up pass keeps"
+        }
+      }
+    },
+    "paused_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workflow",
+          "run_id",
+          "gate_id",
+          "paused_at"
+        ],
+        "properties": {
+          "workflow": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "gate_id": {
+            "type": "string"
+          },
+          "paused_at": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "PROPOSED (decided 2026-12-22): pause records found for this workspace, each a run waiting for a person's answer. A pause record counts as work in progress and holds the workspace like a program does: code keeps such a workspace and the clean-up pass never clears it. Empty list when no run is paused; absent in records that predate it"
+    },
+    "empty": {
+      "type": "boolean",
+      "description": "HEAD is the base commit and no files changed; for a half-made workspace with no base commit, no commits at all and no files (decided 2026-12-22)"
+    },
+    "idle_days": {
+      "type": "integer",
+      "description": "whole days since the newest commit or file change"
+    },
+    "would_refuse": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "repo_root": {
+      "type": "string"
+    },
+    "repo_root_posix": {
+      "type": "string"
+    },
+    "layout": {
+      "type": "string"
+    }
+  }
+}

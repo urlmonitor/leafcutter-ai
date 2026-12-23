@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-10-30'
-last_updated: '2026-10-30'
+last_updated: '2026-12-22'
 components:
   - build_orchestration
   - testing_quality
@@ -22,7 +22,7 @@ related_docs:
 
 - **Severity:** high. Each stops a drive after every phase is done; neither is a wrong verdict.
 - **Status:** open, no AC.
-- **First seen:** 2026-10-26 · **Last seen:** 2026-10-30
+- **First seen:** 2026-10-26 · **Last seen:** 2026-12-22 (symptom 1, fast lane)
 
 ## Symptom 1: the finish step is declined under auto mode
 
@@ -34,6 +34,14 @@ route reads that as `null` and halts: "Wrong-version finish step did not pass: n
 test-breaker reply, was allowed every time (tickets 03, 05, 06, 07, 08).
 
 The halt message does not say the step was declined; the reason is only in the journal.
+
+**Fast lane, 2026-12-21/22 (TQ-700).** Two more, in the fast lane's `wv-finish` step: run
+`wf_72810b4a-630` (`TQ-700e-1`) and run `wf_232a6b74-a38` (`TQ-700d-1`). Each journal shows the
+command-step-runner's reply naming the permission classifier's denial with "Security Test
+Removal". Both were finished by hand (commits `4c135ff2e`, `ff147ebb8` on `ac/tq-700-run-tests`).
+The same TQ-700 build also hit the runner's own declines and an unreadable test-breaker reply;
+those are recorded in
+[KI-BO-20261104](open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md).
 
 ## Symptom 2: the consumer sweep times out on a slow edited test file
 

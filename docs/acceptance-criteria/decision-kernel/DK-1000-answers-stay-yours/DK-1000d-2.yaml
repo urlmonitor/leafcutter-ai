@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b waits on its ranked-choice question q-choose-7c7d offering
     opt.single_flow_decision_points, opt.parent_with_subflows and opt.four_flows, with free text

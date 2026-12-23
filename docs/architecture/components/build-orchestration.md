@@ -19,7 +19,9 @@ children:
   - docs/architecture/diagrams/c3-012-ticket-close-paths-sequence.md
   - docs/architecture/diagrams/c3-037-shared-block-install-and-identity-check-components.md
   - docs/architecture/diagrams/c3-041-shared-review-step-one-call-sequence.md
+  - docs/architecture/diagrams/c3-043-shared-commit-step-callers-and-commit-agent-components.md
   - docs/architecture/components/build-orchestration-catch-up-step.md
+  - docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md
 ---
 
 # Build Orchestration
@@ -39,6 +41,7 @@ Build Orchestration governs how epics and tickets are dispatched to supervisors 
 
 - `templates/workflows-js/build-epic.js` — epic dispatch workflow
 - `templates/scripts/commit_changes.py` — the shared commit step every route calls; inputs and answer contract in [Shared Commit Step](../../reference/shared-commit-step.md)
+  - [Shared Commit Step — Callers and the Commit Agent's Role — Component Diagram](../diagrams/c3-043-shared-commit-step-callers-and-commit-agent-components.md) — the six routes reaching the step through the commit agent, the agent's and the step's duties, and the checks, index-lock guard and remedy_handoff.py the step uses.
 - `templates/scripts/sync_with_main.py` — planned (BO-4500d): the shared catch-up step that brings a branch up to date with the shared line; see [Catching Up With the Shared Line](#catching-up-with-the-shared-line--one-step-for-every-route-planned)
 
 ## Integration
@@ -245,6 +248,18 @@ time, but no route has adopted it yet.
 - [Shared Blocks — Install-Time Fill and Identity Check — Component Diagram](../diagrams/c3-037-shared-block-install-and-identity-check-components.md) — the block sources, route templates with empty marker pairs, the install step (one step, two blocks), the commit step's configuration feeding the install, the installed routes, COMMIT-ANSWER's planned consumers, and the identity check reading installed routes.
 - [Shared blocks reference](../../reference/shared-blocks.md) — the marker grammar.
 - [Shared block install failures](../../reference/shared-block-install-failures.md) — the text of each install failure.
+
+## Routing a Build Set to Its Declared Crafts
+
+Each member of a fast-lane build set is produced by the craft its `assigned_agent` names, and a
+member that names none goes to the roster's default producer. The crafts a run can dispatch are
+data in `config/fast_lane_roster.json`. Before anything is dispatched, the producibility verdict
+refuses the run by name: `unresolvable_craft` when the named craft does not exist in the agent
+registry, `capability_gap` when it exists but this run's roster lacks it. The caller today is the
+`fast_lane.py` command-line step. The graph route that will call the same step (ADR-086 stage A,
+then C) is not yet built.
+
+- [Routing a Build Set to Its Declared Crafts — Sequence Diagram](../diagrams/c3-042-build-set-craft-routing-sequence.md) — the caller resolving the connected set, the verdict reading the roster and the agent registry, the two refusals before any dispatch, the dispatch plan handing each member to its craft through the caller's dispatcher, and the per-member account.
 
 ## Sending Work for Review — One Shared Step
 

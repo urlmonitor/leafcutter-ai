@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0311 in which the test writer proposes 3 tests for
     UXP-920a-1 and 1 of them already passes on the unchanged code,
@@ -18,7 +18,11 @@ criteria: |
   Then the red gate fails, naming the test that already passes,
   And the implement, green gate, wrong-version check, commit, push and merge-watch
     steps do not run,
-  And the run ends "failed" with exactly 3 step runs recorded.
+  And the test-writing step is redrafted once automatically, with the red gate's
+    answer as its feedback,
+  And when the red gate fails again, the run waits at a failure gate naming the
+    test that already passes, with the failure recorded on the run record, and the
+    run is not ended.
 depends_on:
   - DK-900b-1
 doc_links:
@@ -40,7 +44,8 @@ declared_files:
     state: to_be_created
 it_requirements:
   - The red gate's verdict and the named already-passing test must be taken unchanged from fast_lane.py verify_red_baseline's answer (the only definition of red, ADR-086 section 4.2).
-  - After a failed gate the graph must end the run without entering any further node.
+  - 'A failed red gate is "output rejected for its content" in ADR-084 Amendment 1 §9.3: the graph enters no further delivery node, re-runs the test-writing node exactly once automatically as its next attempt (§9.6 attempt folder) with the gate answer as feedback, and if the red gate fails again opens the M2 failure gate. It never ends the run (§9.1).'
+  - 'The failure is one typed NodeFailure (§9.2: node red-gate, kind output_rejected, attempt, input_fingerprint, handling M2, restartable false, step_answer = the verify_red_baseline answer) stored as the run record''s failure field (§9.7); the run waits for a person at the gate, offering only the answers §9.3 allows for the kind among retry / redraft / accept_partial / cancel.'
 test_intent:
   - clause: the red gate fails, naming the test that already passes
     needs_test: true
@@ -48,9 +53,12 @@ test_intent:
   - clause: the implement, green gate, wrong-version check, commit, push and merge-watch steps do not run
     needs_test: true
     reason: Running implement, commit or push after a red-gate failure would waste model use and ship unproven code.
-  - clause: the run ends "failed" with exactly 3 step runs recorded
+  - clause: the test-writing step is redrafted once automatically, with the red gate's answer as its feedback
     needs_test: true
-    reason: The failed status and exactly three step runs are counted from the run record and catch any extra step.
+    reason: Exactly one automatic redraft is the ADR-084 Amendment 1 §9.3 rule; zero or two redrafts are visible as attempt folders.
+  - clause: when the red gate fails again, the run waits at a failure gate naming the test that already passes, with the failure recorded on the run record, and the run is not ended
+    needs_test: true
+    reason: Ending the run instead of opening the failure gate would throw away the drafts, which the run record's status and failure field show.
 delivers_to: null
 expects_from:
   ac_id: DK-900b-1
@@ -69,6 +77,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the run no longer ends "failed" after a failed red gate; per §9.1 and §9.3 (output rejected for its content) the test-writing step is redrafted once automatically and a second failure opens the M2 failure gate with the NodeFailure on the run record (§9.2, §9.7). Criteria last clause replaced by two clauses, it_requirement, test_intent and test_spec updated; title kept. roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900b_1_ii_*. Classification of a red-gate failure as output_rejected is listed as needs BA.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -76,14 +87,17 @@ change_target: code
 risk_surface: cost
 notes: |
   The red-gate decision itself is the fast lane's existing one (BO-2400f /
-  BO-2400a-3); this AC pins only that the run stops on it.
+  BO-2400a-3); this AC pins only that the delivery steps stop on it.
+  ADR-084 Amendment 1 (2026-12-22): treated as "output rejected for its content"
+  (§9.3): one automatic redraft, then the M2 failure gate. NEEDS BA: confirm this
+  classification; mock record gr-build-0311 (failed, 3 node runs) predates it.
 test_spec:
   - name: test_red_gate_fails_naming_the_test_that_already_passes
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_800b_1_ii_red_gate_stop.py: stub the fast-lane verify_red_baseline answer (gate_passed false, the already-passing test listed) for 3 proposed tests of which 1 passes; assert the red gate step carries that verdict and test name unchanged. Compare the stub shape with the real verify_red_baseline return in scripts/build_orchestration/fast_lane.py."
+    description: "In test_dk_900b_1_ii_red_gate_failure.py: stub the fast-lane verify_red_baseline answer (gate_passed false, the already-passing test listed) for 3 proposed tests of which 1 passes; assert the red gate step carries that verdict and test name unchanged. Compare the stub shape with the real verify_red_baseline return in scripts/build_orchestration/fast_lane.py."
     proves_clause: "the red gate fails, naming the test that already passes"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
@@ -101,22 +115,35 @@ test_spec:
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_run_ends_failed_with_exactly_three_step_runs
+  - name: test_test_writing_is_redrafted_exactly_once_with_the_gate_answer
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: run.json status 'failed' and exactly 3 step-run records (assemble context, write failing tests, red gate)."
-    proves_clause: "the run ends \"failed\" with exactly 3 step runs recorded"
+    description: "Same file: with the red gate failing on both attempts, the test-writing node has exactly two attempt folders (attempt-1, attempt-2) with result.json each, the second invocation received the verify_red_baseline answer as feedback, and there is no third attempt."
+    proves_clause: "the test-writing step is redrafted once automatically, with the red gate's answer as its feedback"
     code_file: kernel/graphs/build_run.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_failed_red_gate_stop_is_reachable_in_a_subprocess_run
+    must_catch:
+      - "redraft more than once"
+      - "skip the automatic redraft"
+  - name: test_second_red_gate_failure_opens_the_failure_gate_and_keeps_the_run
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: after the second red-gate failure run.json status is waiting_human (read as 'waiting'), its failure field is a NodeFailure with node red-gate, kind output_rejected, handling M2 and restartable false, a failure-gate interaction names the already-passing test, and the run status is never completed or failed."
+    proves_clause: "when the red gate fails again, the run waits at a failure gate naming the test that already passes, with the failure recorded on the run record, and the run is not ended"
+    code_file: kernel/graphs/build_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_failed_red_gate_path_is_reachable_in_a_subprocess_run
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: reachability
-    description: "Same file: a subprocess runs the build route through the public runtime entry with an already-passing test and prints run status 'failed' as JSON."
+    description: "Same file: a subprocess runs the build route through the public runtime entry with an already-passing test on both attempts and prints the run status (waiting at the failure gate) and the NodeFailure as JSON."
     proves_clause: "the red gate fails, naming the test that already passes"
     code_file: kernel/persistence/run_store.py
 test_design_authorship:

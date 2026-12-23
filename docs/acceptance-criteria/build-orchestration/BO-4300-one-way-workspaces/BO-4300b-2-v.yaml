@@ -1,0 +1,90 @@
+id: BO-4300b-2-v
+title: "A workspace gets the package submodule from the main checkout's own copy, not over the network"
+component: build-orchestration
+components:
+  - worktree_manager
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+criteria: |
+  Given a project "shop" that keeps the tools' package as a git submodule,
+    and whose main checkout already holds the commit shop records for that submodule,
+  When a workspace for the work "alpha" is requested,
+  Then the package submodule in the new workspace is filled from the main
+    checkout's own copy of the submodule, without reaching the submodule's
+    declared address,
+  And afterwards the workspace's submodule names that declared address as its
+    origin, has a clean working tree, and shares no object store with the main
+    checkout (no alternates link),
+  And the request is answered ready, built by the package's own install build,
+  And when the main checkout does not hold the recorded commit, the submodule
+    is fetched from its declared address exactly as before.
+depends_on: [BO-4300b-2]
+doc_links:
+- path: templates/scripts/worktree_install.py
+  relationship: modifies
+  status: exists
+- path: docs/architecture/components/worktree-manager.md
+  relationship: describes
+  status: exists
+  relevance: Component page for the one maker.
+- path: docs/testing/test-angles.md
+  relationship: describes
+  status: exists
+  relevance: Angle taxonomy used by this record's test_spec.
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4300b-2-iii
+  contract: The package submodule is fetched into the new workspace before the install build runs.
+package_surface: false
+it_requirements:
+- The local source is the main checkout's own git directory for the submodule path
+  (git rev-parse --absolute-git-dir in <project_root>/<path>), used only when that folder is its own
+  repository and git cat-file -e <recorded commit>^{commit} succeeds there.
+- 'Seeding runs, in the workspace: git submodule init -- <path>; git -c protocol.file.allow=always
+  -c submodule.<name>.url=<local source> submodule update -- <path>; git submodule sync -- <path>, so
+  the origin goes back to the .gitmodules address. No --reference (it leaves an alternates link).'
+- Any other case runs the existing git submodule update --init -- <path>. A failed step is
+  BOOTSTRAP_FAILED quoting git's own message.
+- Proof runs the DEPLOYED maker as a separate process against real temporary git repositories; the
+  package hub is made unreachable after the main checkout is set up, so a network fetch cannot succeed.
+test_required: true
+test_spec:
+- name: test_submodule_is_seeded_from_the_main_checkout_when_its_address_is_unreachable
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: criterion
+  description: The package hub is moved away after the main checkout is set up; ensure still answers ok,
+    the workspace submodule is populated and clean, its origin is the .gitmodules address, and it has no
+    alternates file and its own git directory inside the workspace.
+- name: test_submodule_is_fetched_from_its_address_when_the_main_checkout_lacks_the_recorded_commit
+  target_dir: unit_tests/build_orchestration/
+  framework: unittest
+  type: behavioral
+  angle: boundary
+  description: shop records a package commit that only the package hub holds; ensure answers ok and the
+    workspace submodule sits at that commit, fetched from the hub.
+test_rationale: Every assertion is made on what the deployed maker actually did to real repositories.
+  Moving the hub away is what tells a local seed apart from a network fetch; both yield the same files.
+origin_agent: Hendrik Henze
+created: 2026-12-17
+amended_by: []
+superseded_by: null
+covered_by: [unit_tests/build_orchestration/test_bo_4300b_2_v.py]
+implemented_by:
+- templates/scripts/worktree_install.py
+notes: |
+  Measured in the DIAGraph adopter (2026-12-16): a workspace is a --local clone of the main checkout,
+  so its .git/modules starts empty and the bare git submodule update --init cloned the whole leafcutter
+  history (about 70 MB, 89k objects) from GitHub. The submodule step took about 50 s of a 124 s ensure,
+  past the 120 s tool timeout. Seeding from the main checkout's store took it to 8.2 s (ensure 62.5 s).

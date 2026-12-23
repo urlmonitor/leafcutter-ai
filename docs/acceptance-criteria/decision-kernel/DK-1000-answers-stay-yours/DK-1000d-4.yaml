@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-7c7d6474612b438b waits on q-approve-7c7d, which declares the standard answer kind,
   And the decision-records split waits at its split gate (mock record

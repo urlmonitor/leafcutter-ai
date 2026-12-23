@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given planning run wf_799e0215-411 is waiting for a person at its "business-analyst" gate,
     and its "product-owner" gate was answered earlier with "approve",

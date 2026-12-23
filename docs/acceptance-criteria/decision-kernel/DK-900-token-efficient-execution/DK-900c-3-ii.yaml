@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the Claude Code session transcripts (JSONL) of this project in the user's
     Claude Code projects folder, in which, for the window 2026-12-22T00:00:00Z to
