@@ -58,3 +58,15 @@ notes: |
     is named. When the run's own place is the nearest, the preview says that it stays where it is.
   - Own test: taking over the priority of the run on the wanted place, as the mock data does, promises
     place 2 for high and the list then gives place 4.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

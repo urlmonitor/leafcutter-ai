@@ -61,3 +61,15 @@ notes: |
     request then stays open and no longer appears among the open questions, as after leave open.
   - Own test: falling back to the merge question after a failed rework would offer the person the
     change they have just turned down.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

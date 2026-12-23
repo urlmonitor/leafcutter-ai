@@ -75,3 +75,24 @@ notes: |
     and sections. The plan board is UXP-900; its "in flight" headline is not reused (user decision 2026-12-22).
   - Stage 1 only shows. Markers pausing, paused and archived arrive with Stage 3 and are shown by
     the same rule.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-list
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

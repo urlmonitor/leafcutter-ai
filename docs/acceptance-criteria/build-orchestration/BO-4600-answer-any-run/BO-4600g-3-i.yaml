@@ -53,3 +53,14 @@ notes: |
   STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
   FOR IT-PO (business-analyst, 2026-12-22).
   - Shared links outlive runs; an empty page would look like an error in Atlas.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

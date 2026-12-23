@@ -54,3 +54,24 @@ notes: |
   STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
   FOR IT-PO (business-analyst, 2026-12-22).
   - DK-900c-2-i keeps practice runs out of live totals; this AC only shows the mark.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: offline-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: usage-incomplete
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

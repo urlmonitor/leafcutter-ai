@@ -47,3 +47,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Only the new fields of BO-4600f-1 are specified here; the marker is DK-900e-2-ii's and its
     display is BO-4600a-1-i's.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: unreadable-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

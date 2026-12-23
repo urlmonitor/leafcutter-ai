@@ -45,3 +45,14 @@ notes: |
   - DK-900e-2-ii makes the run list keep an unreadable run; this L3 holds Atlas to render it.
     Own test: a screen that renders only entries with a state drops it silently, and a screen
     that fails on the first bad entry shows nothing.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: unreadable-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

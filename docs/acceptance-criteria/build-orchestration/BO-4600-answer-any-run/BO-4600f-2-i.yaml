@@ -47,3 +47,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Own test: filling the gap with the store's usual default "medium" would rank these runs as if
     someone had decided it.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: no-priority
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

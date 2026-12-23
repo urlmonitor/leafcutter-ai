@@ -80,3 +80,36 @@ notes: |
     request is already merged or closed).
   - The merge itself uses the shared delivery step, not a copy in a
     route; BO-4500 has no merge step yet (gap for the IT-PO).
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: work-on-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'

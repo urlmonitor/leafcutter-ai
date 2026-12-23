@@ -62,3 +62,26 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - "Show archived" is off each time the screen is opened. ASSUMPTION; the ADR only says that archived
     runs are hidden by default.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: archive-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: unarchive-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -53,3 +53,15 @@ notes: |
   - Own test: a comparison that treats none as higher than medium puts every new run at the top of its
     group as soon as it writes its first criteria.
   - Run id pf-20261222-9a07 is illustrative.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

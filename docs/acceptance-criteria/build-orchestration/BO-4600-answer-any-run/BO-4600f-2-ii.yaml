@@ -48,3 +48,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Case A is in the mock data. Case B is an addition by the business analyst: none would claim that
     the run has no criteria. ASSUMPTION: an unknown priority is ordered like none.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: derive-read-only-priority
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

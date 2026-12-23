@@ -57,3 +57,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - That the other parts keep going is ACD-2600e-3's, restarting only the failed part ACD-2600e-3-i's.
     This AC only shows a recorded run in that state and does not wait for either.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-part
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

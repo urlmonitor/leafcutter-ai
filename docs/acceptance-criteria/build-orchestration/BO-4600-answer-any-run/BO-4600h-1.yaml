@@ -63,3 +63,15 @@ notes: |
   - New: the order, the place, the title and the age. The questions themselves are DK-900e-2's and
     DK-1000c-1's; this is a view of that one list, not a second waiting list.
   - The approval of a pull request appears here only when the run asks it (BO-4600i-1).
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

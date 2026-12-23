@@ -68,3 +68,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The step list and its order come from DK-900e-2; a failed run's step, cause and
     remedy are BO-4600g-3-ii's; the restart action is BO-4600a-5's (Stage 3).
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

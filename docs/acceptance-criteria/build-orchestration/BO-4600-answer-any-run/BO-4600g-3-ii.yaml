@@ -62,3 +62,24 @@ notes: |
     a failed part. BO-4600a-5 shows the same facts for a whole run but also demands a restart action,
     which works only in Stage 3 (BO-4600b-2).
   - This AC says nothing about a restart action, so it still holds once BO-4600a-5 adds one.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-run-shown
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

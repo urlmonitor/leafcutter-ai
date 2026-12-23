@@ -60,3 +60,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - New: no AC covers a catalogue. The steps come from the route itself, not from a second, hand-kept
     description that can go out of date. A linked flow owns the detailed contract of each step.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: browse-blueprints
+    node_kind: step
+    flow_kind: user
+    screen: work-blueprints
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowBlueprint
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

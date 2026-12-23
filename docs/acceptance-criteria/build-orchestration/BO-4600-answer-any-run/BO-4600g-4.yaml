@@ -60,3 +60,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - New: the drill-down. That sub-graphs run inside the parent's run is ACD-2600e-2's and is not
     needed to build this screen: build runs have sub-graphs too.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: drill-into-subgraph
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'

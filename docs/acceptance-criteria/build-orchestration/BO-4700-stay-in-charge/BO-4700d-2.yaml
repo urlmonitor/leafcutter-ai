@@ -68,3 +68,26 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Atlas works out no place and no priority itself; it shows the run command's answer for the gesture
     used.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: priority-change-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

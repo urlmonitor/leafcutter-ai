@@ -73,3 +73,14 @@ notes: |
   - NOTE for the IT-PO: "none of these, but some parts done and some pending" reads pending by this
     order. That is right between two parts of a live run only for a moment; say so if the runner can
     rest there.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: roll-up-status
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'

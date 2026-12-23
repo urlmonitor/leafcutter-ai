@@ -98,7 +98,11 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-1",
+        "BO-4600f-1",
+        "BO-4600f-4"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -327,7 +331,12 @@
       "reads": [
         "RunGraphLevel"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600f-1-i",
+        "BO-4600g-1",
+        "BO-4600g-1-i",
+        "BO-4600g-1-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -519,7 +528,10 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600f-2",
+        "BO-4600f-2-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -644,7 +656,15 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-1",
+        "BO-4600f-1",
+        "BO-4600f-1-i",
+        "BO-4600f-1-ii",
+        "BO-4600f-2",
+        "BO-4600f-3",
+        "BO-4600f-4"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -921,7 +941,13 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600f-3",
+        "BO-4600g-2",
+        "BO-4600g-3",
+        "BO-4600g-3-i",
+        "BO-4600g-3-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1268,7 +1294,10 @@
       "reads": [
         "RunGraphLevel"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600g-1-i",
+        "BO-4600g-4"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1537,7 +1566,12 @@
         "HumanItem",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-1",
+        "BO-4600h-3",
+        "BO-4600i-1",
+        "BO-4600i-1-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1733,7 +1767,13 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-2",
+        "BO-4600a-3",
+        "BO-4600h-2",
+        "BO-4600h-4",
+        "BO-4600i-1"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2015,7 +2055,17 @@
         "HumanItem",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600b-1",
+        "BO-4600h-5",
+        "BO-4600i-1",
+        "BO-4600i-1-i",
+        "BO-4600i-1-ii",
+        "BO-4600i-1-iii",
+        "BO-4600i-1-iv",
+        "BO-4600i-1-v",
+        "BO-4600i-1-vi"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2190,7 +2240,10 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-5",
+        "BO-4600h-5-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2277,7 +2330,12 @@
         "RunGraphLevel",
         "ModelPrice"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700a-1",
+        "BO-4700a-1-i",
+        "BO-4700a-1-ii",
+        "BO-4700a-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2720,7 +2778,9 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600b-2"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -2848,7 +2908,13 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700b-1",
+        "BO-4700b-1-iii",
+        "BO-4700b-1-iv",
+        "BO-4700b-3",
+        "BO-4700b-4"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3163,7 +3229,11 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700b-2",
+        "BO-4700b-3",
+        "BO-4700b-4"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3442,7 +3512,11 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600b-2",
+        "BO-4700b-3",
+        "BO-4700b-4-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3651,7 +3725,12 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700c-1",
+        "BO-4700c-1-iii",
+        "BO-4700b-3",
+        "BO-4700c-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3899,7 +3978,18 @@
         "WorkflowRun",
         "PriorityChange"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700d-1",
+        "BO-4700d-1-ii",
+        "BO-4700d-1-iii",
+        "BO-4700d-2",
+        "BO-4700d-3",
+        "BO-4700d-3-i",
+        "BO-4700d-3-ii",
+        "BO-4700d-3-iii",
+        "BO-4700d-3-iv",
+        "BO-4700d-3-v"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4191,7 +4281,11 @@
         "WorkflowBlueprint",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700e-1",
+        "BO-4700e-1-i",
+        "BO-4700e-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4504,7 +4598,10 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-1-i",
+        "BO-4600f-1-iii"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -4640,7 +4737,9 @@
         "RunIndexStatus",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-1-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4755,7 +4854,9 @@
       "screen": "work-runs-overview",
       "agent": "Atlas work view (leafcutter-web)",
       "actor_kind": "deterministic",
-      "implements": [],
+      "implements": [
+        "BO-4600a-1-iii"
+      ],
       "io_contracts": {
         "missing_bindings": [
           {
@@ -4784,7 +4885,9 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600f-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4886,7 +4989,11 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-5",
+        "BO-4600e-1",
+        "BO-4600g-3-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5107,7 +5214,11 @@
         "WorkflowRun",
         "RunGraphLevel"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600f-1-ii",
+        "BO-4600g-1-ii",
+        "BO-4600g-4-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5375,7 +5486,9 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-3-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5503,7 +5616,10 @@
         "HumanItem",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600a-4",
+        "BO-4600e-5"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5790,7 +5906,9 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-4-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5882,7 +6000,12 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-1-i",
+        "BO-4600h-4-ii",
+        "BO-4600h-5-i",
+        "BO-4600i-1-iv"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6087,7 +6210,9 @@
         "HumanItem",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-5-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6314,7 +6439,10 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600b-3",
+        "BO-4700b-4-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -6452,7 +6580,9 @@
       "reads": [
         "HumanItem"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600h-3-i"
+      ],
       "io_contracts": {
         "not_applicable": "Screen state only: the list of open questions is empty, so no record is handed over. If the run list cannot be read, the run-list-unavailable branch applies instead."
       },
@@ -6474,7 +6604,10 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700a-1-i",
+        "BO-4700a-2-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -6679,7 +6812,9 @@
       "reads": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700a-2-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -6774,7 +6909,9 @@
       "writes": [
         "RunControlEvent"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700b-1-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -6906,7 +7043,9 @@
       "writes": [
         "RunControlEvent"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700b-1-ii"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -7017,7 +7156,9 @@
       "writes": [
         "RunControlEvent"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700b-2-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -7170,7 +7311,11 @@
       "writes": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600b-2",
+        "BO-4600e-1",
+        "BO-4700b-4-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7324,7 +7469,10 @@
       "writes": [
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600e-2",
+        "BO-4700b-4-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7480,7 +7628,10 @@
       "writes": [
         "RunControlEvent"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4600e-1-i",
+        "BO-4700b-2-ii"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -7602,7 +7753,9 @@
       "writes": [
         "RunControlEvent"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700c-1-i"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -7735,7 +7888,11 @@
         "RunControlEvent",
         "WorkflowRun"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700c-1-ii",
+        "BO-4700c-1-iii",
+        "BO-4700c-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7943,7 +8100,10 @@
         "WorkflowRun",
         "PriorityChange"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700d-1-i",
+        "BO-4700d-2"
+      ],
       "io_contracts": {
         "consumes": [
           {

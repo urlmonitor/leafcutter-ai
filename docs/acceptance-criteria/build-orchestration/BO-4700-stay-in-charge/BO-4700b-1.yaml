@@ -74,3 +74,15 @@ notes: |
   - When no process holds the run any more, the pause takes effect at once (6.1).
   - Cancelling a paused run works as DK-900f-1-iv says (6.8); no AC of its own.
   - The reference of the operations (DK-900e-4) must gain pause, archive and unarchive.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: pause-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

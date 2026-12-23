@@ -55,3 +55,14 @@ notes: |
   - The refusals are DK-900f-1-i, DK-900f-1-iii and DK-900f-5-ii to -iv. DK-900f-5-iv writes no
     ledger entry on a refusal, so the refused attempts must be kept somewhere other than the answer
     ledger. Where is the IT-PO's choice.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: answer-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'

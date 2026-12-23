@@ -49,3 +49,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-23).
   - BO-4600i-1-ii covers the same two cases for the answer merge. Own test: a check made only before a
     merge lets the run work on a branch whose pull request is already gone.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

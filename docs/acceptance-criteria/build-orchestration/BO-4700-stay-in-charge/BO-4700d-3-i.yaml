@@ -51,3 +51,15 @@ notes: |
     Case B (confirmed by the user, 2026-12-23): with equal times the start time decides.
   - Own test: remembering only that a run was lowered, and not when, passes BO-4700d-3 and fails case A.
   - Two raised runs are BO-4700d-3-v.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

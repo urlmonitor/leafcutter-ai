@@ -62,3 +62,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - ADR-085 Amendment 1 rule 6.5: person check, route check, record and clear the pause, workspace,
     continue, in this order. There is no separate "unpause" command.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: resume-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

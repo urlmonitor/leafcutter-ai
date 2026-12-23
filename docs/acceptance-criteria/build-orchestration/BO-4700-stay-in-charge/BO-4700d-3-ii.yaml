@@ -48,3 +48,15 @@ notes: |
   - User decision 2026-12-23, the same rule as in the mock data ("raise -> end of new group").
   - Own test: sorting a raised run by start time puts it at place 2; a lowering that is never forgotten
     puts it at place 1.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

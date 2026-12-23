@@ -64,3 +64,15 @@ notes: |
   - OPEN for the IT-PO: when the branch is gone and the main line holds older criteria (BO-4600f-2-ii),
     the run can read lower or higher although nobody changed it. Compare only values read from the same
     place, or say why not.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -6029,6 +6029,76 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-list",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600a-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unreadable-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600a-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "index-unavailable",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunIndexStatus",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600a-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "run-list-unavailable",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600a-2": [
@@ -6074,6 +6144,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600a-3": [
@@ -6119,6 +6202,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600a-3-i": [
@@ -6135,6 +6231,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "file-without-view",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600a-4": [
@@ -6151,6 +6260,20 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failure-gate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600a-5": [
@@ -6166,6 +6289,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-run-shown",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600b-1": [
@@ -6225,6 +6361,20 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600b-2": [
@@ -6254,6 +6404,47 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "cancel-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "restart-failed-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "start-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600b-3": [
@@ -6270,6 +6461,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unpaired-browser",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600b-3-i": [
@@ -6317,6 +6521,32 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-run-shown",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "restart-failed-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600e-1-i": [
@@ -6332,6 +6562,20 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "route-changed",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600e-1-ii": [
@@ -6377,6 +6621,19 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "continue-after-crash",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-4600e-2-i": [
@@ -6439,6 +6696,1499 @@
         ],
         "source": "real",
         "asof": "2026-12-22"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failure-gate",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-list",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "roll-up-status",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-part",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unreadable-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "derive-read-only-priority",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-2-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "no-priority",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-2-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "derive-read-only-priority",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-run-detail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600f-4": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-list",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "scan-runs-overview",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "roll-up-status",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "drill-into-subgraph",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "roll-up-status",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-part",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "roll-up-status",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-run-detail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-run-detail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-3-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-run-detail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-3-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-run-shown",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-run-detail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-4": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "drill-into-subgraph",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600g-4-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "failed-part",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-hub-inbox",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "answer-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-hub-inbox",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-3-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "inbox-empty",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-4": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-4-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "atlas-cannot-answer",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-4-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "answer-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-5": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-next-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600h-5-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "answer-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "answer-refused-stale",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-next-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-hub-inbox",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-hub-inbox",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-iv": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "answer-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-v": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4600i-1-vi": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700a-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-cost",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "ModelPrice",
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700a-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-cost",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "ModelPrice",
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "usage-incomplete",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700a-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-cost",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "ModelPrice",
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700a-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-run-cost",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "ModelPrice",
+          "RunGraphLevel",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700a-2-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "offline-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "usage-incomplete",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-lapsed",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-1-iv": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "resume-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-2-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "resume-not-by-person",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-2-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "route-changed",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "archive-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "cancel-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "resume-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-4": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "pause-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "resume-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-4-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unpaired-browser",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-4-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "cancel-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700b-4-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "continue-after-crash",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "restart-failed-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700c-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "archive-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700c-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "archive-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700c-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unarchive-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700c-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "archive-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unarchive-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700c-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "archive-run",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "unarchive-run",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunControlEvent",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "priority-change-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-1-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "priority-change-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3-iii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3-iv": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700d-3-v": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "request-priority-change",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-runs-overview",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "PriorityChange",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700e-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "browse-blueprints",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-blueprints",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowBlueprint",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700e-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "browse-blueprints",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-blueprints",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowBlueprint",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
+      }
+    ],
+    "BO-4700e-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "browse-blueprints",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-blueprints",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "WorkflowBlueprint",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-23"
       }
     ],
     "BO-530-1": [

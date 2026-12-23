@@ -57,3 +57,15 @@ notes: |
   STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
   FOR IT-PO (business-analyst, 2026-12-22).
   - New: the hub. Atlas neither sorts nor filters; both come from the run command.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

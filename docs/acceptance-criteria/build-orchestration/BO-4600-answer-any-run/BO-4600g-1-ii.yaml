@@ -54,3 +54,25 @@ notes: |
     ACD-2600e-3 already promises it for planning parts and should use this field.
   - Deliberately no dependency on ACD-2600e-3: its goal depends on BO-4600b (acting in Atlas), which
     would pull Stage 2 and 3 work into Stage 1. The test uses a recorded run.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-part
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: roll-up-status
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'

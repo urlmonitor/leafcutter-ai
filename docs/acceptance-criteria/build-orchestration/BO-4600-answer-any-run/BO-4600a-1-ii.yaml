@@ -53,3 +53,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - DK-900e-2-iii owns the answer; this AC only holds Atlas to showing it. Own test: a screen that
     reads the index first and falls back to nothing shows no runs in case A.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: index-unavailable
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunIndexStatus
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

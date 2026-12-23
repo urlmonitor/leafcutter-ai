@@ -67,3 +67,15 @@ notes: |
     a wanted place it looks for a priority that leads there; when several do, it names the smallest
     change (ASSUMPTION). A place no priority leads to is BO-4700d-1-iii.
   - The mock data still gives high for this move. Reported to the caller as a follow-up.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

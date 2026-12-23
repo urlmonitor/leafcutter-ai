@@ -48,3 +48,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The rule and the numbers are the mock data's. The real list keeps the same rule (BO-4700d-3, user
     decision 2026-12-23). Preview and list must use one rule, not two copies of it.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

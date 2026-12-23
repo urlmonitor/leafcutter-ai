@@ -49,3 +49,15 @@ notes: |
   - Case A follows from the user's rule: each raised run goes to the end at the moment it is raised.
     Case B uses the same rule for equal times as two lowered runs (BO-4700d-3-i).
   - Own test: remembering only that a run was raised, and not when, fails case A.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: request-priority-change
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - PriorityChange
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

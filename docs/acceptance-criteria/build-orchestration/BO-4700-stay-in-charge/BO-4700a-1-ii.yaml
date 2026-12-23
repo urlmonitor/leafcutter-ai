@@ -53,3 +53,16 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - New: DK-900c-2 lists steps and the run total; it has no totals per level. An attempt that was
     repeated still cost money, although BO-4600f-1-ii does not count it as failed.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-cost
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - ModelPrice
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

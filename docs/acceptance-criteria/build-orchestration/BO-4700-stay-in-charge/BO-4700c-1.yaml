@@ -65,3 +65,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - ADR-085 Amendment 1 section 7. There is no delete. DK-900e-2 and BO-4600a-1 say "every run"; by
     7.4 that now means every run that is not archived. Reported to the caller.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: archive-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

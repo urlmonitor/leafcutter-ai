@@ -69,3 +69,16 @@ notes: |
   - OPEN for the IT-PO: the usage record holds one cache-write count and no storage time; the mock
     data prices it as the 5-minute kind. Which price applied to an old run after a price change is
     answered by the date it names; a stored price per run would be a further field.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-cost
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - ModelPrice
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

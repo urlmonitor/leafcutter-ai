@@ -72,3 +72,24 @@ notes: |
   - OPEN for the IT-PO: the total of a route that branches (plan_feature has 11, 13 or 19 steps in
     the mock data) is the number of steps on the path the run has taken so far; it may change once,
     when triage picks the path.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-list
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

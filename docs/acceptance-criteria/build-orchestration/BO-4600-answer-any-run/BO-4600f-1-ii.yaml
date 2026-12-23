@@ -53,3 +53,25 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - A failed sub-graph is not counted on top of its failed step: only the innermost failed step
     counts, so one failure is never shown as three.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-part
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

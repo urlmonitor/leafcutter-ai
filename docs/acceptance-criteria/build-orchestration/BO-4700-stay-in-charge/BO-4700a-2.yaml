@@ -61,3 +61,16 @@ notes: |
   STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
   FOR IT-PO (business-analyst, 2026-12-22).
   - The comparison with the session-driven baseline is DK-900c-3's and is not shown here.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-cost
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - ModelPrice
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

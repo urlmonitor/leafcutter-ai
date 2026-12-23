@@ -55,3 +55,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The cancel itself is BO-4600b-2's. DK-900f-1-iv already asks for this confirmation in the
     terminal; Atlas had none.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: cancel-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

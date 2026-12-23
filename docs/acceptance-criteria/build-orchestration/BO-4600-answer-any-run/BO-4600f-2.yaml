@@ -70,3 +70,24 @@ notes: |
     (BO-4700d-3).
   - Finished means completed, cancelled, or failed without being restartable. A restartable failed
     run stays among the unfinished ones.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: derive-read-only-priority
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

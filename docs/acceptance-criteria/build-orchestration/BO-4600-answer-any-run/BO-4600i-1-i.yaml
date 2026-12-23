@@ -50,3 +50,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - An approval counts for what the person saw. Own test: merging whatever the branch holds at the
     time of the answer passes BO-4600i-1 and fails case A.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

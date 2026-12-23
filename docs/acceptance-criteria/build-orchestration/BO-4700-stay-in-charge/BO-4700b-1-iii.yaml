@@ -47,3 +47,15 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - ADR-085 Amendment 1 rules 6.4 and 5.2 as widened. Not in the flow as a branch; added because the
     same request from Atlas is accepted.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: pause-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

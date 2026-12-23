@@ -70,3 +70,24 @@ notes: |
     cleared workspace is remembered at all needs the run to record it; the workspace lifecycle tree
     (branch ac/workspace-lifecycle-redesign, unmerged) may own the state list. Check at merge.
   - One workspace can serve several runs; each of them names it.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

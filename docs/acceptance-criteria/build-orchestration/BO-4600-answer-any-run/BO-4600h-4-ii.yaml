@@ -53,3 +53,14 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - Whether an answer comes too late for a changed assignment is found only when it is given
     (DK-900a-3); no guessed staleness (user decision 2026-12-22).
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: answer-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
