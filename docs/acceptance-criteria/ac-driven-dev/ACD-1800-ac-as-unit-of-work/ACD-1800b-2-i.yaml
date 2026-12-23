@@ -2,7 +2,7 @@ id: ACD-1800b-2-i
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A deliverable that does not apply is recorded as not-applicable, never silently skipped"
 component: ac-driven-dev
@@ -29,41 +29,124 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/deliverable_signoff.py
+    state: to_be_created
+  - path: scripts/ac_store/mark_ac_done.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    state: existing
 it_requirements:
-  - "Done-state is COMPUTED solely from the per-deliverable resolutions on the AC (each slot is signed_off or not_applicable); implement the computation in scripts/ac_store/ (alongside mark_ac_done.py / done_proof.py) as the single computed source of AC-level done."
+  - "ONE OWNER. The per-deliverable resolutions on the AC (each slot signed_off or not_applicable) are the only sign-off input to AC-level done. The resolved-slot rule lives inside ACD-1800b-2's one function, requirement_done_verdict, in scripts/ac_store/deliverable_signoff.py (created by ACD-1800b-1a, declared to_be_created here); this record extends that function and adds no second computation, module or deploy-map entry. mark_ac_done.py and check_done_proof.py (all three entry points) get the rule only by calling that function. Resolving every slot never makes the requirement done on its own: the existing done proof (passing covering tests, or a recorded proof) still applies, exactly as ACD-1800b-2 states."
   - "not_applicable is an explicit attributed state {by, reason}; it MUST remain in the checklist (never removed/dropped). An absent or missing slot is NOT not_applicable and MUST keep the requirement not-done (anti-phantom-done)."
-  - "This AC owns the COMPUTATION + schema validation of the accounted state only; the craft-facing ACT of marking not-applicable (who/why) is authored in the signoff skill (ACD-1800b-1b). Keep the two in spec-parity via docs/reference/ac-schema.md."
+  - "This AC owns the COMPUTATION + schema validation of the accounted state only; the craft-facing ACT of marking not-applicable (who/why) is authored in the signoff skill (ACD-1800b-1b). Keep the two in spec-parity through the one deliverableSignoff $defs entry ACD-1800b-1a adds to config/ac_store_schema.json (reason required when status is not_applicable); never through docs/reference/ac-schema.md, which is not grown."
   - "Grandfather ACs with no checklist (schema_version < 2): legacy done-derivation; never mass-revert already-done ACs (ADR-026 rule 4)."
 delivers_to: null
 expects_from:
-  ac_id: ACD-1800b-1a
-  contract: "Per-deliverable sign-off record schema (deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason?}) that this done-computation reads to decide requirement-level done."
+  - ac_id: ACD-1800b-2
+    contract: "The one done-verdict function requirement_done_verdict(record, done_proof_met) in scripts/ac_store/deliverable_signoff.py, returning {done, unsigned_deliverables, done_proof_met} with done = (every deliverable signed_off or not_applicable) AND done_proof_met. This record extends that function's resolved-slot rule (a not_applicable slot counts only with by and reason; an absent slot never counts) and adds no second computation."
+  - ac_id: ACD-1800b-1a
+    contract: "Per-deliverable sign-off record on the AC, defined once as the deliverableSignoff $defs entry in config/ac_store_schema.json and attached to each deliverables[] item ({kind, craft}, kind from the shared change_target $defs, no tests): deliverables[].signoff = {status: needed|signed_off|not_applicable, by, at, reason: <required for not_applicable>}, no proof fields. This done-computation reads these slots for the sign-off part of requirement-level done."
+test_intent:
+  - clause: 'it is recorded on the requirement as explicitly not-applicable, capturing who marked it and why'
+    needs_test: true
+    reason: A not_applicable slot without who or why must not count as resolved, and only the verdict refusing such a slot shows the attribution is enforced.
+  - clause: 'it is never removed from or silently dropped out of the checklist'
+    needs_test: true
+    reason: A done write that rewrites the record could drop the slot, which only re-reading the file from disk after the write shows.
+  - clause: 'the requirement is reported as done only when every checklist item is either signed off or explicitly marked not-applicable'
+    needs_test: true
+    reason: Treating an absent slot as not_applicable is the easy mistake here, and only a record with a missing slot set beside a resolved one tells the two apart.
+  - clause: 'a checklist item left in neither state keeps the requirement not done'
+    needs_test: true
+    reason: A slot left at needed must block done on every gate that decides it, and a gate that skips unknown states would let it through.
 test_spec:
   - name: test_not_applicable_recorded_with_who_and_why
+    proves_clause: "it is recorded on the requirement as explicitly not-applicable, capturing who marked it and why"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "Resolving a diagram item as not-applicable stores an attributed {by, reason} record on the AC."
+    angle: criterion
+    description: "A diagram slot resolved as not_applicable with by and reason counts as resolved: the real mark_ac_done.py CLI (--ac, --ac-root, --test-root, passing covering test) exits 0 on a record with code and docs signed_off and the diagram slot not_applicable. The same record with the not_applicable slot missing its reason, or its by, is not counted as resolved and exits 3 with work_status unchanged."
+    code_file: scripts/ac_store/mark_ac_done.py
   - name: test_not_applicable_item_retained_in_checklist
+    proves_clause: "it is never removed from or silently dropped out of the checklist"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A not-applicable item stays in the checklist and is not removed/dropped."
+    angle: real_artifact
+    description: "After the CLI marks that record done, the AC file re-read from disk still lists all three deliverables, the diagram item with its not_applicable status, by and reason byte-identical; the done write removes and drops nothing from the checklist."
+    code_file: scripts/ac_store/mark_ac_done.py
   - name: test_done_requires_every_item_signed_or_not_applicable
+    proves_clause: "the requirement is reported as done only when every checklist item is either signed off or explicitly marked not-applicable"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "The requirement is done only when every item is signed_off or not_applicable."
+    angle: discrimination
+    description: "Guards the accounted-state gate through the real CLI and the real check_done_proof.py --mode ci hook, with a passing covering test throughout: signed_off plus not_applicable slots only is done (positive control); a slot whose signoff key is absent is refused (absence is not not_applicable); a slot left needed is refused. Both entry points must agree."
+    code_file: scripts/ac_store/mark_ac_done.py
+    must_catch:
+      - drop the signed_off or not_applicable condition
+      - treat an absent slot as not_applicable
+      - the gate always allows
   - name: test_unresolved_item_keeps_requirement_not_done
+    proves_clause: "a checklist item left in neither state keeps the requirement not done"
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "An item in neither state (needed) keeps the requirement not done."
+    angle: reachability
+    description: "Real CLI as a subprocess: one slot in neither state (needed) with the other two resolved and the done proof met exits 3 naming that deliverable and leaves work_status untouched on disk."
+    code_file: scripts/ac_store/mark_ac_done.py
+  - name: test_resolved_slot_rule_in_requirement_done_verdict
+    proves_clause: "the requirement is reported as done only when every checklist item is either signed off or explicitly marked not-applicable"
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "Calls requirement_done_verdict(record, done_proof_met=True) in scripts/ac_store/deliverable_signoff.py on plain records: a not_applicable slot with by and reason counts as resolved; a not_applicable slot missing reason, or missing by, does not; a slot with no signoff key does not; a needed slot does not and is named in unsigned_deliverables. The rule is one function, so the CLI and the hook cannot disagree on it."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - templates/scripts/commit_guardian/check_done_proof.py
+  - unit_tests/ac_store/test_acs200f_3_mark_ac_done_anchored_write.py
+file_findings:
+  - file: scripts/ac_store/mark_ac_done.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It is the done write path that b-2's one sign-off condition extends, so not_applicable is accepted there as a resolved slot only when it carries by and reason, while the exit-3 refusal contract and the single-field work_status write stay as they are."
+    decision: null
+  - file: templates/scripts/commit_guardian/check_done_proof.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "Its commit and CI done gates must read the same resolved-slot rule as mark_ac_done.py, so the not_applicable acceptance is applied in all three entry points and not in one of them."
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/mark_ac_done.py
+  - templates/scripts/commit_guardian/check_done_proof.py
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Aligned with the parent ACD-1800b-2's 2026-12-23 rewording (the done-proof gate stays) and ACD-1800b-1a's re-plan. criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: 'COMPUTED solely from the per-deliverable resolutions' replaced by 'the only sign-off input', extending ACD-1800b-2's one sign-off condition, with the existing done proof still required; spec-parity moves from docs/reference/ac-schema.md to ACD-1800b-1a's sign-off $defs entry in config/ac_store_schema.json. expects_from restated to match. doc_links: docs/reference/deliverable-signoff.md (planned) added."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Grounding gaps from the test-designer, under the user's one-owner rule. criteria, readiness, work_status, depends_on, test_spec and expects_from untouched. it_requirements entry 1: the resolved-slot rule lives inside ACD-1800b-2's requirement_done_verdict in scripts/ac_store/deliverable_signoff.py; no second computation, module or deploy-map entry; mark_ac_done.py and check_done_proof.py get it only by calling that function. Entry 3 names the deliverableSignoff $defs entry. declared_files: scripts/ac_store/deliverable_signoff.py (to_be_created) added beside the two existing callers, and the block moved before it_requirements. notes updated."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Rule-check findings. test_intent added, one entry per Then/And clause of the criteria (4, all needs_test true). expects_from becomes a list in the shape ACD-1800b-5 uses: ACD-1800b-2 (requirement_done_verdict, the function this record extends) beside the existing ACD-1800b-1a entry, so ACD-1800b-2's delivers_to to python-coder now has a matching consumer. criteria, test_spec and file_findings untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -77,3 +160,7 @@ notes: |
   IT-PO enrichment (2026-08-12): done-computation + schema surface in scripts/ac_store/;
   the marking action is the signoff-skill split (ACD-1800b-1b). Added ac_store to graph
   components.
+
+  IT-PO re-grounding (2026-12-23, one-owner rule): the rule is part of ACD-1800b-2's
+  requirement_done_verdict in scripts/ac_store/deliverable_signoff.py; mark_ac_done.py and
+  check_done_proof.py only call it.

@@ -2,7 +2,7 @@ id: ACD-1800a-2-i
 components:
   - ac_driven_dev
   - ac_store
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A requirement that needs docs or a diagram but omits them from its checklist is flagged incomplete, naming each missing kind"
 component: ac-driven-dev
@@ -13,13 +13,13 @@ work_status: todo
 roadmap_phase: phase_acbuild_2a_unit_of_work
 criteria: |
   Given a requirement that clearly produces user-facing behaviour and a
-    diagram-worthy flow, but whose deliverable checklist lists only code and tests,
+    diagram-worthy flow, but whose deliverable checklist lists only a code item,
   When the checklist is validated against the requirement's change surface,
   Then the requirement is flagged incomplete,
   And the flag names each missing deliverable kind (documentation and diagram),
   And the requirement is not treated as fully specified until each missing kind is
     either added to the checklist or explicitly excluded.
-depends_on: [ACD-1800a-2]
+depends_on: [ACD-1800a-2, ACD-1800b-1a]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -27,42 +27,128 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/ac-deliverable-checklist.md
+    relationship: describes
+    status: planned
+  - path: docs/acceptance-criteria/ac-driven-dev/ACD-1800-ac-as-unit-of-work/ACD-1800b-1a.yaml
+    relationship: related
+    status: exists
+    relevance: "Defines the sign-off $defs entry `deliverableSignoff`, whose not_applicable status (with by and reason) is the explicit, attributed exclusion this record accepts, and owns scripts/ac_store/deliverable_signoff.py, where the completeness function lives."
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/deliverable_signoff.py
+    state: to_be_created
 it_requirements:
-  - "Change-surface derivation maps an AC's declared surface (change_target / risk_surface + behavioural signals such as documentation_triggers) to the SET of required deliverable kinds; the completeness report must name EACH missing kind individually (e.g. 'documentation', 'diagram'), never a generic 'incomplete'."
-  - "Exclusion of a required kind must be an explicit, attributed record on the AC (ties to the not-applicable rule in ACD-1800b-2-i); silence/absence is NEVER treated as exclusion."
-  - "Enforcement-point parity: implement the completeness check in scripts/ac_store/validate_ac_schema.py AND the commit gate scripts/commit_guardian/check_ac_schema.py (+ the _ac_schema_validators.py fallback). Ship advisory (warn tier) before required (ADR-026 rule 3)."
-  - "Diff-scoped / grandfathered: the new completeness check must NOT retroactively fail pre-existing ACs (schema_version < 2) (ADR-026 rules 3-4)."
+  - "NAME EACH MISSING KIND. Change-surface derivation maps an AC's declared surface (change_target values, already values of the shared vocabulary, plus behavioural signals such as documentation_triggers) to the SET of required deliverable kinds; the completeness report names EACH missing kind individually by its value in ACD-1800a-1's shared change_target $defs entry (for this scenario `docs` and `diagram`), never a generic 'incomplete' and never a `tests` kind (user decision D3). No literal list of kinds in the module or its tests; no second path-to-kind table (BO-3500c-2's derive_proof_kind is the only one)."
+  - "BUILT ON ACD-1800a-2's FUNCTION. The per-kind findings are added to check_checklist_completeness(record) in scripts/ac_store/deliverable_signoff.py, which ACD-1800a-2 adds and ACD-1800b-1a's check_deliverables runs; both commit gates already reach it through b-1a's single bridge and validate_ac_schema.py call (user decision 'one owner, one connector', 2026-12-23). This record adds no module, bridge, gate call or deploy entry. Finding shape is the one ACD-1800a-2 delivers ({kind, issue: 'missing_kind', message}), returned as an advisory report."
+  - "EXCLUSION IS EXPLICIT AND ATTRIBUTED. A required kind counts as excluded only when the checklist carries an item of that kind whose sign-off slot is not_applicable with by and reason, the shape ACD-1800b-1a defines once as the $defs entry `deliverableSignoff` in config/ac_store_schema.json and ACD-1800b-2-i keeps on the checklist; read that shape, never add a second exclusion field. Silence or absence is NEVER treated as exclusion. Reason presence is decided by is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py, imported, not restated."
+  - "Diff-scoped / grandfathered: the new completeness check must NOT retroactively fail pre-existing ACs (schema_version < 2); ship advisory (warn tier) before required (ADR-026 rules 3-4)."
   - "Must complete within the commit-hook latency budget for a full staged AC set."
+  - "Canonical source only: scripts/ac_store/; never a deployed .claude/ or scripts/commit_guardian/ build-output copy (ADR-001)."
 delivers_to: null
 expects_from:
-  ac_id: ACD-1800a-1
-  contract: "deliverables[] checklist field ({kind, craft}) whose kinds this validator compares against the change-surface-implied required-kind set."
+  - ac_id: ACD-1800a-1
+    contract: "deliverables[] checklist field on the AC record: a list of {kind, craft}, kind resolved by $ref to the shared change_target $defs enum (code|schema|ui|infrastructure|pipeline|prompt|model|config|docs|dependency|diagram, no tests). This validator compares those kinds with the change-surface-implied set, through ACD-1800a-2's completeness function."
+  - ac_id: ACD-1800a-2
+    contract: "check_checklist_completeness(record) in scripts/ac_store/deliverable_signoff.py, run from ACD-1800b-1a's check_deliverables: compares the checklist kinds with the change-surface-implied set and returns advisory findings. This record extends that one function with the per-kind missing/excluded findings; it adds no second computation."
 test_spec:
   - name: test_missing_docs_and_diagram_flagged_incomplete
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A behaviour+flow requirement whose checklist lists only code and tests is reported incomplete."
+    angle: criterion
+    description: "An L1 record (documentation_triggers is valid on L1 only) with change_target code, docs and diagram and documentation_triggers how-to and sequence-diagram, whose deliverables[] holds only a code item and which declares its test obligation (non-empty test_spec), makes check_checklist_completeness return complete false. The code item raises no finding, so the missing docs and diagram kinds are the only findings."
+    proves_clause: "Then the requirement is flagged incomplete,"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_flag_names_each_missing_kind
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "The incompleteness report names both missing kinds: documentation and diagram."
+    angle: criterion
+    description: "For the record of the previous test there is exactly one finding per missing kind, each with issue missing_kind and its kind equal to the value in the shared change_target enum resolved from the real config/ac_store_schema.json (docs and diagram, read from that enum, not typed as a list), and never a generic incomplete finding or a finding of kind tests. Removing the diagram signal from the record removes only the diagram finding."
+    proves_clause: "And the flag names each missing deliverable kind (documentation and diagram),"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_explicit_exclusion_satisfies_completeness
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "An explicitly-excluded (attributed not-applicable) kind is not reported as missing."
+    angle: criterion
+    description: "The same record with a diagram item whose signoff is {status not_applicable, by <agent_registry id>, reason non-blank} is not reported as missing the diagram kind; the docs finding stays. With the docs item excluded the same way as well, the record is reported complete."
+    proves_clause: "And the requirement is not treated as fully specified until each missing kind is either added to the checklist or explicitly excluded."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
   - name: test_silent_omission_is_not_treated_as_exclusion
     target_dir: unit_tests/ac_store/
-    framework: unittest
+    framework: pytest
     type: unit
-    description: "A missing kind with no explicit exclusion keeps the requirement not-fully-specified."
+    angle: failure
+    description: "A missing kind with no item of that kind keeps the finding and the incomplete verdict however long the record goes unchanged. A record carrying an invented exclusion field (for example excluded_kinds: [docs], or a notes line saying docs are not needed) is still reported as missing docs, because the only exclusion is the deliverableSignoff not_applicable slot and no second exclusion field exists."
+    proves_clause: "And the requirement is not treated as fully specified until each missing kind is either added to the checklist or explicitly excluded."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_exclusion_counts_only_with_an_attributed_reason_in_a_not_applicable_signoff
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "GATE over the exclusion read. A diagram item with signoff status not_applicable, a present by and a present reason is accepted as the exclusion. The same item with a missing reason, a blank or whitespace-only reason, or a missing by is not: the diagram kind is still reported. The reason check must be the same verdict as is_reason_present in scripts/ac_store/_done_proof_phase_helpers.py (the test feeds it the same borderline values and asserts the same verdict), not a restated copy. Concern kept on record: the criteria and it_requirements do not say whether a not_applicable item without a reason counts as the kind being added to the checklist; this test takes the stricter reading that exclusion needs the attribution, which is the sentence 'silence or absence is never treated as exclusion'."
+    proves_clause: "And the requirement is not treated as fully specified until each missing kind is either added to the checklist or explicitly excluded."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+    must_catch:
+      - drop the reason is present condition
+      - drop the by is attributed condition
+      - the gate always allows
+  - name: test_adding_or_excluding_each_missing_kind_makes_the_requirement_complete
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: "Starting from the incomplete record, add a docs item and a diagram item to deliverables[] and the verdict becomes complete with no findings; in a second run exclude both through attributed not_applicable sign-offs and the verdict is complete; in a third run add docs and exclude diagram and it is complete. Each step moves the verdict only for the kind it touches."
+    proves_clause: "And the requirement is not treated as fully specified until each missing kind is either added to the checklist or explicitly excluded."
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+  - name: test_missing_kinds_are_named_in_the_output_of_both_commit_gates
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: "templates/scripts/commit_guardian/check_ac_schema.py and scripts/ac_store/validate_ac_schema.py, each as a subprocess"
+    description: "Write the incomplete L1 record of the first test with yaml.safe_dump into a tmp repo carrying a copy of the real schema and run the hook and validate_ac_schema.py as subprocesses: each exits 0 (the report is advisory) and prints the missing_kind message for docs and for diagram, taken from check_checklist_completeness in-process. The record with both kinds added prints neither message."
+    proves_clause: "And the flag names each missing deliverable kind (documentation and diagram),"
+    code_file: scripts/ac_store/deliverable_signoff.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_acd_200b_2.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - scripts/ac_store/deliverable_signoff.py
+  - scripts/ac_store/validate_ac_schema.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - templates/scripts/commit_guardian/check_ac_schema.py
+  - unit_tests/ac_store/test_acd_200b_2.py
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision D3 (recorded on BO-3500c-2 and ACD-1800a-1): a test is never a deliverable kind. Confirmed: the Given described a checklist that 'lists only code and tests', so it treated tests as a checklist item. Now 'lists only a code item'. Behaviour unchanged: the requirement is flagged incomplete, the flag names documentation and diagram individually, and silence is not exclusion. criteria only. Stale for the IT PO: test_spec test_missing_docs_and_diagram_flagged_incomplete still says 'lists only code and tests'; the commit-guardian paths in it_requirements point at the build-output scripts/commit_guardian/ instead of templates/scripts/commit_guardian/."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Re-derived the IT PO fields against the BA's re-worded criteria and decisions D1 and D3. criteria, readiness, work_status, depends_on and test_spec untouched. it_requirements: missing kinds are named by their value in ACD-1800a-1's shared $defs (docs, diagram), never tests, with no literal list; the per-kind findings are added to ACD-1800a-2's one completeness function, so the stale gate list naming the build-output scripts/commit_guardian/ is removed rather than re-pointed (the gates are wired once, by ACD-1800a-2, from templates/scripts/commit_guardian/); explicit exclusion is ACD-1800b-1a's not_applicable sign-off with by and reason, reason checked by is_reason_present. declared_files added (it had none): the one module. expects_from restated; doc_links: the planned checklist page (ACD-1800a-3) and ACD-1800b-1a added. Still stale, for the test-designer: test_missing_docs_and_diagram_flagged_incomplete says 'lists only code and tests' (now only a code item, with a declared test obligation so the docs and diagram findings are the only ones)."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "User decisions of 2026-12-23. 'One owner, one connector': the completeness function is check_checklist_completeness(record) in scripts/ac_store/deliverable_signoff.py (ACD-1800b-1a's module), run from b-1a's check_deliverables and reached by both gates through b-1a's single bridge; declared_files changed from the dropped deliverable_completeness.py to scripts/ac_store/deliverable_signoff.py (to_be_created; b-1a creates it first). 'Name the sign-off shape now': the exclusion cites the $defs entry `deliverableSignoff`. doc_link relevance for ACD-1800b-1a restated (it is now in depends_on, added by the coordinator). criteria, readiness, work_status, depends_on and test_spec untouched."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -76,3 +162,9 @@ notes: |
 
   IT-PO enrichment (2026-08-12): AC-store validator surface (scripts/ac_store/ +
   scripts/commit_guardian/); added ac_store to the graph components list.
+
+  2026-12-23 (IT PO). Under D3 the "code-omits-tests" case above is now ACD-1800a-2's
+  code-item test obligation; this record keeps the per-kind naming and the explicit
+  exclusion. The gates are wired once, by ACD-1800b-1a's bridge; this record edits
+  only check_checklist_completeness in scripts/ac_store/deliverable_signoff.py
+  (user decision 'one owner, one connector', 2026-12-23).

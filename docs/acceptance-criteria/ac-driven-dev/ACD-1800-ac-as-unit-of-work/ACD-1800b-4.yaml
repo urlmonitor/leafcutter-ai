@@ -1,7 +1,7 @@
 id: ACD-1800b-4
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "Sequence diagram shows the deliverable sign-off flow onto the requirement"
 component: ac-driven-dev
@@ -16,9 +16,11 @@ criteria: |
   Then it shows a responsible craft producing a deliverable and recording its
     sign-off on the requirement,
   And it shows the requirement's done-state being computed from the set of
-    per-deliverable sign-offs,
+    per-deliverable sign-offs together with the existing done proof (passing
+    covering tests, or a recorded proof), so that a full set of sign-offs without
+    that proof does not make the requirement done,
   And it shows that no sign-off step writes to the grouping ticket.
-depends_on: [ACD-1800b, ACD-1800b-1, ACD-1800b-2]
+depends_on: [ACD-1800b, ACD-1800b-1a, ACD-1800b-1b, ACD-1800b-2, ACD-1800b-3]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: describes
@@ -26,24 +28,41 @@ doc_links:
   - path: docs/architecture/adrs/ADR-026-ac-driven-build-v2-phased-migration.md
     relationship: describes
     status: exists
+  - path: docs/reference/deliverable-signoff.md
+    relationship: describes
+    status: planned
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: describes
+    status: exists
 assigned_agent: architecture-diagram-author
 estimated_complexity: S
+declared_files:
+  - path: docs/reference/deliverable-signoff.md
+    state: to_be_created
 it_requirements:
-  - "Author a Mermaid sequenceDiagram showing: a responsible craft produces a deliverable, then records its sign-off ON the requirement; the requirement's done-state computed from the SET of per-deliverable sign-offs; and NO step writing to the grouping ticket."
-  - "Home the diagram in a canonical docs surface (embed in docs/reference/ac-schema.md or a docs/architecture/ diagram doc); never point at a build-output copy. Keep the actors/steps in spec-parity with the record side (ACD-1800b-1a) and produce side (ACD-1800b-1b)."
+  - "Author a Mermaid sequenceDiagram showing: a responsible craft produces a deliverable, then records its sign-off ON the requirement; the requirement's done-state computed from the SET of per-deliverable sign-offs TOGETHER WITH the existing done proof (passing covering tests, or a recorded proof), drawn as two separate inputs, with a visible branch in which every deliverable is signed off but the done proof is not met and the requirement stays not done; and NO step writing to the grouping ticket."
+  - "No participant, message or note may show a tests deliverable or a tests sign-off slot (decision D3), and the sign-off message carries no proof content; where the proof is drawn, it comes from the done-proof gate (and, for a non-code deliverable, BO-3500c-1's proof_receipts, decision D6), not from the sign-off."
+  - "Home the diagram on docs/reference/deliverable-signoff.md, the sign-off page ACD-1800b-3 writes (planned; create it if it does not exist yet), never in docs/reference/ac-schema.md, which is over the doc-length limit and is not grown, and never at a build-output copy. Keep the actors/steps in spec-parity with the record side (ACD-1800b-1a), the produce side (ACD-1800b-1b) and the done rule (ACD-1800b-2)."
 delivers_to: null
 expects_from:
   ac_id: ACD-1800b-1a
-  contract: "The implemented per-deliverable sign-off record + done-computation whose flow the diagram depicts."
+  contract: "The implemented per-deliverable sign-off record (the named sign-off $defs entry in config/ac_store_schema.json, no proof fields) whose flow the diagram depicts, combined with ACD-1800b-2's done rule: all slots resolved AND the existing done proof met."
 test_required: false
-test_rationale: Here the output is a Mermaid sequenceDiagram in which a craft records its sign-off
-  on the requirement, the done state is computed from the whole set of sign-offs, and the grouping
-  ticket is never written. Only a person can say whether the absence of a ticket write is evident
-  in the drawing rather than merely implied. That call is made by review against the record
-  side ACD-1800b-1a and produce side ACD-1800b-1b, and later by a verified_by inspection.
+test_rationale: The deliverable is a Mermaid sequenceDiagram on docs/reference/deliverable-signoff.md
+  in which a craft records its sign-off on the requirement, the done state needs both the full
+  set of sign-offs and the existing done proof, a full set without that proof stays not done, and
+  the grouping ticket is never written. Only a person can judge whether those two inputs and the
+  absent ticket write are evident in the drawing rather than implied, so review against ACD-1800b-1a,
+  ACD-1800b-1b and ACD-1800b-2, and later a verified_by inspection, make that call.
 origin_agent: BrainCandy
 created: 2026-08-11
-amended_by: []
+amended_by:
+  - date: 2026-12-23
+    agent: business-analyst
+    reason: "User decision (2026-12-23): the done-proof gate stays; a requirement is not done just because its sign-offs say so. The diagram was to show the done state 'computed from the set of per-deliverable sign-offs', which, drawn as the only input, depicts the bypass ACD-1800b-2 was just reworded to rule out. The clause now shows the sign-offs together with the existing done proof, so a full set of sign-offs without that proof does not make the requirement done. Other clauses unchanged. criteria only. Stale for the IT PO: it_requirements entry 1 and test_rationale still describe done as computed from the sign-off set alone; the 'embed in docs/reference/ac-schema.md' home should follow ACD-1800b-1a's move of the sign-off prose to docs/reference/deliverable-signoff.md (planned); depends_on still names the superseded ACD-1800b-1."
+  - date: 2026-12-23
+    agent: it-po
+    reason: "Followed the BA's 2026-12-23 rewording (done needs the sign-offs together with the existing done proof). criteria, readiness, work_status and depends_on untouched. it_requirements: done drawn from two inputs with a visible all-signed-but-no-proof branch that stays not done; no tests deliverable or proof content on the sign-off (D3, D6); the diagram's home is docs/reference/deliverable-signoff.md (planned), never docs/reference/ac-schema.md. declared_files added (docs/reference/deliverable-signoff.md, to_be_created). expects_from, test_rationale and doc_links (planned page, docs/how-to/done-proof-enforcement.md) restated to match. NOT changed, for the coordinator: depends_on still names the superseded ACD-1800b-1, and does not name ACD-1800b-3, which creates the page this diagram goes on."
 superseded_by: null
 covered_by: []
 implemented_by: []
