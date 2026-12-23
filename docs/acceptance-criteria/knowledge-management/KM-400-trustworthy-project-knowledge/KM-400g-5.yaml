@@ -1,0 +1,432 @@
+id: KM-400g-5
+title: "The package's specialists are offered the graph questions exactly where the project has graph access"
+component: knowledge-management
+components: [knowledge_management, skills_system, agent_registry]
+level: L2
+status: active
+req_status: active
+readiness: reviewed
+priority: high
+work_status: done
+parent: KM-400g
+criteria: |
+  Given a project in which the question command finds the graph's address, user name and password
+  When the package is installed or rebuilt there
+  Then the installed instructions of every specialist granted the graph-query ability (KM-400g-5-i) offer it in their
+    table of abilities, with the condition for using it, on every platform the build installs for
+  And the installed instructions of every other specialist do not mention it
+  And this is decided without contacting the graph, so an unreachable graph changes nothing
+
+  Given a project in which the question command does not find all three, or cannot read the place they are kept
+  When the package is installed or rebuilt there
+  Then no specialist's installed instructions mention the graph-query ability, not even as missing
+  And every other ability is offered as before
+  And the build succeeds, and its own check that granted abilities arrived reports nothing about this one
+
+  Given either project
+  When that build ends
+  Then its output states once whether the specialists were given the graph questions
+  And, if they were not, the names of the settings that were not found, or that they could not be read
+  And that the package must be rebuilt after the access is added or removed
+  And no value of the three settings appears in the output or in any file the build produces
+  And the main session's skill list is the one KM-400g-4 describes
+  And the package's own record of which specialists hold the grant is the same with and without access
+
+  Given the access was added or removed after the last build
+  When the package is rebuilt and nothing else was edited
+  Then the installed instructions and the statement in the output match the new situation
+depends_on: [KM-400g, KM-400g-4, AR-300c-1]
+doc_links:
+  - path: docs/how-to/ask-the-project-graph.md
+    relationship: context
+    status: exists
+    relevance: The command, its three settings and where they are looked for.
+  - path: docs/reference/specialist-ability-references.md
+    relationship: context
+    status: exists
+    relevance: How a grant is declared, checked and delivered. Inherited, not repeated here.
+  - path: docs/acceptance-criteria/agent-registry/AR-300-granted-abilities-arrive/AR-300c-1.yaml
+    relationship: context
+    status: exists
+    relevance: The general rule, a grant is declared in the specialist's own definition and arrives in its prompt.
+  - path: docs/acceptance-criteria/agent-registry/AR-300-granted-abilities-arrive/AR-300a-1.yaml
+    relationship: context
+    status: exists
+    relevance: Every declared ability is named in the prompt. Without graph access this one is the exception, see notes.
+  - path: docs/acceptance-criteria/agent-registry/AR-300-granted-abilities-arrive/AR-300a-3.yaml
+    relationship: context
+    status: exists
+    relevance: No empty section, and no section with fewer abilities than granted. The second half has the same exception.
+  - path: docs/architecture/adrs/ADR-002-dual-platform-compilation.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-062-standalone-knowledge-retrieval.md
+    relationship: describes
+    status: exists
+    relevance: The knowledge package stands alone; the build may use its settings lookup, it may not use the build.
+  - path: docs/acceptance-criteria/agent-registry/AR-400-sound-specialist-setup/AR-400d-2.yaml
+    relationship: context
+    status: exists
+    relevance: The existing case of a grant that is not offered. It leaves a "not installed" sentence in the prompt;
+      this record must not.
+  - path: docs/acceptance-criteria/agent-registry/AR-400-sound-specialist-setup/AR-400e-1.yaml
+    relationship: context
+    status: exists
+    relevance: Requires every view of a specialist to equal its declared grants. The installed prompt without graph
+      access is a deliberate exception, see notes.
+assigned_agent: python-coder
+estimated_complexity: M
+change_target: code
+risk_surface: contract_boundary
+package_surface: false
+declared_files:
+  - path: scripts/skill_access.py
+    state: to_be_created
+  - path: scripts/agent_skills_declaration.py
+    state: existing
+  - path: scripts/agent_grant_delivery.py
+    state: existing
+  - path: scripts/agent_preparation_delivery.py
+    state: existing
+  - path: scripts/build_phases_agents_skills.py
+    state: existing
+it_requirements:
+  - "ONE ANSWER: whether a skill is withheld is decided in one place per build and read by the writer of the abilities table and by the delivery check. No second lookup, so the two cannot disagree."
+  - "SAME LOOKUP AS THE COMMAND: the settings are found through the package's own lookup in knowledge/environment.py, starting from the package folder and never from the build's target folder. The build adds no list of places or alternative names of its own."
+  - "DATA, NOT NAMES: the condition is read from the skill's own definition. No build code names graph-query or one of the 19 specialists."
+  - "No setting value leaves the lookup: the answer carries setting names only, and a failed lookup is reported without quoting file content, an address or the text of the underlying error."
+  - "An unreadable or malformed settings file counts as no access and never stops the build."
+  - "The build works without the optional graph packages (neo4j, certifi, pydantic) and opens no network connection."
+  - "Every build decides afresh. Any skip of unchanged output, stale-output check or comparison of installed with expected instructions uses the same answer, so a changed access state is neither missed nor reported as damage."
+  - "The exception is limited to grants withheld by this answer. A grant missing from a prompt for any other reason still fails the build (AR-300a-1, AR-300b-1)."
+  - "A specialist whose only grant is withheld gets no abilities section at all, never an empty one (AR-300a-3)."
+  - "Applies to every platform folder the build writes instructions to (ADR-002), derived from the build's own targets."
+  - "The statement in the output is informational: no warning or error marker, no effect on the exit code, once per build however many specialists or platforms are written."
+  - "Tests fix the access state themselves: the process environment, LEAFCUTTER_ENV_FILE and the .env search are all under the test's control, and only invented values are used. No test reads a real .env."
+  - "Existing AR-300 and AR-400 tests that compare installed instructions with the declared grants on the package's real tree would turn red in CI, where no access exists. They run with access fixed as present; their assertions stay as strict as they are."
+  - "Lands in one commit with KM-400g-5-i. Without the grants nothing is delivered; without this record the grants reach projects that have no access."
+delivers_to:
+  - agent: llm-expert
+    contract: "One frontmatter key in templates/skills/graph-query/SKILL.md that says the skill needs the graph settings. It reads `requires_access: neo4j` and is interpreted only in scripts/skill_access.py. A skill without the key is never withheld."
+  - agent: documentation-expert
+    contract: "Build output, printed once per build: either that the specialists were given the graph questions, or that they were not, with the missing setting names (NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD) or that the settings could not be read; always with the note to rebuild after a change. Never a value."
+  - agent: architecture-diagram-author
+    contract: "The decision as built: settings looked up once per build without contacting the graph, then the ability is written to the granted specialists or left out, and the output says which."
+expects_from:
+  ac_id: AR-300c-1
+  contract: "The `skills:` list in each templates/agents/<id>.md frontmatter: entries with skill_id, mode (always | conditional) and, when conditional, a condition string. The only source of a specialist's grants."
+test_intent:
+  - clause: "the installed instructions of every specialist granted the graph-query ability (KM-400g-5-i) offer it in their table of abilities, with the condition for using it, on every platform the build installs for"
+    needs_test: true
+    reason: "This is the user's need, and a grant that is declared but not delivered looks correct everywhere except in the installed text."
+  - clause: "the installed instructions of every other specialist do not mention it"
+    needs_test: true
+    reason: "A leak would point a specialist to an ability it does not hold."
+  - clause: "this is decided without contacting the graph, so an unreachable graph changes nothing"
+    needs_test: true
+    reason: "A connection attempt during the build would make every install depend on a remote service."
+  - clause: "no specialist's installed instructions mention the graph-query ability, not even as missing"
+    needs_test: true
+    reason: "The existing handling of absent abilities leaves a sentence behind, so the likely mistake is a leftover mention."
+  - clause: "every other ability is offered as before"
+    needs_test: true
+    reason: "Leaving out one row can easily drop or reorder the others, or remove the whole section."
+  - clause: "the build succeeds, and its own check that granted abilities arrived reports nothing about this one"
+    needs_test: true
+    reason: "The delivery check compares with the declared grants and would stop the build if it did not know the exception."
+  - clause: "its output states once whether the specialists were given the graph questions"
+    needs_test: true
+    reason: "The statement could be printed once per specialist or platform, or not at all."
+  - clause: "if they were not, the names of the settings that were not found, or that they could not be read"
+    needs_test: true
+    reason: "Without the names the owner cannot tell what to add, and an unreadable file must not look like a missing one."
+  - clause: "that the package must be rebuilt after the access is added or removed"
+    needs_test: true
+    reason: "Without this hint the owner adds the access and nothing changes."
+  - clause: "no value of the three settings appears in the output or in any file the build produces"
+    needs_test: true
+    reason: "A leaked password is the worst possible result of this change, and error texts can carry it."
+  - clause: "the main session's skill list is the one KM-400g-4 describes"
+    needs_test: true
+    reason: "Withholding the skill itself instead of the grant would take it away from the main session as well."
+  - clause: "the package's own record of which specialists hold the grant is the same with and without access"
+    needs_test: true
+    reason: "If the record depended on the machine, every commit from another machine would change it."
+  - clause: "the installed instructions and the statement in the output match the new situation"
+    needs_test: true
+    reason: "A remembered decision or a skipped unchanged file would leave the old instructions in place."
+origin_agent: business-analyst
+created: '2026-12-23'
+amended_by: []
+superseded_by: null
+covered_by:
+  - KM-400g-5-i
+  - KM-400g-5-ii
+  - KM-400g-5-iii
+implemented_by:
+  - scripts/skill_access.py
+  - scripts/agent_skills_declaration.py
+  - scripts/agent_grant_delivery.py
+  - scripts/agent_preparation_delivery.py
+  - scripts/build_phases_agents_skills.py
+notes: |
+  User's words, 2026-12-23: "der Skill muss - sofern Neo4j in .env hinterlegt ist - auch den Agents mitgegeben werden.
+  Das bedarf ggf einer kleinen Anpassung der Agent Prompt templates."
+  "The question command finds" means the same places, order and starting folder as the installed command when it is run
+  without options: the process environment, a named settings file, then the nearest .env in or above the package
+  folder. It includes the alternative setting names and the user name the command assumes for a Neo4j-hosted address,
+  so a missing user name alone does not always mean "no access". A second, different lookup would let the build and the
+  command disagree.
+  Exception to AR-300a-1, AR-300c-1 and AR-400e-1, which say that the prompt names every declared ability: without
+  access this one declared ability is left out of the prompt on purpose. Every other view keeps showing the grant.
+  Limit: this record governs the instructions the build writes. The skill itself stays installed for the main session
+  (KM-400g-4), and Claude Code may list installed skills to specialists on its own.
+  IT PO, 2026-12-23. No amendment of the AR records: a reference from here is enough, as for AR-400d-2, which also left
+  AR-300a-1, AR-300c-1 and AR-400e-1 as they were. The two cases differ in one point: AR-400d-2 still names the
+  absent ability in the prompt, this record does not. AR-300a-3 (no section that names fewer abilities than granted) is
+  therefore part of the exception too. With access, all four rules hold unchanged.
+  Limit, found by the independent check on 2026-12-23: with the package stored outside the project folder the ability is
+  offered when the settings are found, but the installed command looks for the package only in the project folder and
+  its direct subfolders, so it answers that the package was not found. The how-to says so.
+  The condition sits on the skill, not on the 19 grants, so the grant format and its derived registry copy stay as
+  they are. The key itself is written by KM-400g-5-i, because that file belongs to llm-expert.
+test_spec:
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Existing. Real build.py subprocess over a package copy: with access every one of the 19 has the
+      row in every compiled agent root. The condition text is checked by the next entry, not here.'
+    proves_clause: the installed instructions of every specialist granted the graph-query ability (KM-400g-5-i)
+      offer it in their table of abilities, with the condition for using it, on every platform the build installs
+      for
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_with_access_the_row_and_its_condition_arrive
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Existing. One row carrying the grant's condition, and the delivery check accepts it.
+    proves_clause: the installed instructions of every specialist granted the graph-query ability (KM-400g-5-i)
+      offer it in their table of abilities, with the condition for using it, on every platform the build installs
+      for
+    code_file: scripts/agent_skills_declaration.py
+  - name: test_access_is_found_wherever_the_command_finds_it
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: >-
+      Offered when the three settings come only from the process environment, only from the file named by
+      LEAFCUTTER_ENV_FILE, under the LEAFCUTTER_NEO4J_* names, or as a *.databases.neo4j.io address with password
+      and no user name. Catches a second, narrower lookup in the build.
+    proves_clause: the installed instructions of every specialist granted the graph-query ability (KM-400g-5-i)
+      offer it in their table of abilities, with the condition for using it, on every platform the build installs
+      for
+    code_file: scripts/skill_access.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Existing. The set of compiled prompts that mention graph-query equals the 19, in every root.
+    proves_clause: the installed instructions of every other specialist do not mention it
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_the_access_decision_opens_no_connection
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: >-
+      In a fresh process, record and refuse socket connect, create_connection and getaddrinfo and block the import
+      of neo4j, certifi and pydantic: no call is recorded and the ability is offered.
+    proves_clause: this is decided without contacting the graph, so an unreachable graph changes nothing
+    code_file: scripts/skill_access.py
+  - name: test_one_missing_setting_withholds_only_this_ability
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: Existing, parametrised over the three settings. The ability is absent from the text, the delivery
+      check accepts that, and the statement names the missing setting.
+    proves_clause: no specialist's installed instructions mention the graph-query ability, not even as missing
+    code_file: scripts/skill_access.py
+    must_catch:
+      - drop the NEO4J_URI condition
+      - drop the NEO4J_USERNAME condition
+      - drop the NEO4J_PASSWORD condition
+      - the gate always allows
+  - name: test_an_agent_granted_nothing_else_gets_no_empty_section
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Existing. A specialist whose only grant is withheld gets no abilities section.
+    proves_clause: no specialist's installed instructions mention the graph-query ability, not even as missing
+    code_file: scripts/agent_skills_declaration.py
+  - name: test_without_access_the_other_rows_are_unchanged_and_in_order
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      With an always and a conditional grant around graph-query, the text without access equals the text of the
+      same definition without the graph-query grant, so nothing is dropped, reordered or reworded.
+    proves_clause: every other ability is offered as before
+    code_file: scripts/agent_skills_declaration.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Existing. Both access states end with exit code 0, and the build runs the delivery check.
+    proves_clause: the build succeeds, and its own check that granted abilities arrived reports nothing about this
+      one
+    code_file: scripts/agent_grant_delivery.py
+  - name: test_the_delivery_check_still_catches_a_lost_or_leftover_row
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'Existing. The exception is limited: a lost row with access and a leftover row without are findings.'
+    proves_clause: the build succeeds, and its own check that granted abilities arrived reports nothing about this
+      one
+    code_file: scripts/agent_grant_delivery.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Existing. Exactly one 'graph questions' line per build, in both states.
+    proves_clause: its output states once whether the specialists were given the graph questions
+    code_file: scripts/agent_preparation_delivery.py
+  - name: test_one_missing_setting_withholds_only_this_ability
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Existing. The statement names the missing setting and none of the present ones.
+    proves_clause: if they were not, the names of the settings that were not found, or that they could not be read
+    code_file: scripts/skill_access.py
+  - name: test_the_statement_says_what_happened_and_never_a_value
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: Existing. A named settings file that is absent and a .env that is not UTF-8 are reported as not
+      readable.
+    proves_clause: if they were not, the names of the settings that were not found, or that they could not be read
+    code_file: scripts/skill_access.py
+  - name: test_the_statement_asks_for_a_rebuild_in_both_states
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      The statement asks for a rebuild after adding when settings are missing, and after removing when they are
+      found.
+    proves_clause: that the package must be rebuilt after the access is added or removed
+    code_file: scripts/skill_access.py
+  - name: test_the_statement_says_what_happened_and_never_a_value
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: Existing. No marker value in any statement or captured output, unreadable files included.
+    proves_clause: no value of the three settings appears in the output or in any file the build produces
+    code_file: scripts/skill_access.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: >-
+      After each of the three builds, every file under the installed folder and at the project's top, except the
+      .env itself, is read and contains none of the three marker values.
+    proves_clause: no value of the three settings appears in the output or in any file the build produces
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Existing. The installed graph-query SKILL.md is present in both access states.
+    proves_clause: the main session's skill list is the one KM-400g-4 describes
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: >-
+      Existing. config/agent_registry.json has the same bytes after each of the three builds as before.
+    proves_clause: the package's own record of which specialists hold the grant is the same with and without access
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_real_builds_follow_the_env_file_in_both_directions
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Existing. Builds without, with and without access over the same target, only the .env edited.
+    proves_clause: the installed instructions and the statement in the output match the new situation
+    code_file: scripts/build_phases_agents_skills.py
+  - name: test_an_unknown_or_empty_need_stops_the_build
+    target_dir: unit_tests/prompt_assembly/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: Added after the independent check. A mistyped or empty requires_access is refused, so it cannot offer the
+      skill everywhere by accident.
+    proves_clause: no specialist's installed instructions mention the graph-query ability, not even as missing
+    code_file: scripts/skill_access.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - scripts/skill_access.py
+  - scripts/agent_skills_declaration.py
+  - scripts/agent_grant_delivery.py
+  - scripts/agent_preparation_delivery.py
+  - scripts/build_phases_agents_skills.py
+  - knowledge/environment.py
+  - templates/skills/graph-query/SKILL.md
+  - unit_tests/prompt_assembly/test_km_400g_5_graph_access.py
+  - unit_tests/prompt_assembly/_ar400_3b_fixtures.py
+file_findings:
+  - file: scripts/skill_access.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It makes the one decision which skills are withheld, through the package's lookup, and words the statement.
+    decision: null
+  - file: scripts/agent_skills_declaration.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It writes the abilities table and drops the withheld grant before rendering.
+    decision: null
+  - file: scripts/agent_grant_delivery.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its delivery check takes the expected grants from the same answer.
+    decision: null
+  - file: scripts/agent_preparation_delivery.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its build entry point prints the statement once per build.
+    decision: null
+  - file: scripts/build_phases_agents_skills.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its agents phase makes the decision once, before any specialist is compiled.
+    decision: null
+file_findings_opened_files:
+  - scripts/skill_access.py
+  - scripts/agent_skills_declaration.py
+  - scripts/agent_grant_delivery.py
+  - scripts/agent_preparation_delivery.py
+  - scripts/build_phases_agents_skills.py

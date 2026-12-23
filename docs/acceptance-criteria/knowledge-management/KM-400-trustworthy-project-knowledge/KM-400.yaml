@@ -75,6 +75,11 @@ amended_by:
   in notes are unchanged. No criteria, covered_by or title changed.'
 - '2026-12-23: main session added a seventh L1, KM-400g (ask a relationship question in one step), on
   the user''s instruction; covered_by gains it. 7 L1s against a cap of 7, no waiver. No criteria change.'
+- '2026-12-23: product-owner moved work_status from done to in_progress. KM-400g was amended the
+  same day with a need that is not built yet (the package''s specialists are given the graph
+  question where the project has graph access), so this L0 is no longer proven done through its
+  children. KM-400a to KM-400f stay done. No criteria, covered_by or title changed.'
+- '2026-12-23: main session moved work_status from in_progress back to done, through the children: KM-400g is done again with KM-400g-5 built. No other field changed.'
 superseded_by: null
 covered_by:
 - KM-400a

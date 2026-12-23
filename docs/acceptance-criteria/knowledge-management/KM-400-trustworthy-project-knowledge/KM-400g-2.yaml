@@ -13,7 +13,7 @@ criteria: |
   Given an answer from the project graph
   When it is printed
   Then it names the project version it came from and whether the local copy of the main line is the same, ahead by a
-    stated number of commits, or cannot be compared
+    stated number of commits, older, or cannot be compared
   And it says that unmerged work is not included
   When the record is not in the graph
   Then the message says so and the command ends with a different result code than an answered question
@@ -25,7 +25,7 @@ criteria: |
   Then the output is marked incomplete
   When the graph cannot be reached, is not configured or holds nothing published
   Then the message names the cause and a next step, prints no records and ends as a failure, without any credential
-depends_on: [KM-400g-1]
+depends_on: [KM-400g, KM-400g-1]
 doc_links:
   - path: docs/how-to/run-knowledge-retrieval.md
     relationship: context
@@ -96,7 +96,10 @@ test_spec:
 test_rationale: "Freshness is proven on real git history, not on a mocked comparison."
 origin_agent: main-session (user-commissioned, 2026-12-23)
 created: '2026-12-23'
-amended_by: []
+amended_by:
+  - "2026-12-23: business-analyst review. criteria: added the fourth state, a local copy that is older than the graph,
+    which the command already prints and the freshness test already checks. depends_on gains the parent KM-400g. No behaviour change; code
+    and tests stand."
 superseded_by: null
 covered_by:
   - tests/knowledge/test_km_400g_ask_honesty.py

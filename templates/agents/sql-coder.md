@@ -32,6 +32,9 @@ skills:
   mode: conditional
   condition: After the local-DB deploy succeeds (Step 4), run the sql-test skill to run the SQL test suite.
   provided_by: project
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 requires_verification: true
 default_artifact_checklist:
   - sql_file_written

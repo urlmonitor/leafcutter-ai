@@ -1,0 +1,62 @@
+id: KM-400g-5-ii
+title: "The how-to tells a project owner how the specialists get the graph questions, and how they lose them"
+component: knowledge-management
+components: [knowledge_management, skills_system]
+level: L3
+status: active
+req_status: active
+readiness: reviewed
+priority: high
+work_status: done
+parent: KM-400g-5
+criteria: |
+  Given a project owner who has just added or removed the three graph settings
+  When they read the how-to for asking the project graph
+  Then it says that the package's specialists are offered the graph questions only where all three settings are found
+  And that this is decided when the package is installed or rebuilt, with the rebuild command to run after a change
+  And which statement in the build output confirms the result
+  And that settings which are present do not prove that the graph can be reached
+  And it contains no real address, user name or password
+depends_on: [KM-400g-5]
+doc_links:
+  - path: docs/how-to/ask-the-project-graph.md
+    relationship: modifies
+    status: exists
+    relevance: The existing guide to extend; no second guide.
+  - path: docs/reference/skill-frontmatter.md
+    relationship: modifies
+    status: exists
+    relevance: The reference for keys in a skill's definition; it gains the key KM-400g-5 introduces.
+assigned_agent: documentation-expert
+estimated_complexity: S
+change_target: docs
+risk_surface: internal
+package_surface: false
+declared_files:
+  - path: docs/how-to/ask-the-project-graph.md
+    state: existing
+  - path: docs/reference/skill-frontmatter.md
+    state: existing
+it_requirements:
+  - "The statement from the build output is quoted exactly as the build prints it, for both outcomes."
+  - "The rebuild command works as written from the project's top folder."
+  - "The guide points to one place for where the settings are looked for and does not list a second, different order."
+  - "The new key in the skill definition gets its row in docs/reference/skill-frontmatter.md: name, accepted value, effect, and that it withholds the grant and not the skill."
+  - "Setting names only; example values are visibly invented."
+delivers_to: null
+expects_from:
+  ac_id: KM-400g-5
+  contract: "Build output, printed once per build: either that the specialists were given the graph questions, or that they were not, with the missing setting names (NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD) or that the settings could not be read; always with the note to rebuild after a change. Never a value."
+test_required: false
+test_rationale: "The deliverable is a passage in the how-to for project owners. Whether an owner who has just added or removed the settings understands who is offered the questions, when that is decided and what a found setting does not prove, only a reader can judge. The build's own statement and the absence of values are tested in KM-400g-5; here a reviewer compares the quoted statement and the command with a real build."
+origin_agent: business-analyst
+created: '2026-12-23'
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by:
+  - docs/how-to/ask-the-project-graph.md
+  - docs/reference/skill-frontmatter.md
+notes: |
+  Answers the how-to trigger of KM-400g. An L3 because KM-400g has no free L2 slot after KM-400g-5.
+  Intended author: documentation-expert.

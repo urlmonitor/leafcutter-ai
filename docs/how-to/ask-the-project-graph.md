@@ -37,7 +37,8 @@ python -m knowledge ask tree KM-400b
 In a project that has the package installed, run `<output root>/scripts/graph_ask.py` with the same words instead. The
 `graph-query` skill tells agents when to use it.
 
-For a graph published under another name add `--repository-id NAME` and `--root CHECKOUT`.
+Without further options the answer is about the leafcutter package. For another project's own graph add
+`--repository-id NAME` and `--root CHECKOUT`.
 
 ## Step 2 - Read the last lines
 
@@ -46,6 +47,29 @@ For a graph published under another name add `--repository-id NAME` and `--root 
 - `INCOMPLETE:` means records are missing from the list.
 - `(declared, but not in the graph)` marks a declared test the graph holds no record of, such as a TypeScript test.
 - An ADR or requirement that is not in force shows its status, for example `[draft]`.
+
+## Give the package's specialists the question
+
+The specialists whose work needs it, such as `business-analyst` or `python-coder`, find the `graph-query` skill in
+their own instructions, but only where all three graph settings are found. This is decided when the package is
+installed or rebuilt. After you add or remove the settings, rebuild from the project folder:
+
+```sh
+python <package folder>/scripts/build.py --target-dir .
+```
+
+The build output confirms the result in one line. The second one names what is missing:
+
+```text
+graph questions: offered to the specialists (graph-query). Rebuild after removing the graph settings.
+graph questions: NOT offered to the specialists (graph-query): not found: NEO4J_PASSWORD. Rebuild after adding the graph settings.
+```
+
+The build does not contact the graph. Settings that are present do not prove that the graph can be reached; ask one
+question to find out.
+
+Keep the package folder directly inside the project folder. The build also works with a package stored elsewhere, and
+then offers the questions too, but `graph_ask.py` does not find the package there and answers nothing.
 
 ## Verification
 

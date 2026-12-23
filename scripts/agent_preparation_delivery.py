@@ -310,6 +310,10 @@ def refuse_if_agents_compiled(project_root: Path, config: dict[str, Any], dry_ru
         print("agent preparation delivery: skipped -- no agents were compiled in this run")
         return 0
     from agent_grant_delivery_gate import refuse_if_grants_undelivered  # noqa: PLC0415 - import cycle
+    from skill_access import statement  # noqa: PLC0415 - import cycle
+
+    if statement():
+        print(statement())  # KM-400g-5: no silent difference between projects with and without access
 
     roots = _compiled_roots(project_root, config)
     expected = compiled * len(roots)

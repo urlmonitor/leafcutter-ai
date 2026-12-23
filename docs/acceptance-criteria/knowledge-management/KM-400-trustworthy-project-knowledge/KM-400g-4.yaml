@@ -13,12 +13,12 @@ criteria: |
   Given a project with the package installed
   When an agent session starts in it
   Then the installed skill list offers the graph questions, saying when to use them
+  And for the main session this list is the only hint; what the package's specialists are told is KM-400g-5
   And the command written in that skill works as written from the project's top folder
   And it finds the package by itself, also when the package folder has another name
   When the package is missing or a needed Python package is not installed
   Then the command says what is missing and how to get it, and ends as a failure
-  And the hint for new sessions is kept in this one place
-depends_on: [KM-400g-1, KM-400g-2]
+depends_on: [KM-400g, KM-400g-1, KM-400g-2]
 doc_links:
   - path: docs/how-to/run-knowledge-retrieval.md
     relationship: context
@@ -76,7 +76,11 @@ test_spec:
 test_rationale: "The skill's own command text is executed, so a wrong path cannot pass."
 origin_agent: main-session (user-commissioned, 2026-12-23)
 created: '2026-12-23'
-amended_by: []
+amended_by:
+  - "2026-12-23: business-analyst review. criteria: the last line limited the hint to one place for every agent,
+    which contradicts KM-400g-5; it now speaks of the main session
+    only and stands with the list it is about. depends_on gains the parent KM-400g. No behaviour change; code and tests
+    stand."
 superseded_by: null
 covered_by:
   - unit_tests/test_graph_query_skill.py

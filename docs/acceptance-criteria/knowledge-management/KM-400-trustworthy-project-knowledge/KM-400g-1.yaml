@@ -11,13 +11,13 @@ work_status: done
 parent: KM-400g
 criteria: |
   Given a published project graph and no request file and no prepared environment variables
-  When someone asks for the tests of a requirement, the decisions of a component, the dependents of a record or the
-    tree under a requirement, naming only the question and the record
+  When someone asks for the tests of a requirement, the decisions of a component, the dependents of a
+    requirement or the tree under a requirement, naming only the question and the record
   Then the answer is plain text with one line per record found, each with its identity
   And requirements also show their level, work status and title, and decisions also show their title
   And the tree is indented by parent and holds every descendant, also under a top-level goal
   And each question returns only records of that relationship
-depends_on: [KM-400a-2, KM-500e-4]
+depends_on: [KM-400g, KM-400a-2, KM-500e-4]
 doc_links:
   - path: docs/how-to/ask-the-project-graph.md
     relationship: context
@@ -94,7 +94,9 @@ test_spec:
 test_rationale: "Runs the real main, service and request validation; only the database adapter is replaced."
 origin_agent: main-session (user-commissioned, 2026-12-23)
 created: '2026-12-23'
-amended_by: []
+amended_by:
+  - "2026-12-23: business-analyst review. criteria: the dependents of a record is now the dependents of a
+    requirement, the only kind the command accepts. depends_on gains the parent KM-400g. No behaviour change; code and tests stand."
 superseded_by: null
 covered_by:
   - tests/knowledge/test_km_400g_ask.py

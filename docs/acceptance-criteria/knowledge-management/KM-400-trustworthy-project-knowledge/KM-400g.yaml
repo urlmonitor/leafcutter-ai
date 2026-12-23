@@ -1,7 +1,7 @@
 id: KM-400g
 title: "Ask how project records connect and read the answer straight away"
 component: knowledge-management
-components: [knowledge_management]
+components: [knowledge_management, skills_system]
 level: L1
 status: active
 req_status: active
@@ -9,15 +9,32 @@ readiness: approved
 priority: high
 work_status: done
 criteria: |
-  Ask one short question and read the answer.
+  One short question, one readable answer, for people and agents alike.
 
-  People and agents can ask which tests cover a requirement, which decisions govern a component, what depends on a
-  record and what sits under a requirement, without preparing a request file or setting up their shell first. They
-  see how current the answer is, and a failure says what to do next. Agents that start fresh know the question can
-  be asked.
+  Once a project has access to its graph set up, people and agents can ask which tests cover a requirement, which
+  decisions belong to a component, which requirements depend on another and what sits under a requirement, with
+  nothing else to prepare. The answer is short and says how current it is, and a failure says what went wrong and what to do next.
+  An agent that starts fresh knows the question can be asked.
+
+  This holds for the specialists the package ships, not only for the agent you talk to: where a project has that
+  access, every specialist able to ask is told so in its working instructions before it begins. Where a project has
+  no such access, no specialist is pointed to a question it cannot get answered.
 parent: KM-400
 depends_on: [KM-400]
 doc_links:
+  - path: docs/how-to/ask-the-project-graph.md
+    relationship: context
+    status: exists
+    relevance: What a person or agent can ask, and when the specialists are offered it.
+  - path: docs/acceptance-criteria/agent-registry/AR-300-granted-abilities-arrive/AR-300.yaml
+    relationship: context
+    status: exists
+    relevance: Inherited, not duplicated. An ability granted to a specialist arrives in its instructions, is declared
+      once and never fails silently. This record adds only which ability, and the condition it depends on.
+  - path: docs/acceptance-criteria/agent-registry/AR-400-sound-specialist-setup/AR-400.yaml
+    relationship: context
+    status: exists
+    relevance: Inherited. A specialist is never told to use an ability that is missing or was not granted to it.
   - path: docs/how-to/run-knowledge-retrieval.md
     relationship: context
     status: exists
@@ -30,26 +47,44 @@ doc_links:
     relationship: context
     status: exists
     relevance: Discovery basis, see notes.
-documentation_triggers: [how-to]
+documentation_triggers: [how-to, sequence-diagram]
 assigned_agent: null
 estimated_complexity: null
 delivers_to: null
 expects_from: null
 origin_agent: main-session (user-commissioned, 2026-12-23)
 created: '2026-12-23'
-amended_by: []
+amended_by:
+  - "2026-12-23: product-owner reviewed the record against the user's words and amended it. criteria: added the user's
+    new need, that the package's specialists are given this ability where the project has graph access and are not
+    pointed to it where it has none; removed engineering wording. work_status done -> in_progress, because that need
+    is not built; the four existing children stay as they are. components gains skills_system. doc_links gains the
+    how-to and the inherited AR-300 and AR-400. documentation_triggers gains sequence-diagram (user-facing command).
+    Title, parent, priority, readiness and covered_by are unchanged."
+  - "2026-12-23: product-owner narrowed criteria from what depends on a record to which requirements depend on another,
+    matching what is built. No other field changed."
+  - '2026-12-23: main session moved work_status from in_progress to done, through the children: KM-400g-5 and its three children are built, the first two with passing tests, the two document records with a recorded reason for having none.'
 superseded_by: null
 covered_by:
   - KM-400g-1
   - KM-400g-2
   - KM-400g-3
   - KM-400g-4
+  - KM-400g-5
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
   The user commissioned this directly on 2026-12-23 and named the four questions, the shape of a good answer and
-  the two surfaces (a command and a skill). Authored by the main session, not through /plan-feature.
+  the two surfaces (a command and a skill, for agents and for others). First written by the main session, not through
+  /plan-feature; reviewed and amended by the product-owner the same day.
+  New need, user's words, 2026-12-23: "der Skill muss - sofern Neo4j in .env hinterlegt ist - auch den Agents
+  mitgegeben werden. Das bedarf ggf einer kleinen Anpassung der Agent Prompt templates." So "access set up" means the
+  project's own Neo4j entries in its .env. Priority high follows the user's "ganz wichtig".
+  Why it is part of this L1 and not one of its own: it is the same benefit (an agent knows the question can be asked)
+  for more agents, it cannot be judged without the command, and KM-400 already holds 7 L1s against a cap of 7.
+  Access set up is not proof that a graph is published or reachable; that case stays with the honest failure
+  message. KM-400g-5 and its children cover the new need.
   ADR-064 discovery: no new persona interviews were held. The four questions come from the user, and human input
   takes precedence over role proxies; the 25-question role catalog of 2026-10-01 already holds the same needs
   (BA-03, BA-04, ITPO-01, ITPO-04). No registered operation, field meaning or permission changes.

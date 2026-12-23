@@ -65,6 +65,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+import skill_access  # noqa: E402
 from template_compiler import (  # noqa: E402
     compile_agent_template,
     parse_frontmatter,
@@ -206,6 +207,7 @@ def write_template(path: Path, fm: dict, body: str = "# Fixture agent\n\nDo the 
 
 
 def compile_template(template_path: Path, agents: list[dict], registry_path: Path) -> str:
+    skill_access.reset()  # KM-400g-5: an earlier in-process build must not decide which grants show here
     return compile_agent_template(
         template_path,
         {"output_root": ".leafcutter"},

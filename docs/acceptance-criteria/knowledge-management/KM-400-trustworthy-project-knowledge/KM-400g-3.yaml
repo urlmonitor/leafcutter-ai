@@ -18,7 +18,7 @@ criteria: |
   When the person has named their own certificate file
   Then that choice is used unchanged
   And connections on other systems and to a local graph are unchanged
-depends_on: [KM-400d-4]
+depends_on: [KM-400g, KM-400d-4]
 doc_links:
   - path: docs/how-to/run-knowledge-retrieval.md
     relationship: context
@@ -78,7 +78,8 @@ test_spec:
 test_rationale: "The live connection is checked by hand on Windows; the automated tests prove that verification stays on."
 origin_agent: main-session (user-commissioned, 2026-12-23)
 created: '2026-12-23'
-amended_by: []
+amended_by:
+  - "2026-12-23: business-analyst review. depends_on gains the parent KM-400g. Criteria unchanged."
 superseded_by: null
 covered_by:
   - tests/knowledge/test_km_400g_3_trust.py

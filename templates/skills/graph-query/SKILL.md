@@ -4,6 +4,7 @@ description: Which tests cover an AC, which ADRs govern a component, what depend
   one command answers from the Neo4j project graph. Use when you need one of these connections, before searching files.
 name: graph-query
 portable: true
+requires_access: neo4j
 ---
 
 # Graph questions
@@ -18,7 +19,8 @@ python {{config.output_root}}/scripts/graph_ask.py tree KM-400g
 ```
 
 `tests`, `dependents` and `tree` take an AC id, `adrs` takes a component id. The default is the graph of the leafcutter
-package itself. For a project that publishes its own graph add `--repository-id <name> --root .`.
+package itself. In any other project that default answers about leafcutter's records, even when an id looks the same:
+add `--repository-id <name> --root .` for the graph this project publishes. If it publishes none, search the files.
 
 ## Reading the answer
 
