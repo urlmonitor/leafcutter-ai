@@ -31,10 +31,11 @@ python <install>/scripts/open_pr.py --workspace DIR (--title TEXT | --title-file
 | Property | Value |
 |---|---|
 | Deployed path | `<install>/scripts/open_pr.py` (source: `templates/scripts/open_pr.py`). |
-| Standard output | Exactly one JSON object followed by a newline; nothing else is written there. |
+| Standard output | Exactly one JSON object followed by a newline; nothing else is written there. The one exception is a crash so early that no answer could be composed: standard output is then empty, the exit status is `1` and standard error says why. |
 | Exit status | `0` for `opened` and `reused`; `1` for `refused` and `failed`. The one answer is printed in every case, including the bootstrap answer. |
 | Standard error | Diagnostics only; a caller parses standard output. |
-| Input from a person | None is requested; the step never prompts. |
+| Input from a person | None is requested; the step never prompts. Every git, gh and ssh call it starts has standard input closed, `GIT_TERMINAL_PROMPT=0` and `GH_PROMPT_DISABLED=1`; a call that still asks for input ends `failed` / `step_awaited_input`. |
+| Time | One deadline, `step_time_limit_seconds`, runs from the start of the call and covers every command and the pauses between look-ups. A caller needs no timeout of its own below it. |
 
 ---
 
@@ -42,7 +43,7 @@ python <install>/scripts/open_pr.py --workspace DIR (--title TEXT | --title-file
 
 | Input | Type | Required | Description |
 |---|---|---|---|
-| `--workspace DIR` | directory | Yes | The git work tree whose current branch is delivered. A path that is not a directory, or not a git work tree, is refused (`policy_workspace_invalid`). |
+| `--workspace DIR` | directory | Yes | The git work tree whose current branch is delivered. A missing option, a path that is not a directory, or one that is not a git work tree, is refused (`policy_workspace_invalid`). |
 | `--title TEXT` | string | One of `--title` / `--title-file` | The review's title, written by the caller. |
 | `--title-file FILE` | file path | One of `--title` / `--title-file` | File holding the review's title. A caller that goes through a shell uses `--title-file` and quotes every path, so the title text never passes through shell quoting. Giving neither or both, an unreadable file or an empty title is refused (`policy_title_missing`). |
 | `--body-file FILE` | file path | Yes | File holding the review's description, written by the caller. Its text becomes the description unchanged. Missing option, missing file, unreadable file and empty file are each refused (`policy_body_file_missing`, `policy_body_file_not_found`, `policy_body_file_unreadable`, `policy_body_file_empty`). |
@@ -65,7 +66,7 @@ Every answer carries every key below, at `null` unless the status fills it. The 
 | `pr_url` | string | `null` | Address of that review. |
 | `path_used` | string | `null` | `cli` or `rest`: which way the review was created. `null` on `reused`. |
 | `head` | string | `null` | The workspace's current branch, when it could be read. |
-| `base` | string | `null` | The base branch, once settled. |
+| `base` | string | `null` | The base branch, once settled. On `reused` it is the base of the existing review, which can differ from `--base`. |
 | `account` | string | `null` | The GitHub account gh reported as active, once read. |
 | `detail` | string | `null` | The failing command and its error output, verbatim, when a command failed. |
 | `answer_version` | integer | `null` | Contract version; `1` at present. `null` marks the bootstrap answer. |
@@ -99,11 +100,11 @@ Caller rule: stop; fix the request; do not repeat the unchanged call.
 
 | Code | Raised when |
 |---|---|
-| `policy_protected_branch` | The workspace's branch is `main`, `master` or the repository's default branch. |
+| `policy_protected_branch` | The workspace's branch is `main`, `master`, the default branch the remote reports, or the default branch the hosting service reports. |
 | `policy_detached_head` | The workspace is on no branch. |
 | `policy_no_remote` | The workspace has no remote named `origin`. |
 | `policy_base_is_head` | The review's base is the branch itself. |
-| `policy_nothing_to_deliver` | The branch holds nothing its base lacks, and no open review exists to reuse. |
+| `policy_nothing_to_deliver` | The branch holds nothing its base lacks, and no open review exists to reuse. Known gap: the branch has already been pushed when this is answered. |
 | `policy_title_missing` | Neither or both of `--title` and `--title-file` were given, or the title file cannot be read or holds no title. |
 | `policy_body_file_missing` | `--body-file` was not given. |
 | `policy_body_file_not_found` | The body file does not exist. |
@@ -121,22 +122,22 @@ Caller rule: the step could not finish. A repeat call is always safe: an open re
 
 | Code | Raised when | Call again |
 |---|---|---|
-| `step_config_unreadable` | `config/open_pr_step.json` or the install configuration is missing or invalid. | Only after the file is repaired. |
+| `step_config_unreadable` | `config/open_pr_step.json` is missing or invalid, or an install configuration that exists cannot be read or does not hold a JSON object. An install configuration that does not exist is not an error: no account is named. | Only after the file is repaired. |
 | `step_gh_unavailable` | The gh command cannot be run. | Only after gh is installed and on `PATH`. |
-| `step_git_unavailable` | The git command cannot be run. | Only after git is installed and on `PATH`. |
-| `step_gh_output_unreadable` | A gh call answered output the step cannot read. | Yes; stop and report when it repeats. |
+| `step_git_unavailable` | The git command cannot be run (also answered when ssh, asked for the host behind an `origin` alias, cannot be run). | Only after git is installed and on `PATH`. |
+| `step_gh_output_unreadable` | The gh call that reads the repository's default branch exited `0` but printed something that is not one JSON document of the shape `{"defaultBranchRef": {"name": ...}}`. | Yes; stop and report when it repeats. |
 | `step_auth_status_unreadable` | gh's report of the active account, or of the host behind the origin alias, cannot be read. | Yes; stop and report when it repeats. |
-| `step_default_branch_unreadable` | The repository's default branch cannot be read. | Yes; stop and report when it repeats. |
+| `step_default_branch_unreadable` | The remote's default branch cannot be read (`git ls-remote`), or the gh call for the hosting service's default branch exited non-zero. | Yes; stop and report when it repeats. |
 | `step_push_rejected` | The remote rejected the push of the branch. | Only after the cause named in `detail` is removed. |
 | `step_push_failed` | The push failed for a reason other than rejection. | Yes; stop and report when it repeats. |
-| `step_probe_failed` | Looking for an existing review failed. | Yes; stop and report when it repeats. |
+| `step_probe_failed` | Looking for an existing review failed or printed something other than the list asked for, or the base cannot be fetched or compared with the branch. A failed look-up is never read as "no review". | Yes; stop and report when it repeats. |
 | `step_probe_ambiguous` | Several open reviews exist for the branch and none, or more than one, has the step's base, so none is chosen. | Only after a person resolves the duplicates. |
-| `step_create_failed` | Creating the review failed and the failure was not the EMU `createPullRequest` error. | Yes; stop and report when it repeats. |
-| `step_rest_fallback_failed` | The REST creation, tried after the EMU error, failed. | Yes; stop and report when it repeats. |
-| `step_repo_unresolved` | `owner/name` cannot be read from `origin`. | Only after `origin` or `github_delivery.repository` is corrected. |
-| `step_unconfirmed` | A review was reported but could not be seen afterwards, within `confirmation_attempts`. The review may exist. | Yes; the repeat reuses it if it exists. |
-| `step_awaited_input` | gh or git asked for input and no person can answer. | Only after credentials or configuration no longer need input. |
-| `step_timed_out` | The step reached `step_time_limit_seconds`, or a command did not finish within it. | Yes; stop and report when it repeats. |
+| `step_create_failed` | Creating the review failed and the failure was not the EMU `createPullRequest` error. Before this is answered the step looks once more and reuses a review opened meanwhile. | Yes; stop and report when it repeats. |
+| `step_rest_fallback_failed` | The REST creation, tried after the EMU error, failed. The same last look applies. | Yes; stop and report when it repeats. |
+| `step_repo_unresolved` | `owner/name` cannot be read from `origin` (a drive path such as `C:/...` counts as unreadable). `github_delivery.repository` does not replace this: `origin` must still be readable. | Only after `origin` is corrected. |
+| `step_unconfirmed` | The pushed branch is not on the remote at the workspace's head commit, or a review was reported but could not be seen afterwards, within `confirmation_attempts`. The review may exist. | Yes; the repeat reuses it if it exists. |
+| `step_awaited_input` | A git, gh or ssh call failed and its output, compared without regard to case, holds one of the `awaited_input_markers` (listed below): it asked for input and no person can answer. A failure whose output holds no marker keeps its own code. | Only after credentials or configuration no longer need input. |
+| `step_timed_out` | The call's one deadline, `step_time_limit_seconds`, passed, or a command was still running at it; that command is killed with everything it started. | Yes; stop and report when it repeats. |
 | `step_internal_error` | An unexpected error; answered, never a traceback. | Stop and report. |
 
 ### Contract values
@@ -144,8 +145,10 @@ Caller rule: the step could not finish. A repeat call is always safe: an open re
 | Contract key | Value | Meaning |
 |---|---|---|
 | `answer_version` | `1` | Version of the answer contract. |
-| `cleared_environment_variables` | `GH_TOKEN`, `GITHUB_TOKEN` | Removed from the environment of every gh call. |
-| `always_protected_branches` | `main`, `master` | Refused as the delivered branch, besides the repository's default. |
+| `statuses` | `opened`, `reused`, `refused`, `failed` | The only values of `status`; `status_families` gives each its reason-code family (`refused` is `policy`, `failed` is `step`, the other two have none). |
+| `cleared_environment_variables` | `GH_TOKEN`, `GITHUB_TOKEN` | Removed from the environment of every child the step starts, so of every gh call. |
+| `always_protected_branches` | `main`, `master` | Refused as the delivered branch, besides the default branches the remote and the hosting service report. |
+| `awaited_input_markers` | `could not prompt`, `terminal prompts disabled`, `could not read Username`, `could not read Password`, `when not running interactively`, `To get started with GitHub CLI` | Text that, in the output of a failed git, gh or ssh call (case ignored), ends the call `step_awaited_input`. |
 | `emu_block_marker` | `createPullRequest` | Text in the creation error that marks the EMU block. |
 | `emu_denial_marker` | `Enterprise Managed User` | Text that, together with the marker above, identifies the EMU denial. |
 | `confirmation_attempts` | `3` | Looks the step makes for the review before it answers `step_unconfirmed`. |
@@ -161,10 +164,11 @@ Adding a code or an answer key is a config edit and is additive. Renaming or rem
 | Rule | Guarantee |
 |---|---|
 | Account | The account comes from the install configuration key `github_delivery.account` (see [skills-config-fields.md](skills-config-fields.md#build-behavior)), or no switch is made. After a switch the step reads gh's own report and refuses on a mismatch. The step holds no account name. |
-| Environment tokens | `GH_TOKEN` and `GITHUB_TOKEN` are cleared for every gh call. |
+| Environment tokens | `GH_TOKEN` and `GITHUB_TOKEN` are cleared for every gh call (and for every git and ssh call too). |
 | Description | The description is the caller's body file, unchanged. The title is the caller's text. |
 | One review | An open review for the branch is reused and never duplicated; its title and description are left as they were. |
 | Protected branches | `main`, `master` and the repository's default branch are refused as the delivered branch (`policy_protected_branch`), before anything is pushed. |
+| Before anything is sent | Every refusal and failure up to and including `policy_protected_branch` and `policy_base_is_head` leaves the remote and the reviews untouched. From the push on they do not: a branch refused as `policy_nothing_to_deliver` is already on the remote. |
 | Base | With no `--base`, the base is the repository's default branch, never an assumed `main`. |
 | Push | The workspace's own branch is pushed with its upstream set, without force. |
 | REST path | The REST path is used only when the CLI creation fails with the EMU `createPullRequest` error; `path_used` then reads `rest`. |
@@ -179,7 +183,7 @@ Adding a code or an answer key is a config edit and is additive. Renaming or rem
 |---|---|
 | Merge | It never merges, sets auto-merge on, closes, reopens, or marks a review ready or draft. Merging stays with finalize. |
 | Write text | It never writes a title or a description; both come from the caller. |
-| Ask a person | It never prompts. Input that gh or git asks for is answered `failed` / `step_awaited_input`. |
+| Ask a person | It never prompts. Input that gh or git asks for is answered `failed` / `step_awaited_input`; a caller does not need to supply a terminal or credentials prompt handler. |
 
 ---
 
