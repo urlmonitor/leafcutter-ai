@@ -26,7 +26,7 @@ criteria: |
   And opening either run starts nothing and changes no run file.
 depends_on:
   - BO-4600g-3
-  - BO-4600e-1
+  - BO-4600f-1
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -73,15 +73,17 @@ test_intent:
     reason: Looking at a failure must not trigger a restart.
 delivers_to: null
 expects_from:
-  - ac_id: BO-4600e-1
-    contract: 'The open failure of a run: failure {node, kind, code, attempt, remedy, restartable: bool, provider:
-      string|null, artifact_paths: [string]}|null.'
+  - ac_id: BO-4600f-1
+    contract: 'The open failure of a run in the run''s status: failure {node, kind, code, attempt, remedy, restartable: bool, provider: string|null, artifact_paths: [string]}|null (null = no open failure is recorded), read from the one optional run field this record shares with BO-4600e-1.'
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on and expects_from BO-4600e-1 replaced by BO-4600f-1. This record only shows a failure that is on record; BO-4600e-1 makes a run stop and resume and so needs the continue command. BO-4600f-1 already holds the shared open-failure field when it is built first. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -100,8 +102,11 @@ test_spec:
     framework: vitest
     type: component
     angle: criterion
-    description: 'pf-20261222-7e20: author-ba marked failed, ''provider unavailable'', codex, the remedy compared
-      in full, and that it can be restarted; no restart button (BO-4600a-5 is Stage 3). Rests on leafcutter-web/components/runs/run-failure.tsx,
+    description: 'The status answer carries failure {node, kind, code, attempt, remedy, restartable, provider, artifact_paths}
+      as BO-4600f-1 delivers it (not BO-4600e-1, no continue command involved). pf-20261222-7e20: kind and code provider_unavailable,
+      provider codex, restartable true, artifact_paths []. author-ba marked failed, ''provider unavailable'', codex,
+      the remedy compared in full, and that it can be restarted; no restart button (BO-4600a-5 is Stage 3). Goes red
+      when the provider or part of the remedy is dropped. Rests on leafcutter-web/components/runs/run-failure.tsx,
       which does not exist yet (not opened).'
     proves_clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
       the provider codex, the remedy in full and that the run can be restarted
@@ -113,9 +118,12 @@ test_spec:
     framework: vitest
     type: component
     angle: boundary
-    description: 'pf-20261221-9c3e: gate-ba marked, its cause, full remedy and ''cannot be restarted'', no provider
-      line. Showing ''restartable'' for every failed run goes red. Rests on leafcutter-web/components/runs/run-failure.tsx,
-      which does not exist yet (not opened).'
+    description: 'The status answer carries failure {node, kind, code, attempt, remedy, restartable, provider, artifact_paths}
+      as BO-4600f-1 delivers it (not BO-4600e-1, no continue command involved). pf-20261221-9c3e: node gate-ba, code
+      stale_assignment, restartable false, provider null, artifact_paths []. gate-ba marked, its cause, full remedy
+      and ''cannot be restarted'', no provider line. Showing ''restartable'' for every failed run, or an empty provider
+      line for provider null, goes red. Rests on leafcutter-web/components/runs/run-failure.tsx, which does not exist
+      yet (not opened).'
     proves_clause: pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and
       that the run cannot be restarted
     code_file: leafcutter-web/components/runs/run-failure.tsx

@@ -30,7 +30,6 @@ criteria: |
 depends_on:
   - BO-4600f
   - DK-900e-2
-  - DK-900e-2-i
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -132,6 +131,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-23'
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900e-2-i removed. The criteria read the workspaces a run recorded and the list answer of the workspace maker; none of them answers or continues a run, which DK-900e-2-i does and for which it needs the answer command. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

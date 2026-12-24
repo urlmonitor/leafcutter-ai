@@ -85,6 +85,9 @@ it_requirements:
   - 'Each entry carries failure.restartable, read from the open failure on the run record and null when none is
     recorded; it is never put into markers. The open failure is one optional run field shared with BO-4600e-1;
     whichever is built first adds it.'
+  - 'The run''s status (not the list entry) carries the whole recorded open failure for BO-4600g-3-ii: node, kind, code, attempt, remedy, restartable, provider (null when no provider was involved) and artifact_paths (an empty list when there are none), or failure null when none is recorded. Every value is given as recorded, the remedy in full, and is read from the run record only, never from the checkpoint and never derived from the state.'
+  - 'The stored open failure is the same single optional run field the list reads failure.restartable from, shared with BO-4600e-1, and has the fields of ADR-084 Amendment 1 section 9.2 from the start, so BO-4600e-1 needs no second field and no second type. This record only reads and reports a recorded failure; it must work before BO-4600e-1 is built and needs no command to restart a run.'
+  - 'A decision run has no steps: its progress is null, and its name, status and waiting_for stay exactly as DK-900e-2-iv gives them. This record adds nothing to them, no verb before the name and no step to the waiting line.'
 test_intent:
   - clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of 19 steps,
       and names the person and the review of the mock data as what it waits for'
@@ -109,6 +112,9 @@ test_intent:
     needs_test: true
     reason: A read that starts a step, calls a model or writes a file would cost tokens or change the run it reports.
 delivers_to:
+  - ac_id: BO-4600g-3-ii
+    agent: frontend-coder
+    contract: 'The open failure of a run in the run''s status: failure {node, kind, code, attempt, remedy, restartable: bool, provider: string|null, artifact_paths: [string]}|null (null = no open failure is recorded), read from the one optional run field this record shares with BO-4600e-1.'
   - agent: frontend-coder
     ac_id: BO-4600f-4
     contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
@@ -127,6 +133,18 @@ expects_from:
 origin_agent: business-analyst
 created: 2026-12-22
 amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): delivers_to BO-4600g-3-ii added: the whole recorded failure in the run''s status, not only failure.restartable in the list, because BO-4600g-3-ii now takes it from here instead of from BO-4600e-1. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
+- reason: 'IT PO follow-up to the delivery to BO-4600g-3-ii: two it_requirements added (the run''s status carries the whole recorded open failure; it is the one optional run field shared with BO-4600e-1). Readiness approved back to reviewed, because the technical requirements changed after the approval and the test design does not cover them yet: one contract test is left for the test designer. Title, criteria, test_intent and test_spec unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- reason: 'IT PO closing round (2026-12-23): it_requirement added that a decision run has progress null and keeps the name, status and waiting_for of DK-900e-2-iv, which BO-4600a-1-iv relies on and no field here said. The contracts already fit (status, waiting_for string or null, progress or null). Title, criteria, test_intent and test_spec unchanged.'
+  date: '2026-12-23'
+  by: it-po
 - action: approved
   agent: approve_acs
   date: '2026-12-23'
@@ -155,6 +173,11 @@ notes: |
     as an optional run field.
   - Restartable arrives as failure.restartable (ADR-085 Amendment 1), not as an entry of markers; markers holds
     only what the run command sets there, such as unreadable.
+  FOR THE TEST DESIGNER (it-po, 2026-12-23).
+  - One contract test is missing: the status of a run with a recorded open failure gives all eight
+    fields BO-4600g-3-ii expects, with provider null and artifact_paths empty where nothing is
+    recorded, and failure null for a run without one. The test for failure.restartable in the list
+    entry does not cover this.
 test_spec:
   - name: test_planning_run_carries_name_progress_and_waiting_line
     target_dir: tests/kernel/integration/
@@ -257,6 +280,27 @@ test_spec:
     proves_clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
       the progress 2 of 7 steps'
     code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_status_carries_the_whole_recorded_open_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Contract with BO-4600g-3-ii (it_requirements; no outcome clause names the status, so this entry
+      hangs on the same clause as the restartable list test). Recorded runs written through FileRunStore, status
+      asked per run: (a) pf-20261222-7e20, open failure with node author-ba, kind and code provider_unavailable,
+      attempt 1, restartable true, provider codex, a multi-line remedy of more than 200 characters and two artifact
+      paths; (b) pf-20261221-9c3e, restartable false with no provider and no artifact path recorded; (c) a failed
+      run with no open failure recorded; (d) a run that is not failed but has an open failure recorded. failure
+      has exactly the keys node, kind, code, attempt, remedy, restartable, provider, artifact_paths; (a) and (d)
+      equal the recorded values, the remedy character for character; (b) has provider null and artifact_paths
+      []; (c) has failure null. sqlite3.connect raises for the whole test. Goes red when a field is dropped or
+      added, the remedy is cut, an empty field is omitted, a failure is derived from or gated on the state, or
+      the checkpoint is read. Rests on kernel/graphs/run_control.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_control.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/test_cancel.py
 test_design_authorship:

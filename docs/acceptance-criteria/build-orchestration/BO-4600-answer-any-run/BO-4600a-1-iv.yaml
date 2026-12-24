@@ -1,0 +1,245 @@
+id: BO-4600a-1-iv
+title: "Stage 1: A decision run on the Atlas run screen says what it is about, whom and what it waits for, and shows no step count"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the run list holds these decision runs, each with the entry DK-900e-2-iv gives it:
+    - run-3e91d07a5c2b48f1, waiting for the person on the question "How long should finished runs
+      stay on disk?",
+    - run-6f20b8d4c91e7a35, waiting for the agent session to return its ideas,
+    - run-bcb0b6ce3bd04c6b, completed,
+    - run-5cc62ea8ec0d40c4, failed, with the recorded reason that nothing available could take the
+      request on,
+    - run-0a1b2c3d4e5f6a7b, completed, recorded before decision runs recorded a name,
+  When the person opens the Atlas run screen,
+  Then each of the five has a row with its name, the kind decision, the time it was started and the
+    time of its last change, each as the run list gives it,
+  And the row of run-3e91d07a5c2b48f1 says that it waits for the person and shows the question, and
+    the row of run-6f20b8d4c91e7a35 says that it waits for the agent session and for its ideas,
+  And the row of run-5cc62ea8ec0d40c4 shows the recorded reason beside its state,
+  And the row of run-0a1b2c3d4e5f6a7b shows its run id as its name,
+  And the rows of the completed runs show no waiting line,
+  And none of the five rows shows a step count, neither "0 of 0 steps" nor an empty one.
+depends_on:
+  - BO-4600a-1
+  - DK-900e-2-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node scan-runs-overview."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+    relevance: "Drawn with a fixed step list for decision runs; this record describes what such a run really records."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - 'Atlas gets its data from the run command on the server side, called with a fixed argument list and without a shell; it writes no run file and never opens a checkpoint file (ADR-085).'
+  - 'Every state, time, order, waiting line and reason shown is the one the run command gives; Atlas computes, sorts, shortens and re-words none of them itself.'
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as unavailable with its reason, never as an empty value.'
+  - 'Every text that comes from a run (name, question, reason, recorded entry) is shown as text, never as markup.'
+  - 'Must be usable with the keyboard alone, and no state may be told by colour alone.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built, and in an install that has no command to start, answer, continue or restart a run.'
+  - 'Must be provable offline with a stub run command that answers in the shape DK-900e-2-iv documents: no live credentials, no running service, no kernel run and no network.'
+  - 'Whether a run is a decision run is read from the run kind the run command gives, never guessed from the shape of the run id.'
+  - 'A decision run has no route; its row shows the run kind, and never an empty route or a placeholder for one.'
+  - 'Progress that is null or absent in the run list entry is shown as no step count at all; it is never read as zero steps.'
+  - 'A decision run that ended with only a part of its result arrives as failed with its recorded reason (user decision 2026-12-23) and is shown like that, never as a further state.'
+  - 'The start time and the time of the last change are the instants the run list gives, shown with their time zone; neither is taken from file times.'
+  - 'SHARED FILES (flagged): run-list.tsx and lib/data/runs.ts are created by BO-4600a-1, and BO-4600f-4 later shows the rows in a component of its own. Whichever record is built second keeps what the other one shows in a row, so a decision run reads the same before and after BO-4600f-4.'
+test_intent:
+  - clause: 'each of the five has a row with its name, the kind decision, the time it was started and the time of its last change, each as the run list gives it'
+    needs_test: true
+    reason: 'Name, kind and the two times are separate fields of the entry, and a dropped or swapped one would mislead without any error.'
+  - clause: 'the row of run-3e91d07a5c2b48f1 says that it waits for the person and shows the question, and the row of run-6f20b8d4c91e7a35 says that it waits for the agent session and for its ideas'
+    needs_test: true
+    reason: 'Mixing up the two addressees would send the person to a run that does not need them.'
+  - clause: 'the row of run-5cc62ea8ec0d40c4 shows the recorded reason beside its state'
+    needs_test: true
+    reason: 'The reason is a field only failed runs carry, so a reader can drop it while the state still shows.'
+  - clause: 'the row of run-0a1b2c3d4e5f6a7b shows its run id as its name'
+    needs_test: true
+    reason: 'A run recorded without a name is the case in which a row easily ends up with an empty name.'
+  - clause: 'the rows of the completed runs show no waiting line'
+    needs_test: true
+    reason: 'A waiting line drawn for every row would suggest that a finished run still needs somebody.'
+  - clause: 'none of the five rows shows a step count, neither "0 of 0 steps" nor an empty one'
+    needs_test: true
+    reason: 'A row built for planning runs turns missing progress into a zero count, which reads as work that never began.'
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-2-iv
+    contract: 'The run list entry of a decision run, one element of runs in the answer {runs: [entry]}: {run_id: str, name: str, run_kind: str|null, status: "running"|"waiting_human"|"waiting_host"|"completed"|"failed"|"cancelled", waiting_for: str|null, waiting_on: {party: "person"|"agent_session", party_text: str, interaction_id: str, work: str|null, work_text: str|null, question_line: str|null}|null, started_at: str, last_change_at: str, reason: {code: str|null, text: str}|null}. run_kind is "decision" for every decision run, also for one recorded without a kind. name is never empty; it is the run id when no name was recorded. waiting_for and waiting_on are both null unless status is waiting_human or waiting_host, and both set then. waiting_for is the whole waiting line in plain words, whom and what ("the person: <question_line>", "the agent session: an evidence summary"); waiting_on holds the same in parts. For the person question_line is set and work and work_text are null, for the agent session work and work_text are set and question_line is null. waiting_for, party_text ("the person", "the agent session"), work_text (e.g. "an evidence summary", "ideas") and reason.text are readable words to show as given; status, party, work and reason.code are codes. started_at and last_change_at are UTC ISO-8601 and never null. reason is null unless status is failed; then text is never empty and code can be null. The entry has no step count; a progress field, once BO-4600f-1 adds it, is null for a decision run. A run whose record cannot be read has the unreadable entry of DK-900e-2-ii instead.'
+test_spec:
+  - name: test_decision_rows_show_name_kind_and_both_times_as_listed
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Harness for every test of this record: render the default export of app/runs/page.tsx with only
+      the process boundary faked (vi.mock of node:child_process; the list argv answers {runs: [...]}); vi.mock(''server-only'').
+      The five entries have exactly the DK-900e-2-iv keys run_id, name, run_kind, status, waiting_for, waiting_on, started_at,
+      last_change_at, reason, and no other key (no progress, no route). run-3e91d07a5c2b48f1: name ''How long
+      finished runs are kept'', status ''waiting_human'', waiting_for ''the person: How long should finished runs stay on disk?'', waiting_on {party: ''person'', party_text: ''the
+      person'', interaction_id: ''question-3e91-1'', work: null, work_text: null, question_line: ''How long should
+      finished runs stay on disk?''}. run-6f20b8d4c91e7a35: name ''Next steps for the run screen'', status ''waiting_host'', waiting_for ''the agent session: ideas'', waiting_on {party: ''agent_session'', party_text: ''the agent session'', interaction_id:
+      ''host-6f20-1'', work: ''idea_generation'', work_text: ''ideas'', question_line: null}. run-bcb0b6ce3bd04c6b:
+      name ''Which test runner the kernel uses'', completed. run-5cc62ea8ec0d40c4: name ''A move toward CloneDesk
+      2'', failed, reason {code: ''unsupported'', text: ''Nothing available could take the request on.''}. run-0a1b2c3d4e5f6a7b:
+      name equal to its run id, completed. waiting_for, waiting_on and reason are null wherever not named; every run_kind is
+      ''decision''; all ten instants are different UTC ISO-8601 strings. One row (role row or listitem) per run,
+      each with its name, the word ''decision'', and two <time> elements whose dateTime is exactly the given string,
+      told apart by a visible or accessible ''Started'' and ''Last change'', with a time zone in the visible text.
+      A second render adds a control entry with id ''run-ffff000000000000'' and run_kind null: its row does not
+      say ''decision''. Goes red when a run is filtered out, the two times are swapped or one is dropped, a time
+      is replaced by the render or file time, the zone is left off, or the kind is hard-coded or guessed from
+      the run id.'
+    proves_clause: each of the five has a row with its name, the kind decision, the time it was started and the
+      time of its last change, each as the run list gives it
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_waiting_decision_rows_name_the_party_and_what_it_waits_for
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: Same five entries. The row of run-3e91d07a5c2b48f1 says it waits for 'the person' and shows the
+      question_line in full; it does not name the agent session. The row of run-6f20b8d4c91e7a35 says it waits
+      for 'the agent session' and for 'ideas'; it does not name the person and never shows the code 'idea_generation'
+      or 'agent_session'. Goes red when the two parties are mixed up, the question line is dropped, or a code
+      is shown (or re-worded) instead of party_text and work_text.
+    proves_clause: the row of run-3e91d07a5c2b48f1 says that it waits for the person and shows the question, and
+      the row of run-6f20b8d4c91e7a35 says that it waits for the agent session and for its ideas
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_failed_decision_row_shows_the_recorded_reason
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Same five entries. The row of run-5cc62ea8ec0d40c4 shows the state ''failed'' and, beside it,
+      ''Nothing available could take the request on.''; the code ''unsupported'' is not shown. Second case: reason
+      {code: null, text: ''The run stopped before a result.''} still shows the text. Goes red when the reason
+      is dropped, only its code is shown, or a reason without a code is hidden.'
+    proves_clause: the row of run-5cc62ea8ec0d40c4 shows the recorded reason beside its state
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unnamed_decision_row_shows_the_whole_run_id_as_name
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: The row of run-0a1b2c3d4e5f6a7b shows 'run-0a1b2c3d4e5f6a7b' where the other rows show their
+      name, complete and as visible text. Goes red when a name equal to the run id is treated as no name (hidden,
+      'Unnamed run') or the id is shortened.
+    proves_clause: the row of run-0a1b2c3d4e5f6a7b shows its run id as its name
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_completed_decision_rows_have_no_waiting_line
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: Same five entries. The rows of run-bcb0b6ce3bd04c6b and run-0a1b2c3d4e5f6a7b contain no text
+      matching /wait|the person|the agent session/i, while the two waiting rows do (so an unrendered waiting line
+      cannot pass). Goes red when a waiting line, or a 'waits for nothing' line, is drawn for every row.
+    proves_clause: the rows of the completed runs show no waiting line
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_decision_rows_show_no_step_count_for_absent_or_null_progress
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'Table over two variants of the five entries: the DK-900e-2-iv shape without a progress key,
+      and the same with progress: null (what BO-4600f-1 gives such a run). No row contains text matching /\d+\s*(of|\/)\s*\d+|steps?\b/i
+      or an element with role progressbar; all five rows are present. Goes red when a missing progress is read
+      as zero (''0 of 0 steps'') or leaves an empty step count or bar.'
+    proves_clause: none of the five rows shows a step count, neither "0 of 0 steps" nor an empty one
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_run_page_lists_the_five_decision_runs_through_the_run_command
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Render app/runs/page.tsx with LEAFCUTTER_REPO_ROOT on a temporary stub install and the same faked
+      process boundary; the real page, loader and components run. The list command is called once or more with
+      an argument array and no shell option; five rows appear, the person row with its question, the failed row
+      with its reason, none with a step count. Goes red when the loader drops entries that have no route or progress,
+      or does not pass name, waiting_for, waiting_on or reason through to the page.
+    proves_clause: each of the five has a row with its name, the kind decision, the time it was started and the
+      time of its last change, each as the run list gives it
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/lib/data/repo.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+  - reason: 'expects_from DK-900e-2-iv replaced word for word by the delivers_to text of that record, which now names the fields. Title, criteria, it_requirements and test_intent unchanged by this entry.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO closing round (2026-12-23): expects_from DK-900e-2-iv replaced word for word by its new delivers_to text (status with codes, waiting_for as the readable line, waiting_on for its parts). test_spec: the fixture fields renamed the same way and the new waiting_for given its value; no test added or changed otherwise. Title, criteria, it_requirements and test_intent unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard, part of the read-only MVP (user decision 2026-12-23).
+  WHY NEW. BO-4600a-1 shows route, state and that a question waits. No record showed a decision
+  run's own name, waiting line, times or reason. States and the list itself stay with BO-4600a-1.
+  FOR THE IT PO. DK-900e-2-iv reaches main in its own pull request and is not on this branch yet;
+  its delivers_to must then name this record. BO-4600f-1 gives progress null for such a run.
+  CONFLICT TO KNOW. The work-hub mock data gives decision runs a fixed step list (for example 7 of
+  7 steps). The four stored decision runs record events, not steps.

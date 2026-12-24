@@ -23,6 +23,7 @@ criteria: |
     not that the run does not exist.
 depends_on:
   - BO-4600g-3
+  - BO-4600g-3-iii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -75,6 +76,12 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; correct only the dependencies): depends_on BO-4600g-3-iii added. The decision run opened here records a history instead of steps, and BO-4600g-3-iii is the record that shows it. The test fixture follows (steps null, with a history). Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: main-session
+- reason: 'IT PO closing round (2026-12-23): fixture text only: the field state is now status with the code waiting_human, as DK-900e-2-iv gives it. A pure rename, so the approval stays. Everything else unchanged.'
+  date: '2026-12-23'
+  by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -90,9 +97,13 @@ test_spec:
     framework: vitest
     type: component
     angle: criterion
-    description: 'run-3e91d07a5c2b48f1 with workspaces [] and branch null: its steps and a sentence saying it works
-      without a workspace; no workspace line with empty values. Rests on leafcutter-web/components/runs/run-detail.tsx,
-      which does not exist yet (not opened).'
+    description: 'run-3e91d07a5c2b48f1 is a decision run: its status has the DK-900e-2-iv shape (run_kind decision,
+      status ''waiting_human'', steps: null, history Started and Question asked, one pending interaction) plus
+      workspaces [] and branch null from BO-4600f-3. The run opens with its recorded entries, which are its steps
+      (BO-4600g-3-iii), and a sentence saying it works without a workspace; no workspace line with empty values. Goes
+      red when steps: null breaks or blanks the page, or an empty workspace line is drawn. The entries need the history
+      view of BO-4600g-3-iii. Rests on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not
+      opened).'
     proves_clause: run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not with
       an empty workspace line
     code_file: leafcutter-web/components/runs/run-detail.tsx
