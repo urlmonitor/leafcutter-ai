@@ -7,12 +7,16 @@ status: active
 flight_level: L3-Component
 diagram_type: component
 created: '2026-10-01'
-last_updated: '2026-10-09'
+last_updated: '2026-12-23'
+root: true
 components: [knowledge_management, decision_kernel]
 related_docs:
   - docs/architecture/adrs/ADR-062-standalone-knowledge-retrieval.md
   - docs/how-to/run-knowledge-retrieval.md
   - docs/reference/knowledge-retrieval-answers.md
+  - docs/how-to/ask-the-project-graph.md
+children:
+  - docs/architecture/diagrams/c3-046-graph-ability-delivery-sequence.md
 ---
 # Knowledge Retrieval
 
@@ -167,6 +171,15 @@ flowchart LR
 
 The compiler supports new compositions of up to two directed declared relations and typed property filters; it is not an alias registry. Its generated Cypher and descriptor hash are stored together. Serving reads retain historical digest versions. Atomic catalog publication uses an exclusive writer lock and compare-and-swap pointer, while admission receipts report the actual current verification SHA even when a query was already present. Database query work remains read-only. Catalog mutation is a distinct governed filesystem effect.
 
+## Graph questions for specialists
+
+A specialist finds the `graph-query` skill in its instructions only if it is granted the skill and
+the build found the three graph settings. The build does not contact the graph; only a question does.
+[The sequence diagram](../diagrams/c3-046-graph-ability-delivery-sequence.md) shows both outcomes of
+the build and what a question returns.
+
 ## Cross-links
 
+- [Graph questions, from the settings to a specialist's answer](../diagrams/c3-046-graph-ability-delivery-sequence.md) - Why a specialist does or does not offer them.
+- [How to ask the project graph](../../how-to/ask-the-project-graph.md) - The command, the settings and the rebuild.
 - [Research answer reference](../../reference/knowledge-retrieval-answers.md) - Shared field meanings, population rules, proof labels and evaluation contracts.

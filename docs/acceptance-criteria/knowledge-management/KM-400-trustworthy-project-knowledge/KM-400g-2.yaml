@@ -1,0 +1,113 @@
+id: KM-400g-2
+title: "An answer says how current it is, and no answer never looks like an empty one"
+component: knowledge-management
+components: [knowledge_management]
+level: L2
+status: active
+req_status: active
+readiness: approved
+priority: high
+work_status: done
+parent: KM-400g
+criteria: |
+  Given an answer from the project graph
+  When it is printed
+  Then it names the project version it came from and whether the local copy of the main line is the same, ahead by a
+    stated number of commits, older, or cannot be compared
+  And it says that unmerged work is not included
+  When the record is not in the graph
+  Then the message says so and the command ends with a different result code than an answered question
+  When the record exists but has no such connection
+  Then the message says that none is declared, which is not reported as an unknown record
+  When a record of the wrong kind is named
+  Then the message names its kind and the kind the question needs
+  When only part of the answer could be read
+  Then the output is marked incomplete
+  When the graph cannot be reached, is not configured or holds nothing published
+  Then the message names the cause and a next step, prints no records and ends as a failure, without any credential
+depends_on: [KM-400g, KM-400g-1]
+doc_links:
+  - path: docs/how-to/run-knowledge-retrieval.md
+    relationship: context
+    status: exists
+  - path: docs/reference/knowledge-retrieval-answers.md
+    relationship: context
+    status: exists
+  - path: docs/acceptance-criteria/ac-store/ACS-1100-honest-coverage-answers/ACS-1100.yaml
+    relationship: context
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: knowledge/ask/freshness.py
+    state: existing
+  - path: knowledge/ask/cli.py
+    state: existing
+  - path: knowledge/ask/render.py
+    state: existing
+it_requirements:
+  - "Result codes: 0 answered (also when none is declared), 1 record not in the graph or of the wrong kind, 2 no answer possible."
+  - "Freshness compares with the local origin/main only and makes no network call; the output says local."
+  - "Failures go to stderr as one or two plain lines without a traceback."
+test_required: true
+test_spec:
+  - name: test_freshness_is_measured_against_real_git_history
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "With a real git repository, print the same, behind-by-N, newer and unknown states."
+    covers: [KM-400g-2]
+    code_file: knowledge/ask/freshness.py
+    must_catch:
+      - "an outdated graph is reported as current"
+  - name: test_unknown_record_none_declared_and_wrong_kind_are_three_outcomes
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Compare text and result code of the three cases."
+    covers: [KM-400g-2]
+    code_file: knowledge/ask/cli.py
+    must_catch:
+      - "a mistyped identity is reported as having no tests"
+  - name: test_partial_answer_is_marked_incomplete
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A store with more rows than one response may hold prints an INCOMPLETE line."
+    covers: [KM-400g-2]
+    code_file: knowledge/ask/render.py
+    must_catch:
+      - "a cut answer looks complete"
+  - name: test_no_answer_names_cause_and_next_step_without_credentials
+    target_dir: tests/knowledge/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "Unreachable, unconfigured and unpublished stores end with code 2, name the cause and never print the password."
+    covers: [KM-400g-2]
+    code_file: knowledge/ask/cli.py
+    must_catch:
+      - "an outage is printed as an empty answer"
+test_rationale: "Freshness is proven on real git history, not on a mocked comparison."
+origin_agent: main-session (user-commissioned, 2026-12-23)
+created: '2026-12-23'
+amended_by:
+  - "2026-12-23: business-analyst review. criteria: added the fourth state, a local copy that is older than the graph,
+    which the command already prints and the freshness test already checks. depends_on gains the parent KM-400g. No behaviour change; code
+    and tests stand."
+superseded_by: null
+covered_by:
+  - tests/knowledge/test_km_400g_ask_honesty.py
+implemented_by:
+  - knowledge/ask/freshness.py
+  - knowledge/ask/cli.py
+  - knowledge/ask/render.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Inherits KM-400e: an outage is never proof that no knowledge exists.

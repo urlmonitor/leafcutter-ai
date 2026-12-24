@@ -119,6 +119,7 @@ flowchart TD
 | `signoff` | conditional | When invoked with a ticket_path, load signoff to record your phase sign-off on the ticket. |
 | `postgres` | conditional | For every new SQL file or non-trivial edit (Step 2), apply the postgres skill before declaring the SQL ready. |
 | `sql-test` | conditional | After the local-DB deploy succeeds (Step 4), run the sql-test skill to run the SQL test suite. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

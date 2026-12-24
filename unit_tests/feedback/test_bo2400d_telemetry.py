@@ -16,10 +16,13 @@ Location: scripts/agent-health/agent_telemetry.py  (NEW MODULE)
         "lane"              str  — "fast" or "heavy" (BO-2400d-2)
         "agent"             str  — agent identity string, e.g. "python-coder" (BO-2400d-2)
         "duration_ms"       int  — wall-clock duration in milliseconds (BO-2400d-1)
-        "tokens_in"         int  — input token count for the invocation (BO-2400d-1)
-        "tokens_out"        int  — output token count (BO-2400d-1)
+        "input_tokens"      int  — input token count for the invocation (BO-2400d-1)
+        "output_tokens"     int  — output token count (BO-2400d-1)
         "cache_read_tokens" int  — cache-read token count (BO-2400d-1)
         "unit_id"           str? — optional unit-of-work identifier
+
+    A caller may still pass "tokens_in" / "tokens_out"; the written entry uses
+    the new names (BO-2400d-7).
 
     The emitter sets "ts" (ISO-8601 UTC) automatically if absent from record.
 
@@ -42,11 +45,14 @@ Location: scripts/agent-health/generate_health_report.py  (EXTEND EXISTING)
         "count"                    int   — number of invocations in this lane
         "total_duration_ms"        int   — sum of duration_ms across all records
         "avg_duration_ms"          float — mean duration per invocation (time per unit)
-        "total_tokens_in"          int   — sum of tokens_in
-        "total_tokens_out"         int   — sum of tokens_out
+        "total_input_tokens"       int   — sum of input_tokens (BO-2400d-6)
+        "total_output_tokens"      int   — sum of output_tokens (BO-2400d-6)
         "total_cache_read_tokens"  int   — sum of cache_read_tokens
-        "avg_total_tokens"         float — mean of (tokens_in+tokens_out+cache_read_tokens)
+        "avg_total_tokens"         float — mean of (input_tokens+output_tokens+cache_read_tokens)
                                            per invocation (proxy for cost per unit)
+
+    Entries already in a sink under "tokens_in" / "tokens_out" are still counted;
+    the new name wins per count (BO-2400d-6).
 
     A lane with no records is absent from the returned dict (not present as an
     empty sub-dict).  This allows callers to detect the single-lane case and
@@ -220,48 +226,6 @@ class TestOneRecordPerInvocation(unittest.TestCase):
             "The 'duration_ms' value must match the value passed to emit_agent_telemetry.",
         )
 
-    def test_ac1_record_contains_input_token_count(self) -> None:
-        # covers: BO-2400d-1
-        """The appended record must contain the tokens_in (input token count) field.
-
-        To make this green, emit_agent_telemetry must include tokens_in in the
-        written record.
-        """
-        emit_agent_telemetry(_make_record(tokens_in=750), sink_path=self.sink)
-
-        stored = json.loads(self.sink.read_text(encoding="utf-8").strip())
-        self.assertIn(
-            "tokens_in",
-            stored,
-            "The emitted record must contain the 'tokens_in' field.",
-        )
-        self.assertEqual(
-            stored["tokens_in"],
-            750,
-            "The 'tokens_in' value must match the value passed to emit_agent_telemetry.",
-        )
-
-    def test_ac1_record_contains_output_token_count(self) -> None:
-        # covers: BO-2400d-1
-        """The appended record must contain the tokens_out (output token count) field.
-
-        To make this green, emit_agent_telemetry must include tokens_out in the
-        written record.
-        """
-        emit_agent_telemetry(_make_record(tokens_out=420), sink_path=self.sink)
-
-        stored = json.loads(self.sink.read_text(encoding="utf-8").strip())
-        self.assertIn(
-            "tokens_out",
-            stored,
-            "The emitted record must contain the 'tokens_out' field.",
-        )
-        self.assertEqual(
-            stored["tokens_out"],
-            420,
-            "The 'tokens_out' value must match the value passed to emit_agent_telemetry.",
-        )
-
     def test_ac1_record_contains_cache_read_tokens(self) -> None:
         # covers: BO-2400d-1
         """The appended record must contain the cache_read_tokens field.
@@ -401,8 +365,10 @@ class TestRecordTaggedWithLaneAndAgent(unittest.TestCase):
         self.assertIn("lane", stored, "The record must contain 'lane'.")
         self.assertIn("agent", stored, "The record must contain 'agent'.")
         self.assertIn("duration_ms", stored, "The record must contain 'duration_ms'.")
-        self.assertIn("tokens_in", stored, "The record must contain 'tokens_in'.")
-        self.assertIn("tokens_out", stored, "The record must contain 'tokens_out'.")
+        self.assertIn("input_tokens", stored, "The record must contain 'input_tokens'.")
+        self.assertIn("output_tokens", stored, "The record must contain 'output_tokens'.")
+        self.assertNotIn("tokens_in", stored, "The record must not use the old name.")
+        self.assertNotIn("tokens_out", stored, "The record must not use the old name.")
         self.assertIn("cache_read_tokens", stored, "The record must contain 'cache_read_tokens'.")
 
     def test_ac2_records_groupable_by_lane(self) -> None:
@@ -727,7 +693,7 @@ class TestLaneComparisonReport(unittest.TestCase):
         # covers: BO-2400d-3
         """Each lane sub-dict must contain avg_total_tokens (cost proxy per unit).
 
-        avg_total_tokens = mean of (tokens_in + tokens_out + cache_read_tokens)
+        avg_total_tokens = mean of (input_tokens + output_tokens + cache_read_tokens)
         per invocation in the lane.  This is the per-unit cost proxy.
 
         Fixture fast record 1: 400+200+80  = 680 total tokens

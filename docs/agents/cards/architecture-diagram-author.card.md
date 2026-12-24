@@ -107,6 +107,7 @@ flowchart TD
 |-------|------|-----------|
 | `write-c4-diagram` | always | — |
 | `signoff` | conditional | When invoked with a ticket_path, load signoff to record your phase sign-off on the ticket. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

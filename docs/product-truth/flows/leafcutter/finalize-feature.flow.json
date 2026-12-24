@@ -1464,8 +1464,8 @@
       "produces": [
         "finalize_run/merge_requested: boolean (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-23",
+      "impl_status": "done"
     },
     {
       "id": "confirm-merge",
@@ -4202,8 +4202,8 @@
         "finalize_run/merge_requested: boolean (required)",
         "finalize_run/workspace_outcome: string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-23",
+      "impl_status": "done"
     },
     {
       "id": "checks-failing",
@@ -6552,10 +6552,10 @@
     }
   },
   "impl_summary": {
-    "done": 0,
+    "done": 2,
     "in_progress": 1,
-    "not_started": 48,
+    "not_started": 46,
     "total": 49,
-    "asof": "2026-12-22"
+    "asof": "2026-12-23"
   }
 }

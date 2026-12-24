@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-21'
-last_updated: '2026-12-21'
+last_updated: '2026-12-23'
 components:
   - commit_guardian
 related_docs:
@@ -22,7 +22,7 @@ related_docs:
 
 - **Severity:** medium. The guard does nothing on Windows and says nothing about it. An AC tree over its cap passes the local commit hook and fails only later, in Linux CI. CI is the backstop, so the work does not land wrong, but the refusal arrives after the commit and push instead of at them.
 - **Status:** open, no AC.
-- **Occurrences:** 1 · **First seen:** 2026-12-21 · **Last seen:** 2026-12-21
+- **Occurrences:** 2 · **First seen:** 2026-12-21 · **Last seen:** 2026-12-23
 - **Where:** `scripts/commit_guardian/check_ac_limits.py:744`, in `main()`. The same line is in the template `templates/scripts/commit_guardian/check_ac_limits.py:744` and in the deployed copy `.leafcutter/scripts/commit_guardian/check_ac_limits.py`, which `.pre-commit-config.yaml:328` runs. This is the tree-limits checker, not the ticket checker `hooks/check_ac_limits.py` (see `KI-CG-20261116-ticket-ac-limits-override-passes-silently`).
 
 ## The mechanism
@@ -42,6 +42,10 @@ On Linux both sides use `/`, the match works, and the cap is enforced.
 ## Seen
 
 2026-12-21, workspace `ac/langgraph-token-efficient-execution` on Windows 11. An agent staged a temporary sixth L2 under one L1 (cap 5). The hook still exited 0. On Linux CI the same cap refuses such a tree.
+
+2026-12-23, workspace `ac/human-work-hub` on Windows 11. 34 L2s stood under BO-4600a (cap 5) and the
+hook exited 0. Calling its check function directly reported `child_count=34, limit=5`. The tree was
+split before the commit.
 
 ## Fix direction
 

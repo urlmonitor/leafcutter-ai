@@ -312,6 +312,7 @@ line in `leafcutter/templates/scripts/commit_guardian/config.py`.
 - Lifecycle: `signoff`, `build-single-ticket`, `building-epics`, `create-ticket`, `feature`
 - Code quality: `complexity-reduction`, `doc-enforcer`, `code-analysis`, `import-scanner`, `review-for-code-smells` (core), `review-for-structural-code-smells`, `review-for-design-code-smells`, `code-smell-review` (parallel orchestration)
 - Commit: `precommit-autofix`, `ship`
+- Knowledge: `graph-query`, `knowledge-query`
 
 ### Generic-Portable Commit-Guardian Hooks (go into templates/scripts/commit_guardian/)
 

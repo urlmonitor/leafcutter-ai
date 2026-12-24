@@ -361,11 +361,11 @@
         "PR"
       ],
       "impl_summary": {
-        "done": 1,
-        "in_progress": 3,
-        "not_started": 15,
+        "done": 2,
+        "in_progress": 4,
+        "not_started": 13,
         "total": 19,
-        "asof": "2026-12-14"
+        "asof": "2026-12-23"
       },
       "tags": [
         "build-pipeline",
@@ -457,11 +457,11 @@
         "ClearingVerdict"
       ],
       "impl_summary": {
-        "done": 0,
+        "done": 2,
         "in_progress": 1,
-        "not_started": 48,
+        "not_started": 46,
         "total": 49,
-        "asof": "2026-12-22"
+        "asof": "2026-12-23"
       },
       "tags": [
         "build-pipeline",
@@ -488,11 +488,11 @@
       "version": 2,
       "entities": [],
       "impl_summary": {
-        "done": 0,
+        "done": 1,
         "in_progress": 0,
-        "not_started": 6,
+        "not_started": 5,
         "total": 6,
-        "asof": "2026-07-20"
+        "asof": "2026-12-23"
       },
       "tags": [
         "build-pipeline",
@@ -954,11 +954,11 @@
       ],
       "mock_data_ref": "leafcutter/decisions",
       "impl_summary": {
-        "done": 17,
-        "in_progress": 8,
+        "done": 20,
+        "in_progress": 5,
         "not_started": 16,
         "total": 41,
-        "asof": "2026-10-14"
+        "asof": "2026-12-23"
       },
       "tags": [
         "decision-kernel",
@@ -2600,11 +2600,11 @@
       "path": "flows/leafcutter/decision-forming.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
-        "done": 17,
-        "in_progress": 8,
+        "done": 20,
+        "in_progress": 5,
         "not_started": 16,
         "total": 41,
-        "asof": "2026-10-14"
+        "asof": "2026-12-23"
       },
       "expands": [
         "leafcutter/decision-retrieval"
@@ -2806,11 +2806,11 @@
       "path": "flows/leafcutter/finalize-feature.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
-        "done": 0,
+        "done": 2,
         "in_progress": 1,
-        "not_started": 48,
+        "not_started": 46,
         "total": 49,
-        "asof": "2026-12-22"
+        "asof": "2026-12-23"
       },
       "expands": [],
       "parents": [
@@ -2866,11 +2866,11 @@
       "path": "flows/leafcutter/how-acs-are-built.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
-        "done": 1,
-        "in_progress": 3,
-        "not_started": 15,
+        "done": 2,
+        "in_progress": 4,
+        "not_started": 13,
         "total": 19,
-        "asof": "2026-12-14"
+        "asof": "2026-12-23"
       },
       "expands": [
         "leafcutter/python-coder-internal"
@@ -2903,13 +2903,13 @@
       "level": "agent",
       "entities": [],
       "path": "flows/leafcutter/python-coder-internal.flow.json",
-      "impl_status": "not_started",
+      "impl_status": "in_progress",
       "impl_summary": {
-        "done": 0,
+        "done": 1,
         "in_progress": 0,
-        "not_started": 6,
+        "not_started": 5,
         "total": 6,
-        "asof": "2026-07-20"
+        "asof": "2026-12-23"
       },
       "expands": [],
       "parents": [

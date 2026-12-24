@@ -39,6 +39,9 @@ skills:
 - skill_id: signoff
   mode: conditional
   condition: When invoked with a ticket_path, load signoff to record your phase sign-off on the ticket.
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 portable: true
 signoff: true
 domain: null

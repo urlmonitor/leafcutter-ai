@@ -7,7 +7,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: medium
 roadmap_phase: phase_1
@@ -102,6 +102,15 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: >-
+      User decision 2026-12-23: test_ac1_record_contains_input_token_count and
+      test_ac1_record_contains_output_token_count are replaced, not edited. The sweep
+      check reads the required rename as a lost comparison, so the two old tests are
+      removed together with the written fields they tested (a recorded removal), and two
+      tests under new function names take over with the values 750 and 420 for
+      input_tokens and output_tokens and the assertion that the old name is absent.
+    date: '2026-12-23'
+    by: BrainCandy
 superseded_by: null
 covered_by: []
 implemented_by: []
