@@ -1,0 +1,65 @@
+id: BO-4700d
+title: "Stage 3: Know what a new priority would change before you decide"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Try out a new order first; nothing changes while you look.
+
+  You see where the work would stand, what else would move and what would have to be changed to
+  make it happen. Work whose priority has really been lowered stands at the top of its new
+  group and raised work at the end, in the list just as in the preview.
+depends_on:
+  - BO-4700
+  - BO-4600f
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700d-1
+  - BO-4700d-2
+  - BO-4700d-3
+implemented_by: []
+documentation_triggers: []
+documentation_rationale: "The Stage 3 how-to under BO-4700e covers this; a second guide would repeat it."
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 3 of the Atlas work dashboard. SOURCE: user decisions 2026-12-22 (preview only) and
+  2026-12-23 (a lowered run stands at the top of its new group and a raised run at the end, in
+  the real list too).
+
+  BOUNDARY. The preview writes nothing and offers no way to carry the change out; it names
+  the criteria files, the branch and the pull request the change would need. A run without
+  criteria has no priority to change.
+
+  THE PLACE OF A LOWERED OR RAISED RUN IN THE REAL LIST is BO-4700d-3 (business-analyst,
+  2026-12-23): the run command must remember the change. The preview promises only places this
+  order gives; a place no priority leads to is BO-4700d-1-iii. It extends the Stage 1 order of
+  BO-4600f, which stays priority, then start time.

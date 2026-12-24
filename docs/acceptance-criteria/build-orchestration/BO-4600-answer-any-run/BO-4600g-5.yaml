@@ -1,0 +1,103 @@
+id: BO-4600g-5
+title: "Stage 1: How-to: read the Atlas run screen, from the list down to a nested step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the guide for driving a run,
+  When a reader who wants to know what is running follows its part on the Atlas run screen,
+  Then it takes them, in order, through: opening the screen; the six states and what a marker beside
+    a state means; finished and total steps and the line that counts criteria; what a run waits for;
+    where the priority comes from and that it cannot be changed there; opening a run; going down into
+    a nested step and back up,
+  And it says what the screen shows when a run cannot be read, when the run index is unavailable and
+    when the run list is unavailable,
+  And every screenshot comes from a real run,
+  And it needs nothing from answering, starting or stopping runs in Atlas,
+  And it extends the existing guide instead of adding a second one.
+depends_on:
+  - BO-4600g
+  - BO-4600f-4
+  - BO-4600g-3
+  - BO-4600g-4
+  - DK-900f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: related
+    status: exists
+    relevance: "Nodes scan-runs-overview, open-run-detail, drill-into-subgraph."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+  - path: docs/architecture/components/atlas-frontend.md
+    state: existing
+it_requirements:
+  - Must follow the how-to conventions of docs/how-to/documentation/write-how-to.md and extend docs/how-to/drive-a-graph-run.md;
+    no second guide is written.
+  - Screenshots must show no user name, home folder path, token or other private data.
+  - State names, markers and command names must be exactly those of the run command and of docs/reference/graph-run-control.md;
+    the guide links to that reference instead of restating it.
+  - docs/INDEX.md must lead to the guide.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The screen list in docs/architecture/components/atlas-frontend.md must name the run screen and the run detail
+    screen.
+test_required: false
+test_rationale: The deliverable is the part of the how-to guide that teaches reading the Atlas run screen, with
+  screenshots and an index entry; it adds no program behaviour, so only a reader can judge whether the steps are
+  right.
+delivers_to:
+  - agent: documentation-expert
+    ac_id: BO-4600i-2
+    contract: The part "Read the run screen" of docs/how-to/drive-a-graph-run.md, which BO-4600i-2 continues and
+      links to instead of repeating it.
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - documentation_triggers how-to on BO-4600g. BO-4600b-4 also needs acting in Atlas, so it cannot
+    ship with Stage 1; this AC covers reading only and BO-4600b-4 extends it.
+file_findings:
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the How-To Guides table that has to lead to the guide.
+    decision: null
+  - file: docs/architecture/components/atlas-frontend.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its Views table is the screen list and names no run screen or run detail screen yet.
+    decision: null
+file_findings_opened_files:
+  - docs/INDEX.md
+  - docs/architecture/components/atlas-frontend.md

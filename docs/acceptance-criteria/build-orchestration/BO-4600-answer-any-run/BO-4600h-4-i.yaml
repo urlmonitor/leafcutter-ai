@@ -1,0 +1,94 @@
+id: BO-4600h-4-i
+title: "Stage 2: Where Atlas cannot take the answer, the hub shows the whole question without answer buttons and names the terminal command"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given Atlas in this install cannot take answers for decision runs, and decision run
+    run-3e91d07a5c2b48f1 waits for a ranked choice among three options,
+  When the person opens its question in the hub,
+  Then the question, the three options with their consequences and the context are shown in full,
+  And no answer button is offered,
+  And the exact terminal command to answer it is shown, and Atlas is not named as a place to answer,
+  And once the person has answered in the terminal, the question is no longer in the hub's list.
+depends_on:
+  - BO-4600h-4
+  - DK-1000c-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node atlas-cannot-answer."
+  - path: docs/product-truth/mockups/leafcutter/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Whether Atlas can take the answer and the terminal command come from the where-to-answer block of the run command,
+    never from a rule of the screen.
+test_intent:
+  - clause: the question, the three options with their consequences and the context are shown in full
+    needs_test: true
+    reason: The person still has to read the whole question to answer it elsewhere.
+  - clause: no answer button is offered
+    needs_test: true
+    reason: A button that cannot work would make the person believe the answer was given.
+  - clause: the exact terminal command to answer it is shown, and Atlas is not named as a place to answer
+    needs_test: true
+    reason: A wrong command or a second place would send the person to a dead end.
+  - clause: once the person has answered in the terminal, the question is no longer in the hub's list
+    needs_test: true
+    reason: An answered question that stays listed would be answered twice.
+delivers_to: null
+expects_from:
+  - ac_id: DK-1000c-1-i
+    contract: 'where_to_answer {terminal: string (the exact command, always), atlas: string|null (null = Atlas cannot
+      take the answer)}.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-1000c-1-i decides where to answer; this AC only shows it.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: atlas-cannot-answer
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
