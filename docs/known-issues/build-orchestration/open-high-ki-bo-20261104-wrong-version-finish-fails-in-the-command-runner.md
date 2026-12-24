@@ -27,7 +27,7 @@ related_docs:
   change cannot ship through the lane on these runs, and the halt message (`unparseable reply` or
   a script error) points at the gate, which worked.
 - **Status:** open. No AC.
-- **Occurrences:** 14. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
+- **Occurrences:** 15. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
   - `wf_39ec449a-05e` (`TQ-200d-2-iii`): backslashes lost from the path.
   - `wf_c8675472-b9c` (`TQ-200d-5-iv`): foreground timeout, no exit status.
   - `wf_8a32dad7-55f` (`TQ-200d-1-iv`): runner declined on safety grounds.
@@ -39,7 +39,10 @@ related_docs:
 
   1 more of failure (b) on 2026-12-23 (`TQ-500g-1-xxxvi`), which left a wrong version in the source
   file. See "Occurrence 2026-12-23, evening" below.
-- **First seen:** 2026-11-04 · **Last seen:** 2026-12-23
+
+  1 of a new failure (e) on 2026-12-24 (`TQ-500g-1-xxx`): the runner changed the reply while
+  copying it. See "Occurrence 2026-12-24" below.
+- **First seen:** 2026-11-04 · **Last seen:** 2026-12-24
 - **Where** (`templates/workflows-js/fast-lane-ship.js` at `origin/main` `72ddec43f`):
   - `:1728-1730` — `wvDir`, `wvIds`, `wvFlags`: the worktree path and AC-store path pasted in
     unquoted.
@@ -155,6 +158,20 @@ such a halt commits the wrong version. The runner had kept the original and an o
 then passed when run by hand (14 minutes).
 
 After a halt at this step, run `recover` first, before looking at or committing the diff.
+
+## Occurrence 2026-12-24 (TQ-500g-1-xxx): failure (e), the reply was changed on the way
+
+Fast-lane run `wf_418e80e3-4e7`, Windows. The runner ran the command, but in its own Bash call it
+wrote half as many backslashes as test-breaker's reply holds. The text to replace in one wrong
+version contains backslashes, so the gate did not find it in the source and stopped. The other
+wrong versions were caught. Run by hand with the original reply from the run's journal, the gate
+passed: all eleven wrong versions and the undone fix were caught.
+
+This is point 1 of the mechanism below: the reply passes through an agent that has to copy it
+exactly. A reply in a file (fix 1) removes the copy.
+
+To detect it: the gate reports an old text as not found, although it occurs exactly once in the
+source when read from the journal's reply.
 
 ## Mechanism
 
