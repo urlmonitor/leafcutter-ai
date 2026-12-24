@@ -19,7 +19,10 @@ ARCHITECTURE: The scripted provider calls kernel.standalone_agent.ba.scripted de
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+import math
 from time import perf_counter
 from typing import Any
 
@@ -48,6 +51,53 @@ def _unavailable(provider: str) -> None:
             f"Provider '{provider}' is unavailable: no authorized host session could be "
             "started. No adapter is installed for this provider in this build."
         )
+
+
+_RECORDED_COUNT: ContextVar[int | None] = ContextVar("recorded_context_count", default=None)
+
+
+@contextmanager
+def recorded_context_count(tokens: int) -> Iterator[None]:
+    """Give the scripted provider a recorded pre-call count for the duration of a block.
+
+    Args:
+        tokens: What count_context answers for 'scripted' inside the block.
+
+    Yields:
+        None: Other providers are not affected.
+    """
+    token = _RECORDED_COUNT.set(tokens)
+    try:
+        yield
+    finally:
+        _RECORDED_COUNT.reset(token)
+
+
+def count_context(provider: str, context: str, *, overhead_tokens: int) -> tuple[int, str]:
+    """Count a model step's starting context before the provider is called.
+
+    No adapter has an exact count before the call. The answer is the scripted provider's
+    recorded count, else ceil(UTF-8 bytes of `context` / 4) plus `overhead_tokens`. The
+    estimate sees `context` only: the role instructions, the output schema, the other
+    assignment fields and the files the role reads itself are covered by the configured
+    overhead at best, and are not measured.
+
+    Args:
+        provider: The --provider selection.
+        context: The assembled starting context.
+        overhead_tokens: The configured per-provider overhead added to the estimate.
+
+    Returns:
+        tuple[int, str]: The token count and its provenance, 'recorded' or 'estimated'.
+
+    Raises:
+        ProviderUnavailableError: If `provider` is not one this build actually runs.
+    """
+    _unavailable(provider)
+    recorded = _RECORDED_COUNT.get()
+    if provider == "scripted" and recorded is not None:
+        return recorded, "recorded"
+    return math.ceil(len(context.encode("utf-8")) / 4) + overhead_tokens, "estimated"
 
 
 def _ba(
@@ -134,6 +184,8 @@ def run_provider(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 23:00 [python-coder]: count_context, the pre-call count of a model step's
+#   starting context. (#DK-900b-2)
 # - 2026-12-21 [python-coder]: Added the 'claude' dispatch branch
 #   (kernel.standalone_agent.ba.claude.author) alongside the existing
 #   scripted branch; every other provider name — including 'codex' —

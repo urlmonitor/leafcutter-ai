@@ -1,10 +1,11 @@
 """
 MODULE: kernel.graphs.runtime
-GOAL: Record on a run the workspace the workspace maker gave it.
+GOAL: The one route-graph runtime: record a run's workspaces and run its model steps.
 BUSINESS CONTEXT: BO-4600f-3. A workspace the maker has cleared can only be named later if the
     run recorded it when it got it.
 ARCHITECTURE: Writes run.json through RunStorePort. Branch and folder are taken from the maker's
-    answer and are never rebuilt from the slug.
+    answer and are never rebuilt from the slug. run_model_step is implemented in
+    kernel.graphs.model_step and re-exported here; importing it loads no LangGraph.
 """
 
 from __future__ import annotations
@@ -12,7 +13,10 @@ from __future__ import annotations
 from typing import Any
 
 from kernel.contracts.base import utc_now
-from kernel.persistence.base import RecordedWorkspace, RunStorePort
+from kernel.graphs.model_step import run_model_step
+from kernel.persistence.base import RecordedWorkspace, RunRecordContended, RunStorePort
+
+__all__ = ["MakerAnswerNotOk", "RunRecordContended", "record_workspace", "run_model_step"]
 
 _ATTEMPTS = 5
 
@@ -22,13 +26,6 @@ class MakerAnswerNotOk(ValueError):
 
     def __init__(self, status: Any) -> None:
         super().__init__(f"the maker answer is not ok: {status!r}")
-
-
-class RunRecordContended(RuntimeError):
-    """The run record kept changing while a workspace was being written to it."""
-
-    def __init__(self, run_id: str) -> None:
-        super().__init__(f"run {run_id} changed while its workspace was being recorded")
 
 
 def record_workspace(
@@ -65,5 +62,6 @@ def record_workspace(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 23:00 [python-coder]: Re-exports run_model_step. (#DK-900b-2)
 # - 2026-12-24 [python-coder]: Workspaces are recorded from the maker's answer. (#BO-4600f-3)
 # ====================================================================
