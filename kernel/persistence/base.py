@@ -21,6 +21,7 @@ from kernel.contracts.base import KernelModel, utc_now
 from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion, InteractionSubmission
 from kernel.contracts.run import MAX_EXAMPLE_RUNS, CapabilityGap, RunEvent
+from kernel.contracts.task import Actor
 from kernel.observability.tracer import TraceState
 
 
@@ -112,6 +113,10 @@ class SubmissionRecord(KernelModel):
     sha256: str
     submission: InteractionSubmission
     accepted_at: datetime = Field(default_factory=utc_now)
+    channel: str | None = None
+    """Channel the entry point verified; None for kernel runs and entries written before."""
+    answerer: Actor | None = None
+    """The person who answered, set only for the atlas and terminal channels."""
 
 
 class StoredInteraction(NamedTuple):
@@ -262,6 +267,7 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 #   every run directory. (#DK-900e-2-iv) (#DK-900e-2-ii)
 # - 2026-12-24 [python-coder]: Recorded workspaces, the typed node failure and
 #   list_interactions. (#DK-900e-2) (#BO-4600f-3)
+# - 2026-12-24 12:15 [python-coder]: Ledger entries record channel and answerer. (#DK-900f-5/core)
 # - 2026-10-02 [python-coder]: Aggregated gaps keep up to five distinct trace URLs.
 #   (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 23:00 [python-coder]: A merged gap keeps the first-seen goal and need_title: the
