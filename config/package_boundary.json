@@ -131,6 +131,26 @@
                 "contracts":         "portable",
                 "standalone_agent":  "portable"
             }
+        },
+        "standalone-run-list": {
+            "_comment": "DK-900e-2 ships the run list and status, file by file, through the same standalone phase.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "graphs/__init__.py": "portable",
+                "graphs/cli.py": "portable",
+                "graphs/run_control.py": "portable",
+                "graphs/run_states.json": "portable",
+                "graphs/run_workspaces.py": "portable",
+                "graphs/runtime.py": "portable",
+                "persistence/__init__.py": "portable",
+                "persistence/base.py": "portable",
+                "persistence/fsutil.py": "portable",
+                "persistence/run_store.py": "portable",
+                "observability/__init__.py": "portable",
+                "observability/correlation.py": "portable",
+                "observability/tracer.py": "portable"
+            }
         }
     }
 }

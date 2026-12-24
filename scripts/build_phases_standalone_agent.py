@@ -3,7 +3,8 @@ MODULE: build_phases_standalone_agent
 GOAL: Install the standalone agent command in the consumer's private output root.
 BUSINESS CONTEXT: DK-700e-1 requires a movable install with no graph service.
 ARCHITECTURE: Deploy the contracts and standalone packages, their schemas and launchers.
-    The existing agent phase owns the compiled business analyst definition.
+    The existing agent phase owns the compiled business analyst definition. The run list and
+    status files are listed one by one, so a missing one fails the build by name.
 """
 from __future__ import annotations
 
@@ -35,6 +36,20 @@ _REQUIRED = {
     "kernel/standalone_agent/ba_lint/ac_snapshot.py",
     "kernel/standalone_agent/ba_lint/ba_lint_loop.py",
     "kernel/standalone_agent/output.py",
+    # The run list and status (DK-900e-2): the command and what the run store loads.
+    "kernel/graphs/__init__.py",
+    "kernel/graphs/cli.py",
+    "kernel/graphs/run_control.py",
+    "kernel/graphs/run_states.json",
+    "kernel/graphs/run_workspaces.py",
+    "kernel/graphs/runtime.py",
+    "kernel/persistence/__init__.py",
+    "kernel/persistence/base.py",
+    "kernel/persistence/fsutil.py",
+    "kernel/persistence/run_store.py",
+    "kernel/observability/__init__.py",
+    "kernel/observability/correlation.py",
+    "kernel/observability/tracer.py",
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
 
@@ -90,6 +105,7 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-24 [DK-900e-2] Ship the run command (kernel/graphs) and the run store with it. (#DK-900e-2)
 # 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
 # in each install. A missing provider module must be reported at build time.
 # 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.

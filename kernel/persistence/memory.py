@@ -15,6 +15,7 @@ import re
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion
 from kernel.contracts.run import CapabilityGap, RunEvent
 from kernel.persistence.base import (
+    StoredInteraction,
     ArtifactRef,
     RunAlreadyExists,
     RunNotFound,
@@ -44,6 +45,11 @@ class MemoryRunStore:
         self._events: dict[str, list[RunEvent]] = {}
         self._interactions: dict[tuple[str, str], HostWorkRequest | HumanQuestion] = {}
         self._ledger: dict[tuple[str, str], SubmissionRecord] = {}
+
+    def list_interactions(self, run_id: str) -> list[StoredInteraction]:
+        """Return every saved packet of the run with whether it is answered."""
+        return [StoredInteraction(packet, key in self._ledger)
+                for key, packet in sorted(self._interactions.items()) if key[0] == run_id]
 
     def create_run(self, record: RunRecord) -> None:
         """Create a run record."""

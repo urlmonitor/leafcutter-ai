@@ -27,7 +27,13 @@ from pydantic import BaseModel, ValidationError
 
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion
 from kernel.contracts.run import RunEvent
-from kernel.persistence.base import RunAlreadyExists, RunNotFound, RunRecord, SubmissionRecord
+from kernel.persistence.base import (
+    RunAlreadyExists,
+    RunNotFound,
+    RunRecord,
+    StoredInteraction,
+    SubmissionRecord,
+)
 from kernel.persistence.fsutil import (
     append_line,
     atomic_write_bytes,
@@ -187,6 +193,16 @@ class FileRunStore:
         except (ValueError, KeyError, TypeError) as exc:
             raise RunStoreCorrupt(path, str(exc)) from exc
 
+    def list_interactions(self, run_id: str) -> list[StoredInteraction]:
+        """Return every saved packet with whether it is answered (RunStoreCorrupt if broken)."""
+        found = []
+        for path in sorted((self.run_dir(run_id) / "interactions").glob("*.json")):
+            packet = self.load_interaction(run_id, path.stem)
+            if packet is not None:
+                answered = self._child(run_id, "submissions", path.stem).is_file()
+                found.append(StoredInteraction(packet, answered))
+        return found
+
     # ---- submission ledger -------------------------------------------
     def record_submission(self, record: SubmissionRecord) -> bool:
         """Write the ledger entry unless one exists (first write wins, atomic across processes).
@@ -216,6 +232,7 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: list_interactions for the run status. (#DK-900e-2)
 # - 2026-10-02 [python-coder]: mypy: the packet type table is annotated (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 20:00 [python-coder]: run.json writers take an OS file lock besides the thread
 #   lock, because cancel and resume are separate processes and a thread lock cannot stop one

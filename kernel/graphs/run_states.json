@@ -1,0 +1,27 @@
+{
+  "states": {
+    "running": "running",
+    "waiting_human": "waiting for a person",
+    "waiting_host": "waiting for a host node",
+    "completed": "completed",
+    "failed": "failed",
+    "cancelled": "cancelled"
+  },
+  "run_status": {
+    "running": "running",
+    "waiting_human": "waiting_human",
+    "waiting_host": "waiting_host",
+    "completed": "completed",
+    "partial": "failed",
+    "blocked": "failed",
+    "failed": "failed",
+    "cancelled": "cancelled"
+  },
+  "planning_run_status": {
+    "running": "running",
+    "paused_awaiting_input": "waiting_human",
+    "completed": "completed",
+    "cancelled": "cancelled",
+    "failed": "failed"
+  }
+}

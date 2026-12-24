@@ -13,9 +13,9 @@ ARCHITECTURE: Ports are synchronous Protocols (writes are small atomic file oper
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Protocol, runtime_checkable
+from typing import NamedTuple, Protocol, runtime_checkable
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from kernel.contracts.base import KernelModel, utc_now
 from kernel.contracts.enums import RunStatus
@@ -49,6 +49,33 @@ class CancelInfo(KernelModel):
     at: datetime
 
 
+class RecordedWorkspace(BaseModel):
+    """A workspace a run got, as the workspace maker named it then."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    kind: str
+    slug: str
+    branch: str | None
+    path: str
+
+
+class NodeFailure(KernelModel):
+    """The typed record of a failed step (ADR-084 Amendment 1 section 9.2)."""
+
+    node: str
+    kind: str
+    code: str
+    attempt: int
+    input_fingerprint: str
+    handling: str
+    restartable: bool
+    remedy: str
+    artifact_paths: list[str] = Field(default_factory=list)
+    step_answer: str | None = None
+    provider: str | None = None
+
+
 class RunRecord(KernelModel):
     """Contents of run.json: the authoritative small record of a run."""
 
@@ -59,6 +86,8 @@ class RunRecord(KernelModel):
     trace: TraceState | None = None
     cancel: CancelInfo | None = None
     registry_hash: str | None = None
+    workspaces: list[RecordedWorkspace] | None = None
+    failure: NodeFailure | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -71,6 +100,13 @@ class SubmissionRecord(KernelModel):
     sha256: str
     submission: InteractionSubmission
     accepted_at: datetime = Field(default_factory=utc_now)
+
+
+class StoredInteraction(NamedTuple):
+    """One saved interaction packet and whether a ledger entry answers it."""
+
+    packet: HostWorkRequest | HumanQuestion
+    answered: bool
 
 
 class ArtifactRef(KernelModel):
@@ -119,6 +155,9 @@ class RunStorePort(Protocol):
     def load_interaction(self, run_id: str, interaction_id: str
                          ) -> HostWorkRequest | HumanQuestion | None:
         """Return a saved packet or None."""
+
+    def list_interactions(self, run_id: str) -> list[StoredInteraction]:
+        """Return every saved packet of the run, each with whether a ledger entry exists."""
 
     def record_submission(self, record: SubmissionRecord) -> bool:
         """Write the ledger entry for an accepted submission unless one exists.
@@ -204,6 +243,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: Recorded workspaces, the typed node failure and
+#   list_interactions. (#DK-900e-2) (#BO-4600f-3)
 # - 2026-10-02 [python-coder]: Aggregated gaps keep up to five distinct trace URLs.
 #   (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 23:00 [python-coder]: A merged gap keeps the first-seen goal and need_title: the
