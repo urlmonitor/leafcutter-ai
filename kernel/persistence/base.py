@@ -60,6 +60,15 @@ class RecordedWorkspace(BaseModel):
     path: str
 
 
+class EndReason(BaseModel):
+    """Why a failed run ended: a code (None when nothing was recorded) and words for it."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    code: str | None
+    text: str
+
+
 class NodeFailure(KernelModel):
     """The typed record of a failed step (ADR-084 Amendment 1 section 9.2)."""
 
@@ -90,6 +99,9 @@ class RunRecord(KernelModel):
     failure: NodeFailure | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
+    name: str | None = None
+    run_kind: str | None = None
+    end_reason: EndReason | None = None
 
 
 class SubmissionRecord(KernelModel):
@@ -139,6 +151,9 @@ class RunStorePort(Protocol):
 
     def list_run_ids(self) -> list[str]:
         """Return all run ids, sorted."""
+
+    def list_run_dirs(self) -> list[str]:
+        """Return every run directory name, with or without a readable record, sorted."""
 
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if the run record carries a cancellation."""
@@ -243,6 +258,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: A run records its name, run kind and end reason; the port lists
+#   every run directory. (#DK-900e-2-iv) (#DK-900e-2-ii)
 # - 2026-12-24 [python-coder]: Recorded workspaces, the typed node failure and
 #   list_interactions. (#DK-900e-2) (#BO-4600f-3)
 # - 2026-10-02 [python-coder]: Aggregated gaps keep up to five distinct trace URLs.

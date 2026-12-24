@@ -142,6 +142,7 @@ function decisionRun(id: string, over: Json): Json {
     name: record(id).name,
     run_kind: "decision",
     status: "completed",
+    markers: [],
     waiting_for: null,
     waiting_on: null,
     started_at: "2026-12-23T08:00:11Z",

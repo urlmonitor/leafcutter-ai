@@ -23,5 +23,90 @@
     "completed": "completed",
     "cancelled": "cancelled",
     "failed": "failed"
+  },
+  "event_kinds": {
+    "run.started": "history",
+    "run.finished": "history",
+    "run.cancelled": "history",
+    "interaction.opened": "history",
+    "interaction.answered": "history",
+    "interaction.rejected": "internal",
+    "interaction.repair_exhausted": "internal",
+    "evidence.added": "internal",
+    "context.recognized": "internal",
+    "intent.assessed": "internal",
+    "routing.assessed": "internal",
+    "result.integrated": "internal",
+    "result.rejected": "internal",
+    "work_item.resumed": "internal",
+    "work_item.retry": "internal",
+    "work_item.blocked": "internal",
+    "guard.tripped": "internal",
+    "gap.recorded": "internal",
+    "gap.record_failed": "internal",
+    "gap.fallback_started": "internal",
+    "split.bundle_judged": "internal",
+    "split.not_started": "internal",
+    "split.started": "internal",
+    "split.not_offered": "internal",
+    "split.proposed": "internal",
+    "split.dependency_released": "internal",
+    "split.abandoned": "internal",
+    "split.closed": "internal"
+  },
+  "parties": {
+    "person": "the person",
+    "agent_session": "the agent session"
+  },
+  "work": {
+    "bounded_research": {
+      "text": "research",
+      "title": "Research"
+    },
+    "synthesize_evidence": {
+      "text": "an evidence summary",
+      "title": "Evidence summary"
+    },
+    "generate_options": {
+      "text": "ideas",
+      "title": "Ideas"
+    },
+    "decompose_goal": {
+      "text": "a breakdown of the goal",
+      "title": "Goal breakdown"
+    },
+    "formulate_question": {
+      "text": "wording for a question",
+      "title": "Question wording"
+    },
+    "build_query": {
+      "text": "a search query",
+      "title": "Search query"
+    },
+    "interpret_retrieval_needs": {
+      "text": "a reading of what to look up",
+      "title": "Reading of what to look up"
+    }
+  },
+  "history_texts": {
+    "started": "Started",
+    "work_asked": "{title} asked for",
+    "work_received": "{title} received",
+    "question_asked": "Question asked",
+    "question_answered": "Question answered"
+  },
+  "end_texts": {
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled"
+  },
+  "end_reasons": {
+    "diagnostics": {
+      "langgraph_recursion_limit": "recursion_limit"
+    },
+    "partial_limitations": {
+      "no progress:": "no_progress"
+    },
+    "none_recorded": "No reason was recorded."
   }
 }

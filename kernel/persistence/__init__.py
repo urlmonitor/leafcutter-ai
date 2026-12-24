@@ -8,7 +8,7 @@ ARCHITECTURE: Re-exports from base and memory; file-backed stores live in siblin
     the checkpointer (LangGraph).
 """
 
-from importlib import import_module
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -64,11 +64,29 @@ class _UnknownExport(AttributeError):
         super().__init__(f"module {__name__!r} has no attribute {name!r}")
 
 
+def _load(home: str) -> ModuleType:
+    """Import one module of this package; never by a computed name."""
+    module: ModuleType
+    if home == "base":
+        from kernel.persistence import base as module
+    elif home == "artifacts":
+        from kernel.persistence import artifacts as module
+    elif home == "checkpointer":
+        from kernel.persistence import checkpointer as module
+    elif home == "gap_store":
+        from kernel.persistence import gap_store as module
+    elif home == "memory":
+        from kernel.persistence import memory as module
+    else:
+        from kernel.persistence import run_store as module
+    return module
+
+
 def __getattr__(name: str) -> Any:
     """Load a public name from its module on first use (PEP 562)."""
     for module, names in _HOMES.items():
         if name in names:
-            value = getattr(import_module(f"{__name__}.{module}"), name)
+            value = getattr(_load(module), name)
             globals()[name] = value
             return value
     raise _UnknownExport(name)

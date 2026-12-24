@@ -59,6 +59,14 @@ class RunStoreCorrupt(ValueError):
         self.path = str(path)
 
 
+def _read(path: Path) -> str | None:
+    """Return the text of a store file, None if absent (RunStoreCorrupt if it is not UTF-8)."""
+    try:
+        return read_text_or_none(path)
+    except UnicodeDecodeError as exc:
+        raise RunStoreCorrupt(path, "the file is not UTF-8 text") from exc
+
+
 def _dump(model: BaseModel) -> bytes:
     """Serialise a pydantic model to indented UTF-8 JSON bytes."""
     return (model.model_dump_json(indent=2) + "\n").encode("utf-8")
@@ -107,7 +115,7 @@ class FileRunStore:
     def get_run(self, run_id: str) -> RunRecord:
         """Return the run record (RunNotFound if absent, RunStoreCorrupt if unparseable)."""
         path = self._run_file(run_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             raise RunNotFound(run_id)
         try:
@@ -135,15 +143,20 @@ class FileRunStore:
             atomic_write_bytes(self._run_file(record.run_id), _dump(record))
             return True
 
-    def list_run_ids(self) -> list[str]:
-        """Return the ids of all runs that have a run.json, sorted."""
+    def list_run_dirs(self) -> list[str]:
+        """Return the name of every directory under runs/, sorted."""
         runs = self.run_root / "runs"
         try:
             children = list(runs.iterdir()) if runs.is_dir() else []
         except OSError:
             logger.exception("cannot list %s", runs)
             raise
-        return sorted(p.name for p in children if (p / "run.json").is_file())
+        return sorted(p.name for p in children if p.is_dir())
+
+    def list_run_ids(self) -> list[str]:
+        """Return the ids of all runs that have a run.json, sorted."""
+        runs = self.run_root / "runs"
+        return [name for name in self.list_run_dirs() if (runs / name / "run.json").is_file()]
 
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if run.json carries a cancellation."""
@@ -171,6 +184,43 @@ class FileRunStore:
                 events.append(event)
         return sorted(events, key=lambda e: e.seq)
 
+    def read_events_strict(self, run_id: str) -> list[RunEvent]:
+        """Return all events in seq order, refusing a log with a broken line.
+
+        Only a last line that is not yet terminated is left out: it is still being written.
+
+        Raises:
+            RunStoreCorrupt: A complete line cannot be parsed.
+        """
+        path = self._events_file(run_id)
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            return []
+        except OSError:
+            logger.exception("read of %s failed", path)
+            raise
+        events = []
+        for number, line in enumerate(data.split(b"\n")[:-1], start=1):
+            if not line.strip():
+                continue
+            try:
+                events.append(RunEvent.model_validate_json(line))
+            except ValidationError as exc:
+                raise RunStoreCorrupt(path, f"line {number} is not an event") from exc
+        return sorted(events, key=lambda e: e.seq)
+
+    def read_report(self, run_id: str) -> dict | None:
+        """Return the outcome recorded in artifacts/report.json, or None if there is none."""
+        path = self.run_dir(run_id) / "artifacts" / "report.json"
+        try:
+            text = read_text_or_none(path)
+            outcome = json.loads(text)["outcome"] if text is not None else None
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            logger.warning("cannot read %s: %s", path, type(exc).__name__)
+            return None
+        return outcome if isinstance(outcome, dict) else None
+
     # ---- interactions ------------------------------------------------
     def save_interaction(self, run_id: str, packet: HostWorkRequest | HumanQuestion) -> None:
         """Persist the packet exactly as delivered, tagged with its type."""
@@ -184,7 +234,7 @@ class FileRunStore:
                          ) -> HostWorkRequest | HumanQuestion | None:
         """Return a saved packet or None."""
         path = self._child(run_id, "interactions", interaction_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             return None
         try:
@@ -220,7 +270,7 @@ class FileRunStore:
     def get_submission(self, run_id: str, interaction_id: str) -> SubmissionRecord | None:
         """Return the ledger entry or None."""
         path = self._child(run_id, "submissions", interaction_id)
-        text = read_text_or_none(path)
+        text = _read(path)
         if text is None:
             return None
         try:
@@ -232,6 +282,9 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: Run directory listing, a strict event read and the recorded
+#   outcome, so a run with a broken record is named instead of left out. (#DK-900e-2-ii)
+#   (#DK-900e-2-iv)
 # - 2026-12-24 [python-coder]: list_interactions for the run status. (#DK-900e-2)
 # - 2026-10-02 [python-coder]: mypy: the packet type table is annotated (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 20:00 [python-coder]: run.json writers take an OS file lock besides the thread

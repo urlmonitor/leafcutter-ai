@@ -139,6 +139,9 @@
             "items": {
                 "graphs/__init__.py": "portable",
                 "graphs/cli.py": "portable",
+                "graphs/record_fields.py": "portable",
+                "graphs/run_facts.py": "portable",
+                "graphs/run_history.py": "portable",
                 "graphs/run_control.py": "portable",
                 "graphs/run_states.json": "portable",
                 "graphs/run_workspaces.py": "portable",

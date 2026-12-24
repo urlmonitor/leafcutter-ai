@@ -6,31 +6,36 @@ BUSINESS CONTEXT: DK-900e-2. An agent session, Atlas and a terminal must receive
     the same state, read from the runs' own records without starting a step or calling a model.
 ARCHITECTURE: Reads run-store files only (never checkpoints.sqlite, never LangGraph). The run root
     comes from the install's deployed location query (ADR-069), never from the current folder.
-    A failure in one run is reported for that run and never hides the others.
+    A failure in one run is reported for that run and never hides the others. A decision run is
+    read through kernel.graphs.run_facts and run_history; other runs show the stored record.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import logging
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 from kernel.contracts.interaction import HumanQuestion
+from kernel.graphs import run_facts
+from kernel.graphs.record_fields import DECISION, tables
+from kernel.graphs.run_history import history
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
-from kernel.persistence.base import RunNotFound, RunRecord
-from kernel.persistence.fsutil import UnsafePathComponent
+from kernel.persistence.base import RunRecord
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
+
+_QUERY_TIMEOUT_SECONDS = 60
 
 COMMANDS: dict[str, dict[str, Any]] = {
     "list": {"help": "List every run of this project.", "arguments": []},
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
 }
 
-_STATES_FILE = Path(__file__).with_name("run_states.json")
 _CLOSING_EVENT = "interaction.repair_exhausted"
 _NOT_WAITING = ("completed", "cancelled")
 
@@ -62,34 +67,39 @@ def where_to_answer(install_root: Path, run_id: str) -> dict[str, Any]:
     return {"terminal": {"command": "leafcutter answer"}, "atlas": atlas, "reason": None}
 
 
+def _declared_run_root(install_root: Path) -> Path:
+    """Ask the install's deployed location query, as its own process, for the shared run root."""
+    query = install_root / "scripts" / "knowledge" / "sink_resolution.py"
+    try:
+        done = subprocess.run(
+            [sys.executable, "-I", "-B", "-X", "utf8", str(query), "--print-location", "root"],
+            capture_output=True, encoding="utf-8", errors="replace",
+            stdin=subprocess.DEVNULL, timeout=_QUERY_TIMEOUT_SECONDS, check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("cannot ask the location query %s: %s", query, exc)
+        text = f"The location query {query} could not be asked: {exc}"
+        raise Refusal("run_root_unresolved", text) from exc
+    declared = done.stdout.strip()
+    if done.returncode != 0 or not declared:
+        logger.warning("the location query %s refused: %s", query, done.stderr.strip())
+        text = f"The shared run location of this project cannot be resolved: {done.stderr.strip()}"
+        raise Refusal("run_root_unresolved", text)
+    return Path(declared)
+
+
 def open_store(install_root: Path) -> FileRunStore:
     """Return the store over the project's shared run root, or refuse.
 
     Raises:
-        Refusal: If the install's location query cannot be loaded or does not name the root.
+        Refusal: If the install's location query cannot be asked or does not name the root.
     """
-    query = install_root / "scripts" / "knowledge" / "sink_resolution.py"
-    try:
-        spec = importlib.util.spec_from_file_location("leafcutter_sink_resolution", query)
-        if spec is None or spec.loader is None:
-            raise Refusal("run_root_unresolved", f"The location query {query} cannot be loaded.")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    except (OSError, ImportError, SyntaxError) as exc:
-        logger.warning("cannot load the location query %s: %s", query, exc)
-        raise Refusal("run_root_unresolved",
-                      f"The location query {query} cannot be loaded: {exc}") from exc
-    values, why = module.read_absolute_values(install_root, ("operational_log_root",))
-    if values is None:
-        raise Refusal("run_root_unresolved",
-                      f"The shared run location of this project cannot be resolved: {why}.")
-    return FileRunStore(Path(values["operational_log_root"]))
+    return FileRunStore(_declared_run_root(install_root))
 
 
 def _state_of(record: RunRecord) -> str:
     """Map a stored run status onto one of the six run states."""
-    table = json.loads(_STATES_FILE.read_text(encoding="utf-8"))
-    return table["run_status"][record.status.value]
+    return tables()["run_status"][record.status.value]
 
 
 def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
@@ -117,42 +127,79 @@ def _failure_block(record: RunRecord) -> dict[str, Any] | None:
             "resume_command": resume}
 
 
-def _summary(record: RunRecord, maker: MakerStates) -> dict[str, Any]:
+def _entry(run_id: str, **fields: Any) -> dict[str, Any]:
+    """Return a list entry with every field present."""
+    entry: dict[str, Any] = {
+        "run_id": run_id, "name": run_id, "run_kind": None, "status": None,
+        "waiting_for": None, "waiting_on": None, "started_at": None, "last_change_at": None,
+        "reason": None, "markers": [], "branch": None, "workspaces": []}
+    entry.update(fields)
+    return entry
+
+
+def _summary(store: FileRunStore, facts: run_facts.RunFacts,
+             maker: MakerStates) -> dict[str, Any]:
     """Return the fields that the list and the status share."""
-    state = _state_of(record)
+    record = facts.record
     workspaces = describe_workspaces(record.workspaces, maker)
-    return {"run_id": record.run_id, "status": state, "reason": _reason(record, state),
-            "branch": first_branch(workspaces), "workspaces": workspaces}
+    fields: dict[str, Any] = {
+        "name": record.name or record.run_id, "run_kind": record.run_kind,
+        "started_at": run_facts.iso(record.created_at),
+        "branch": first_branch(workspaces), "workspaces": workspaces}
+    if not facts.is_decision:
+        state = _state_of(record)
+        return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
+                      last_change_at=run_facts.iso(record.updated_at))
+    stand = run_facts.standing(facts)
+    block = run_facts.waiting_on(stand.awaited) if stand.awaited else None
+    fields.update(
+        run_kind=DECISION, status=stand.status, waiting_on=block,
+        waiting_for=run_facts.waiting_line(block) if block else None,
+        last_change_at=run_facts.iso(stand.changed_at),
+        reason=run_facts.failed_reason(store, facts) if stand.status == "failed" else None)
+    return _entry(record.run_id, **fields)
 
 
-def _unreadable(run_id: str, exc: Exception) -> dict[str, Any]:
-    """Report one run whose records cannot be read."""
-    logger.warning("cannot read run %s: %s", run_id, exc)
-    return {"run_id": run_id, "status": None,
-            "reason": {"code": "unreadable", "text": f"The run's records cannot be read: {exc}"},
-            "branch": None, "workspaces": []}
+def _unreadable(store: FileRunStore, run_id: str, exc: Exception) -> dict[str, Any]:
+    """Report one run whose records cannot be read, naming the file below the run root.
+
+    Only the error's type is logged: a parse error repeats the text of the file.
+    """
+    broken = getattr(exc, "path", None) or getattr(exc, "filename", None)
+    name = f"runs/{run_id}/run.json"
+    if broken:
+        path = Path(broken)
+        inside = path.is_relative_to(store.run_root)
+        name = path.relative_to(store.run_root).as_posix() if inside else path.name
+    logger.warning("cannot read run %s: %s in %s", run_id, type(exc).__name__, name)
+    reason = {"code": "unreadable", "text": f"The run's records cannot be read: {name}"}
+    return _entry(run_id, reason=reason, markers=["unreadable"])
 
 
 def list_runs(install_root: Path) -> dict[str, Any]:
-    """Return {runs: [entry]} for every run under the shared run root.
+    """Return {runs: [entry]} for every run directory under the shared run root.
 
     Raises:
         Refusal: If the run root cannot be resolved or listed.
     """
     store = open_store(install_root)
     maker = MakerStates(install_root)
+    runs = []
+    for run_id in _run_dirs(store):
+        try:
+            runs.append(_summary(store, run_facts.load(store, run_id), maker))
+        except (OSError, ValueError, LookupError) as exc:
+            runs.append(_unreadable(store, run_id, exc))
+    return {"runs": runs}
+
+
+def _run_dirs(store: FileRunStore) -> list[str]:
+    """Return every run directory name, or refuse."""
     try:
-        run_ids = store.list_run_ids()
+        return store.list_run_dirs()
     except OSError as exc:
         logger.warning("cannot list runs: %s", exc)
         raise Refusal("run_root_unreadable", f"The runs cannot be listed: {exc}") from exc
-    runs = []
-    for run_id in run_ids:
-        try:
-            runs.append(_summary(store.get_run(run_id), maker))
-        except (OSError, ValueError, LookupError) as exc:
-            runs.append(_unreadable(run_id, exc))
-    return {"runs": runs}
 
 
 def _step(path: Path) -> dict[str, Any]:
@@ -193,6 +240,14 @@ def _pending(store: FileRunStore, run_id: str) -> list[dict[str, Any]]:
     return pending
 
 
+def _decision_detail(facts: run_facts.RunFacts) -> dict[str, Any]:
+    """Return what only the status of a decision run adds: its one pending item and history."""
+    stand = run_facts.standing(facts)
+    pending = [run_facts.pending_item(stand.awaited)] if stand.awaited else []
+    return {"steps": None, "pending_interactions": pending,
+            "history": history(facts, stand)}
+
+
 def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
     """Return the status object of one run.
 
@@ -200,26 +255,34 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
         Refusal: If there is no such run or the run root cannot be resolved.
     """
     store = open_store(install_root)
+    if run_id not in _run_dirs(store):  # also refuses an id that was never issued
+        raise Refusal("run_not_found", f"There is no run {run_id}.")
     try:
-        record = store.get_run(run_id)
-        answer = _summary(record, MakerStates(install_root))
-        pending = [] if answer["status"] in _NOT_WAITING else _pending(store, run_id)
-        steps = _steps(store.run_dir(run_id))
-    except (RunNotFound, UnsafePathComponent) as exc:  # an unsafe id was never issued
-        raise Refusal("run_not_found", f"There is no run {run_id}.") from exc
-    except (OSError, ValueError) as exc:
-        return {**_unreadable(run_id, exc), "failure": None, "steps": [],
-                "pending_interactions": [], "where_to_answer": None}
+        facts = run_facts.load(store, run_id)
+        answer = _summary(store, facts, MakerStates(install_root))
+        if facts.is_decision:
+            detail = _decision_detail(facts)
+        else:
+            pending = [] if answer["status"] in _NOT_WAITING else _pending(store, run_id)
+            detail = {"steps": _steps(store.run_dir(run_id)), "pending_interactions": pending}
+    except (OSError, ValueError, LookupError) as exc:
+        return {**_unreadable(store, run_id, exc), "failure": None, "steps": [],
+                "pending_interactions": [], "where_to_answer": None, "history": None}
     waits = answer["status"] == "waiting_human" and any(
-        item["addressee"] == "person" for item in pending)
-    return {**answer, "failure": _failure_block(record), "steps": steps,
-            "pending_interactions": pending,
+        item.get("addressee", item.get("party")) == "person"
+        for item in detail["pending_interactions"])
+    return {**answer, **detail, "failure": _failure_block(facts.record),
             "where_to_answer": where_to_answer(install_root, run_id) if waits else None}
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
+#   code dynamically. (#DK-900e-2)
+# - 2026-12-24 [python-coder]: Decision runs give name, waiting party, times, reason and
+#   history; every run directory is listed, a broken one as unreadable. (#DK-900e-2-iv)
+#   (#DK-900e-2-ii)
 # - 2026-12-24 [python-coder]: One command table, run list, status and the where-to-answer
 #   block, read from run-store files only. (#DK-900e-2) (#BO-4600f-3)
 # ====================================================================

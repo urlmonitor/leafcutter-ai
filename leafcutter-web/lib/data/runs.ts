@@ -46,6 +46,7 @@ const isObject = (v: unknown): v is Fields => v !== null && typeof v === "object
 const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const reasonText = (v: unknown): string | null => str(v) ?? (isObject(v) ? str(v.text) : null);
 const isWaiting = (status: string | null) => status === "waiting_human" || status === "waiting_host";
+const isUnreadable = (f: Fields) => Array.isArray(f.markers) && f.markers.includes("unreadable");
 
 const NOT_WAITING: RunWaiting = {
   line: null,
@@ -72,7 +73,7 @@ function waitingFromEntry(entry: Fields): RunWaiting | null {
 function toRun(entry: unknown): Run {
   const fields = isObject(entry) ? entry : {};
   const runId = str(fields.run_id) ?? "";
-  const unreadable = fields.unreadable === true || runId === "";
+  const unreadable = isUnreadable(fields) || runId === "";
   const status = str(fields.status);
   return {
     runId,
@@ -113,7 +114,7 @@ async function waitingFromStatus(runId: string, deadline: number): Promise<RunWa
   if (!answer.ok) return unknownWaiting(answer.cause);
   const { data } = answer;
   const otherRun = data.run_id !== runId;
-  if (otherRun || data.unreadable === true) {
+  if (otherRun || isUnreadable(data)) {
     const fallback = otherRun ? "The status answer is for another run." : "Its status cannot be read.";
     return unknownWaiting(reasonText(data.reason) ?? fallback);
   }
@@ -280,7 +281,7 @@ function toDetail(answer: Fields): RunDetail {
  */
 export async function getRun(runId: string): Promise<RunLookup> {
   const status = await runCommand(["status", runId]);
-  if (status.ok && status.data.run_id === runId && status.data.unreadable !== true) {
+  if (status.ok && status.data.run_id === runId && !isUnreadable(status.data)) {
     return { state: "found", run: toDetail(status.data) };
   }
   const list = await runCommand(["list"]);

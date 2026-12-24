@@ -39,6 +39,9 @@ _REQUIRED = {
     # The run list and status (DK-900e-2): the command and what the run store loads.
     "kernel/graphs/__init__.py",
     "kernel/graphs/cli.py",
+    "kernel/graphs/record_fields.py",
+    "kernel/graphs/run_facts.py",
+    "kernel/graphs/run_history.py",
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_states.json",
     "kernel/graphs/run_workspaces.py",
@@ -105,6 +108,7 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-24 [DK-900e-2-iv] Ship the decision run readers of the run list. (#DK-900e-2-iv)
 # 2026-12-24 [DK-900e-2] Ship the run command (kernel/graphs) and the run store with it. (#DK-900e-2)
 # 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
 # in each install. A missing provider module must be reported at build time.

@@ -81,6 +81,10 @@ class MemoryRunStore:
         """Return sorted run ids."""
         return sorted(self._runs)
 
+    def list_run_dirs(self) -> list[str]:
+        """Return the same ids: a memory run has no directory without a record."""
+        return self.list_run_ids()
+
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if the record carries a cancellation."""
         return self.get_run(run_id).cancel is not None
@@ -169,6 +173,7 @@ class MemoryArtifactStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: list_run_dirs for the run list. (#DK-900e-2-ii)
 # - 2026-10-01 20:00 [python-coder]: record_submission reports whether it created the entry and
 #   gap observations dedupe by id, so the double behaves like the file stores.
 #   (#KernelBootstrapV0/FIXB)
