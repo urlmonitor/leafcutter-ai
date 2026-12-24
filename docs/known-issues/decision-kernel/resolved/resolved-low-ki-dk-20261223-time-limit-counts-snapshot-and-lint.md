@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-23'
-last_updated: '2026-12-23'
+last_updated: '2026-12-24'
 components:
   - decision_kernel
 related_docs:
@@ -16,7 +16,7 @@ related_docs:
 
 # KI-DK-20261223-time-limit-counts-snapshot-and-lint — the specialist's time limit also pays for the snapshot and the lint
 
-> Filed 2026-12-23. Index: [decision-kernel.md](../decision-kernel.md).
+> Filed 2026-12-23. Index: [decision-kernel.md](../../decision-kernel.md).
 > Filename severity is the three-level index bucket (`low`); the original grading is the
 > `**Severity:**` line below.
 
@@ -24,7 +24,7 @@ related_docs:
   limit an assignment sets for the specialist is partly spent by the loop's own checks, so a
   correct draft can be rejected as "Assignment time limit exceeded", and the time the provider is
   given is not the time it really has.
-- **Status:** open, no AC. Review follow-up **M-1** of `DK-700f-5` (PR #1583).
+- **Status:** **RESOLVED 2026-12-24** by `DK-700f-4-vii`: `graph/factory.py` `run()` measures the wall-clock time of the pre-node and post-validator hook phases and moves the admitted run's start later by that time before `stages.validate()`, so the graph's own checks no longer spend `limits.seconds`; a provider call that by itself exceeds the limit is still rejected. Verified by `unit_tests/standalone_agent/dk_700f_4/test_dk_700f_4_vii_time_limit_excludes_hooks.py`, red without the fix and green with it under `AC_ENFORCE_STRICT=1`. Originally review follow-up **M-1** of `DK-700f-5` (PR #1583).
 - **Occurrences:** 0 observed failures. Found in review and verified by reading the code.
 - **First seen:** 2026-12-23 · **Last seen:** 2026-12-23
 - **Where** (`origin/main` `6130ee68f`):
@@ -52,7 +52,7 @@ workspace and a run of the AC hooks to the same window, on both rounds.
 A lint-loop round rejected with "Assignment time limit exceeded" whose provider call itself took
 less than `limits.seconds`; compare the round's provider usage time with the limit.
 
-## Fix direction (not decided)
+## Fix direction (decided 2026-12-24: exclude the hook time, no separate budget)
 
 - Measure `limits.seconds` around the provider call only, or give the loop's own steps a separate
   budget.
