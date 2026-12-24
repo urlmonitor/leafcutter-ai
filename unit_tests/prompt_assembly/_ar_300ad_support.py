@@ -134,6 +134,7 @@ from _ar_300c_support import (  # noqa: E402,F401
     template_frontmatter,
     write_template,
 )
+import skill_access  # noqa: E402
 from template_compiler import compile_agent_template  # noqa: E402
 
 TEMPLATES_AGENTS = REPO_ROOT / "templates" / "agents"
@@ -423,6 +424,7 @@ def build_package(pkg: Path, target: Path, monkeypatch, *, allow_unchanged: bool
 
 
 def compile_with(template_path: Path, *, agents=None, skills_root: Path | None = None) -> str:
+    skill_access.reset()  # KM-400g-5: an earlier in-process build must not decide which grants show here
     return compile_agent_template(
         template_path, {"output_root": ".leafcutter"},
         registry_path=None, agents=agents, skills_root=skills_root,

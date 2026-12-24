@@ -141,7 +141,12 @@ def main(*, observer: object | None = None) -> int:
     from .cli_catalog import add_parser as add_catalog_parser
 
     add_catalog_parser(sub)
+    from .ask import cli as ask
+
+    ask.configure(sub.add_parser("ask"))
     args = parser.parse_args()
+    if args.command == "ask":
+        return ask.execute(args, observer=observer)
     try:
         result = asyncio.run(run(args, observer=observer))
         print(json.dumps(result, ensure_ascii=False))
@@ -186,3 +191,5 @@ if __name__ == "__main__":
 # - 2026-10-01 15:46 [python-coder]: Bind verified reusable query versions through scoped retrieval. (#KM-500/TICKET-20261001-KM-500b-3)
 
 # - 2026-10-01 [python-coder]: Preserve question evidence and explicit source support through bounded research. (#KM-500/KM-500e-2)
+
+# - 2026-12-23 [main-session]: Add the plain-text ask command beside the JSON commands. (#KM-400g-1)

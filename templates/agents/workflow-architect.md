@@ -23,6 +23,9 @@ skills:
 - skill_id: add-skill-to-package
   mode: conditional
   condition: When asked to promote a project-local skill into the package, load add-skill-to-package.
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 portable: true
 signoff: false
 domain: null

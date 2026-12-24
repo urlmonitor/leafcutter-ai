@@ -24,6 +24,9 @@ skills:
 - skill_id: knowledge-query
   mode: conditional
   condition: Use when you need to search a keyword across agents, skills, docs and ADRs for component context.
+- skill_id: graph-query
+  mode: conditional
+  condition: When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them.
 portable: true
 requires_verification: true
 signoff: false

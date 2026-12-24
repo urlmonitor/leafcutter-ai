@@ -34,6 +34,8 @@ DECISION HISTORY
   ``agent`` and, when given, computes the table through
   ``agent_preparation_delivery.compute_preparation`` and registers it, so the
   delivery gate covers this preparation. (#AR-300b-2)
+- 2026-12-23 [main-session/KM-400g-5]: Grants whose access is missing (``skill_access``) get no row and
+  no sentence. (#KM-400g-5)
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ from agent_ability_verdict import normalize_entries
 from agent_preparation_delivery import compute_preparation, register_preparation
 from injection_builders import _parse_frontmatter_description
 from project_ability_slots import project_ids, project_skills_root, supplied_by_project
+from skill_access import offered
 
 _log = logging.getLogger(__name__)
 # The registry name of this preparation (AR-300b-2; the gate derives the set, it does not list it).
@@ -146,7 +149,7 @@ def append_declared_skills(
         ``body`` unchanged when no ability is declared, otherwise ``body`` with
         the table appended after a blank line and a trailing newline.
     """
-    entries = normalize_entries(fm.get("skills"))
+    entries = offered(normalize_entries(fm.get("skills")))
     if not entries:
         return body
     def render() -> str:

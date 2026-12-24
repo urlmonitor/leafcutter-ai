@@ -5,6 +5,7 @@ ARCHITECTURE: Adapter delegates projection and vector lifecycle to small helpers
 
 DECISION HISTORY
 ========================================
+- 2026-12-23 12:00 [main-session]: Take address and TLS settings from trusted_connection, so Windows verifies hosted graphs unprepared. (#KM-400g-3)
 - 2026-10-23 12:00 [python-coder]: IPv4-first lookups, abandonable daemon-thread calls and step timing in the transaction worker. (#KM-400d-4)
 - 2026-10-20 14:00 [python-coder]: Forward the declared capacity ceiling into publication, expose its report, and let one statement address the system database. (#KM-400f-3)
 - 2026-10-01 12:00 [python-coder]: Use metadata-only manifests and explicit database selection. (#TICKET-KM-400b-1)
@@ -35,8 +36,9 @@ from knowledge.adapters.connection.lookup_policy import (
     lookup_scope,
     read_family_setting,
 )
+from knowledge.adapters.connection.trust import trusted_connection
 from knowledge.contracts import Entity, ProjectionSnapshot, Relation
-from knowledge.errors import BackendUnavailable
+from knowledge.errors import BackendUnavailable, invalid
 from knowledge.step_timing import StepRecorder, recorder_var, timed
 
 logger = logging.getLogger(__name__)
@@ -114,10 +116,20 @@ class Neo4jBackend:
             query_timeout: Maximum database transaction duration in seconds.
         """
         from neo4j import GraphDatabase
+        from neo4j.exceptions import ConfigurationError
 
-        self.driver = GraphDatabase.driver(
-            uri, auth=(username, password), max_transaction_retry_time=3.0, connection_timeout=3.0
-        )
+        address, tls = trusted_connection(uri)
+        try:
+            self.driver = GraphDatabase.driver(
+                address,
+                auth=(username, password),
+                max_transaction_retry_time=3.0,
+                connection_timeout=3.0,
+                **tls,
+            )
+        except ConfigurationError:
+            # The driver's text can quote the address, which may carry credentials.
+            invalid("the Neo4j driver refused the configured address; expected scheme://host[:port] only")
         self.database = database
         self._connected = False
         self.query_timeout = min(max(query_timeout, 0.1), 30.0)
