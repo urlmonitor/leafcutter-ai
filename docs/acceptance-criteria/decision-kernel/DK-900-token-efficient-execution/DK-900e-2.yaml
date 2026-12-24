@@ -28,13 +28,15 @@ criteria: |
     answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place
     only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not
     named (the one rule for the answer place, DK-1000c-1-i),
+  And, as the one exception to that "always", while this install has no terminal answer command,
+    the status of gr-plan-0203 names no place to answer question-td-0203, neither
+    `leafcutter answer` nor Atlas, and says that this install has no terminal answer command,
   And these answers are read from the runs' own records: no run step starts and no model is
     called to produce them,
   And the runs waiting for a person in this list are the one place to see what agents wait on
     for graph runs (ACD-1300d); no second waiting list exists for them.
 depends_on:
 - DK-900e
-- DK-900e-1
 doc_links:
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
     relationship: related
@@ -61,8 +63,14 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
 declared_files:
+  - path: kernel/graphs/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/standalone_agent/cli.py
+    state: existing
   - path: kernel/graphs/run_control.py
     state: to_be_created
   - path: kernel/graphs/run_states.json
@@ -73,20 +81,33 @@ declared_files:
     state: existing
   - path: kernel/persistence/memory.py
     state: existing
+  - path: kernel/persistence/__init__.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
 it_requirements:
+  - 'One way in, created here (order turned round 2026-12-23): this record creates kernel/graphs/__init__.py, the operations module kernel/graphs/run_control.py and the argument surface kernel/graphs/cli.py, and adds the dispatch to kernel/standalone_agent/cli.py, which hands every command other than ''agent run'' to kernel/graphs/cli.py by a lazy import and leaves ''agent run'', its receipt and its exit codes untouched. The commands built here are list and status; DK-900e-1 adds start to the same files. No second entry point and no second launcher (ADR-084 section 1.2).'
+  - 'One command table: the commands the run command has are one pure-data table in kernel/graphs/run_control.py; kernel/graphs/cli.py builds its argument surface from it and exposes the same table. A command that is not built is not in the table, is refused by name, and is never named in any answer.'
   - List, status, wait and result read only the run-store files of each run directory (run.json, interactions/, submissions/, step-run records, events) and never open checkpoints.sqlite, so Atlas can read the same files read-only (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3); these reads must not import LangGraph.
-  - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. It maps all eight RunStatus values (decided 2026-12-21): running to running, waiting_human to waiting for a person, waiting_host to waiting for a host node, completed to completed, failed to failed, cancelled to cancelled; blocked and partial are never written by a route graph (ADR-084 Amendment 1 §9.7: a restartable stop is status failed with failure.restartable true; §9.3: a PARTIAL result goes to the M2 failure gate offering accept_partial, so the run is waiting for a person), and a record holding either value comes from outside the route graphs and is shown as failed with its stored reason, never as completed and never as a seventh state; and the parked planning statuses (running, paused_awaiting_input as waiting for a person, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
-  - 'A failed route run is shown with its run-record failure (ADR-084 Amendment 1 §9.2, §9.7): the failing node, kind, code and remedy, and whether it is restartable; a restartable stop (failure.restartable true, e.g. the DK-900b-2-i limit_exceeded allowance stop or the DK-900d-2-ii pause_not_recorded stop) also shows how to continue it, `leafcutter resume <run-id>` (§9.4), and is not terminal. A stale refusal (DK-900a-3, DK-900g-3-i) writes nothing (§9.5), so the run keeps its earlier state, usually waiting for a person; there are no stale_assignment or stale_route codes.'
+  - 'The six run states and every mapping onto them live in one data file kernel/graphs/run_states.json, read by run_control and quoted by the DK-900e-4 reference. The answers carry the state in the field status, as one of the codes running, waiting_human, waiting_host, completed, failed, cancelled; the file holds for each code the words of the criteria (running, waiting for a person, waiting for a host node, completed, failed, cancelled). It maps all eight RunStatus values (decided 2026-12-21): the six of the same name to themselves; blocked and partial are never written by a route graph (ADR-084 Amendment 1 §9.7: a restartable stop is status failed with failure.restartable true; §9.3: a PARTIAL result goes to the M2 failure gate offering accept_partial, so the run is waiting_human), and a record holding either value comes from outside the route graphs and is shown as failed with its stored reason, never as completed and never as a seventh state; and the parked planning statuses (running, paused_awaiting_input as waiting_human, completed, cancelled, failed). No state string is hard-coded anywhere else; Atlas can read the same file.'
+  - 'A failed run carries reason {code: str|null, text: str} in list and status. For a failed route run it comes from the run-record failure (ADR-084 Amendment 1 §9.2, §9.7), which status also shows: the failing node, kind, code and remedy, and whether it is restartable. A restartable stop (failure.restartable true, e.g. the DK-900b-2-i limit_exceeded allowance stop or the DK-900d-2-ii pause_not_recorded stop) is not terminal; how to continue it, `leafcutter resume <run-id>` (§9.4), is shown only when the command table holds resume, and is null until then. A stale refusal (DK-900a-3, DK-900g-3-i) writes nothing (§9.5), so the run keeps its earlier state, usually waiting for a person; there are no stale_assignment or stale_route codes.'
   - The list covers every run directory under the shared run root regardless of the worktree that started it, and never uses a per-worktree store or the Neo4j index (ADR-084 Amendment 2 A2.2).
   - Status of a waiting run names the finished steps with outcomes (step-run records), the waiting step, each pending interaction id with its addressee and its text verbatim from the interaction file, and the where-to-answer block.
-  - 'The where-to-answer block in status is taken unchanged from the one function of DK-1000c-1-i, never composed here: the terminal answer command `leafcutter answer` with the exact text to type in every case, and Atlas as a second place only when the install''s Atlas-can-answer fact is true (an absent fact means Atlas is not named). Every caller (agent session, Atlas, terminal) gets the same block for the same install; the fact is set by a test fixture, never hard-coded.'
+  - 'The where-to-answer block is built here by one function in kernel/graphs/run_control.py, for any waiting person interaction; status, and later the wake-up (DK-900e-3) and decision runs (DK-1000c-1-i), take it from there and no caller composes its own. Shape: {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}; terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true. With a terminal command, terminal.command is the exact text to type. Status carries where_to_answer null when no question waits for the person. Every caller gets the same block for the same install.'
+  - 'Whether this install has the answer command is read from the command table alone: it has it exactly when the table holds an answer entry. There is no separate flag, no setting and no search for a program on the machine. DK-900f-1 adds the entry together with the working command and so switches the answer place on; tests cover both cases with a table with and without the entry.'
+  - 'The Atlas-can-answer fact is read through one function that answers false while nothing provides the fact, which is today''s state for every install (BO-4600b-1 delivers it). It is set by a test fixture and never hard-coded true.'
   - 'Reading must tolerate a run being written at the same time: it never reports a half-written record as a valid state (an unparseable record is DK-900e-2-ii''s ''unreadable'').'
   - List and status over 100 run directories must complete within 1 second on a typical developer machine.
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
-  - 'Starting, running, resuming, listing and answering a run must not need Neo4j or Langfuse: run control reads only the run directories under the shared run root and never the derived Neo4j index (ADR-084 Amendment 2 A2.2-A2.4, ADR-084 section 8.2).'
-  - 'Must ship install-relative: no absolute or source-checkout paths, and every module and data file run control reads must be carried by the graph-run deploy phase of DK-900g-1 and covered by the intra-package closure guard (ADR-084 section 6.2).'
+  - 'Listing and status must not need Neo4j, Langfuse, LangGraph, a Jev key or a running kernel service. The shared run root is read through the ADR-069 location query as deployed in the install (scripts/knowledge/sink_resolution.py, key root) by one resolver. When the query refuses, list and status refuse with a stable reason code and the reason in words; they never answer with an empty list and never fall back to a folder in the current checkout.'
+  - 'Ships through the existing standalone phase (IT PO decision 2026-12-23, smallest way): scripts/build_phases_standalone_agent.py also carries kernel/graphs/ (code and run_states.json), kernel/persistence/__init__.py, base.py, fsutil.py and run_store.py, and kernel/observability/__init__.py, correlation.py and tracer.py, that is, what the run store loads beyond kernel/contracts. The launcher, the location query and the requirements file already ship, so there is no new phase, no edit to scripts/build.py and no new dependency. The files are classified file by file in a section of their own in config/package_boundary.json; the standalone-agent-runtime section is unchanged. DK-900g-1 later carries the rest and must not carry these a second time.'
+  - 'Importing the run store must not import the checkpointer: today importing any module of kernel.persistence loads LangGraph and aiosqlite through the package''s __init__.py (observed 2026-12-23), so list would fail in an install with only requirements-standalone-agent.txt. kernel/persistence/__init__.py keeps every public name it offers today but loads each only when it is used.'
+  - 'Must hold in a clean consumer built with build.py --target-dir outside the source tree, with only requirements-standalone-agent.txt installed: `leafcutter list` and `leafcutter status <run-id>` answer, and no carried file holds an absolute or source-checkout path. The build-time closure guard covers only the scripts/ families until DK-900g-1-i, so running the installed launcher is the check that the carried set is complete. A carried file missing in the source fails the build by name.'
   - Must be provable offline with the scripted provider and the standalone-agent-runner mock records; no test may need live credentials, a running service, Atlas or Neo4j.
-  - 'Pending interactions (decided): status, wait and the answer operation find a run''s pending interactions through a new RunStorePort method list_interactions(run_id) (every interaction file of the run, each with whether a ledger entry exists); a pending one is an interaction or open pause with no ledger entry. DK-900e-2 creates the method. Reason: the store has load_interaction by id only, and list and status must not open checkpoints.sqlite.'
+  - 'Field names are stable and shared by all run kinds: the list answers {runs: [entry]}, status answers one object. This record supplies run_id, status, reason, steps, pending_interactions and where_to_answer; DK-900e-2-iv documents the full shape and adds the remaining fields. The field for the state of a run is named status in every answer of the run command, never state.'
+  - 'Pending interactions (decided): status, wait and the answer operation find a run''s pending interactions through a new RunStorePort method list_interactions(run_id) (every interaction file of the run, each with whether a ledger entry exists); a pending one is an interaction or open pause with no ledger entry that no recorded interaction.repair_exhausted event closes (corrected 2026-12-23: such an interaction left the queue for good and must not look open forever). DK-900e-2 creates the method; the reader combines it with the events. Reason: the store has load_interaction by id only, and list and status must not open checkpoints.sqlite.'
   - 'Run-store changes go through the port: every new run-store method is declared on RunStorePort in kernel/persistence/base.py and implemented by both FileRunStore (run_store.py) and MemoryRunStore (memory.py), proven by the one contract mixin in tests/kernel/persistence/test_run_store.py; every new field on RunRecord, SubmissionRecord or CancelInfo is optional with a None default so existing run.json and ledger files still load, and extra=forbid stays. Reason: the port is the one store contract and the mixin already runs against both stores.'
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
@@ -99,6 +120,9 @@ test_intent:
   - clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
     needs_test: true
     reason: Each named status field comes from a different record and the answer places depend on the install's Atlas fact, so both the Atlas-can and the Atlas-cannot case must be shown to give the right places.
+  - clause: 'as the one exception to that "always", while this install has no terminal answer command, the status of gr-plan-0203 names no place to answer question-td-0203, neither `leafcutter answer` nor Atlas, and says that this install has no terminal answer command'
+    needs_test: true
+    reason: Naming a command the install does not have sends the person to a dead end, and naming no place without saying why looks like a fault; both the install with and the install without the command must be shown.
   - clause: 'these answers are read from the runs'' own records: no run step starts and no model is called to produce them'
     needs_test: true
     reason: Starting a step or calling a model to answer a status query would cost tokens and is visible in the run's records.
@@ -107,6 +131,15 @@ test_intent:
     reason: A waiting run missing from the list hides work agents wait on, which a test over several run directories catches.
 delivers_to:
   - agent: python-coder
+    ac_id: DK-900e-1
+    contract: The one run command (launcher dispatch and argument surface) with its list and status operations, which the start operation joins.
+  - agent: python-coder
+    ac_id: DK-900e-2-iv
+    contract: The project-wide run list and status read from the run directories, which decision runs join with their own fields.
+  - agent: python-coder
+    ac_id: DK-1000c-1-i
+    contract: 'The one function that builds the where-to-answer block {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}. terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true.'
+  - agent: python-coder
     ac_id: DK-900e-2-i
     contract: The project-wide run list and status read from the run directories under the shared run root.
   - agent: python-coder
@@ -114,21 +147,17 @@ delivers_to:
     contract: The run list reader that keeps going when one run record cannot be parsed.
   - agent: python-coder
     ac_id: DK-900e-3
-    contract: Run state (one of the six from kernel/graphs/run_states.json) and pending interactions read from the run-store files.
+    contract: 'Run status (field status, one of the six codes from kernel/graphs/run_states.json) and pending interactions read from the run-store files, and the one function that builds the where-to-answer block {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}, carried in the wake-up unchanged. terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true.'
   - agent: python-coder
     ac_id: DK-900e-5
     contract: Run record and step-run records read by run id from the run directory.
   - agent: python-coder
     ac_id: DK-900f-1
-    contract: 'Pending person interactions across all runs: run id, interaction id, gate id, addressee, text, offered choices, state revision.'
+    contract: 'Pending person interactions across all runs: run id, interaction id, gate id, addressee, text, offered choices, state revision; and the run command''s one command table, in which an answer entry switches on the terminal answer place in every where-to-answer block.'
   - agent: python-coder
     ac_id: DK-900f-2
     contract: Run status with process_alive (bool) and can_continue (bool) per run.
-expects_from:
-  - ac_id: DK-900e-1
-    contract: One run record per run in the project's run location.
-  - ac_id: DK-1000c-1-i
-    contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function, with atlas null unless the install''s Atlas-can-answer fact is true; carried in status unchanged.'
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -162,11 +191,27 @@ amended_by:
   - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step list and the redraft-then-gate red-gate handling, and fix the ripple in the same change): the mock doc_link relevance no longer says gr-build-0301 used 70,100 tokens or that gr-build-0311 failed at the red gate; it now describes sixteen node runs with four live usage records, and two test-writing attempts ending at the failure gate. Criteria unchanged.'
     date: '2026-12-23'
     by: business-analyst
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on and expects_from DK-900e-1 removed, because listing and status only read recorded runs and no start is needed to have one on record; DK-900e-1 now follows this record. expects_from DK-1000c-1-i turned round, because DK-1000c-1-i comes after DK-1000c-1 and DK-900f-1, which both come after this record: the one where-to-answer function is built here and DK-1000c-1-i applies it to decision runs. Title and criteria unchanged. Readiness back to reviewed: it_requirements still say the block is taken from DK-1000c-1-i, and the files DK-900e-1 was to create first are now created here.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'User decision 2026-12-23 ("Satz ergänzen"): one clause added to the criteria: while the install has no terminal answer command, the status names no place to answer and says so. The existing criteria text is unchanged; the new clause is worded as the one exception to its "always". test_intent extended for the new clause. it_requirements, delivers_to and test_spec do not cover the exception yet; left for the IT PO and the test designer.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO pass for the read-only MVP (2026-12-23): it_requirements, declared_files and contracts brought in line with the turned order and the new clause. The where-to-answer function is built here, its terminal part can be null with a reason, and the command table decides whether the install has the answer command; the resume command is shown only when it exists; the run command''s files are created here; list and status ship through the existing standalone build phase, and kernel/persistence/__init__.py must stop loading LangGraph. Complexity M to L. Title, criteria, test_intent and test_spec unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - reason: 'IT PO closing round (2026-12-23): the state of a run is carried in the field status with the established codes, the words of the criteria stay in run_states.json; an interaction closed by used-up repairs is no longer pending. The contract with DK-900e-3 now reads the same on both sides. test_spec: only the status values renamed. Title, criteria and test_intent unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
 - DK-900e-2-i
 - DK-900e-2-ii
 - DK-900e-2-iii
+- DK-900e-2-iv
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
@@ -193,6 +238,14 @@ notes: |
 
   IT PO (2026-12-21): the parked PlanningRun statuses are route state inside the one run record; paused_awaiting_input maps to 'waiting for a person' through kernel/graphs/run_states.json, so the parked schema's status enum is not a second vocabulary.
 
+  IT PO (2026-12-23): where the notes above say the answer place comes from the function of
+  DK-1000c-1-i, that function is now built here and DK-1000c-1-i applies it to decision runs.
+  FOR THE TEST DESIGNER: test_spec has no entry for the clause about an install without the
+  terminal answer command, no entry for a clean install, and entries that still name
+  DK-1000c-1-i's function or a resume command that does not exist yet.
+  BASIS: import behaviour and record fields were observed by running the code and reading the four
+  stored runs, not by reading the source; the test designer confirms the carried set.
+
   ADR-084 Amendment 1 (2026-12-22) supersedes the 2026-12-21 user decision that mapped
   'blocked' to failed with stale and allowance reason codes: no failure ends a run for
   good (§9.1), a restartable stop is failed with failure.restartable (§9.7), PARTIAL goes
@@ -203,7 +256,13 @@ test_spec:
   framework: pytest
   type: integration
   angle: reachability
-  description: 'Fixture: three run directories gr-build-0301 (completed), gr-plan-0203 (waiting on question-td-0203) and wf_799e0215-411 (running) written with FileRunStore, started from three different worktree paths; call list through three callers: an agent session (host-CLI marker env var set to the marker name run_control declares), Atlas (the fixed Atlas argument list run_control declares) and a plain terminal (no marker) from different cwd; assert identical stdout JSON listing the three ids and states.'
+  description: 'Fixture: run directories gr-build-0301 (completed), gr-plan-0203 (waiting on question-td-0203)
+    and wf_799e0215-411 (running) written with FileRunStore under the install''s declared log root, from
+    three different working directories. Call list through the installed launcher as three callers: an
+    agent session (the CLAUDECODE marker set in the environment), Atlas (the list argument vector of the
+    command table, no marker) and a terminal in the main checkout, each from another cwd. Assert identical
+    stdout JSON listing the three ids and states. Wrong versions caught: run root taken from the cwd or
+    checkout; answers that differ by caller.'
   proves_clause: all three receive the same three runs, each with the same state
   code_file: kernel/standalone_agent/cli.py
 - name: test_every_run_state_is_one_of_the_six_and_every_store_status_maps
@@ -211,8 +270,16 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: 'Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed, partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input, completed, cancelled, failed); each must map through kernel/graphs/run_states.json to one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled. A stored ''blocked'' or ''partial'' (not written by route graphs) shows as failed with its stored reason and never as completed. A failed run whose failure.restartable is true shows restartable true and the resume command; a run waiting at an M2 failure gate (a PARTIAL result offering accept_partial) shows as waiting for a person.'
-  proves_clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed, failed, cancelled'
+  description: 'Parametrise over every kernel RunStatus value (running, waiting_host, waiting_human, completed,
+    partial, blocked, failed, cancelled) and the parked planning statuses (running, paused_awaiting_input,
+    completed, cancelled, failed); each maps through kernel/graphs/run_states.json to a status that is one of: running, waiting_human, waiting_host, completed, failed, cancelled. A stored ''blocked''
+    or ''partial'' shows as failed with its stored reason, never completed. A failed run whose failure.restartable
+    is true shows restartable true; its resume command is null with a command table without a resume entry
+    and is `leafcutter resume <run-id>` only with a table that holds resume. A run waiting at an M2 failure
+    gate has status waiting_human. Wrong versions caught: a seventh state or raw status passed through;
+    partial shown as completed; the resume command named although the command does not exist.'
+  proves_clause: 'each state is one of: running, waiting for a person, waiting for a host node, completed,
+    failed, cancelled'
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
@@ -241,8 +308,13 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: Create five run directories of which three wait for a person; assert the list output marks exactly those three and that the CLI exposes no other command or field enumerating waiting runs (compare the command table in kernel/graphs/cli.py to the documented set).
-  proves_clause: the runs waiting for a person in this list are the one place to see what agents wait on for graph runs (ACD-1300d); no second waiting list exists for them
+  description: 'Five run directories of which three wait for a person; the list marks exactly those three.
+    The one command table in run_control holds list and status and no other command that enumerates runs
+    (assert on what each command answers, so later commands do not break it), kernel/graphs/cli.py exposes
+    that same table, and a name not in it (for example ''waiting'') is refused by name with a reason code.
+    Wrong versions caught: a second waiting list or command; a command accepted or named that is not built.'
+  proves_clause: the runs waiting for a person in this list are the one place to see what agents wait
+    on for graph runs (ACD-1300d); no second waiting list exists for them
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
@@ -251,17 +323,99 @@ test_spec:
   framework: pytest
   type: unit
   angle: discrimination
-  description: 'Parametrised install fact: Atlas can (true), cannot (false) and absent. Status of gr-plan-0203 carries the block of the one function of DK-1000c-1-i for all three callers: terminal command `leafcutter answer` always, Atlas with how to open only when the fact is true, Atlas not named otherwise; run_control does not compose the block itself and the fact is set by a fixture, never hard-coded.'
-  proves_clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed to the person with its recorded text, and where it can be answered: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  description: 'Command table patched to hold an answer entry and to lack it, crossed with the install
+    fact: Atlas can (true), cannot (false), absent. Status of gr-plan-0203 carries the block of the one
+    function in run_control for all three callers. With the entry: terminal.command is the exact text
+    to type (`leafcutter answer`), reason null, atlas with how_to_open only when the fact is true. Without
+    it: terminal null, atlas null, reason {no_terminal_answer_command, ''This install has no terminal
+    answer command.''}, whatever the fact. The fact is set by a fixture, never hard-coded.'
+  proves_clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context
+    with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed
+    to the person with its recorded text, and where it can be answered: always the terminal answer command
+    `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer
+    for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
   must_catch:
+  - drop the answer entry condition
   - drop the Atlas-can-answer fact condition
   - the gate always allows
+- name: test_status_without_a_terminal_answer_command_names_no_place_and_says_so
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'A command table without an answer entry (set explicitly, so it holds after DK-900f-1 adds
+    one), with the Atlas fact set true by fixture. Status of gr-plan-0203, still naming question-td-0203,
+    has where_to_answer {terminal: null, atlas: null, reason: {code: ''no_terminal_answer_command'', text:
+    ''This install has no terminal answer command.''}}; no string anywhere in the answer contains ''leafcutter
+    answer''; the block is not null. A status with no person question has where_to_answer null.'
+  proves_clause: as the one exception to that "always", while this install has no terminal answer command,
+    the status of gr-plan-0203 names no place to answer question-td-0203, neither `leafcutter answer`
+    nor Atlas, and says that this install has no terminal answer command
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+  must_catch:
+  - drop the answer entry condition
+  - the gate always allows
+- name: test_list_and_status_answer_in_a_clean_install_without_langgraph
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Consumer built with build.py --target-dir outside the source tree. Run bin/leafcutter
+    (.cmd on Windows) with LEAFCUTTER_PYTHON pointing to an interpreter in which langgraph and aiosqlite
+    cannot be imported (a test venv whose site-packages shadow them with modules raising ImportError,
+    as a requirements-standalone-agent.txt install lacks them). `list` and `status <run-id>` exit 0 with
+    one JSON object listing the fixture runs; `agent run` still answers as before. No carried file contains
+    the source checkout path. Wrong versions caught: kernel.persistence still imports the checkpointer;
+    a module of the carried set (kernel/graphs, run_states.json, persistence, observability) is not shipped.'
+  proves_clause: all three receive the same three runs, each with the same state
+  code_file: kernel/standalone_agent/cli.py
+- name: test_build_fails_by_name_when_a_carried_run_list_file_is_missing
+  target_dir: unit_tests/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Scratch package source (copy_runtime_sources) with one carried file removed, parametrised
+    over kernel/graphs/run_control.py, kernel/graphs/run_states.json, kernel/persistence/run_store.py
+    and kernel/observability/tracer.py: the standalone phase records a deploy failure naming the file.
+    Wrong version caught: the files are collected by a glob, so a missing one is a successful build.'
+  proves_clause: all three receive the same three runs, each with the same state
+  code_file: scripts/build_phases_standalone_agent.py
+- name: test_list_and_status_refuse_when_the_shared_run_root_cannot_be_resolved
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Install whose declaration lacks operational_log_root (--no-log-root form), with a run
+    directory lying in the current checkout. list and status exit non-zero with a stable reason code and
+    words. Wrong versions caught: an empty list; a fallback to a folder in the current checkout.'
+  proves_clause: all three receive the same three runs, each with the same state
+  code_file: kernel/standalone_agent/cli.py
+- name: test_list_interactions_reports_every_packet_and_whether_it_is_answered
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Added to the RunStoreContract mixin, so it runs on MemoryRunStore and FileRunStore: two
+    interactions, one with a ledger entry; list_interactions returns both with the right answered flag,
+    an empty list for a run with none, and (file store) raises RunStoreCorrupt for a broken interaction
+    file. The method reports the store only: an interaction closed by used-up repairs has no ledger entry
+    and is reported as not answered; closing it is the reader''s job and is tested once, in DK-900e-2-iv
+    (test_interaction_closed_by_exhausted_repairs_is_not_awaited). Wrong versions caught: only open ones
+    returned; the broken file skipped; the memory double missing the method.'
+  proves_clause: 'the status of gr-plan-0203 names, identically for all three, the finished step assemble_context
+    with outcome passed, the waiting step design_tests, the pending question question-td-0203 addressed
+    to the person with its recorded text, and where it can be answered: always the terminal answer command
+    `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer
+    for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  code_file: kernel/persistence/run_store.py
 test_design_authorship:
   step: test-designer
-  date: '2026-12-22'
+  date: '2026-12-23'
 test_design_opened_files:
 - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
 - kernel/contracts/enums.py
@@ -275,6 +429,17 @@ test_design_opened_files:
 - unit_tests/standalone_agent/conftest.py
 - unit_tests/standalone_agent/test_dk_700f_1_i_no_scheduler_dependency.py
 - unit_tests/standalone_agent/test_standalone_agent_cli.py
+- kernel/persistence/__init__.py
+- kernel/observability/__init__.py
+- kernel/observability/tracer.py
+- kernel/observability/correlation.py
+- scripts/build_phases_standalone_agent.py
+- config/package_boundary.json
+- templates/bin/leafcutter.cmd
+- templates/bin/requirements-standalone-agent.txt
+- scripts/knowledge/sink_resolution.py
+- unit_tests/_standalone_package_sources.py
+- unit_tests/standalone_agent/test_dk_700f_4_i_offline_baseline.py
 file_findings:
   - file: kernel/persistence/run_store.py
     verdict: consistent
@@ -294,8 +459,40 @@ file_findings:
     found_in: null
     reason: "MemoryRunStore keeps interactions in a dict and must implement list_interactions for the shared contract mixin."
     decision: null
+  - file: kernel/standalone_agent/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: main() sends every argv to _parse_args, which refuses anything but agent run, so the lazy dispatch
+      to the run command has to be added here before it.
+    decision: null
+  - file: kernel/persistence/__init__.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It imports open_checkpointer and every store eagerly, which is what loads LangGraph and aiosqlite
+      when the run store is imported.
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _runtime_files carries only the contracts and standalone_agent packages plus assets, so the
+      run list files and their required-file check have to be added here.
+    decision: null
+  - file: config/package_boundary.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It classifies what the standalone phase ships, and its standalone-agent-runtime section names
+      only __init__.py, contracts and standalone_agent.
+    decision: null
 file_findings_opened_files:
   - kernel/persistence/run_store.py
   - kernel/persistence/base.py
   - kernel/contracts/enums.py
   - kernel/persistence/memory.py
+  - kernel/standalone_agent/cli.py
+  - kernel/persistence/__init__.py
+  - scripts/build_phases_standalone_agent.py
+  - config/package_boundary.json

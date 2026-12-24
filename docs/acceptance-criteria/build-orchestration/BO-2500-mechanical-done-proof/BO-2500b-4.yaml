@@ -28,9 +28,14 @@ it_requirements:
 delivers_to: null
 expects_from: null
 test_required: false
+test_rationale: "Documentation only: the deliverable is the how-to docs/how-to/done-proof-enforcement.md. It adds no behaviour a test could exercise; the checks it explains are tested under BO-2500b-1 to BO-2500b-3."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: "Added the missing test_rationale; the deliverable exists and meets the criteria."
 superseded_by: null
 covered_by: []
 implemented_by:
