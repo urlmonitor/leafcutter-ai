@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import _fl_common  # noqa: F401  (puts scripts/ac_store on sys.path)
+import _wvg_progress as progress
 import done_proof_kind_support as kind_support
 from done_proof import _PYTEST_RUN_INCOMPLETE_SENTINEL, _resolve_pytest_timeout_seconds
 from pytest_outcome_reader import parse_pytest_outcomes
@@ -145,22 +146,33 @@ def _as_extras(extra: Extra | list[Extra] | None) -> list[Extra]:
     return [extra] if isinstance(extra, tuple) else list(extra)
 
 
+def _plugin_flags(extras: list[Extra], watched: progress.Watched | None) -> list[str]:
+    """The -p options of the extra plugins, the progress plugin last when the run is watched."""
+    modules = [module for module, _env in extras] + ([progress.PLUGIN] if watched else [])
+    return [arg for module in modules for arg in ("-p", module)]
+
+
 def _child_env(kind_path: str, extra: Extra | list[Extra] | None = None,
-               import_roots: tuple[Path, ...] = ()) -> dict[str, str]:
+               import_roots: tuple[Path, ...] = (), watched: progress.Watched | None = None) -> dict[str, str]:
     """Environment of the pytest child: strict AC mode, the kind plugin, no bytecode.
 
     *extra* (TQ-500g-2-i, TQ-500g-1-xiv) is one or several ``(plugin module, its environment)``; this
     directory joins the import path for them.
     *import_roots* go first on the import path, ahead of anything the interpreter's site-packages adds.
+    *watched* (TQ-500g-1-xxv) adds only its own folder, which holds the progress plugin and no other module.
     """
     extras = _as_extras(extra)
+    inherited = {k: v for k, v in os.environ.items() if k != progress.PROGRESS_ENV}  # nested runs stay out of it
     plugin_dir = os.pathsep.join([*(str(p) for p in import_roots), str(Path(kind_support.__file__).resolve().parent)])
     if extras:
         plugin_dir += os.pathsep + str(Path(__file__).resolve().parent)
+    if watched:
+        plugin_dir += os.pathsep + watched.folder
     existing = os.environ.get("PYTHONPATH", "")
     return {
-        **os.environ,
+        **inherited,
         **{k: v for _module, env in extras for k, v in env.items()},
+        **({progress.EVENTS_ENV: watched.events} if watched else {}),
         "AC_ENFORCE_STRICT": "1",
         kind_support._KIND_OUTPUT_ENV_VAR: kind_path,
         "PYTHONPATH": plugin_dir + os.pathsep + existing if existing else plugin_dir,
@@ -230,6 +242,14 @@ def _rooted(outcomes: dict, cwd: Path | None) -> dict:
     return {_file_against(k, cwd): v for k, v in outcomes.items()}
 
 
+def _shown(file: Path, cwd: Path | None) -> str:
+    """*file* as a progress line names it: relative to the child's directory when it lies inside."""
+    path = Path(file)
+    if cwd and path.is_absolute() and path.is_relative_to(cwd):
+        path = path.relative_to(cwd)
+    return path.as_posix()
+
+
 def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None,
                   extra: Extra | list[Extra] | None = None, judge: ProjectPython | None = None,
                   import_roots: tuple[Path, ...] = ()) -> PytestRun:
@@ -239,14 +259,16 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
     if judge is None:  # TQ-500f-3-vi: the project's interpreter
         judge = resolve_for_files([Path(cwd, f) if cwd else f for f in files])
     cmd = [*judge.argv, "-m", "pytest", *_PYTEST_FLAGS, "-p", kind_support._KIND_PLUGIN_MODULE_NAME]
-    for module, _env in _as_extras(extra):
-        cmd.extend(["-p", module])
-    cmd.extend(n.arg for n in nodes)  # a relative file is relative to the child's cwd, never to this process's
     # Absolute callers (the wrong-version runner) get absolute outcome ids back; relative callers keep relative ones.
     root = cwd if any(Path(n.file).is_absolute() for n in nodes) else None
+    names = [_shown(f, cwd) for f in files]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=budget,
-                              env=_child_env(kind_path, extra, import_roots), cwd=cwd)
+        with progress.watching(names, budget) as watched:
+            extras = _as_extras(extra)
+            cmd.extend(_plugin_flags(extras, watched))
+            cmd.extend(n.arg for n in nodes)  # a relative file is relative to the child's cwd, never to this process's
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=budget,
+                                  env=_child_env(kind_path, extras, import_roots, watched), cwd=cwd)
     except subprocess.TimeoutExpired:
         return PytestRun("timeout", f"pytest exceeded its {budget:.1f}s timeout budget")
     except OSError as exc:
@@ -290,4 +312,6 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
 #   unchanged. Python-only runs take the old path untouched.
 # - 2026-10-25 20:30 [python-coder]: run_selected takes one extra plugin or a list, so the database and trace
 #   plugins share one run. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)
+# - 2026-12-24 07:00 [python-coder]: Each run is watched for progress lines; the progress file is kept from the test child. (#fast-lane/TQ-500g-1-xxv)
+# - 2026-12-24 [python-coder]: The progress plugin no longer puts this folder on the test child's import path. (#fast-lane/TQ-500g-1-xxv)
 # ====================================================================

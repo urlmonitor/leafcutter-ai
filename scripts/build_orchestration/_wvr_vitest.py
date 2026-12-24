@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Protocol
 
 from _fl_vitest_red import _item_path, _launch, message_kind
+from _wvg_progress import watching_whole_files
 from done_proof import _discover_project_dir, _scan_single_ts_file
 
 TS_SUFFIXES = frozenset({".ts", ".tsx"})
@@ -38,6 +39,7 @@ _PLAIN_ESCAPES = {"\\": "\\", "'": "'", '"': '"', "`": "`"}
 _REGEX_AFTER = frozenset("(,=:[!&|?{};")
 _JS_SPECIAL = re.compile(r"[\\^$.*+?()[\]{}|/]")
 _OUTCOMES = {"passed": "PASSED", "failed": "FAILED"}
+_LAUNCH_LIMIT_SECONDS = 120  # done_proof's vitest budget, shown on progress lines
 
 
 def is_ts_file(path: Path) -> bool:
@@ -226,7 +228,9 @@ def run_vitest_selected(nodes: list[VitestNode]) -> VitestReading:
     reading = VitestReading()
     for project, group in groups.items():
         files = list(dict.fromkeys(Path(n.file).resolve() for n in group))
-        data, refusal = _launch(project, files, name_pattern([n.chain[-1] for n in group]))
+        names = [f.relative_to(project).as_posix() if f.is_relative_to(project) else f.as_posix() for f in files]
+        with watching_whole_files(names, _LAUNCH_LIMIT_SECONDS):
+            data, refusal = _launch(project, files, name_pattern([n.chain[-1] for n in group]))
         if data is None:
             return VitestReading("crash", refusal or f"vitest returned no report for {project}")
         items = {str(Path(_item_path(i)).resolve()): i for i in data.get("testResults") or [] if _item_path(i)}
@@ -244,4 +248,5 @@ def run_vitest_selected(nodes: list[VitestNode]) -> VitestReading:
 #   tags are named by their it()/test() title so declared test_spec names
 #   match vitest tests; the selected titles run under vitest with
 #   --testNamePattern through the red-baseline launcher.
+# - 2026-12-24 07:00 [python-coder]: vitest runs name their files and get heartbeats; no per-test time is invented. (#fast-lane/TQ-500g-1-xxv)
 # ====================================================================

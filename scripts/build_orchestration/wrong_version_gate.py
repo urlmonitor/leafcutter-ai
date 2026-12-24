@@ -28,6 +28,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import _wvg_progress as progress
 import gate_verdict_records as gvr
 
 _LOG = logging.getLogger("wrong_version_gate")
@@ -78,6 +79,13 @@ def _ok(result: dict | None, code: int, key: str) -> bool:
     return result is not None and code == 0 and result.get(key) is True
 
 
+def _record_proven(args: argparse.Namespace, manifest: str, verdict: dict) -> tuple[dict | None, int]:
+    """Run the writer's pin step on *verdict* as the announced recording step; return its result and exit code."""
+    pin_args = ["pin", "--work-key", args.work_key, "--manifest", manifest, "--test-root", args.test_root]
+    with progress.step("recording of the proven replacements", limit=_TIMEOUT_SECONDS):
+        return _call("wrong_version_writer.py", pin_args, json.dumps(verdict).encode("utf-8"))
+
+
 def finish(args: argparse.Namespace, reply: bytes) -> dict:
     """Run the sweep check (TQ-500g-3-i), then the writer's write step on *reply*, then the runner's run step on its manifest.
 
@@ -98,7 +106,8 @@ def finish(args: argparse.Namespace, reply: bytes) -> dict:
     common = ["--ac-root", args.ac_root, "--test-root", args.test_root, "--base-ref", args.base_ref or "HEAD"]
     if args.ac_ids:
         common = ["--ac-ids", args.ac_ids, *common]
-    writer, code = _call("wrong_version_writer.py", ["write", "--work-key", args.work_key, "--reply", "-", *common], reply)
+    with progress.step("preparation", limit=_TIMEOUT_SECONDS):
+        writer, code = _call("wrong_version_writer.py", ["write", "--work-key", args.work_key, "--reply", "-", *common], reply)
     manifest = writer.get("manifest_path") if writer else None
     if not _ok(writer, code, "written") or not isinstance(manifest, str) or not manifest:
         return _shape(False, "write", writer, None, sweep)
@@ -107,8 +116,7 @@ def finish(args: argparse.Namespace, reply: bytes) -> dict:
     passed = _ok(verdict, run_code, "gate_passed")
     if verdict is None:
         return _shape(passed, None, writer, verdict, sweep)
-    pin_args = ["pin", "--work-key", args.work_key, "--manifest", manifest, "--test-root", args.test_root]
-    pins, pin_code = _call("wrong_version_writer.py", pin_args, json.dumps(verdict).encode("utf-8"))
+    pins, pin_code = _record_proven(args, manifest, verdict)
     if pin_code != 0 or pins is None:  # bookkeeping the next run relies on is fail-closed, never only a warning
         return _shape(False, "pin", writer, verdict, sweep, pins)
     return _shape(passed, None, writer, verdict, sweep, pins)
@@ -137,3 +145,4 @@ if __name__ == "__main__":
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
+# - 2026-12-24 07:00 [python-coder]: finish announces the preparation and recording steps on stderr. (#fast-lane/TQ-500g-1-xxv)

@@ -32,6 +32,7 @@ from pathlib import Path, PurePosixPath
 import _cs_asserts as asserts_mod
 import _cs_edits as edits_mod
 import _cs_runs as runs_mod
+import _wvg_progress as progress
 import _wvr_gate as gate_mod
 from _wvr_scope import ChangesError, DiffCache, is_test_path, path_refusal
 from _wvw_write import _plain_segment
@@ -301,7 +302,8 @@ def main(argv: list[str] | None = None) -> int:
             payload = unlisted_now(Path(args.test_root), args.base_ref)
             code = 0 if payload["readable"] else 1
         else:
-            payload = check(Path(args.test_root), args.base_ref)
+            with progress.step("sweep"):
+                payload = check(Path(args.test_root), args.base_ref)
             code = 0 if payload["passed"] else 1
     except Exception as exc:  # noqa: BLE001 -- the one-JSON-object contract holds whatever failed
         _LOG.warning("the %s step failed: %s", args.command, exc)
@@ -317,3 +319,10 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-24 07:00 [python-coder]: check runs as the announced sweep step, also when called alone. (#fast-lane/TQ-500g-1-xxv)
+# ====================================================================
