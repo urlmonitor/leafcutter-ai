@@ -1,0 +1,55 @@
+id: ACD-2600f-5
+title: "How-to: try the new planning beside the old one, and what the switch-over means for plans you left paused"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the behaviour of ACD-2600f-1, ACD-2600f-2, ACD-2600f-3 and ACD-2600f-4
+  When the how-to guide is written
+  Then it shows a reader how to start the new planning by name while /plan-feature still runs the old one
+  And it states what must be true before the switch-over: every known-problem check passing against the new planning, and one real run on a real request answered by a person in Atlas, with rehearsed runs not counting
+  And it tells the reader to finish or cancel plans paused in the old planning before the switch-over, and shows the message the update gives for each plan still paused
+  And every command and message shown is copied from a run of the new planning or from the update
+depends_on:
+  - ACD-2600f-1
+  - ACD-2600f-2
+  - ACD-2600f-3
+  - ACD-2600f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/try-the-plan-feature-graph-before-the-switch-over.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Written in two passes: the opt-in part once ACD-2600f-2 is built, the paused-plan message once ACD-2600f-4's update exists; every command and message is copied from a real run or from the update, never invented."
+  - "State the proof rules by linking ACD-2600f-1 and ADR-086 section 5.3, and the paused-run rule by linking ADR-086 section 8, rather than restating them in new words."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page on trying the graph planning beside the old one and on what the switch-over means for paused plans; it is instructional prose with copied commands, so no test can run it, and it is checked against a real opt-in run and the update's actual message."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600f's documentation_triggers entry "how-to" (BA section
+  7b). Carries no product_truth (derived from the documentation trigger).

@@ -1,0 +1,81 @@
+id: ACS-1900b-4-i
+title: "A declared change to a record that is no longer in the workspace is refused instead of creating it anew"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a validated batch declares a change to the existing record
+    docs/acceptance-criteria/ac-driven-dev/ACD-3150-gate-previews/ACD-3150b-2.yaml,
+  And ACD-3150b-2.yaml was removed from the workspace after the agent wrote the batch,
+  When the shared apply step is asked to place the batch in the workspace,
+  Then the batch is refused with the reason that the record it changes does not exist, naming
+    ACD-3150b-2.yaml,
+  And ACD-3150b-2.yaml does not reappear in the workspace and no other file of the batch lands.
+depends_on:
+  - ACS-1900b-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals (retireContradicted changes)."
+assigned_agent: python-coder
+estimated_complexity: XS
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-2
+    contract: "A refusal kind 'changed record missing' with the path."
+expects_from:
+  ac_id: ACS-1900b-4
+  contract: "The new-or-change check against the workspace at landing time."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "A replace entry whose target is absent at landing time refuses the batch with code changed_record_missing; the step never creates a file for a replace entry."
+test_intent:
+  - clause: >-
+      the batch is refused with the reason that the record it changes does not exist, naming ACD-3150b-2.yaml
+    needs_test: true
+    reason: "Writing a replace as a plain write would re-create a deleted record as if it were new, which only a missing target shows."
+  - clause: >-
+      ACD-3150b-2.yaml does not reappear in the workspace and no other file of the batch lands
+    needs_test: true
+    reason: "Both the re-creation and a partial landing must be ruled out by inspecting the workspace."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Added by the BA, the mirror image of ACS-1900b-4. Without it, a retire or supersede the
+    person approved for a record that was meanwhile deleted or renamed would silently re-create
+    the record, so a "change" lands as a new requirement nobody reviewed as new.
+  - Decision 38 (2026-12-22): the step runs right after the agent step and before the gate,
+    so the window is "after the agent wrote the batch", not "after review".
+  - Suggested stable code: changed_record_missing.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

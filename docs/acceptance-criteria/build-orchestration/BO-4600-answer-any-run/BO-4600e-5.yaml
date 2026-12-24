@@ -1,0 +1,282 @@
+id: BO-4600e-5
+title: "A failure that needs your judgement waits at the failure gate, naming the failure and its files and offering only the answers that fit it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A partial result offers accept partial
+    Given planning run pf-20261222-4d1a's step author-ba returns a partial result that wrote
+      ACD-3200a-1 and could not write ACD-3200a-2,
+    When the run handles the result,
+    Then the run waits at the failure gate with an open failure naming the step author-ba, the
+      cause partial result and the path of ACD-3200a-1,
+    And the gate offers exactly retry, redraft, accept partial and cancel,
+    And when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the
+      gate after author-ba with it.
+
+  Scenario: A waiting result with no one to route it to offers only redraft or cancel
+    Given planning run pf-20261222-4e7b's step author-ba returns a waiting result whose request is
+      addressed to no person and to no role the install knows,
+    When the run handles the result,
+    Then the run waits at the failure gate with an open failure naming the step author-ba and the
+      cause waiting with no addressee,
+    And the gate offers exactly redraft and cancel.
+
+  Scenario: An output rejected for its content gets one automatic redraft first
+    Given the output of planning run pf-20261222-4d1a's step author-ba is rejected for its content
+      on attempt 1,
+    When the run handles the rejection,
+    Then author-ba drafts once more without asking the person,
+    And when that redraft is rejected for its content too, the run waits at the failure gate with
+      an open failure naming the rejection.
+
+  Scenario: A missing prerequisite goes to the failure gate
+    Given admission refuses planning run pf-20261222-4d1a's step author-ba because its prerequisite
+      DK-700a-2 is missing,
+    When the run handles the refusal,
+    Then the run waits at the failure gate with an open failure naming the missing prerequisite
+      DK-700a-2,
+    And accept partial is not offered.
+depends_on:
+  - BO-4600e
+  - BO-4600e-3
+  - DK-700a-2
+  - DK-900f-5
+  - DK-1100c
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch failureGate: 'the gate names the failure and its files and offers retry, redraft, accept partial and cancel, accept partial keeps what was written and continues, and a waiting result with no addressee is offered only redraft or cancel'."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 9.1 (M2 answers retry / redraft / accept_partial / cancel; the gate offers only the answers 9.3 allows) and 9.3 (which failure kinds go to M2)."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-4
+    contract: "The failure-gate question carrying the open NodeFailure and the offered answers derived from its kind."
+  - agent: python-coder
+    ac_id: ACD-2600c
+    contract: "The general failure gate that the plan-feature graph's own M2 failure points (rule check, unit reply, commit hook_failed) open."
+expects_from:
+  - ac_id: BO-4600e-3
+    contract: "The hand-over to the failure gate once retries run out, with an open NodeFailure (handling M2)."
+  - ac_id: DK-900f-5
+    contract: "The shared interaction core that raises the gate and refuses an answer it does not offer."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+it_requirements:
+  - "The failure gate's offered answers are derived from the failure kind by the one map in kernel/graphs/node_failure.py (ADR-084 sections 9.1 and 9.3): a PARTIAL result adds accept_partial, a WAITING result with no routable addressee offers only redraft and cancel, and prerequisite_missing never offers accept_partial. No gate hard-codes its own list."
+  - "USER DECISION (BrainCandy, 2026-12-23; confirms the earlier IT-PO assumption): every M2 kind whose answers section 9.3 does not fix offers retry, redraft and cancel. That covers FAILED after its retries, FAILED not retryable, prerequisite_missing, output rejected after its redraft, commit hook_failed (DK-900d-2-iii, ACD-2600c-1) and a rule check still failing after its repair rounds (DK-900d-1-i, ACD-2600a-3-ii). retry re-runs the same step on the same inputs, for example after the person fixed the files by hand. The only exceptions are a PARTIAL result, which adds accept_partial, and a WAITING result with no routable addressee, which offers only redraft and cancel."
+  - "The gate is raised through the shared interaction core (DK-900f-5) with the open NodeFailure and the offered answers in the question; an answer that is not offered is refused by the core (DK-900f-5-iv) and is not checked a second time here."
+  - "accept_partial keeps exactly the files the partial result wrote and records the step as finished with that output; nothing is redrafted or deleted."
+  - "Output rejected for its content gets exactly one automatic redraft, without asking the person, before the gate opens; the redraft runs as a new attempt (BO-4600e-2) and is independent of the M1 retry limit."
+  - "All decisions read typed result and failure fields only, never output or error text."
+test_intent:
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the step author-ba, the cause partial result and the path of ACD-3200a-1
+    needs_test: true
+    reason: "A partial result must reach M2 with the written files named, which a mapping that treats it as failed or completed loses."
+  - clause: >-
+      the gate offers exactly retry, redraft, accept partial and cancel
+    needs_test: true
+    reason: "The offer list is derived from the kind, and a fixed list would omit accept partial or offer it everywhere."
+  - clause: >-
+      when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the gate after author-ba with it
+    needs_test: true
+    reason: "Accepting a partial result must keep the written record and move on, which a redraft-like path would undo."
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the step author-ba and the cause waiting with no addressee
+    needs_test: true
+    reason: "An unroutable waiting result must be told apart from a routable one, which only an unknown addressee shows."
+  - clause: >-
+      the gate offers exactly redraft and cancel
+    needs_test: true
+    reason: "Retry and accept partial make no sense for an unroutable question, so the narrower list proves the kind-based derivation."
+  - clause: >-
+      author-ba drafts once more without asking the person
+    needs_test: true
+    reason: "The automatic redraft is a separate rule from M1 retry and is lost if rejection goes straight to the gate."
+  - clause: >-
+      when that redraft is rejected for its content too, the run waits at the failure gate with an open failure naming the rejection
+    needs_test: true
+    reason: "Exactly one redraft must happen, and a loop or a second redraft shows in the attempt folders."
+  - clause: >-
+      the run waits at the failure gate with an open failure naming the missing prerequisite DK-700a-2
+    needs_test: true
+    reason: "prerequisite_missing is M2 while the other admission codes are M3, and a single admission mapping gets one of them wrong."
+  - clause: >-
+      accept partial is not offered
+    needs_test: true
+    reason: "Offering accept partial without a partial result would let the run continue with nothing written."
+test_spec:
+  - name: test_partial_result_waits_at_the_failure_gate_naming_step_cause_and_written_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A PARTIAL result that wrote ACD-3200a-1 and not ACD-3200a-2 leaves the run waiting with an open failure (handling M2) naming author-ba, the cause partial result and the path of ACD-3200a-1."
+    proves_clause: "the run waits at the failure gate with an open failure naming the step author-ba, the cause partial result and the path of ACD-3200a-1"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_partial_result_gate_offers_exactly_retry_redraft_accept_partial_and_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The question's offered answers come from the one kind map in node_failure.py and equal the four choices in that order."
+    proves_clause: "the gate offers exactly retry, redraft, accept partial and cancel"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_accept_partial_keeps_the_written_file_and_the_run_goes_on_to_the_next_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "After the accept partial answer through the submission check, the real ACD-3200a-1 file on disk is byte-identical, nothing is redrafted or deleted, the step is recorded finished with that output and the run waits at the gate after author-ba."
+    proves_clause: "when the person answers accept partial, ACD-3200a-1 is kept and the run goes on to the gate after author-ba with it"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_waiting_result_with_no_addressee_waits_at_the_failure_gate_naming_the_cause
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A WAITING result addressed to no person and no role in the installed catalog opens the failure gate (not the question gate) with cause waiting with no addressee, decided from typed requests."
+    proves_clause: "the run waits at the failure gate with an open failure naming the step author-ba and the cause waiting with no addressee"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unroutable_waiting_gate_offers_exactly_redraft_and_cancel
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The offered answers for the unroutable waiting kind are redraft and cancel only; retry and accept partial are absent."
+    proves_clause: "the gate offers exactly redraft and cancel"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_output_rejected_for_content_gets_one_automatic_redraft_without_asking
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "After a content rejection on attempt 1 no interaction file exists and the scripted provider is called once more as a new attempt; the redraft is independent of the M1 retry limit."
+    proves_clause: "author-ba drafts once more without asking the person"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_second_content_rejection_opens_the_gate_after_exactly_one_redraft
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "When the redraft is rejected too, the failure gate opens with an open failure naming the rejection, and the attempt folders show exactly two attempts, no loop."
+    proves_clause: "when that redraft is rejected for its content too, the run waits at the failure gate with an open failure naming the rejection"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_missing_prerequisite_goes_to_the_failure_gate_naming_dk_700a_2
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Admission refusing for prerequisite_missing DK-700a-2 reaches the failure gate (M2) with the prerequisite named, while role_unavailable, assignment_invalid and limit_exceeded stay M3."
+    proves_clause: "the run waits at the failure gate with an open failure naming the missing prerequisite DK-700a-2"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_accept_partial_is_not_offered_for_a_missing_prerequisite
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "For prerequisite_missing the offered answers are retry, redraft and cancel; a submitted accept partial is refused by the core. Guards offering accept partial where nothing was written."
+    proves_clause: "accept partial is not offered"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+    must_catch:
+      - "drop the partial-result condition"
+      - "the gate always allows"
+  - name: test_failure_gate_is_reachable_through_a_real_graph_run_and_the_status_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive a real compiled graph with the scripted provider returning a partial result, then run the run command's status operation as a subprocess; it shows the waiting run with the open failure and four offered answers."
+    proves_clause: "the gate offers exactly retry, redraft, accept partial and cancel"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/node_failure.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+  - reason: 'User decision 2026-12-23: every M2 kind outside PARTIAL and unroutable WAITING offers retry, redraft and cancel, including commit hook_failed and a rule check still failing after its repair rounds; the IT-PO assumption is now a confirmed rule (it_requirements and notes).'
+    date: '2026-12-23'
+    by: BrainCandy
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; general M2 rules moved here from ACD-2600c-2 under
+  decision 39).
+  - The NodeFailure record (BO-4600e-1) carries node, kind, code, attempt and artifact_paths;
+    the gate payload's options are derived from the kind (section 9.3). An answer naming an
+    option the gate does not offer is DK-900f-5-iv's refusal. PARTIAL batches are published by
+    run_assignment (DK-700 prerequisite, section 9.10).
+  - Other M2 kinds are specified where they arise: failed after the last retry (BO-4600e-3);
+    the plan-feature route's own points, commit hook_failed (ACD-2600c-1), rule check still
+    failing after its repair rounds (ACD-2600a-3-ii) and unit reply lost (ACD-2600g-3).
+  - USER DECISION (2026-12-23): section 9.3 fixes the answers only for PARTIAL (adds
+    accept_partial) and for WAITING without an addressee (redraft or cancel). Every other M2
+    kind offers retry, redraft and cancel, including commit hook_failed and a rule check
+    still failing after its repair rounds. The criteria still assert only that accept
+    partial is not offered for those kinds.
+  - Atlas renders this question and its offered answers (BO-4600a-4); it decides neither.
+  - Run ids pf-20261222-4d1a (the flow's failureGate example) and pf-20261222-4e7b are
+    illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: failureGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

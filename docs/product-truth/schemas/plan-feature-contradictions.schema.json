@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature contradicted-criteria proposals illustrative design",
+  "description": "The existing criteria a plan-feature run contradicts, as the business analyst names them (gap G6 of the 2026-12-22 sizing audit). For each one it proposes retire, supersede or amend; the person approves or rejects each one at the business-analyst gate, and the approved changes go through the shared record writer and are committed with the new criteria in the same run (parent staged with child). No graph node or runtime validation exists yet; the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "proposals"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ac_id",
+          "change",
+          "superseded_by",
+          "reason",
+          "decision"
+        ],
+        "properties": {
+          "ac_id": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "retire",
+              "supersede",
+              "amend"
+            ]
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "string | null — the new criterion that replaces it; set only for supersede"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "approve",
+              "reject",
+              null
+            ],
+            "description": "string | null — the person's answer for this one criterion at the business-analyst gate; null until answered"
+          }
+        }
+      }
+    }
+  }
+}

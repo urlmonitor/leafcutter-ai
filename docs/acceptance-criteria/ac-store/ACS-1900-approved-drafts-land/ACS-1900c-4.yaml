@@ -1,0 +1,72 @@
+id: ACS-1900c-4
+title: "Reference: the shared apply step, what it takes, what it answers, and every refusal code"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the reference page for the shared apply step,
+  When an author of a new route reads it,
+  Then it states the step's inputs: the batch folder, the proposed set with the content hashes
+    recorded when the agent wrote the batch, the validation result and the target workspace,
+  And it states which trees a file may land in and that each file is declared new or a change,
+  And it states the answer's fields for a landing and for a refusal, and how the step ends in
+    each case,
+  And it lists every refusal code with the condition that causes it and what the caller does next,
+  And it states that the step lands bytes exactly as the agent wrote them, before the review
+    gate, lands a batch whole or not at all, never stages or commits, and never changes a
+    record's work status,
+  And it states that the reviewed files reach the branch only through the stage's commit step
+    after approval,
+  And every example answer on the page is captured from a real run of the step.
+depends_on:
+  - ACS-1900c
+  - ACS-1900a-1
+  - ACS-1900a-2
+  - ACS-1900b-5
+  - ACS-1900c-1
+  - ACS-1900c-2
+doc_links:
+  - path: docs/how-to/documentation/write-reference.md
+    relationship: related
+    status: exists
+    relevance: "Reference-page convention, if present under this name; the documentation-expert routes to reference-author."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: docs/reference/apply-proposals-step.md
+    state: to_be_created
+it_requirements:
+  - "Written per docs/how-to/documentation/write-reference.md, from the shipped step and config/apply_proposals_step.json, never from intent; the refusal-code table and exit codes are quoted from that config file."
+  - "The manifest, validation-result and answer shapes on the page match the contracts recorded on ACS-1900a-1, ACS-1900b-2, ACS-1900c-1 and ACS-1900c-2 field for field."
+  - "The commit step is linked (docs/reference/shared-commit-step.md), not described a second time."
+test_required: false
+test_rationale: "ACS-1900c-4 is the reference page for the apply_proposals step (inputs, answer fields, refusal codes and the place of the step in the flow); it is documentation checked by the documentation review against the shipped step and its config, and no executable test can observe whether reference prose is correct."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: reference-doc on ACS-1900a, ACS-1900b and ACS-1900c.
+  One reference page serves all three L1s, because they describe one step: a separate page per
+  L1 would split one answer shape and one refusal table across three pages. ACS-1900a and
+  ACS-1900b therefore have no documentation AC of their own (rationale reported to the caller).
+  Decision 38 (2026-12-22): the page describes the flow order agent -> apply step -> rule check
+  -> gate -> commit step; the apply step guarantees "exactly what the agent proposed", the
+  commit step "exactly what was reviewed".

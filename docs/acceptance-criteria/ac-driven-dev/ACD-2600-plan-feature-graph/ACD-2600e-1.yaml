@@ -1,0 +1,227 @@
+id: ACD-2600e-1
+title: "A planning run started on its own goes from the request, through the route triage picks and a commit per approved stage, to a review request"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The request becomes a run with its own workspace
+    Given a person starts a planning run from a terminal for component ac-driven-dev with the request "Show how many it-po hand-back rounds ran in the final-gate summary, so I can see when a finding stayed held."
+    When the run starts
+    Then the request is recorded with its text, its component, who submitted it and when
+    And the run has a run id, a run folder of its own and a saved place whose id equals the run id
+    And the workspace maker is asked for the run's workspace before any agent runs, and the run records the workspace path and branch it answered with
+    And every later step reads and writes only inside that workspace
+    And the run's status reads running
+
+  Scenario: Triage picks one route and the run follows it
+    Given the run above has started
+    When triage compares the request with the existing criteria
+    Then triage answers exactly one route of strategic, behavioral, technical or covered with a rationale, and the run records the route
+    And on behavioral with parent ACD-2500a the product owner does not run and the business analyst writes the criteria under ACD-2500a
+    And on strategic the product owner runs before the business analyst
+
+  Scenario: Each approved stage gets a commit of exactly its own files
+    Given the person approved the business-analyst stage, which produced 3 criteria files
+    When the stage is committed
+    Then exactly those 3 files are in the commit, under the subject "plan-feature(BA): ac-driven-dev"
+    And no other file is in the commit
+    And the stage's record names the commit
+
+  Scenario: A finished run is offered for review
+    Given the final approval of the run was committed
+    When the run delivers its work
+    Then the run's branch is on the remote and a pull request is open for it
+    And the run's status reads completed, with its end time
+depends_on:
+  - ACD-2600e
+  - BO-4500c
+  - DK-900b-3
+  - DK-900d-2
+  - DK-900e-1
+  - DK-1000b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from steps request, startRun, triage, commitStage and deliverBranch and branch behavioralRoute."
+  - path: docs/reference/shared-commit-step.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+it_requirements:
+  - "The graph lives in kernel/graphs/ beside DK-900's graph code (decision 33) and is started only through the shared run command (`leafcutter run plan-feature`, DK-900e-1); it adds no launcher or verb of its own. The request text and component reach it as route arguments; their exact argument names are an open binding of the flow's startRun step and must be agreed with DK-900e-1, not invented here."
+  - "The run folder lives under the operational log root and the checkpoint uses the existing open_checkpointer with thread_id equal to the run id; the run records the route fingerprint of the graph it started on through BO-4600e-1's mechanics."
+  - "Deterministic steps run as argv subprocesses with typed JSON answers (templates/scripts/worktree.py ensure, the shared commit step, scripts/ac_store/approve_acs.py, templates/scripts/open_pr.py); no shell runner, no Jev step, and graph code never calls pause_store.py (ADR-086 section 3)."
+  - "Every path a later node reads or writes must be taken from the workspace maker's answer; nothing may resolve a path against the process's current directory."
+  - "Each stage commit goes through the shared commit step (DK-900b-3) with exactly the stage's recorded files and the subject plan-feature(STAGE): component, where STAGE uses the JS route's stage tokens (parity, ACD-2600f-3); the stage record keeps the commit sha and the branch head after it."
+  - "Agents run through the ADR-083 runner via the thin graph node (DK-700f-1); in the first-delivery slice only the business analyst runs live and the other roles use the scripted provider, and such runs never count as switch-over proof (ACD-2600f-1)."
+  - "kernel/graphs/plan_feature.py is first created by DK-900d, the walking skeleton (decision 45; DK-900d-1, DK-900d-1-i, DK-900d-2, DK-900d-2-ii, DK-900d-2-iii and DK-900d-3 declare it). This AC extends that same file afterwards: the shared declaration is layering on DK-900d's graph, not a conflict. Build after DK-900d and keep its behaviour."
+test_intent:
+  - clause: the request is recorded with its text, its component, who submitted it and when
+    needs_test: true
+    reason: The request record is written by the start node, and a missing field would leave the run unattributable.
+  - clause: the run has a run id, a run folder of its own and a saved place whose id equals the run id
+    needs_test: true
+    reason: A checkpoint thread that differs from the run id would make every later resume miss its place.
+  - clause: the workspace maker is asked for the run's workspace before any agent runs, and the run records the workspace path and branch it answered with
+    needs_test: true
+    reason: The ordering of ensure before any agent and the recording of its answer are wiring that a step log can verify.
+  - clause: every later step reads and writes only inside that workspace
+    needs_test: true
+    reason: A path resolved against the session directory is the KI-ACD-20261022 class of defect, which a run started from another directory exposes.
+  - clause: the run's status reads running
+    needs_test: true
+    reason: The initial status is written by the start node and a wrong value would mislead the run command's status read.
+  - clause: triage answers exactly one route of strategic, behavioral, technical or covered with a rationale, and the run records the route
+    needs_test: true
+    reason: The graph must validate and record the route, and an unknown value must not pass silently.
+  - clause: on behavioral with parent ACD-2500a the product owner does not run and the business analyst writes the criteria under ACD-2500a
+    needs_test: true
+    reason: The behavioral edge skips the product owner and passes the parent, both of which wrong routing would break.
+  - clause: on strategic the product owner runs before the business analyst
+    needs_test: true
+    reason: The strategic edge order is routing logic that the step log of a run reveals.
+  - clause: 'exactly those 3 files are in the commit, under the subject "plan-feature(BA): ac-driven-dev"'
+    needs_test: true
+    reason: The file list and subject are assembled from run state and the stage token, and a workspace-wide add would commit stray files.
+  - clause: no other file is in the commit
+    needs_test: true
+    reason: Committing unrelated files is the defect surgical stage commits exist to prevent.
+  - clause: the stage's record names the commit
+    needs_test: true
+    reason: The recorded sha is what resume and the branch check rely on, so a missing write breaks later behaviour.
+  - clause: the run's branch is on the remote and a pull request is open for it
+    needs_test: true
+    reason: Delivery runs the shared open-PR step and must read its typed answer, which a stubbed step can observe.
+  - clause: the run's status reads completed, with its end time
+    needs_test: true
+    reason: The final status and end time are written by the delivery node and a wrong edge would leave the run running.
+delivers_to:
+  agent: python-coder
+  contract: "Each committed stage in run state: {stage: str (JS stage token, e.g. BA), commit: str (full sha), branch: str, head_after_commit: str (full sha), files: [str] (repo-relative paths committed)}; ACD-2600b-3 compares head_after_commit of the last stage with the branch head on resume."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600e-1-i
+  - ACD-2600e-1-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FIRST-DELIVERY SLICE (priority high, ACD-2600 notes): this is the end-to-end path of
+  the walking skeleton.
+
+  FLOW: steps request, startRun, triage, commitStage, deliverBranch; branch
+  behavioralRoute. Strategic-route stages are each specified elsewhere (design stages
+  ACD-2600d-1, product owner and tree plan ACD-2600g-1, analyst units ACD-2600g-2, gates
+  ACD-2600a-*).
+
+  DK (cited, not restated): DK-900e-1 (the one run command returns the run id at once,
+  whoever started it), DK-1000b-1 (a Claude Code session only starts and follows the run;
+  the flow's request clause "a Claude Code session only starts the run without relaying
+  any result or answer"), DK-900d-2 (approving saves the stage before the next step),
+  DK-900b-3 (the one shared commit step). BO-4500c: open_pr.py delivers the PR.
+
+  TECHNICAL READING. Entry `leafcutter run plan-feature`; run folder under the
+  operational log root; checkpoint thread_id = run id; `worktree.py ensure` runs as
+  part of startRun (ensureWorkspace was merged into startRun to stay within 20 steps);
+  commit_changes.py --supervised --run with subject plan-feature(STAGE): component; the
+  stage token vocabulary must match the JS route's (parity, ACD-2600f-3). Example
+  request text is mock record req-20261025-2; parent ACD-2500a is illustrative.
+
+  The run records the route fingerprint of the graph it started on (ADR-084 9.5 / 9.7;
+  the flow's startRun scenario said "graph version" until 2026-12-22 and now says route
+  fingerprint, matching the mock dataset). The record and its check on resume are
+  BO-4600e-1 / BO-4600e-1-i; the criteria here do not restate them.
+
+  EDGE CASES: technical route ACD-2600e-1-i; covered route ACD-2600e-1-ii.
+
+  Flow back-links: request, startRun, triage, behavioralRoute, commitStage and
+  deliverBranch list ACD-2600e-1 in their implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: behavioralRoute
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: commitStage
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - GateDecision
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: deliverBranch
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - PlanningRun
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: request
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Request
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: startRun
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: triage
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-21'

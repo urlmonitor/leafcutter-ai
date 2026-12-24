@@ -1,0 +1,156 @@
+id: BO-4600a-5
+title: "A run stopped by a failure you must fix shows which step failed, why, what to do, and that it can be restarted"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 stopped as failed and restartable at its step author-ba
+    because the provider codex was unavailable, with the remedy "The codex provider is
+    unavailable; switch the business-analyst provider in config or restore it, then run
+    leafcutter resume.",
+  And build run gr-build-0311 failed with no restartable failure,
+  When the person opens the Atlas run screen,
+  Then pf-20261222-7e20 shows the state failed, marked restartable, the step author-ba, the cause
+    provider unavailable with the provider codex, and the remedy in full,
+  And pf-20261222-7e20 offers a restart action,
+  And gr-build-0311 shows the state failed and offers no restart action.
+depends_on:
+  - BO-4600a
+  - BO-4600a-1
+  - BO-4600e-1
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch restartableStop: 'The run stops as failed but restartable, naming the failure and its remedy'."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: "Section 1.1: the six run states; there is no seventh 'restartable' state."
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600b-2
+    contract: "The restart action shown only for a run whose open failure is restartable."
+expects_from:
+  ac_id: BO-4600e-1
+  contract: "Run status with state failed and the open NodeFailure (restartable, node, kind, provider, remedy)."
+declared_files:
+  - path: leafcutter-web/components/runs/failure-panel.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-actions.tsx
+    state: to_be_created
+it_requirements:
+  - "The restart action is offered when run status says the run can be continued: a failed run whose open failure has restartable true, or a run the status reports as can_continue (DK-900f-2); the decision reads those typed fields only, never the state text or the remedy text."
+  - "The state shown is the run list's state (failed); restartable is shown as a mark on the failure, never as a seventh state (ADR-085 section 1.1, ADR-084 section 9.7)."
+  - "A failed run without a restartable failure, including one shown as failed with a refusal code such as stale_route, offers no restart action."
+test_intent:
+  - clause: >-
+      pf-20261222-7e20 shows the state failed, marked restartable, the step author-ba, the cause provider unavailable with the provider codex, and the remedy in full
+    needs_test: true
+    reason: "The restartable mark and the provider come from the failure record, not the state, so a state-only renderer drops them."
+  - clause: >-
+      pf-20261222-7e20 offers a restart action
+    needs_test: true
+    reason: "The restart action depends on a typed flag, and a missing action leaves a fixable run stuck."
+  - clause: >-
+      gr-build-0311 shows the state failed and offers no restart action
+    needs_test: true
+    reason: "Offering restart for every failed run is the obvious wrong implementation, and only a non-restartable failed run catches it."
+test_spec:
+  - name: test_restartable_failed_run_shows_state_mark_step_cause_provider_and_remedy
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "pf-20261222-7e20 shows state failed, a restartable mark on the failure (not a seventh state), step author-ba, cause provider unavailable, provider codex and the remedy in full."
+    proves_clause: "pf-20261222-7e20 shows the state failed, marked restartable, the step author-ba, the cause provider unavailable with the provider codex, and the remedy in full"
+    code_file: leafcutter-web/components/runs/failure-panel.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_restartable_run_offers_a_restart_action
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A failed run whose open failure has restartable true offers one restart action; a run reported can_continue offers it too."
+    proves_clause: "pf-20261222-7e20 offers a restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_failed_run_without_a_restartable_failure_offers_no_restart_action
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "gr-build-0311 failed with no restartable failure, and a failed run with refusal code stale_route, show state failed and no restart action; the decision reads the typed flags only, so remedy or state text that mentions restart changes nothing."
+    proves_clause: "gr-build-0311 shows the state failed and offers no restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+    must_catch:
+      - "drop the restartable condition"
+      - "drop the can_continue condition"
+      - "the gate always allows"
+  - name: test_failed_run_screen_is_reachable_with_both_runs_from_a_stub_run_command
+    target_dir: leafcutter-web/__tests__/bo-4600a-5/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the runs page from a stub run command listing pf-20261222-7e20 and gr-build-0311; assert the restart action appears on the first only."
+    proves_clause: "pf-20261222-7e20 offers a restart action"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/failure-panel.tsx
+  - leafcutter-web/components/runs/run-actions.tsx
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The state shown is "failed" (one of the six states of DK-900e-2); "restartable" is the
+    failure's flag, not a state (ADR-084 section 9.7). BO-4600a notes say "state as DK-900e-2
+    maps it (including failed and restartable)"; DK-900e-2's six states have no restartable
+    state and its status carries no failure. Reported to the caller.
+  - Which runs offer a restart: a failed run whose open failure is restartable (this AC) and a
+    run whose process died with no pending question (DK-900f-2's can_continue). Both go through
+    BO-4600b-2's continue endpoint. A blocked run shown as failed with a refusal code
+    (DK-900e-2: stale_route etc.) offers no restart unless DK changes it (decision 34).
+  - Flow back-link: restartableStop.implements lists BO-4600a-5 (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'
