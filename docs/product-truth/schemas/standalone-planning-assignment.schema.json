@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CLI assignment of a standalone planning role",
+  "description": "One contract for the planning roles. Which of the input fields a role takes, all of them required, is the role profile's data; the runner refuses a missing or a further one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "goal",
+    "role_policy",
+    "limits"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "ac-triage",
+        "pt-classifier",
+        "mock-data-author",
+        "mockup-author",
+        "flow-author",
+        "product-owner",
+        "it-po",
+        "test-designer"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "classification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mock_data": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+    },
+    "mockups": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+      }
+    },
+    "handoff": {
+      "type": "object"
+    },
+    "pre_pass_report": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "read_roots",
+        "write_mode"
+      ],
+      "properties": {
+        "read_roots": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "write_mode": {
+          "type": "string",
+          "const": "proposal-only"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reads",
+        "tokens",
+        "seconds"
+      ],
+      "properties": {
+        "reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

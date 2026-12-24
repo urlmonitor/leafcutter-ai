@@ -27,8 +27,9 @@ from kernel.standalone_agent.families.build_checks import (
 )
 from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
 from kernel.standalone_agent.invocation import new_invocation
-from kernel.standalone_agent.paths import ensure_within_read_roots, resolve_in_workspace
+from kernel.standalone_agent.paths import ensure_within_read_roots
 from kernel.standalone_agent.families.profiles import RoleProfile
+from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.read_budget import ReadLedger
 
 __all__ = ["EXTRA_SCHEMAS", "admit", "check", "provider_inputs", "publish"]
@@ -39,28 +40,7 @@ _AC_ROOT = "docs/acceptance-criteria"
 _INPUT_FIELDS = ("ac", "component", "criteria", "targets", "supplied_tests")
 
 
-class _Sources:
-    """Reads consumer files inside the granted read area, charging the read budget."""
-
-    def __init__(self, workspace: Path, read_roots: list[str], ledger: ReadLedger) -> None:
-        """Hold the resolved workspace, the granted read roots and the read budget."""
-        self.workspace, self.read_roots, self.ledger = workspace, read_roots, ledger
-
-    def read(self, relative: str, label: str) -> str:
-        """Return one permitted file's text with its line endings, or refuse admission."""
-        path = resolve_in_workspace(self.workspace, relative, label=label)
-        ensure_within_read_roots(self.workspace, path, self.read_roots, label=label)
-        if not path.is_file():
-            fail_admission(f"Missing {label} '{relative}'. No provider started.")
-        self.ledger.charge(relative)
-        try:
-            with path.open(encoding="utf-8", newline="") as handle:
-                return handle.read()
-        except (OSError, UnicodeError) as exc:
-            fail_admission(f"Cannot read {label} '{relative}': {exc}")
-
-
-def _record(sources: _Sources, ac_id: str) -> tuple[str, dict[str, Any]]:
+def _record(sources: Sources, ac_id: str) -> tuple[str, dict[str, Any]]:
     """Load the one stored criterion record named ``<ac_id>.yaml``: its text and content."""
     matches = sorted((sources.workspace / _AC_ROOT).rglob(f"{ac_id}.yaml"))
     if len(matches) != 1:
@@ -93,7 +73,7 @@ def _check_record(record: dict[str, Any], payload: dict[str, Any]) -> None:
         fail_admission(f"The assignment's criteria do not match the record of {payload['ac']}")
 
 
-def _target_texts(sources: _Sources, targets: list[str]) -> dict[str, str]:
+def _target_texts(sources: Sources, targets: list[str]) -> dict[str, str]:
     """Check every target, then read those that exist; a new target is empty."""
     for target in targets:
         if not target.endswith(".py") or not is_permitted(sources.workspace, target):
@@ -122,7 +102,7 @@ def _check_has_test(texts: dict[str, str]) -> None:
         fail_admission("No supplied test file defines a test. No provider started.")
 
 
-def _supplied(sources: _Sources, profile: RoleProfile, supplied: list[str]) -> dict[str, str]:
+def _supplied(sources: Sources, profile: RoleProfile, supplied: list[str]) -> dict[str, str]:
     """Check the role's prerequisite on supplied tests and read them."""
     if not profile.needs_supplied_tests:
         if supplied:
@@ -164,7 +144,7 @@ def admit(
     if output_target == workspace:
         fail_admission("The output directory must not be the workspace root")
     ledger = ReadLedger(limit=int(request["limits"]["reads"]))
-    sources = _Sources(workspace, list(request["role_policy"]["read_roots"]), ledger)
+    sources = Sources(workspace, list(request["role_policy"]["read_roots"]), ledger)
 
     ac_id = payload["ac"]
     record_text, record = _record(sources, ac_id)
@@ -197,6 +177,7 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 21:00 [python-coder]: The source reader moved to families.sources. (#DK-700a-5-x)
 # - 2026-12-24 18:00 [python-coder]: Targets and supplied tests are checked as the files they
 #   name and inside the read area; criteria must match the record; sources are hashed.
 #   Checks moved to build_checks. (#DK-700a-5-xi)

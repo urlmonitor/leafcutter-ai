@@ -132,6 +132,46 @@
                 "standalone_agent":  "portable"
             }
         },
+        "standalone-planning-validators": {
+            "_comment": "DK-700a-5-x ships the product-truth validators and the schemas the planning roles are checked against.",
+            "live_dir": "docs/product-truth",
+            "template_dir": "docs/product-truth",
+            "items": {
+                "scripts/apply_flow_backlinks.py": "portable",
+                "scripts/generate_product_truth.py": "portable",
+                "scripts/product_ownership.py": "portable",
+                "scripts/product_truth_bounds.py": "portable",
+                "scripts/product_truth_checks.py": "portable",
+                "scripts/product_truth_contract_policy.py": "portable",
+                "scripts/product_truth_contract_render.py": "portable",
+                "scripts/product_truth_contract_sources.py": "portable",
+                "scripts/product_truth_contracts.py": "portable",
+                "scripts/product_truth_dependencies.py": "portable",
+                "scripts/product_truth_derivations.py": "portable",
+                "scripts/product_truth_descriptions.py": "portable",
+                "scripts/product_truth_drift_checks.py": "portable",
+                "scripts/product_truth_example_checks.py": "portable",
+                "scripts/product_truth_flow_fields.py": "portable",
+                "scripts/product_truth_index_checks.py": "portable",
+                "scripts/product_truth_label_checks.py": "portable",
+                "scripts/product_truth_outcome.py": "portable",
+                "scripts/product_truth_shapes.py": "portable",
+                "scripts/product_truth_text.py": "portable",
+                "scripts/product_truth_trigger_scope.py": "portable",
+                "scripts/universal_rule_check.py": "portable",
+                "scripts/validate_product_truth.py": "portable",
+                "schemas/ac-triage-output.schema.json": "portable",
+                "schemas/pt-classifier-output.schema.json": "portable",
+                "schemas/design-prepass-report.schema.json": "portable",
+                "schemas/flow.schema.json": "portable",
+                "schemas/mock-data.schema.json": "portable",
+                "schemas/mockup.schema.json": "portable",
+                "schemas/standalone-planning-assignment.schema.json": "portable",
+                "schemas/standalone-planning-input.schema.json": "portable",
+                "schemas/standalone-planning-output.schema.json": "portable",
+                "schemas/standalone-planning-handoff.schema.json": "portable"
+            }
+        },
         "standalone-run-list": {
             "_comment": "DK-900e-2 ships the run list and status, file by file, through the same standalone phase.",
             "live_dir": "kernel",
@@ -153,6 +193,34 @@
                 "observability/__init__.py": "portable",
                 "observability/correlation.py": "portable",
                 "observability/tracer.py": "portable"
+            }
+        },
+        "standalone-planning-contract-modules": {
+            "_comment": "DK-700a-5-x: what the product-truth model contracts import, and the deny rules' matcher.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "memory/__init__.py": "portable",
+                "memory/index.py": "portable",
+                "memory/models.py": "portable",
+                "memory/port.py": "portable",
+                "memory/record_sections.py": "portable",
+                "providers/__init__.py": "portable",
+                "providers/base.py": "portable",
+                "providers/fakes.py": "portable",
+                "observability/deny_globs.py": "portable"
+            }
+        },
+        "standalone-planning-knowledge-models": {
+            "_comment": "DK-700a-5-x: the knowledge models named by product-truth contracts.",
+            "live_dir": "knowledge",
+            "template_dir": "knowledge",
+            "items": {
+                "__init__.py": "portable",
+                "answer_models.py": "portable",
+                "contracts.py": "portable",
+                "errors.py": "portable",
+                "query_models.py": "portable"
             }
         }
     }

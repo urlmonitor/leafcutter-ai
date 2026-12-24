@@ -28,9 +28,11 @@ from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext, author
 from kernel.standalone_agent.families import build_authors
+from kernel.standalone_agent.families.planning import authors as planning_authors
 from kernel.standalone_agent.ba.claude_host import evidence_label
 from kernel.standalone_agent.ba.scripted import build_proposals
 from kernel.standalone_agent.families.build_case import BuildCase
+from kernel.standalone_agent.families.planning.case import PlanningCase
 from kernel.standalone_agent.errors import fail_provider_unavailable
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.parent_lookup import ParentMeta
@@ -85,8 +87,22 @@ def _build(
     return payload, files, usage, {"source_ac": case.ac, "source_hash": case.source_hash}
 
 
+def _planning(
+    profile: RoleProfile, provider: str, case: PlanningCase, context: LiveContext,
+    output_schema: dict[str, Any],
+) -> Authored:
+    """Run a planning specialist's author."""
+    if provider == "claude":
+        payload, files, usage = planning_authors.live(profile, case, context, output_schema)
+    else:
+        payload, files, usage = planning_authors.scripted(profile, case)
+    return payload, files, usage, {"source_hash": case.source_hash}
+
+
 #: One author per role family. A new family is one function and one entry.
-_FAMILIES: dict[str, Callable[..., Authored]] = {"ba": _ba, "build": _build}
+_FAMILIES: dict[str, Callable[..., Authored]] = {
+    "ba": _ba, "build": _build, "planning": _planning,
+}
 
 
 def run_provider(
@@ -99,7 +115,7 @@ def run_provider(
         invocation: The validated CapabilityInvocation this result answers; its capability
             selects the role family.
         inputs: That family's admitted inputs. Business analyst: nodes, flow_ctx, parent,
-            mock_data, context. Build roles: case, context, output_schema.
+            mock_data, context. Build and planning roles: case, context, output_schema.
 
     Returns:
         tuple[CapabilityResult, list[Any]]: The completed result and the actual proposed
@@ -142,6 +158,7 @@ def run_provider(
 # - 2026-12-23 11:51 [python-coder]: The claude note comes from
 #   claude_host.evidence_label(), so a declared recorded transport is labelled
 #   recorded-boundary evidence, not live. (#DK-700d-3-ii)
+# - 2026-12-24 21:00 [python-coder]: The planning family's author. (#DK-700a-5-x)
 # - 2026-12-24 12:04 [python-coder]: Authors are selected by role family from the invocation's
 #   capability; test-writer and python-coder run here too. (#DK-700a-5-xi)
 # ====================================================================

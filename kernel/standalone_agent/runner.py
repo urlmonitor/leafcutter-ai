@@ -9,7 +9,7 @@ BUSINESS CONTEXT: DK-700a-1 through DK-700a-4, DK-700f-2 and DK-700a-2-ii. The c
     call), never as new fields added to the supplied assignment.
 ARCHITECTURE: The one Python API this package exposes: run_assignment(). The stages are the
     same for every role; the role's profile (kernel.standalone_agent.families.profiles) selects a family
-    module (ba_family, build_family) for admission, provider inputs, checks and publication.
+    module (ba_family, build_family, planning.family) for admission, provider inputs, checks and publication.
     Effective rights are computed at admission and again around the provider call and the
     publication. Every step raises a
     typed StandaloneAgentError subclass (AdmissionError / ProviderUnavailableError /
@@ -31,6 +31,7 @@ from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent import catalog, schemas
 from kernel.standalone_agent.families import ba_family, build_family
+from kernel.standalone_agent.families.planning import family as planning_family
 from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, Candidate
 from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.effective_rights import role_rights
@@ -51,12 +52,20 @@ logger = logging.getLogger(__name__)
 #: Roles this build actually ships a specialist for.
 SUPPORTED_ROLES = tuple(PROFILES)
 
-_FAMILIES: dict[str, ModuleType] = {"ba": ba_family, "build": build_family}
+_FAMILIES: dict[str, ModuleType] = {
+    "ba": ba_family, "build": build_family, "planning": planning_family,
+}
 
 
 def proposal_files(result: CapabilityResult, role: str = "business-analyst") -> list[str]:
-    """Narrow the kernel's opaque JSON to the role's nonempty proposal list."""
-    files = (result.output_payload or {}).get(PROFILES[role].files_key)
+    """Narrow the kernel's opaque JSON to the role's nonempty proposal list.
+
+    A role that only decides lists no file: the runner writes its one decision file.
+    """
+    profile = PROFILES[role]
+    if profile.decision_file:
+        return [profile.decision_file]
+    files = (result.output_payload or {}).get(profile.files_key)
     if not isinstance(files, list) or not files or not all(isinstance(item, str) for item in files):
         fail_output_rejected("Expected a list of proposal filenames")
     return cast(list[str], files)
@@ -120,7 +129,7 @@ def admit_assignment(
         fail_admission("A non-empty goal is required")
     if "required_rule" in assignment:
         fail_admission("Additional rule resolution is unavailable in supplied-input mode")
-    role_rights(entry, request["role_policy"], provider)
+    role_rights(entry, request["role_policy"], provider, profile.rights)
     loaded = {name: schemas.load_schema(install_root, name)
               for name in (profile.output_schema, "cli-result", *family.EXTRA_SCHEMAS)}
 
@@ -147,7 +156,7 @@ def _check_rights(admitted: AdmittedRun, provider: str) -> None:
     """Check the rights again, against the declarations installed right now."""
     roles = catalog.load_catalog(admitted.install_root)["roles"]
     entry = roles.get(admitted.request["role"], {})
-    role_rights(entry, admitted.request["role_policy"], provider)
+    role_rights(entry, admitted.request["role_policy"], provider, admitted.profile.rights)
 
 
 def produce_candidate(admitted: AdmittedRun, provider: str) -> Candidate:
@@ -263,6 +272,8 @@ def run_assignment(
 # - 2026-12-24 12:04 [python-coder]: Stages are role-independent; role differences come from
 #   profiles and family modules, and effective rights are computed around each stage.
 #   (#DK-700a-5-vii, #DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: Added the planning family; required rights come from the
+#   profile. (#DK-700a-5-x)
 # - 2026-12-24 21:00 [python-coder]: A revocation found at publication is a rejected output,
 #   because the provider had already run. (#DK-700a-5-vii)
 # ====================================================================

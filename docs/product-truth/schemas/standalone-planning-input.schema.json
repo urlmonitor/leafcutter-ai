@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Input payload of a standalone planning invocation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "ac-triage",
+        "pt-classifier",
+        "mock-data-author",
+        "mockup-author",
+        "flow-author",
+        "product-owner",
+        "it-po",
+        "test-designer"
+      ]
+    },
+    "request": {
+      "type": "string",
+      "minLength": 1
+    },
+    "component": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+    },
+    "classification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mock_data": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+    },
+    "mockups": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"
+      }
+    },
+    "handoff": {
+      "type": "object"
+    },
+    "pre_pass_report": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
