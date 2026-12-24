@@ -25,6 +25,7 @@ criteria: |
   And no trace is sent and the run carries no error caused by the tracing service.
 depends_on:
   - DK-900g-2
+  - DK-900e-1
   - DK-900e-2-iii
 doc_links:
   - path: docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
@@ -75,6 +76,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900e-1 written down, because the person starts a run here; the order was only inherited through DK-900e-2-iii and DK-900e-2, which no longer depends on DK-900e-1. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
 superseded_by: null
 covered_by: []
 implemented_by: []

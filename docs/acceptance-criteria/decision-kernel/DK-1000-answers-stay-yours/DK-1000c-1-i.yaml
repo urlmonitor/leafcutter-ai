@@ -43,7 +43,8 @@ declared_files:
 - path: kernel/graphs/run_control.py
   state: to_be_created
 it_requirements:
-- 'One function builds the where-to-answer block for any waiting person interaction, graph run or decision run: always the terminal answer command with the exact text to type, Atlas only when the install''s Atlas-can-answer fact is true. Status, the wait''s wake-up, the kernel''s own waiting_human answer and the terminal answer command all take the block from that function; no caller composes its own.'
+- 'The where-to-answer block comes from the one function DK-900e-2 builds in kernel/graphs/run_control.py, for a decision run as for a graph run; this record applies it to decision runs and adds no second function. Status, the wait''s wake-up, the kernel''s own waiting_human answer and the terminal answer command all take the block from it; no caller composes its own.'
+- 'Shape: {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}. terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true. This record comes after DK-900f-1, so terminal is always set and reason is null in both of its cases.'
 - Whether Atlas can take answers is read from one install-level fact that Atlas's run-endpoint tree will provide; an absent fact means it cannot, which is today's state for every install. The value is never hard-coded true; tests set the fact with a fixture.
 - The block names no agent session and carries no field or command a session could use to answer.
 - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason; the same operation returns the same object whichever caller runs it (ADR-085 section 1.4).
@@ -66,15 +67,9 @@ delivers_to:
 - agent: python-coder
   ac_id: DK-1000e-3
   contract: 'The one where-to-answer text per install: the terminal answer command always, Atlas only where it can take answers.'
-- agent: python-coder
-  ac_id: DK-900e-2
-  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function,
-    with atlas null unless the install''s Atlas-can-answer fact is true; carried in status unchanged.'
-- agent: python-coder
-  ac_id: DK-900e-3
-  contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function,
-    with atlas null unless the install''s Atlas-can-answer fact is true; carried in the wake-up unchanged.'
 expects_from:
+- ac_id: DK-900e-2
+  contract: 'The one function that builds the where-to-answer block {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}. terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true.'
 - ac_id: DK-1000c-1
   contract: Decision runs in the run list and status, with pending interactions and their packets.
 origin_agent: business-analyst
@@ -93,6 +88,15 @@ amended_by:
 - reason: 'ADR-084 alignment sweep (2026-12-22): note added that BO-4600b-1 (Planning Flow branch) delivers the "Atlas can take the answer" install fact this record reads. Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
   date: '2026-12-22'
   by: adr-alignment
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): the contract with DK-900e-2 is turned round. DK-900e-2 is built before this record (DK-1000c-1 depends on it), so it could never receive the where-to-answer function from here; it brings the one function and this record applies it to decision runs. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
+- reason: 'IT PO (2026-12-23), turned order with DK-900e-2: the function is taken from DK-900e-2 instead of being built here, its terminal part can be null with a reason, and delivers_to DK-900e-3 is removed because that record takes the block from DK-900e-2. Readiness approved to reviewed because it_requirements and contracts changed; the user approves again. Title, criteria, test_intent and test_spec unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -118,8 +122,11 @@ test_spec:
   framework: pytest
   type: unit
   angle: discrimination
-  description: 'Fixture sets the install fact "Atlas can answer" absent, then False. Status of run-7c7d6474612b438b has where_to_answer = {terminal: {command: the exact text to type}, atlas: null} and the serialized block contains no "Atlas".'
-  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command, with the exact command to type, and Atlas is not mentioned
+  description: 'Fixture sets the install fact "Atlas can answer" absent, then False, with the command
+    table holding the answer entry. Status of run-7c7d6474612b438b has where_to_answer = {terminal: {command:
+    the exact text to type}, atlas: null, reason: null} and the serialized block contains no "Atlas".'
+  proves_clause: in case A the only place named for answering q-approve-7c7d is the terminal answer command,
+    with the exact command to type, and Atlas is not mentioned
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
@@ -156,7 +163,7 @@ test_spec:
   code_file: kernel/standalone_agent/cli.py
 test_design_authorship:
   step: test-designer
-  date: '2026-12-22'
+  date: '2026-12-23'
 test_design_opened_files:
 - kernel/persistence/base.py
 - kernel/persistence/run_store.py

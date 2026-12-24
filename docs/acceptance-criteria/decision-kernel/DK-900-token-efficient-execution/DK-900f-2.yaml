@@ -23,6 +23,7 @@ criteria: |
   And no new run is created.
 depends_on:
 - DK-900f
+- DK-900e-1
 - DK-900e-2
 doc_links:
   - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
@@ -87,6 +88,12 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): continue is mapped to §9.4 resume (only restart verb, no --from), running the §9.5 route-fingerprint check (refusal changes nothing) and then worktree ensure before any node; the interrupted step re-runs as its next attempt unless its attempt folder holds a COMPLETED result.json, which is adopted (§9.6). Added as it_requirements and a terminology note; the word "continue" in the criteria is kept. roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900e-1 written down, because this record continues a run whose own process ended, and DK-900e-1 brings that process; the order was only inherited through DK-900e-2, which no longer depends on DK-900e-1. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO closing round (2026-12-23): note added that the resume entry in the command table of DK-900e-2 comes with this record. A note on where existing behaviour is registered, no new behaviour; all other fields and the approval unchanged.'
+    date: '2026-12-23'
+    by: it-po
 superseded_by: null
 covered_by:
 - DK-900f-2-i
@@ -101,6 +108,9 @@ notes: |
   TERMINOLOGY (2026-12-22): the word "continue" in these criteria is kept; it means ADR-084
   Amendment 1 §9.4 "resume" (`leafcutter resume <run-id>`), with the §9.5 fingerprint check
   and worktree ensure before any node and the §9.6 attempt-folder adoption rule.
+  COMMAND TABLE (IT PO, 2026-12-23): this record builds `leafcutter resume`, so its entry in the one
+  command table of DK-900e-2 (kernel/graphs/run_control.py) comes with it, in the same change that makes
+  the command work. From then on status and the wake-up (DK-900e-3) name the resume command.
 test_spec:
 - name: test_status_of_killed_worker_reports_process_not_alive_and_can_continue
   target_dir: tests/kernel/integration/

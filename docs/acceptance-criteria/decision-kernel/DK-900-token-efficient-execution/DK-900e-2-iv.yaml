@@ -1,0 +1,577 @@
+id: DK-900e-2-iv
+title: A decision run in the run list says what it is about, whom and what it waits for, and what has
+  happened in it so far
+component: decision-kernel
+components:
+- decision_kernel
+- atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds these decision runs, each started through /leafcutter:
+    - run-7c7d6474612b438b, started with the request "Decide how decision records are filed."
+      and a second line "Compare JSON and YAML.", which asked the agent session for research,
+      received it, and is now waiting for the person on its approval question q-approve-7c7d;
+    - run-2b4c6d8e0f1a3b5c, waiting for an evidence summary it asked the agent session for;
+    - run-6d8e0f1a2b3c4d5e, whose only question the person has answered and which is still
+      working with that answer;
+    - run-5c6d7e8f9a0b1c2d, started with a one-line request of 300 characters, which stopped
+      because nothing available could take the request on;
+    - run-4e5f6a7b8c9d0e1f, which ended with only a part of the result it was asked for, because
+      it would have had to ask for the same evidence a second time;
+    - run-0a1b2c3d4e5f6a7b, recorded before decision runs recorded a name,
+  When an agent session and a terminal each ask for the run list and for the status of
+    run-7c7d6474612b438b and of run-5c6d7e8f9a0b1c2d,
+  Then the list entry of run-7c7d6474612b438b gives, next to its state (DK-900e-2) and its run
+    kind (DK-1000c-1), the name "Decide how decision records are filed.", the person as the one
+    it waits for, the first line of the text of q-approve-7c7d, the time it was started and the
+    time of its last change, which is the time its state last changed: here the time it asked
+    q-approve-7c7d, however often its record was read or written after that,
+  And the entry of run-2b4c6d8e0f1a3b5c names the agent session as the one it waits for and an
+    evidence summary as the work it waits for,
+  And the entry of run-6d8e0f1a2b3c4d5e reads "running" and names no open question,
+  And the entry of run-5c6d7e8f9a0b1c2d reads "failed" with the reason the run recorded, and its
+    name is the first 100 characters of its request followed by "...",
+  And the entry of run-4e5f6a7b8c9d0e1f reads "failed", never "completed", with the reason the run
+    recorded for ending with a part only,
+  And the entry of run-0a1b2c3d4e5f6a7b gives its run id as its name,
+  And the status of run-7c7d6474612b438b gives, besides its open question (DK-900e-2), what
+    happened in the run so far that a person can follow (started, work asked for, work received,
+    question asked, question answered, ended), each with its time and in the order it happened:
+    here started, research asked for, research received, question asked, and none of the kernel's
+    internal bookkeeping,
+  And the status of run-5c6d7e8f9a0b1c2d reads "failed" and gives the reason the run recorded, the
+    same one as its list entry,
+  And both callers receive the same answers.
+depends_on:
+- DK-900e-2
+doc_links:
+- path: docs/acceptance-criteria/decision-kernel/DK-1000-answers-stay-yours/DK-1000c-1.yaml
+  relationship: related
+  status: exists
+  relevance: Holds the run kind "decision" and the place where new decision runs are stored; both are referred to here, not repeated.
+- path: kernel/service.py
+  relationship: related
+  status: exists
+  relevance: Where a decision run's record is created at start; it records no name today.
+- path: kernel/persistence/base.py
+  relationship: related
+  status: exists
+  relevance: The run record (created_at, updated_at, status) and the event log the answers are read from.
+- path: docs/how-to/run-the-decision-kernel.md
+  relationship: context
+  status: exists
+  relevance: How a decision run is started, and the setting that says where decision runs are stored today.
+- path: docs/architecture/components/decision-kernel.md
+  relationship: describes
+  status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+- path: kernel/graphs/run_control.py
+  state: to_be_created
+- path: kernel/graphs/run_states.json
+  state: to_be_created
+- path: kernel/persistence/base.py
+  state: existing
+- path: kernel/service.py
+  state: existing
+it_requirements:
+- 'Name and run kind are recorded at start: RunRecord (kernel/persistence/base.py) gains the optional fields name and run_kind, default None, written by the kernel service when it creates the run record. extra=forbid stays and an earlier run.json still loads. The field run_kind is the one DK-1000c-1 needs; DK-1000c-1 uses it and adds no second one.'
+- 'The name is taken from the full request text, not from the run.started event: the first non-empty line without surrounding spaces, and for a line longer than 100 characters its first 100 characters followed by "...". A record without a name is shown under its run id, also when its run.started event holds the request text, as the criteria say.'
+- 'The run kind of a run recorded without one is "decision" when its first event is run.started and names the record''s own root task and a work item, the mark every stored run of the kernel service carries (seen in all four stored runs). It is never guessed from the shape of the run id. A record without that mark and without a recorded kind has run_kind null.'
+- 'Open and closed: an interaction is closed when it has a ledger entry, or when a recorded interaction.repair_exhausted event names it (the kernel then drops it from its queue without a ledger entry); every other one is open. A faulty answer that may still be repaired keeps the same interaction id and stays open.'
+- 'Whom the run waits on (status and waiting_on): the kernel waits only on the head of its queue, and an answer to anything behind it is refused. The queue itself is not in the run files; the stored status is, and it is written when the kernel stops, so it tells the party at the head. For a stored waiting_human or waiting_host the run waits on the oldest open interaction of that party, by the number of its interaction.opened event. A question for the person behind open work for the agent session therefore leaves the run at waiting_host. The status is running, with waiting_for and waiting_on null, when the latest accepted answer is newer than the last write of run.json (updated_at), because the kernel is working with that answer, or when that party has no open interaction. Any other stored status is mapped by run_states.json alone. A reader never corrects the stored record.'
+- 'Times come from recorded instants, never from file times, and never from updated_at while a better one exists. started_at is the record''s created_at. last_change_at is: for a waiting run, when the interaction it waits on was created; for a running run, the later of its latest accepted answer and its latest interaction.repair_exhausted event, or created_at when it has neither; for a cancelled run the recorded cancel time; for any other ended run the time of its run.finished event, and updated_at only when that is missing.'
+- 'waiting_for is the one line to show, built from the same parts as waiting_on: party_text, a colon and a space, then the question line or the work words. The question line is the first non-empty line of the recorded question, not shortened further. pending_interactions holds only the interaction the run waits on; one queued behind it appears in the history alone.'
+- 'Reason of a failed decision run, the same value in list and status: when a run ends blocked, partial or failed, the kernel service records it as an optional RunRecord field end_reason {code: str|null, text: str}. It is null for every run that is not failed.'
+- 'Which recorded cause is the reason: one rule, used by the kernel service on the outcome it returns and by the reader on artifacts/report.json for a run recorded without end_reason. In this order: (1) a stop at the kernel''s recursion limit gives code recursion_limit and the text recorded in diagnostics; (2) a partial ending gives the last limitation that begins with "no progress:", code no_progress; (3) a blocked ending gives the code of the recorded work_item.blocked event and the limitation that begins with that code (e.g. no_capability); (4) a recorded error gives its code and message; (5) otherwise code is null and the text says that no reason was recorded. The text never contains the leading code or "no progress:". A limitation that names none of these causes is never used, wherever it stands in the list. The codes and the beginnings they are recognised by are data in kernel/graphs/run_states.json.'
+- 'History (which events count): interaction.opened and interaction.answered become entries as they are. The first entry, "Started", comes from the run record''s created_at and not from run.started, because a brand-new run has no event on disk yet; run.started adds no second one. An answer in the ledger whose event is not written yet is an entry too, once, at the time it was accepted. The kernel''s internal bookkeeping events are not entries. Entries are ordered by time, then by event number.'
+- 'End of the history: a run whose stored status is an end has exactly one "ended" entry, always the last, with the word for its status. Its time is last_change_at. It stands for run.finished and run.cancelled together: a paused run that is cancelled writes only run.cancelled, a working one may write both. A run whose stored status is not an end has none, even when one of these events is already on disk.'
+- 'Every event kind the kernel can write is listed in the data file as history or as internal. A kind that is not listed is shown with kind "other" and its recorded text, never dropped without a trace.'
+- 'Readable words: the texts for parties, for the work asked of the agent session, for history entries and for reason codes without recorded text live as data in kernel/graphs/run_states.json, next to the codes they belong to. The work comes from the operation in the recorded request: bounded_research is "research", synthesize_evidence "an evidence summary", generate_options "ideas"; decompose_goal, formulate_question, build_query and interpret_retrieval_needs get words too. An operation without words is shown as its own name with spaces for underscores.'
+- 'List and status answer in exactly the two shapes in delivers_to; every field is always present, null where the contract allows it. Every run-control command prints one JSON object on stdout, the same one for every caller (ADR-085 section 1.4).'
+- 'Reading changes nothing and needs no kernel service, scheduler, checkpoint, Jev key, LangGraph or network; only files in the run directory are read (DK-900e-2). List and status over 100 run directories with decision runs like the stored ones (about 60 events each) complete within 1 second on a typical developer machine.'
+- 'A last event line cut off while it is being written is ignored until it is complete. An interaction file, an answer or an earlier event line that cannot be read makes the run unreadable as in DK-900e-2-ii, naming the file; it is never shown as running or as a run in which nothing happened.'
+- 'Request, question and answer texts are not written to logs.'
+- 'Must be provable offline with recorded example runs, including one per earlier record form; no test may need live credentials, a running service, Atlas or Neo4j. Tests follow the DK-900 test directory rule (DK-900e-2) and add no new test directory.'
+test_intent:
+- clause: 'the list entry of run-7c7d6474612b438b gives, next to its state (DK-900e-2) and its run kind (DK-1000c-1), the name "Decide how decision records are filed.", the person as the one it waits for, the first line of the text of q-approve-7c7d, the time it was started and the time of its last change, which is the time its state last changed: here the time it asked q-approve-7c7d, however often its record was read or written after that'
+  needs_test: true
+  reason: 'Name, waiting line and the two times each come from a different record, and the time of last change is easily taken from the last write of the record instead of the last change of state.'
+- clause: 'the entry of run-2b4c6d8e0f1a3b5c names the agent session as the one it waits for and an evidence summary as the work it waits for'
+  needs_test: true
+  reason: 'Mixing up the two addressees, or giving a code instead of words, would tell the person a run needs them when it does not.'
+- clause: 'the entry of run-6d8e0f1a2b3c4d5e reads "running" and names no open question'
+  needs_test: true
+  reason: 'The record keeps its waiting status while the work goes on, so a reader that trusts it sends the person to a question already answered.'
+- clause: 'the entry of run-5c6d7e8f9a0b1c2d reads "failed" with the reason the run recorded, and its name is the first 100 characters of its request followed by "..."'
+  needs_test: true
+  reason: 'The reason and the cut at 100 characters are computed, and a failed run without its reason leaves the person not knowing why it stopped.'
+- clause: 'the entry of run-4e5f6a7b8c9d0e1f reads "failed", never "completed", with the reason the run recorded for ending with a part only'
+  needs_test: true
+  reason: 'A partial result read as completed hides that part of the answer is missing.'
+- clause: 'the entry of run-0a1b2c3d4e5f6a7b gives its run id as its name'
+  needs_test: true
+  reason: 'Runs recorded before this change must still load, and a missing name easily ends as an empty one.'
+- clause: 'the status of run-7c7d6474612b438b gives, besides its open question (DK-900e-2), what happened in the run so far that a person can follow (started, work asked for, work received, question asked, question answered, ended), each with its time and in the order it happened: here started, research asked for, research received, question asked, and none of the kernel''s internal bookkeeping'
+  needs_test: true
+  reason: 'The history is put together from several records, so an entry can go missing, appear twice or stand in the wrong order, and stored runs hold many internal events that would bury the few a person can follow.'
+- clause: 'the status of run-5c6d7e8f9a0b1c2d reads "failed" and gives the reason the run recorded, the same one as its list entry'
+  needs_test: true
+  reason: 'List and status can take the reason from different records, and an opened failed run without it leaves the person not knowing why it stopped.'
+- clause: 'both callers receive the same answers'
+  needs_test: true
+  reason: 'Two callers with different answers are the disagreement the one run list removes.'
+delivers_to:
+- agent: frontend-coder
+  ac_id: BO-4600a-1-iv
+  contract: 'The run list entry of a decision run, one element of runs in the answer {runs: [entry]}: {run_id: str, name: str, run_kind: str|null, status: "running"|"waiting_human"|"waiting_host"|"completed"|"failed"|"cancelled", waiting_for: str|null, waiting_on: {party: "person"|"agent_session", party_text: str, interaction_id: str, work: str|null, work_text: str|null, question_line: str|null}|null, started_at: str, last_change_at: str, reason: {code: str|null, text: str}|null}. run_kind is "decision" for every decision run, also for one recorded without a kind. name is never empty; it is the run id when no name was recorded. waiting_for and waiting_on are both null unless status is waiting_human or waiting_host, and both set then. waiting_for is the whole waiting line in plain words, whom and what ("the person: <question_line>", "the agent session: an evidence summary"); waiting_on holds the same in parts. For the person question_line is set and work and work_text are null, for the agent session work and work_text are set and question_line is null. waiting_for, party_text ("the person", "the agent session"), work_text (e.g. "an evidence summary", "ideas") and reason.text are readable words to show as given; status, party, work and reason.code are codes. started_at and last_change_at are UTC ISO-8601 and never null. reason is null unless status is failed; then text is never empty and code can be null. The entry has no step count; a progress field, once BO-4600f-1 adds it, is null for a decision run. A run whose record cannot be read has the unreadable entry of DK-900e-2-ii instead.'
+- agent: frontend-coder
+  ac_id: BO-4600g-3-iii
+  contract: 'The status of a decision run, one object: every field of its run list entry with the same values, reason included (null unless status is failed), plus steps: null, pending_interactions: [{interaction_id: str, party: "person"|"agent_session", party_text: str, work: str|null, work_text: str|null, question: str|null, asked_at: str}], where_to_answer: {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}|null, history: [{at: str, kind: str, text: str, interaction_id: str|null, work: str|null}]. pending_interactions holds the one interaction the run waits on now, the one waiting_on names, and is empty when the run waits on nothing; a question or work queued behind it cannot be answered yet and is not in it. question is the full recorded text with its line breaks, null for the agent session. where_to_answer is null unless the run waits on the person; when it does and the install has no terminal answer command it is {terminal: null, atlas: null, reason: {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}}. history is in the order it happened and never empty: its first entry is always "Started" at started_at, taken from the run record, and an ended run has exactly one "ended" entry, always the last. Each text is readable words to show as given ("Started", "Research asked for", "Research received", "Question asked", "Question answered", "Completed", "Failed", "Cancelled"); kind is one of started, work_asked, work_received, question_asked, question_answered, ended, other. at and asked_at are UTC ISO-8601.'
+expects_from:
+- ac_id: DK-900e-2
+  contract: The project-wide run list and status read from the run directories, which decision runs join with their own fields.
+origin_agent: business-analyst
+created: '2026-12-23'
+amended_by:
+- reason: 'it-po-technical-enrichment: declared_files, it_requirements, test_intent and the two contracts for the Atlas records written with field names, null rules and readable texts; complexity M to L; readiness draft to reviewed. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- reason: 'Two points from the technical pass, before approval: "everything the run recorded so far" tightened to what happened in the run that a person can follow, without the internal bookkeeping of the kernel, in line with the history kinds in the contract; and a clause added that the status of a failed decision run gives the recorded reason, the same one as its list entry. test_intent and the HISTORY note follow. it_requirements and contracts unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
+- reason: 'IT PO closing round (2026-12-23): it_requirements corrected with the test designer''s reading of the code (closed by used-up repairs, waiting on the head of the queue, one end entry, start of the history from the run record, which cause is the reason). Fields renamed to the established names: state to status with codes, waits_for to waiting_on, and waiting_for added as the readable line; both contracts follow. test_spec: only these field names and values renamed, no test added or changed otherwise. Title, criteria and test_intent unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+- name: test_list_entry_names_the_run_the_person_the_question_line_and_both_times
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-7c7d6474612b438b:
+    name and run_kind recorded, stored waiting_human, an answered research packet and the open human question
+    q-approve-7c7d with a multi-line text. created_at, the research times, the question''s created_at,
+    run.json updated_at (set later, as a re-read or rewrite would, and still later than the research answer''s
+    accepted_at) and every file mtime are all different instants. Assert the whole entry: name, run_kind
+    ''decision'', status ''waiting_human'', waiting_for as the whole line ''the person: <first non-empty
+    line of the question>'' (a first line longer than 100 characters stays uncut), waiting_on {party ''person'',
+    party_text ''the person'', interaction_id q-approve-7c7d, work null, work_text null, question_line},
+    started_at = created_at, last_change_at = the question''s created_at, reason null. Wrong versions
+    caught: last_change_at from updated_at or a file time; waiting_for without the party or with the whole
+    question; the question line shortened; started_at from the first event.'
+  proves_clause: 'the list entry of run-7c7d6474612b438b gives, next to its state (DK-900e-2) and its
+    run kind (DK-1000c-1), the name "Decide how decision records are filed.", the person as the one it
+    waits for, the first line of the text of q-approve-7c7d, the time it was started and the time of its
+    last change, which is the time its state last changed: here the time it asked q-approve-7c7d, however
+    often its record was read or written after that'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_kernel_service_records_name_and_run_kind_in_run_json_at_start
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Start decision runs through the real KernelService.start_run (scenario rig) with (a) the
+    two-line request with leading blank lines and surrounding spaces, (b) a one-line request of 300 characters,
+    (c) a line of exactly 100 characters; read run.json back from the run directory. name is the first
+    non-empty line stripped; (b) is 100 characters plus ''...''; (c) has no ''...''; run_kind is ''decision'';
+    both survive the later _persist writes at the pause and after a resume. Wrong versions caught: name
+    never written; name cut from the run.started detail (200 characters); ''...'' appended at exactly
+    100; a later write of run.json drops the fields.'
+  proves_clause: 'the list entry of run-7c7d6474612b438b gives, next to its state (DK-900e-2) and its
+    run kind (DK-1000c-1), the name "Decide how decision records are filed.", the person as the one it
+    waits for, the first line of the text of q-approve-7c7d, the time it was started and the time of its
+    last change, which is the time its state last changed: here the time it asked q-approve-7c7d, however
+    often its record was read or written after that'
+  code_file: kernel/service.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/scenario_support.py
+- name: test_run_waiting_for_the_agent_session_names_it_and_the_work_in_words
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-2b4c6d8e0f1a3b5c stored
+    waiting_host with one open host_work packet, operation synthesize_evidence. Assert status ''waiting_host'',
+    waiting_for as the whole line ''the agent session: an evidence summary'', waiting_on {party ''agent_session'',
+    party_text ''the agent session'', work ''synthesize_evidence'', work_text ''an evidence summary'',
+    question_line null}. Parametrise the work words, again on the whole waiting_for line, over bounded_research
+    (''research''), generate_options (''ideas''), decompose_goal, formulate_question, build_query, interpret_retrieval_needs
+    and an unlisted operation (underscores as spaces). A further case holds a packet with a recorded rejection
+    and no ledger entry (a faulty answer keeps the same interaction id): it stays open. Wrong versions
+    caught: party person; waiting_for carries the operation code; a packet with rejections counts as answered.'
+  proves_clause: the entry of run-2b4c6d8e0f1a3b5c names the agent session as the one it waits for and
+    an evidence summary as the work it waits for
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_interaction_closed_by_exhausted_repairs_is_not_awaited
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. Stored waiting_host: an
+    older host packet closed by an interaction.repair_exhausted event (no ledger entry, as the kernel
+    leaves it). (a) A newer open host packet exists: waiting_for, waiting_on and status pending_interactions
+    name only the newer one. (b) Nothing else is open: status ''running'', waiting_for and waiting_on
+    null, pending_interactions empty, last_change_at = the time of the repair_exhausted event, and a later
+    answer of another interaction wins over that time. This is the one place where closing by used-up
+    repairs is tested (DK-900e-2''s list_interactions only reports packets and ledger flags). Wrong versions
+    caught: every interaction without a ledger entry counts as open, so the dead packet, being oldest,
+    is awaited; the run stays waiting_host with nobody to wait for; last_change_at from updated_at or
+    the packet''s created_at.'
+  proves_clause: the entry of run-2b4c6d8e0f1a3b5c names the agent session as the one it waits for and
+    an evidence summary as the work it waits for
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_run_working_with_an_accepted_answer_reads_running_and_names_no_question
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-6d8e0f1a2b3c4d5e:
+    stored waiting_human, its one human question has a ledger entry, no interaction.answered event yet
+    (the kernel flushes it later). List entry: status ''running'', waiting_for and waiting_on null, last_change_at = the
+    ledger accepted_at; status: pending_interactions empty, where_to_answer null. run.json bytes unchanged
+    afterwards. Wrong versions caught: the stored waiting status is trusted; ''answered'' is read from
+    the events instead of the ledger; last_change_at = created_at; the reader rewrites the stored status.'
+  proves_clause: the entry of run-6d8e0f1a2b3c4d5e reads "running" and names no open question
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_unreadable_answer_or_interaction_file_is_never_shown_as_running
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. Copies of that run with
+    (a) a truncated submissions file, (b) a truncated interaction file, (c) a broken earlier event line:
+    each is the unreadable entry of DK-900e-2-ii naming the file, never ''running'' and never an empty
+    history. A fourth copy with only the last event line cut off reads normally without it. Wrong versions
+    caught: a broken ledger file counts as answered (running); broken event lines are silently skipped
+    as FileRunStore.read_events does today; a torn last line makes the run unreadable.'
+  proves_clause: the entry of run-6d8e0f1a2b3c4d5e reads "running" and names no open question
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_stopped_run_reads_failed_with_the_recorded_reason_and_a_cut_name
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-5c6d7e8f9a0b1c2d stored
+    blocked, name of 100 characters plus ''...''. Status ''failed''. Parametrise the record: (a) with
+    end_reason; (b) without it, with a work_item.blocked event (detail no_capability) and artifacts/report.json
+    whose limitations are ''no_capability: ...'' and ''can_do: ...''; (c) without it, stored failed, report.json
+    outcome.errors holding one error {code, message} beside an unrelated limitation; (d) nothing recorded.
+    (a) returns end_reason even where report.json says otherwise; (b) code ''no_capability'' and the matching
+    limitation text without the leading code; (c) the error''s code and message; (d) code null and text
+    saying no reason was recorded. Wrong versions caught: reason null or empty; the can_do hint or the
+    unrelated limitation taken as the text; the code left in the text; the recorded error ignored; end_reason
+    ignored in favour of report.json.'
+  proves_clause: the entry of run-5c6d7e8f9a0b1c2d reads "failed" with the reason the run recorded, and
+    its name is the first 100 characters of its request followed by "..."
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_kernel_service_records_why_a_run_ended
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Real KernelService runs (scenario rig), run.json read back. (a) A request no capability
+    can take on: status blocked, end_reason code ''no_capability'' with its plain text. (b) A run stopped
+    by the recursion limit (limits.langgraph_recursion_limit set low): the cause exists only in the diagnostics
+    of the service, not in report.json or any event; end_reason code ''recursion_limit'', text holding
+    the recorded diagnostic (langgraph_recursion_limit and the number); the list entry is ''failed'' with
+    the same reason, and, with no run.finished event, last_change_at = updated_at and the history still
+    ends with one ''ended'' entry. (c) A completed run has end_reason null. Wrong versions caught: end_reason
+    never written; written on completed runs; the can_do hint recorded as the reason; the diagnostics
+    not passed to the reason rule, so a recursion stop reads ''no reason was recorded''; an ended run
+    without run.finished loses its end or its time.'
+  proves_clause: the entry of run-5c6d7e8f9a0b1c2d reads "failed" with the reason the run recorded, and
+    its name is the first 100 characters of its request followed by "..."
+  code_file: kernel/service.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/scenario_support.py
+- name: test_partial_ending_reads_failed_with_the_cause_of_the_partial_result
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Real KernelService decision that asks for evidence, gets none that changes the basis and
+    would ask again (emit.stalled_result: status partial, limitation ''no progress: ... (request already
+    made at this revision)''), with an unrelated limitation before it. Read run.json (status partial,
+    end_reason) and the list entry: status ''failed'', never ''completed''; reason.code ''no_progress'';
+    reason.text holds the sentence and does not begin with or contain ''no progress:''. Then, on the same
+    run directory, as an older run: remove end_reason from run.json so the reader takes the cause from
+    artifacts/report.json (same reason), and append an unrelated limitation after the no-progress line
+    in report.json (still the same reason). Wrong versions caught: partial mapped to completed; the first
+    or the last limitation taken although it is unrelated; the prefix left in the text; code null; reason
+    taken from the run.finished detail (''partial''); an older partial run reads ''no reason was recorded''.'
+  proves_clause: the entry of run-4e5f6a7b8c9d0e1f reads "failed", never "completed", with the reason
+    the run recorded for ending with a part only
+  code_file: kernel/service.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/scenario_support.py
+- name: test_run_recorded_before_names_is_listed_under_its_run_id
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-0a1b2c3d4e5f6a7b:
+    run.json with exactly today''s keys (no name, run_kind, end_reason); its first event is run.started
+    with request text in the detail, the record''s root_task_id and a work_item_id. It loads, name = run
+    id, run_kind ''decision''. Parametrise: a record whose first event lacks that mark has run_kind null
+    although its id starts with ''run-''. Wrong versions caught: name empty or taken from run.started;
+    old records refused; run_kind guessed from the id shape or left null for a real old decision run.'
+  proves_clause: the entry of run-0a1b2c3d4e5f6a7b gives its run id as its name
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_history_lists_only_what_a_person_can_follow_in_the_order_it_happened
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. run-7c7d6474612b438b with
+    every kind the kernel writes in between (evidence.added, context.recognized, intent.assessed, routing.assessed,
+    result.integrated, work_item.resumed/blocked/retry, gap.recorded/record_failed/fallback_started, result.rejected,
+    guard.tripped, interaction.rejected, split.*), and run.started at another instant than created_at.
+    Exact history: started (at created_at, once), work_asked (research), work_received, question_asked,
+    with texts, at values, interaction_id and work; no ended entry, also when a run.finished is already
+    on disk while the stored status is waiting_human. status also lists the open question with full text
+    and line breaks. Parametrise: a brand-new run with only run.json (stored running, no events) has exactly
+    one entry ''Started''; a ledger answer without its event appears once at accepted_at, with both once;
+    a cancelled paused run (run.cancelled, sequence 1000000000, no run.finished) and a cancelled working
+    run holding both events each end with exactly one ''ended'' ''Cancelled'', last, at last_change_at
+    = the cancel time. Wrong versions caught: a second ''Started'' from run.started; empty history for
+    a new run; internal events listed; answered entry missing or doubled; order by sequence only; two
+    ends, no end, or an end before the stored status is one.'
+  proves_clause: 'the status of run-7c7d6474612b438b gives, besides its open question (DK-900e-2), what
+    happened in the run so far that a person can follow (started, work asked for, work received, question
+    asked, question answered, ended), each with its time and in the order it happened: here started, research
+    asked for, research received, question asked, and none of the kernel''s internal bookkeeping'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_every_event_kind_the_kernel_writes_is_listed_as_history_or_internal
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Assert run_states.json classifies each of the 29 kinds found in the code: run.started,
+    run.finished, run.cancelled, interaction.opened, interaction.answered (history); interaction.rejected,
+    interaction.repair_exhausted, evidence.added, context.recognized, intent.assessed, routing.assessed,
+    result.integrated, result.rejected, work_item.resumed, work_item.retry, work_item.blocked, guard.tripped,
+    gap.recorded, gap.record_failed, gap.fallback_started, split.bundle_judged, split.not_started, split.started,
+    split.not_offered, split.proposed, split.dependency_released, split.abandoned, split.closed (internal).
+    A made-up kind appears in history with kind ''other'' and its recorded text. Wrong versions caught:
+    a kind left unlisted shows up as ''other''; an unknown kind is dropped.'
+  proves_clause: 'the status of run-7c7d6474612b438b gives, besides its open question (DK-900e-2), what
+    happened in the run so far that a person can follow (started, work asked for, work received, question
+    asked, question answered, ended), each with its time and in the order it happened: here started, research
+    asked for, research received, question asked, and none of the kernel''s internal bookkeeping'
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_status_of_a_failed_run_gives_the_same_reason_as_its_list_entry
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. For the blocked and the
+    partial fixture: status.status ''failed'', status.reason equals the list entry''s reason object, every
+    other shared field equals too, steps null, history ends with ''Failed'', where_to_answer null. Wrong
+    versions caught: status composes its reason from another record than the list; status drops the reason.'
+  proves_clause: the status of run-5c6d7e8f9a0b1c2d reads "failed" and gives the reason the run recorded,
+    the same one as its list entry
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_session_and_terminal_get_the_same_list_and_status_through_the_installed_launcher
+  target_dir: unit_tests/standalone_agent/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed consumer (deployed fixture) with the six runs under its declared log root. Run
+    the launcher as subprocesses: list, status run-7c7d6474612b438b, status run-5c6d7e8f9a0b1c2d, once
+    with the CLAUDECODE marker set and once without, from different working directories. Parsed stdout
+    is identical; six entries carry the states and names of the criteria; where_to_answer of 7c7d is,
+    while the installed table has no answer entry, {terminal: null, atlas: null, reason: no_terminal_answer_command};
+    no file under the run root changed. Wrong versions caught: decision runs missing from the installed
+    command; answers depending on the caller.'
+  proves_clause: both callers receive the same answers
+  code_file: kernel/standalone_agent/cli.py
+- name: test_list_and_status_of_100_decision_runs_answer_within_one_second
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: '100 run directories of about 60 events each, copied from the fixture forms; one list and
+    one status call each complete within 1 second in-process. Wrong version caught: every run''s events
+    are re-read once per entry or per event.'
+  proves_clause: both callers receive the same answers
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_waiting_run_is_waiting_only_on_the_head_of_the_queue
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'Fixture: recorded runs written with FileRunStore in the stored form (run.json, events.jsonl,
+    interactions/, submissions/, artifacts/), modelled on the four stored runs. A host packet and a human
+    question of one batch, both without ledger entry, with the same created_at, ordered only by the event
+    number of their interaction.opened; interaction ids and file names sort the other way round. (a) Host
+    first, stored waiting_host: list and status name the agent session, pending_interactions holds only
+    the host work, the person''s question is not in it (it appears in history only), where_to_answer null.
+    (b) Question first, stored waiting_human: the person, pending_interactions holds only the question,
+    the host work is not in it. (c) The head is answered (accepted_at newer than updated_at) while the
+    other is queued: status ''running'', waiting_for and waiting_on null, pending_interactions empty,
+    where_to_answer null. Wrong versions caught: the newest open interaction, or a person question preferred
+    over host work, is awaited; order by created_at, id or file name; the queued one listed as pending;
+    the queued one shown as awaited while the answer is being worked on.'
+  proves_clause: the entry of run-2b4c6d8e0f1a3b5c names the agent session as the one it waits for and
+    an evidence summary as the work it waits for
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/persistence/test_run_store.py
+- name: test_real_run_reads_waiting_at_its_pause_and_running_while_its_answer_is_worked_on
+  target_dir: tests/kernel/integration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Real KernelService run (scenario rig) paused on a person question: the list entry from
+    its own run files is ''waiting_human''. Answer it with resume_run and, from a scripted provider double
+    called during the continuation, read the list and run.json: status ''running'', waiting_for null,
+    the ledger entry''s accepted_at is newer than updated_at, and updated_at still has the value of the
+    pause. This pins the kernel fact the running rule rests on. Wrong versions caught: run.json is rewritten
+    when the answer is accepted, so the answered run still looks like its earlier wait; the ledger entry
+    is written only after the work.'
+  proves_clause: the entry of run-6d8e0f1a2b3c4d5e reads "running" and names no open question
+  code_file: kernel/graphs/run_control.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/scenario_support.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+- kernel/service.py
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/graphs/run_control.py
+- kernel/standalone_agent/cli.py
+- kernel/contracts/enums.py
+- kernel/contracts/run.py
+- kernel/contracts/interaction.py
+- kernel/scheduler/state.py
+- kernel/scheduler/context.py
+- kernel/scheduler/nodes_lifecycle.py
+- kernel/scheduler/nodes_interaction.py
+- kernel/scheduler/nodes_integrate.py
+- kernel/scheduler/nodes_schedule.py
+- kernel/scheduler/nodes_route.py
+- kernel/scheduler/nodes_split.py
+- kernel/scheduler/nodes_gaps.py
+- kernel/scheduler/nodes_enrichment.py
+- kernel/scheduler/nodes_execute.py
+- kernel/scheduler/merge.py
+- kernel/scheduler/guards.py
+- kernel/scheduler/graph.py
+- kernel/intent/step.py
+- kernel/interaction/ledger.py
+- kernel/interaction/submissions.py
+- kernel/interaction/packets.py
+- kernel/interaction/formulation.py
+- kernel/service_cancel.py
+- kernel/service_session.py
+- kernel/capabilities/decision/executor.py
+- kernel/capabilities/decision/emit.py
+- kernel/capabilities/decision/requests.py
+- tests/kernel/persistence/test_run_store.py
+- tests/kernel/integration/scenario_support.py
+file_findings:
+- file: kernel/persistence/base.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: RunRecord is frozen with extra=forbid and holds created_at, updated_at, status and cancel, so
+    name, run_kind and end_reason have to be added there.
+  decision: null
+- file: kernel/service.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: KernelService.start_run creates the run record with the task input in hand and _finish and _persist
+    write status from an outcome that carries the limitations, so name, run kind and end reason are recorded
+    here.
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/base.py
+- kernel/service.py
+notes: |
+  ORIGIN. User decision 2026-12-23: a read-only MVP that shows kernel decision runs first, with
+  every existing record kept as written. This record holds only what no record held: the readable
+  name, whom and what a decision run waits for, its times and its history.
+  WHERE THE REST LIVES. The six states and the reading of recorded runs: DK-900e-2. Unreadable
+  records: DK-900e-2-ii. The run kind and the storage of new decision runs under the project's run
+  location: DK-1000c-1 and DK-1000c-1-iii. Where a question is answered: DK-900e-2 and
+  DK-1000c-1-i. A decision has no fixed number of steps, so no step count belongs here.
+  "RUNNING" AFTER AN ANSWER. While a decision works with an answer, its record keeps the waiting
+  status until the work stops again; the list must not send the person to a question that is
+  already answered. A question counts as open only while it has no recorded answer (DK-900e-2).
+  "FAILED" FOR A STOPPED DECISION. Follows DK-900e-2's rule for a stored "blocked"; the reason
+  comes from what the run recorded.
+  "FAILED" FOR A PARTIAL RESULT. User decision 2026-12-23: a decision that ends with only a part of
+  its result is shown as "failed" with the recorded reason, as DK-900e-2 already maps a stored
+  "partial"; there is no seventh state.
+  TIME OF LAST CHANGE. The last change of state, the same meaning as in BO-4600g-2, never the last
+  write or read of the record. BO-4600g-2 later adds who made the change and why.
+  NAME. The first non-empty line of the request, cut after 100 characters. The length is the
+  business analyst's assumption. Runs recorded before this record show their run id.
+  FOR THE IT PO. DK-1000c-1's it_requirements place the recorded run kind and the project of a run
+  on the same start-of-run record; decide whether the kind is written here first. The run's first
+  event already carries the start of the request text (seen in the four stored runs).
+  IT PO (2026-12-23). SHARED FILES: kernel/graphs/run_control.py and run_states.json are created by
+  DK-900e-2; this record extends them. run_kind is written here first because both Atlas screens of
+  the MVP need it and DK-1000c-1 comes later.
+  HISTORY. The stored runs hold up to 56 events, most of them the kernel's internal bookkeeping. The
+  criteria therefore name what counts: what was asked, received, answered and how the run ended.
+  The contract's history kinds are the codes for these; "other" is only for an event kind nobody
+  has listed yet, so that it is not lost without a trace.
+  SETTLED WITH THE TEST DESIGNER'S READING OF THE CODE (2026-12-23): repaired work keeps its
+  interaction id and has no ledger entry until it is accepted; used-up repairs close it by event only;
+  the kernel waits on the head of its queue; the no-progress note is added last; run.cancelled is an end.
+  FIELD NAMES. status, waiting_for and the status codes are the names the approved Stage 1 records and
+  the work-hub schema already use; waiting_on holds the parts. The six states of DK-900e-2 are the words
+  for these codes.
+  READER AND WRITER. An older reader refuses a run.json with the new fields (extra=forbid), so the
+  install that lists the runs is updated before the kernel checkout that writes them.

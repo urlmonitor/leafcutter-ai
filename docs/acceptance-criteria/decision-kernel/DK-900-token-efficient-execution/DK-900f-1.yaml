@@ -28,6 +28,7 @@ criteria: |
     channel "atlas" and continues the run in the same way.
 depends_on:
   - DK-900f
+  - DK-900e-1
   - DK-900e-2
   - DK-900f-5
 doc_links:
@@ -68,6 +69,7 @@ declared_files:
   - path: kernel/interaction/channel_proof.py
     state: to_be_created
 it_requirements:
+  - 'Switches the answer place on: this record adds the answer entry to the one command table of DK-900e-2 in kernel/graphs/run_control.py, in the same change that makes the command work. From then on every where-to-answer block names `leafcutter answer` with the exact text to type instead of the reason no_terminal_answer_command. No other flag or setting is involved, and the entry is never added before the command works.'
   - The terminal answer command (leafcutter answer, ADR-085 section 2.4) lists every pending person interaction across all run directories under the shared run root, prints the question text verbatim from the interaction file, reads the answer interactively and submits it through the answer operation of kernel/graphs/run_control.py; it works while Atlas is not running.
   - 'Channel proof per ADR-085 sections 3.3-3.4: a per-install key of 32 random bytes at <user config dir>/leafcutter/answer.key, created on first use, readable only by the current user (mode 0600 on POSIX, an owner-only ACL on Windows), never under the repository, a workspace, the durable log root or the run root. Proof = HMAC-SHA256(key, run_id | interaction_id | expected_state_revision | channel | sha256(canonical response)). One module, kernel/interaction/channel_proof.py, computes and verifies it and documents the canonical form. Atlas does not re-implement the HMAC in Node: it runs one fixed Python helper command, kernel/interaction/channel_proof_cli.py (next to channel_proof.py; it signs and prints {"proof": hex}), with an argument list and no shell (user decision 46, 2026-12-22). The helper is declared and built by BO-4600b-1, not by this AC.'
   - The answer operation verifies the proof and only then passes the verified channel (atlas or terminal) to the interaction core (DK-900f-5). Without a valid proof the channel is session when a host-CLI marker is present and unverified otherwise, and the core refuses either for a person gate.
@@ -110,7 +112,7 @@ delivers_to:
     contract: The cancel operation as a person gate needing a verified channel.
 expects_from:
   - ac_id: DK-900e-2
-    contract: Pending person interactions across all runs read from the run-store files.
+    contract: 'Pending person interactions across all runs read from the run-store files, and the run command''s one command table, in which an answer entry switches on the terminal answer place in every where-to-answer block.'
   - ac_id: DK-900f-5
     contract: Ledger entries carrying the verified channel, answerer and recorded_at; the verified channel is an input from the entry point.
 origin_agent: business-analyst
@@ -126,6 +128,15 @@ amended_by:
   - reason: 'Alignment (2026-12-22): Atlas runs the one fixed Python helper kernel/interaction/channel_proof_cli.py (argv list, no shell; delivered by BO-4600b-1) instead of producing identical proofs itself, never a Node HMAC re-implementation (user decision 46); it_requirement, test_spec description and notes updated. Notes also record ADR-084 Amendment 1 §9.4/§9.5 (resume order; stale refusal changes nothing). roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900e-1 written down, because the answered run continues in the run command''s own worker process, which DK-900e-1 brings; the order was only inherited through DK-900e-2, which no longer depends on DK-900e-1. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO (2026-12-23): it_requirement and contract added: the answer entry in the command table of DK-900e-2 switches on the answer place in status and wake-up. Readiness approved to reviewed because it_requirements changed; the user approves again. Title, criteria, test_intent and test_spec unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
 - DK-900f-1-i
@@ -147,6 +158,9 @@ notes: |
   kernel/interaction/channel_proof_cli.py with an argument list and no shell, never by
   re-implementing the HMAC in Node. BO-4600b-1 (Planning Flow branch) declares and delivers
   that helper; it is deliberately not in this AC's declared_files.
+  IT PO (2026-12-23): between this record and DK-1000c-1, which lets the command answer decision
+  runs, the status of a waiting decision run already names `leafcutter answer`. The two should reach
+  an install together, or the person is sent to a command that cannot take that answer yet.
 test_spec:
 - name: test_answer_command_lists_every_waiting_person_question_with_run_id
   target_dir: tests/kernel/integration/
