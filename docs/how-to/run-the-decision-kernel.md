@@ -4,7 +4,7 @@ description: "Set up credentials, start a run from the command line, answer the 
 type: how-to
 status: active
 created: 2026-10-01
-last_updated: 2026-10-10
+last_updated: 2026-12-24
 components:
   - decision_kernel
 related_docs:
@@ -77,6 +77,12 @@ The run root resolves independently of the shell's current directory, in this or
 `LEAFCUTTER_KERNEL_RUN_ROOT` environment value, (2) `paths.run_root` from the config in effect
 (absolute as given), (3) a relative `paths.run_root` resolved against the kernel's own checkout,
 never the caller's cwd. A run started from one directory can be resumed from any other.
+
+#### See your runs in the run list and in Atlas
+
+`leafcutter list` and the Atlas page `/runs` read the project's log location. Set `LEAFCUTTER_KERNEL_RUN_ROOT`
+to what `python .leafcutter/scripts/knowledge/sink_resolution.py --print-location root` prints, and every new
+run appears in both. Older runs stay unlisted in the old run root; continue a waiting one with the old setting.
 
 When you run the kernel from a host, put `-P` after the interpreter (`PYTHONPATH=<repo> python -P -m kernel ...`).
 Without it `python -m kernel` puts the current directory first on `sys.path`, so a shell sitting in
