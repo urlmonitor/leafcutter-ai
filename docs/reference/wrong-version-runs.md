@@ -9,6 +9,7 @@ components:
   - testing_quality
   - build_orchestration
 related_docs:
+  - docs/reference/wrong-version-progress-lines.md
   - docs/reference/consumer-test-sweep.md
   - docs/testing/test-angles.md
   - docs/how-to/write-a-test-that-catches-the-wrong-version.md
@@ -25,7 +26,7 @@ A **wrong version** is a copy of the finished code altered in one plausible way,
 
 Terms used below. A **route** is one of the four ways a build runs (the fast lane, `/build-feature`, a single ticket, `/build-epic`); a **drive** is one run of a route. `--ac-ids` are the acceptance criteria (ACs) the work builds; their records are described in [AC schema](ac-schema.md). The **work key** names the work folder the writer fills. The **base ref** is the git ref the work began from.
 
-Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wrong-version-runner-components.md), [run sequence](../architecture/diagrams/c3-036-wrong-version-run-sequence.md).
+Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wrong-version-runner-components.md), [run sequence](../architecture/diagrams/c3-036-wrong-version-run-sequence.md). What a run says while it is under way: [progress lines](wrong-version-progress-lines.md).
 
 ---
 

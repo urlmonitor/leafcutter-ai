@@ -1,0 +1,315 @@
+id: BO-4600f-2
+title: "Stage 1: The run list gives each run the highest priority among its criteria and puts the unfinished runs in that order"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given these unfinished runs:
+      wf_9e362833-4f2, started 2026-12-21 17:59, whose 35 criteria are all high,
+      pf-20261222-4d1a, started 2026-12-22 07:20, with one high and three medium criteria on its
+        branch ac/resume-skip-approved,
+      isolated-ba-evaluation-20261220, started 2026-12-20 22:58, whose 6 criteria are all medium,
+  And wf_f8df284d-7cc, completed, whose 6 criteria are all medium,
+  When any caller asks for the run list,
+  Then pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch
+    ac/resume-skip-approved as the place they were read from,
+  And the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place 2
+    and isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium,
+    low), and within one priority the earlier start first,
+  And wf_f8df284d-7cc is given as finished, with its priority and without a place,
+  And no criteria file and no run file is changed.
+depends_on:
+  - BO-4600f
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes derive-read-only-priority, scan-runs-overview."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - There is exactly one order function for unfinished runs, and every caller and later record uses it.
+  - Criteria are read read-only from committed content of the branch of the run (its ready workspace, else the main
+    checkout or its remote-tracking branch), without a fetch and in batches; a cached value is valid only for the
+    commit it was read from.
+  - The run records the ids of its criteria as an optional field; a run whose ids are not recorded reads priority
+    unknown with a reason.
+  - 'The route-graph runtime (kernel/graphs/runtime.py) writes the criteria ids while the run runs: an empty list when
+    the run starts, replaced whenever a finished step changes the set, and saved before the next step starts. An
+    empty list means no criteria (priority none); a missing field means not recorded (priority unknown).'
+  - The ids come from the typed state of the route, which a planning run already carries as ac_ids (DK-900d-1) and
+    which the build route fills with its resolved build set; never from subject_ids (what the run was started for,
+    DK-900e-1), a label or free text.
+  - The recorded branch and workspaces are one optional run field shared with BO-4600f-3; whichever is built first
+    adds it.
+test_intent:
+  - clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    needs_test: true
+    reason: The highest priority, the counts and the place read from are computed, and a wrong branch gives a believable
+      but wrong priority.
+  - clause: 'the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place 2 and
+      isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium, low), and within
+      one priority the earlier start first'
+    needs_test: true
+    reason: The order combines priority and start time, so a wrong comparison silently puts the wrong run first.
+  - clause: wf_f8df284d-7cc is given as finished, with its priority and without a place
+    needs_test: true
+    reason: A finished run with a place would push the unfinished runs down.
+  - clause: no criteria file and no run file is changed
+    needs_test: true
+    reason: Reading a priority must never leave a changed criteria file or run file behind.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: 'Per run: priority critical|high|medium|low|null, priority_status set|none|unknown with a reason for
+      unknown, priority_basis {ac_count, counts, read_from}|null, queue_position int|null (null = finished or unreadable),
+      list_section queue|finished|unreadable; entries arrive in display order.'
+  - agent: python-coder
+    ac_id: BO-4600h-1
+    contract: 'Per run: priority critical|high|medium|low|null with priority_status set|none|unknown; null sorts
+      last.'
+  - agent: python-coder
+    ac_id: BO-4700d-1
+    contract: 'Per run: priority, priority_basis {ac_count, counts, read_from}, queue_position, the priority of
+      each criterion with its file path relative to the project, and the one order function.'
+expects_from:
+  - ac_id: DK-900e-2
+    contract: The one run list with run id, state and started_at per run, which this AC orders and extends with
+      a priority.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by:
+  - BO-4600f-2-i
+  - BO-4600f-2-ii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: no existing AC covers the priority of a run. It is read-only in every stage; Stage 3 adds
+    a preview (BO-4700d-1) and the place of a run whose priority was really lowered or raised
+    (BO-4700d-3).
+  - Finished means completed, cancelled, or failed without being restartable. A restartable failed
+    run stays among the unfinished ones.
+  IT-PO (2026-12-23):
+  - The one-sided contract is known: BO-4700d-3 expects the order from here, but this Stage 1 record
+    is not given a further Stage 3 contract.
+  - The start (DK-900e-1) records only subject_ids; the criteria ids become known while the run runs, so the shared
+    runtime records them (gap found by the test-designer).
+test_spec:
+  - name: test_priority_counts_and_branch_read_from_committed_criteria
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Temporary git repository (offline) whose branch ac/resume-skip-approved holds one high and three
+      medium criteria, main holding them all medium. pf-20261222-4d1a gets high, counts {high: 1, medium: 3}, read_from
+      that branch. Goes red when main or the working tree is read, or the most frequent priority is used. Rests
+      on kernel/graphs/run_priority.py, which does not exist yet (not opened).'
+    proves_clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unfinished_runs_are_ordered_by_priority_then_start
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'The three unfinished runs with the criteria''s start times: places 1 wf_9e362833-4f2, 2 pf-20261222-4d1a,
+      3 isolated-ba-evaluation-20261220, and the list entries arrive in that order. Sort by start only, by priority
+      only with newest first, or by run id goes red. Every fixture run records its criteria ids; a run without them
+      reads unknown. Rests on kernel/graphs/run_priority.py, which does not exist yet (not opened).'
+    proves_clause: 'the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place
+      2 and isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium, low), and
+      within one priority the earlier start first'
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_order_uses_critical_high_medium_low_not_text_order
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Four runs, one per priority, started in reverse priority order: order is critical, high, medium,
+      low. An alphabetical sort (low before medium) goes red. Rests on kernel/graphs/run_priority.py, which does
+      not exist yet (not opened).'
+    proves_clause: 'the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place
+      2 and isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium, low), and
+      within one priority the earlier start first'
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_finished_run_has_priority_but_no_place
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'wf_f8df284d-7cc completed: priority medium, queue_position null, list_section finished. Added:
+      a cancelled run and a non-restartable failed run are finished; a restartable failed run has a place. Rests
+      on kernel/graphs/run_priority.py, which does not exist yet (not opened).'
+    proves_clause: wf_f8df284d-7cc is given as finished, with its priority and without a place
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_reading_priority_changes_no_criteria_or_run_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Hash the criteria files, the run root and record git status and HEAD of the repository before and
+      after; all equal, and no fetch is attempted (the remote is an unreachable path). Rests on kernel/graphs/run_priority.py,
+      which does not exist yet (not opened).
+    proves_clause: no criteria file and no run file is changed
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_orders_runs_by_priority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Run folders and a small git repository as the project; assert order and queue_position.
+    proves_clause: 'the unfinished runs stand in the order wf_9e362833-4f2 at place 1, pf-20261222-4d1a at place
+      2 and isolated-ba-evaluation-20261220 at place 3: highest priority first (critical, high, medium, low), and
+      within one priority the earlier start first'
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_recorded_criteria_ids_round_trip_in_both_stores
+    target_dir: tests/kernel/persistence/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: A run record with the optional criteria-id and branch fields written through FileRunStore is read
+      back from run.json by a new instance, the same through MemoryRunStore, and an old run.json without them still
+      loads. An empty list comes back as an empty list, never as a missing field.
+    proves_clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    code_file: kernel/persistence/base.py
+  - name: test_run_records_its_criteria_ids_while_it_runs
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Scripted run of a route graph into a temporary run root, reading run.json from inside each step:
+      an empty list at start; after a step that changes the set, the new ids are on disk before the next step starts;
+      after a later change the list is replaced, not appended. Cases: a planning run (ac_ids of the typed state)
+      and a build run (its resolved build set), each with subject_ids that differ from the set. Writing only at
+      the end, or taking ids from subject_ids, a label or free text, goes red. Rests on kernel/graphs/runtime.py,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_empty_criteria_list_reads_none_and_missing_field_reads_unknown
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Two runs differing only in the recorded field: [] gives priority null with priority_status ''none'';
+      the field absent (old run.json) gives ''unknown'' with a reason. Treating both as one value goes red. Rests
+      on kernel/graphs/run_priority.py, which does not exist yet (not opened).'
+    proves_clause: pf-20261222-4d1a carries the priority high, the counts 1 high and 3 medium, and the branch ac/resume-skip-approved
+      as the place they were read from
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord and RunStorePort, and RunRecord has no criteria-id or branch field yet, so it is
+      the surface for them.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: derive-read-only-priority
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

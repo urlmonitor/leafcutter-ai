@@ -1,0 +1,1119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkflowRun illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.WorkflowRun (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: run id, the name of the run folder; equals the LangGraph thread_id"
+    },
+    "run_kind": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: decision | planning | build | finalize | null: as the run list gives it (DK-1000c-1); finalize has NO AC YET",
+      "enum": [
+        "decision",
+        "planning",
+        "build",
+        "finalize",
+        null
+      ]
+    },
+    "route": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: registered route name (DK-900e-1, BO-4600a-1); only plan_feature is named by an AC, the other names are samples; null when unreadable or not named by an AC"
+    },
+    "route_variant": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: planning route chosen by triage (strategic | behavioral | technical | covered) or the kind of decision-kernel answer. Same values as PlanningRun.route in leafcutter/plan-feature-runs"
+    },
+    "route_fingerprint": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: recorded at start (ADR-084 9.5); null for decision-kernel runs"
+    },
+    "blueprint_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "WorkflowBlueprint.id | null: null when unreadable or when no AC names the route"
+    },
+    "name": {
+      "type": "string",
+      "description": "string: display name '<Verb>: <subject>'; the run id when unreadable. NO AC YET."
+    },
+    "subject": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the request or AC title"
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: running | waiting_human | waiting_host | completed | failed | cancelled, or null when unreadable: exactly the six run states of DK-900e-2; blocked and partial records are shown as failed",
+      "enum": [
+        "running",
+        "waiting_human",
+        "waiting_host",
+        "completed",
+        "failed",
+        "cancelled",
+        null
+      ]
+    },
+    "markers": {
+      "type": "array",
+      "description": "[enum: pausing | paused | archived | unreadable]: markers beside the state, never states (ADR-085 6.1, 6.3, 7.4; DK-900e-2-ii)",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pausing",
+          "paused",
+          "archived",
+          "unreadable"
+        ]
+      }
+    },
+    "unreadable_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: why the record cannot be read (unreadable marker only)"
+    },
+    "steps": {
+      "type": "array",
+      "description": "[{id, label, actor_kind: human|llm|jev|deterministic, status: done|running|waiting_human|waiting_host|pending|skipped|failed, note?, is_subgraph, level_id?, progress?, blueprint_id?, usage: {input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, total_tokens, cost_usd, model?, unknown_reason?} | null}]: top-level steps as the status answer lists them. pending = not reached (in an ended run it never will be). usage null = no usage record, shown as 0 tokens and no model (DK-900c-2). Planning step ids are the PlanningStage.node names of leafcutter/plan-feature-runs",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "llm",
+              "jev",
+              "deterministic"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "running",
+              "waiting_human",
+              "waiting_host",
+              "pending",
+              "skipped",
+              "failed"
+            ]
+          },
+          "is_subgraph": {
+            "type": "boolean"
+          },
+          "usage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "input_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "output_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cache_read_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cache_write_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "total_tokens": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cost_usd": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "model": {
+                "type": "string"
+              },
+              "unknown_reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "input_tokens",
+              "output_tokens",
+              "cache_read_tokens",
+              "cache_write_tokens",
+              "total_tokens",
+              "cost_usd"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "level_id": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "done": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "done",
+              "total"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "actor_kind",
+          "status",
+          "is_subgraph",
+          "usage"
+        ]
+      }
+    },
+    "progress": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{done, total, unit: 'steps'} | null: shown as the status answer gives it, never computed by Atlas. NO AC YET.",
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "steps"
+          ]
+        }
+      },
+      "required": [
+        "done",
+        "total",
+        "unit"
+      ]
+    },
+    "headline_subgraph": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{step_id, label, level_id, done, total, unit: 'ACs'} | null: second line of the list row, given by the status answer. NO AC YET.",
+      "additionalProperties": false,
+      "properties": {
+        "step_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "level_id": {
+          "type": "string"
+        },
+        "done": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "ACs"
+          ]
+        }
+      },
+      "required": [
+        "step_id",
+        "label",
+        "level_id",
+        "done",
+        "total",
+        "unit"
+      ]
+    },
+    "failed_leaf_count": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: failed steps anywhere below the run, given by the status answer. NO AC YET."
+    },
+    "failed_parts": {
+      "type": "array",
+      "description": "[{level_id, label, failure}]: sub-graph parts that failed while the run goes on, each with its failure (ACD-2600e-3)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "level_id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "failure": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "node": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "integer"
+              },
+              "input_fingerprint": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "handling": {
+                "type": "string",
+                "enum": [
+                  "failure_gate",
+                  "restartable_stop",
+                  "final_stop"
+                ]
+              },
+              "restartable": {
+                "type": "boolean"
+              },
+              "remedy": {
+                "type": "string"
+              },
+              "artifact_paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "step_answer": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "provider": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "node",
+              "kind",
+              "code",
+              "attempt",
+              "input_fingerprint",
+              "handling",
+              "restartable",
+              "remedy",
+              "artifact_paths",
+              "step_answer",
+              "provider"
+            ]
+          }
+        },
+        "required": [
+          "level_id",
+          "label",
+          "failure"
+        ]
+      }
+    },
+    "current_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the step the run is at, waits at, resumes at or stopped at"
+    },
+    "waiting_for": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: what the run waits for, in plain words"
+    },
+    "failure": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{node, kind, code, attempt, input_fingerprint, handling: failure_gate|restartable_stop|final_stop, restartable, remedy, artifact_paths, step_answer, provider} | null: the open failure (ADR-084 9.2, BO-4600a-4, a-5). Every failed run has one; restartable true means resume continues it. final_stop is a sample value: no AC names one for a stop that cannot be restarted",
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer"
+        },
+        "input_fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "handling": {
+          "type": "string",
+          "enum": [
+            "failure_gate",
+            "restartable_stop",
+            "final_stop"
+          ]
+        },
+        "restartable": {
+          "type": "boolean"
+        },
+        "remedy": {
+          "type": "string"
+        },
+        "artifact_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "step_answer": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "node",
+        "kind",
+        "code",
+        "attempt",
+        "input_fingerprint",
+        "handling",
+        "restartable",
+        "remedy",
+        "artifact_paths",
+        "step_answer",
+        "provider"
+      ]
+    },
+    "stale_refusal": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{code, changed, recorded_fingerprint, current_fingerprint, choices: [start_fresh, leave_stopped]} | null: an answer refused because the assignment changed (DK-900a-3, a-3-i)",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recorded_fingerprint": {
+          "type": "string"
+        },
+        "current_fingerprint": {
+          "type": "string"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "start_fresh",
+              "leave_stopped"
+            ]
+          }
+        }
+      },
+      "required": [
+        "code",
+        "changed",
+        "recorded_fingerprint",
+        "current_fingerprint",
+        "choices"
+      ]
+    },
+    "pause": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{pause_id, channel, requested_at, effective_at | null, resume_node | null} | null: open person pause (ADR-085 6.3); the last two are null while pausing",
+      "additionalProperties": false,
+      "properties": {
+        "pause_id": {
+          "type": "string"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "atlas",
+            "terminal"
+          ]
+        },
+        "requested_at": {
+          "type": "string"
+        },
+        "effective_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resume_node": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "pause_id",
+        "channel",
+        "requested_at",
+        "effective_at",
+        "resume_node"
+      ]
+    },
+    "archived": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{channel, at} | null (ADR-085 7.2)",
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": [
+            "atlas",
+            "terminal"
+          ]
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "at"
+      ]
+    },
+    "process_alive": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "boolean | null: null unless the state is running; false = the process is gone (DK-900f-2)"
+    },
+    "can_continue": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "boolean | null: false for a paused run (ADR-085 6.6)"
+    },
+    "resumable_by_person": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "boolean | null: true only for a paused run (ADR-085 6.6)"
+    },
+    "last_status_change": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{by: person|runner, at, why} | null. NO AC YET.",
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "type": "string",
+          "enum": [
+            "person",
+            "runner"
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "at",
+        "why"
+      ]
+    },
+    "started_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC | null"
+    },
+    "started_via": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: atlas | terminal | session | null (DK-900e-1)",
+      "enum": [
+        "atlas",
+        "terminal",
+        "session",
+        null
+      ]
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC | null"
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: branch of the first workspace"
+    },
+    "workspaces": {
+      "type": "array",
+      "description": "[{kind: ticket|feature|ac|fastlane|epic|scratch, slug, branch, path, state: creating|ready|clearing|cleared}]: from the workspace maker's own answers; cleared = the workspace is gone. A run can have several, and several runs can share one. Decision runs have none",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ticket",
+              "feature",
+              "ac",
+              "fastlane",
+              "epic",
+              "scratch"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "creating",
+              "ready",
+              "clearing",
+              "cleared"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "branch",
+          "path",
+          "state"
+        ]
+      }
+    },
+    "pr_number": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: the pull request the run's own step opened or was given; its GitHub state is not shown"
+    },
+    "ac_ids": {
+      "type": "array",
+      "description": "[AC id]: a sample of the ACs of the run (the full set is counted in priority_basis)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: critical | high | medium | low | null: READ-ONLY, the highest priority among the run's ACs; null (shown as 'none') without ACs. NO AC YET.",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "priority_basis": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{ac_count, counts: {priority: n}, read_from} | null: which AC files the priority was read from",
+      "additionalProperties": false,
+      "properties": {
+        "ac_count": {
+          "type": "integer"
+        },
+        "counts": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "read_from": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ac_count",
+        "counts",
+        "read_from"
+      ]
+    },
+    "queue_position": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: display order among queue runs by priority (null last) then started_at. NO AC YET."
+    },
+    "list_section": {
+      "type": "string",
+      "description": "enum: queue | finished | unreadable: finished = completed, cancelled, or failed and not restartable (ADR-085 7.1)",
+      "enum": [
+        "queue",
+        "finished",
+        "unreadable"
+      ]
+    },
+    "human_item_ids": {
+      "type": "array",
+      "description": "[HumanItem.id]: every question of this run",
+      "items": {
+        "type": "string"
+      }
+    },
+    "open_human_item_ids": {
+      "type": "array",
+      "description": "[HumanItem.id]: the open ones",
+      "items": {
+        "type": "string"
+      }
+    },
+    "thread_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: equals id; null when unreadable"
+    },
+    "links": {
+      "type": "object",
+      "description": "{name: path or id}: paths relative to the run location or the repository; no web addresses",
+      "required": [
+        "run_record"
+      ],
+      "properties": {
+        "run_record": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "usage_total": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "{..., complete, missing: [{step_id, reason}], usage_kind: live|offline-scripted} | null: same counts as steps[].usage, summed by the run command. complete false = shown as incomplete, never 0 (DK-900c-1-i); offline-scripted is kept out of live figures (DK-900c-2-i). cost_usd has NO AC YET",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "cache_read_tokens": {
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "type": "integer"
+        },
+        "total_tokens": {
+          "type": "integer"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step_id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step_id",
+              "reason"
+            ]
+          }
+        },
+        "usage_kind": {
+          "type": "string",
+          "enum": [
+            "live",
+            "offline-scripted"
+          ]
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "total_tokens",
+        "cost_usd",
+        "complete",
+        "missing",
+        "usage_kind"
+      ]
+    },
+    "controls": {
+      "type": "object",
+      "description": "{pause, resume, cancel, archive, unarchive: {enabled, command, disabled_code, disabled_reason}}; resume also has person_only. Every action calls the run command from the paired browser (ADR-085 4.2, BO-4600b-3). Command names other than resume are working names",
+      "additionalProperties": false,
+      "properties": {
+        "pause": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "disabled_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "command",
+            "disabled_code",
+            "disabled_reason"
+          ]
+        },
+        "resume": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "disabled_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "person_only": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled",
+            "command",
+            "disabled_code",
+            "disabled_reason",
+            "person_only"
+          ]
+        },
+        "cancel": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "disabled_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "command",
+            "disabled_code",
+            "disabled_reason"
+          ]
+        },
+        "archive": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "disabled_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "command",
+            "disabled_code",
+            "disabled_reason"
+          ]
+        },
+        "unarchive": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "command": {
+              "type": "string"
+            },
+            "disabled_code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "command",
+            "disabled_code",
+            "disabled_reason"
+          ]
+        }
+      },
+      "required": [
+        "pause",
+        "resume",
+        "cancel",
+        "archive",
+        "unarchive"
+      ]
+    },
+    "realness": {
+      "type": "string",
+      "description": "string: real | illustrative, with what is inferred or invented"
+    }
+  },
+  "required": [
+    "id",
+    "run_kind",
+    "route",
+    "route_variant",
+    "route_fingerprint",
+    "blueprint_id",
+    "name",
+    "subject",
+    "status",
+    "markers",
+    "unreadable_reason",
+    "steps",
+    "progress",
+    "headline_subgraph",
+    "failed_leaf_count",
+    "failed_parts",
+    "current_step_id",
+    "waiting_for",
+    "failure",
+    "stale_refusal",
+    "pause",
+    "archived",
+    "process_alive",
+    "can_continue",
+    "resumable_by_person",
+    "last_status_change",
+    "started_at",
+    "started_via",
+    "updated_at",
+    "branch",
+    "workspaces",
+    "pr_number",
+    "ac_ids",
+    "priority",
+    "priority_basis",
+    "queue_position",
+    "list_section",
+    "human_item_ids",
+    "open_human_item_ids",
+    "thread_id",
+    "links",
+    "usage_total",
+    "controls",
+    "realness"
+  ]
+}

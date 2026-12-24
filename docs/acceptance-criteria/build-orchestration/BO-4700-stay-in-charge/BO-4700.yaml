@@ -1,0 +1,74 @@
+id: BO-4700
+title: "Stay in charge of automated work and know what it costs"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+  - worktree_manager
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Set the pace, keep the overview, and see what your work costs.
+
+  You can see what automated work has cost so far, pause it when you need to and let it carry
+  on later without losing what is finished. Finished work can be moved out of sight without
+  being lost. Before you change what comes first, or start something new, you can find out
+  what that would mean.
+depends_on:
+  - BO-4600
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700a
+  - BO-4700b
+  - BO-4700c
+  - BO-4700d
+  - BO-4700e
+implemented_by: []
+change_target:
+  - code
+  - ui
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 3 of the Atlas work dashboard. SOURCE: user decisions 2026-12-22 and 2026-12-23.
+  Stages 1 and 2 are BO-4600f to BO-4600i.
+
+  WHY ITS OWN L0. BO-4600 promises that nothing waiting is overlooked and no failure costs
+  finished work. This goal is about steering and cost, and it can ship after BO-4600 is
+  complete. BO-4600 also holds its full seven L1s.
+
+  L1 MAP.
+    a  tokens and estimated cost
+    b  pause and resume
+    c  archive and bring back
+    d  priority preview, and the place of a run whose priority was changed
+    e  workflow catalogue, and the how-to for all of Stage 3
+
+  BOUNDARY. Start, answer, cancel and restart belong to BO-4600b and DK-900; pause, resume
+  and archive are allowed by ADR-085 Amendment 1. Nothing here deletes a run.
+
+  ID. BO-4700 is the next free hundred after BO-4600 (this workspace and origin/main,
+  2026-12-23). Re-verify at merge.

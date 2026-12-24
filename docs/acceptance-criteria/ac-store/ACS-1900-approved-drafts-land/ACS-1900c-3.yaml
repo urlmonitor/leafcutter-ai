@@ -1,0 +1,99 @@
+id: ACS-1900c-3
+title: "Drafts land through one step that gives the same answer for the same batch whether it is called in-process or from the terminal"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the validated batch of ACS-1900a-1 copied unchanged into two identical workspaces,
+  When the step is called in-process to land it into the first workspace, and is run from a
+    terminal with the same batch to land it into the second workspace,
+  Then the two answers are byte-identical once the workspace each one names is set aside,
+  And both workspaces hold byte-identical files at the same four repository paths,
+  And when the same batch with one extra file the agent did not propose is given to both
+    calls, both refuse it with the same reason code and the same offending path, and neither
+    workspace changes.
+depends_on:
+  - ACS-1900c
+  - ACS-1900c-1
+  - ACS-1900c-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow step publishProposals: 'plan-feature graph node calling the one shared apply_proposals step script'."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "Section 4.3: a shared step is authored once and every route points at it; section 7.1 freezes new adoption by the JS routes."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600
+    contract: "The step callable as a command with a fixed argument list (batch folder, proposed set, validation result, workspace) and as a module function returning the same answer."
+expects_from:
+  ac_id: ACS-1900c-1
+  contract: "The landed answer."
+test_intent:
+  - clause: >-
+      the two answers are byte-identical once the workspace each one names is set aside
+    needs_test: true
+    reason: "The command and the in-process function can drift apart (a field added, ordered or formatted in one path only), which only comparing the serialized answers of both calls on the same batch shows."
+  - clause: >-
+      both workspaces hold byte-identical files at the same four repository paths
+    needs_test: true
+    reason: "A terminal path that rewrites line endings or encoding, or lands files under a different root, passes an answer-only check; only comparing the landed files shows it."
+  - clause: >-
+      when the same batch with one extra file the agent did not propose is given to both calls, both refuse it with the same reason code and the same offending path, and neither workspace changes
+    needs_test: true
+    reason: "The proposed-set check can live in only one of the two entry paths, so the extra file would land through the other; refusing through both calls and checking both workspaces catches it."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: 'reframed to in-process versus terminal call of the step (2026-12-22, decisions
+      file "Open"): the earlier wording compared the planning graph''s publish node with a
+      terminal call and so depended on a graph node that is not built yet; the step''s
+      contract is now proven on its own, and ACD-2600 proves that its publish node calls this
+      step.'
+    date: '2026-12-22'
+    by: business-analyst
+    directed_by: user
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ACS-1900c notes: callable as a module and as a command; graph nodes run step scripts as argv
+    subprocesses (ADR-084 section 3.1). The JS routes keep their current path until retired
+    (ADR-086 section 7.1); this record does not move them.
+  - The future ADR-086 umbrella slot (a) must depend on ACS-1900 and not author the step again
+    (ACS-1900 notes). First consumer: ACD-2600 (publishProposals).
+  - Reframed 2026-12-22: the test calls the step's module function in-process on one temp
+    workspace and runs the step's command as a subprocess (fixed argument list, no shell) on a
+    second temp workspace, then compares the two serialized answers byte for byte (workspace
+    field set aside), the landed files, and the refusal for an unproposed extra file. It does
+    not need the planning graph or its publish node. Calling the same Python function twice
+    does not prove the two entry paths agree; both paths must be exercised. Whether the
+    graph's publishProposals node uses this shared step is ACD-2600's to prove, not this
+    record's.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,111 @@
+id: ACD-2600f-1
+title: "Rehearsed or stand-in runs never count as proof for the switch-over"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A run with any stood-in role does not count
+    Given the old planning is still installed
+    And the only completed runs of the new planning had at least one role answered by rehearsed responses instead of working for real
+    When the switch-over is checked for readiness
+    Then the switch-over is refused
+    And the refusal names each such run and the role that was stood in
+    And the old planning stays installed and remains the default
+
+  Scenario: A run whose questions were not answered by a person in Atlas does not count
+    Given a completed run of the new planning in which every role worked for real
+    And at least one of its questions was answered other than by a person in Atlas
+    When the switch-over is checked for readiness
+    Then that run is not accepted as proof
+    And the refusal names the run and the question that was not answered by a person in Atlas
+
+  Scenario: Only a real run counts
+    Given a run on a real request in which every role worked for real, a person answered every question in Atlas, and the run produced a real commit and review request
+    When the switch-over is checked for readiness
+    Then that run is accepted as proof and is identified by its run id
+depends_on:
+  - ACD-2600f
+  - DK-900c-1
+  - DK-900c-2-i
+doc_links:
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: specifies
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_cutover.py
+    state: to_be_created
+it_requirements:
+  - "The readiness check must read the evidence from the run store's records only: the provider recorded per agent node (DK-900c-1 usage records), the not-live marking of an offline or scripted run (DK-900c-2-i, reused, never a second marking), and the verified answer channel per gate (DK-900f-1's channel record). It must never trust a flag the runner sets about itself."
+  - "A run counts as proof only when every agent node ran on a live provider, every gate was answered on the atlas channel, and the run produced a commit and a pull request; terminal, host_node and session channels never count for this check (ADR-086 section 5.3)."
+  - "The check must be read-only and deterministic: it changes no install, record or route, and the same run store gives the same verdict."
+  - "The verdict must be a typed result listing accepted runs by run id and, for each refused run, the stood-in roles and the non-Atlas questions by name; the retirement step (ACD-2600f-4) reads this result, never message text."
+  - "Must be proven by executing the check against a recorded scripted run and a recorded live run fixture (CLAUDE.md Verify Behaviorally, Not by Grep)."
+test_intent:
+  - clause: the switch-over is refused
+    needs_test: true
+    reason: A check that accepts a scripted run would let the switch-over happen on rehearsed evidence, the exact failure ADR-086 section 5.3 forbids.
+  - clause: the refusal names each such run and the role that was stood in
+    needs_test: true
+    reason: The named roles are computed from per-node provider records and a lookup of the wrong field would name nothing.
+  - clause: the old planning stays installed and remains the default
+    needs_test: true
+    reason: A refused check must not change the install, which only the install state after the check proves.
+  - clause: that run is not accepted as proof
+    needs_test: true
+    reason: A terminal or session answer must disqualify the run, which a channel check that only looks for any person answer would miss.
+  - clause: the refusal names the run and the question that was not answered by a person in Atlas
+    needs_test: true
+    reason: The named question comes from the per-gate channel record and a wrong join would name the wrong gate.
+  - clause: that run is accepted as proof and is identified by its run id
+    needs_test: true
+    reason: The positive case proves the check is not simply refusing everything.
+delivers_to:
+  agent: python-coder
+  contract: "Switch-over readiness result (proof part): {proof_runs: [run_id], refused_runs: [{run_id: str, stood_in_roles: [str], non_atlas_gates: [str]}], proof_ok: bool}; ACD-2600f-4 refuses retirement while proof_ok is false."
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - pipeline
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 18 ("simulated roles don't count as proof" becomes an L2 under
+  ACD-2600f), ADR-086 §5.3 ("A scripted or offline run MUST NOT count", ADR-083 §5).
+
+  Authored by the product-owner on BrainCandy's explicit instruction (the PO normally
+  stops at L1); the BA owns refinement and may re-letter or split it. Not test_spec'd:
+  the IT PO adds the test contract before this record is approved (check_ac_schema's
+  test-contract rule applies only at readiness approved).
+
+  Technical reading: "rehearsed responses" = the scripted provider; "answered other
+  than by a person in Atlas" = a ledger entry whose verified channel is not `atlas`
+  (terminal answers are person answers but ADR-086 §5.3 names Atlas for the real run;
+  host_node and session never count). The check must read the run's recorded
+  provider per agent node and channel per gate from the run store, not trust a flag
+  set by the runner. This is a gate AC: cover it with a test that executes the check
+  against a recorded scripted run and a recorded live run (CLAUDE.md "Verify
+  Behaviorally, Not by Grep").
+
+  DK MACHINERY (decision 32; PR #1538, not in this store yet; the store accepts the
+  edges). DK-900c-1: each live model step gets one usage record with the model that
+  served it, which is where the check reads the provider per agent node. DK-900c-2-i:
+  an offline practice run is marked not live and kept out of live figures; this check
+  reuses that marking instead of a second one. The answer channel per gate is recorded
+  by DK-900f-1.

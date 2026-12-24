@@ -1,0 +1,111 @@
+id: BO-4700b-1-iv
+title: "Stage 3: A paused run keeps its workspace: no clearing removes it until the run is resumed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - worktree_manager
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused by the person before author-itpo and works in the
+    workspace on branch ac/isolated-ba-evaluation, which holds no unsaved work,
+  When the workspace maker is asked to clear that workspace, by a person, by a workflow and by the
+    regular clean-up,
+  Then each time the workspace is kept, with a paused run as the reason, naming the run, the step it
+    will resume at and the time of the pause,
+  And after the person has resumed the run, that pause no longer keeps the workspace.
+depends_on:
+  - BO-4700b-1
+  - BO-4600f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node pause-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.7."
+  - path: docs/architecture/components/worktree-manager.md
+    relationship: describes
+    status: exists
+  - path: docs/reference/workspace-maker-answer.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/worktree_paused_runs.py
+    state: to_be_created
+  - path: templates/scripts/worktree_answer.py
+    state: existing
+  - path: templates/scripts/worktree_remove.py
+    state: existing
+  - path: templates/scripts/worktree_remove_checks.py
+    state: existing
+  - path: docs/reference/workspace-maker-answer.md
+    state: existing
+it_requirements:
+  - The refusal is a declared answer of the workspace maker with its own stable code and the paused runs (workflow,
+    run id, step to resume at, time of the pause), documented in docs/reference/workspace-maker-answer.md.
+  - A person's permission to discard unsaved work never overrides an open pause.
+  - When run records exist but cannot be read, the workspace is kept and the reason is named; when a project has
+    no runs, clearing works as before.
+  - The check only reads run files, needs nothing beyond the standard library and works without the graph-run packages
+    installed.
+  - Every way of clearing goes through this one check; no caller has a check of its own.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - Errors follow the project error handling policy.
+test_intent:
+  - clause: each time the workspace is kept, with a paused run as the reason, naming the run, the step it will resume
+      at and the time of the pause
+    needs_test: true
+    reason: Clearing the workspace of a paused run would destroy the place it has to resume in.
+  - clause: after the person has resumed the run, that pause no longer keeps the workspace
+    needs_test: true
+    reason: A pause that kept the workspace forever would let folders pile up.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-3
+    contract: 'The recorded workspaces of a run in its run record: workspaces[{kind, slug, branch, path}]; path
+      is the folder the workspace maker gave.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 6.7. The clearing rules belong to the workspace lifecycle flow (branch
+    ac/workspace-lifecycle-redesign, unmerged); this AC adds only the pause made by a person. Check
+    for overlap when that branch merges.
+  IT-PO (2026-12-23):
+  - Overlap: branch ac/workspace-lifecycle-redesign proposes a kept reason for paused runs; align
+    the code and field names when it merges.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: pause-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

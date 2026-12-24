@@ -1,0 +1,96 @@
+id: BO-4700b-4-ii
+title: "Stage 3: Before a run is cancelled in Atlas, the person is told that it is final and confirms"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser and planning run human-work-hub-20261222 waiting for a person,
+  When the person chooses cancel,
+  Then Atlas names the run, says that a cancelled run can never be resumed or answered, that its
+    branch and folder stay, and that pausing is the way to stop for a while when the run is running,
+  And nothing is sent to the run command until the person confirms,
+  And when the person declines, the run still waits with its question open.
+depends_on:
+  - BO-4700b-4
+  - BO-4600b-2
+  - DK-900f-1-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node cancel-run."
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/cancel-confirm.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-controls.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Every request that changes a run passes the one guard for run control (paired browser, origin and host) before
+    anything else happens.
+  - Declining is the default choice of the dialog, and the escape key declines.
+test_intent:
+  - clause: Atlas names the run, says that a cancelled run can never be resumed or answered, that its branch and
+      folder stay, and that pausing is the way to stop for a while when the run is running
+    needs_test: true
+    reason: The text depends on the state of the run, and a wrong hint would advise a pause that cannot work.
+  - clause: nothing is sent to the run command until the person confirms
+    needs_test: true
+    reason: A cancel sent before the confirmation cannot be taken back.
+  - clause: when the person declines, the run still waits with its question open
+    needs_test: true
+    reason: Declining has to leave the run and its question as they were.
+delivers_to: null
+expects_from:
+  - ac_id: DK-900f-1-iv
+    contract: 'The cancel as the person''s own decision: run_id, outcome applied|refused, status cancelled, reason_code|null.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The cancel itself is BO-4600b-2's. DK-900f-1-iv already asks for this confirmation in the
+    terminal; Atlas had none.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: cancel-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

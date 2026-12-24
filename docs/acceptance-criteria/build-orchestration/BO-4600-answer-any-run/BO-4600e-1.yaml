@@ -1,0 +1,281 @@
+id: BO-4600e-1
+title: "A failure you must fix stops the run as restartable, naming the step, the cause and the remedy, and resuming after the fix continues at that step"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 has finished its steps ensure-workspace, triage-request and
+    author-po,
+  And its step author-ba fails on attempt 1 because the configured provider codex is unavailable,
+  When the run handles that failure,
+  Then the run stops in the state failed, marked restartable,
+  And the run's status names the step author-ba, the cause "provider unavailable", the provider
+    codex, attempt 1 and the remedy "The codex provider is unavailable; switch the
+    business-analyst provider in config or restore it, then run leafcutter resume.",
+  And no automatic retry runs and no other provider is tried,
+  And after the person switches the business-analyst provider to claude in configuration and
+    resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba,
+  And ensure-workspace, triage-request and author-po do not run again and none of their model
+    usage is counted again,
+  And once author-ba completes, the run's status shows the state running and names no open
+    failure.
+depends_on:
+  - BO-4600e
+  - DK-900f-2
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow branch restartableStop (from authorBa): its acceptance scenario and its provider-unavailable example run record (status failed, failure.handling M3, restartable true) are this AC."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 9.1 (M3), 9.2 (NodeFailure), 9.3 (provider unavailable is M3 with no retry and no fallback), 9.4 (resume), 9.7 (run record fields, no new RunStatus). Merged on origin/main as 97a304323, not yet on this branch."
+  - path: docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json
+    relationship: related
+    status: exists
+    relevance: "PlanningRun records carry route_fingerprint sha256:4be1d07a."
+assigned_agent: python-coder
+estimated_complexity: L
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-5
+    contract: "Run status carrying the open failure (node, kind, code, attempt, handling, restartable, remedy, artifact_paths, step_answer, provider) read from the run record."
+  - agent: frontend-coder
+    ac_id: BO-4600a-4
+    contract: "The same open failure on a run waiting at the failure gate (handling M2)."
+  - agent: frontend-coder
+    ac_id: BO-4600b-2
+    contract: "A failed-restartable run that the continue operation resumes."
+  - agent: python-coder
+    ac_id: ACD-2600c
+    contract: "The NodeFailure record, the restartable stop and resume, which the plan-feature graph uses for every M3 failure kind it maps."
+expects_from:
+  - ac_id: DK-900f-2
+    contract: "The continue operation (same run id and thread, resume from the last saved step, run lock taken first)."
+  - ac_id: DK-900e-2
+    contract: "Run status read from the run's own records, with the six run states."
+declared_files:
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/restart.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - "SHARED FILES (flagged): kernel/persistence/base.py is also declared by DK-900a-1, DK-900b-1, DK-900c-1, DK-900e-1, DK-900e-2 and DK-900f-1-iv; kernel/graphs/run_control.py is created by DK-900e-1 and extended by DK-900e-2, DK-900f-1 and DK-900f-2. This AC adds the RunRecord fields and passes the open failure through status and continue; it renames or removes nothing DK defines and lands after DK-900e/f."
+  - "NodeFailure is one typed record with exactly the fields of ADR-084 section 9.2 (node, kind, code, attempt, input_fingerprint, handling, restartable, remedy, artifact_paths, step_answer, provider); handling is one of M1, M2 and M3; edges branch on its typed fields only, never on error, message or remedy text."
+  - "The map from failure kind to handling (ADR-084 section 9.3) is declared once as data in kernel/graphs/node_failure.py and read by every route; no route restates it (decision 39)."
+  - "RunRecord gains route, route_fingerprint and failure (the open NodeFailure or none) as optional fields with defaults, so run.json files written before the change still load; no RunStatus value is added, and a failed run whose open failure is restartable is not terminal (ADR-084 section 9.7)."
+  - "Run status reports the open failure from run.json only, never from the checkpoint."
+  - "Provider unavailable is recognised from the runner's stable error code (DK-700a-2), never from message text, and is never retried and never sent to another provider (ADR-084 section 2.2)."
+  - "Resume of a failed-restartable run is the one continue operation of DK-900f-2: same run id and thread, worktree ensure again before any node, no choice of step; configuration changes made since the stop (provider, model tier, limits, environment) take effect, and graph state is never changed by the resume (ADR-084 section 9.4)."
+  - "Steps already completed in the checkpoint are not run again and add no usage record."
+  - "The open failure is cleared in run.json in the same write that records the step's completion, so status never shows running together with an open failure."
+  - "Every new module ships through the graph-run deploy phase of DK-900g-1 and is covered by the intra-package closure guard; no absolute or source-checkout path."
+  - "Must be provable offline with the scripted provider; no test may need live credentials, a running provider, Atlas, Langfuse or Neo4j."
+test_intent:
+  - clause: >-
+      the run stops in the state failed, marked restartable
+    needs_test: true
+    reason: "Provider unavailable must map to M3 and not to a terminal failure, which only the recorded status and flag show."
+  - clause: >-
+      the run's status names the step author-ba, the cause "provider unavailable", the provider codex, attempt 1 and the remedy "The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume."
+    needs_test: true
+    reason: "Each field is written into the run record by the failure path and read back by status, and any can be lost on the way."
+  - clause: >-
+      no automatic retry runs and no other provider is tried
+    needs_test: true
+    reason: "Treating provider unavailable as retryable or falling back to another provider is the easy wrong mapping and costs model calls."
+  - clause: >-
+      after the person switches the business-analyst provider to claude in configuration and resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba
+    needs_test: true
+    reason: "Resume must pick up the changed configuration and the same run, which a new run or a cached provider would break."
+  - clause: >-
+      ensure-workspace, triage-request and author-po do not run again and none of their model usage is counted again
+    needs_test: true
+    reason: "Re-running finished steps is the cost this restart exists to avoid and shows in step and usage records."
+  - clause: >-
+      once author-ba completes, the run's status shows the state running and names no open failure
+    needs_test: true
+    reason: "A failure left open after the step succeeds would show a healthy run as failed."
+test_spec:
+  - name: test_provider_unavailable_stops_the_run_failed_and_restartable
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A scripted provider raises the runner's stable provider-unavailable code at author-ba on attempt 1; run.json records status failed with an open failure restartable true, mapped through the one failure-kind map to M3."
+    proves_clause: "the run stops in the state failed, marked restartable"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_status_names_step_cause_provider_attempt_and_remedy
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Run status read from run.json (not the checkpoint) names author-ba, kind provider unavailable, provider codex, attempt 1 and the remedy text exactly as quoted."
+    proves_clause: "the run's status names the step author-ba, the cause \"provider unavailable\", the provider codex, attempt 1 and the remedy \"The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume.\""
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_no_automatic_retry_and_no_other_provider_is_tried
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The scripted provider call counter shows exactly one call to codex and none to any other provider; no attempt 2 folder exists."
+    proves_clause: "no automatic retry runs and no other provider is tried"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_resume_after_switching_provider_continues_the_same_run_at_author_ba
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Configuration is changed to claude and the run is resumed by run id through restart; the run keeps its id and thread and author-ba runs under claude."
+    proves_clause: "after the person switches the business-analyst provider to claude in configuration and resumes pf-20261222-7e20 by its run id, the run continues under the same run id at author-ba"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_finished_steps_do_not_run_again_and_add_no_usage
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Step records and usage records for ensure-workspace, triage-request and author-po are identical in count before and after the resume."
+    proves_clause: "ensure-workspace, triage-request and author-po do not run again and none of their model usage is counted again"
+    code_file: kernel/graphs/restart.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_status_shows_running_with_no_open_failure_once_author_ba_completes
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "The failure is cleared in the same run.json write that records the step's completion; status never shows running together with an open failure, and RunRecord loads files written before the new fields. Concern kept on record: a failure left open after the step succeeds would show a healthy run as failed."
+    proves_clause: "once author-ba completes, the run's status shows the state running and names no open failure"
+    code_file: kernel/persistence/base.py
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+  - name: test_continue_operation_resumes_a_failed_restartable_run_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's status and continue operations as subprocesses against a run folder holding the provider-unavailable stop; status prints failed and restartable, continue exits 0 and the run proceeds."
+    proves_clause: "the run stops in the state failed, marked restartable"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_open_failure_is_written_to_the_real_run_json
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The failure path writes run.json through the file run store to a real run folder; the file is read back from disk and holds route, route_fingerprint and the open failure with the ADR-084 section 9.2 fields."
+    proves_clause: "the run's status names the step author-ba, the cause \"provider unavailable\", the provider codex, attempt 1 and the remedy \"The codex provider is unavailable; switch the business-analyst provider in config or restore it, then run leafcutter resume.\""
+    code_file: kernel/persistence/base.py
+    convention_test_file: tests/kernel/persistence/test_run_store.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/node_failure.py
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/restart.py
+  - kernel/graphs/run_control.py
+  - kernel/persistence/base.py
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord, the run.json model that gains route, route_fingerprint and the open failure.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - BO-4600e-1-i
+  - BO-4600e-1-ii
+  - BO-4600e-1-iii
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Section 9.2: one typed NodeFailure per failure (node, kind, code, attempt, input_fingerprint,
+    handling, restartable, remedy, artifact_paths, step_answer, provider); edges branch on its
+    typed fields, never on error text. Section 9.7: RunRecord gains route, route_fingerprint and
+    failure (the open NodeFailure or none); no new RunStatus; a restartable stop is status
+    failed with failure.restartable true and is not terminal.
+  - The run status of DK-900e-2 does not carry the failure today. This AC adds it to the status
+    answer (read from run.json, never from the checkpoint), without renaming anything DK defines.
+    Reported to the caller as a gap in DK-900e-2.
+  - Section 9.4: resume is the only restart verb, takes no --from or other step choice, runs
+    worktree ensure again before any node, and lets the person change provider, model tier,
+    limits or environment but never graph state. DK-900f-2 calls the operation "continue";
+    section 9.4 calls it "leafcutter resume". Reported as a naming disagreement; this AC means
+    the one operation.
+  - Decision 39: BO-4600e owns the general M3 rules (section 9.3 rows that hold for every
+    route). Provider unavailable is here; a blocked result and the admission refusals are
+    BO-4600e-1-iii. The plan-feature route's own M3 points (commit refused, approval read-back,
+    an unreadable rule-check report, a moved branch) are ACD-2600c and ACD-2600b-3.
+  - The M3 example and remedy text come from the flow's restartableStop example; run id
+    pf-20261222-7e20 is illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/work-dashboard
+    node: failed-run-shown
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: restart-failed-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

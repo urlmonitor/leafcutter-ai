@@ -1,0 +1,139 @@
+id: BO-4600a-1-i
+title: "A run whose record cannot be read appears on the Atlas screen by name as unreadable, and the other runs are still shown"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds the four runs of BO-4600a-1,
+  And a fifth run, pf-20261025-x0c9, whose run record ends half-way through, so the run list
+    reports it as unreadable with its reason,
+  When the person opens the Atlas run screen,
+  Then pf-20261025-x0c9 is shown by name, marked unreadable, with the reason the run list gives,
+  And the other four runs are shown as in BO-4600a-1,
+  And the screen never reports that there are no runs.
+depends_on:
+  - BO-4600a-1
+  - DK-900e-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-2-ii
+  contract: "The run list entry for a run whose record cannot be read: its id, marked unreadable, with a reason."
+declared_files:
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - "An unreadable entry is rendered from the run list's own fields (id, unreadable mark, reason) with the reason text unchanged; Atlas never reads that run's files itself to recover it."
+  - "One bad entry never stops the other entries from rendering; the screen's no-runs state is shown only when the run list holds zero entries."
+test_intent:
+  - clause: >-
+      pf-20261025-x0c9 is shown by name, marked unreadable, with the reason the run list gives
+    needs_test: true
+    reason: "A renderer that shows only entries with a state drops the unreadable run silently, which only a real unreadable entry reveals."
+  - clause: >-
+      the other four runs are shown as in BO-4600a-1
+    needs_test: true
+    reason: "A renderer that stops at the first bad entry hides every later run, which a mixed list catches."
+  - clause: >-
+      the screen never reports that there are no runs
+    needs_test: true
+    reason: "An error path that falls back to the empty state tells the person nothing waits on them when work does."
+test_spec:
+  - name: test_unreadable_run_is_shown_by_name_marked_unreadable_with_the_list_reason
+    target_dir: leafcutter-web/__tests__/bo-4600a-1-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A stub run command prints a run list holding four readable runs and pf-20261025-x0c9 as unreadable with a reason; the rendered list shows x0c9 by name, marked unreadable, with the reason text unchanged, and never reads that run's files."
+    proves_clause: "pf-20261025-x0c9 is shown by name, marked unreadable, with the reason the run list gives"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_other_four_runs_still_render_beside_an_unreadable_entry
+    target_dir: leafcutter-web/__tests__/bo-4600a-1-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The unreadable entry sits in the middle of the list; all four other runs render with route and state as in BO-4600a-1, so a renderer that stops at the first bad entry fails."
+    proves_clause: "the other four runs are shown as in BO-4600a-1"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_screen_never_reports_no_runs_when_an_entry_is_unreadable
+    target_dir: leafcutter-web/__tests__/bo-4600a-1-i/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "A list whose only entry is unreadable still renders that entry and not the no-runs state; the no-runs state appears only for a list of zero entries. Guards the empty-state fallback on an error path."
+    proves_clause: "the screen never reports that there are no runs"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+    must_catch:
+      - "drop the zero-entries condition"
+      - "the gate always allows"
+  - name: test_run_screen_data_layer_is_reachable_through_the_real_run_command_call
+    target_dir: leafcutter-web/__tests__/bo-4600a-1-i/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "getRuns in lib/data/runs.ts spawns a stub run command found under LEAFCUTTER_REPO_ROOT with a fixed argument list and no shell, and the result renders through RunList with the unreadable entry named."
+    proves_clause: "pf-20261025-x0c9 is shown by name, marked unreadable, with the reason the run list gives"
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-900e-2-ii makes the run list keep an unreadable run; this L3 holds Atlas to render it.
+    Own test: a screen that renders only entries with a state drops it silently, and a screen
+    that fails on the first bad entry shows nothing.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: unreadable-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
