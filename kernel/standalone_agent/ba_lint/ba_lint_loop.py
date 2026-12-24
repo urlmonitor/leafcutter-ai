@@ -164,6 +164,9 @@ def _new_record(index: int, kind: str) -> dict[str, Any]:
 
 def _run_round(settings: _Settings, rounds: list[dict[str, Any]]) -> dict[str, Any]:
     """Run one draft or correction through the generic graph and return its evidence."""
+    # Only acceptance writes a manifest, so one present before this round is foreign.
+    if (settings.output_dir / MANIFEST).exists():
+        fail_output_rejected(f"The output directory already holds a foreign {MANIFEST}")
     previous = rounds[-1] if rounds else None
     correction = None if previous is None else Correction(
         approved_facts={key: settings.assignment[key]
@@ -195,6 +198,16 @@ def _publish_manifest(settings: _Settings, record: dict[str, Any]) -> None:
     """Publish the repair manifest, last, so its presence marks a complete publication."""
     text = json.dumps({"repairs": record["repairs"]}, indent=2, sort_keys=True)
     output.write_manifest(settings.output_dir, MANIFEST, text)
+
+
+def _check_own_manifest(settings: _Settings, accepted: dict[str, Any]) -> None:
+    """Refuse a present manifest whose repairs are not the accepted round's repairs."""
+    try:
+        content = json.loads((settings.output_dir / MANIFEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail_output_rejected(f"Unreadable {MANIFEST}: {exc}")
+    if not isinstance(content, dict) or content.get("repairs") != accepted["repairs"]:
+        fail_output_rejected(f"The {MANIFEST} present does not belong to the accepted round")
 
 
 def _replay(settings: _Settings, rounds: list[dict[str, Any]]) -> None:
@@ -256,8 +269,11 @@ def run_ba_lint_loop(
     rounds = _load_rounds(settings.evidence_dir)
     if rounds:
         _check_same_input(settings, rounds)
-        if rounds[-1]["disposition"] == "accepted" and not (settings.output_dir / MANIFEST).exists():
-            _replay(settings, rounds)
+        if rounds[-1]["disposition"] == "accepted":
+            if (settings.output_dir / MANIFEST).exists():
+                _check_own_manifest(settings, rounds[-1])
+            else:
+                _replay(settings, rounds)
     while len(rounds) < MAX_SPECIALIST_CALLS and (
             not rounds or rounds[-1]["disposition"] == _FIXABLE):
         try:
@@ -276,4 +292,6 @@ def run_ba_lint_loop(
 #   the specialist again, so it can never consume the correction budget. (#DK-700f-5)
 # - 2026-12-23 [python-coder]: A round is persisted as accepted only after validation passed, and is
 #   turned into a rejection when publication is refused, so replay cannot publish it. (#DK-700f-5)
+# - 2026-12-24 [python-coder]: A manifest present before a round, or one on resume whose repairs differ
+#   from the accepted round's, is refused; its presence alone proves nothing. (#DK-700f-5-v)
 # ====================================================================
