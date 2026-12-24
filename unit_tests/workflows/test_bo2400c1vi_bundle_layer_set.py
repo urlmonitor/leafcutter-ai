@@ -567,9 +567,6 @@ def _get_sibling():
     collection-erroring this entire file. See the module docstring's
     "deferred import" section.
     """
-    workflows_dir = Path(__file__).resolve().parent
-    if str(workflows_dir) not in sys.path:
-        sys.path.insert(0, str(workflows_dir))
     import test_bo2400c_prompt_cache_wiring as sibling  # noqa: PLC0415
 
     return sibling
@@ -706,8 +703,8 @@ def _extract_architecture_path(prompt: str, worktree_path: str) -> str:
     """Pull the literal architecture-layer path out of *prompt*, rooted at
     *worktree_path*/docs/architecture/.
     """
-    pattern = re.escape(worktree_path) + r"/docs/architecture/[^\s,]+"
-    match = re.search(pattern, prompt)
+    pattern = re.escape(Path(worktree_path).as_posix()) + r"/docs/architecture/[^\s,]+"
+    match = re.search(pattern, prompt.replace("\\", "/"))
     assert match is not None, (
         f"Could not find an architecture path rooted at "
         f"{worktree_path}/docs/architecture/ in the bundle dispatch prompt. "

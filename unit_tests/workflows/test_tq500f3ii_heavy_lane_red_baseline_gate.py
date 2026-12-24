@@ -39,6 +39,7 @@ AC root" / "run the reader for K3 and halt on no_new_covering_tests" /
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -271,7 +272,7 @@ def test_heavy_and_fast_lane_invocations_yield_identical_verdict():
         # fast-lane-ship.js's own command is never worktree-relative). ---
         fast_lane_ship_source = FAST_LANE_SHIP_JS.read_text(encoding="utf-8")
         # presence-only: fixture precondition that the fast lane's command template still exists before side B is built; the seam itself is proven by executing both commands and comparing verdicts below
-        assert "verify_red_baseline --ac-ids ${batchIds} --test-root ${worktreePath}" in fast_lane_ship_source, (
+        assert re.search(r'verify_red_baseline --ac-ids \$\{batchIds\} --test-root "?\$\{worktreePath\}"?', fast_lane_ship_source), (
             "fast-lane-ship.js's redBaselineInvocation template line was not "
             "found verbatim -- cannot build side B of the seam comparison from "
             "the real source."
