@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given a store where the record of BO-9500a-2, a listed child of the open parent BO-9500a,
     cannot be read, and BO-9600a is closable,
@@ -30,6 +30,8 @@ assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
   - path: scripts/ac_store/find_closable_parents.py
+    state: to_be_created
+  - path: scripts/ac_store/_proof_run.py
     state: to_be_created
 it_requirements:
   - >-
@@ -85,10 +87,14 @@ test_spec:
   framework: pytest
   type: integration
   angle: reachability
-  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
-    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
-    in process and as a subprocess. BO-9600a is named as closable and the exit code is 0. A broken record
-    belonging to no known parent is named too. Wrong version: the first load error aborts the run.'
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree. Three cases,
+    each with its own store and its own assertions: (a) a record that is broken YAML (yaml.safe_dump
+    output truncated inside a quoted value); (b) a record that is not UTF-8 (yaml.safe_dump output with
+    the byte 0xFF put inside a quoted value); (c) a record with an impossible date (created: 2026-13-45),
+    on which yaml.safe_load raises ValueError, not YAMLError. Run main(argv) in process and as a subprocess. In all
+    cases BO-9600a, whose children are all done and proven, is named as closable, the exit code is 0
+    and a broken record belonging to no known parent is named too. Wrong versions: the first load error
+    aborts the run; one record that is not UTF-8 makes the judgement of every other parent raise.'
   proves_clause: it still names BO-9600a as closable
   code_file: scripts/ac_store/find_closable_parents.py
   to_be_created: true
@@ -98,11 +104,16 @@ test_spec:
   framework: pytest
   type: integration
   angle: criterion
-  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
-    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
-    in process and as a subprocess. stdout names BO-9500a as not judged with the path of BO-9500a-2''s
-    file and the error, never as closable; the judged count excludes it and it is counted separately.
-    Wrong version: it is silently treated as not closable.'
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree. Three cases,
+    each with its own store and its own assertions: (a) a record that is broken YAML (yaml.safe_dump
+    output truncated inside a quoted value); (b) a record that is not UTF-8 (yaml.safe_dump output with
+    the byte 0xFF put inside a quoted value); (c) a record with an impossible date (created: 2026-13-45),
+    on which yaml.safe_load raises ValueError, not YAMLError. The broken record is BO-9500a-2. Run main(argv) in process
+    and as a subprocess. In all cases stdout names BO-9500a as not judged with the path of BO-9500a-2''s
+    file and the error (the YAML error, the decode error or the date error), never as closable; the judged count excludes
+    it and it is counted separately. Then, in all cases, parent_rollup.close_parent(''BO-9500a'') returns
+    not_closed with reason_code record_unreadable and the parent''s file keeps its bytes. Wrong versions:
+    it is silently treated as not closable; only the file name is printed, without path or error.'
   proves_clause: it names BO-9500a as not judged, with the unreadable record as the reason
   code_file: scripts/ac_store/find_closable_parents.py
   to_be_created: true
@@ -121,6 +132,19 @@ test_spec:
   code_file: scripts/ac_store/find_closable_parents.py
   to_be_created: true
   convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_a_test_file_that_is_not_utf8_is_named_as_the_cause
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store with a closable parent and
+    a test tree with one test file that is not UTF-8. Run main(argv) in process and as a subprocess: exit 1, stdout names that file
+    and holds no sentence about closable parents. Wrong version: stdout gives only the codec error, so
+    the person does not know which file to repair.'
+  proves_clause: it says that it could not judge any parent and why
+  code_file: scripts/ac_store/_proof_run.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
 - name: test_no_all_clear_is_printed_when_nothing_could_be_judged
   target_dir: unit_tests/ac_store/
   framework: pytest
@@ -130,16 +154,18 @@ test_spec:
     record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
     in process and as a subprocess. Missing test tree, missing store and empty store: stdout holds no
     sentence about closable parents. The pattern for that sentence is first proven to match the output
-    of a control run on a store without a closable parent.'
+    of a control run on a store without a closable parent. Each of the three cases is asserted on its
+    own, and the store used for the missing test tree holds an open parent. ProofRun (_proof_run.py)
+    already raises for all three, so a wrong version sits in how the command answers that failure; removing
+    only a check of the command''s own would leave ProofRun''s in force.'
   proves_clause: it does not say that no parent is closable
   code_file: scripts/ac_store/find_closable_parents.py
   to_be_created: true
   convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
   must_catch:
-  - drop the test tree exists condition
-  - drop the store exists condition
-  - drop the store is not empty condition
-  - the gate always allows
+  - the check says no parent is closable when the test tree is missing
+  - the check says no parent is closable when the store directory is missing
+  - the check says no parent is closable when the store holds no record
 - name: test_failed_run_has_its_own_exit_code
   target_dir: unit_tests/ac_store/
   framework: pytest
@@ -159,3 +185,16 @@ test_design_authorship:
 test_design_opened_files:
 - scripts/ac_store/find_closable_parents.py
 - unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- scripts/ac_store/_proof_run.py
+file_findings:
+- file: scripts/ac_store/_proof_run.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: ProofRun keeps no error text for an unreadable record and its status_map raises for any
+    record that is not UTF-8, so the change must keep path and error from the one read, let the other
+    parents be judged, change no verdict without a ProofRun and still never let a closing run close
+    a parent whose child could not be read
+  decision: null
+file_findings_opened_files:
+- scripts/ac_store/_proof_run.py
