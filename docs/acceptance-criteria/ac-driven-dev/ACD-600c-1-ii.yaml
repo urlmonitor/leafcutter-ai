@@ -1,7 +1,7 @@
 id: ACD-600c-1-ii
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A retired child neither blocks a parent nor finishes it"
 component: ac-driven-dev
@@ -27,7 +27,51 @@ doc_links:
     relationship: constrains
     status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_retirement.py
+    state: existing
+  - path: scripts/ac_store/_done_proof_composite.py
+    state: existing
+it_requirements:
+  - >-
+    ac_retirement.is_retired keeps its meaning: a deprecated record is not retired and still
+    owes its own proof (ACS-900d-4). Its existing tests stay unchanged and green.
+  - >-
+    Whether a record counts as a live child of a parent is one shared rule in
+    scripts/ac_store/ac_retirement.py: a retired record and a record with status deprecated
+    do not count, every other record does. The roll-up and both composite paths in
+    _done_proof_composite.py (_judge_child for the commit hook; _resolve_all_child_ids and
+    _has_live_child for the CI proof) use that rule. Otherwise the writer and the commit
+    hook refuse the parent in the first scenario.
+  - >-
+    A deprecated child neither blocks nor proves, on the commit path and on the CI path
+    alike. A parent whose children are all retired or deprecated falls back to its own proof
+    in the shared rule, as it already does for superseded children.
+  - >-
+    The roll-up is stricter in one point: a parent without a live child is not closed, with
+    reason_code no_live_child, even when it has a passing test of its own.
+  - >-
+    A superseded child whose successor is missing, empty or the child itself still counts as
+    a live child.
+  - >-
+    Before the pull request, compare the shared composite verdict of every done parent in
+    the store before and after the change, and list each id whose verdict changed. None was
+    expected on 2026-12-23: no done parent then had a deprecated child.
+test_intent:
+  - clause: "BO-9500a is closed"
+    needs_test: true
+    reason: "The shared composite rule counts a deprecated child as open today, so this closing fails without the change."
+  - clause: "the file of BO-9500b is byte-identical to before"
+    needs_test: true
+    reason: "Two deprecated children that read done could be taken for proof, and only the unchanged file shows they were not."
+  - clause: "the answer lists BO-9500b as not closed because it has no live child"
+    needs_test: true
+    reason: "The reason is computed and must differ from the one for an open child."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -41,3 +85,10 @@ risk_surface: internal
 notes: |
   Retired is the shared rule of ACS-900d-4 (ac_retirement.py): a superseded record counts
   as retired only when every named successor exists and none is the record itself.
+
+  IT PO, 2026-12-23. CONFLICT WITH THE CODE, resolved here. The note above calls "retired" the shared rule of
+  ACS-900d-4, but that rule never counts deprecated as retired, and the writer and the commit hook follow it. The approved
+  criteria and ACD-600c ("retired children (superseded, deprecated) do not count") need the deprecated child ignored.
+  Smallest option taken: the judgement of a record itself stays as it is; only the question whether it counts as a child changes.
+  ACS-900d-4-iv speaks of superseded children only and stays true. Checked on 2026-12-23: 7 active parents
+  have a deprecated child; all of them also have an open live child, so no verdict on a done parent changes.

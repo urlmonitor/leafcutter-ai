@@ -1,7 +1,7 @@
 id: ACD-600c-5
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "One command names every closable parent in the store and changes nothing"
 component: ac-driven-dev
@@ -34,11 +34,77 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/find_closable_parents.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    One command: python scripts/ac_store/find_closable_parents.py [--ac-root DIR]
+    [--test-root DIR]. The defaults are docs/acceptance-criteria and the current directory.
+    It has no option that writes or closes.
+  - >-
+    It uses judge_parent of ACD-600c-2 and has no rule of its own about what is closable.
+    Parents are judged deepest level first, and a parent that would close counts as done for
+    the parents above it.
+  - >-
+    An open parent is an active record that does not read done and has at least one child by
+    the rule of ACD-600c-1-i. The number stated counts exactly these.
+  - >-
+    The whole command is one run in the sense of ACD-600c-2-i: one scan of the store, one
+    scan of the test tree, each test at most once.
+  - >-
+    Output is plain text on stdout: each closable parent with id and path, for a parent that
+    waits for another one the id it follows, then the number judged. Progress goes to
+    stderr, because the tests of many parents can take a long time.
+  - >-
+    Exit 0 when parents were judged, with or without findings. It is not registered as a
+    hook or a CI step.
+  - >-
+    The new file is added to AC_STORE_DEPLOY_MAP in the same change, and the deployed
+    command is run once after a build.
+test_intent:
+  - clause: "it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is closed"
+    needs_test: true
+    reason: "The list and the order in it are computed over the whole store, and a deprecated or blocked parent must not slip in."
+  - clause: "it states how many open parents it judged"
+    needs_test: true
+    reason: "The number shows how much was looked at, and a wrong filter would change it without notice."
+  - clause: "it ends successfully although it named closable parents"
+    needs_test: true
+    reason: "A failing exit code would turn the report into a gate."
+  - clause: "no file in the store changes"
+    needs_test: true
+    reason: "The check must never change a record, and it uses code that can."
+  - clause: "it says that no parent is closable and states how many open parents it judged"
+    needs_test: true
+    reason: "An empty result must still say what was judged, or it looks like a check that did nothing."
 delivers_to: null
 expects_from:
   - ac_id: ACD-600c-2
     contract: >-
-      The report-only roll-up, applied to every open parent in the store.
+      Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+      DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+      closes; with it, it writes nothing, counts the --from records and every parent that
+      would close as done, and fills would_close instead of closed. --only limits closing: a
+      parent outside the list is judged, is never written, and is returned in not_closed
+      with reason_code not_requested when it could have closed. A --from record that is not
+      done is no error: its parent is returned with that child as open_child. One JSON
+      object with the keys closed, would_close, already_done, not_closed and error. closed,
+      would_close and not_closed are lists of objects with id (str), path (str, relative to
+      the AC root, forward slashes) and status (str or null, work_status before the run).
+      would_close and closed entries add closes_with (list[str], the direct children that are
+      finished records of this run, by being named or by closing in it). not_closed entries add
+      reason_code (str), reason (str) and
+      children (list of {id: str, work_status: str or null, listed: bool}, the children that
+      hold it open, else []). already_done is a list[str]. error is null, or a str when the
+      run could not judge anything. Lists are in the order of the climb. Exit 0 when the
+      climb ran, whatever it closed; 1 when nothing could be judged; 2 wrong arguments. In
+      process, same answer: parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path,
+      test_root: Path, report_only: bool = False, only: frozenset[str] | None = None) ->
+      dict, and parent_rollup.judge_parent(parent_id, *, ac_root, test_root,
+      assumed_done=frozenset()) -> dict.
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []
@@ -56,3 +122,7 @@ notes: |
   Closing the existing backlog (116 open parents at 6130ee68f, 80 of them pass the shared
   proof) is a separate change. The check may name fewer than 80, because ACD-600c-1-i and
   ACD-600c-1-iii are stricter than the shared proof.
+
+  IT PO, 2026-12-23. The name starts with find_ and not check_, because check_ is the form of the blocking hooks.
+  A separate file instead of an option of close_finished_parents.py: a command that changes nothing should not share its entry with one that writes.
+  Declared files do not overlap with ACD-600c-3 and ACD-600c-4.

@@ -1,7 +1,7 @@
 id: ACD-600c-1-i
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A live child its parent does not list still keeps the parent open and is named"
 component: ac-driven-dev
@@ -30,6 +30,37 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A record is a child of the parent when the parent lists it, when derive_parent_id
+    (scripts/ac_store/ac_parent_id.py) of its id gives the parent, or when its parent field
+    names the parent. Any one of the three is enough, as in
+    scripts/ac_store/untagged_done_count.py.
+  - >-
+    Only AC ids in covered_by count as children. Test file paths in that list do not
+    (_composite_child_ids decides).
+  - >-
+    The answer marks each named child with listed true or false. For an unlisted child the
+    reason text also says that the parent does not list it.
+  - >-
+    The child list of the parent is never changed. Repairing it belongs to ACS-1400.
+  - >-
+    An unlisted child is judged by the same shared proof as a listed one.
+test_intent:
+  - clause: "the file of BO-9500a is byte-identical to before, including its child list"
+    needs_test: true
+    reason: "The roll-up must neither close the parent nor repair its list, and only the file bytes show that."
+  - clause: "the answer names BO-9500a-2 as the open child and says that BO-9500a does not list it"
+    needs_test: true
+    reason: "The shared rule cannot see this child, so naming it is new computed behaviour."
+  - clause: "BO-9500a stays open and the answer names BO-9500a-2 as the child without proof"
+    needs_test: true
+    reason: "An unlisted child that is done but unproven would slip through if only its status were read."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -47,3 +78,5 @@ notes: |
   found with the store's one parent derivation (ac-id-hierarchy.md) or its explicit parent
   field. This adds children to look at; each is judged by the shared proof.
   Repairing the list belongs to ACS-1400.
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-1, which creates the declared file.

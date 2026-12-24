@@ -1,7 +1,7 @@
 id: ACD-600c-1
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A parent is closed by name only when every live child is done and proven; otherwise it stays unchanged with the reason"
 component: ac-driven-dev
@@ -45,12 +45,100 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    The roll-up is one new library module, scripts/ac_store/parent_rollup.py, with a thin
+    command next to it, scripts/ac_store/close_finished_parents.py. The library has no main.
+    The command imports the library, so the reachability gates of the done proof find a way
+    in to it.
+  - >-
+    Order of judgement, first hit decides: the parent is active; it has a live child; every
+    live child is done; every live child is proven; a parent that is built itself has its
+    own proof (ACD-600c-1-iii); the writer closes it. The writer is not asked when an
+    earlier step fails.
+  - >-
+    Proven is the shared composite rule only: _verify_composite_eligible for the test
+    results and _unproven_composite_children for the rule the check-done-proof hook applies
+    at commit. A child without proof is named by the direct child, also when the missing
+    proof lies in a record beneath it. No second definition of composite, retired or proven.
+  - >-
+    Closing goes through mark_ac_done.mark_ac_done for one parent id, always with the test
+    root. Without a test root no parent is closed.
+  - >-
+    Closed is decided by reading the record again after the call (work_status reads done),
+    never by the writer's exit code alone: the writer also returns 0 when it sets a parent
+    to in_progress. If the writer returns without the parent reading done, the parent's
+    bytes are the ones it had before the call.
+  - >-
+    The writer's reason is passed on as the writer printed it on stderr. The command prints
+    exactly one JSON object on stdout; the writer's own prints never reach stdout.
+  - >-
+    A listed or derived child whose record cannot be read keeps the parent unclosed with
+    reason_code record_unreadable and the file named. It is never skipped and never counted
+    as finished.
+  - >-
+    Command: close_finished_parents.py --ac-root DIR --test-root DIR --parent ID. Exit 0
+    when the parent was judged, closed or not; 1 when nothing could be judged (AC root or
+    test root missing), with the cause in error; 2 for wrong arguments.
+  - >-
+    Both new files are added to AC_STORE_DEPLOY_MAP in scripts/build_phases_ac_store.py in
+    the same change, and the deployed command is run once after a build. Each file stays
+    under 400 measured lines and each function at complexity 15 or less.
+test_intent:
+  - clause: "it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done"
+    needs_test: true
+    reason: "Closing the finished parent through the writer is the core behaviour, and a wrong judgement would leave it open."
+  - clause: "the answer lists BO-9500a as closed"
+    needs_test: true
+    reason: "The answer is computed and is what the build routes report, so a wrong list would hide the closing."
+  - clause: "the result is the same when BO-9500a first held todo, not_started or in_progress"
+    needs_test: true
+    reason: "Records on main hold all of these start values, and an implementation that only handles todo would skip the others."
+  - clause: "the writer is not asked about BO-9500a, and its file is byte-identical to before"
+    needs_test: true
+    reason: "Asking the writer first would close the parent on its own passing test or set it to in_progress."
+  - clause: "the answer lists BO-9500a as not closed and names BO-9500a-2 as the open child"
+    needs_test: true
+    reason: "The named child is computed from the store, and a wrong name would send the reader to the wrong record."
+  - clause: "the file of BO-9500a is byte-identical to before"
+    needs_test: true
+    reason: "Applies to both scenarios with this outcome: a parent changed over an unproven child is a false done, and a refusing writer can still write in_progress and return success."
+  - clause: "the answer lists BO-9500a as not closed and names BO-9500a-2 as the child without proof"
+    needs_test: true
+    reason: "Only a real check of the child's proof can tell this child from a finished one."
+  - clause: "the answer lists BO-9500a as not closed with the writer's own reason"
+    needs_test: true
+    reason: "The reason comes from another module and could be lost or replaced on the way."
 delivers_to:
   agent: python-coder
   contract: >-
-    The judgement of one parent: closable, or not closable with a reason (open child, child
-    without proof, no test of its own, no live child, writer refusal), and the closing of
-    one closable parent by name.
+    Library scripts/ac_store/parent_rollup.py: judge_parent(parent_id: str, *, ac_root:
+    Path, test_root: Path, assumed_done: frozenset[str] = frozenset()) -> dict judges one
+    parent and writes nothing; assumed_done names records counted as done although they do
+    not read done yet. close_parent(parent_id: str, *, ac_root: Path, test_root: Path) ->
+    dict judges the parent and closes it through mark_ac_done. Both return one entry:
+    outcome (closed, would_close, already_done or not_closed) plus the fields of the answer
+    below. reason_code is one of open_child, child_without_proof, no_live_child, no_own_test
+    (reason text "no test of its own"), not_active, record_unreadable, parent_missing,
+    writer_refused (reason is the writer's own text). Command
+    scripts/ac_store/close_finished_parents.py --ac-root DIR --test-root DIR --parent ID
+    prints the answer. One JSON object with the keys closed, would_close, already_done,
+    not_closed and error. closed, would_close and not_closed are lists of objects with id
+    (str), path (str, relative to the AC root, forward slashes) and status (str or null,
+    work_status before the run). would_close and closed entries add closes_with (list[str],
+    the direct children that are finished records of this run, by being named or by closing in
+    it). not_closed entries add reason_code (str),
+    reason (str) and children (list of {id: str, work_status: str or null, listed: bool},
+    the children that hold it open, else []). already_done is a list[str]. error is null, or
+    a str when the run could not judge anything. Exit 0 judged, 1 nothing could be judged, 2
+    wrong arguments.
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
@@ -76,3 +164,6 @@ notes: |
 
   Kept: ACS-1800e-4 (closing a child never closes its parent by itself) and
   ACS-1400c-3-i (repairing a child list does not start the roll-up).
+
+  IT PO, 2026-12-23. The writer (mark_ac_done.py) needs no change here. Its speed is ACD-600c-2-i.
+  The done proof refuses a library that only its tests import (BO-2900a-3), which is why the command belongs to this record.

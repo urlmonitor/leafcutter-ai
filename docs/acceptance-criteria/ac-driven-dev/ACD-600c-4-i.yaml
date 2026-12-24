@@ -1,7 +1,7 @@
 id: ACD-600c-4-i
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A listed parent stays open when the child it was waiting for is not closed after all"
 component: ac-driven-dev
@@ -26,6 +26,31 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fcs_parents.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_fcs_close.py
+    state: existing
+it_requirements:
+  - >-
+    At closing time every parent is judged again on the records as they are then. The
+    forecast, the approved list and the digest are never used as proof.
+  - >-
+    A listed parent that is not closed is in results with result left_open and a reason that
+    names the open child. It is not in commit_paths.
+  - >-
+    The closing form is started even when no criterion was closed, so that the reason comes
+    from the shared judgement and not from a second rule in finalize.
+  - >-
+    When the roll-up cannot run, every listed parent is left_open with that cause as its
+    reason.
+test_intent:
+  - clause: "the file of BO-9100a is byte-identical to before"
+    needs_test: true
+    reason: "The approved list could be mistaken for permission without proof, and only the unchanged file rules that out."
+  - clause: "the run's report lists BO-9100a as left open and names BO-9100a-2 as the open child"
+    needs_test: true
+    reason: "The report must say why an approved parent stayed open, and the child it names is computed."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -40,3 +65,5 @@ notes: |
   The question is a forecast: it assumes every listed child closes. BO-400e-3-iv keeps a
   criterion open when its ticket is refused, so the parent is judged again at closing time.
   Being on the approved list allows a parent to close; it does not prove it.
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-4, which creates the new module.

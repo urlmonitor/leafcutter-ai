@@ -1,7 +1,7 @@
 id: ACD-600c-5-i
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A parent the check could not judge is named, never passed off as not closable"
 component: ac-driven-dev
@@ -28,6 +28,39 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/find_closable_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A parent whose judgement gives reason_code record_unreadable is listed as not judged,
+    with the path of the record and the error. It is not part of the number judged and is
+    counted separately.
+  - >-
+    One unreadable record never stops the judgement of the other parents. The exit code
+    stays 0 as long as at least one parent could be judged.
+  - >-
+    A record that cannot be read and belongs to no known parent is named as well.
+  - >-
+    A missing store, a missing test tree or an empty store is a failed run: exit 1, the
+    cause on stderr and stdout, and no sentence about closable parents. Wrong arguments give
+    exit 2.
+test_intent:
+  - clause: "it still names BO-9600a as closable"
+    needs_test: true
+    reason: "One broken record must not hide the parents that can be closed."
+  - clause: "it names BO-9500a as not judged, with the unreadable record as the reason"
+    needs_test: true
+    reason: "Leaving the parent out would make a problem look like a parent that is simply not finished."
+  - clause: "it says that it could not judge any parent and why"
+    needs_test: true
+    reason: "Without the reason the person cannot repair the call."
+  - clause: "it does not say that no parent is closable"
+    needs_test: true
+    reason: "That sentence would be a false all-clear."
+  - clause: "it reports a failed run, which is different from a run that found nothing"
+    needs_test: true
+    reason: "Scripts and people tell the two cases apart by the exit code."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -41,3 +74,5 @@ risk_surface: internal
 notes: |
   "Nothing is closable" and "nothing could be judged" must not look alike. The failed run
   only tells the person who ran the command; no commit or CI job waits on it (ACD-600c-5).
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-5, which creates the declared file.

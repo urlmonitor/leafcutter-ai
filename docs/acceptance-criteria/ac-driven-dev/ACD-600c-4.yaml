@@ -1,7 +1,7 @@
 id: ACD-600c-4
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "Finalize names the parents it would close in its merge question and closes exactly those with their last child"
 component: ac-driven-dev
@@ -38,12 +38,107 @@ doc_links:
     relationship: constrains
     status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: scripts/build_orchestration/_fcs_parents.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_fcs_derive.py
+    state: existing
+  - path: scripts/build_orchestration/_fcs_close.py
+    state: existing
+  - path: scripts/build_orchestration/_fcs_records.py
+    state: existing
+  - path: templates/workflows-js/finalize-feature.js
+    state: existing
+it_requirements:
+  - >-
+    derive asks for the parents with the report-only form, starting from the criteria
+    already in the set, and adds each would_close parent after them in the order of the
+    climb. No search of the store for candidates takes place. A set without a criterion asks
+    nothing.
+  - >-
+    A parent is a record of kind ac with one more key, closes_with (list[str]). Records
+    without a parent role keep exactly their present keys, so the digest of a set without
+    parents does not change.
+  - >-
+    Paths in the answer of the roll-up are relative to the AC root. Records of the set hold paths
+    relative to the repository, as they do today.
+  - >-
+    The listing names each parent with id, path and status like the others and adds that it
+    is a parent and which record it closes with.
+  - >-
+    Parents are covered by the digest. A parent that became closable or stopped being so
+    changes it, and the existing closure_set_changed branch asks again.
+  - >-
+    A parent record with uncommitted changes makes the set undeterminable, like every other
+    record in it (uncommitted_record_changes).
+  - >-
+    When the forecast cannot be made, the set holds the ticket and its criterion as today,
+    and the listing says that parents could not be judged and why. Finalize does not stop
+    for it.
+  - >-
+    close starts the closing form once, after the tickets and criteria, from the criteria in
+    the set, with --only set to the parents in the set. It writes nothing outside the
+    approved list. The existing check for changes outside the set covers parents as well.
+  - >-
+    The reply of close holds each parent in results like every record, and the new key
+    open_parents (list of {id, path, reason_code, reason, children}) for parents outside the
+    set that stay open. A failure of the roll-up is named in the reply; it does not undo
+    closed tickets and criteria.
+  - >-
+    The calls use the test root, which is the workspace, and the scripts root the closer
+    already uses. A scripts root without the command is a named failure, not a crash. The
+    time limit fits a run of the children's tests; the 300 seconds of the other closers are
+    not enough.
+  - >-
+    finalize-feature.js adds the open parents to the closure report and does not count a
+    parent as a source AC. It measures 1290 lines against a limit of 1000 and may not grow,
+    so the change is made within existing lines or paid for by folding duplicated code.
+  - >-
+    The closing commit holds the ticket, the criterion and the parents together through the
+    existing commit_paths. No second commit.
+test_intent:
+  - clause: "the question lists alpha-02.md, BO-9100a-2 and BO-9100a, each with its path and current status, and marks BO-9100a as a parent that closes with BO-9100a-2"
+    needs_test: true
+    reason: "The question must show everything the answer allows, and the parent's place in it is computed."
+  - clause: "no record has changed yet"
+    needs_test: true
+    reason: "The forecast runs before anyone has agreed, so it must not write."
+  - clause: "alpha-02.md, BO-9100a-2 and BO-9100a read done in one commit on the work's branch, made before the merge is requested"
+    needs_test: true
+    reason: "A parent in a second commit, or after the merge, would leave main with an open parent."
+  - clause: "no record outside the list changes"
+    needs_test: true
+    reason: "The approved list is the limit of what may change, and the roll-up could climb beyond it."
+  - clause: "the run's report lists BO-9100a as closed, and BO-9100 as not closed because BO-9100b is open"
+    needs_test: true
+    reason: "The report is the only place where the person sees why the next parent stays open."
 delivers_to: null
 expects_from:
   - ac_id: ACD-600c-2
     contract: >-
-      The report-only roll-up for the question, and the closing roll-up for the approved list.
+      Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+      DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+      closes; with it, it writes nothing, counts the --from records and every parent that
+      would close as done, and fills would_close instead of closed. --only limits closing: a
+      parent outside the list is judged, is never written, and is returned in not_closed
+      with reason_code not_requested when it could have closed. --only with an empty
+      value closes no parent; only a missing --only means no limit. A --from record that is not
+      done is no error: its parent is returned with that child as open_child. One JSON
+      object with the keys closed, would_close, already_done, not_closed and error. closed,
+      would_close and not_closed are lists of objects with id (str), path (str, relative to
+      the AC root, forward slashes) and status (str or null, work_status before the run).
+      would_close and closed entries add closes_with (list[str], the direct children that are
+      finished records of this run, by being named or by closing in it). not_closed entries add
+      reason_code (str), reason (str) and
+      children (list of {id: str, work_status: str or null, listed: bool}, the children that
+      hold it open, else []). already_done is a list[str]. error is null, or a str when the
+      run could not judge anything. Lists are in the order of the climb. Exit 0 when the
+      climb ran, whatever it closed; 1 when nothing could be judged; 2 wrong arguments. In
+      process, same answer: parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path,
+      test_root: Path, report_only: bool = False, only: frozenset[str] | None = None) ->
+      dict, and parent_rollup.judge_parent(parent_id, *, ac_root, test_root,
+      assumed_done=frozenset()) -> dict.
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []
@@ -64,3 +159,8 @@ notes: |
   found by climbing from a listed child, never by searching the store for candidates.
   BO-400e-3-iii stays true: closing a child does not close its parent, and every record
   outside the list keeps its status.
+
+  IT PO, 2026-12-23. The decision asked for above has been made: BO-400e-3-ii is amended separately, and this record does
+  not edit it. The amendment must be on main before this record is built, because the tests of BO-400e-3-ii pin the set.
+  derive finds the command next to itself (parents[1] of its own file), as close already does by default.
+  Declared files do not overlap with ACD-600c-3 and ACD-600c-5.

@@ -1,7 +1,7 @@
 id: ACD-600c-3
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The fast lane closes finished parents after its built set and before its commit"
 component: ac-driven-dev
@@ -36,12 +36,89 @@ doc_links:
     relationship: constrains
     status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: scripts/build_orchestration/_fl_parent_rollup.py
+    state: to_be_created
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    The roll-up runs inside the existing mark_done subcommand of fast_lane.py, after the
+    stale-todo guard has passed and in the same process. No new dispatch, no new step in the
+    lane. It starts from every id in marked_done. When the guard fails, it does not run.
+  - >-
+    The code lives in the new module scripts/build_orchestration/_fl_parent_rollup.py;
+    fast_lane.py only calls it (339 measured lines on 2026-12-23, limit 400). That folder is
+    deployed whole, so the deploy lists need no change.
+  - >-
+    The JSON of mark_done gains the key parents: {closed: [...], not_closed: [...], error:
+    str or null}, with the entries of ACD-600c-2. All existing keys and the exit code keep
+    their meaning.
+  - >-
+    A parent that stays open, and a roll-up that fails, never fail the run and never change
+    the exit code. A failure is named in error and on stderr.
+  - >-
+    The commit step returns the parents object of mark_done unchanged, and the lane's final
+    result carries it as closed_parents and open_parents. When the reply does not carry it,
+    both are null, so that not reported does not look like none.
+  - >-
+    Closed parents reach the commit through the existing step that stages every change in
+    the workspace. No parent record outside the climb is touched.
+  - >-
+    fast-lane-ship.js measures 1336 lines against a limit of 1000 and may not grow. Added
+    lines are paid for in the same change by folding duplicated code with unchanged
+    behaviour. Deleting comments does not count. TQ-500g-1-xxxiii plans to fold the two
+    release-and-return blocks of the test-writer and the coder, so another place is better.
+  - >-
+    The mark_done call may take longer because the children's tests run. The command it is
+    part of must not be cut off by a shorter time limit than the tests need.
+test_intent:
+  - clause: "BO-2400d is closed before the commit is made"
+    needs_test: true
+    reason: "The order against the commit decides whether the parent is on main together with its last child."
+  - clause: "one commit holds both the BO-2400d-8 and the BO-2400d record"
+    needs_test: true
+    reason: "Two commits, or a parent left out, would bring back the open parent this record removes."
+  - clause: "the done-proof checks at commit time and on the pull request accept BO-2400d"
+    needs_test: true
+    reason: "The commit hook and CI use two different paths that have disagreed about parents before."
+  - clause: "the run's result lists BO-2400d as closed, and BO-2400 as not closed with BO-2400f named as an open child"
+    needs_test: true
+    reason: "The result is the only place where the operator sees what was closed and what is still missing."
+  - clause: "the BO-2400d record is not part of the commit"
+    needs_test: true
+    reason: "A parent with an open child in the commit would be a false done."
+  - clause: "the run succeeds, and its result names BO-2400d-3 as the reason BO-2400d stays open"
+    needs_test: true
+    reason: "An open parent must not stop a good build, and the reason has to reach the result."
 delivers_to: null
 expects_from:
   - ac_id: ACD-600c-2
     contract: >-
-      The closing roll-up from the list of records the run marked done.
+      Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+      DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+      closes; with it, it writes nothing, counts the --from records and every parent that
+      would close as done, and fills would_close instead of closed. --only limits closing: a
+      parent outside the list is judged, is never written, and is returned in not_closed
+      with reason_code not_requested when it could have closed. A --from record that is not
+      done is no error: its parent is returned with that child as open_child. One JSON
+      object with the keys closed, would_close, already_done, not_closed and error. closed,
+      would_close and not_closed are lists of objects with id (str), path (str, relative to
+      the AC root, forward slashes) and status (str or null, work_status before the run).
+      would_close and closed entries add closes_with (list[str], the direct children that are
+      finished records of this run, by being named or by closing in it). not_closed entries add
+      reason_code (str), reason (str) and
+      children (list of {id: str, work_status: str or null, listed: bool}, the children that
+      hold it open, else []). already_done is a list[str]. error is null, or a str when the
+      run could not judge anything. Lists are in the order of the climb. Exit 0 when the
+      climb ran, whatever it closed; 1 when nothing could be judged; 2 wrong arguments. In
+      process, same answer: parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path,
+      test_root: Path, report_only: bool = False, only: frozenset[str] | None = None) ->
+      dict, and parent_rollup.judge_parent(parent_id, *, ac_root, test_root,
+      assumed_done=frozenset()) -> dict.
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []
@@ -61,3 +138,7 @@ notes: |
   KNOWN RISK. KI-ACS-20260914 and KI-ACS-20261217 record that the pre-commit and the CI
   proof can disagree on a parent. The clause that both accept BO-2400d makes that visible
   here: a parent that CI refuses would turn the run's pull request red.
+
+  IT PO, 2026-12-23. python-coder builds changes to templates/workflows-js in this repository: config/surface_craft_map.yaml
+  assigns them so, and the fast lane has built this file before (TQ-500g-1-v, BO-4500d-6-ii).
+  Declared files do not overlap with ACD-600c-4 and ACD-600c-5, so the three can be built in parallel.

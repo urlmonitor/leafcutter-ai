@@ -1,7 +1,7 @@
 id: ACD-600c-1-iii
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A parent that is built itself stays open until it has proof of its own"
 component: ac-driven-dev
@@ -32,6 +32,37 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Only a parent at level L0 or L1 is closed from its children alone. A parent at any other
+    level, or without a level, is treated as built itself and needs its own proof.
+  - >-
+    Own proof means a test tagged for the parent's own id, found by the shared tag scan, or
+    a complete test-free declaration (is_covers_tag_waived). Neither the number of children
+    nor assigned_agent is a sign.
+  - >-
+    Without own proof the reason_code is no_own_test and the reason reads exactly: no test
+    of its own.
+  - >-
+    An own test that does not pass is the writer's refusal, with the writer's reason, not a
+    missing test.
+  - >-
+    The shared proof and the writer are not made stricter by this rule.
+test_intent:
+  - clause: "the file of BO-9500a-1 is byte-identical to before"
+    needs_test: true
+    reason: "The shared proof would accept this parent, so only the roll-up's own rule keeps the file unchanged."
+  - clause: "the answer lists BO-9500a-1 as not closed with the reason \"no test of its own\""
+    needs_test: true
+    reason: "The exact reason tells the reader what is missing and differs from the reasons about children."
+  - clause: "BO-9500a-1 is closed"
+    needs_test: true
+    reason: "It shows that the rule asks for proof and does not simply refuse every L2 parent."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -51,3 +82,5 @@ notes: |
   once its children are proven (ACS-1800e-4, third scenario). The roll-up asks for one
   thing more before it asks the writer; it changes nothing in the proof or the writer.
   A complete test-free declaration counts as the parent's own proof.
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-1, which creates the declared file.

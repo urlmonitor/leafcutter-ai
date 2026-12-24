@@ -1,7 +1,7 @@
 id: ACD-600c-2-i
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "One run reads the store and the test tree once, however many parents it considers"
 component: ac-driven-dev
@@ -27,7 +27,83 @@ doc_links:
     relationship: constrains
     status: exists
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+declared_files:
+  - path: scripts/ac_store/_proof_run.py
+    state: to_be_created
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+  - path: scripts/ac_store/mark_ac_done.py
+    state: existing
+  - path: scripts/ac_store/done_proof.py
+    state: existing
+  - path: scripts/ac_store/test_enforcement.py
+    state: existing
+  - path: scripts/ac_store/_done_proof_composite.py
+    state: existing
+  - path: scripts/ac_store/_done_proof_phase_helpers.py
+    state: existing
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    What one run has read is held by one object, ProofRun in scripts/ac_store/_proof_run.py.
+    It is built from the AC root and the test root only and reads both itself. It has no
+    input for a verdict, a test result, a status or a list of covered ids.
+  - >-
+    mark_ac_done and verify_done_eligible take the object as an optional keyword argument,
+    proof_run. They still work out the verdict themselves, and refuse an object that was
+    built for another AC root or test root. Without it they behave exactly as today, for
+    every existing caller and test. The commands get no option for it.
+    mark_ac_done calls the check through the thin wrapper in test_enforcement.py, so that
+    wrapper hands the same optional argument on and does nothing else with it.
+  - >-
+    With the object, these repeated reads fall away: the search for the record's file by id,
+    the status map, the set of store ids, the search for each child's file, the covered ids
+    and the tag scan. The covered ids come from the same tag scan, not from a second walk
+    over the test tree.
+  - >-
+    The raw result of each test is kept for the length of the run, and a test that has a
+    result is not started again. A run of tests that did not finish is never kept as a
+    result. Only test results are kept, never the verdict on a record.
+  - >-
+    Right before a parent is written, its own record and its direct children are read again
+    from disk. After a write, the run reads that record again, so later parents see it as
+    done.
+  - >-
+    The object lives for one run in one process. It is not written to disk and not shared
+    between runs.
+  - >-
+    judge_parent, close_parent and roll_up in parent_rollup.py take the same optional keyword proof_run.
+    roll_up creates one for the run when none is given. ACD-600c-5 passes one object to all its
+    judge_parent calls.
+  - >-
+    A missing AC root or test root, or an empty store, is a named error. It never looks like
+    a store without parents. A record that cannot be read is kept with its path and its
+    error, so that a parent waiting for it can be named.
+  - >-
+    The new file is added to AC_STORE_DEPLOY_MAP in the same change. If done_proof.py or a
+    file it imports loads it at module level, the second list, _MODULE_FILES in
+    unit_tests/ac_store/test_bp_1100g_3_ii.py, gets it too.
+  - >-
+    Measured lines on 2026-12-23, limit 400: done_proof.py 302, _done_proof_composite.py
+    304, _done_proof_phase_helpers.py 261, mark_ac_done.py 240. No function goes above
+    complexity 15.
+test_intent:
+  - clause: "the store is scanned once and the test tree is scanned once in that run"
+    needs_test: true
+    reason: "One scan per parent would take minutes each, and only counting the walks shows that there is one."
+  - clause: "each linked test is run at most once"
+    needs_test: true
+    reason: "The roll-up and the writer both ask for the proof, so without a shared result every test would run twice or more."
+  - clause: "the second and third parent are judged with the parents closed before them counted as done"
+    needs_test: true
+    reason: "Data read once goes stale after the first write, and a stale status would stop the climb at the second parent."
+  - clause: "the number of store scans and test tree scans is still one each"
+    needs_test: true
+    reason: "A second family shows that the count belongs to the run and not to one climb."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -49,3 +125,7 @@ notes: |
   For the IT PO: the writer reads everything again on each call today, so it needs a way to
   use what the run has already read. That way must not let a caller supply a verdict or
   skip the proof (ACS-1800e).
+
+  IT PO, 2026-12-23. On the machine named above, 86 parents were closed on 2026-12-23 in one process with the tag scan,
+  the status map and the id index each computed once; that took seconds per parent and gave correct results.
+  The tests of an L0 can still take minutes. That is the cost of the proof, not of the scan.

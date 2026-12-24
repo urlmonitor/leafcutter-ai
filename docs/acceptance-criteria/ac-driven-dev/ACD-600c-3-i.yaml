@@ -1,7 +1,7 @@
 id: ACD-600c-3-i
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "A fast-lane run that stops after closing a parent leaves that parent as it was"
 component: ac-driven-dev
@@ -22,7 +22,48 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+  - path: scripts/build_orchestration/_fl_parent_rollup.py
+    state: to_be_created
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+it_requirements:
+  - >-
+    Before the first parent is changed, mark_done saves the exact bytes of every parent the
+    climb can reach, with the commit HEAD points to, in one file in the workspace's own git
+    directory (git rev-parse --absolute-git-dir). That file is never part of a commit.
+  - >-
+    The existing release subcommand puts the saved bytes back and removes the file, after it
+    has released the claims. The lane's call of release stays unchanged.
+  - >-
+    Bytes are put back only when HEAD is still the saved commit and the parent still holds
+    what the roll-up wrote. After a successful commit an old file must never undo a closed
+    parent. A parent changed by someone else is left alone and named.
+  - >-
+    When mark_done runs again at the same commit, for example on a second try of the commit,
+    the first saved bytes stay, and the answer still lists the parents closed earlier in
+    this run.
+  - >-
+    The JSON of release gains restored_parents and unrestored_parents (list[str]). A parent
+    that could not be put back is named there and on stderr. The existing key released and
+    the exit code stay as they are.
+  - >-
+    Records are replaced in one step (write a temporary file, then rename), so that a reader
+    never sees half a record.
+  - >-
+    When the bytes cannot be saved, no parent is closed in this run, and the reason is in
+    error. The run goes on.
+test_intent:
+  - clause: "BO-2400d-8 reads todo again"
+    needs_test: true
+    reason: "The claim release exists already, and it must still work when parents were closed in between."
+  - clause: "the file of BO-2400d is byte-identical to its state before the run"
+    needs_test: true
+    reason: "Only a comparison of the bytes shows that nothing of the closing is left behind."
+  - clause: "the run's result does not list BO-2400d as closed"
+    needs_test: true
+    reason: "A halted run that names a closed parent would tell the operator something that is not true."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
@@ -36,3 +77,6 @@ risk_surface: internal
 notes: |
   Releasing covers the records the run claimed (BO-2400f-10). The parent was never claimed,
   so without this rule it would stay done over a child that is todo again.
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-3, which creates the new module. Bytes are saved instead of using
+  git checkout because the parent can hold an uncommitted change from before the run.

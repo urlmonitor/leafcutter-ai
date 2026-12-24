@@ -1,7 +1,7 @@
 id: ACD-600c-2
 components:
   - ac_driven_dev
-readiness: draft
+readiness: reviewed
 priority: medium
 title: "The roll-up climbs one parent at a time to the overall goal and stops at the first one that cannot be closed"
 component: ac-driven-dev
@@ -43,16 +43,92 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Every parent is closed by its own call of the writer with that parent's id. The closing
+    form and the report-only form use the same judgement (judge_parent of ACD-600c-1).
+  - >-
+    Parents are considered deepest level first, each at most once per run, and only after
+    every finished record and every closed parent beneath it. The climb from a parent stops
+    when that parent is not closed; another branch of the climb goes on.
+  - >-
+    A parent that already reads done is passed through without being written or judged
+    again. A parent that is not active, or has no record, ends the climb with a reason.
+  - >-
+    The parent of a record is the one ACD-600c-1-i uses. A parent chain that forms a loop
+    ends the climb with a reason and never runs forever.
+  - >-
+    Report-only writes no file, also when it is stopped halfway. It asks the shared proof
+    (verify_done_eligible) and never the writer.
+  - >-
+    A second run over the same finished records changes no byte in the store.
+  - >-
+    The JSON answer and the exit codes are the contract in delivers_to. Progress goes to
+    stderr.
+test_intent:
+  - clause: "BO-9500a is closed first and BO-9500 second, each by its own request by name"
+    needs_test: true
+    reason: "The order matters because the upper parent is only closable once the lower one reads done."
+  - clause: "the answer lists both in that order"
+    needs_test: true
+    reason: "The build routes and finalize read the order from the answer."
+  - clause: "the answer names BO-9500a as not closed because BO-9500a-1 is open"
+    needs_test: true
+    reason: "The climb must stop with a reason, and the child it names is computed."
+  - clause: "BO-9500 is not considered, and both files are byte-identical to before"
+    needs_test: true
+    reason: "Going on after a parent that stays open would judge or change a record that cannot be finished."
+  - clause: "no file in the store changes and the answer lists nothing as closed"
+    needs_test: true
+    reason: "A repeated run must be harmless, and only comparing the files shows it."
+  - clause: "BO-9500a is left unchanged and BO-9500 is closed"
+    needs_test: true
+    reason: "A run that stopped halfway would leave the goal open for good if a done parent ended the climb."
+  - clause: "the answer names BO-9500a and BO-9500 in that order"
+    needs_test: true
+    reason: "The forecast must count parents as done that are still open, which the closing form never has to do."
+  - clause: "no file in the store changes"
+    needs_test: true
+    reason: "A forecast that writes would change records before a person has agreed."
 delivers_to:
   agent: python-coder
   contract: >-
-    The roll-up from a list of finished records up to the L0, in a closing form and in a
-    report-only form that treats named records as done. The answer lists closed parents in
-    order and every parent not closed with its reason.
+    Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+    DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+    closes; with it, it writes nothing, counts the --from records and every parent that
+    would close as done, and fills would_close instead of closed. --only limits closing: a
+    parent outside the list is judged, is never written, and is returned in not_closed with
+    reason_code not_requested when it could have closed. --only with an empty value
+    closes no parent; only a missing --only means no limit. A --from record that is not done is
+    no error: its parent is returned with that child as open_child. One JSON object with the
+    keys closed, would_close, already_done, not_closed and error. closed, would_close and
+    not_closed are lists of objects with id (str), path (str, relative to the AC root,
+    forward slashes) and status (str or null, work_status before the run). would_close and
+    closed entries add closes_with (list[str], the direct children that are finished records of
+    this run, by being named or by closing in it).
+    not_closed entries add reason_code (str), reason (str) and children (list of {id: str,
+    work_status: str or null, listed: bool}, the children that hold it open, else []).
+    already_done is a list[str]. error is null, or a str when the run could not judge
+    anything. Lists are in the order of the climb. Exit 0 when the climb ran, whatever it
+    closed; 1 when nothing could be judged; 2 wrong arguments. In process, same answer:
+    parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path, test_root: Path,
+    report_only: bool = False, only: frozenset[str] | None = None) -> dict, and
+    parent_rollup.judge_parent(parent_id, *, ac_root, test_root, assumed_done=frozenset())
+    -> dict.
 expects_from:
   - ac_id: ACD-600c-1
     contract: >-
-      The judgement and closing of one parent, with the reason when it stays open.
+      parent_rollup.judge_parent(parent_id, *, ac_root, test_root, assumed_done=frozenset())
+      and parent_rollup.close_parent(parent_id, *, ac_root, test_root), each returning one
+      entry with outcome (closed, would_close, already_done, not_closed), id, path, status,
+      closes_with, reason_code, reason and children; and the command
+      scripts/ac_store/close_finished_parents.py with --parent, which this record extends by
+      --from, --report-only and --only.
 origin_agent: business-analyst
 created: 2026-12-23
 amended_by: []
@@ -71,3 +147,6 @@ notes: |
 
   When several finished records share a parent, that parent is considered once, after all
   of them.
+
+  IT PO, 2026-12-23. Build it together with ACD-600c-2-i, and before ACD-600c-3, -4 and -5: without -2-i
+  each parent costs minutes. --only exists for ACD-600c-4: finalize may write nothing outside the approved list.
