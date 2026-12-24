@@ -1,0 +1,229 @@
+id: BO-4500a-6-v
+title: "The step looks at the operation in the workspace it commits in, and refuses when it cannot tell what that operation brought in"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-6.yaml"
+criteria: |
+  Given a repository with two linked workspaces, W1 on feature/x with a merge of main in progress
+    that brought in new.py and shared.py, and W2 on feature/y with no operation in progress and
+    a.py and b.py changed,
+  When a caller in W2 asks the shared commit step to commit exactly a.py and every check passes,
+  Then the answer is committed with one parent, b.py is not reported as missing, and W1's merge is
+    still in progress.
+
+  Given the same two workspaces,
+  When a caller whose shell is in W2 asks the step to commit exactly new.py in W1, naming W1 as the
+    workspace,
+  Then the answer is refused, naming the merge in progress and shared.py as missing.
+
+  Given a merge is in progress in W1, and the incoming commit it names can no longer be read from
+    the repository,
+  When a caller asks the step to commit new.py and shared.py in W1,
+  Then the answer is refused with a reason stating that what the merge brought in could not be
+    determined,
+  And no commit is recorded and the merge is still in progress.
+depends_on: [BO-4500a-6]
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+    relationship: describes
+    status: exists
+    relevance: "The incident happened in a linked workspace, not in the main checkout."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-5-xi.yaml
+    relationship: related
+    status: exists
+    relevance: "Routes name the workspace explicitly because the caller's shell may start in another checkout."
+  - path: docs/reference/shared-commit-step.md
+    relationship: modifies
+    status: exists
+    relevance: "The new reason code is added here in the same change."
+  - path: docs/reference/shared-blocks.md
+    relationship: modifies
+    status: exists
+    relevance: "Lists the commit step's reason codes; the new code is added here in the same change."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_step_operation.py
+    state: to_be_created
+  - path: config/commit_step.json
+    state: existing
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+  - path: docs/reference/shared-blocks.md
+    state: existing
+it_requirements:
+  - >-
+    The operation is looked up in the same work tree the commit is made in: the --workspace
+    directory when given, else the caller's current directory. A linked workspace has its own
+    operation state; the state of the main checkout or of a sibling workspace is never read for
+    it.
+  - >-
+    When an operation is in progress but what it brought in cannot be determined, the answer is
+    status refused with the new code step_operation_unreadable. The reason names the operation and
+    quotes git's own error text. operation is filled; missing_paths stays [], because nothing is
+    known to be complete.
+  - >-
+    The code is in the step_ family because the request itself is not at fault. A caller may
+    repeat the identical call up to max_transient_retries times and then reports.
+  - >-
+    FAIL CLOSED. An operation that cannot be read is never treated as no operation, and its files
+    are never guessed from the index. This also covers an operation whose own result is not unique
+    or cannot be derived by the installed git, for example a merge of several branches at once or
+    a cherry-pick of a merge commit.
+  - >-
+    No new answer key is added.
+  - >-
+    The new vocabulary is added to config/commit_step.json only; the step's code holds no copy of
+    it. answer_version stays 1, because adding a code or a key is additive (BO-4500a-4). The same
+    change adds the code to both pages that list the vocabulary,
+    docs/reference/shared-commit-step.md and docs/reference/shared-blocks.md.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is committed with one parent, b.py is not reported as missing, and W1's merge is
+      still in progress
+    needs_test: true
+    reason: "A merge in a sibling workspace must neither block nor be ended by an unrelated commit."
+  - clause: >-
+      the answer is refused, naming the merge in progress and shared.py as missing
+    needs_test: true
+    reason: "The caller's shell may be in another checkout, so a lookup in the current directory would miss the merge."
+  - clause: >-
+      the answer is refused with a reason stating that what the merge brought in could not be
+      determined
+    needs_test: true
+    reason: "Treating an unreadable merge as no merge would bring the silent loss back."
+  - clause: >-
+      no commit is recorded and the merge is still in progress
+    needs_test: true
+    reason: "The refusal must leave the merge intact so that a person can repair it."
+test_spec:
+  - name: test_operation_is_read_from_the_workspace_committed_in
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Main checkout on main plus two linked worktrees: W1 (feature/x, merge of main in progress) and W2 (feature/y, a.py and b.py changed). From W2, naming a.py: committed, one parent, missing_paths [], W1's MERGE_HEAD unchanged."
+    proves_clause: "the answer is committed with one parent, b.py is not reported as missing, and W1's merge is still in progress"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_operation_is_read_from_the_workspace_committed_in
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "From cwd W2 with --workspace W1, naming new.py: refused, operation merge, missing_paths == ['shared.py']."
+    proves_clause: "the answer is refused, naming the merge in progress and shared.py as missing"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+    must_catch:
+      - "revert the fix"
+      - "look the operation up in the current directory or the main checkout instead of the named workspace"
+  - name: test_unreadable_incoming_commit_is_refused_not_ignored
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "W1's MERGE_HEAD file (found with `git rev-parse --git-path MERGE_HEAD`) is overwritten with a well-formed id of no object. Naming new.py and shared.py: refused, step_operation_unreadable, operation merge, missing_paths [], reason says what the merge brought in could not be determined and carries git's error text."
+    proves_clause: "the answer is refused with a reason stating that what the merge brought in could not be determined"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+    must_catch:
+      - "revert the fix"
+      - "drop the operation-readable condition"
+      - "the gate always allows"
+      - "treat an unreadable operation as no operation"
+  - name: test_unreadable_incoming_commit_is_refused_not_ignored
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "HEAD and MERGE_HEAD are unchanged and a counting hook ran zero times."
+    proves_clause: "no commit is recorded and the merge is still in progress"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: config/commit_step.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the reason codes and answer keys that the criteria extend."
+    decision: null
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 57-277
+    found_in: null
+    reason: "It documents the answer keys, reason codes, rules and example answers of the step but implements none of them."
+    decision:
+      choice: assignment stands
+      reason: "The page gets the new step_ code in the same change, so it stays with python-coder, who adds it."
+      by: it-po
+  - file: docs/reference/shared-blocks.md
+    verdict: describes, does not implement
+    line_range: 200-236
+    found_in: null
+    reason: "It lists the commit step's reason codes for the COMMIT-ANSWER block but implements none of the behaviour."
+    decision:
+      choice: assignment stands
+      reason: "The page only repeats the reason-code list, so the one-line addition stays with python-coder, who adds the code."
+      by: it-po
+file_findings_opened_files:
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500a-6
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused as refused / policy_operation_paths_missing. Answer keys: operation (string merge |
+      cherry-pick | revert, or null) and missing_paths (sorted list of repo-relative POSIX path
+      strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Wrong versions this catches: the operation is looked up in the main checkout or in the caller's
+  current directory; an operation that cannot be read is treated as no operation.
