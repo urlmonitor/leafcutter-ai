@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-11-16'
-last_updated: '2026-11-16'
+last_updated: '2026-12-24'
 components:
   - commit_guardian
 related_docs:
@@ -14,12 +14,14 @@ related_docs:
 
 # KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change — the shared change-set source reports a clean, empty change when git diff exits non-zero
 
-> Index: [commit-guardian.md](../commit-guardian.md).
+> Index: [commit-guardian.md](../../commit-guardian.md).
 > Filename severity is the three-level index bucket (`low`); the original grading is the
 > `**Severity:**` line below.
 
 - **Severity:** medium (silent pass: a check that examined nothing reports a clean change)
-- **Status:** open. The fix is scheduled under **GE-123e-4-i**. The person decided on
+- **Status:** RESOLVED 2026-12-24 by `GE-120e-1-v`: both diff reads now treat a non-zero exit or
+  missing output as could-not-check, with the command and git's stderr in `error`. Test:
+  `unit_tests/commit_guardian/test_ge_120e_1_v.py`. Original line, preserved: open. The fix is scheduled under **GE-123e-4-i**. The person decided on
   2026-11-16 to fix the shared source there, because that AC's fault-injection test depends on
   an honest could-not-check result. Filed separately so the change to a shared module stays
   visible to every check that consumes it.
