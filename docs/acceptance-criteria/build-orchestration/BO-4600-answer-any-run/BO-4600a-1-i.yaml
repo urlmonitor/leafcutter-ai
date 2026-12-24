@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the project's run location holds the four runs of BO-4600a-1,
@@ -113,6 +113,9 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -123,3 +126,14 @@ notes: |
   - DK-900e-2-ii makes the run list keep an unreadable run; this L3 holds Atlas to render it.
     Own test: a screen that renders only entries with a state drops it silently, and a screen
     that fails on the first bad entry shows nothing.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: unreadable-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

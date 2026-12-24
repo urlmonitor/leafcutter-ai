@@ -1,0 +1,179 @@
+id: BO-4600g-3-i
+title: "Stage 1: An address of a run that is not in the run list says so by name, and a run without a workspace says it has none"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given decision run run-3e91d07a5c2b48f1 uses no workspace,
+  And no run pf-20260101-gone is in the run list,
+  When the person opens the address of each,
+  Then run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not
+    with an empty workspace line,
+  And the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to
+    the run screen,
+  And when the run list cannot be read, the second address reads that the run list is unavailable,
+    not that the run does not exist.
+depends_on:
+  - BO-4600g-3
+  - BO-4600g-3-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-run-detail."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - '"Not found" may be shown only after the run list was really read and does not hold the id.'
+test_intent:
+  - clause: run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not with an empty
+      workspace line
+    needs_test: true
+    reason: An empty workspace line would look like missing data.
+  - clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to the run
+      screen
+    needs_test: true
+    reason: A blank page for an unknown id would leave the person without an explanation.
+  - clause: when the run list cannot be read, the second address reads that the run list is unavailable, not that
+      the run does not exist
+    needs_test: true
+    reason: Calling a run non-existent while the list is unreadable would be a false statement.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; correct only the dependencies): depends_on BO-4600g-3-iii added. The decision run opened here records a history instead of steps, and BO-4600g-3-iii is the record that shows it. The test fixture follows (steps null, with a history). Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: main-session
+- reason: 'IT PO closing round (2026-12-23): fixture text only: the field state is now status with the code waiting_human, as DK-900e-2-iv gives it. A pure rename, so the approval stays. Everything else unchanged.'
+  date: '2026-12-23'
+  by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Shared links outlive runs; an empty page would look like an error in Atlas.
+test_spec:
+  - name: test_run_without_workspace_says_it_has_none
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'run-3e91d07a5c2b48f1 is a decision run: its status has the DK-900e-2-iv shape (run_kind decision,
+      status ''waiting_human'', steps: null, history Started and Question asked, one pending interaction) plus
+      workspaces [] and branch null from BO-4600f-3. The run opens with its recorded entries, which are its steps
+      (BO-4600g-3-iii), and a sentence saying it works without a workspace; no workspace line with empty values. Goes
+      red when steps: null breaks or blanks the page, or an empty workspace line is drawn. The entries need the history
+      view of BO-4600g-3-iii. Rests on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not
+      opened).'
+    proves_clause: run-3e91d07a5c2b48f1 opens with its steps and says that it works without a workspace, not with
+      an empty workspace line
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unknown_run_address_is_named_with_a_link_to_the_run_screen
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'List readable and without pf-20260101-gone: text ''No run pf-20260101-gone in this project'' and
+      a link to /runs. Rests on leafcutter-web/app/runs/[...path]/page.tsx, which does not exist yet (not opened).'
+    proves_clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to
+      the run screen
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_unreadable_list_is_never_reported_as_run_not_found
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: discrimination
+    description: 'Table: list read without the id -> not found; list read with the id -> the run; list call failing
+      or cut off -> run list unavailable and no ''No run'' text. Rests on leafcutter-web/app/runs/[...path]/page.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: when the run list cannot be read, the second address reads that the run list is unavailable,
+      not that the run does not exist
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+    must_catch:
+      - drop the run-list-was-read condition
+      - drop the id-not-in-the-list condition
+      - the gate always allows
+  - name: test_address_page_answers_an_unknown_id_through_the_loader
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Renders app/runs/[...path]/page.tsx with params {path: [''pf-20260101-gone'']}. Only the process
+      boundary is faked (vi.mock of node:child_process, answering per argv in the shape of the run command''s JSON);
+      the real page, lib/data loader and components run. Rests on leafcutter-web/app/runs/[...path]/page.tsx, which
+      does not exist yet (not opened).'
+    proves_clause: the address of pf-20260101-gone reads "No run pf-20260101-gone in this project" with a link to
+      the run screen
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/helpers/flow-routes.ts
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -1,0 +1,155 @@
+id: BO-4600g-1-i
+title: "Stage 1: A part that waits or fails deep inside a run shows at every level above it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has four levels: the run, its step "Build ACs", the
+    criterion TQ-700b-4 inside it, and the two attempts of its step "Code (coder)",
+  And case A: the second attempt is running,
+  And case B: the second attempt waits for a person,
+  And case C: the second attempt failed and no other part of the run is running or waiting,
+  When the status of the run is read in each case,
+  Then "Code (coder)", TQ-700b-4 and "Build ACs" each read running in case A, waiting for a person
+    in case B and failed in case C,
+  And the three levels agree in every case; none of them still shows the status of an earlier case.
+depends_on:
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes roll-up-status, drill-into-subgraph."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_levels.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The status of every level is computed from the step records at read time; no level status is stored.
+test_intent:
+  - clause: '"Code (coder)", TQ-700b-4 and "Build ACs" each read running in case A, waiting for a person in case
+      B and failed in case C'
+    needs_test: true
+    reason: A change three levels down has to reach every level above it, and stopping at the first level would
+      hide it.
+  - clause: the three levels agree in every case; none of them still shows the status of an earlier case
+    needs_test: true
+    reason: A remembered level status would keep showing the earlier case.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: a roll-up that looks only one level down passes BO-4600g-1 and fails here.
+test_spec:
+  - name: test_deep_status_reaches_every_level_above
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Four levels as in pf-tq-700-run-tests-20261221. Cases A running, B waiting_human, C failed (nothing
+      else running or waiting): ''Code (coder)'', TQ-700b-4 and ''Build ACs'' all carry the case''s status. A roll-up
+      one level deep goes red. Rests on kernel/graphs/run_levels.py, which does not exist yet (not opened).'
+    proves_clause: '"Code (coder)", TQ-700b-4 and "Build ACs" each read running in case A, waiting for a person
+      in case B and failed in case C'
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_levels_follow_the_step_records_between_reads
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'One run folder rewritten A then B then C and read after each write: all three levels change each
+      time. A stored or cached level status goes red. Rests on kernel/graphs/run_levels.py, which does not exist
+      yet (not opened).'
+    proves_clause: the three levels agree in every case; none of them still shows the status of an earlier case
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_status_rolls_up_a_deep_waiting_part
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Case B through the status command.
+    proves_clause: '"Code (coder)", TQ-700b-4 and "Build ACs" each read running in case A, waiting for a person
+      in case B and failed in case C'
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: drill-into-subgraph
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: roll-up-status
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'

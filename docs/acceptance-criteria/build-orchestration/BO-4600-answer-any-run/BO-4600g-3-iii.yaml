@@ -1,0 +1,270 @@
+id: BO-4600g-3-iii
+title: "Stage 1: Opening a decision run shows what happened in it so far, in order, and its open question in full, instead of a step list"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given decision run run-3e91d07a5c2b48f1 waits for the person, and its status gives what it recorded
+    so far, each with its time: started, research asked for, research received, question asked,
+  And decision run run-bcb0b6ce3bd04c6b is completed,
+  And decision run run-5cc62ea8ec0d40c4 failed, with the recorded reason that nothing available could
+    take the request on,
+  And in this install Atlas cannot take answers and there is no terminal answer command,
+  When the person opens each of them from its row on the Atlas run screen,
+  Then run-3e91d07a5c2b48f1 shows the four recorded entries with their times, in the order the status
+    gives them,
+  And it shows its question in full, as the run recorded it, as the point where the run is now, and
+    says that it waits for the person,
+  And it offers no way to answer the question and names no place to answer it,
+  And run-bcb0b6ce3bd04c6b shows its recorded entries up to its end and no open question,
+  And run-5cc62ea8ec0d40c4 shows its recorded entries with their times, says that it failed, and shows
+    the recorded reason,
+  And none of the three runs shows a step count, "0 of 0 steps" or an empty step list.
+depends_on:
+  - BO-4600g-3
+  - DK-900e-2-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-run-detail."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+    relevance: "Drawn with a fixed step list for decision runs; this record describes what such a run really records."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-history.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - 'Atlas gets its data from the run command on the server side, called with a fixed argument list and without a shell; it writes no run file and never opens a checkpoint file (ADR-085).'
+  - 'Every state, time, order, waiting line and reason shown is the one the run command gives; Atlas computes, sorts, shortens and re-words none of them itself.'
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as unavailable with its reason, never as an empty value.'
+  - 'Every text that comes from a run (name, question, reason, recorded entry) is shown as text, never as markup.'
+  - 'Must be usable with the keyboard alone, and no state may be told by colour alone.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built, and in an install that has no command to start, answer, continue or restart a run.'
+  - 'Must be provable offline with a stub run command that answers in the shape DK-900e-2-iv documents: no live credentials, no running service, no kernel run and no network.'
+  - 'Whether a run is a decision run is read from the run kind the run command gives, never guessed from the shape of the run id.'
+  - 'A step list or progress that is null, absent or empty for a decision run never produces a step section; the recorded entries stand in its place.'
+  - 'The recorded entries are shown in the order the status gives them, also when two carry the same time; none is merged, hidden or invented, and a completed run gets no added end entry.'
+  - 'The open question is shown in full with its line breaks kept; the shortened first line of the run list is never used in its place.'
+  - 'A place to answer is shown only when the status of the run names one; Atlas composes none itself and writes no answer command of its own on the page.'
+  - 'Recorded entries that are missing from the status or cannot be read are reported as unavailable, never shown as a run in which nothing happened.'
+  - 'SHARED FILES (flagged): run-detail.tsx and lib/data/runs.ts are created by BO-4600g-3, and BO-4600g-3-i and BO-4600g-3-ii extend run-detail.tsx. Runs with a step list keep the view of BO-4600g-3 unchanged.'
+test_intent:
+  - clause: 'run-3e91d07a5c2b48f1 shows the four recorded entries with their times, in the order the status gives them'
+    needs_test: true
+    reason: 'The entries are all a person can see of a decision run, and a re-sorted or missing one changes its story.'
+  - clause: 'it shows its question in full, as the run recorded it, as the point where the run is now, and says that it waits for the person'
+    needs_test: true
+    reason: 'Showing the shortened line of the list instead of the full question would hide what is being asked.'
+  - clause: 'it offers no way to answer the question and names no place to answer it'
+    needs_test: true
+    reason: 'A control or a command that does not exist in this install would send the person to a dead end.'
+  - clause: 'run-bcb0b6ce3bd04c6b shows its recorded entries up to its end and no open question'
+    needs_test: true
+    reason: 'A question that was already answered must not appear as open on a finished run.'
+  - clause: 'run-5cc62ea8ec0d40c4 shows its recorded entries with their times, says that it failed, and shows the recorded reason'
+    needs_test: true
+    reason: 'A failed run opened without its reason leaves the person not knowing why it stopped, although the list row already says it.'
+  - clause: 'none of the three runs shows a step count, "0 of 0 steps" or an empty step list'
+    needs_test: true
+    reason: 'The detail view is built for runs with steps, so a missing step list easily shows as an empty one.'
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-2-iv
+    contract: 'The status of a decision run, one object: every field of its run list entry with the same values, reason included (null unless status is failed), plus steps: null, pending_interactions: [{interaction_id: str, party: "person"|"agent_session", party_text: str, work: str|null, work_text: str|null, question: str|null, asked_at: str}], where_to_answer: {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}|null, history: [{at: str, kind: str, text: str, interaction_id: str|null, work: str|null}]. pending_interactions holds the one interaction the run waits on now, the one waiting_on names, and is empty when the run waits on nothing; a question or work queued behind it cannot be answered yet and is not in it. question is the full recorded text with its line breaks, null for the agent session. where_to_answer is null unless the run waits on the person; when it does and the install has no terminal answer command it is {terminal: null, atlas: null, reason: {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}}. history is in the order it happened and never empty: its first entry is always "Started" at started_at, taken from the run record, and an ended run has exactly one "ended" entry, always the last. Each text is readable words to show as given ("Started", "Research asked for", "Research received", "Question asked", "Question answered", "Completed", "Failed", "Cancelled"); kind is one of started, work_asked, work_received, question_asked, question_answered, ended, other. at and asked_at are UTC ISO-8601.'
+test_spec:
+  - name: test_waiting_decision_run_shows_its_four_entries_with_times_in_status_order
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Harness for every test of this record: render app/runs/[...path]/page.tsx with params {path:
+      [<run id>]}, only the process boundary faked (vi.mock of node:child_process, answering list and status per
+      argv); vi.mock(''server-only''). Each status has exactly the DK-900e-2-iv keys: run_id, name, run_kind ''decision'',
+      status, waiting_for, waiting_on, started_at, last_change_at, reason, steps: null, pending_interactions, where_to_answer,
+      history [{at, kind, text, interaction_id, work}]. run-3e91d07a5c2b48f1 waits for the person; history: Started
+      (started, 2026-12-23T08:00:11Z), Research asked for (work_asked, 08:00:20Z), Research received (work_received,
+      08:02:05Z), Question asked (question_asked, 08:04:52Z, interaction_id ''question-3e91-1''). DOM contract:
+      a list with the accessible name ''History'', one item per entry, each with its text and a <time> whose dateTime
+      is exactly ''at''. Exactly these four items in this order. Two more cases: given times that are not ascending
+      (the given order is kept), and two identical entries with the same time (both shown). Goes red when entries
+      are re-sorted by time, merged, cut off, added or shown without their time.'
+    proves_clause: run-3e91d07a5c2b48f1 shows the four recorded entries with their times, in the order the status
+      gives them
+    code_file: leafcutter-web/components/runs/run-history.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_decision_history_that_is_missing_or_unreadable_is_reported_unavailable
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: 'Table over status answers of run-3e91d07a5c2b48f1 with history absent, [] and a string instead
+      of a list: the page says the recorded entries are unavailable and shows no empty ''History'' list. Goes
+      red when a missing history is defaulted to [] and the run looks as if nothing happened.'
+    proves_clause: run-3e91d07a5c2b48f1 shows the four recorded entries with their times, in the order the status
+      gives them
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_waiting_decision_run_shows_its_full_question_as_where_it_is_now
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'pending_interactions [{interaction_id: ''question-3e91-1'', party: ''person'', party_text: ''the
+      person'', work: null, work_text: null, question: ''How long should finished runs stay on disk?\n\nKeep them
+      <30 days>, 90 days or forever.\nThe choice applies to every run folder.'', asked_at: ''2026-12-23T08:04:52Z''}];
+      waiting_on.question_line is only the first line. A region with the accessible name ''Open question'', marked
+      aria-current, holds all three lines including the literal ''<30 days>'', with the line breaks kept (newlines
+      in an element with a pre-wrap or pre-line class, or one block per line), and the page says the run waits
+      for ''the person'' outside the history list. Goes red when the question_line stands in for the question,
+      line breaks collapse, the text is rendered as markup, the question is not marked as the current point, or
+      the party is left out.'
+    proves_clause: it shows its question in full, as the run recorded it, as the point where the run is now, and
+      says that it waits for the person
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_decision_question_offers_no_way_and_names_no_place_to_answer
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Same status, with where_to_answer {terminal: null, atlas: null, reason: {code: ''no_terminal_answer_command'',
+      text: ''This install has no terminal answer command.''}}. With the open question present (precondition):
+      no textbox, radio, checkbox, combobox or form; no button or link named /answer|submit|reply|send/i; no text
+      ''leafcutter answer'' and none matching /answer (it )?(in Atlas|in (a|the) terminal|with)/i. The status''s
+      own reason sentence may be shown or not. Goes red when an answer control is drawn (also a disabled one)
+      or Atlas composes a command or a place itself.'
+    proves_clause: it offers no way to answer the question and names no place to answer it
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_completed_decision_run_shows_history_to_its_end_and_no_open_question
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'run-bcb0b6ce3bd04c6b: status completed, waiting_for, waiting_on, reason and where_to_answer null, pending_interactions
+      [], history Started, Question asked, Question answered, Completed (ended). The four items appear in order
+      with ''Completed'' once and last; there is no ''Open question'' region and no text matching /waits? for/i.
+      Second case: the same history without its ended entry shows three items and no added end. Goes red when
+      an answered question_asked entry is turned into an open question or an end entry is invented.'
+    proves_clause: run-bcb0b6ce3bd04c6b shows its recorded entries up to its end and no open question
+    code_file: leafcutter-web/components/runs/run-history.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_failed_decision_run_shows_history_failed_state_and_reason
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'run-5cc62ea8ec0d40c4: status failed, reason {code: ''unsupported'', text: ''Nothing available
+      could take the request on.''}, history Started and Failed with their times. Both items appear with their
+      times; outside the history list the page reads ''failed'' and the reason text, not the code. Second case:
+      reason.code null still shows the text. Goes red when the failed state is only implied by the ''Failed''
+      history entry, or the reason shown on the list row is dropped on the opened run.'
+    proves_clause: run-5cc62ea8ec0d40c4 shows its recorded entries with their times, says that it failed, and
+      shows the recorded reason
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_opened_decision_runs_show_no_step_count_or_step_list
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'All three runs, with the history rendered (precondition): no text matching /\d+\s*(of|\/)\s*\d+\s*steps?/i,
+      no heading, list or region named /steps/i, no progressbar. Also for run-3e91d07a5c2b48f1 with steps [] and
+      with progress null, outside the exact shape, as the technical requirements demand. Goes red when the step
+      view of BO-4600g-3 is drawn empty above or instead of the history.'
+    proves_clause: none of the three runs shows a step count, "0 of 0 steps" or an empty step list
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_decision_run_address_renders_its_history_through_the_real_page
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Render app/runs/[...path]/page.tsx (declared by BO-4600g-3) for each of the three ids with LEAFCUTTER_REPO_ROOT
+      on a temporary stub install; the real page, loader and components run. Only list and status are called;
+      each page shows its own history, the waiting one also its open question. Goes red when the loader or run-detail
+      never hands a status with steps: null to the history component, or the page fails on null steps.'
+    proves_clause: run-3e91d07a5c2b48f1 shows the four recorded entries with their times, in the order the status
+      gives them
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/lib/data/repo.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+  - reason: 'Gap found in the technical pass: no criterion said that an opened failed decision run shows its reason; only the list row did (BO-4600a-1-iv). One example run and one clause added, with its test_intent entry; the last clause now says "none of the three runs" instead of "neither run", so that it covers the added run. The user approves the record at the final gate.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'expects_from DK-900e-2-iv replaced word for word by the delivers_to text of that record, which now names the fields. Title, criteria, it_requirements and test_intent unchanged by this entry.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO closing round (2026-12-23): expects_from DK-900e-2-iv replaced word for word by its new delivers_to text (status with codes, waiting_for, waiting_on, the first and last history entry). test_spec: the fixture fields renamed the same way; no test added or changed otherwise. Title, criteria, it_requirements and test_intent unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard, part of the read-only MVP (user decision 2026-12-23).
+  WHY NEW. BO-4600g-3 shows a run's steps. A decision run has no fixed steps; what it recorded so
+  far takes their place. Address, workspaces and last change stay with BO-4600g-3, BO-4600g-3-i,
+  BO-4600f-3 and BO-4600g-2, which already names a decision run.
+  "ITS STEPS" IN BO-4600g-3-i. That record opens decision run run-3e91d07a5c2b48f1 "with its steps".
+  Read together with this record, the recorded entries are its steps. Its test design uses a step
+  list for that run and must follow.
+  PLACE TO ANSWER. The clause holds only for an install in which nothing can take the answer. Once
+  a place exists, the status names it (DK-900e-2, DK-1000c-1-i).
+  FOR THE IT PO. DK-900e-2-iv reaches main in its own pull request and is not on this branch yet;
+  its delivers_to must then name this record.

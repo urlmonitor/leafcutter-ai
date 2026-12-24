@@ -1,0 +1,301 @@
+id: BO-4600f-4
+title: "Stage 1: The Atlas run screen shows unfinished runs first, each row with state, progress, what it waits for, workspace, branch and priority"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the run list holds one run in each of the six states, pf-20261222-7e20 among them as failed
+    and restartable,
+  When the person opens the Atlas run screen,
+  Then the unfinished runs come first, in the order the run list gives, and the finished ones follow
+    in a section of their own,
+  And each row shows the run's name, one of the six states, its finished and total steps, what it
+    waits for, the kind and state of its workspaces, its branch and its priority, each exactly as the
+    run list gives it,
+  And a run that carries a line counting its criteria shows it, for example "Build ACs" with 39 of 70
+    ACs, a run in which steps failed shows how many, and any other run shows neither,
+  And a marker such as restartable stands beside the state and never in its place,
+  And a run with no priority reads "none" and a run without a workspace says so,
+  And the screen offers no way to change a priority or the order,
+  And the screen says that it lists runs and is not the plan board.
+depends_on:
+  - BO-4600f
+  - BO-4600a-1
+  - BO-4600f-1
+  - BO-4600f-1-i
+  - BO-4600f-1-ii
+  - BO-4600f-2
+  - BO-4600f-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, read-run-list."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/runs-overview.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Every text that comes from a run is shown as text, never as markup.
+  - The screen must stay usable with 100 runs.
+  - The word restartable beside the state comes from failure.restartable of the run list entry, never from markers
+    and never from the state alone.
+  - A workspace whose state is null is shown as unknown with its state_reason, never as cleared or as missing.
+test_intent:
+  - clause: the unfinished runs come first, in the order the run list gives, and the finished ones follow in a section
+      of their own
+    needs_test: true
+    reason: A re-sorted or mixed list would contradict the order every other caller sees.
+  - clause: each row shows the run's name, one of the six states, its finished and total steps, what it waits for,
+      the kind and state of its workspaces, its branch and its priority, each exactly as the run list gives it
+    needs_test: true
+    reason: Each cell shows another field, and a swapped or recomputed one would mislead without any error.
+  - clause: 'a run that carries a line counting its criteria shows it, for example "Build ACs" with 39 of 70 ACs,
+      a run in which steps failed shows how many, and any other run shows neither'
+    needs_test: true
+    reason: Without the line, 2 of 7 steps hides that 39 of 70 criteria are finished; an empty 0 of 0 would mislead.
+  - clause: a marker such as restartable stands beside the state and never in its place
+    needs_test: true
+    reason: A marker in place of the state would hide which of the six states the run is in.
+  - clause: a run with no priority reads "none" and a run without a workspace says so
+    needs_test: true
+    reason: An empty cell would leave open whether the value is none or missing.
+  - clause: the screen offers no way to change a priority or the order
+    needs_test: true
+    reason: A control for priority or order would offer a write path that does not exist.
+  - clause: the screen says that it lists runs and is not the plan board
+    needs_test: false
+    reason: The sentence is fixed text without any logic behind it.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-1
+    contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
+      string|null (null = waits for nothing), status one of the six states|null, markers [string]
+      (never holds restartable), failure {restartable: bool}|null (null = no open failure is recorded); a run is
+      restartable when failure.restartable is true.'
+  - ac_id: BO-4600f-1-i
+    contract: 'Per run: headline_subgraph {step_id, label, level_id, done: int, total: int, unit: "ACs"}|null; null
+      = the run has no such step.'
+  - ac_id: BO-4600f-1-ii
+    contract: 'Per run: failed_leaf_count int|null (null = unknown, only for an unreadable run).'
+  - ac_id: BO-4600f-2
+    contract: 'Per run: priority critical|high|medium|low|null, priority_status set|none|unknown with a reason for
+      unknown, priority_basis {ac_count, counts, read_from}|null, queue_position int|null (null = finished or unreadable),
+      list_section queue|finished|unreadable; entries arrive in display order.'
+  - ac_id: BO-4600f-3
+    contract: 'Per run: branch string|null and workspaces[{kind: ticket|feature|ac|fastlane|epic|scratch, slug,
+      branch, path, state: creating|ready|clearing|cleared|null, state_reason: string|null}]
+      in the order they were got; [] = works without a workspace; state null = the workspace maker could not say,
+      and state_reason tells why.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: 'clause added: the row shows the line that counts criteria and the number of failed steps; approved by the user at the final gate'
+    date: '2026-12-23'
+    by: main-session
+    directed_by: user
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - BO-4600a-1 owns listing every run with route, state and question; this AC adds only the columns
+    and sections. The plan board is UXP-900; its "in flight" headline is not reused (user decision 2026-12-22).
+  - Stage 1 only shows. Markers pausing, paused and archived arrive with Stage 3 and are shown by
+    the same rule.
+  IT-PO (2026-12-23):
+  - The criteria line is headline_subgraph from BO-4600f-1-i, the failed-step count is failed_leaf_count from
+    BO-4600f-1-ii; the row shows neither when the first is null and the second is 0.
+test_spec:
+  - name: test_unfinished_runs_keep_the_answers_order_and_finished_follow
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Six runs, one per state, answered in an order that is neither alphabetical nor by priority or
+      start: the screen keeps it, with completed, cancelled (list_section finished) in a section of their own; the
+      restartable failed pf-20261222-7e20 is among the unfinished. Re-sorting or grouping by status goes red. Rests
+      on leafcutter-web/components/runs/runs-overview.tsx, which does not exist yet (not opened).'
+    proves_clause: the unfinished runs come first, in the order the run list gives, and the finished ones follow
+      in a section of their own
+    code_file: leafcutter-web/components/runs/runs-overview.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_each_row_shows_every_field_as_the_answer_gives_it
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: Every field has a distinct value per row (name, state, done/total, waiting line, workspace kind
+      and state, branch, priority), asserted inside that row. Progress deliberately unusual (7 of 3) so a recomputed
+      or swapped cell goes red. Stage 3 markers are stripped from the mock records. Rests on leafcutter-web/components/runs/run-row.tsx,
+      which does not exist yet (not opened).
+    proves_clause: each row shows the run's name, one of the six states, its finished and total steps, what it waits
+      for, the kind and state of its workspaces, its branch and its priority, each exactly as the run list gives
+      it
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_workspace_without_a_state_reads_unknown_with_its_reason
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'A workspace with state null and state_reason ''workspace maker did not answer'': the row shows
+      unknown and that reason; it does not read cleared, is not dropped and the row does not say there is no workspace.
+      Rests on leafcutter-web/components/runs/run-row.tsx, which does not exist yet (not opened).'
+    proves_clause: each row shows the run's name, one of the six states, its finished and total steps, what it waits
+      for, the kind and state of its workspaces, its branch and its priority, each exactly as the run list gives
+      it
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_row_shows_criteria_line_and_failed_count_only_when_carried
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Rows: headline_subgraph {label: Build ACs, done: 39, total: 70, unit: ACs} shows ''Build ACs''
+      with 39 of 70 ACs beside the step progress 2 of 7; failed_leaf_count 2 shows 2 failed steps; headline_subgraph
+      null with count 0 shows neither (no ''0 of 0'', no ''0 failed''); count null (unreadable run) shows neither.
+      Each asserted inside its row. Rests on leafcutter-web/components/runs/run-row.tsx, which does not exist yet
+      (not opened).'
+    proves_clause: a run that carries a line counting its criteria shows it, for example "Build ACs" with 39 of
+      70 ACs, a run in which steps failed shows how many, and any other run shows neither
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_restartable_comes_from_the_failure_and_stands_beside_the_state
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'Rows with status failed: failure {restartable: true} with markers [] shows both ''failed'' and
+      ''restartable''; failure {restartable: false} and failure null show ''failed'' only. Reading markers, or the
+      state alone, goes red. A marker the answer does carry (unreadable) also stands beside, not in place of, what
+      the row shows. Rests on leafcutter-web/components/runs/run-row.tsx, which does not exist yet (not opened).'
+    proves_clause: a marker such as restartable stands beside the state and never in its place
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_no_priority_reads_none_and_no_workspace_says_so
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: priority null with status none reads 'none'; workspaces [] shows a sentence, not an empty cell.
+      priority status unknown does not read 'none'. Rests on leafcutter-web/components/runs/run-row.tsx, which does
+      not exist yet (not opened).
+    proves_clause: a run with no priority reads "none" and a run without a workspace says so
+    code_file: leafcutter-web/components/runs/run-row.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_run_screen_offers_no_control_over_priority_or_order
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: No button, select, input, draggable element or clickable column header that changes priority or
+      order. Rests on leafcutter-web/components/runs/runs-overview.tsx, which does not exist yet (not opened).
+    proves_clause: the screen offers no way to change a priority or the order
+    code_file: leafcutter-web/components/runs/runs-overview.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_runs_page_renders_the_run_command_answer
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders the default export of app/runs/page.tsx with 100 runs in one case; the answer carries failure.restartable,
+      headline_subgraph and failed_leaf_count, and the restartable word, the criteria line and the failed count
+      reach the screen. Only the process boundary is faked (vi.mock of node:child_process, answering per argv in
+      the shape of the run command's JSON); the real page, lib/data loader and components run. Rests on leafcutter-web/app/runs/page.tsx,
+      which does not exist yet (not opened).
+    proves_clause: each row shows the run's name, one of the six states, its finished and total steps, what it waits
+      for, the kind and state of its workspaces, its branch and its priority, each exactly as the run list gives
+      it
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_loader_passes_order_and_values_through_unchanged
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: unit
+    angle: seam
+    description: The loader's result equals the command's JSON entries in order and value; run texts with markup
+      are shown as text. Rests on leafcutter-web/lib/data/runs.ts, which does not exist yet (not opened).
+    proves_clause: the unfinished runs come first, in the order the run list gives, and the finished ones follow
+      in a section of their own
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-list
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

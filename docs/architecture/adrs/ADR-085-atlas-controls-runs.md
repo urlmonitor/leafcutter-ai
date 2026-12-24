@@ -13,6 +13,7 @@ components:
   - build_orchestration
 related_docs:
   - docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+  - docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/architecture/adrs/ADR-078-plan-feature-pause-resume-runtime.md
   - docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
@@ -47,6 +48,7 @@ related_code:
 | **Author** | adr-author, recording BrainCandy's decision of 2026-12-21 |
 | **Deciders** | BrainCandy |
 | **Supersedes** | None. Answers [ADR-078](ADR-078-plan-feature-pause-resume-runtime.md) Q2 for every route. |
+| **Amended** | 2026-12-22 — Amendment 1 (adds §6 pause and resume, §7 archive: a person pauses a running run between nodes and resumes it through `leafcutter resume`; a paused run is waiting for a person with a `paused` marker and keeps its workspace; a person archives a finished run, which the runner hides from default lists and never deletes; Accepted). See [Amendment 1](amendments/ADR-085/amendment-1-pause-and-archive-runs.md). |
 
 Everything §1-§5 requires is **planned**. Only code cited with a file and line exists today.
 
@@ -228,6 +230,11 @@ and continue carry no decision, so they MUST NOT require a person channel.
 `allowed-tools` MUST list no answer path. On `waiting_human` it MUST tell the user to answer in
 Atlas or with `leafcutter answer`. The installed settings MUST deny the key path and the answer
 command.
+
+### 6 and 7. Pause, resume and archive (planned)
+
+Added by [Amendment 1](amendments/ADR-085/amendment-1-pause-and-archive-runs.md), which also widens
+§1.1, §1.2, §3.1, §3.5, §4.2, §5.1 and §5.2. Where the two differ, the amendment applies.
 
 ## Consequences
 

@@ -1,0 +1,114 @@
+id: BO-4700e-2
+title: "Stage 3: In Atlas the person browses the workflows, sees where a person comes in, and follows one into the workflows inside it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the workflows of BO-4700e-1 and BO-4700e-1-i,
+  When the person opens the catalogue in Atlas, opens the build workflow and then the workflow inside
+    its step "Build ACs",
+  Then the build workflow shows its steps in order with who does each, and marks each step where a
+    person is asked, with the answers it offers,
+  And the inner workflow shows its 7 steps and a link back to the build workflow,
+  And both link to the unfinished run pf-tq-700-run-tests-20261221,
+  And a workflow with a flow in Atlas links to it,
+  And finalize_feature is marked as planned and offers no start.
+depends_on:
+  - BO-4700e
+  - BO-4600g-3
+  - BO-4700e-1
+  - BO-4700e-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node browse-blueprints."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-blueprints.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/workflows/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/workflows/[id]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/workflows/workflow-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/workflows.ts
+    state: to_be_created
+  - path: leafcutter-web/components/shell/nav-links.tsx
+    state: existing
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The screen describes workflows and starts none; a flow is linked only when the flow really exists in Atlas.
+test_intent:
+  - clause: the build workflow shows its steps in order with who does each, and marks each step where a person is
+      asked, with the answers it offers
+    needs_test: true
+    reason: Order, actor and answers of each step have to match the workflow, or the person expects the wrong question.
+  - clause: the inner workflow shows its 7 steps and a link back to the build workflow
+    needs_test: true
+    reason: Without the way back the person loses the outer workflow.
+  - clause: both link to the unfinished run pf-tq-700-run-tests-20261221
+    needs_test: true
+    reason: A link to another run would show the wrong work.
+  - clause: a workflow with a flow in Atlas links to it
+    needs_test: true
+    reason: A missing or dead link would cut the workflow off from its flow.
+  - clause: finalize_feature is marked as planned and offers no start
+    needs_test: true
+    reason: A start for a planned workflow would lead nowhere.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700e-1
+    contract: 'workflows[{name, title, start_command string|null, availability available|planned, flow_ref|null,
+      steps[{id, label, actor_kind: human|llm|jev|deterministic, human_gate: bool, gate_options[string], sub_blueprint|null}],
+      used_by[string], active_run_ids[string]}].'
+  - ac_id: BO-4700e-1-i
+    contract: availability planned with title string, start_command null and steps [] for a workflow that is not
+      registered yet.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Starting an available workflow uses the start of BO-4600b-2.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: browse-blueprints
+    node_kind: step
+    flow_kind: user
+    screen: work-blueprints
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowBlueprint
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

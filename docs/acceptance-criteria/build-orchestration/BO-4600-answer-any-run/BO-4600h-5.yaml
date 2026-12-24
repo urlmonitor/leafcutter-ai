@@ -1,0 +1,109 @@
+id: BO-4600h-5
+title: "Stage 2: Once an answer is confirmed, the hub opens the question that is now first, without a detour through the list"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the three open questions of BO-4600h-1 and a paired browser,
+  And while the person reads the first one, a run with the priority critical asks a new question,
+  When the person answers the question of pf-20261222-4d1a and the answer is confirmed,
+  Then the hub shows the confirmation and opens the new critical question, which is now first, with
+    its own context,
+  And nothing the person typed for the answered question appears in the new one,
+  And when the person answers the last open question, the hub says that nothing waits.
+depends_on:
+  - BO-4600h
+  - BO-4600h-3
+  - BO-4600h-4
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-next-item, submit-answer."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/questions.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - The next question is taken from a fresh read made after the confirmation, never from the list loaded earlier.
+  - Text typed for a question is kept for that question only and is not stored beyond the page.
+test_intent:
+  - clause: the hub shows the confirmation and opens the new critical question, which is now first, with its own
+      context
+    needs_test: true
+    reason: A question that arrived in the meantime is first only when the list is read again.
+  - clause: nothing the person typed for the answered question appears in the new one
+    needs_test: true
+    reason: Text carried over could be sent as the answer to another question.
+  - clause: when the person answers the last open question, the hub says that nothing waits
+    needs_test: true
+    reason: After the last question an old list would open an answered one again.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600b-1
+    contract: 'The answer of the run command to an answer sent from Atlas: accepted with interaction id and time,
+      or refused with reason code and reason.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-5-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - "Now first" is read again after the confirmation, not taken from the list loaded earlier. The
+    answer itself, its channel and the run carrying on are BO-4600b-1's.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-next-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

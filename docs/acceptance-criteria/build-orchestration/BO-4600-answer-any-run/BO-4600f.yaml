@@ -1,0 +1,75 @@
+id: BO-4600f
+title: "Stage 1: See how all your work stands at a glance"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+  - worktree_manager
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  One look tells you what is moving, what is stuck and what matters most.
+
+  Every piece of work shows its name, how far along it is, what it
+  is waiting for, where it is being done and how important it is. Unfinished work comes
+  first, most important at the top, and anything that cannot be determined says so
+  instead of showing a zero.
+depends_on:
+  - BO-4600
+  - BO-4600a-1
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by:
+  - BO-4600f-1
+  - BO-4600f-2
+  - BO-4600f-3
+  - BO-4600f-4
+implemented_by: []
+documentation_triggers: []
+documentation_rationale: "The Stage 1 how-to under BO-4600g (reading the run screen, from the list down to a nested step) covers this list; a second guide would repeat it."
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 1 of the Atlas work dashboard, read-only. SOURCE: user decisions 2026-12-22 and
+  2026-12-23 (split of the approved drafts over new parents).
+
+  BOUNDARY. BO-4600a-1 owns that every run is listed with its route, state and waiting
+  question. This L1 adds what each entry says: name, progress, waiting line, workspaces,
+  branch, priority, and the order. It shows runs; it is not the UXP-900 plan board.
+
+  ORDER. Highest priority first, then the earlier start. The place of a run whose
+  priority was lowered or raised is Stage 3 (BO-4700d), not here.
+
+  DEPENDS ON BO-4600a-1, not on all of BO-4600a: its other children show questions and
+  failure answers, which the list does not need. No edge to BO-4600b.
+  NO EDGE TO BO-4600g ON PURPOSE. Children cross both ways (f-1-i and f-1-ii need g-1;
+  g-3 needs f-1 and f-3, g-5 needs f-4), so an edge between the two L1s would make each
+  wait for the other. The order lives on the children.

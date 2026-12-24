@@ -1,0 +1,110 @@
+id: BO-4700a-2
+title: "Stage 3: Atlas shows tokens, model and estimated cost for each step, each sub-graph and the run"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run run-bcb0b6ce3bd04c6b with the figures of BO-4700a-1,
+  When the person opens its cost in Atlas,
+  Then all seven steps are listed in run order, the two model steps with their four token counts,
+    model and cost, the other five at zero,
+  And the run shows 279,847 tokens and 0.1999 dollars, labelled as an estimate with the source and
+    date of the price list,
+  And going down into a sub-graph shows that sub-graph's own totals,
+  And every figure is the one the run command gives; Atlas adds up none of them.
+depends_on:
+  - BO-4700a
+  - BO-4600g-3
+  - BO-4600g-4
+  - BO-4700a-1
+  - BO-4700a-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-run-cost."
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-cost.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+test_intent:
+  - clause: all seven steps are listed in run order, the two model steps with their four token counts, model and
+      cost, the other five at zero
+    needs_test: true
+    reason: Seven steps with different actors show whether counts, model and cost land in the right row.
+  - clause: the run shows 279,847 tokens and 0.1999 dollars, labelled as an estimate with the source and date of
+      the price list
+    needs_test: true
+    reason: A figure without label, source and date would read as a bill.
+  - clause: going down into a sub-graph shows that sub-graph's own totals
+    needs_test: true
+    reason: Showing the run's total inside a sub-graph would misplace the cost.
+  - clause: every figure is the one the run command gives; Atlas adds up none of them
+    needs_test: true
+    reason: A sum made on the screen could differ from the run command by rounding.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700a-1
+    contract: 'Per step and run: usage {input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, total_tokens:
+      int|null, cost_usd: number|null} with model string|null, plus price_basis {source: string, date: ISO date,
+      currency: "USD", cache_write_price: "5m"} and usage_kind live|offline-scripted; every amount is an estimate,
+      rounded to 4 places.'
+  - ac_id: BO-4700a-1-ii
+    contract: 'Per level: usage_total {input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, total_tokens:
+      int|null, cost_usd: number|null} plus complete: bool and missing[{step_id, reason}].'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700a-2-i
+implemented_by: []
+change_target: ui
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The comparison with the session-driven baseline is DK-900c-3's and is not shown here.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-cost
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - ModelPrice
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

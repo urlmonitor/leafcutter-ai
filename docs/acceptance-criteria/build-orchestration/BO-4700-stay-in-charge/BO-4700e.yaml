@@ -1,0 +1,67 @@
+id: BO-4700e
+title: "Stage 3: Know how a workflow works before you use it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Every workflow laid out step by step, with the points where you come in.
+
+  You see who does each step, where you will be asked and which workflows run inside it; a
+  workflow that is only planned is marked as such. A guide shows you how to control work, read
+  its cost, preview a priority and find your way around the workflows.
+depends_on:
+  - BO-4700
+  - BO-4600b
+  - BO-4600g
+  - DK-900e-1
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub/work-blueprints.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700e-1
+  - BO-4700e-2
+  - BO-4700e-3
+implemented_by: []
+documentation_triggers:
+  - how-to
+change_target:
+  - code
+  - ui
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 3 of the Atlas work dashboard. SOURCE: user decisions 2026-12-22 and 2026-12-23.
+
+  BOUNDARY. The catalogue describes the registered routes and starts nothing; starting is
+  BO-4600b-2 and DK-900e-1. Flows stay in Atlas's flow view and are only linked.
+
+  THE HOW-TO COMES LAST. e-3 covers all of Stage 3 and needs children of BO-4700a, b, c and
+  d. Those edges stay on e-3 and are not repeated here, so that the catalogue can be built
+  without waiting for them. This L1 is finished only after a to d.
+
+  DEPENDS ON BO-4600b for the guide part on acting in Atlas that the how-to extends.

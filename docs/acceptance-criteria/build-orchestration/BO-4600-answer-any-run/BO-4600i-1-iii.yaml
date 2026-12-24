@@ -1,0 +1,128 @@
+id: BO-4600i-1-iii
+title: "Stage 2: When the person requests changes, the run works the feedback in on the same branch and pull request and then asks again as a new question"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 waits on "Merge pull request 1602?" with its branch ac/UXP-920a-1 at commit
+    4f2a91c,
+  When the person answers request changes through Atlas with the feedback "Name the refused criterion
+    in the message.",
+  Then the feedback is recorded word for word with the person, the channel Atlas and the time,
+  And the run reads running under the same run id and works the feedback in on branch ac/UXP-920a-1,
+  And the result is added to pull request 1602 as the new commit 7c91e5d; no second branch and no
+    second pull request is opened,
+  And the run then waits for a person again and asks a new question about pull request 1602, naming
+    the feedback it worked in, the new commit 7c91e5d and the state of the required checks at that
+    moment, with the same three answers,
+  And pull request 1602 is not merged at any time before the person answers merge to the new question,
+  And a merge sent for the first question is refused, because that question is already answered.
+depends_on:
+  - BO-4600i-1
+  - DK-900b-3
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes submit-answer, open-hub-inbox."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - Exactly one shared merge step exists for all routes; no route merges in its own code.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+    read as "merged", and no token or credential reaches the output or the logs.'
+  - The rework uses the same commit and push steps, checks and gates as the first pass; none is skipped.
+  - There is no limit on the number of rounds; each round is a new question with its own id.
+  - The feedback is handed to the model step as data of the person and never run as a command.
+test_intent:
+  - clause: the feedback is recorded word for word with the person, the channel Atlas and the time
+    needs_test: true
+    reason: Changed or shortened feedback would make the run work on something else than was asked.
+  - clause: the run reads running under the same run id and works the feedback in on branch ac/UXP-920a-1
+    needs_test: true
+    reason: A new run id or branch would cut the rework off from its history.
+  - clause: the result is added to pull request 1602 as the new commit 7c91e5d; no second branch and no second pull
+      request is opened
+    needs_test: true
+    reason: A second pull request would split the review.
+  - clause: the run then waits for a person again and asks a new question about pull request 1602, naming the feedback
+      it worked in, the new commit 7c91e5d and the state of the required checks at that moment, with the same three
+      answers
+    needs_test: true
+    reason: The new question has to name the feedback and the new commit, or the person cannot judge the rework.
+  - clause: pull request 1602 is not merged at any time before the person answers merge to the new question
+    needs_test: true
+    reason: A merge during the rework would ship the rejected state.
+  - clause: a merge sent for the first question is refused, because that question is already answered
+    needs_test: true
+    reason: An old merge answer that still counts would approve work the person has not seen.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - User decision 2026-12-23. Recording the answer and refusing a second one are DK-900f-5's; the commit
+    and the push are the shared steps of DK-900b-3. New: the way back into the work and the second
+    question.
+  - Which steps the rework runs is the route's choice. ASSUMPTION: it passes the same tests and checks
+    as the first change before it reaches the pull request.
+  - ASSUMPTION: there is no limit on rounds, because every round needs a person's answer. The automatic
+    retry limit (BO-4600e-3) counts failures and not these rounds.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
