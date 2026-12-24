@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given a fast-lane run has marked BO-2400d-8 done and closed its parent BO-2400d, which
     read todo before,
@@ -27,6 +27,8 @@ declared_files:
   - path: scripts/build_orchestration/_fl_parent_rollup.py
     state: to_be_created
   - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: templates/workflows-js/fast-lane-ship.js
     state: existing
 it_requirements:
   - >-
@@ -47,7 +49,8 @@ it_requirements:
   - >-
     The JSON of release gains restored_parents and unrestored_parents (list[str]). A parent
     that could not be put back is named there and on stderr. The existing key released and
-    the exit code stay as they are.
+    the exit code stay as they are. When it is not known which parents had to be put back,
+    the cause is in restore_error (str or null).
   - >-
     Records are replaced in one step (write a temporary file, then rename), so that a reader
     never sees half a record.
@@ -116,31 +119,37 @@ test_spec:
   framework: pytest
   type: integration
   angle: discrimination
-  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
-    mark_done and release. Three cases, each through the release CLI. (a) The closed parent is committed,
-    then release runs: the parent stays done. (b) Another unrelated commit moves HEAD while the parent
-    is still uncommitted: not restored. (c) Someone else edits the closed parent: it is left as edited
-    and named in unrestored_parents and on stderr. Positive control: none of these, restored.'
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real
+    claim, mark_done and release. Three cases, each through the release CLI. (a) The closed parent is
+    committed, then release runs: the parent stays done. (b) Another unrelated commit moves HEAD while
+    the parent is still uncommitted: not restored. (c) Someone else edits the closed parent: it is left
+    as edited and named in unrestored_parents and on stderr. Positive control: none of these, restored.
+    In case (c) the edit stays uncommitted, so HEAD is still the saved commit and only the content comparison
+    can stop the restore.'
   proves_clause: the file of BO-2400d is byte-identical to its state before the run
-  code_file: scripts/build_orchestration/fast_lane.py
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
   must_catch:
-  - drop the HEAD is still the saved commit condition
-  - drop the parent still holds what the roll-up wrote condition
-  - the gate always allows
+  - release restores a saved parent although HEAD has moved since its bytes were saved
+  - release restores a saved parent over a change someone else made after the roll-up wrote it
 - name: test_no_parent_is_closed_when_its_bytes_cannot_be_saved
   target_dir: unit_tests/build_orchestration/
   framework: pytest
   type: integration
   angle: discrimination
-  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
-    mark_done and release. Run mark_done on the same store outside any git repository: exit 0, the built
-    child is done, BO-2400d is byte-identical, parents.error names the cause. Wrong version: the parent
-    is closed although nothing could be saved.'
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real
+    claim, mark_done and release. Run mark_done on the same store outside any git repository: exit 0,
+    the built child is done, BO-2400d is byte-identical, parents.error names the cause. Wrong version:
+    the parent is closed although nothing could be saved. Control: the same store inside a git repository
+    does close BO-2400d, so only the failed save can keep it open here. Second case: inside git, with a
+    directory in the place of the saved file, so only the write fails; the parent stays as it was.'
   proves_clause: the file of BO-2400d is byte-identical to its state before the run
-  code_file: scripts/build_orchestration/fast_lane.py
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
   must_catch:
-  - drop the bytes were saved condition
-  - the gate always allows
+  - mark_done closes parents although the bytes to restore them could not be saved
 - name: test_halted_lane_result_lists_no_closed_parent
   target_dir: unit_tests/build_orchestration/
   framework: pytest
@@ -153,6 +162,64 @@ test_spec:
     reply. Wrong version: closed_parents is copied onto every terminal payload.'
   proves_clause: the run's result does not list BO-2400d as closed
   code_file: templates/workflows-js/fast-lane-ship.js
+- name: test_a_run_killed_during_the_climb_can_still_be_undone
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. mark_done is ended right after the climb wrote the parent, before the result is recorded. Release restores the exact bytes; a second mark_done at the same commit first lists the parent as closed. Wrong version: the written bytes are recorded only after the climb.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+- name: test_a_failed_restore_keeps_the_saved_bytes_for_the_next_release
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. The first release cannot write the parent: it names it in unrestored_parents and on stderr. The second release restores it. Wrong version: the saved file is removed although a restore failed.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+- name: test_an_unusable_saved_file_is_reported_and_kept
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. A saved file that is no JSON or has the wrong shape: exit 0, restore_error and stderr name the file, and the file stays. Wrong version: a traceback, or silence.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+- name: test_halted_lane_result_names_a_parent_that_was_not_put_back
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Harness run with a refused commit whose release reply names an unrestored parent: the lane result carries unrestored_parents and the message names it; the same holds for restore_error. With an empty list and no error neither does. Wrong version: only stderr of the release command names it.'
+  proves_clause: the run's result does not list BO-2400d as closed
+  code_file: templates/workflows-js/fast-lane-ship.js
+- name: test_an_edit_between_two_mark_done_calls_survives_the_release
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Someone edits the open parent between two mark_done calls at the same commit, once when the first call left it open and once when it was closed and opened again. The second call closes it, and release puts back the edited bytes. Wrong version: the bytes of the first call are put back and the edit is lost.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+- name: test_a_git_failure_during_release_is_reported
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. git fails during release for another reason than a missing repository: exit 0, restore_error and stderr name the cause, the saved file stays. Wrong version: the answer looks as if there was nothing to restore.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/_fl_parent_rollup.py
+  to_be_created: true
+  convention_test_file: unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-24'
@@ -162,6 +229,7 @@ test_design_opened_files:
 - scripts/build_orchestration/_fl_cli.py
 - unit_tests/workflows/test_inf_700a_5_fast_lane_wiring.py
 - unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+- scripts/build_orchestration/_fl_parent_rollup.py
 file_findings:
 - file: scripts/build_orchestration/fast_lane.py
   verdict: consistent

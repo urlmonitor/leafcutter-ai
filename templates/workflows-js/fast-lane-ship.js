@@ -82,25 +82,15 @@ const CODER_SCHEMA = {
   },
 };
 
-const COMMIT_SCHEMA = {
+// The one shape of an ok/error step reply; `extra` names what a step adds to it.
+const okErrorSchema = (extra) => ({
   type: "object",
   required: ["status"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    branch: { type: "string" },
-    message: { type: "string" },
-  },
-};
-
-const PR_SCHEMA = {
-  type: "object",
-  required: ["status"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    pr_url: { type: "string" },
-    message: { type: "string" },
-  },
-};
+  properties: { status: { type: "string", enum: ["ok", "error"] }, message: { type: "string" }, ...extra },
+});
+// ACD-600c-3: `parents` is mark_done's own answer about the parents it closed or left open.
+const COMMIT_SCHEMA = okErrorSchema({ branch: { type: "string" }, parents: { type: "object" } });
+const PR_SCHEMA = okErrorSchema({ pr_url: { type: "string" } });
 
 // BO-2400c-1-iii (KI-BO-019): `bundle` is the ONLY field accepted as content; `bytes`/`location`
 // only build an honest halt message when `bundle` is a reference, never threaded to dispatches.
@@ -336,14 +326,8 @@ const REVIEW_SCHEMA = {
 };
 
 const CHANGELOG_SCHEMA = {
-  type: "object",
+  ...okErrorSchema({ entry_added: { type: "boolean" }, entry_path: { type: ["string", "null"] } }),
   required: ["status", "entry_added"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    entry_added: { type: "boolean" },
-    entry_path: { type: ["string", "null"] },
-    message: { type: "string" },
-  },
 };
 
 // BO-2400f-10-ii: the release dispatches MUST carry a schema. Without one the
@@ -357,6 +341,8 @@ const RELEASE_SCHEMA = {
   required: ["released"],
   properties: {
     released: { type: "array", items: { type: "string" } },
+    // ACD-600c-3-i: what release says about the parents mark_done had closed.
+    restored_parents: { type: "array" }, unrestored_parents: { type: "array", items: { type: "string" } }, restore_error: { type: ["string", "null"] },
     message: { type: "string" },
   },
 };
@@ -477,6 +463,12 @@ function buildReleaseOutcomeFields(releaseReply, claimedIds, executorAgentType) 
       ? reply.released
       : null;
 
+  // ACD-600c-3-i: a parent left done over a child that is todo again must reach the operator.
+  var stuckParents = reply && Array.isArray(reply.unrestored_parents) ? reply.unrestored_parents : [];
+  var restoreError = (reply && reply.restore_error) || null;
+  var stuckNote = (stuckParents.length === 0 ? "" : ` Closed parents not put back: ${stuckParents.join(", ")}.`) +
+    (restoreError === null ? "" : ` Check the parents by hand: ${restoreError}.`);
+
   if (releasedIds !== null) {
     var unreleasedOnSuccess = claimed.filter(
       (id) => releasedIds.indexOf(id) === -1
@@ -488,13 +480,15 @@ function buildReleaseOutcomeFields(releaseReply, claimedIds, executorAgentType) 
         unreleased_ac_ids: unreleasedOnSuccess,
         release_executor: executorAgentType,
         release_error: null,
+        ...(stuckParents.length === 0 ? {} : { unrestored_parents: stuckParents }),
+        ...(restoreError === null ? {} : { restore_error: restoreError }),
       },
       note:
-        unreleasedOnSuccess.length === 0
+        (unreleasedOnSuccess.length === 0
           ? `Release: succeeded — ${releasedIds.join(", ") || "(none claimed)"} returned to todo.`
           : `Release: partially succeeded — ${releasedIds.join(", ")} returned to todo; ` +
             `${unreleasedOnSuccess.join(", ")} left at in_progress; a later run aimed at ` +
-            `those ids will be refused while they remain in_progress.`,
+            `those ids will be refused while they remain in_progress.`) + stuckNote,
     };
   }
 
@@ -522,7 +516,7 @@ async function releaseClaimed(why, label, phaseName, claimedIds, releaseCommand,
   const releaseReply = await agent(
     `You are the release-phase agent. ${why}\n\n` +
     `${verb || "Release"} all claimed ACs back to todo by running this single Bash command:\n   ${releaseCommand}\n\n` +
-    `Return {"released":[...]} from stdout. Ignore non-zero exit (best-effort release).`,
+    `Return the JSON object from stdout with every key: {"released":[...], "restored_parents":[...], "unrestored_parents":[...], "restore_error":null}. Ignore non-zero exit (best-effort release).`,
     { agentType: RELEASE_EXECUTOR_AGENT_TYPE, schema: RELEASE_SCHEMA, label: label, ...(phaseName ? { phase: phaseName } : {}) }
   );
   return buildReleaseOutcomeFields(releaseReply, claimedIds, RELEASE_EXECUTOR_AGENT_TYPE);
@@ -716,14 +710,16 @@ function buildDeclinedStepHalt(step, agentType, reason, target, failingPhase, me
 }
 
 /**
- * releaseOnDecline — for a decline discovered AFTER the claim succeeded,
- * releases the claimed ACs back to todo (BO-2400f-10) before returning the
+ * releaseOnDecline — classifies a reply that arrives AFTER the claim succeeded:
+ * null unless the step declined; otherwise releases the claimed ACs back to todo (BO-2400f-10) before returning the
  * same declined-step halt buildDeclinedStepHalt produces, merged with the
  * release outcome fields every other post-claim halt already carries.
  */
-async function releaseOnDecline(step, agentType, reason, target, claimedIds, releaseCommand, failingPhase, messagePrefix) {
-  const releaseOutcome = await releaseClaimed(`The "${step}" step declined after claiming.`, `release-on-${step}-decline`, null, claimedIds, releaseCommand);
-  const halt = buildDeclinedStepHalt(step, agentType, reason, target, failingPhase, messagePrefix);
+async function releaseOnDecline(reply, step, agentType, failingPhase, messagePrefix) {
+  const { kind, reason } = classifyStepReply(reply, { step: step, agent: agentType, isCommandStep: false });
+  if (kind !== "declined") return null;
+  const releaseOutcome = await releaseClaimed(`The "${step}" step declined after claiming.`, `release-on-${step}-decline`, null, claimResult.claimed || [], releaseInvocation);
+  const halt = buildDeclinedStepHalt(step, agentType, reason, declinedStepTarget, failingPhase, messagePrefix);
   return { ...halt, message: `${halt.message} ${releaseOutcome.note}`, ...releaseOutcome.fields };
 }
 
@@ -1205,6 +1201,20 @@ const claimedIdsCsv = (claimResult.claimed || []).join(",");
 const releaseInvocation =
   `python ${gateScript} release --ac-ids ${claimedIdsCsv} --ac-root ${acStoreRoot}`;
 
+// The one shape of a blocked halt after the claim: release, then report `message` followed by the release
+// note, with what the release did. `extra` names what a halt adds; the caller's `message` ends in its separator.
+async function releaseAndBlock(why, label, phaseName, message, extra, verb) {
+  const released = await releaseClaimed(why, label, phaseName, claimResult.claimed || [], releaseInvocation, verb);
+  return {
+    status: "blocked",
+    message: message + released.note,
+    worktree_path: worktreePath,
+    classification: "halt",
+    ...extra,
+    ...released.fields,
+  };
+}
+
 // Context Bundle — assemble the prompt-caching layer ONCE per run
 // (BO-2400c-1-ii/-iii/-iv). Obtained exactly once here and threaded verbatim,
 // unaltered, as the prefix of every later build-context-carrying dispatch
@@ -1260,16 +1270,8 @@ const bundleResult = await agent(
 // classification below (which would otherwise read it as CONTEXT_BUNDLE_
 // STATE_NOT_OBTAINED and lose the agent/reason). The claim already
 // succeeded, so this releases like every other post-claim halt (BO-2400f-10).
-const contextBundleStepClassification = classifyStepReply(bundleResult, {
-  step: "fastlane-context-bundle", agent: "python-coder", isCommandStep: false,
-});
-if (contextBundleStepClassification.kind === "declined") {
-  return await releaseOnDecline(
-    "fastlane-context-bundle", "python-coder", contextBundleStepClassification.reason,
-    declinedStepTarget, claimResult.claimed || [], releaseInvocation,
-    "context-bundle", "The context bundle was never obtained."
-  );
-}
+const contextBundleDeclined = await releaseOnDecline(bundleResult, "fastlane-context-bundle", "python-coder", "context-bundle", "The context bundle was never obtained.");
+if (contextBundleDeclined) return contextBundleDeclined;
 const contextBundleClassification = classifyContextBundle(
   bundleResult, CACHE_BREAKPOINT_MARKER
 );
@@ -1281,21 +1283,16 @@ const contextBundle =
     : "";
 
 if (!contextBundleUsable) {
-  const releaseOutcomeContextBundle = await releaseClaimed(
+  return await releaseAndBlock(
     "The context-bundle phase failed after claiming.", "release-on-context-bundle-fail", "Resolve",
-    claimResult.claimed || [], releaseInvocation
+    `${contextBundleClassification.message} `,
+    {
+      failing_phase: "context-bundle",
+      context_bundle_state: contextBundleClassification.state,
+      branch,
+      built_ac_ids: acIds,
+    }
   );
-  return {
-    status: "blocked",
-    message: `${contextBundleClassification.message} ${releaseOutcomeContextBundle.note}`,
-    failing_phase: "context-bundle",
-    context_bundle_state: contextBundleClassification.state,
-    worktree_path: worktreePath,
-    branch,
-    built_ac_ids: acIds,
-    classification: "halt",
-    ...releaseOutcomeContextBundle.fields,
-  };
 }
 
 // Gate invocations (inlined lean loop — scoped to the resolved ids)
@@ -1350,56 +1347,30 @@ const testWriterResult = await agent(
 // BO-2400f-5-iii: classified before the generic "did not return ok" branch
 // below, so a decline is named (step/agent/reason) rather than folded into
 // that branch's own generic message. Post-claim, so it releases (BO-2400f-10).
-const testWriterStepClassification = classifyStepReply(testWriterResult, {
-  step: "test-writer-connected", agent: "test-writer", isCommandStep: false,
-});
-if (testWriterStepClassification.kind === "declined") {
-  return await releaseOnDecline(
-    "test-writer-connected", "test-writer", testWriterStepClassification.reason,
-    declinedStepTarget, claimResult.claimed || [], releaseInvocation, "test-writer"
-  );
-}
+const testWriterDeclined = await releaseOnDecline(testWriterResult, "test-writer-connected", "test-writer", "test-writer");
+if (testWriterDeclined) return testWriterDeclined;
 
 if (!testWriterResult || testWriterResult.status !== "ok") {
-  const releaseOutcomeTestWriter = await releaseClaimed(
+  return await releaseAndBlock(
     "The test-writer phase failed after claiming.", "release-on-test-writer-fail", "Test Writer",
-    claimResult.claimed || [], releaseInvocation
+    "test-writer phase did not return ok. " +
+      `Detail: ${JSON.stringify(testWriterResult)} `,
+    { failing_phase: "test-writer" }
   );
-  return {
-    status: "blocked",
-    message:
-      "test-writer phase did not return ok. " +
-      `Detail: ${JSON.stringify(testWriterResult)} ` +
-      releaseOutcomeTestWriter.note,
-    failing_phase: "test-writer",
-    worktree_path: worktreePath,
-    classification: "halt",
-    ...releaseOutcomeTestWriter.fields,
-  };
 }
 
 // gate_passed is read as a plain JS falsy check so a missing key (version
 // skew between this workflow and an older/newer fast_lane.py) fails closed
 // exactly like an explicit gate_passed: false — never treated as passing.
 if (!testWriterResult.gate_passed) {
-  const releaseOutcomeRedBaseline = await releaseClaimed(
+  return await releaseAndBlock(
     "The red-baseline gate failed after claiming.", "release-on-red-baseline-fail", "Test Writer",
-    claimResult.claimed || [], releaseInvocation
-  );
-  return {
-    status: "blocked",
-    message:
-      "verify_red_baseline gate failed: test-writer reported gate_passed=false. " +
+    "verify_red_baseline gate failed: test-writer reported gate_passed=false. " +
       `Reason: ${testWriterResult.reason || "unknown"}. ` +
       `Green-at-baseline: ${JSON.stringify(testWriterResult.green_at_baseline || [])}. ` +
-      "At least one newly-added scoped test must be red before the coder is dispatched. " +
-      releaseOutcomeRedBaseline.note,
-    failing_phase: "test-writer",
-    gate: "verify_red_baseline",
-    worktree_path: worktreePath,
-    classification: "halt",
-    ...releaseOutcomeRedBaseline.fields,
-  };
+      "At least one newly-added scoped test must be red before the coder is dispatched. ",
+    { failing_phase: "test-writer", gate: "verify_red_baseline" }
+  );
 }
 
 // Phase 4 — python-coder: make green + green+coverage gate
@@ -1435,55 +1406,32 @@ const coderResult = await agent(
 );
 
 // BO-2400f-5-iii: classified before the generic "did not return ok" branch.
-const coderStepClassification = classifyStepReply(coderResult, {
-  step: "coder-connected", agent: "python-coder", isCommandStep: false,
-});
-if (coderStepClassification.kind === "declined") {
-  return await releaseOnDecline(
-    "coder-connected", "python-coder", coderStepClassification.reason,
-    declinedStepTarget, claimResult.claimed || [], releaseInvocation, "python-coder"
-  );
-}
+const coderDeclined = await releaseOnDecline(coderResult, "coder-connected", "python-coder", "python-coder");
+if (coderDeclined) return coderDeclined;
 
 if (!coderResult || coderResult.status !== "ok") {
-  const releaseOutcomeCoder = await releaseClaimed(
+  return await releaseAndBlock(
     "The coder phase failed after claiming.", "release-on-coder-fail", "Coder",
-    claimResult.claimed || [], releaseInvocation
+    "python-coder phase did not return ok. " +
+      `Detail: ${JSON.stringify(coderResult)} `,
+    { failing_phase: "python-coder" }
   );
-  return {
-    status: "blocked",
-    message:
-      "python-coder phase did not return ok. " +
-      `Detail: ${JSON.stringify(coderResult)} ` +
-      releaseOutcomeCoder.note,
-    failing_phase: "python-coder",
-    worktree_path: worktreePath,
-    classification: "halt",
-    ...releaseOutcomeCoder.fields,
-  };
 }
 
 // Gate is the arbiter: no commit, no PR unless green AND coverage hold (BO-2400f-4).
 if (!coderResult.green || !coderResult.coverage_ok) {
-  const releaseOutcomeCoverage = await releaseClaimed(
+  return await releaseAndBlock(
     "The green+coverage gate failed after claiming.", "release-on-coverage-fail", "Coder",
-    claimResult.claimed || [], releaseInvocation
-  );
-  return {
-    status: "blocked",
-    message:
-      "verify_green_and_coverage gate failed: " +
+    "verify_green_and_coverage gate failed: " +
       `green=${coderResult.green}, coverage_ok=${coderResult.coverage_ok}. ` +
       `Uncovered ACs: ${JSON.stringify(coderResult.uncovered_ac_ids || [])}. ` +
-      "No PR is opened — fix failing tests and/or add AC coverage. " +
-      releaseOutcomeCoverage.note,
-    failing_phase: "python-coder",
-    gate: "verify_green_and_coverage",
-    uncovered_ac_ids: coderResult.uncovered_ac_ids || [],
-    worktree_path: worktreePath,
-    classification: "halt",
-    ...releaseOutcomeCoverage.fields,
-  };
+      "No PR is opened — fix failing tests and/or add AC coverage. ",
+    {
+      failing_phase: "python-coder",
+      gate: "verify_green_and_coverage",
+      uncovered_ac_ids: coderResult.uncovered_ac_ids || [],
+    }
+  );
 }
 
 // Phase 4.5 — Review: pr-reviewer over the uncommitted working diff (BO-2400f-11)
@@ -1526,16 +1474,8 @@ const reviewResult = await agent(
 
 // BO-2400f-5-iii: classified before reviewVerdictUsable's own generic
 // not-committed branch, so a decline is named rather than folded into it.
-const reviewStepClassification = classifyStepReply(reviewResult, {
-  step: "fastlane-review", agent: "pr-reviewer", isCommandStep: false,
-});
-if (reviewStepClassification.kind === "declined") {
-  return await releaseOnDecline(
-    "fastlane-review", "pr-reviewer", reviewStepClassification.reason,
-    declinedStepTarget, claimResult.claimed || [], releaseInvocation,
-    "review", "No review verdict was obtained before commit."
-  );
-}
+const reviewDeclined = await releaseOnDecline(reviewResult, "fastlane-review", "pr-reviewer", "review", "No review verdict was obtained before commit.");
+if (reviewDeclined) return reviewDeclined;
 
 // Fail closed on an unusable verdict — the same plain-falsy read already used
 // for the red-baseline gate_passed key (BO-2400f-11). `verdict_obtained` is
@@ -1550,46 +1490,23 @@ const reviewHighFindings =
     : [];
 
 if (!reviewVerdictUsable) {
-  const releaseOutcomeReviewNoVerdict = await releaseClaimed(
+  return await releaseAndBlock(
     "No usable review verdict was obtained before commit.", "release-on-review-no-verdict-fail", "Review",
-    claimResult.claimed || [], releaseInvocation
-  );
-  return {
-    status: "blocked",
-    message:
-      "No review verdict was obtained from pr-reviewer before commit — an unread review " +
+    "No review verdict was obtained from pr-reviewer before commit — an unread review " +
       "is never treated as a clean pass. The run halts rather than committing on an " +
-      `unusable verdict. Detail: ${JSON.stringify(reviewResult)} ` +
-      releaseOutcomeReviewNoVerdict.note,
-    failing_phase: "review",
-    worktree_path: worktreePath,
-    branch,
-    built_ac_ids: acIds,
-    classification: "halt",
-    ...releaseOutcomeReviewNoVerdict.fields,
-  };
+      `unusable verdict. Detail: ${JSON.stringify(reviewResult)} `,
+    { failing_phase: "review", branch, built_ac_ids: acIds }
+  );
 }
 
 if (reviewHighFindings.length > 0) {
-  const releaseOutcomeReviewHighFindings = await releaseClaimed(
+  return await releaseAndBlock(
     "A high-confidence review finding blocked the run before commit.", "release-on-review-high-findings-fail", "Review",
-    claimResult.claimed || [], releaseInvocation
-  );
-  return {
-    status: "blocked",
-    message:
-      "Review blocked the run before commit — high-confidence finding(s): " +
+    "Review blocked the run before commit — high-confidence finding(s): " +
       reviewHighFindings.join(" | ") +
-      " " +
-      releaseOutcomeReviewHighFindings.note,
-    high_findings: reviewHighFindings,
-    failing_phase: "review",
-    worktree_path: worktreePath,
-    branch,
-    built_ac_ids: acIds,
-    classification: "halt",
-    ...releaseOutcomeReviewHighFindings.fields,
-  };
+      " ",
+    { high_findings: reviewHighFindings, failing_phase: "review", branch, built_ac_ids: acIds }
+  );
 }
 
 const reviewMediumFindings =
@@ -1650,15 +1567,8 @@ if (changelogRequired) {
   );
 
   // BO-2400f-5-iii: classified before changelogEntryOk's own generic branch.
-  const changelogStepClassification = classifyStepReply(changelogResult, {
-    step: "fastlane-changelog", agent: "python-coder", isCommandStep: false,
-  });
-  if (changelogStepClassification.kind === "declined") {
-    return await releaseOnDecline(
-      "fastlane-changelog", "python-coder", changelogStepClassification.reason,
-      declinedStepTarget, claimResult.claimed || [], releaseInvocation, "changelog"
-    );
-  }
+  const changelogDeclined = await releaseOnDecline(changelogResult, "fastlane-changelog", "python-coder", "changelog");
+  if (changelogDeclined) return changelogDeclined;
 
   // Fail closed exactly like the review verdict above. entry_added must be
   // true from the same response for the entry to count as present — a status
@@ -1673,30 +1583,18 @@ if (changelogRequired) {
   );
 
   if (!changelogEntryOk) {
-    const releaseOutcomeChangelog = await releaseClaimed(
-      "The changelog phase failed after claiming.", "release-on-changelog-fail", "Changelog",
-      claimResult.claimed || [], releaseInvocation
-    );
     const changelogHaltReason =
       changelogResult && changelogResult.status === "ok"
         ? "changelog_entry_absent_from_change"
         : "changelog_emit_failed";
-    return {
-      status: "blocked",
-      message:
-        `Changelog phase did not produce a verified entry (reason: ${changelogHaltReason}). ` +
+    return await releaseAndBlock(
+      "The changelog phase failed after claiming.", "release-on-changelog-fail", "Changelog",
+      `Changelog phase did not produce a verified entry (reason: ${changelogHaltReason}). ` +
         "No pull request is opened — the built work is committed nowhere and the claim is " +
         `released; built ACs: ${batchIds} on branch ${branch}. ` +
-        `Detail: ${JSON.stringify(changelogResult)} ` +
-        releaseOutcomeChangelog.note,
-      failing_phase: "changelog",
-      reason: changelogHaltReason,
-      built_ac_ids: acIds,
-      branch,
-      worktree_path: worktreePath,
-      classification: "halt",
-      ...releaseOutcomeChangelog.fields,
-    };
+        `Detail: ${JSON.stringify(changelogResult)} `,
+      { failing_phase: "changelog", reason: changelogHaltReason, built_ac_ids: acIds, branch }
+    );
   }
 }
 
@@ -1736,12 +1634,11 @@ const wvStep = async (label, command) => {
   const out = wvLastJsonObject(reply && reply.stdout);
   return out || { ok: false, error: `unparseable reply: ${JSON.stringify(reply)}` };
 };
-const wvHalt = async (step, detail) => {
-  const released = await releaseClaimed(`The wrong-version ${step} step stopped the run before commit.`, "release-on-wrong-version-fail", "Wrong-Version Runs", claimResult.claimed || [], releaseInvocation);
-  return { status: "blocked", message: `Wrong-version ${step} step did not pass: ${JSON.stringify(detail)} No PR is opened. ${released.note}`,
-    failing_phase: "wrong-version", gate: "wrong_version_gate", wrong_version_step: step, wrong_version_detail: detail,
-    worktree_path: worktreePath, branch, built_ac_ids: acIds, classification: "halt", ...released.fields };
-};
+const wvHalt = (step, detail) => releaseAndBlock(
+  `The wrong-version ${step} step stopped the run before commit.`, "release-on-wrong-version-fail", "Wrong-Version Runs",
+  `Wrong-version ${step} step did not pass: ${JSON.stringify(detail)} No PR is opened. `,
+  { failing_phase: "wrong-version", gate: "wrong_version_gate", wrong_version_step: step, wrong_version_detail: detail, branch, built_ac_ids: acIds }
+);
 const recovered = workspaceCreated === false ? await wvStep("fastlane-wv-recover", `python ${wvDir}/wrong_version_runner.py recover --test-root "${worktreePath}"`) : { ok: true };
 if (recovered.ok !== true) return await wvHalt("recover", recovered);
 let wvReply = "";
@@ -1778,7 +1675,7 @@ const commitResult = await agent(
   `Worktree: ${worktreePath}\n` +
   `Branch: ${branch}\n` +
   `Built ACs (dependency order): ${batchIds}\n\n` +
-  `Step 1 — Mark all built ACs done (coverage-gated; single Bash call):\n` +
+  `Step 1 — Mark all built ACs done (coverage-gated; single Bash call, timeout 600000 ms):\n` +
   `   ${markDoneInvocation}\n` +
   `Parse the JSON: { "marked_done": [...], "all_done": <bool>, "stale": [...] }.\n` +
   `If it exits non-zero or all_done is false, STOP and return ` +
@@ -1790,7 +1687,8 @@ const commitResult = await agent(
   `   Every claim in the commit message must be verifiable in the staged diff.\n` +
   `   If a pre-commit hook fails, fix the reported issue and retry once.\n\n` +
   `Return JSON: { "status": "ok", "branch": "${branch}", "message": "<summary>" } ` +
-  `or { "status": "error", "message": "<what failed>" }.`,
+  `or { "status": "error", "message": "<what failed>" }.\n` +
+  `In either reply, add the "parents" object of mark_done's JSON unchanged, under the key "parents".`,
   {
     agentType: "commit",
     schema: COMMIT_SCHEMA,
@@ -1812,37 +1710,23 @@ const knowledgeObserveReply = await agent(
 const knowledgeRouting = settleKnowledgeRouting(knowledgeStaged, knowledgeObserveReply);
 
 // BO-2400f-5-iii: classified before the generic "did not succeed" branch.
-const commitStepClassification = classifyStepReply(commitResult, {
-  step: "fastlane-commit", agent: "commit", isCommandStep: false,
-});
-if (commitStepClassification.kind === "declined") {
-  const commitDeclineHalt = await releaseOnDecline(
-    "fastlane-commit", "commit", commitStepClassification.reason,
-    declinedStepTarget, claimResult.claimed || [], releaseInvocation, "commit"
-  );
-  return { ...commitDeclineHalt, knowledge_routing: knowledgeRouting };
-}
+const commitDeclineHalt = await releaseOnDecline(commitResult, "fastlane-commit", "commit", "commit");
+if (commitDeclineHalt) return { ...commitDeclineHalt, knowledge_routing: knowledgeRouting };
 
 if (!commitOk) {
   // The commit can fail AFTER mark_done flipped claims to done; nothing was committed, so roll
   // every claim back to todo (done_ids=[] resets even already-done claims, BO-2400f-10).
-  const releaseOutcomeCommit = await releaseClaimed(
+  return await releaseAndBlock(
     "The commit phase failed after claiming and marking done, but nothing was committed.", "release-on-commit-fail", "Commit",
-    claimResult.claimed || [], releaseInvocation, "Roll"
+    "Commit phase did not succeed — no PR opened. " +
+      `Detail: ${JSON.stringify(commitResult)} `,
+    { failing_phase: "commit", knowledge_routing: knowledgeRouting },
+    "Roll"
   );
-  return {
-    status: "blocked",
-    message:
-      "Commit phase did not succeed — no PR opened. " +
-      `Detail: ${JSON.stringify(commitResult)} ` +
-      releaseOutcomeCommit.note,
-    failing_phase: "commit",
-    worktree_path: worktreePath,
-    classification: "halt",
-    knowledge_routing: knowledgeRouting,
-    ...releaseOutcomeCommit.fields,
-  };
 }
+
+// ACD-600c-3: null means the commit reply did not report them, which is not the same as none.
+const parentFields = { closed_parents: commitResult.parents?.closed ?? null, open_parents: commitResult.parents?.not_closed ?? null };
 
 // Phase 5b — Catch up with origin/main through the shared step (BO-4500d-6-ii): one call, one reading, one halt.
 // Placed after the commit (the step refuses a dirty tree) and before anything is sent to origin.
@@ -1851,7 +1735,7 @@ const catchUpMaker = await resolveRepoAnchoredMakerPath("Catch-up", "{{config.ou
 const catchUpScripts = catchUpMaker.ok ? catchUpMaker.path.replace(/\/worktree\.py$/, "") : "";
 const catchUpReply = `${worktreePath}/.git/leafcutter-sync-with-main-reply.json`;
 const catchUpLog = `${worktreePath}/.git/leafcutter-sync-with-main.log`;
-const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...extra });
+const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...parentFields, ...extra });
 const catchUpRun = catchUpMaker.ok ? shellStepReply(await shellStepDispatch(
   `python3 ${makerQuote(catchUpScripts + "/sync_with_main.py")} --workspace ${makerQuote(worktreePath)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`,
   "catch-up-step", "Catch-up"), "the catch-up step") : catchUpMaker;
@@ -1956,6 +1840,7 @@ if (!prResult || prResult.status !== "ok") {
     branch,
     ac_ids: acIds,
     knowledge_routing: knowledgeRouting,
+    ...parentFields,
   };
 }
 
@@ -1985,6 +1870,7 @@ return {
   review_medium_findings: reviewMediumFindings,
   review_low_suppressed_count: reviewLowSuppressedCount,
   knowledge_routing: knowledgeRouting,
+  ...parentFields,
   wrong_version_outcome: wvVerdict.outcome === undefined ? null : wvVerdict.outcome,
   changelog_required: changelogRequired,
   changelog_entry_path:
