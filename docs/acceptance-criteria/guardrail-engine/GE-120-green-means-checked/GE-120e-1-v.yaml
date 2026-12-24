@@ -8,7 +8,7 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
+readiness: approved
 priority: high
 roadmap_phase: phase_1
 criteria: |
@@ -20,11 +20,8 @@ criteria: |
   And it prints one message that names the git command and the cause,
   And its output holds no traceback,
   And the outcome and the message are the same kind whether the read that failed was the full
-    staged diff or the author's own part of a merge.
-
-  Open decision, to be made by the person at the approval gate: does an unreadable diff block
-  the commit, or is it only announced while the commit goes ahead? The options are in the
-  notes. Do not approve this record until the choice is written into these criteria.
+    staged diff or the author's own part of a merge,
+  And the commit goes ahead.
 depends_on:
   - GE-120e-1
   - GE-120e-1-iv
@@ -36,7 +33,7 @@ doc_links:
   - path: docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120a-2.yaml
     relationship: related
     status: exists
-    relevance: "Requires each check to record whether a could-not-check outcome blocks or only announces. The open decision here is that choice for this one check."
+    relevance: "Requires each check to record whether a could-not-check outcome blocks or only announces. For this one check the choice is made here: announce only."
   - path: docs/architecture/components/commit-guardian.md
     relationship: describes
     status: exists
@@ -76,41 +73,32 @@ test_intent:
   - clause: "the outcome and the message are the same kind whether the read that failed was the full staged diff or the author's own part of a merge"
     needs_test: true
     reason: "The two reads are handled in different places and give different results today, so fixing one leaves the other wrong."
+  - clause: "the commit goes ahead"
+    needs_test: true
+    reason: "A failed read of the full staged diff blocks the commit today, so leaving that path unchanged would break the decision."
 delivers_to: null
 expects_from:
   ac_id: GE-120a-1
   contract: "The shared could-not-check outcome value, reported in a form a caller can tell from a clean pass without reading prose."
 origin_agent: BrainCandy
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: internal
 notes: |
-  OPEN DECISION. An unreadable diff: block the commit, or only announce it?
-
-  Today the check does both, depending on which read fails. According to the ticket, a failed
-  read of the full staged diff stops the commit, and a failed read of the author's part of a
-  merge prints a warning and lets the commit through.
-
-    Option A, announce: the commit goes ahead with an unmissable could-not-check message.
-      For: nothing was found, and GE-120e promises that a block is always about something you
-      did. KI-CG-20260914 asks for this. A tool fault cannot stop unrelated work.
-      Against: a weakened test can get through if nobody reads the message. A failed read of
-      the full staged diff blocks today, so this loosens that case.
-    Option B, block: the commit stops with the could-not-check message.
-      For: weakened tests never get through unchecked.
-      Against: the person is stopped by a fault they did not cause and may learn to skip the
-      check. A failed read during a merge lets the commit through today, so this tightens that
-      case. Existing tests for GE-120e-1 may expect it to go through and would need a look.
-
-  Planner's recommendation: option A. Once GE-120e-1-iv is built, text encoding no longer
-  causes a failed read, so what is left is rare git trouble. This is advice, not the decision.
-  When the choice is made, replace the open-decision paragraph in the criteria with one more
-  outcome line ("And the commit goes ahead" or "And the commit is refused") and add its
-  test_intent entry.
+  DECISION (BrainCandy, 2026-12-23): announce only. When the diff cannot be read, the commit
+  goes ahead with an unmissable could-not-check message.
+    Why: nothing was found, and GE-120e promises that a block is always about something you did.
+    KI-CG-20260914 asks for this. Once GE-120e-1-iv is built, only rare git trouble is left.
+    Accepted cost: a weakened test can get through if nobody reads the message.
+    What changes: a failed read of the full staged diff blocks today and no longer does. A failed
+    read of the author's part of a merge already lets the commit through and still does.
 
   PLACEMENT. An L3 child of GE-120e-1, because that record already says a change set that cannot
   be worked out is a could-not-check outcome. GE-120a-1 states the general rule and is done, so
@@ -118,3 +106,138 @@ notes: |
   this check reports the failure.
 
   ORDER. It depends on GE-120e-1-iv because both change the same git reads in the same files.
+test_spec:
+- name: test_failed_full_diff_read_reports_could_not_check
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Real git repository; a small driver wraps subprocess.run, then runs the real check with
+    runpy as __main__. Only the chosen ''git diff --cached'' patch read fails (matched by argument content,
+    not exact argv); every other git call goes to real git, and check=True is honoured by raising CalledProcessError.
+    Cases: OSError on start; non-zero exit with stderr text; TimeoutExpired; exit 0 with stdout None;
+    UnicodeDecodeError raised while reading. Ordinary commit. Asserts a RESULT: could_not_check line on
+    stdout in each case. The exit code is covered by test_commit_goes_ahead_when_the_diff_cannot_be_read.'
+  proves_clause: it reports the could-not-check outcome that GE-120a-1 defines, not a clean pass
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  must_catch:
+  - revert the fix
+  - return an empty diff on a failed read so main() passes silently
+  - drop the stdout-is-None condition so exit 0 with no text counts as a read
+  - drop the returncode condition in _build_authored_change so a git error reads as an empty diff
+- name: test_empty_authored_diff_is_not_a_failed_read
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'Real merge where the author changed nothing of their own, so the merge-scoped diff is
+    read and empty. Asserts no RESULT: could_not_check line and the existing nothing_to_inspect outcome.'
+  proves_clause: it reports the could-not-check outcome that GE-120a-1 defines, not a clean pass
+  code_file: templates/scripts/commit_guardian/_authored_change.py
+- name: test_git_diff_error_from_real_git_reports_could_not_check
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'No patching: the check runs as a subprocess with GIT_EXTERNAL_DIFF set to a command that
+    exits non-zero, so real git fails the patch read. Asserts RESULT: could_not_check, a message naming
+    git diff, and no traceback. If the build passes --no-ext-diff this trigger stops failing; use another
+    real git error then. The exit code is covered by test_commit_goes_ahead_when_the_diff_cannot_be_read.'
+  proves_clause: it reports the could-not-check outcome that GE-120a-1 defines, not a clean pass
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+- name: test_failed_read_prints_one_message_naming_command_and_cause
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Real git repository; a small driver wraps subprocess.run, then runs the real check with
+    runpy as __main__. Only the chosen ''git diff --cached'' patch read fails (matched by argument content,
+    not exact argv); every other git call goes to real git, and check=True is honoured by raising CalledProcessError.
+    Cases: OSError on start; non-zero exit with stderr text; TimeoutExpired; exit 0 with stdout None;
+    UnicodeDecodeError raised while reading. Ordinary commit and merge. Asserts exactly one message line
+    across stdout and stderr (RESULT line excluded) and that it holds the git command including its ref
+    and a case-specific cause.'
+  proves_clause: it prints one message that names the git command and the cause
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  must_catch:
+  - revert the fix
+  - omit the git command from the message
+  - omit the cause from the message
+  - print both the _authored_change logger warning and the check's own warning
+- name: test_every_failed_read_shape_prints_no_traceback
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Real git repository; a small driver wraps subprocess.run, then runs the real check with
+    runpy as __main__. Only the chosen ''git diff --cached'' patch read fails (matched by argument content,
+    not exact argv); every other git call goes to real git, and check=True is honoured by raising CalledProcessError.
+    Cases: OSError on start; non-zero exit with stderr text; TimeoutExpired; exit 0 with stdout None;
+    UnicodeDecodeError raised while reading. Each case on the full read and on the merge read. Asserts
+    ''Traceback'' is in neither stream.'
+  proves_clause: its output holds no traceback
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  must_catch:
+  - revert the fix
+  - drop the stdout-is-None condition so .strip() is called on None
+  - drop UnicodeDecodeError from the handled errors of the git read
+- name: test_full_and_merge_read_failures_give_same_outcome_and_message_kind
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Real git repository; a small driver wraps subprocess.run, then runs the real check with
+    runpy as __main__. Only the chosen ''git diff --cached'' patch read fails (matched by argument content,
+    not exact argv); every other git call goes to real git, and check=True is honoured by raising CalledProcessError.
+    Cases: OSError on start; non-zero exit with stderr text; TimeoutExpired; exit 0 with stdout None;
+    UnicodeDecodeError raised while reading. For each case, fail the full read in one run and the MERGE_HEAD
+    read in another. Asserts the same RESULT line, the same message shape once command and ref are masked,
+    and the same exit code as each other (0, the commit goes ahead).'
+  proves_clause: the outcome and the message are the same kind whether the read that failed was the full
+    staged diff or the author's own part of a merge
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  must_catch:
+  - revert the fix
+  - handle only the full-read failure and leave the merge read on the old warning
+  - let the commit go ahead for only one of the two reads
+- name: test_commit_goes_ahead_when_the_diff_cannot_be_read
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same real git repository, driver and failure cases as test_failed_full_diff_read_reports_could_not_check,
+    each on the full read of an ordinary commit and on the author''s part of a merge. Asserts exit code
+    0 together with the RESULT: could_not_check line, so a silent pass does not satisfy it.'
+  proves_clause: the commit goes ahead
+  code_file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  must_catch:
+  - revert the fix
+  - exit 1 when the full staged diff cannot be read
+  - exit 1 when the author's part of a merge cannot be read
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+- docs/acceptance-criteria/guardrail-engine/GE-120-green-means-checked/GE-120e-1-v.yaml
+- templates/scripts/commit_guardian/check_contract_shrinking.py
+- templates/scripts/commit_guardian/_authored_change.py
+- templates/scripts/commit_guardian/_operation_record.py
+- templates/scripts/commit_guardian/check_outcome.py
+- unit_tests/commit_guardian/test_ge_119_contract_shrinking_rename_aware.py
+- unit_tests/commit_guardian/test_ge_111f_1_contract_shrinking_net_skips.py
+file_findings:
+- file: templates/scripts/commit_guardian/check_contract_shrinking.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the staged-diff read, the outcome report and the block verdict that the criteria change.
+  decision: null
+- file: templates/scripts/commit_guardian/_authored_change.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It implements the shared read of the author's own change that the merge verdict depends on.
+  decision: null
+file_findings_opened_files:
+- templates/scripts/commit_guardian/check_contract_shrinking.py
+- templates/scripts/commit_guardian/_authored_change.py
