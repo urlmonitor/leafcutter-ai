@@ -1,0 +1,116 @@
+id: DK-700f-5-v
+title: "Refuse a foreign repair manifest before acceptance and never resume a run as accepted on a manifest that is not its own"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a BA lint loop whose output_dir already holds a repair-manifest.json that
+  this run did not write (a reused output_dir from another run), or whose evidence
+  dir holds an accepted round while the manifest present in output_dir records
+  different repairs than that accepted round,
+  When the loop runs a round whose candidate would pass (run A), or a later run with
+  the same evidence dir resumes after the accepted round (run B),
+  Then run A is refused with OutputRejectedError before the graph runs, so no batch
+  file is published and no accepted round is written, and run B accepts the present
+  manifest as complete only when its JSON repairs equal the accepted round's repairs,
+  otherwise it is refused with OutputRejectedError and never returns
+  LoopRun('accepted'), while an identical manifest still resumes as accepted,
+  And the bug symptom ("When a reused output_dir already holds a different
+  repair-manifest.json, run A stores the round accepted and publishes the batch,
+  then output.write_manifest raises OutputRejectedError('Manifest publication
+  failed'). Run B with the same evidence dir sees an accepted round plus a present
+  manifest, skips _replay and returns LoopRun('accepted') although the manifest
+  belongs to another run. Known issue:
+  docs/known-issues/decision-kernel/open-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md")
+  must not occur.
+depends_on:
+  - DK-700f-5
+  - DK-700f-5-iv
+doc_links:
+  - path: docs/known-issues/decision-kernel/open-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md
+    relationship: related
+    status: exists
+    relevance: "The diagnosed false-accepted bug this criterion closes."
+  - path: docs/product-truth/flows/leafcutter/ba-lint-correction.flow.json
+    relationship: implemented-by-step
+    status: exists
+    relevance: "The accept-batch step and the interruptedReplay branch — publication and resume must agree on the run's own manifest."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+- path: kernel/standalone_agent/ba_lint/ba_lint_loop.py
+  state: existing
+it_requirements:
+- The foreign-manifest check must run before graph.run so a refusal leaves no published batch file and no accepted round record.
+- A manifest failure must not mark the round rejected; the refusal is raised as OutputRejectedError via fail_output_rejected.
+- The resume comparison must compare the manifest's JSON repairs field with the accepted round's repairs, never infer completion from file presence alone.
+test_intent:
+- clause: run A is refused with OutputRejectedError before the graph runs, so no batch file is published and no accepted round is written
+  needs_test: true
+  reason: A pre-placed foreign manifest is the trigger of the bug and the refusal ordering is observable on disk.
+- clause: run B accepts the present manifest as complete only when its JSON repairs equal the accepted round's repairs, otherwise it is refused with OutputRejectedError and never returns LoopRun('accepted'), while an identical manifest still resumes as accepted
+  needs_test: true
+  reason: The resume gate is the computed comparison that produced the false accepted result, and the identical case guards against over-refusal.
+test_spec:
+  - name: test_foreign_manifest_refused_before_publish_and_accept
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Pre-places a foreign repair-manifest.json in output_dir; the run raises OutputRejectedError, publishes no batch file and writes no accepted round."
+    proves_clause: "run A is refused with OutputRejectedError before the graph runs, so no batch file is published and no accepted round is written"
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
+    to_be_created: false
+    convention_test_file: unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_iv_replay.py
+  - name: test_resume_with_mismatched_manifest_is_refused_not_accepted
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Accepted round in the evidence dir plus a manifest with different repairs: resume raises OutputRejectedError and never returns LoopRun('accepted')."
+    proves_clause: "run B accepts the present manifest as complete only when its JSON repairs equal the accepted round's repairs, otherwise it is refused with OutputRejectedError and never returns LoopRun('accepted'), while an identical manifest still resumes as accepted"
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
+    to_be_created: false
+    convention_test_file: unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_iv_replay.py
+    must_catch:
+      - "drop the repairs comparison condition"
+      - "the gate always allows"
+  - name: test_resume_with_identical_manifest_still_accepted
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Accepted round plus a manifest whose repairs equal the round's repairs resumes as LoopRun('accepted')."
+    proves_clause: "run B accepts the present manifest as complete only when its JSON repairs equal the accepted round's repairs, otherwise it is refused with OutputRejectedError and never returns LoopRun('accepted'), while an identical manifest still resumes as accepted"
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
+    to_be_created: false
+    convention_test_file: unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_iv_replay.py
+test_rationale: >-
+  The bug is a false accepted result across two runs sharing an output_dir and an
+  evidence dir. One test reproduces run A with a foreign manifest pre-placed and
+  checks the disk state, one reproduces run B with a mismatched manifest and checks
+  it is refused, and one guards the legitimate resume with an identical manifest so
+  the fix cannot over-refuse.
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-24
+amended_by: []
+superseded_by: null
+covered_by:
+- unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_v_foreign_manifest.py
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Authored by /quick-fix. Root cause: The manifest write (_publish_manifest) runs after graph.run has already called on_validated (round written accepted) and stages.publish (batch written); nothing checks for a foreign manifest beforehand. On resume, the mere presence of repair-manifest.json is taken as 'publication complete' without comparing its content with the accepted round's repairs. Fix (user-approved): (1) in _run_round, before graph.run, fail_output_rejected if output_dir/repair-manifest.json already exists (a manifest is only written on acceptance, so one present before an accepted round of this run is foreign); (2) in run_ba_lint_loop, when the last round is accepted and the manifest exists, accept it as complete only if its JSON 'repairs' equal the accepted round's repairs, otherwise fail_output_rejected. Do not mark the round rejected on manifest failure. Tests: run A with a foreign manifest pre-placed is refused with OutputRejectedError, no batch file published, no accepted round written; run B with an accepted round and a manifest holding different repairs is refused, never LoopRun('accepted'); an identical manifest still resumes as accepted..
