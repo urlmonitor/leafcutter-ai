@@ -1,7 +1,7 @@
 id: ACD-600c-5
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "One command names every closable parent in the store and changes nothing"
 component: ac-driven-dev
@@ -107,7 +107,10 @@ expects_from:
       assumed_done=frozenset()) -> dict.
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: [ACD-600c-5-i]
 implemented_by: []
@@ -126,3 +129,97 @@ notes: |
   IT PO, 2026-12-23. The name starts with find_ and not check_, because check_ is the form of the blocking hooks.
   A separate file instead of an option of close_finished_parents.py: a command that changes nothing should not share its entry with one that writes.
   Declared files do not overlap with ACD-600c-3 and ACD-600c-4.
+test_spec:
+- name: test_cli_names_the_closable_parent_and_the_one_that_follows_it
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Call find_closable_parents.main(argv) in process and also run the file
+    as a subprocess. The AC ids in stdout are exactly BO-9500a and BO-9500 (BO-9600a with an open child
+    and the deprecated BO-9700a are absent), each with its path, and BO-9500''s line names BO-9500a as
+    the one it follows. Also with tests that append to a log outside the store: each linked test ran once.
+    Wrong versions: parents judged without counting the lower one as done; one proof run per parent.'
+  proves_clause: it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is
+    closed
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_it_states_the_number_of_open_parents_judged
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Store with three open parents plus a done parent, a deprecated parent
+    and leaves: the line about judged parents states 3. Wrong version: done, deprecated or childless records
+    are counted.'
+  proves_clause: it states how many open parents it judged
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_findings_still_exit_zero
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Subprocess on the store with closable parents: return code 0, and stdout
+    names them. Wrong version: findings exit 1.'
+  proves_clause: it ends successfully although it named closable parents
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_no_file_in_the_store_changes
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Path list and bytes of the whole store before and after the subprocess
+    are identical while stdout names both parents. Wrong version: the closing form of the roll-up is used.'
+  proves_clause: no file in the store changes
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_no_closable_parent_is_said_with_the_number_judged
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Every open parent has an open child: exit 0, stdout says no parent
+    is closable and states the judged count. Wrong version: empty output.'
+  proves_clause: it says that no parent is closable and states how many open parents it judged
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_deployed_command_judges_parents_from_the_built_layout
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: deployed
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Marked shared_layout_reader, using shared_reference_layout: run .leafcutter/scripts/ac_store/find_closable_parents.py
+    with --ac-root and --test-root on the temp store. No ModuleNotFoundError, same parents named. Wrong
+    version: the file or an import of it is missing from AC_STORE_DEPLOY_MAP.'
+  proves_clause: it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is
+    closed
+  code_file: scripts/build_phases_ac_store.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+- scripts/ac_store/find_closable_parents.py
+- scripts/build_phases_ac_store.py
+- unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+file_findings:
+- file: scripts/build_phases_ac_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines AC_STORE_DEPLOY_MAP, which decides whether the new command is deployed
+  decision: null
+file_findings_opened_files:
+- scripts/build_phases_ac_store.py

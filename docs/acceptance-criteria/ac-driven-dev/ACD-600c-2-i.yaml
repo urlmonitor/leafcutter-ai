@@ -1,7 +1,7 @@
 id: ACD-600c-2-i
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "One run reads the store and the test tree once, however many parents it considers"
 component: ac-driven-dev
@@ -108,7 +108,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -129,3 +132,217 @@ notes: |
   IT PO, 2026-12-23. On the machine named above, 86 parents were closed on 2026-12-23 in one process with the tag scan,
   the status map and the id index each computed once; that took seconds per parent and gave correct results.
   The tests of an L0 can still take minutes. That is the cost of the proof, not of the scan.
+test_spec:
+  - name: test_one_run_reads_every_unrelated_record_and_test_file_once
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'File unit_tests/ac_store/test_acd_600c_2_i.py. Fixture: temp project with pytest.ini;
+      family BO-9500 (L0) > BO-9500a (L1) > BO-9500a-1 (L2) > BO-9500a-1-i (L3), with leaves BO-9500a-1-i,
+      BO-9500a-1-ii, BO-9500a-2 and BO-9500b done, each with a passing covers-tagged test that
+      appends its own id to a log outside both roots (BO-9500a-1-i and BO-9500a-2 share one test
+      file); parents todo; plus a bystander folder zz_bystander in the store (unrelated record
+      BO-9900) and in the test tree (its test file). A subprocess driver installs sys.addaudithook
+      and then runs the real command with runpy.run_path(run_name=''__main__'') and --from BO-9500a-1-i.
+      Count real reads: ''open'' events in read mode per resolved file, and ''os.scandir''/''os.listdir''
+      events per bystander folder. Assert closed has the three parents, the bystander record and
+      bystander test file were each opened exactly once, and the folder was listed no more often
+      than the driver measures for one rglob(''*.yaml'') (store) and for one rglob each of *.py,
+      *.ts and *.tsx (test tree) before the run. Wrong versions: one status map, id search, child-file
+      search (rglob by id), store-id set or covered-id walk per parent; covered ids from a second
+      walk of the test tree.'
+    proves_clause: the store is scanned once and the test tree is scanned once in that run
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_each_linked_test_executes_at_most_once_in_the_run
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same family. Run the command once and read the execution log: each of the four
+      leaf ids appears exactly once and the bystander id never, although BO-9500a-1-i is linked
+      under all three parents and each is asked for proof by the roll-up and by the writer. Wrong
+      versions: the result is kept per proof call only; the writer is not given the shared object;
+      a file is started again for one test when its sibling in the same file already has a result.'
+    proves_clause: each linked test is run at most once
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_a_test_run_that_did_not_finish_is_not_kept_as_a_result
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'One parent whose child test sleeps a few seconds. With LEAFCUTTER_DONE_PROOF_PYTEST_TIMEOUT_SECONDS
+      below that, verify_done_eligible(..., proof_run=run) answers not eligible; with the variable
+      raised, a second call on the same object answers eligible. Wrong version: the unfinished
+      run is cached as the result of the test.'
+    proves_clause: each linked test is run at most once
+    code_file: scripts/ac_store/_proof_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_shared_reading_cannot_be_used_to_pass_in_a_verdict
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Store with a parent whose child test FAILS. (1) ProofRun(ac_root=..., test_root=...)
+      accepts no other input: passing verdicts, results, statuses or covered_ids raises TypeError.
+      (2) mark_ac_done(parent, ac_root, test_root=..., proof_run=run) with a matching object returns
+      3 and the file is byte-identical, also after verify_done_eligible has already filled the
+      object. (3) An object built over a second project where the same ids all pass is refused:
+      once with only the AC root different, once with only the test root different; each time
+      mark_ac_done and verify_done_eligible raise or answer not eligible and no byte changes.
+      Positive control: a matching object over the passing project closes the parent, so the refusals
+      are not vacuous. The test fixes the constructor keywords ac_root and test_root.'
+    proves_clause: each linked test is run at most once
+    code_file: scripts/ac_store/_proof_run.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+    must_catch:
+      - drop the ac_root condition
+      - drop the test_root condition
+      - drop the eligible condition
+      - the gate always allows
+  - name: test_a_parent_closed_earlier_in_the_run_is_seen_as_done_by_the_next_level
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same family, every parent starting todo. Run the command from BO-9500a-1-i:
+      closed is [''BO-9500a-1'', ''BO-9500a'', ''BO-9500''] in that order, not_closed is empty
+      and all three files read done. BO-9500a can only close if BO-9500a-1 is read as done, and
+      BO-9500 only if BO-9500a is. Wrong version: statuses read at the start of the run are not
+      refreshed after a write, so the second parent is reported open_child.'
+    proves_clause: the second and third parent are judged with the parents closed before them
+      counted as done
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_a_child_reopened_after_the_shared_reading_keeps_the_parent_open
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Build a ProofRun, call judge_parent with it so that it has read everything and
+      would close, then rewrite one direct child on disk to work_status todo and call close_parent
+      with the same object. The entry is not_closed naming that child and the parent file is byte-identical.
+      Wrong version: the write relies on the statuses held by the run instead of reading the parent
+      and its direct children again.'
+    proves_clause: the second and third parent are judged with the parents closed before them
+      counted as done
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+    must_catch:
+      - drop the read-the-direct-children-again-before-writing condition
+      - the gate always allows
+  - name: test_a_second_family_does_not_add_a_store_scan_or_a_test_tree_scan
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Add BO-9600 (L0, no parent above it) with done, proven children BO-9600a and
+      BO-9600b to the same store. In two fresh copies run the audit-hook driver once with --from
+      BO-9500a-1-i and once with --from BO-9500a-1-i,BO-9600a. The second run closes four parents;
+      bystander opens are still exactly one each, bystander folder listings equal those of the
+      first run, and no leaf test ran twice. Wrong version: one reading object per --from record
+      or per climb.'
+    proves_clause: the number of store scans and test tree scans is still one each
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_a_missing_root_or_empty_store_is_a_named_error_and_an_unreadable_child_is_named
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'The single reading must not turn a bad read into an empty answer. Missing AC
+      root, missing test root and empty store each exit 1 with a non-empty error. A store where
+      one child file is broken YAML lists its parent as not_closed with reason_code record_unreadable
+      and the file named. Wrong versions: an empty store looks like a store without parents; an
+      unreadable record is silently dropped from the reading.'
+    proves_clause: the store is scanned once and the test tree is scanned once in that run
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_the_deployed_command_loads_the_proof_run_module
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: 'In a subprocess, call build_phases_ac_store.build_ac_store(tmp, {}, False, False)
+      from the package scripts directory, then run the DEPLOYED tmp/scripts/ac_store/close_finished_parents.py
+      over the family with no package source on sys.path. Three parents close and _proof_run.py
+      is present. Wrong version: _proof_run.py is missing from AC_STORE_DEPLOY_MAP, so the deployed
+      command dies with ModuleNotFoundError. No own build.py run.'
+    proves_clause: the store is scanned once and the test tree is scanned once in that run
+    code_file: scripts/build_phases_ac_store.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-2.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-2-i.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-1.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-1-i.yaml
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_tag_scan.py
+  - scripts/ac_store/test_enforcement.py
+  - scripts/ac_store/_done_proof_reachability_gate.py
+  - scripts/ac_store/_done_proof_entry_point_gate.py
+  - scripts/build_phases_ac_store.py
+  - config/ac_store_schema.json
+  - unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - scripts/ac_store/_proof_run.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/parent_rollup.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_composite.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds the composite proof's repeated reads that the run must reuse, namely the covered-id walk, the child-file search and the store-id set."
+    decision: null
+  - file: scripts/ac_store/_done_proof_phase_helpers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It builds the store status map and starts the linked tests, both of which the run must do only once."
+    decision: null
+  - file: scripts/ac_store/done_proof.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines verify_done_eligible, which scans the test tree and builds the status map on every call and starts pytest."
+    decision: null
+  - file: scripts/ac_store/mark_ac_done.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the writer, which searches the store for the record by id and walks the test tree for covered ids on each call."
+    decision: null
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It holds AC_STORE_DEPLOY_MAP, the deploy declaration the new _proof_run.py must join, although it reads nothing of the store itself."
+    decision: null
+  - file: scripts/ac_store/test_enforcement.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the verify_done_eligible wrapper that mark_ac_done calls, which today passes only the two roots on and so must hand proof_run on."
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/test_enforcement.py
+  - scripts/build_phases_ac_store.py

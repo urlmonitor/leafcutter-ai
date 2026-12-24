@@ -1,7 +1,7 @@
 id: ACD-600c-1-iii
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A parent that is built itself stays open until it has proof of its own"
 component: ac-driven-dev
@@ -67,7 +67,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -84,3 +87,77 @@ notes: |
   A complete test-free declaration counts as the parent's own proof.
 
   IT PO, 2026-12-23. Built in the same run as ACD-600c-1, which creates the declared file.
+test_spec:
+  - name: test_a_parent_built_itself_without_own_proof_stays_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'test_acd_600c_1_iii.py: parametrised over level L2, L3 and no level, with and without assigned_agent, both children done and proven: the parent file is byte-identical and reason_code is no_own_test.'
+    proves_clause: the file of BO-9500a-1 is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the no_own_test condition
+      - drop the level condition
+      - treat only L2 as built itself
+      - treat a parent without a level as L1
+      - the gate always allows
+  - name: test_command_answers_no_test_of_its_own
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: The command as a subprocess lists BO-9500a-1 in not_closed with reason exactly 'no test of its own' and reason_code no_own_test.
+    proves_clause: the answer lists BO-9500a-1 as not closed with the reason "no test of its own"
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_a_failing_own_test_is_the_writers_refusal_not_a_missing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: With a failing test tagged for BO-9500a-1 the reason_code is writer_refused, the reason is the writer's text and the file is byte-identical.
+    proves_clause: the answer lists BO-9500a-1 as not closed with the reason "no test of its own"
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_a_passing_own_test_closes_the_built_parent_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'The same store plus a passing test tagged for BO-9500a-1: the command closes it and the file read back says done.'
+    proves_clause: BO-9500a-1 is closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_own_proof_or_a_top_level_decides_who_closes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: An L2 parent with a complete test-free declaration (test_required false plus test_rationale) closes, one with only test_required false does not, and L0 and L1 parents without own proof close from their children.
+    proves_clause: BO-9500a-1 is closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the is_covers_tag_waived condition
+      - requires own proof at every level
+      - accepts test_required false without a test_rationale
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - scripts/ac_store/parent_rollup.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/ac_parent_id.py
+  - unit_tests/ac_store/test_done_proof_composite.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py

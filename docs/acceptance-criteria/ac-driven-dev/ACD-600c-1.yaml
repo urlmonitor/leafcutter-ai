@@ -1,7 +1,7 @@
 id: ACD-600c-1
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A parent is closed by name only when every live child is done and proven; otherwise it stays unchanged with the reason"
 component: ac-driven-dev
@@ -142,7 +142,10 @@ delivers_to:
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: [ACD-600c-1-i, ACD-600c-1-ii, ACD-600c-1-iii]
 implemented_by: []
@@ -167,3 +170,180 @@ notes: |
 
   IT PO, 2026-12-23. The writer (mark_ac_done.py) needs no change here. Its speed is ACD-600c-2-i.
   The done proof refuses a library that only its tests import (BO-2900a-3), which is why the command belongs to this record.
+test_spec:
+  - name: test_command_closes_the_finished_parent_and_it_reads_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'test_acd_600c_1.py: close_finished_parents.py run as a subprocess (--ac-root/--test-root a temp store, --parent BO-9500a) exits 0, prints exactly one JSON object on stdout (none of the writer''s prints), and BO-9500a re-read from disk says work_status done.'
+    proves_clause: it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_the_writer_is_called_by_name_with_the_parent_id_and_test_root
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'A subprocess driver wraps mark_ac_done.mark_ac_done with a call recorder (the real function still runs) before it runs the command: exactly one call, for BO-9500a, with a test_root; a roll-up that writes work_status itself records none.'
+    proves_clause: it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_answer_lists_the_closed_parent_and_judge_parent_writes_nothing
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: closed is exactly one entry {id BO-9500a, forward-slash path relative to the AC root, status the value before the run, closes_with both children}, the other lists are empty and error is null; judge_parent on the same store says would_close and leaves every file byte-identical, and with BO-9500a-2 still todo but named in assumed_done it says would_close too.
+    proves_clause: the answer lists BO-9500a as closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_every_start_value_of_the_parent_is_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Parametrised over no work_status key, todo, not_started and in_progress: each run closes BO-9500a and the file reads done.'
+    proves_clause: the result is the same when BO-9500a first held todo, not_started or in_progress
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_an_open_child_means_the_writer_is_never_asked
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500a has its own passing test and BO-9500a-2 is (parametrised) without work_status, todo, not_started or in_progress: the recording driver sees no writer call and the parent file is byte-identical.'
+    proves_clause: the writer is not asked about BO-9500a, and its file is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the open_child condition
+      - asks the writer first and judges afterwards
+      - the gate always allows
+  - name: test_the_open_child_is_named_in_the_answer
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: not_closed holds BO-9500a with reason_code open_child and children exactly [{id BO-9500a-2, its work_status or null, listed true}]; the finished sibling is not named.
+    proves_clause: the answer lists BO-9500a as not closed and names BO-9500a-2 as the open child
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_the_parent_stays_byte_identical_unless_every_condition_holds
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'One row per condition, each with a parent that would close if only that condition were dropped, asserting identical bytes and the row''s reason_code: parent not active; L1 parent without children but with its own passing test; a todo child; a done child without a test; a listed child whose YAML does not parse (file named); both children proven but the parent''s own linked test fails.'
+    proves_clause: the file of BO-9500a is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the not_active condition
+      - drop the no_live_child condition
+      - drop the open_child condition
+      - drop the child_without_proof condition
+      - drop the record_unreadable condition
+      - drop the writer_refused condition
+      - the gate always allows
+  - name: test_a_writer_that_returns_zero_without_done_leaves_the_bytes_as_before
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'A subprocess driver replaces mark_ac_done.mark_ac_done by one that writes work_status in_progress and returns 0 (the writer''s own composite branch) on a finished store: the answer lists BO-9500a as not closed and the file holds its earlier bytes.'
+    proves_clause: the file of BO-9500a is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the work_status reads done condition
+      - keeps the writer's in_progress write
+      - the gate always allows
+  - name: test_the_child_without_proof_is_named_by_the_direct_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500a has its own passing test; BO-9500a-2 reads done with no test (and, second case, the missing test lies on a record beneath it): reason_code child_without_proof names BO-9500a-2 both times.'
+    proves_clause: the answer lists BO-9500a as not closed and names BO-9500a-2 as the child without proof
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the child_without_proof condition
+      - names the record beneath instead of the direct child
+      - the gate always allows
+  - name: test_the_writers_refusal_reason_is_passed_on_as_printed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Both children are proven and the parent''s own linked test fails: reason_code is writer_refused and reason contains the REFUSED line that mark_ac_done.py --ac BO-9500a --test-root, run as a subprocess on the same store, prints on stderr.'
+    proves_clause: the answer lists BO-9500a as not closed with the writer's own reason
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the writer_refused condition
+      - replaces the writer's reason with its own text
+      - the gate always allows
+  - name: test_without_a_judgable_run_nothing_is_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A missing AC root or test root exits 1 with the cause in error and writes nothing; a missing --parent exits 2; an unknown parent id is answered not_closed parent_missing.
+    proves_clause: the file of BO-9500a is byte-identical to before
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_the_finished_parent_is_written_to_the_store_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: After the command closes BO-9500a, the store file read back parses, reads done and differs from before only in its work_status line.
+    proves_clause: it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_the_deployed_command_closes_a_finished_parent
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: deployed
+    description: 'Marked shared_layout_reader: close_finished_parents.py taken from shared_reference_layout (both new files in AC_STORE_DEPLOY_MAP) runs as a subprocess on a temp store and BO-9500a reads done.'
+    proves_clause: it asks the existing writer, by name, to close BO-9500a, and BO-9500a reads done
+    code_file: scripts/build_phases_ac_store.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - scripts/ac_store/parent_rollup.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/build_phases_ac_store.py
+  - unit_tests/commit_guardian/test_acs_900d_4_v_first_real_retirement.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/ac_parent_id.py
+  - unit_tests/ac_store/test_done_proof_composite.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py
+file_findings:
+  - file: scripts/build_phases_ac_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines AC_STORE_DEPLOY_MAP, the deploy declaration the two new roll-up files must be added to.
+    decision: null
+file_findings_opened_files:
+  - scripts/build_phases_ac_store.py

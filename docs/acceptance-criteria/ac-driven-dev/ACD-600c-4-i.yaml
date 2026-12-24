@@ -1,7 +1,7 @@
 id: ACD-600c-4-i
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A listed parent stays open when the child it was waiting for is not closed after all"
 component: ac-driven-dev
@@ -55,7 +55,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -67,3 +70,63 @@ notes: |
   Being on the approved list allows a parent to close; it does not prove it.
 
   IT PO, 2026-12-23. Built in the same run as ACD-600c-4, which creates the new module.
+test_spec:
+- name: test_approved_parent_stays_byte_identical_when_its_childs_ticket_is_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4_i.py. Same store shape as test_acd_600c_4.py;
+    alpha-02 is re-worded on the branch with pull-request still needed, so the real set_ticket_status.py
+    refuses it. Real derive (the set does hold BO-9100a) and real close. BO-9100a''s bytes are unchanged,
+    its result is left_open and it is not in commit_paths. Positive control: alpha-02 signed off, the
+    parent closes. Wrong version: an approved parent is written from the set without being judged again.'
+  proves_clause: the file of BO-9100a is byte-identical to before
+  code_file: scripts/build_orchestration/_fcs_close.py
+  must_catch:
+  - drop the judged closable at closing time condition
+  - the gate always allows
+- name: test_finalize_report_names_the_approved_parent_left_open_and_its_open_child
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4_i.py. Same store shape as test_acd_600c_4.py;
+    alpha-02 is re-worded on the branch with pull-request still needed, so the real set_ticket_status.py
+    refuses it. confirmed_run through finalize-feature.js with the real close reply in which no criterion
+    was closed: the BO-9100a closure report entry says left open and names BO-9100a-2, and no commit dispatch
+    names the parent file. Wrong version: the closing form is skipped when no criterion closed and finalize
+    invents its own reason without the child.'
+  proves_clause: the run's report lists BO-9100a as left open and names BO-9100a-2 as the open child
+  code_file: templates/workflows-js/finalize-feature.js
+- name: test_scripts_root_without_the_rollup_command_leaves_listed_parents_open_with_the_cause
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4_i.py. Same store shape as test_acd_600c_4.py;
+    alpha-02 is re-worded on the branch with pull-request still needed, so the real set_ticket_status.py
+    refuses it. alpha-02 signed off; close with Store.leaky_scripts([]), which holds no close_finished_parents.py.
+    No crash: ticket and criterion close and stay in commit_paths, the parent is left_open with a reason
+    naming the missing command. Wrong version: the failure raises, or empties commit_paths and undoes
+    the closed records.'
+  proves_clause: the run's report lists BO-9100a as left open and names BO-9100a-2 as the open child
+  code_file: scripts/build_orchestration/_fcs_close.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+- scripts/build_orchestration/_fcs_close.py
+- templates/workflows-js/finalize-feature.js
+- unit_tests/build_orchestration/_bo400e3_support.py
+- unit_tests/workflows/_bo400e3_finalize_harness.py
+- unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
+file_findings:
+- file: scripts/build_orchestration/_fcs_close.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It implements closing the approved records and reporting each one as closed or left open
+  decision: null
+file_findings_opened_files:
+- scripts/build_orchestration/_fcs_close.py

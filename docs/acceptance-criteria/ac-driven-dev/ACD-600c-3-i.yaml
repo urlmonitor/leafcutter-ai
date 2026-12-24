@@ -1,7 +1,7 @@
 id: ACD-600c-3-i
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A fast-lane run that stops after closing a parent leaves that parent as it was"
 component: ac-driven-dev
@@ -68,7 +68,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -80,3 +83,91 @@ notes: |
 
   IT PO, 2026-12-23. Built in the same run as ACD-600c-3, which creates the new module. Bytes are saved instead of using
   git checkout because the parent can hold an uncommitted change from before the run.
+test_spec:
+- name: test_refused_commit_releases_claims_and_restores_through_the_lanes_own_commands
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
+    mark_done and release. Execute fast-lane-ship.js under the harness with a fastlane-commit reply of
+    status error. Take the mark_done command from the commit prompt and the release command from the release-on-commit-fail
+    prompt and run both for real in that order. BO-2400d-8 reads todo, BO-2400d is restored, and the release
+    command carries no new argument. Wrong version: restoring needs a command the lane never runs.'
+  proves_clause: BO-2400d-8 reads todo again
+  code_file: templates/workflows-js/fast-lane-ship.js
+- name: test_release_after_a_closed_parent_restores_its_exact_bytes
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
+    mark_done and release. BO-2400d holds an uncommitted comment and CRLF line endings before the run.
+    mark_done closes it (assert it changed), release runs as a subprocess: the file''s bytes equal the
+    pre-run bytes, restored_parents names BO-2400d, released is unchanged, exit 0. Also run mark_done
+    twice at the same commit before release: the second answer still lists BO-2400d in parents.closed
+    and the first saved bytes are the ones put back. The saved file lies under git rev-parse --absolute-git-dir
+    and git status does not show it. Wrong versions: restore by git checkout (loses the uncommitted comment);
+    the second mark_done overwrites the saved bytes.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/fast_lane.py
+- name: test_saved_bytes_are_put_back_only_at_the_saved_commit_and_only_over_the_rollups_own_write
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
+    mark_done and release. Three cases, each through the release CLI. (a) The closed parent is committed,
+    then release runs: the parent stays done. (b) Another unrelated commit moves HEAD while the parent
+    is still uncommitted: not restored. (c) Someone else edits the closed parent: it is left as edited
+    and named in unrestored_parents and on stderr. Positive control: none of these, restored.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/fast_lane.py
+  must_catch:
+  - drop the HEAD is still the saved commit condition
+  - drop the parent still holds what the roll-up wrote condition
+  - the gate always allows
+- name: test_no_parent_is_closed_when_its_bytes_cannot_be_saved
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
+    mark_done and release. Run mark_done on the same store outside any git repository: exit 0, the built
+    child is done, BO-2400d is byte-identical, parents.error names the cause. Wrong version: the parent
+    is closed although nothing could be saved.'
+  proves_clause: the file of BO-2400d is byte-identical to its state before the run
+  code_file: scripts/build_orchestration/fast_lane.py
+  must_catch:
+  - drop the bytes were saved condition
+  - the gate always allows
+- name: test_halted_lane_result_lists_no_closed_parent
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/build_orchestration/test_acd_600c_3_i.py. Real git repository, real claim,
+    mark_done and release. Harness run whose fastlane-commit reply is status error and still carries parents.closed
+    with BO-2400d (the real mark_done answer). The terminal payload''s closed_parents is absent, null
+    or empty, never holding BO-2400d. Assert the field, not the message text, which quotes the raw commit
+    reply. Wrong version: closed_parents is copied onto every terminal payload.'
+  proves_clause: the run's result does not list BO-2400d as closed
+  code_file: templates/workflows-js/fast-lane-ship.js
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+- scripts/build_orchestration/fast_lane.py
+- templates/workflows-js/fast-lane-ship.js
+- scripts/build_orchestration/_fl_cli.py
+- unit_tests/workflows/test_inf_700a_5_fast_lane_wiring.py
+- unit_tests/build_orchestration/test_bo2400f_9_ii_pulled_in_parent.py
+file_findings:
+- file: scripts/build_orchestration/fast_lane.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It implements the release and mark_done subcommands whose behaviour the criteria change
+  decision: null
+file_findings_opened_files:
+- scripts/build_orchestration/fast_lane.py

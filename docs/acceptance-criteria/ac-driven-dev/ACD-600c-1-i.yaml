@@ -1,7 +1,7 @@
 id: ACD-600c-1-i
 components:
   - ac_driven_dev
-readiness: reviewed
+readiness: approved
 priority: medium
 title: "A live child its parent does not list still keeps the parent open and is named"
 component: ac-driven-dev
@@ -65,7 +65,10 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -80,3 +83,66 @@ notes: |
   Repairing the list belongs to ACS-1400.
 
   IT PO, 2026-12-23. Built in the same run as ACD-600c-1, which creates the declared file.
+test_spec:
+  - name: test_each_way_of_being_a_child_keeps_the_parent_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'test_acd_600c_1_i.py: BO-9500a has its own passing test and one open child that is (one row each) only listed in covered_by with an unrelated id, only derived from its id, or only naming BO-9500a in its parent field: the file, child list included, is byte-identical and the child is named.'
+    proves_clause: the file of BO-9500a is byte-identical to before, including its child list
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the covered_by listing condition
+      - drop the derive_parent_id condition
+      - drop the parent field condition
+      - the gate always allows
+  - name: test_command_names_the_unlisted_open_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: The command as a subprocess answers open_child with children [{id BO-9500a-2, work_status todo, listed false}] and a reason that says BO-9500a does not list it; a second, listed open child in a control store has listed true and no such text.
+    proves_clause: the answer names BO-9500a-2 as the open child and says that BO-9500a does not list it
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_an_unlisted_done_child_without_proof_keeps_the_parent_open
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500a-2 is unlisted, done and untested: reason_code child_without_proof names it with listed false; once a passing test is added the parent closes and covered_by is still unchanged.'
+    proves_clause: BO-9500a stays open and the answer names BO-9500a-2 as the child without proof
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the child_without_proof condition
+      - judges an unlisted child by work_status only
+      - the gate always allows
+  - name: test_test_paths_in_covered_by_are_not_children
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A test file path in covered_by next to the unlisted open child is never named as a child, and the file stays byte-identical.
+    proves_clause: the file of BO-9500a is byte-identical to before, including its child list
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - scripts/ac_store/parent_rollup.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/ac_parent_id.py
+  - unit_tests/ac_store/test_done_proof_composite.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py
