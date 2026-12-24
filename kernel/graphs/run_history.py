@@ -14,8 +14,8 @@ from typing import Any
 
 from kernel.contracts.interaction import HostWorkRequest
 from kernel.contracts.run import RunEvent
-from kernel.graphs.record_fields import tables
-from kernel.graphs.run_facts import RunFacts, Standing, iso, work_words
+from kernel.graphs.record_fields import tables, work_words
+from kernel.graphs.run_facts import RunFacts, Standing, iso
 
 _OPENED = "interaction.opened"
 _ANSWERED = "interaction.answered"

@@ -127,6 +127,15 @@ def _failure_block(record: RunRecord) -> dict[str, Any] | None:
             "resume_command": resume}
 
 
+def _last_change(record: RunRecord) -> dict[str, Any] | None:
+    """Return the recorded last status change, or None while it is unknown."""
+    change = record.last_status_change
+    if change is None:
+        return None
+    return {"by": change.by, "channel": change.channel, "at": run_facts.iso(change.at),
+            "why": change.why}
+
+
 def _entry(run_id: str, **fields: Any) -> dict[str, Any]:
     """Return a list entry with every field present."""
     entry: dict[str, Any] = {
@@ -267,11 +276,13 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
             detail = {"steps": _steps(store.run_dir(run_id)), "pending_interactions": pending}
     except (OSError, ValueError, LookupError) as exc:
         return {**_unreadable(store, run_id, exc), "failure": None, "steps": [],
-                "pending_interactions": [], "where_to_answer": None, "history": None}
+                "pending_interactions": [], "where_to_answer": None, "history": None,
+                "last_status_change": None}
     waits = answer["status"] == "waiting_human" and any(
         item.get("addressee", item.get("party")) == "person"
         for item in detail["pending_interactions"])
     return {**answer, **detail, "failure": _failure_block(facts.record),
+            "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(install_root, run_id) if waits else None}
 
 
@@ -280,6 +291,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
+# - 2026-12-24 [python-coder]: status gives the recorded last status change. (#BO-4600g-2)
 # - 2026-12-24 [python-coder]: Decision runs give name, waiting party, times, reason and
 #   history; every run directory is listed, a broken one as unreadable. (#DK-900e-2-iv)
 #   (#DK-900e-2-ii)

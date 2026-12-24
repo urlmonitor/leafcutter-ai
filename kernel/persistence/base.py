@@ -13,7 +13,7 @@ ARCHITECTURE: Ports are synchronous Protocols (writes are small atomic file oper
 from __future__ import annotations
 
 from datetime import datetime
-from typing import NamedTuple, Protocol, runtime_checkable
+from typing import Literal, NamedTuple, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -70,6 +70,20 @@ class EndReason(BaseModel):
     text: str
 
 
+Channel = Literal["atlas", "terminal"]
+
+
+class StatusChange(BaseModel):
+    """Who or what changed a run's state last, through which channel, when and why."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    by: Literal["person", "runner"]
+    channel: Channel | None
+    at: datetime
+    why: str
+
+
 class NodeFailure(KernelModel):
     """The typed record of a failed step (ADR-084 Amendment 1 section 9.2)."""
 
@@ -103,6 +117,7 @@ class RunRecord(KernelModel):
     name: str | None = None
     run_kind: str | None = None
     end_reason: EndReason | None = None
+    last_status_change: StatusChange | None = None
 
 
 class SubmissionRecord(KernelModel):
@@ -263,6 +278,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: The record holds its last status change, so it is written in the
+#   same update as the state. (#BO-4600g-2)
 # - 2026-12-24 [python-coder]: A run records its name, run kind and end reason; the port lists
 #   every run directory. (#DK-900e-2-iv) (#DK-900e-2-ii)
 # - 2026-12-24 [python-coder]: Recorded workspaces, the typed node failure and
