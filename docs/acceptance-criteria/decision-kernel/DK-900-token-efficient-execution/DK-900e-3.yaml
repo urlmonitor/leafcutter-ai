@@ -33,6 +33,7 @@ criteria: |
     it, and not as the end of the run.
 depends_on:
 - DK-900e
+- DK-900e-1
 - DK-900e-2
 doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
@@ -61,7 +62,7 @@ it_requirements:
   - 'A restartable stop (status failed with failure.restartable true, ADR-084 Amendment 1 §9.1, §9.7) wakes the wait like any failed stop; the wake-up carries failure.restartable, the failure code and the resume command, because such a run is stopped for the person to fix and resume, not ended. A failure gate (§9.1 M2) is waiting for a person and wakes the wait as any gate does. No new run state.'
   - The wait reads only the run-store files, through the same reader as DK-900e-2, with no model call and no network; it may use a file-change notification or a poll of at most 1 second, and must not busy-loop.
   - 'No lost wake-up: the wait evaluates the current state after it starts watching, so a change made before or while it starts is reported at once (DK-900e-3-i).'
-  - 'The wake-up is one JSON object: run id, state, pending interaction id(s) with addressee, and for a person question the where-to-answer block taken unchanged from the one function of DK-1000c-1-i: the terminal answer command `leafcutter answer` in every case, Atlas only when the install''s Atlas-can-answer fact is true (absent fact: Atlas not named). It carries no command or field a session could use to answer; a terminal-state wake-up carries no where-to-answer block.'
+  - 'The wake-up is one JSON object: run id, status (one of the six codes), pending interaction id(s) with addressee, and for a person question the where-to-answer block taken unchanged from the one function of DK-900e-2, shape {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}: with a terminal answer command it names `leafcutter answer`, and Atlas only when the install''s Atlas-can-answer fact is true (absent fact: Atlas not named); while the install has no terminal answer command it names no place and carries the reason. It carries no command or field a session could use to answer; a terminal-state wake-up carries no where-to-answer block.'
   - The wait holds no lock that delays the run's own writes and leaves no process or watcher behind after it returns.
   - 'Companion constraint (ADR-085 section 5.3): the installed skill or agent text that tells a session to run the wait as one background call and to point the person to the places the wake-up names (the terminal answer command, and Atlas only when the block names it) is a prompt surface for llm-expert, not this AC''s code; see the follow-up recommended in notes.'
   - Every run-control command prints exactly one JSON object on stdout with stable field names and ends with a documented exit code; a refusal carries a stable reason code and a plain-words reason. The same operation returns the same object whichever caller (agent session, Atlas, terminal) runs it (ADR-085 section 1.4).
@@ -95,9 +96,7 @@ delivers_to:
     contract: The blocking wait that checks the current state after it starts watching.
 expects_from:
   - ac_id: DK-900e-2
-    contract: Run state read from the run's own records.
-  - ac_id: DK-1000c-1-i
-    contract: 'The where-to-answer block {terminal: {command: str}, atlas: {how_to_open: str}|null} from the one function, with atlas null unless the install''s Atlas-can-answer fact is true; carried in the wake-up unchanged.'
+    contract: 'Run status (field status, one of the six codes from kernel/graphs/run_states.json) and pending interactions read from the run-store files, and the one function that builds the where-to-answer block {terminal: {command: str}|null, atlas: {how_to_open: str}|null, reason: {code: str, text: str}|null}, carried in the wake-up unchanged. terminal is null while the run command has no answer command; then atlas is null too and reason is {code: "no_terminal_answer_command", text: "This install has no terminal answer command."}. With the command, terminal is set, reason is null, and atlas is set only when the install''s Atlas-can-answer fact is true.'
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -132,6 +131,21 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 §9.7 (a restartable stop is status failed with failure.restartable true and is not terminal): "a run that ends completed, failed or cancelled ... with the final state" reworded to a run that completes, is cancelled or stops failed, woken with the state it stopped in, and a new clause that a resumable failed stop is reported as resumable with the resume command, not as the end of the run; title and Given say "stops" instead of "ends". test_intent and test_spec updated, one test added.'
     date: '2026-12-23'
     by: business-analyst
+  - reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on DK-900e-1 written down, because an agent session starts the run here; the order was only inherited through DK-900e-2, which no longer depends on DK-900e-1. Title and criteria unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO (2026-12-23), turned order with DK-1000c-1-i: the where-to-answer function comes from DK-900e-2, which this record already depends on; expects_from DK-1000c-1-i removed. The block''s terminal part can be null with a reason. Readiness approved to reviewed because it_requirements and a contract changed; the user approves again. Title, criteria, test_intent and test_spec unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - reason: 'expects_from DK-900e-2 brought word for word in line with the delivers_to text of that record: the words "carried in the wake-up unchanged" left the contract. That duty stays in the it_requirements of this record. Title, criteria, it_requirements and test_intent unchanged.'
+    date: '2026-12-23'
+    by: business-analyst
+  - reason: 'IT PO closing round (2026-12-23): contract with DK-900e-2 uses the field status; note added that DK-900f-2 brings the resume command the last clause needs. In it_requirements and test_spec only the field state is renamed to status. Title, criteria and test_intent unchanged.'
+    date: '2026-12-23'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
 - DK-900e-3-i
@@ -161,6 +175,13 @@ notes: |
   cannot take the answer).
 
   IT PO (2026-12-21): NO SPLIT. The clause about what the session tells the person is prompt behaviour; splitting it off would need invented Given/When text. It stays here as a companion requirement. RECOMMENDED FOLLOW-UP AC (llm-expert): the installed kernel and plan-feature skill text runs the wait in the background and points the person to the places the wake-up's where-to-answer block names (always leafcutter answer; Atlas only when the install says Atlas can take the answer, block from DK-1000c-1-i), and lists no answer path (ADR-085 section 5.3). Updated 2026-12-22 (IT PO, third pass) to the "Nur wenn Atlas kann" rule; for the /leafcutter and $leafcutter skills the pointer part is covered by DK-1000a-2/a-3; whether they also cover running the wait in the background is not confirmed here.
+  IT PO (2026-12-23): the function named above as DK-1000c-1-i's is built by DK-900e-2. The criteria
+  say "always the terminal answer command"; that holds once DK-900f-1 is built. If this record is
+  built before DK-900f-1, the wake-up names no place and says why, as DK-900e-2 does.
+  RESUME COMMAND (IT PO, 2026-12-23): the last clause needs `leafcutter resume <run-id>`. DK-900f-2
+  builds that command and its entry in the command table of DK-900e-2; until then the wake-up can only
+  give null for it. This record is therefore complete only after DK-900f-2, which depends_on does not
+  say yet. The state is carried in the field status, as in list and status.
 test_spec:
 - name: test_agent_session_is_woken_exactly_once_at_the_pause
   target_dir: unit_tests/standalone_agent/
@@ -175,7 +196,7 @@ test_spec:
   framework: pytest
   type: unit
   angle: criterion
-  description: Wake-up JSON has run id gr-plan-0203, state "waiting for a person", question id question-td-0203 and a where_to_answer block; no field or command a session could answer with.
+  description: Wake-up JSON has run id gr-plan-0203, status waiting_human, question id question-td-0203 and a where_to_answer block; no field or command a session could answer with.
   proves_clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
   code_file: kernel/graphs/run_control.py
   to_be_created: true
@@ -215,30 +236,47 @@ test_spec:
   framework: pytest
   type: unit
   angle: discrimination
-  description: 'A run stopped with status failed and failure.restartable true wakes the wait with failure.restartable true, the failure code and the resume command `leafcutter resume <run-id>`, and the wake-up does not mark the run ended; a failed stop with failure.restartable false carries no resume command.'
-  proves_clause: a failed stop that can be resumed is reported as resumable, with the command that resumes it, and not as the end of the run
+  description: 'A run stopped with status failed and failure.restartable true, woken under two patched
+    command tables. (a) With a resume entry (and no answer entry): the wake-up carries failure.restartable
+    true, the failure code and the resume command `leafcutter resume <run-id>`, and does not mark the
+    run ended. (b) Without a resume entry and without an answer entry (today''s install): the run still
+    wakes exactly once with failure.restartable true and the failure code, no resume command, and no string
+    anywhere in the wake-up names `leafcutter resume` or `leafcutter answer`. A failed stop with failure.restartable
+    false carries no resume command under either table. Wrong versions caught: a restartable stop reported
+    as ended; the flag dropped; a command named that the install does not have.'
+  proves_clause: a failed stop that can be resumed is reported as resumable, with the command that resumes
+    it, and not as the end of the run
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
   must_catch:
   - report a restartable stop as ended
   - drop the restartable flag from the wake-up
+  - drop the resume entry condition
+  - the gate always allows
 - name: test_wake_up_names_atlas_as_an_answer_place_only_when_the_install_can_take_the_answer
   target_dir: tests/kernel/integration/
   framework: pytest
   type: unit
   angle: discrimination
-  description: 'Parametrised install fact (true, false, absent): the wake-up block is the one function of DK-1000c-1-i; terminal command `leafcutter answer` always, Atlas only when the fact is true, otherwise Atlas is not named.'
-  proves_clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203; otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
+  description: 'Command table patched to hold an answer entry and to lack it, crossed with the install
+    fact (true, false, absent): the wake-up block is taken unchanged from the one function of DK-900e-2.
+    With the entry: terminal command `leafcutter answer`, reason null, Atlas only when the fact is true.
+    Without it: terminal and atlas null with reason no_terminal_answer_command.'
+  proves_clause: 'the wake-up carries the run id gr-plan-0203, the state "waiting for a person", the question
+    id question-td-0203 and where the person can answer it: always the terminal answer command `leafcutter
+    answer`, and Atlas as a second place only when Atlas in this install can take the answer for gr-plan-0203;
+    otherwise Atlas is not named (the one rule for the answer place, DK-1000c-1-i)'
   code_file: kernel/graphs/run_control.py
   to_be_created: true
   convention_test_file: tests/kernel/persistence/test_run_store.py
   must_catch:
+  - drop the answer entry condition
   - drop the Atlas-can-answer fact condition
   - the gate always allows
 test_design_authorship:
   step: test-designer
-  date: '2026-12-22'
+  date: '2026-12-23'
 test_design_opened_files:
   - docs/product-truth/mock-data/leafcutter/standalone-agent-runner.mock.json
   - kernel/contracts/enums.py

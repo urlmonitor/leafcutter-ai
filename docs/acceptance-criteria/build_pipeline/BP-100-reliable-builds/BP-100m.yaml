@@ -8,7 +8,7 @@ status: active
 req_status: active
 readiness: approved
 priority: high
-work_status: todo
+work_status: done
 criteria: |
   When two sources would land on the same file, the build stops and tells you — instead of quietly clobbering one.
 

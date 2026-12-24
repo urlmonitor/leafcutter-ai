@@ -5,7 +5,7 @@ components: [knowledge_management, skills_system, agent_registry]
 level: L3
 status: active
 req_status: active
-readiness: reviewed
+readiness: approved
 priority: high
 work_status: done
 parent: KM-400g-5
@@ -116,7 +116,10 @@ test_intent:
     reason: "Nineteen definitions are edited at once, so an accidental change elsewhere in the header is likely to go unseen."
 origin_agent: business-analyst
 created: '2026-12-23'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by:
   - unit_tests/prompt_assembly/test_km_400g_5_graph_access.py

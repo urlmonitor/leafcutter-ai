@@ -5,7 +5,7 @@ components: [knowledge_management, skills_system, agent_registry]
 level: L2
 status: active
 req_status: active
-readiness: reviewed
+readiness: approved
 priority: high
 work_status: done
 parent: KM-400g
@@ -157,7 +157,10 @@ test_intent:
     reason: "A remembered decision or a skipped unchanged file would leave the old instructions in place."
 origin_agent: business-analyst
 created: '2026-12-23'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by:
   - KM-400g-5-i

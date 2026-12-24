@@ -3,7 +3,7 @@ title: 'Reference: Agent Template Frontmatter Fields'
 type: reference
 status: active
 created: 2026-05-28
-last_updated: 2026-10-21
+last_updated: 2026-12-23
 components:
 - build_pipeline
 - config_loader
@@ -92,7 +92,8 @@ They are **stripped from the compiled output** and do not appear in the deployed
 | `domain` | string or null | no | `null` | Domain tag for project-specific agents (e.g. `"billing"`). When `null` (the standard case), the agent is portable. Mirrors the `domain` field in `agent_registry.json`. |
 | `config_keys` | map or `{}` | no | `{}` | Structured map of project-specific config keys the agent reads from `skills_config.json`. Each entry declares `required` (boolean) and `description` (string). An empty map (`{}`) means the agent needs no project-specific config. Used by the `onboard` wizard to prompt the user for values and by `build.py` to validate config completeness. |
 | `adopter_notes` | string (block scalar) | no | — | Free-text notes for developers who adopt the leafcutter package. Describes invocation context, constraints, or installation prerequisites. Stripped from the compiled output; only visible in the template source. When absent, omit the field entirely (do not write `adopter_notes: ""`). |
-| `requires_verification` | boolean | no | `false` | When `true`, `template_compiler.compile_agent_template()` appends the standard post-edit verification block before the sign-off block. The verification block prompts the agent to run `git diff --stat` after every Edit/Write batch. Phase agents that modify files should set this to `true`. |
+| `requires_verification` | boolean | no | `false` | When `true`, `template_compiler.compile_agent_template()` appends the standard post-edit verification block before the sign-off block. The verification block prompts the agent to run `git diff --stat` after every Edit/Write batch. Phase agents that modify files should set this to `true`. A template that holds `Edit` or `Write` without it refuses the build; the only exception is `writes_only_input`. |
+| `writes_only_input` | string (input name) | no | — | Declares that the named input's file is the only thing the agent writes. The template then passes the build without `requires_verification: true`, provided that ALL of these hold: the name is an entry of the template's own `inputs` with `type: file_path`; `tools` is `Write`, or `Read, Write`, and nothing else; `signoff` is `false` or absent; `requires_verification` is not `true`. A template carrying the key that misses a condition refuses the build with a message naming it. The check covers the declaration only, not what the agent writes at run time. |
 | `inject_registry` | boolean | no | `false` | When `true`, the compiler resolves the `{{registry_phase_agents_table}}` placeholder in the agent body by building a formatted table of all `is_ticket_phase: true` agents from `agent_registry.json`. Used by `workflow-architect` to keep its internal registry summary current. |
 | `skills` | list of entry | no | `[]` | The skills this agent is granted, the only place a grant is authored. Entry shape in [Granting Skills and Sub-Agents](#granting-skills-and-sub-agents). The build appends one `## Your Available Skills` section. Absent or empty means no grant. |
 | `spawn_allowlist` | list of string | no | `[]` | Agent ids this agent may dispatch, the only place a sub-agent permission is authored. May contain `__ticket_phase_agents__`. The build appends one `## Your Available Sub-Agents` section. Absent or empty means no permission. |
