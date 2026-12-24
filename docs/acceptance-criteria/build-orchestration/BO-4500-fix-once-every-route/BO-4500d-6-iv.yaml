@@ -1,0 +1,126 @@
+id: BO-4500d-6-iv
+title: "quick-fix stops in its Guards phase, before any costly work, when the project's install lacks the shared catch-up step or its answer reader"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: contract_boundary
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml"
+criteria: |
+  Given a project whose install was built before the shared catch-up step existed, so its scripts
+    folder lacks sync_with_main.py, or lacks sync_with_main_answer.py, or does not exist,
+  When /quick-fix is started with a complete diagnosis and a clean target file,
+  Then the run returns blocked in its Guards phase with a halt_reason of its own,
+  And the message names the scripts folder, each missing file and the remedy: rebuild that install
+    with build.py,
+  And no acceptance criterion, test, fix or commit has been started,
+  And the bug symptom ("/quick-fix runs all its phases for about two hours and commits the fix and changelog, then stops at the catch-up step because sync_with_main.py does not exist in the project's install, a fact that was already true when the run started (run wf_2530c38a-978, 2026-12-23).") must not occur
+
+  Given a project whose install holds both sync_with_main.py and sync_with_main_answer.py,
+  When /quick-fix is started with the same diagnosis,
+  Then the run goes past its Guards phase to acceptance-criterion creation.
+
+  Given the early check cannot tell what the install holds, because the location cannot be
+    resolved or the reply is declined, prose, missing or an empty listing,
+  When /quick-fix is in its Guards phase,
+  Then the run logs that the check gave no answer and goes on,
+  And the catch-up point before the push still stops the run if the step cannot be used there.
+depends_on: [BO-4500d-6, BO-4500d-6-iii]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6.yaml
+    relationship: parent
+    status: exists
+    relevance: "WHICH COPY RUNS: the step and the reader run from the project's install, with no fallback. This record only moves the discovery of a missing copy to the start of the run."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-6-iii.yaml
+    relationship: related
+    status: exists
+    relevance: "quick-fix's catch-up before its push. Its behaviour and halts stay unchanged."
+  - path: templates/workflows-js/quick-fix.js
+    relationship: modifies
+    status: exists
+    relevance: "Guards phase gains the early check; Phase 6b is today the first place that looks at the catch-up step."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: describes
+    status: exists
+    relevance: "The shared catch-up step and its answer reader."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+it_requirements:
+  - >-
+    PLACEMENT. The check runs in the Guards phase of templates/workflows-js/quick-fix.js, before
+    any costly agent is dispatched. It returns blocked('Guards', ...) with its own halt_reason,
+    for example catch_up_step_missing.
+  - >-
+    LOCATION. The scripts folder is resolved exactly as Phase 6b does it, with
+    resolveRepoAnchoredMakerPath. Its result is cached, so Phase 6b reuses it. No fallback to
+    another copy is added.
+  - >-
+    ONE COMMAND. One shell-runner step through shellStepDispatch and shellStepReply lists the
+    quoted scripts folder with ls. Neither script file name appears in the command, because
+    kind_of() in unit_tests/workflows/_bo4500d6_support.py classifies a command holding one of
+    them as the catch-up step or its reader, and existing tests require exactly one of each.
+  - >-
+    STOP ONLY ON POSITIVE EVIDENCE: a usable reply with exit status 0 and a non-empty listing that
+    lacks a name, or a usable reply with a non-zero exit status. Anything else is logged and the
+    run goes on; Phase 6b still fails closed.
+  - >-
+    UNCHANGED: templates/workflows-js/_shared/workspace-answer.js and Phase 6b's halts.
+delivers_to: null
+expects_from:
+  ac_id: BO-4500d-6
+  contract: "The catch-up step and its answer reader run from the project's install, the one whose workspace maker the route resolved, with no fallback copy."
+test_required: true
+test_spec:
+  - name: test_bo_4500d_6_iv_install_without_a_catch_up_script_blocks_in_guards
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: criterion
+    description: "Run quick-fix.js under run_workflow_under_e2 with a usable folder listing that lacks sync_with_main.py, separately one that lacks sync_with_main_answer.py, and separately a usable reply with a non-zero exit status. Each run returns blocked in phase Guards with its own halt_reason; the message names the scripts folder, the missing file or files and the build.py rebuild remedy; no ac-creation, test-writer or commit agent is dispatched. Red on an assertion against the unmodified file."
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - "the missing step is noticed only at the catch-up point, after the fix is committed"
+      - "only sync_with_main.py is checked, so a missing sync_with_main_answer.py passes"
+      - "a non-zero exit status of the listing is ignored"
+  - name: test_bo_4500d_6_iv_install_with_both_scripts_goes_past_guards
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: boundary
+    description: "The same run with a listing that holds both names dispatches the ac-creation agent and does not return blocked in Guards. The dispatched listing command names the install's scripts folder and holds neither script file name."
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - "the check always blocks"
+      - "a listing with only sync_with_main_answer.py counts as holding sync_with_main.py too"
+  - name: test_bo_4500d_6_iv_unusable_listing_reply_does_not_stop_the_run_in_guards
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: behavioral
+    angle: failure
+    description: "For a declined reply, a prose reply, no result and an empty listing with exit status 0, the run dispatches the ac-creation agent and does not return blocked in Guards."
+    code_file: templates/workflows-js/quick-fix.js
+    must_catch:
+      - "an unusable reply is treated as a missing script"
+      - "an empty listing is treated as a missing script"
+test_rationale: >-
+  The defect is about when the run stops, so only running the workflow and reading which agents
+  were dispatched proves it; reading quick-fix.js as text would not. The pass and unusable-reply
+  cases guard against a check that blocks healthy installs.
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/workflows/test_bo4500d_6_iv_quick_fix_early_catch_up_check.py
+implemented_by: []
+notes: |
+  Authored by /quick-fix. Root cause: quick-fix.js first looks at the shared catch-up step in Phase 6b, after every expensive phase, so an install that predates sync_with_main.py is only noticed at the end. FIX, contained in quick-fix.js: check in the Guards phase, before any other agent is dispatched, that the project's install holds both sync_with_main.py and sync_with_main_answer.py, and return blocked('Guards', ...) with its own halt_reason (for example catch_up_step_missing) if it does not, naming the scripts folder, the missing file(s) and the remedy: rebuild that install with build.py. Resolve the folder exactly as Phase 6b does, with resolveRepoAnchoredMakerPath (its result is cached, so Phase 6b reuses it). WHICH COPY RUNS IS NOT PART OF THIS FIX: BO-4500d-6 requires the project's install and forbids any fallback, so do not add one, and do not touch _shared/workspace-answer.js or Phase 6b's halts. Dispatch ONE shell-runner step through shellStepDispatch/shellStepReply that LISTS the scripts folder (ls of the quoted folder) and look for the two names in its stdout. Do not put either script file name in the command: unit_tests/workflows/_bo4500d6_support.py kind_of() classifies any command containing those names as the catch-up step or its reader, and the existing tests require exactly one of each. Stop only on positive evidence: a usable reply with exit status 0 and a non-empty listing that lacks a name, or a usable reply with a non-zero exit status (folder missing). If the location cannot be resolved here or the reply is unusable (declined, prose, no result, empty listing), log it and go on: Phase 6b still fails closed, and existing tests leave this new label unscripted. REGRESSION TEST: run quick-fix under the existing workflow-engine harness (run_workflow_under_e2, and _bo4500d6_support where it helps), never by grepping the source. Show that (a) with a listing lacking sync_with_main.py, and separately lacking sync_with_main_answer.py, the run returns blocked in Guards naming the missing file and the remedy, and no ac-creation, test-writer or commit agent is dispatched; (b) with both names present the run goes past Guards; (c) an unusable reply does not stop the run in Guards. (a) must fail against the unmodified file on an assertion. Also run the existing unit_tests/workflows/test_bo4500d_6_iii_quick_fix.py and the other tests that drive quick-fix.js, since a new dispatch can shift call counts. This Windows machine is slow and shared with other sessions, so keep single test commands short.
