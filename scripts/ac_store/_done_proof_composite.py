@@ -164,10 +164,15 @@ def _has_resolvable_child(covered_by: list[str], ac_status_map: dict[str, dict])
     return any(entry in ac_status_map for entry in covered_by)
 
 
+def _entry_live(ac_id: str, info: dict, ac_status_map: dict[str, dict]) -> bool:
+    """Return whether status-map entry *info* counts as a live child (ACD-600c-1-ii)."""
+    return ac_retirement.is_live_child({"id": ac_id, **info}, ac_status_map)
+
+
 def _has_live_child(covered_by: list[str], ac_status_map: dict[str, dict]) -> bool:
-    """Return whether *covered_by* names at least one resolvable, NON-retired child."""
+    """Return whether *covered_by* names at least one resolvable, live child."""
     return any(
-        entry in ac_status_map and not _entry_retired(entry, ac_status_map[entry], ac_status_map)
+        entry in ac_status_map and _entry_live(entry, ac_status_map[entry], ac_status_map)
         for entry in covered_by
     )
 
@@ -203,8 +208,8 @@ def _resolve_all_child_ids(
             continue
         seen.add(child_id)
         child_info = ac_status_map.get(child_id)
-        if child_info is None or _entry_retired(child_id, child_info, ac_status_map):
-            continue  # unresolvable entry, or a retired child that owes and gives no proof
+        if child_info is None or not _entry_live(child_id, child_info, ac_status_map):
+            continue  # unresolvable, retired or deprecated: gives the parent no proof
         child_covered_by = child_info.get("covered_by", [])
         if _has_live_child(child_covered_by, ac_status_map):
             leaf_ids.extend(_resolve_all_child_ids(child_covered_by, ac_status_map, seen))
@@ -324,6 +329,7 @@ def _judge_child(
     all_covered_ids: set[str],
     store_ids: frozenset[str],
     seen: set[str],
+    assumed_done: frozenset[str],
 ) -> tuple[bool, list[str]]:
     """Judge one AC-id child of a composite: is it live, and what is unproven?
 
@@ -333,23 +339,25 @@ def _judge_child(
         all_covered_ids: AC ids carrying a covers tag anywhere under the test root.
         store_ids: Every AC id in the whole store (retirement successor check).
         seen: The caller's cycle guard, shared with nested composites.
+        assumed_done: Ids counted as done although their record does not say so.
 
     Returns:
-        ``(live, unproven)``. A retired child is not live and proves nothing; an
-        unresolvable child is not live and is itself unproven (fail closed).
+        ``(live, unproven)``. A retired or deprecated child is not live and proves
+        nothing; an unresolvable child is not live and is unproven (fail closed).
     """
     from done_proof import is_covers_tag_waived  # local: avoids module-load cycle
 
     child_data = _resolve_child_ac(ac_root, child_id) if ac_root is not None else None
     if child_data is None:
         return False, [child_id]
-    if ac_retirement.is_retired(child_data, store_ids):
-        return False, []  # ACS-900d-4-iv: stays in covered_by, owes and gives no proof
-    if child_data.get("work_status") != "done":
+    if not ac_retirement.is_live_child(child_data, store_ids):
+        return False, []  # stays in covered_by, neither blocks nor proves
+    if child_data.get("work_status") != "done" and child_id not in assumed_done:
         return True, [child_id]
     if _composite_child_ids(child_data.get("covered_by")):
         nested = _unproven_composite_children(
-            child_data, ac_root, all_covered_ids, store_ids=store_ids, _seen=seen
+            child_data, ac_root, all_covered_ids,
+            store_ids=store_ids, assumed_done=assumed_done, _seen=seen,
         )
         return True, nested
     proven = child_id in all_covered_ids or is_covers_tag_waived(child_data)
@@ -362,6 +370,7 @@ def _unproven_composite_children(
     all_covered_ids: set[str],
     *,
     store_ids: frozenset[str] | None = None,
+    assumed_done: frozenset[str] = frozenset(),
     _seen: set[str] | None = None,
 ) -> list[str]:
     """Return the ids of ``covered_by`` children that fail to prove a composite done.
@@ -394,6 +403,12 @@ def _unproven_composite_children(
     child whose supersession is structurally invalid (missing successor, empty
     list, self-reference) is NOT retired and counts as live.
 
+    The keyword arguments: *store_ids* is every AC id in the whole store
+    (computed from *ac_root* when omitted; hook callers pass one shared set per
+    run), *assumed_done* the ids counted as done before their record says so
+    (ACD-600c-1), and *_seen* the internal cycle guard against a malformed
+    ``covered_by`` cycle, which callers should not pass.
+
     Args:
         data: Parsed YAML mapping of the composite AC being evaluated.
         ac_root: Root ``acceptance-criteria`` directory to resolve children
@@ -402,10 +417,6 @@ def _unproven_composite_children(
         all_covered_ids: Set of AC ids found in ``# covers:``/``// covers:``
             tags anywhere under the test root (from
             :func:`_collect_all_covered_ids`).
-        store_ids: Every AC id in the whole store. Computed once from
-            *ac_root* when omitted; hook callers pass one shared set per run.
-        _seen: Internal cycle guard against a malformed ``covered_by`` cycle;
-            callers should not pass this.
 
     Returns:
         Empty list when every AC-id child in ``covered_by`` is proven done
@@ -427,7 +438,9 @@ def _unproven_composite_children(
         if child_id_str in seen:
             continue
         seen.add(child_id_str)
-        live, child_unproven = _judge_child(child_id_str, ac_root, all_covered_ids, store_ids, seen)
+        live, child_unproven = _judge_child(
+            child_id_str, ac_root, all_covered_ids, store_ids, seen, assumed_done
+        )
         live_children += live
         unproven.extend(child_unproven)
 
@@ -508,11 +521,11 @@ def _children_owning_language(
     """Return sorted children with at least one linked test of the given language.
 
     Used when a whole phase could not report (incomplete pytest run, JS runner
-    unavailable): every child that relied on that phase is unfinished.
+    unavailable): every child that relied on that phase is unfinished. The
+    keyword argument *ts* selects TypeScript/TSX tests, else Python tests.
 
     Args:
         per_child_tests: ``{child_id: [covers-tag dicts]}`` for the leaf children.
-        ts: ``True`` for TypeScript/TSX tests, ``False`` for Python tests.
 
     Returns:
         Sorted child ids that have a linked test in that language.
@@ -537,12 +550,13 @@ def _verify_composite_eligible(
 ) -> dict:
     """Require coverage and passing test outcomes for every leaf descendant.
 
+    The keyword arguments are the status map (status and child references), the
+    covers-tag records of the shared scanner, and the dangling-tag diagnostics,
+    which are passed through unchanged.
+
     Args:
         ac_id: Composite identifier used in refusal diagnostics.
         covered_by: Direct child identifiers, resolved recursively in the store.
-        ac_status_map: AC records containing status and child references.
-        all_tags: Real covers-tag records collected by the shared scanner.
-        dangling_tags: Existing dangling-tag diagnostics, passed through unchanged.
 
     Returns:
         The standard eligibility verdict, with Python node and TypeScript file
@@ -662,3 +676,4 @@ def _verify_composite_eligible(
 #   rule is decided; the writer forwards the list and re-derives nothing. No
 #   existing key, reason text or eligibility changed.
 #   (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
+# - 2026-12-24 12:00 [python-coder]: ACD-600c-1: a deprecated child is no longer a live child on either composite path; assumed_done lets the roll-up judge before a record is written. (#TICKETLESS reason=acd-600c-1-ac-driven-no-ticket-file)

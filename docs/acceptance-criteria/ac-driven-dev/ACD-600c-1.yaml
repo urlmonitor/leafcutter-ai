@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given a store where the L1 parent BO-9500a has no work_status, no test of its own and
     the live children BO-9500a-1 and BO-9500a-2, both done with a passing test each,
@@ -127,7 +127,7 @@ delivers_to:
     outcome (closed, would_close, already_done or not_closed) plus the fields of the answer
     below. reason_code is one of open_child, child_without_proof, no_live_child, no_own_test
     (reason text "no test of its own"), not_active, record_unreadable, parent_missing,
-    writer_refused (reason is the writer's own text). Command
+    children_not_listed, writer_refused (reason is the writer's own text). Command
     scripts/ac_store/close_finished_parents.py --ac-root DIR --test-root DIR --parent ID
     prints the answer. One JSON object with the keys closed, would_close, already_done,
     not_closed and error. closed, would_close and not_closed are lists of objects with id
@@ -266,7 +266,7 @@ test_spec:
     must_catch:
       - drop the work_status reads done condition
       - keeps the writer's in_progress write
-      - the gate always allows
+      - takes every writer reply as closed
   - name: test_the_child_without_proof_is_named_by_the_direct_child
     target_dir: unit_tests/ac_store/
     framework: pytest
@@ -294,7 +294,7 @@ test_spec:
     must_catch:
       - drop the writer_refused condition
       - replaces the writer's reason with its own text
-      - the gate always allows
+      - takes every writer reply as closed
   - name: test_without_a_judgable_run_nothing_is_closed
     target_dir: unit_tests/ac_store/
     framework: pytest

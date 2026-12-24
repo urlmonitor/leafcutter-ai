@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given the L1 parent BO-9500a has the live child BO-9500a-1, done and proven, the
     deprecated child BO-9500a-2 at todo, and the child BO-9500a-3 at todo, superseded by the
@@ -165,9 +165,18 @@ test_spec:
     code_file: scripts/ac_store/_done_proof_composite.py
     must_catch:
       - revert the fix
-      - leave _has_live_child unchanged
       - leave _judge_child unchanged
       - counts a deprecated done child as proof
+  - name: test_a_child_with_only_deprecated_children_proves_its_parent_by_its_own_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Through check_done_proof.py (precommit, ci-changed, ci): a done parent is accepted when its done child has its own covering test and only deprecated children beneath it.'
+    proves_clause: the file of BO-9500b is byte-identical to before
+    code_file: scripts/ac_store/_done_proof_composite.py
+    must_catch:
+      - leave _has_live_child unchanged
   - name: test_the_reason_is_no_live_child_and_not_open_child
     target_dir: unit_tests/ac_store/
     framework: pytest
