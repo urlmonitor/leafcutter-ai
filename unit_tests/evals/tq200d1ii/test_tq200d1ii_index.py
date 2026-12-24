@@ -13,7 +13,7 @@ import unit_tests.evals.tq200d1ii._helpers as h
 import unit_tests.evals.tq200d1ii._pageset as ps
 
 INDEX = h.REPO_ROOT / "docs" / "reference" / "README.md"
-HUB_ROW = f"| [{h.HUB}]({h.HUB}) | What an assertion kind is, and the four family pages that hold one entry per kind. |"
+HUB_ROW = f"| [{h.HUB}]({h.HUB}) | What an assertion kind is, and the five family pages that hold one entry per kind. |"
 HUB_TARGET = re.compile(r"\]\([^)\s]*" + re.escape(h.HUB) + r"[^)\s]*\)")
 
 
