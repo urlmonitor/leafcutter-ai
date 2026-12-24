@@ -9,9 +9,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-
-from unit_tests.build_orchestration._workspace_maker_builders import link_checkout
+from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout
 from unit_tests.commit_guardian import _ge_120e_1_git_support as support
 
 
@@ -106,10 +104,6 @@ def test_merge_with_non_ascii_authored_change_blocks_added_skip(tmp_path: Path):
     assert "could not derive" not in result.stderr, result.stderr
 
 
-@pytest.mark.skipif(
-    sys.platform != "win32",
-    reason="an ASCII filesystem encoding cannot hold the non-ASCII folder name",
-)
 def test_merge_in_linked_worktree_with_non_ascii_path_keeps_author_scoping(tmp_path: Path):
     # covers: GE-120e-1-iv
     # angle: discrimination
@@ -123,8 +117,10 @@ def test_merge_in_linked_worktree_with_non_ascii_path_keeps_author_scoping(tmp_p
     git_dir = support.git(linked, "rev-parse", "--git-dir")
     assert "\u2190".encode("utf-8") in git_dir, git_dir
     support.stage_change(linked, weaken=True)
+    # An ASCII filesystem encoding cannot hold the folder name, so POSIX gets a UTF-8 one.
+    posix_locale = None if sys.platform == "win32" else {"LC_ALL": "C.UTF-8"}
 
-    result = support.run_check(linked)
+    result = support.run_check(linked, posix_locale)
 
     _assert_blocked_on(result, [support.TEST_REL])
     _assert_checked(result)
