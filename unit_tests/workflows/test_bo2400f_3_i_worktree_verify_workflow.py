@@ -223,8 +223,8 @@ class TestAnAcceptedAnswerIsUsedVerbatim(_FixtureCase):
         # The prompt is a JSON request; read the command out of it so path separators compare as typed.
         command = json.loads(resolve_calls[0].prompt)["command"]
         self.assertIn(
-            real_path,
-            command,
+            Path(real_path).as_posix(),
+            command.replace("\\", "/"),
             f"The resolver must be dispatched against the answer's workspace_path. Command: {command!r}",
         )
         self.assertNotIn(

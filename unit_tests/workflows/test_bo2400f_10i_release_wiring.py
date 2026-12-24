@@ -31,6 +31,7 @@ RED today because:
 from __future__ import annotations
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -367,9 +368,10 @@ class TestReleaseTargetsClaimedIds(_FixtureCase):
         self.assertTrue(claim_calls, "no claim-connected call recorded")
         self.assertTrue(release_calls, f"no release call recorded. stderr={result.stderr!r}")
 
-        expected_ac_root = str(self.ac_root)
-        self.assertIn(expected_ac_root, claim_calls[0].prompt or "")
-        self.assertIn(expected_ac_root, release_calls[0].prompt or "")
+        # Compared with forward slashes: the claim prompt is JSON (doubled backslashes) on Windows.
+        expected_ac_root = self.ac_root.as_posix()
+        self.assertIn(expected_ac_root, re.sub(r"\\+", "/", claim_calls[0].prompt or ""))
+        self.assertIn(expected_ac_root, re.sub(r"\\+", "/", release_calls[0].prompt or ""))
 
 
 class TestNoClaimNoRelease(_FixtureCase):
