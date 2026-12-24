@@ -217,13 +217,13 @@ def _close(finished: list[str], ac_root: Path, test_root: Path, answer: dict) ->
             closed when this happens before the climb.
     """
     import parent_rollup  # noqa: PLC0415 — a missing module is named in error
-    from _proof_run import ProofRun  # noqa: PLC0415
 
     save_path = Path(_git(ac_root, "--absolute-git-dir")) / _SAVE_NAME
     state = _load(save_path, _git(ac_root, "HEAD"))
     earlier = _still_closed(state, ac_root)
     answer["closed"] = list(earlier)
-    run = ProofRun(ac_root=ac_root, test_root=test_root)
+    # Through parent_rollup: _proof_run.py is no sibling of this file (BP-900h-4).
+    run = parent_rollup.ProofRun(ac_root=ac_root, test_root=test_root)
     _save_reachable(finished, run, state)
     _store(save_path, state)
     try:
