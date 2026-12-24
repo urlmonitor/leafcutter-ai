@@ -1,0 +1,98 @@
+id: BP-1500g-2-iii
+title: "An edit to a shipped item survives the build when the project holds copies instead of links"
+component: build-pipeline
+components:
+  - build_pipeline
+level: L3
+status: active
+req_status: draft
+readiness: draft
+priority: high
+roadmap_phase: phase_1
+work_status: todo
+declares_side_effect: false
+criteria: |
+  Given a project into which an ordinary build installed the package's skills,
+    agents, commands, hooks and workflows as copies, either because the machine
+    refuses links or because the copy layout was requested,
+  And the adopter has since edited one shipped item in place in each of those
+    five families, for example the skill `ac-audit`,
+  And the package has since changed one other item in each family that the
+    adopter did not edit,
+  When that project is rebuilt twice with the ordinary everyday command, in the
+    same copy layout,
+  Then after each of the two runs every edited item is byte for byte what the
+    adopter left there,
+  And each of the two runs names every edited item exactly once as a collision
+    and states that the adopter's version is the one the project will run,
+  And after the first run every item the adopter did not edit matches the
+    package's current version, and neither run names it as a collision.
+
+  Given the same copy layout, and an installed item that differs from the
+    package's current version while the project holds no usable record of what
+    the previous build installed for it,
+  When that project is rebuilt with the ordinary everyday command,
+  Then that item is byte for byte what it was before the run,
+  And the run names it exactly once as a collision and states that the version
+    already in the project is the one the project will run.
+depends_on:
+  - BP-1500g-2
+  - BP-1500g-2-i
+doc_links:
+  - path: "docs/acceptance-criteria/build_pipeline/BP-1500-honest-builds/BP-1500g-2-i.yaml"
+    relationship: describes
+    status: exists
+    relevance: "The promise this AC completes. It is marked done but was only met in the link layout."
+  - path: docs/architecture/adrs/ADR-041-recomputed-attribution-at-item-granularity.md
+    relationship: describes
+    status: exists
+    relevance: "Section 1: link-ness is no ownership signal in the copy layout, and what cannot be attributed is kept. Section 5: the adopter's item wins on every active surface and the collision is named on every run."
+  - path: scripts/build_capability_merge.py
+    relationship: describes
+    status: exists
+    relevance: "Reported cause, first half: detect_skill_local_changes looks for local edits only in the output root, not in the installed copy."
+  - path: scripts/build_ownership.py
+    relationship: describes
+    status: exists
+    relevance: "Reported cause, second half: _create_shim copies the package version over the installed folder."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+created_by_ticket: null
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: safety
+notes: |
+  MEASURED 2026-12-23 at 354e2558e, on Windows, in a scratch project with
+  LEAFCUTTER_SHIM_STRATEGY=copy: build, append a marker line to one shipped item
+  per family, build again. All five edits were gone, the run exited 0, and no
+  collision was reported for any of them. Items used: skill ac-audit, agent
+  ac-triage, command build-backlog, hook check_exception_handling_hook, workflow
+  build-ticket. So this is not a skills-only defect. The refused-link route was
+  not measured here. It is the requester's evidence: on Linux with os.symlink
+  refused, the four tests of test_bp_1500g_2_i.py that pass with links fail
+  because the edit to ac-audit is overwritten.
+
+  WHY TWO REBUILDS. A repair that keeps the edit once but then takes the edited
+  content as its new baseline loses the edit, or its report, on the next run.
+
+  WHY THE UNEDITED ITEM IS IN THE SAME RECORD. "Never overwrite an existing copy"
+  would keep every edit and freeze the package's own content. The build has to
+  tell an edit from an older package version; comparing only with the current
+  package version cannot do that.
+
+  DECIDED by BrainCandy, 2026-12-23: when no usable record of the previous install
+  exists, an edit and an older package version look the same, so the build keeps
+  the item and reports it (second scenario). This follows ADR-041 section 1. The
+  accepted cost is that such an item can stay outdated until someone looks at it.
+
+  NOT MEASURED. The same transcript shows `.gemini`, the three script folders,
+  `.pre-commit-config.yaml` and `.claude/settings.json` installed as copies too.
+  Whether edits there are lost was not tested, and they are outside this AC
+  except where ADR-041 section 5 requires a mirror to carry the same winner.
