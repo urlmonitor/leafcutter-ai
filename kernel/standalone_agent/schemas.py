@@ -26,6 +26,10 @@ SCHEMA_NAMES = {
     "cli-assignment": "schemas/standalone-cli-assignment.schema.json",
     "ba-input": "schemas/standalone-ba-input.schema.json",
     "ba-output": "schemas/standalone-ba-output.schema.json",
+    "build-assignment": "schemas/standalone-build-assignment.schema.json",
+    "build-input": "schemas/standalone-build-input.schema.json",
+    "testwriter-output": "schemas/standalone-testwriter-output.schema.json",
+    "coder-output": "schemas/standalone-coder-output.schema.json",
     "ac-store": "schemas/ac_store_schema.json",
 }
 
@@ -82,6 +86,8 @@ def validate_against(install_root: Path, name: str, payload: object) -> None:
         jsonschema.validate(payload, schema)
     except jsonschema.ValidationError as exc:
         fail_admission(f"{name} validation failed: {exc.message}")
+    except RecursionError:
+        fail_admission(f"{name} validation failed: nested too deeply")
 
 
 def load_role_definition(install_root: Path, role: str, *, relative: str | None = None) -> str:

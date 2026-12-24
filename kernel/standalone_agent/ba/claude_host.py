@@ -29,7 +29,9 @@ from time import monotonic
 from typing import Any
 
 from kernel.contracts.capability import Usage
-from kernel.standalone_agent.errors import fail_output_rejected, fail_provider_unavailable
+from kernel.standalone_agent.errors import (
+    fail_admission, fail_output_rejected, fail_provider_unavailable,
+)
 
 
 _RECORDED: ContextVar[bool] = ContextVar("claude_recorded_transport", default=False)
@@ -122,7 +124,7 @@ def _result(stdout: str) -> dict[str, Any]:
     """Parse and self-check Claude's one JSON CLI envelope before its payload is trusted."""
     try:
         payload = json.loads(stdout)
-    except ValueError:
+    except (ValueError, RecursionError):
         fail_provider_unavailable("Claude returned an unreadable CLI response")
     if (not isinstance(payload, dict) or payload.get("type") != "result"
             or payload.get("is_error") is not False or payload.get("subtype") != "success"):
@@ -131,8 +133,35 @@ def _result(stdout: str) -> dict[str, Any]:
     if payload.get("permission_denials") or type(turns) is not int or turns != 1:
         fail_provider_unavailable("Claude requested tools or exceeded one turn")
     if not isinstance(payload.get("result"), str):
-        fail_output_rejected("Claude returned no BA response")
+        fail_output_rejected("Claude returned no response text")
     return payload
+
+
+def run_installed_role(
+    frame: str, role_text: str, evidence: str, *, seconds: float, tokens: int,
+) -> tuple[str, Usage]:
+    """Run one turn under an installed role prompt, wrapped in the caller's protocol frame.
+
+    Args:
+        frame: The caller's protocol, repeated before and after the role instructions.
+        role_text: The installed role's raw text; its frontmatter is stripped here.
+        evidence: The admitted JSON evidence.
+        seconds: The remaining time budget.
+        tokens: The token budget.
+
+    Returns:
+        tuple[str, Usage]: The response text and measured usage.
+
+    Raises:
+        AdmissionError: If the installed instructions are empty.
+    """
+    instructions = role_text.split("\n---\n", 1)[-1].strip()
+    if not instructions:
+        fail_admission("Installed role instructions are empty")
+    return run_claude(
+        frame + "\nInstalled role instructions:\n" + instructions + "\n" + frame,
+        evidence, seconds=seconds, tokens=tokens,
+    )
 
 
 def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int) -> tuple[str, Usage]:
@@ -160,7 +189,7 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
         fail_output_rejected("Insufficient assignment budget for the Claude request")
     start = monotonic()
     try:
-        with TemporaryDirectory(prefix="leafcutter-ba-") as cwd:
+        with TemporaryDirectory(prefix="leafcutter-role-") as cwd:
             prompt = Path(cwd) / "role.md"
             prompt.write_text(instructions, encoding="utf-8")
             cmd = [
@@ -193,4 +222,6 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
 #   on failure. (#DK-700a-2-ii)
 # - 2026-12-23 11:51 [python-coder]: Added recorded_transport() and evidence_label()
 #   so a declared recording is never reported as a live run. (#DK-700d-3-ii)
+# - 2026-12-24 12:04 [python-coder]: Added run_installed_role() so every role family shares the
+#   frontmatter strip and framing. (#DK-700a-5-xi)
 # ====================================================================
