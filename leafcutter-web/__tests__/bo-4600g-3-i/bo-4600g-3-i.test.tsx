@@ -119,6 +119,25 @@ describe("BO-4600g-3-i: an unknown run, and a run without a workspace", () => {
     }
   });
 
+  it("test_unreadable_run_is_reported_unavailable_with_its_reason", async () => {
+    const reason = "The run's records cannot be read: runs/" + FINALIZE + "/run.json";
+    const broken = {
+      run_id: FINALIZE,
+      name: FINALIZE,
+      status: null,
+      markers: ["unreadable"],
+      reason: { code: "unreadable", text: reason },
+    };
+    stub.reply(["list"], { stdout: { runs: [broken] } });
+    stub.reply(["status", FINALIZE], { stdout: { ...broken, steps: [], history: null, pending_interactions: [] } });
+    await openRun(FINALIZE);
+    expect(pageText()).toMatch(/unavailable/i);
+    expect(pageText()).toContain(reason);
+    expect(pageText()).not.toContain("No run ");
+    const { getRun } = await import("../../lib/data/runs");
+    expect(await getRun(FINALIZE)).toEqual({ state: "run-unavailable", cause: reason });
+  });
+
   it("test_address_page_answers_an_unknown_id_through_the_loader", async () => {
     serveGone();
     await openRun(GONE);

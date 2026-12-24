@@ -29,6 +29,7 @@ from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import InteractionSubmission
 from kernel.contracts.run import CapabilityGap, RunEnvelope
 from kernel.contracts.task import Actor, TaskInput
+from kernel.graphs.record_fields import DECISION, end_reason, run_name
 from kernel.interaction import SubmissionRejected, submit_interaction
 from kernel.persistence.base import RunAlreadyExists, RunRecord
 from kernel.registry.adapter import RegistryCompatibilityError, verify_pinned
@@ -141,7 +142,8 @@ class KernelService:
         self._require_jev()
         run_id = run_id or new_id("run")
         record = RunRecord(run_id=run_id, root_task_id="pending",
-                           registry_hash=env.snapshot.content_hash)
+                           registry_hash=env.snapshot.content_hash,
+                           name=run_name(task_input.goal), run_kind=DECISION)
         try:
             env.run_store.create_run(record)
         except RunAlreadyExists as exc:
@@ -255,7 +257,7 @@ class KernelService:
         except RegistryCompatibilityError as exc:
             raise RegistryChanged(pinned.content_hash, self._env.snapshot.content_hash) from exc
 
-    def _persist(self, session: Session, values: Values, blocked: bool) -> RunRecord:
+    def _persist(self, session: Session, values: Values, diagnostics: list[str]) -> RunRecord:
         """Write run.json from a fresh read with a compare-and-update, retrying when stale.
 
         The record is re-read on every attempt, so a cancellation committed while the graph ran
@@ -266,7 +268,10 @@ class KernelService:
         try:
             for _ in range(MAX_PERSIST_ATTEMPTS):
                 current = store.get_run(session.run_id)
-                record = self._updated_record(current, session, values, blocked)
+                record = self._updated_record(current, session, values, bool(diagnostics))
+                record = record.model_copy(update={"end_reason": end_reason(
+                    record.status, values.get("outcome"), diagnostics,
+                    store.read_events(session.run_id))})
                 if compare_and_write(store, record, current.state_revision):
                     return record
         except OSError:
@@ -281,7 +286,7 @@ class KernelService:
         record = env.run_store.get_run(session.run_id)
         if persist and values:
             flush_events(env.run_store, cast(KernelState, values))
-            record = self._persist(session, values, bool(diagnostics))
+            record = self._persist(session, values, diagnostics)
         return build_envelope(record, values, trace=session.trace,
                               observability=session.observability, diagnostics=diagnostics,
                               observability_reason=session.observability_reason,
@@ -327,6 +332,8 @@ class KernelService:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: A run records its name and run kind at start and why it failed
+#   with every status write. (#DK-900e-2-iv)
 # - 2026-10-01 [python-coder]: The envelope gets the session's degraded reason. (#KernelV01/C)
 # - 2026-10-01 22:00 [python-coder]: The envelope is built with the gap store's aggregates so its
 #   gaps agree with `list_gaps` (first sighting, occurrences). (#KernelBootstrapV0/INTENT)
