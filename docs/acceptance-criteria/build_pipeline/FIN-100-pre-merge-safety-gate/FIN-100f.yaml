@@ -36,6 +36,7 @@ implemented_by:
   - scripts/finalize-feature.js
 change_target: pipeline
 risk_surface: safety
+work_status: done
 product_truth:
   - flow: leafcutter/finalize-feature
     node: request-merge

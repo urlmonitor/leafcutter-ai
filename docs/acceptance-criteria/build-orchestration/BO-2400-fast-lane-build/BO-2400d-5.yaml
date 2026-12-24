@@ -30,13 +30,18 @@ it_requirements:
   - "The how-to must explain how to generate the comparison report and how to interpret the side-by-side cost-per-unit and time-per-unit metrics for the fast lane vs the heavy pipeline."
   - "It must be authored after the report is built so the invocation and output columns match the shipped report."
 test_required: false
+test_rationale: "Documentation only: the deliverable is the how-to docs/how-to/compare-build-lanes.md. It adds no behaviour a test could exercise; the report it explains is tested under BO-2400d-3 and BO-2400d-7."
 delivers_to: null
 expects_from:
   ac_id: BO-2400d-3
   contract: "The implemented comparison report whose generation and output this how-to explains."
 origin_agent: BrainCandy
 created: 2026-07-21
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: "Added the missing test_rationale; the deliverable exists and meets the criteria."
 superseded_by: null
 covered_by: []
 implemented_by:
