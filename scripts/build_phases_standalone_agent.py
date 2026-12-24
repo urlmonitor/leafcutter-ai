@@ -35,8 +35,13 @@ _REQUIRED = {
     "kernel/standalone_agent/ba_lint/ac_snapshot.py",
     "kernel/standalone_agent/ba_lint/ba_lint_loop.py",
     "kernel/standalone_agent/output.py",
+    "kernel/standalone_agent/effective_rights.py",
+    *(f"kernel/standalone_agent/families/{name}.py" for name in (
+        "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
+        "build_authors", "build_case", "build_paths")),
 }
-_SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
+_SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output",
+            "build-assignment", "build-input", "testwriter-output", "coder-output")
 
 
 def _runtime_files(root: Path) -> dict[str, str]:
@@ -103,3 +108,5 @@ def build_standalone_agent_runtime(
 #   (#DK-700f-1/graph-node-parity)
 # - 2026-12-22 12:00 [python-coder]: Required the lint loop, snapshot, lint and output
 #   modules so a missing one fails the build. (#DK-700f-5)
+# - 2026-12-24 12:04 [python-coder]: Ship the build roles' schemas and require the role-family and
+#   rights modules. (#DK-700a-5-xi)

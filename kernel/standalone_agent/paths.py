@@ -24,7 +24,10 @@ _FORBIDDEN_OUTPUT_ROOTS = ("docs/acceptance-criteria", "docs/product-truth", ".l
 def _resolve_under(root: Path, relative: str) -> Path:
     """Resolve `relative` under `root`, following symlinks, without requiring it to exist."""
     candidate = (root / relative) if not PurePosixPath(relative).is_absolute() else Path(relative)
-    return candidate.resolve(strict=False)
+    try:
+        return candidate.resolve(strict=False)
+    except (OSError, ValueError, RuntimeError) as exc:
+        fail_admission(f"Unusable path {relative!r}: {type(exc).__name__}")
 
 
 def _is_contained(resolved: Path, container: Path) -> bool:
@@ -105,3 +108,11 @@ def resolve_output_target(workspace: Path, output: str) -> Path:
                 "proposals must land outside it for review"
             )
     return resolved
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-24 18:00 [python-coder]: A path the system cannot resolve is a refusal, not a
+#   traceback. (#DK-700a-5-xi)
+# ====================================================================

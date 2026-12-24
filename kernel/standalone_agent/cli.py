@@ -70,7 +70,7 @@ def _load_assignment(workspace: Path, input_path: str) -> dict[str, object]:
         fail_admission(f"input file '{input_path}' does not exist")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         fail_admission(f"input file '{input_path}' is not valid JSON: {exc}")
     if not isinstance(data, dict):
         fail_admission(f"input file '{input_path}' must contain a JSON object")
@@ -118,7 +118,7 @@ def main(argv: list[str], *, install_root: Path) -> int:
         _print_receipt("failed", provider, [], str(exc))
         return _EXIT_OUTPUT
 
-    files = sorted(proposal_files(result))
+    files = sorted(proposal_files(result, role))
     diagnostic = (
         "no credentials or model calls" if provider == "scripted"
         else result.usage[0].model_dump_json()

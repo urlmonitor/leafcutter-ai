@@ -12,35 +12,52 @@ BUSINESS CONTEXT: DK-700a-2 runs the specialist through the one versioned contra
 ARCHITECTURE: The scripted provider calls kernel.standalone_agent.ba.scripted deterministically
     (no network, no subprocess). The 'claude' provider calls kernel.standalone_agent.ba.claude,
     which reaches the native Claude Code CLI through kernel.standalone_agent.ba.claude_host. Any
-    other provider name raises ProviderUnavailableError naming itself.
+    other provider name raises ProviderUnavailableError naming itself. Each role family has one
+    author function (business analyst above; build roles in
+    kernel.standalone_agent.families.build_authors), selected by the invocation's capability.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from time import perf_counter
+from typing import Any
 
 from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext, author
+from kernel.standalone_agent.families import build_authors
 from kernel.standalone_agent.ba.claude_host import evidence_label
-from kernel.standalone_agent.ba.records import Proposal
 from kernel.standalone_agent.ba.scripted import build_proposals
+from kernel.standalone_agent.families.build_case import BuildCase
 from kernel.standalone_agent.errors import fail_provider_unavailable
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.parent_lookup import ParentMeta
+from kernel.standalone_agent.families.profiles import RoleProfile, by_capability
 
-BA_OUTPUT = "standalone-ba-output@1"
+_PROVIDERS = ("scripted", "claude")
+#: An author's answer: output payload, proposed files, usage and source diagnostics.
+Authored = tuple[dict[str, Any], list[Any], Usage, dict[str, str]]
 
 
-def _dispatch(
-    provider: str, nodes: list[str], flow_ctx: FlowContext, parent: ParentMeta,
-    mock_data: str, context: LiveContext,
-) -> tuple[list[Proposal], Usage]:
-    """Run exactly the named provider; no other name reaches a host or subprocess call."""
+def _unavailable(provider: str) -> None:
+    """Refuse a provider this build has no adapter for, before anything starts."""
+    if provider not in _PROVIDERS:
+        fail_provider_unavailable(
+            f"Provider '{provider}' is unavailable: no authorized host session could be "
+            "started. No adapter is installed for this provider in this build."
+        )
+
+
+def _ba(
+    profile: RoleProfile, provider: str, nodes: list[str], flow_ctx: FlowContext,
+    parent: ParentMeta, mock_data: str, context: LiveContext,
+) -> Authored:
+    """Run the business analyst's author and name the proposals it produced."""
     if provider == "claude":
-        return author(context, flow_ctx, parent)
-    if provider == "scripted":
+        proposals, usage = author(context, flow_ctx, parent)
+    else:
         started = perf_counter()
         proposals = build_proposals(nodes, flow_ctx, parent, mock_data)
         usage = Usage(
@@ -48,51 +65,63 @@ def _dispatch(
             duration_ms=round((perf_counter() - started) * 1000), cost_usd=0.0,
             cost_provenance="reported", calls=0,
         )
-        return proposals, usage
-    fail_provider_unavailable(
-        f"Provider '{provider}' is unavailable: no authorized host session could be "
-        "started. No adapter is installed for this provider in this build."
-    )
+    source = {
+        "source_flow": flow_ctx.flow_id, "source_nodes": ",".join(nodes),
+        "source_parent": parent.id, "source_catalog": mock_data,
+    }
+    payload = {profile.files_key: [proposal.filename for proposal in proposals]}
+    return payload, proposals, usage, source
+
+
+def _build(
+    profile: RoleProfile, provider: str, case: BuildCase, context: LiveContext,
+    output_schema: dict[str, Any],
+) -> Authored:
+    """Run a build specialist's author."""
+    if provider == "claude":
+        payload, files, usage = build_authors.live(profile, case, context, output_schema)
+    else:
+        payload, files, usage = build_authors.scripted(profile, case)
+    return payload, files, usage, {"source_ac": case.ac, "source_hash": case.source_hash}
+
+
+#: One author per role family. A new family is one function and one entry.
+_FAMILIES: dict[str, Callable[..., Authored]] = {"ba": _ba, "build": _build}
 
 
 def run_provider(
-    provider: str, invocation: CapabilityInvocation, nodes: list[str],
-    flow_ctx: FlowContext, parent: ParentMeta, mock_data: str, context: LiveContext,
-) -> tuple[CapabilityResult, list[Proposal]]:
+    provider: str, invocation: CapabilityInvocation, *inputs: Any,
+) -> tuple[CapabilityResult, list[Any]]:
     """Run the named provider and return its typed result plus the proposals it produced.
 
     Args:
         provider: The --provider selection ('scripted', 'claude' or 'codex').
-        invocation: The validated CapabilityInvocation this result answers.
-        nodes: The assignment's requested node ids, in the order supplied.
-        flow_ctx: The resolved flow context.
-        parent: The parent AC's identity.
-        mock_data: The assignment's mock_data id.
-        context: The admitted goal, raw installed role text and remaining budgets — read
-            only by the 'claude' provider.
+        invocation: The validated CapabilityInvocation this result answers; its capability
+            selects the role family.
+        inputs: That family's admitted inputs. Business analyst: nodes, flow_ctx, parent,
+            mock_data, context. Build roles: case, context, output_schema.
 
     Returns:
-        tuple[CapabilityResult, list[Proposal]]: The completed result and the actual proposed
+        tuple[CapabilityResult, list[Any]]: The completed result and the actual proposed
             files it names, for the runner to validate and write.
 
     Raises:
         ProviderUnavailableError: If `provider` is not one this build actually runs, or the
             selected live host is unavailable or fails.
     """
-    proposals, usage = _dispatch(provider, nodes, flow_ctx, parent, mock_data, context)
+    _unavailable(provider)
+    profile = by_capability(invocation.capability_id)
+    payload, proposals, usage, source = _FAMILIES[profile.family](profile, provider, *inputs)
     result = CapabilityResult(
         invocation_id=invocation.id,
         work_item_id=invocation.work_item_id,
         status=ResultStatus.COMPLETED,
-        output_schema_id=BA_OUTPUT,
-        output_payload={"files": [proposal.filename for proposal in proposals]},
+        output_schema_id=profile.schema_id(profile.output_schema),
+        output_payload=payload,
         usage=[usage],
         diagnostics={
             "provider": provider,
-            "source_flow": flow_ctx.flow_id,
-            "source_nodes": ",".join(nodes),
-            "source_parent": parent.id,
-            "source_catalog": mock_data,
+            **source,
             "attempt": invocation.attempt,
             "input_fingerprint": invocation.input_fingerprint,
             "capability_version": invocation.capability_version,
@@ -113,4 +142,6 @@ def run_provider(
 # - 2026-12-23 11:51 [python-coder]: The claude note comes from
 #   claude_host.evidence_label(), so a declared recorded transport is labelled
 #   recorded-boundary evidence, not live. (#DK-700d-3-ii)
+# - 2026-12-24 12:04 [python-coder]: Authors are selected by role family from the invocation's
+#   capability; test-writer and python-coder run here too. (#DK-700a-5-xi)
 # ====================================================================
