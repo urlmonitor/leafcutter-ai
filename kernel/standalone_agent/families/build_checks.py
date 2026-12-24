@@ -32,9 +32,12 @@ def parse_python(text: str) -> ast.Module:
 
 
 def defines_test(tree: ast.Module) -> bool:
-    """True when the module defines at least one test function or method."""
+    """True when the module defines a function or method a test runner collects by name.
+
+    pytest and unittest both collect the prefix ``test``, so ``testSoldOut`` counts.
+    """
     return any(
-        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test_")
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test")
         for node in ast.walk(tree))
 
 
@@ -108,4 +111,6 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 # - 2026-12-24 18:00 [python-coder]: New module, split from build_family. Destinations are
 #   checked, the criterion id is matched whole, an existing file outside the targets is
 #   refused and parser resource errors are refusals. (#DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: A test is any function named test*, as the runners
+#   collect it. (#DK-700a-5-xi)
 # ====================================================================

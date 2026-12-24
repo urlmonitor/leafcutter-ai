@@ -19,6 +19,7 @@ ARCHITECTURE: The one Python API this package exposes: run_assignment(). The sta
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from time import monotonic
 from types import ModuleType
@@ -33,7 +34,9 @@ from kernel.standalone_agent.families import ba_family, build_family
 from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, Candidate
 from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.effective_rights import role_rights
-from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
+from kernel.standalone_agent.errors import (
+    AdmissionError, fail_admission, fail_output_rejected,
+)
 from kernel.standalone_agent.paths import resolve_output_target
 from kernel.standalone_agent.families.profiles import PROFILES
 from kernel.standalone_agent.providers import run_provider
@@ -42,6 +45,8 @@ __all__ = [
     "SUPPORTED_ROLES", "AdmittedRun", "Candidate", "admit_assignment", "produce_candidate",
     "proposal_files", "publish_candidate", "run_assignment", "validate_candidate",
 ]
+
+logger = logging.getLogger(__name__)
 
 #: Roles this build actually ships a specialist for.
 SUPPORTED_ROLES = tuple(PROFILES)
@@ -187,8 +192,18 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
 
 
 def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
-    """Publish the validated batch atomically (the only externally visible write)."""
-    _check_rights(admitted, str(candidate.result.diagnostics.get("provider", "")))
+    """Publish the validated batch atomically (the only externally visible write).
+
+    Raises:
+        OutputRejectedError: If the rights were revoked since the provider was started, or
+            the batch cannot be published.
+    """
+    try:
+        _check_rights(admitted, str(candidate.result.diagnostics.get("provider", "")))
+    except AdmissionError as exc:
+        logger.warning("Rights changed during the run: %s", exc)
+        fail_output_rejected(
+            "The role's rights were revoked during the run; the proposal was not published")
     _FAMILIES[admitted.profile.family].publish(admitted, candidate, result_files)
 
 
@@ -248,4 +263,6 @@ def run_assignment(
 # - 2026-12-24 12:04 [python-coder]: Stages are role-independent; role differences come from
 #   profiles and family modules, and effective rights are computed around each stage.
 #   (#DK-700a-5-vii, #DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: A revocation found at publication is a rejected output,
+#   because the provider had already run. (#DK-700a-5-vii)
 # ====================================================================

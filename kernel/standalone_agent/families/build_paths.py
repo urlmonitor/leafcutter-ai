@@ -18,11 +18,18 @@ _PROTECTED_ROOTS = ("docs/acceptance-criteria", "docs/product-truth")
 _PROTECTED_PARTS = frozenset({".leafcutter", ".git"})
 _UNSAFE_CHARACTERS = frozenset('\\:<>"|?*')
 _MAX_PART = 255
+#: Names Windows treats as a device whatever their case or extension. Refused everywhere, so a
+#: proposal made on one platform can be applied on any other.
+_DEVICE_NAMES = frozenset(
+    {"con", "prn", "aux", "nul", "conin$", "conout$"}
+    | {f"{port}{number}" for port in ("com", "lpt") for number in "0123456789\u00b9\u00b2\u00b3"})
 
 
 def _is_plain_part(part: str) -> bool:
     """True for one path part every file system reads back as written."""
-    return part not in ("", ".", "..") and part[-1] not in ". " and len(part.encode()) <= _MAX_PART
+    if part in ("", ".", "..") or part[-1] in ". " or len(part.encode()) > _MAX_PART:
+        return False
+    return part.partition(".")[0].rstrip().casefold() not in _DEVICE_NAMES
 
 
 def is_plain_relative(path: str) -> bool:
@@ -62,8 +69,11 @@ def is_test_path(path: str) -> bool:
     """True for anything that belongs to the test suite (the coder may not touch it)."""
     pure = PurePosixPath(path.casefold())
     name = pure.name
-    return (bool(_TEST_FOLDERS & set(pure.parts[:-1])) or name == "conftest.py"
-            or name.startswith("test_") or name.endswith("_test.py"))
+    folders = pure.parts[:-1]
+    if _TEST_FOLDERS & set(folders) or any(folder.endswith("_tests") for folder in folders):
+        return True
+    return (name in ("conftest.py", "tests.py") or name.startswith("test_")
+            or name.endswith("_test.py"))
 
 
 def is_new_test_file(path: str, designed_folders: tuple[str, ...]) -> bool:
@@ -82,4 +92,6 @@ def is_new_test_file(path: str, designed_folders: tuple[str, ...]) -> bool:
 # - 2026-12-24 14:00 [python-coder]: New module. (#DK-700a-5-xi)
 # - 2026-12-24 18:00 [python-coder]: A path must be plainly written and resolve to exactly
 #   that spelling, so no alias reaches a test or protected file. (#DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: Windows device names are refused on every platform;
+#   tests.py and *_tests folders belong to the test suite. (#DK-700a-5-xi)
 # ====================================================================

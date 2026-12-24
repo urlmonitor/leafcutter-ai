@@ -76,15 +76,23 @@ def _tool_names(tools: object) -> list[str]:
     return []
 
 
+def _names_a_surface(mutates: object) -> bool:
+    """True when at least one ``mutates`` entry names the surface it changes."""
+    if not isinstance(mutates, list):
+        return False
+    surfaces = (entry.get("surface") for entry in mutates if isinstance(entry, dict))
+    return any(isinstance(surface, str) and surface.strip() for surface in surfaces)
+
+
 def template_rights(entry: Mapping[str, Any]) -> frozenset[str]:
     """Return the rights a catalog entry's declarations grant.
 
-    ``tools`` grants; a role that declares no ``mutates`` may not write whatever its tools say.
+    ``tools`` grants; a role whose ``mutates`` names no surface may not write whatever its
+    tools say.
     """
     names = _tool_names(entry.get("tools"))
     rights = {_TOOL_RIGHTS[name] for name in names if name in _TOOL_RIGHTS}
-    mutates = entry.get("mutates")
-    if not (isinstance(mutates, list) and mutates):
+    if not _names_a_surface(entry.get("mutates")):
         rights.discard("write")
     return frozenset(rights)
 
@@ -124,4 +132,6 @@ def role_rights(
 #   declarations and intersected with caller, scope, policy and provider. (#DK-700a-5-vii)
 # - 2026-12-24 18:00 [python-coder]: Only a string or list of strings declares tools; no
 #   ``mutates`` means no write; an unknown provider has no rights. (#DK-700a-5-vii)
+# - 2026-12-24 21:00 [python-coder]: A ``mutates`` entry counts only when it names a
+#   surface. (#DK-700a-5-vii)
 # ====================================================================

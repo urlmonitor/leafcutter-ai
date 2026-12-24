@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 import yaml
@@ -104,7 +105,7 @@ def test_writer_proposal_with_trailing_dot_or_space_part_is_refused(
 
 def _short_name(path: Path) -> str:
     """The 8.3 name of ``path``'s last part, or skip where the volume makes none."""
-    if os.name != "nt":
+    if sys.platform != "win32":  # the form mypy understands on every platform
         pytest.skip("8.3 short names exist only on Windows")
     import ctypes
 

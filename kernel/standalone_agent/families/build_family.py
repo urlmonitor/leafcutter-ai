@@ -106,14 +106,20 @@ def _target_texts(sources: _Sources, targets: list[str]) -> dict[str, str]:
     }
 
 
-def _check_has_test(name: str, text: str) -> None:
-    """A supplied test file must be Python that defines a test."""
-    try:
-        tree = parse_python(text)
-    except PARSE_ERRORS as exc:
-        fail_admission(f"Supplied test '{name}' is not valid Python: {type(exc).__name__}")
-    if not defines_test(tree):
-        fail_admission(f"Supplied test '{name}' defines no test")
+def _check_has_test(texts: dict[str, str]) -> None:
+    """Every supplied file must be Python; at least one of them must define a test.
+
+    The others are support files (helpers, conftest.py) the tests need.
+    """
+    found = False
+    for name, text in texts.items():
+        try:
+            tree = parse_python(text)
+        except PARSE_ERRORS as exc:
+            fail_admission(f"Supplied test '{name}' is not valid Python: {type(exc).__name__}")
+        found = found or defines_test(tree)
+    if not found:
+        fail_admission("No supplied test file defines a test. No provider started.")
 
 
 def _supplied(sources: _Sources, profile: RoleProfile, supplied: list[str]) -> dict[str, str]:
@@ -128,8 +134,7 @@ def _supplied(sources: _Sources, profile: RoleProfile, supplied: list[str]) -> d
         if not is_permitted(sources.workspace, name) or not is_test_path(name):
             fail_admission(f"Supplied test {name!r} is not a test file path")
     texts = {name: sources.read(name, "supplied test") for name in supplied}
-    for name, text in texts.items():
-        _check_has_test(name, text)
+    _check_has_test(texts)
     return texts
 
 
@@ -195,6 +200,8 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # - 2026-12-24 18:00 [python-coder]: Targets and supplied tests are checked as the files they
 #   name and inside the read area; criteria must match the record; sources are hashed.
 #   Checks moved to build_checks. (#DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: Support files may be supplied beside a test.
+#   (#DK-700a-5-xi)
 # - 2026-12-24 12:04 [python-coder]: New module. The second role family: proposal-only test and code
 #   patches, with every role difference read from its profile. (#DK-700a-5-xi)
 # ====================================================================

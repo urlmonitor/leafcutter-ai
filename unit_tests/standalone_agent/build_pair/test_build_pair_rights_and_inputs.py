@@ -86,7 +86,7 @@ def test_publication_is_checked_against_the_real_provider(deployed, tmp_path, mo
     # covers: DK-700a-5-vii
     # angle: discrimination
     from kernel.standalone_agent import effective_rights
-    from kernel.standalone_agent.errors import AdmissionError
+    from kernel.standalone_agent.errors import OutputRejectedError
 
     workspace = s.build_workspace(tmp_path, role)
 
@@ -94,8 +94,9 @@ def test_publication_is_checked_against_the_real_provider(deployed, tmp_path, mo
         monkeypatch.setitem(effective_rights._PROVIDER_RIGHTS, "claude", frozenset({"read"}))
 
     calls = s.fake_claude(monkeypatch, s.reply(role), during=claude_loses_write)
-    with pytest.raises(AdmissionError):
+    with pytest.raises(OutputRejectedError) as refused:
         _run(deployed, workspace, role, provider="claude")
+    assert "no provider started" not in str(refused.value).lower()
     assert calls and s.published(workspace / "results") == []
 
 
@@ -117,7 +118,8 @@ def test_rights_revoked_during_the_provider_call_stop_publication(
         calls = s.fake_claude(monkeypatch, s.reply(role), during=revoke)
         code, receipt = s.cli_run(deployed, workspace, role, monkeypatch, capsys)
     assert calls
-    s.assert_refused(code, receipt, (2, 4))
+    s.assert_refused(code, receipt, (4,))
+    assert "no provider started" not in receipt["error"].lower()
     assert s.published(workspace / "results") == []
 
 
