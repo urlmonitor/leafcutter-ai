@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
+from kernel.interaction.core import AnswerResult
+from tests.kernel.helpers import narrow
 from tests.kernel.interaction.answer_core import core_support as s
 
 
@@ -29,10 +32,11 @@ class CoreCase(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.store = s.new_store(self.tmp / "logs", self.run_id)
 
-    def send(self, choice: str, **kwargs: object) -> object:
+    def send(self, choice: str,
+             resume: Callable[[dict], object] | None = None) -> AnswerResult:
         """Submit `choice` at the business-analyst gate through atlas."""
         raw = s.answer(choice, run_id=s.PLAN_RUN, interaction_id="question-ba-0411")
-        return s.submit(self.store, raw, BA, "atlas", run_id=s.PLAN_RUN, **kwargs)
+        return s.submit(self.store, raw, BA, "atlas", run_id=s.PLAN_RUN, resume=resume)
 
 
 class TestOfferedChoicesOnly(CoreCase):
@@ -49,7 +53,8 @@ class TestOfferedChoicesOnly(CoreCase):
     def test_unfitting_answer_writes_no_entry_and_run_keeps_waiting(self) -> None:
         # covers: DK-900f-5-iv
         # angle: criterion
-        before, resumed = s.run_files(self.store, s.PLAN_RUN), []
+        before = s.run_files(self.store, s.PLAN_RUN)
+        resumed: list[dict] = []
         self.assertFalse(self.send("approve all", resume=resumed.append).accepted)
         self.assertEqual(resumed, [])
         self.assertEqual(s.ledger_files(self.store, s.PLAN_RUN), [])
@@ -62,7 +67,7 @@ class TestOfferedChoicesOnly(CoreCase):
         result = self.send("approve")
         self.assertTrue(result.accepted, result.message)
         self.assertFalse(result.replayed)
-        entry = self.store.get_submission(s.PLAN_RUN, "question-ba-0411")
+        entry = narrow(self.store.get_submission(s.PLAN_RUN, "question-ba-0411"))
         self.assertEqual((entry.channel, entry.submission.response), ("atlas", {"choice_id": "approve"}))
 
     def test_choice_refusal_reachable_from_a_fresh_process(self) -> None:

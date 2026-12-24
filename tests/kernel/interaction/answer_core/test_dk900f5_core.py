@@ -15,10 +15,12 @@ import tempfile
 import unittest
 from datetime import UTC
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 from kernel.contracts import ActorKind
 from kernel.interaction import SubmissionRejected
+from tests.kernel.helpers import narrow
 from tests.kernel.interaction.answer_core import core_support as s
 from tests.kernel.interaction.support import (
     Started,
@@ -58,10 +60,10 @@ class TestCoreAcceptsAndRecords(CoreCase):
         self.assertTrue(result.accepted, result.message)
         self.assertIsNone(result.code)
         self.assertEqual(s.ledger_files(self.store), [f"{s.QUESTION}.json"])
-        entry = self.store.get_submission(s.RUN, s.QUESTION)
+        entry = narrow(self.store.get_submission(s.RUN, s.QUESTION))
         self.assertEqual(entry.submission.response, {"choice_id": s.STUB})
         self.assertEqual(entry.channel, "terminal")
-        self.assertEqual(entry.answerer.kind, ActorKind.HUMAN)
+        self.assertEqual(narrow(entry.answerer).kind, ActorKind.HUMAN)
         self.assertEqual(entry.accepted_at, s.ANSWERED_AT)
         self.assertEqual(entry.accepted_at.utcoffset(), UTC.utcoffset(None))
 
@@ -77,6 +79,7 @@ class TestCoreAcceptsAndRecords(CoreCase):
         self.assertEqual(len(seen), 1, "the run is continued exactly once")
         value, entry = seen[0]
         self.assertIsNotNone(entry, "resumed before the ledger held the answer")
+        assert entry is not None
         self.assertEqual(value, entry.submission.model_dump(mode="json"))
         self.assertEqual(result.resume_value, value)
 
@@ -161,7 +164,8 @@ class TestReachedThroughTheRealEntryPoint(unittest.IsolatedAsyncioTestCase):
         real = run.rig.run_store.record_submission
 
         def spy(record: Any) -> bool:
-            frame, inside = sys._getframe(1), False
+            frame: FrameType | None = sys._getframe(1)
+            inside = False
             while frame is not None:
                 inside = inside or frame.f_code.co_filename.replace("\\", "/").endswith(CORE_FILE)
                 frame = frame.f_back

@@ -5,29 +5,25 @@ GOAL: Shared builders for the tests of the scheduler-independent interaction cor
     waiting points, raw human answers and child processes.
 BUSINESS CONTEXT: A route graph has no scheduler, kernel service or Jev credential; the tests give
     the core only what such a graph has.
-ARCHITECTURE: The core is imported lazily, so each test fails on its own while the module is
-    missing. These builders are the one place that states the interface the tests expect:
-
-    core.WaitingPoint(interaction_id, gate_id, choices=(Choice, ...), state_revision=0,
-                      required_actor_kind="human")
-    core.submit_answer(run_store, run_id, raw, *, waiting, channel, known_ids=(), resume=None,
-                       clock=utc_now) -> result with accepted, replayed, code, message, details,
-                       entry, resume_value
+ARCHITECTURE: Every submission goes through the core's public `submit_answer` with an explicit
+    `WaitingPoint`, and comes back as its `AnswerResult`.
 """
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from kernel.contracts import Choice, schema_ids
+from kernel.contracts.base import utc_now
+from kernel.interaction.core import AnswerResult, WaitingPoint, submit_answer
 from kernel.persistence import RunRecord
 from kernel.persistence.run_store import FileRunStore
 
@@ -48,11 +44,6 @@ PLAN_CHOICES = (("approve", "approve"), ("edit", "edit"), ("cancel", "cancel"))
 ANSWERED_AT = datetime(2026, 12, 21, 10, 20, tzinfo=UTC)
 
 
-def core() -> Any:
-    """Return the module under test."""
-    return importlib.import_module("kernel.interaction.core")
-
-
 def new_store(root: Path, run_id: str = RUN) -> FileRunStore:
     """Return a file run store under `root` holding the record of `run_id`."""
     store = FileRunStore(root)
@@ -67,9 +58,9 @@ def point(interaction_id: str = QUESTION, gate_id: str = GATE,
             "choices": [list(c) for c in choices]}
 
 
-def waiting_point(spec: dict[str, Any]) -> Any:
+def waiting_point(spec: dict[str, Any]) -> WaitingPoint:
     """Build the core's WaitingPoint from its JSON form."""
-    return core().WaitingPoint(
+    return WaitingPoint(
         interaction_id=spec["interaction_id"], gate_id=spec["gate_id"],
         choices=tuple(Choice(id=i, label=label) for i, label in spec["choices"]),
         state_revision=0)
@@ -86,10 +77,12 @@ def answer(choice: str = STUB, *, run_id: str = RUN, interaction_id: str = QUEST
 
 
 def submit(store: FileRunStore, raw: object, spec: dict[str, Any] | None = None,
-           channel: str = "terminal", *, run_id: str = RUN, **kwargs: Any) -> Any:
+           channel: str = "terminal", *, run_id: str = RUN, known_ids: Iterable[str] = (),
+           resume: Callable[[dict[str, Any]], object] | None = None,
+           clock: Callable[[], datetime] = utc_now) -> AnswerResult:
     """Submit through the core's public entry point."""
-    return core().submit_answer(store, run_id, raw, waiting=waiting_point(spec or point()),
-                                channel=channel, **kwargs)
+    return submit_answer(store, run_id, raw, waiting=waiting_point(spec or point()),
+                         channel=channel, known_ids=known_ids, resume=resume, clock=clock)
 
 
 def ledger_files(store: FileRunStore, run_id: str = RUN) -> list[str]:
@@ -110,7 +103,20 @@ def child_env() -> dict[str, str]:
     return {**env, "PYTHONPATH": str(REPO), "PYTHONUTF8": "1"}
 
 
-def spawn_child(tmp: Path, job: dict[str, Any], *, cwd: Path = REPO) -> subprocess.Popen:
+@dataclass(frozen=True)
+class Child:
+    """A started child process and the file it writes its results to."""
+
+    proc: subprocess.Popen[str]
+    out: Path
+
+    def kill_if_running(self) -> None:
+        """Kill the process if it has not ended."""
+        if self.proc.poll() is None:
+            self.proc.kill()
+
+
+def spawn_child(tmp: Path, job: dict[str, Any], *, cwd: Path = REPO) -> Child:
     """Start `core_race_child` on a job file written under `tmp`."""
     path = tmp / f"job-{job.get('label', 'one')}-{len(list(tmp.glob('job-*')))}.json"
     job = {**job, "out": str(path.with_suffix(".out"))}
@@ -118,12 +124,12 @@ def spawn_child(tmp: Path, job: dict[str, Any], *, cwd: Path = REPO) -> subproce
     proc = subprocess.Popen([sys.executable, "-m", CHILD, str(path)], cwd=cwd, env=child_env(),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             encoding="utf-8", errors="replace")
-    proc.job_out = Path(job["out"])  # type: ignore[attr-defined]
-    return proc
+    return Child(proc, Path(job["out"]))
 
 
-def finish_child(proc: subprocess.Popen, expect: int = 0) -> list[dict[str, Any]]:
+def finish_child(child: Child, expect: int = 0) -> list[dict[str, Any]]:
     """Wait for a child, assert its exit code and return its per-round results."""
+    proc = child.proc
     try:
         _, stderr = proc.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired as exc:
@@ -132,8 +138,7 @@ def finish_child(proc: subprocess.Popen, expect: int = 0) -> list[dict[str, Any]
         raise AssertionError("the core child process did not finish") from exc
     if proc.returncode != expect:
         raise AssertionError(f"child exit {proc.returncode}, expected {expect}:\n{stderr[-2500:]}")
-    out = proc.job_out  # type: ignore[attr-defined]
-    return json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
+    return json.loads(child.out.read_text(encoding="utf-8")) if child.out.exists() else []
 
 
 def job(root: Path, raw: dict[str, Any], channel: str, *, spec: dict[str, Any] | None = None,

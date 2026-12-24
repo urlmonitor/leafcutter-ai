@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from kernel.interaction.core import AnswerResult
+from tests.kernel.helpers import narrow
 from tests.kernel.interaction.answer_core import core_support as s
 
 
@@ -26,7 +28,7 @@ class CoreCase(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.store = s.new_store(self.tmp / "logs", self.run_id)
 
-    def assert_unverified(self, result: object) -> None:
+    def assert_unverified(self, result: AnswerResult) -> None:
         """Assert the provenance refusal."""
         self.assertFalse(result.accepted)
         self.assertEqual(result.code, "channel_unverified", result.message)
@@ -49,7 +51,7 @@ class TestChannelVerdict(CoreCase):
         for channel in ("host_node", "session"):
             for claim in claims:
                 with self.subTest(channel=channel, claim=claim):
-                    self.assert_unverified(s.submit(self.store, s.answer(**claim), channel=channel))
+                    self.assert_unverified(s.submit(self.store, {**s.answer(), **claim}, channel=channel))
         # A non-human actor keeps its existing earlier code and is never accepted either.
         for channel in ("host_node", "terminal"):
             with self.subTest(channel=channel, actor="host"):
@@ -62,7 +64,8 @@ class TestChannelVerdict(CoreCase):
     def test_channel_refusal_writes_no_ledger_entry_and_run_keeps_waiting(self) -> None:
         # covers: DK-900f-5-ii
         # angle: criterion
-        before, resumed = s.run_files(self.store), []
+        before = s.run_files(self.store)
+        resumed: list[dict] = []
         result = s.submit(self.store, s.answer(channel="terminal"), channel="host_node",
                           resume=resumed.append)
         self.assert_unverified(result)
@@ -87,7 +90,8 @@ class TestChannelVerdict(CoreCase):
         self.assertTrue(result.accepted, result.message)
         self.assertFalse(result.replayed)
         self.assertEqual(s.ledger_files(self.store), [f"{s.QUESTION}.json"])
-        self.assertEqual(self.store.get_submission(s.RUN, s.QUESTION).channel, "terminal")
+        entry = narrow(self.store.get_submission(s.RUN, s.QUESTION))
+        self.assertEqual(entry.channel, "terminal")
 
     def test_core_refusal_reachable_from_a_fresh_process(self) -> None:
         # covers: DK-900f-5-ii

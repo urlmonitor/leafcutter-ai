@@ -20,7 +20,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from kernel.contracts.base import utc_now
 from kernel.persistence import run_store as run_store_module
+from kernel.persistence.base import SubmissionRecord
 from kernel.persistence.run_store import FileRunStore
 from tests.kernel.interaction.answer_core import core_support as support
 
@@ -28,8 +30,19 @@ CRASH_CODE = 18
 _WINDOW_S = 0.05
 
 
+class _SlowReadStore(FileRunStore):
+    """A file run store that pauses after finding no ledger entry."""
+
+    def get_submission(self, run_id: str, interaction_id: str) -> SubmissionRecord | None:
+        """Read like the real store, slowly when there is nothing to read."""
+        found = super().get_submission(run_id, interaction_id)
+        if found is None:
+            time.sleep(_WINDOW_S)
+        return found
+
+
 def _widen() -> None:
-    """Slow every ledger write and every empty ledger read."""
+    """Slow every ledger write."""
     for name in ("create_exclusive", "atomic_write_bytes"):
         real = getattr(run_store_module, name)
 
@@ -38,15 +51,6 @@ def _widen() -> None:
             return _real(path, data)
 
         setattr(run_store_module, name, slow)
-    read = FileRunStore.get_submission
-
-    def slow_read(self: FileRunStore, run_id: str, interaction_id: str) -> Any:
-        found = read(self, run_id, interaction_id)
-        if found is None:
-            time.sleep(_WINDOW_S)
-        return found
-
-    FileRunStore.get_submission = slow_read  # type: ignore[method-assign]
 
 
 def _meet(barrier: Path, index: int, label: str) -> None:
@@ -62,10 +66,11 @@ def _meet(barrier: Path, index: int, label: str) -> None:
 def main(argv: list[str]) -> int:
     """Run the job's rounds and write one result per round to its `out` file."""
     task = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
-    support.core()
+    store_type = FileRunStore
     if task.get("widen"):
         _widen()
-    store = FileRunStore(Path(task["root"]))
+        store_type = _SlowReadStore
+    store = store_type(Path(task["root"]))
     results = []
     for index, turn in enumerate(task["rounds"]):
         resumed: list[Any] = []
@@ -75,13 +80,15 @@ def main(argv: list[str]) -> int:
                 os._exit(CRASH_CODE)
             _seen.append(dict(value))
 
-        extra: dict[str, Any] = {"resume": resume, "known_ids": task.get("known_ids", [])}
+        clock = utc_now
         if task.get("clock"):
-            extra["clock"] = lambda: datetime.fromisoformat(task["clock"])
+            def clock() -> datetime:
+                return datetime.fromisoformat(task["clock"])
         if task.get("barrier"):
             _meet(Path(task["barrier"]), index, task["label"])
         result = support.submit(store, turn["raw"], task["waiting"], task["channel"],
-                                run_id=turn["run_id"], **extra)
+                                run_id=turn["run_id"], known_ids=task.get("known_ids", []),
+                                resume=resume, clock=clock)
         results.append({
             "accepted": result.accepted, "replayed": result.replayed,
             "code": None if result.code is None else str(result.code),

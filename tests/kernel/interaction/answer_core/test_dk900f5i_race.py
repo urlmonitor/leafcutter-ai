@@ -14,6 +14,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from kernel.persistence.base import SubmissionRecord
+from tests.kernel.helpers import narrow
 from tests.kernel.interaction.answer_core import core_support as s
 
 
@@ -45,7 +47,8 @@ class CoreCase(unittest.TestCase):
             procs[channel] = s.spawn_child(self.tmp, {
                 "root": str(root), "rounds": turns, "waiting": s.point(), "channel": channel,
                 "label": channel, "barrier": str(barrier), "widen": True})
-        self.addCleanup(lambda: [p.kill() for p in procs.values() if p.poll() is None])
+        for child in procs.values():
+            self.addCleanup(child.kill_if_running)
         out = {channel: s.finish_child(proc) for channel, proc in procs.items()}
         self.race_root = root
         return [(run_id, {c: out[c][n] for c in SIDES}) for n, run_id in enumerate(runs)]
@@ -56,7 +59,7 @@ class CoreCase(unittest.TestCase):
         self.assertEqual(len(accepted), 1, results)
         return accepted[0], next(c for c in SIDES if c != accepted[0])
 
-    def assert_names(self, refusal: dict[str, Any], entry: Any) -> None:
+    def assert_names(self, refusal: dict[str, Any], entry: SubmissionRecord) -> None:
         """Assert an already-answered refusal that names the recorded entry."""
         self.assertEqual((refusal["accepted"], refusal["code"]), (False, "not_pending"), refusal)
         details = refusal["details"]
@@ -78,7 +81,7 @@ class TestTwoProcessRace(CoreCase):
                 won, _ = self.winner_of(results)
                 store = s.FileRunStore(self.race_root)
                 self.assertEqual(s.ledger_files(store, run_id), [f"{s.QUESTION}.json"])
-                entry = store.get_submission(run_id, s.QUESTION)
+                entry = narrow(store.get_submission(run_id, s.QUESTION))
                 self.assertEqual((entry.channel, entry.submission.response),
                                  (won, {"choice_id": SIDES[won]}))
 
@@ -87,7 +90,7 @@ class TestTwoProcessRace(CoreCase):
         # angle: criterion
         (run_id, results), = self.race(1)
         _, lost = self.winner_of(results)
-        entry = s.FileRunStore(self.race_root).get_submission(run_id, s.QUESTION)
+        entry = narrow(s.FileRunStore(self.race_root).get_submission(run_id, s.QUESTION))
         self.assert_names(results[lost], entry)
 
     def test_refused_submission_leaves_the_entry_file_unchanged(self) -> None:
@@ -107,7 +110,7 @@ class TestTwoProcessRace(CoreCase):
         won, lost = self.winner_of(results)
         self.assertEqual(results[lost]["resumed"], [])
         self.assertEqual(len(results[won]["resumed"]), 1)
-        entry = s.FileRunStore(self.race_root).get_submission(run_id, s.QUESTION)
+        entry = narrow(s.FileRunStore(self.race_root).get_submission(run_id, s.QUESTION))
         self.assertEqual(results[won]["resumed"][0], entry.submission.model_dump(mode="json"))
 
     def test_third_answer_from_new_process_is_refused_naming_the_first_answer(self) -> None:
@@ -115,7 +118,7 @@ class TestTwoProcessRace(CoreCase):
         # angle: criterion
         first = s.submit(self.store, s.answer(), clock=lambda: s.ANSWERED_AT)
         self.assertTrue(first.accepted, first.message)
-        entry = self.store.get_submission(s.RUN, s.QUESTION)
+        entry = narrow(self.store.get_submission(s.RUN, s.QUESTION))
         later = (s.ANSWERED_AT + timedelta(minutes=1)).isoformat()
         third = s.submit_in_child(self.tmp, s.job(self.tmp / "logs", s.answer(s.LIVE), "atlas",
                                                   clock=later))

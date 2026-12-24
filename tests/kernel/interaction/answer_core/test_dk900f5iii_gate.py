@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
+from kernel.interaction.core import AnswerResult
 from tests.kernel.interaction.answer_core import core_support as s
 
 
@@ -35,13 +37,14 @@ class CoreCase(unittest.TestCase):
         drafts.mkdir()
         (drafts / "DK-999.yaml").write_text("id: DK-999\n", encoding="utf-8", newline="\n")
 
-    def send(self, interaction_id: str, waiting: dict = BA, **kwargs: object) -> object:
+    def send(self, interaction_id: str, waiting: dict = BA,
+             resume: Callable[[dict], object] | None = None) -> AnswerResult:
         """Submit "approve" for `interaction_id` while the run waits at `waiting`."""
         raw = s.answer("approve", run_id=s.PLAN_RUN, interaction_id=interaction_id)
         return s.submit(self.store, raw, waiting, "terminal", run_id=s.PLAN_RUN,
-                        known_ids=KNOWN, **kwargs)
+                        known_ids=KNOWN, resume=resume)
 
-    def assert_refused_at_ba(self, result: object, reason: str) -> None:
+    def assert_refused_at_ba(self, result: AnswerResult, reason: str) -> None:
         """Assert a not_pending refusal naming the business-analyst gate."""
         self.assertFalse(result.accepted)
         self.assertEqual(result.code, "not_pending", result.message)
@@ -78,7 +81,8 @@ class TestOnlyTheCurrentGate(CoreCase):
     def test_run_stays_waiting_at_business_analyst_with_drafts_unchanged(self) -> None:
         # covers: DK-900f-5-iii
         # angle: criterion
-        before, resumed = s.run_files(self.store, s.PLAN_RUN), []
+        before = s.run_files(self.store, s.PLAN_RUN)
+        resumed: list[dict] = []
         self.assertFalse(self.send("it-po", resume=resumed.append).accepted)
         raw = s.answer("approve", run_id=s.PLAN_RUN, interaction_id="question-po-0411",
                        expected_state_revision=1)

@@ -44,6 +44,7 @@ class TestAnswerSurvivesTheProcess(CoreCase):
         self.answer_and_die()
         entry = s.FileRunStore(self.tmp / "logs").get_submission(s.RUN, s.QUESTION)
         self.assertIsNotNone(entry, "the answer was lost with the process")
+        assert entry is not None
         self.assertEqual(entry.submission.response, {"choice_id": s.STUB})
         self.assertEqual(entry.channel, "terminal")
         self.assertEqual(entry.accepted_at, s.ANSWERED_AT)
