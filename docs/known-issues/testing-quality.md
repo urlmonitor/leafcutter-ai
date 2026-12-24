@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-23'
+last_updated: '2026-12-24'
 components:
   - testing_quality
 related_docs:
@@ -55,7 +55,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`testing-quality/resolved/`](testing-quality/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 43** (0 blocker, 16 high, 27 low) · **Resolved: 16** (recounted from the directory 2026-12-23 after KI-TQ-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing was filed. Earlier count: recounted from the directory 2026-12-22 after KI-TQ-20261222-must-catch-names-the-test-breaker-cannot-prepare was filed. The count covers the three index buckets only, as the register's eval probe checks; three files filed 2026-12-21/22 carry an `open-medium-` name outside those buckets and are not in this figure. Earlier count: recounted from the directory 2026-12-14, after KI-TQ-007 was reclassified from blocker to medium on 2026-11-17; `medium` indexes as `low`)
+**Open: 44** (0 blocker, 16 high, 28 low) · **Resolved: 16** (recounted from the directory 2026-12-24 after KI-TQ-20261224-probe-only-listener-can-accept-a-second-connection was filed. Earlier count: recounted from the directory 2026-12-23 after KI-TQ-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing was filed. Earlier count: recounted from the directory 2026-12-22 after KI-TQ-20261222-must-catch-names-the-test-breaker-cannot-prepare was filed. The count covers the three index buckets only, as the register's eval probe checks; three files filed 2026-12-21/22 carry an `open-medium-` name outside those buckets and are not in this figure. Earlier count: recounted from the directory 2026-12-14, after KI-TQ-007 was reclassified from blocker to medium on 2026-11-17; `medium` indexes as `low`)
 
 ## Open
 
@@ -105,6 +105,7 @@ Fixed issues move to [`testing-quality/resolved/`](testing-quality/resolved/) an
 | `medium` | KI-TQ-20261222-allowlist-entry-for-a-test-that-never-runs-is-never-flagged — the known-failing allowlist flags an entry as stale only when its test passed in the run; an entry naming a test that never ran (renamed, deleted, deselected) is neither exempting nor flagged, so it sits in the list until its expiry date | [open-medium-ki-tq-20261222-allowlist-entry-for-a-test-that-never-runs-is-never-flagged.md](testing-quality/open-medium-ki-tq-20261222-allowlist-entry-for-a-test-that-never-runs-is-never-flagged.md) |
 | `medium` | KI-TQ-20261222-unlinked-test-can-still-downgrade-itself — the self-downgrade refusal added in TQ-100c-2 fires only when the covering AC is done; a test whose covers tag resolves to no AC (unlinked-enforced) keeps its xfail marker, pytest.xfail() call or bare skip, so the fail-safe state can be left silently | [open-medium-ki-tq-20261222-unlinked-test-can-still-downgrade-itself.md](testing-quality/open-medium-ki-tq-20261222-unlinked-test-can-still-downgrade-itself.md) |
 | `low` | KI-TQ-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing — the wrong-version gate's sweep runs at `--base-ref HEAD` (`fast-lane-ship.js:1730`, `wrong_version_gate.py:47`), so tests the same work committed earlier count as existing tests being edited (`consumer_sweep.py:228`); the work's real base passed; related to KI-TQ-20261024; graded medium | [open-low-ki-tq-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing.md](testing-quality/open-low-ki-tq-20261223-sweep-at-head-counts-the-work-s-own-committed-tests-as-existing.md) |
+| `low` | KI-TQ-20261224-probe-only-listener-can-accept-a-second-connection — the live-lane tests' stand-in database (`_live_lane_harness.py`, mode `probe_only`) closes its socket only after its first accept, so a second client can still be connected and `test_tq_600a_13_xxii` fails now and then in CI | [open-low-ki-tq-20261224-probe-only-listener-can-accept-a-second-connection.md](testing-quality/open-low-ki-tq-20261224-probe-only-listener-can-accept-a-second-connection.md) |
 
 ## Resolved
 
