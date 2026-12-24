@@ -3,7 +3,8 @@ MODULE: build_phases_standalone_agent
 GOAL: Install the standalone agent command in the consumer's private output root.
 BUSINESS CONTEXT: DK-700e-1 requires a movable install with no graph service.
 ARCHITECTURE: Deploy the contracts and standalone packages, their schemas and launchers.
-    The existing agent phase owns the compiled business analyst definition.
+    The existing agent phase owns the compiled business analyst definition. The run list and
+    status files are listed one by one, so a missing one fails the build by name.
 """
 from __future__ import annotations
 
@@ -14,6 +15,10 @@ from typing import Any
 
 # Explicit entry points ensure a missing package cannot turn into a successful empty glob.
 _REQUIRED = {
+    "kernel/standalone_agent/effective_rights.py",
+    *(f"kernel/standalone_agent/families/{name}.py" for name in (
+        "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
+        "build_authors", "build_case", "build_paths")),
     "kernel/__init__.py",
     "kernel/contracts/__init__.py",
     "kernel/contracts/work.py",
@@ -35,8 +40,26 @@ _REQUIRED = {
     "kernel/standalone_agent/ba_lint/ac_snapshot.py",
     "kernel/standalone_agent/ba_lint/ba_lint_loop.py",
     "kernel/standalone_agent/output.py",
+    # The run list and status (DK-900e-2): the command and what the run store loads.
+    "kernel/graphs/__init__.py",
+    "kernel/graphs/cli.py",
+    "kernel/graphs/record_fields.py",
+    "kernel/graphs/run_facts.py",
+    "kernel/graphs/run_history.py",
+    "kernel/graphs/run_control.py",
+    "kernel/graphs/run_states.json",
+    "kernel/graphs/run_workspaces.py",
+    "kernel/graphs/runtime.py",
+    "kernel/persistence/__init__.py",
+    "kernel/persistence/base.py",
+    "kernel/persistence/fsutil.py",
+    "kernel/persistence/run_store.py",
+    "kernel/observability/__init__.py",
+    "kernel/observability/correlation.py",
+    "kernel/observability/tracer.py",
 }
-_SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output")
+_SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output",
+            "build-assignment", "build-input", "testwriter-output", "coder-output")
 
 
 def _runtime_files(root: Path) -> dict[str, str]:
@@ -90,6 +113,8 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-24 [DK-900e-2-iv] Ship the decision run readers of the run list. (#DK-900e-2-iv)
+# 2026-12-24 [DK-900e-2] Ship the run command (kernel/graphs) and the run store with it. (#DK-900e-2)
 # 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
 # in each install. A missing provider module must be reported at build time.
 # 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.
@@ -103,3 +128,5 @@ def build_standalone_agent_runtime(
 #   (#DK-700f-1/graph-node-parity)
 # - 2026-12-22 12:00 [python-coder]: Required the lint loop, snapshot, lint and output
 #   modules so a missing one fails the build. (#DK-700f-5)
+# - 2026-12-24 12:04 [python-coder]: Ship the build roles' schemas and require the role-family and
+#   rights modules. (#DK-700a-5-xi)

@@ -95,6 +95,37 @@ class RunStoreContract(_Base):
             update={"cancel": CancelInfo(by="human:u", at=datetime.now(UTC))}))
         self.assertTrue(store.is_cancelled(RUN))
 
+    def test_list_interactions_reports_every_packet_and_whether_it_is_answered(self) -> None:
+        # covers: DK-900e-2
+        # angle: criterion
+        store = self.make_store()
+        store.create_run(_record())
+        store.create_run(_record("run-empty"))
+        answered_id, open_id = new_id("int"), new_id("int")
+        asked = [HumanQuestion(id=name, work_item_id=new_id("work"), question="q?",
+                               free_text_allowed=True, state_revision=0)
+                 for name in (answered_id, open_id)]
+        for packet in asked:
+            store.save_interaction(RUN, packet)
+        submission = InteractionSubmission(
+            run_id=RUN, interaction_id=answered_id, expected_state_revision=0,
+            actor=Actor(id="a", kind=ActorKind.HOST),
+            response_schema_id="leafcutter.options.v1", response={"options": []})
+        store.record_submission(SubmissionRecord(
+            run_id=RUN, interaction_id=answered_id, sha256="a" * 64, submission=submission))
+
+        found = [item if isinstance(item, tuple) else (item.packet, item.answered)
+                 for item in store.list_interactions(RUN)]
+        self.assertEqual(len(found), 2)
+        self.assertEqual({packet.id: answered for packet, answered in found},
+                         {answered_id: True, open_id: False})
+        self.assertEqual(list(store.list_interactions("run-empty")), [])
+        if isinstance(store, FileRunStore):
+            (store.run_dir(RUN) / "interactions" / "int-broken.json").write_text(
+                "{not json", encoding="utf-8")
+            with self.assertRaises(RunStoreCorrupt):
+                store.list_interactions(RUN)
+
 
 class TestMemoryRunStoreContract(RunStoreContract, unittest.TestCase):
     """The memory double satisfies the shared contract."""

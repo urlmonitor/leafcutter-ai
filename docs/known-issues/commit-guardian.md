@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-22'
+last_updated: '2026-12-24'
 components:
   - commit_guardian
 related_docs:
@@ -73,12 +73,13 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 91** (0 blocker, 35 high, 56 low) · **Resolved: 30** (recounted from the directory 2026-12-23, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings and KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals were both filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
+**Open: 93** (0 blocker, 36 high, 57 low) · **Resolved: 30** (recounted from the directory 2026-12-24 after KI-CG-20261224-ac-commit-checks-take-most-of-the-commit-time-limit was filed. Earlier count: recounted from the directory 2026-12-23, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings and KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals were both filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
 
 ## Open
 
 | Severity | Issue | File |
 |---|---|---|
+| `low` | KI-CG-20261224-ac-commit-checks-take-most-of-the-commit-time-limit — on a busy Windows machine a commit of four AC files was ended at the 1,800 s limit once and took about 26 minutes on the retry; `check_identifier_uniqueness`, `check_done_proof`, `check_ac_parent_covered_by` and `check_ac_limits` account for about 16 of them; graded medium | [open-low-ki-cg-20261224-ac-commit-checks-take-most-of-the-commit-time-limit.md](commit-guardian/open-low-ki-cg-20261224-ac-commit-checks-take-most-of-the-commit-time-limit.md) |
 | `low` | KI-CG-20260909-gate-root-files — `check-root-files` refuses 5 legitimate root files and matches `M`, so registering it makes `ruff.toml` and `LEAFCUTTER_VERSION` permanently uneditable (reclassified from blocker 2026-11-17: the `M` half is fixed by PR #857; five root files are still missing from the shipped allowlist) | [open-low-ki-cg-20260909-gate-root-files.md](commit-guardian/open-low-ki-cg-20260909-gate-root-files.md) |
 | `high` | KI-CG-001 — AC hooks are scoped to the git index, so parent-level drift is unreachable | [open-high-ki-cg-001.md](commit-guardian/open-high-ki-cg-001.md) |
 | `high` | KI-CG-006 — The pre-commit proof-of-done gate and the CI backstop disagree on what a valid tag is, in both directions | [open-high-ki-cg-006.md](commit-guardian/open-high-ki-cg-006.md) |

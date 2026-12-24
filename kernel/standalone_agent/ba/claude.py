@@ -19,7 +19,7 @@ from typing import Any
 
 from kernel.contracts.capability import Usage
 from kernel.standalone_agent.ba.records import Behavior, Proposal, render_proposals
-from kernel.standalone_agent.ba.claude_host import run_claude
+from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.parent_lookup import ParentMeta
@@ -99,7 +99,7 @@ def _drafts(raw: str, flow: FlowContext) -> dict[str, Behavior]:
     """Parse and self-check Claude's one criteria array against the selected node set."""
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         fail_output_rejected("Claude BA returned invalid JSON")
     if not isinstance(data, dict) or set(data) != {"criteria"} or not isinstance(data["criteria"], list):
         fail_output_rejected("Expected one Claude BA criteria array")
@@ -136,12 +136,8 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
         OutputRejectedError: If the response is malformed, incomplete, or over budget.
     """
     evidence = _evidence(context, flow, parent)
-    instructions = context.role.split("\n---\n", 1)[-1].strip()
-    if not instructions:
-        fail_admission("Installed business analyst instructions are empty")
-    response, usage = run_claude(
-        _FRAME + "\nInstalled role instructions:\n" + instructions + "\n" + _FRAME,
-        evidence, seconds=context.seconds, tokens=context.tokens,
+    response, usage = run_installed_role(
+        _FRAME, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
     )
     drafts = _drafts(response, flow)
     return render_proposals(list(flow.nodes), flow, parent, context.catalog["id"], drafts), usage

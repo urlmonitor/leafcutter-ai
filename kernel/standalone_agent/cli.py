@@ -9,6 +9,7 @@ BUSINESS CONTEXT: DK-700f-2. stdout carries exactly one JSON object matching
 ARCHITECTURE: A thin projection over kernel.standalone_agent.runner.run_assignment(); the
     launcher (owned by packaging) resolves install_root and calls main(argv, install_root=...)
     with argv starting at 'agent'. The workspace is always the caller's current directory.
+    Every command that does not start with 'agent' is handed to kernel.graphs.cli.
 """
 
 from __future__ import annotations
@@ -70,7 +71,7 @@ def _load_assignment(workspace: Path, input_path: str) -> dict[str, object]:
         fail_admission(f"input file '{input_path}' does not exist")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         fail_admission(f"input file '{input_path}' is not valid JSON: {exc}")
     if not isinstance(data, dict):
         fail_admission(f"input file '{input_path}' must contain a JSON object")
@@ -94,6 +95,10 @@ def main(argv: list[str], *, install_root: Path) -> int:
     Returns:
         int: 0 on success, 2/3/4 on the admission/provider/output refusal categories.
     """
+    if argv[:1] != ["agent"]:
+        from kernel.graphs.cli import main as run_command  # noqa: PLC0415  (lazy by design)
+
+        return run_command(argv, install_root=install_root)
     workspace = Path.cwd()
     provider = "scripted"
     try:
@@ -118,7 +123,7 @@ def main(argv: list[str], *, install_root: Path) -> int:
         _print_receipt("failed", provider, [], str(exc))
         return _EXIT_OUTPUT
 
-    files = sorted(proposal_files(result))
+    files = sorted(proposal_files(result, role))
     diagnostic = (
         "no credentials or model calls" if provider == "scripted"
         else result.usage[0].model_dump_json()
@@ -134,6 +139,8 @@ def main(argv: list[str], *, install_root: Path) -> int:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: Commands other than 'agent' go to the run command.
+#   (#DK-900e-2)
 # - 2026-12-21 [python-coder]: The stderr diagnostic line now reports the
 #   actual measured usage for a live provider instead of always claiming
 #   "no credentials or model calls" — that claim stays true only for the
