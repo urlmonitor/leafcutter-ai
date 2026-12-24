@@ -12,7 +12,7 @@ ARCHITECTURE: No scheduler imports here, so the scheduler package can import thi
 
 from __future__ import annotations
 
-import importlib
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -39,13 +39,27 @@ __all__ = ["FORBIDDEN_HOST_OPERATIONS", "RejectionCode", "SubmissionRejected", "
            "submission_hash", "submit_interaction"]
 
 
+def _load(home: str) -> ModuleType:
+    """Import one module of this package; never by a computed name."""
+    module: ModuleType
+    if home == "core":
+        from kernel.interaction import core as module
+    elif home == "ledger":
+        from kernel.interaction import ledger as module
+    elif home == "packets":
+        from kernel.interaction import packets as module
+    else:
+        from kernel.interaction import submissions as module
+    return module
+
+
 def __getattr__(name: str) -> Any:
     """Import the defining module on first use of an exported name (PEP 562)."""
     home = _HOMES.get(name)
     if home is None:
         message = f"module {__name__!r} has no attribute {name!r}"
         raise AttributeError(message)
-    value = getattr(importlib.import_module(f"{__name__}.{home}"), name)
+    value = getattr(_load(home), name)
     globals()[name] = value
     return value
 
@@ -53,6 +67,8 @@ def __getattr__(name: str) -> Any:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 17:10 [python-coder]: Plain imports instead of importlib; no kernel module may import
+#   by a computed name. (#DK-900f-5/core)
 # - 2026-12-24 12:15 [python-coder]: Lazy re-exports: `core` loads no adapter. (#DK-900f-5/core)
 # - 2026-09-30 23:59 [python-coder]: Split into packets, submissions, results and ledger so every
 #   file stays well under the size cap and only `ledger` touches the graph and the run store.
