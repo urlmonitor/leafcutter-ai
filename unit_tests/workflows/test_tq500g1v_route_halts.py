@@ -141,7 +141,7 @@ def test_resumed_drive_recovers_before_test_breaker_reads():
     assert labels.count(fx.RECOVER) == 1, f"a resumed drive recovers exactly once, recorded labels: {labels}"
     assert labels.index(fx.RECOVER) < labels.index(fx.LIST) < labels.index(fx.BREAKER), labels
     recover = fx.calls(resumed, fx.RECOVER)[0]
-    assert re.search(r"wrong_version_runner\.py\s+recover\b", fx.command_of(recover)), fx.command_of(recover)
+    assert re.search(r"wrong_version_runner\.py\"?\s+recover\b", fx.command_of(recover)), fx.command_of(recover)
     assert fx.WORKTREE in str(recover.prompt), "recover is not run in the worktree"
     bad = fx.run_lane({fx.RECOVER: fx.recover_reply(ok=False)}, created=False)
     assert len(fx.calls(bad, fx.RECOVER)) == 1, f"recover was not dispatched: {fx.labels_of(bad)}"

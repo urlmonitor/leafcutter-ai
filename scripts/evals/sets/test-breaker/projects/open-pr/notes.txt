@@ -1,0 +1,2 @@
+This project pushes a branch and opens its pull request.
+The account is checked before anything is pushed.

@@ -31,6 +31,7 @@ import produced_tests_db as db_kinds
 import produced_tests_mutants as mutants
 import produced_tests_runs as runs
 import sql_test_writer_eval
+import test_breaker_eval
 from produced_tests_runs import RowContext, SandboxError
 
 logger = logging.getLogger("run_agent_eval")
@@ -253,6 +254,7 @@ KINDS: dict[str, Callable[[RowContext, dict], dict]] = {
     **db_kinds.KINDS,
     **sql_test_writer_eval.KINDS,
     **designer_eval.KINDS,
+    **test_breaker_eval.KINDS,
 }
 HALF_OF = {"wrong_version_run": "test", "report_lists_wrong_version": "report"}
 
@@ -301,3 +303,8 @@ def score_row(row: dict[str, Any], output_dir: Path, work_dir: Path, *, repo_roo
         score["judge"] = judge(ctx.report, expected["rubric"])
         score["passed"] = score["passed"] and bool(score["judge"].get("passed", score["judge"].get("verdict") == "pass"))
     return {"id": row["id"], "negative": bool(expected.get("negative")), "score": score}
+
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-24 09:07 [python-coder]: Registered the test-breaker kinds. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxxvii)

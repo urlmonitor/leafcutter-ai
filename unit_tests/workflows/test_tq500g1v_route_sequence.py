@@ -49,8 +49,8 @@ def test_fast_lane_wrong_version_sequence_runs_after_green_and_review_before_com
     assert order == sorted(set(order)), f"wrong dispatch order, recorded labels: {labels}"
     assert (listing.agent_type, finish.agent_type, breaker.agent_type) == (fx.EXECUTOR, fx.EXECUTOR, "test-breaker")
     list_cmd, finish_cmd = fx.command_of(listing), fx.command_of(finish)
-    assert re.search(r"wrong_version_writer\.py\s+list\b", list_cmd), list_cmd
-    assert re.search(r"wrong_version_gate\.py\s+finish\b", finish_cmd), finish_cmd
+    assert re.search(r"wrong_version_writer\.py\"?\s+list\b", list_cmd), list_cmd
+    assert re.search(r"wrong_version_gate\.py\"?\s+finish\b", finish_cmd), finish_cmd
     for cmd in (list_cmd, finish_cmd):
         assert fx.flag(cmd, "ac-ids") == fx.AC, cmd
         assert fx.flag(cmd, "ac-root") == AC_STORE, cmd

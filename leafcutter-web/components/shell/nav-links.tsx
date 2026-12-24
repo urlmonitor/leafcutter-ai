@@ -23,12 +23,14 @@ import {
   Route,
   Zap,
   ShieldCheck,
+  ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const NAV = [
   { href: "/", label: "Pulse", icon: Activity, desc: "Project health at a glance" },
   { href: "/now", label: "Now & Next", icon: Zap, desc: "In flight + what builds next" },
+  { href: "/runs", label: "Runs", icon: ListChecks, desc: "What each run is doing and waits for" },
   { href: "/atlas", label: "AC Atlas", icon: GitBranch, desc: "How acceptance criteria connect" },
   { href: "/flows", label: "Flows", icon: Route, desc: "Product truth, coloured by build status" },
   { href: "/roadmap", label: "Roadmap", icon: MapIcon, desc: "Phases & what's next" },

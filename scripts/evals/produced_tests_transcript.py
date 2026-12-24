@@ -5,7 +5,8 @@ GOAL: Read the Bash commands out of a claude stream-json transcript, and run an 
 BUSINESS CONTEXT: TQ-200d-4. The test runner writes no files, so "it used no address of its own"
     cannot be read off a produced file. It is read off the commands the agent ran, which only the
     stream-json transcript carries. The final report is never the evidence for those checks.
-ARCHITECTURE: ``bash_calls`` (and ``bash_commands`` over it) is pure and is what the scorer uses on a recorded transcript.
+ARCHITECTURE: ``bash_calls`` (and ``bash_commands`` over it) is pure and is what the scorer uses on a recorded transcript,
+    as are ``tool_names``, ``write_paths`` and ``names_a_model`` (TQ-500g-1-xxxvii).
     ``invoke_with_transcript`` is the live counterpart: the produced-tests mode's own invoker
     (OQ-7), so run_agent_eval.invoke_agent_writer is unchanged. It takes the harness's error type
     so this module imports nothing from run_agent_eval.
@@ -83,6 +84,28 @@ def bash_commands(text: str) -> list[str]:
     return [call.command for call in bash_calls(text)]
 
 
+def _tool_uses(text: str) -> list[dict]:
+    """Every tool_use block of the assistant messages of a transcript, in order."""
+    return [b for e in _events(text) for b in _blocks(e, "assistant") if b.get("type") == "tool_use"]
+
+
+def tool_names(text: str) -> list[str]:
+    """The name of every tool called in a stream-json transcript, in order. Pure."""
+    return [str(b.get("name")) for b in _tool_uses(text)]
+
+
+def write_paths(text: str) -> list[str]:
+    """The ``file_path`` of every Write call of a stream-json transcript, in order. Pure."""
+    paths = [(b.get("input") or {}).get("file_path") for b in _tool_uses(text) if b.get("name") == "Write"]
+    return [p for p in paths if isinstance(p, str)]
+
+
+def names_a_model(text: str) -> bool:
+    """True when an assistant message of the transcript names the model that wrote it. Pure."""
+    messages = [e.get("message") for e in _events(text) if e.get("type") == "assistant"]
+    return any(isinstance(m, dict) and isinstance(m.get("model"), str) and bool(m["model"]) for m in messages)
+
+
 def result_event(text: str) -> dict | None:
     """The transcript's last ``result`` event, or None when it has none. Pure."""
     found = [e for e in _events(text) if e.get("type") == "result"]
@@ -118,3 +141,8 @@ def invoke_with_transcript(system_prompt: str, user_input: str, model: str, time
         logger.warning(msg)
         raise error(msg)
     return reply, stdout
+
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-24 09:07 [python-coder]: Added readers for all tool names, Write paths and the model name, so a run cannot hide a non-Bash tool. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxxvii)

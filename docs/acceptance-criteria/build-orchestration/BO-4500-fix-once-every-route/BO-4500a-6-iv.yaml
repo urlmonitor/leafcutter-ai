@@ -1,0 +1,221 @@
+id: BO-4500a-6-iv
+title: "A check that fails or changes files during a merge neither ends the merge nor costs the commit its second parent"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-6.yaml"
+criteria: |
+  Given a merge of main into feature/x is in progress, main having changed new.py and shared.py,
+  And a caller names both files, and a check that only judges fails on new.py,
+  When the shared commit step finishes,
+  Then the answer is hook_failed and no commit is recorded,
+  And the merge is still in progress on the same incoming commit, with new.py and shared.py still
+    staged as they were before the call.
+
+  Given the cause of that failure has been corrected,
+  When the caller makes the same call again and every check passes,
+  Then the answer is committed and the new commit has two parents and holds both files.
+
+  Given the same merge, and a fixing check that rewrites new.py once and then passes,
+  When the caller names both files,
+  Then the answer is committed, exactly one new commit exists on feature/x, it has two parents,
+    and it holds the rewritten new.py and main's shared.py.
+
+  Given the same merge, and a check that regenerates and stages docs/INDEX.md, which the caller did
+    not name and main did not change,
+  When the caller names both files and every check passes,
+  Then the answer is committed and lists docs/INDEX.md as changed by a check and not committed,
+  And the new commit has two parents, holds new.py and shared.py, and does not change
+    docs/INDEX.md.
+depends_on: [BO-4500a-6, BO-4500a-1-iii, BO-4500a-3]
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-3.yaml
+    relationship: related
+    status: exists
+    relevance: "Bounded fix-and-retry. Each retry must still be the same merge."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-1-iii.yaml
+    relationship: related
+    status: exists
+    relevance: "A file a check stages outside the list is dropped from the commit; dropping it must keep both parents."
+  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261012-merge-precommit-checks-conflicts-only-and-file-size-times-out.md
+    relationship: related
+    status: exists
+    relevance: "During a merge, pre-commit shows ordinary checks only the conflicted files. Limits which checks can fail on new.py; not fixed here."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_changes.py
+    state: existing
+it_requirements:
+  - >-
+    Every commit the step leaves on the branch during an operation has exactly the parents git
+    would record for that operation, however often the checks were re-run and whether or not an
+    unlisted file was dropped afterwards. At no moment that another process can observe does the
+    branch point to a commit without the second parent.
+  - >-
+    The operation ends only together with a recorded commit. Every hook_failed or refused answer,
+    including check_unsettled and step_timed_out, leaves it in progress on the same incoming
+    commit.
+  - >-
+    On hook_failed the entries the operation had staged for the named files are restored to what
+    they were before the call. This is the existing rule that no named file is left staged BY THE
+    CALL (BO-4500a-3), applied to entries that were already staged.
+  - >-
+    Coverage (BO-4500a-6) also holds for the recorded commit: neither a re-run nor the dropping of
+    an unlisted file may remove a brought-in file from it.
+  - >-
+    The retry ceiling, autofixed and unlisted_changes keep their present meaning. No new code or
+    key is added.
+  - >-
+    KNOWN LIMIT, NOT CHANGED HERE. During a merge, pre-commit hands an ordinary check only the
+    conflicted files (KI-CG-20261012). The step adds no check and does not widen what a check
+    sees, so the failing and fixing checks of the criteria are ones that do look at new.py during
+    a merge.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is hook_failed and no commit is recorded
+    needs_test: true
+    reason: "A failed check must block a merge commit just as it blocks an ordinary one."
+  - clause: >-
+      the merge is still in progress on the same incoming commit, with new.py and shared.py still
+      staged as they were before the call
+    needs_test: true
+    reason: "Losing the merge state or the staged entries on a failure would force the person to redo the merge."
+  - clause: >-
+      the answer is committed and the new commit has two parents and holds both files
+    needs_test: true
+    reason: "The merge must be finishable after a failure, still as a real merge."
+  - clause: >-
+      the answer is committed, exactly one new commit exists on feature/x, it has two parents, and
+      it holds the rewritten new.py and main's shared.py
+    needs_test: true
+    reason: "The re-run after a fixing check is one of the two places where the second parent can get lost."
+  - clause: >-
+      the answer is committed and lists docs/INDEX.md as changed by a check and not committed
+    needs_test: true
+    reason: "The caller has to learn about a file a check changed, during a merge as well."
+  - clause: >-
+      the new commit has two parents, holds new.py and shared.py, and does not change
+      docs/INDEX.md
+    needs_test: true
+    reason: "Dropping an unlisted file rewrites the recorded result and is the other place where the second parent can get lost."
+test_spec:
+  - name: test_failed_check_keeps_the_merge_and_the_retry_completes_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A judging hook fails on new.py while a flag file in the scratch directory exists: hook_failed, HEAD unchanged."
+    proves_clause: "the answer is hook_failed and no commit is recorded"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_failed_check_keeps_the_merge_and_the_retry_completes_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "MERGE_HEAD and the `git ls-files -s` lines of new.py and shared.py are unchanged."
+    proves_clause: "the merge is still in progress on the same incoming commit, with new.py and shared.py still staged as they were before the call"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_failed_check_keeps_the_merge_and_the_retry_completes_it
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Flag removed, same call: committed, two parents, both files equal main's."
+    proves_clause: "the answer is committed and the new commit has two parents and holds both files"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_fixing_check_rerun_records_one_two_parent_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Hook rewrites new.py on its first run and fails, then passes: committed, `git rev-list --count HEAD^1..HEAD --first-parent` is 1, two parents, rewritten new.py and main's shared.py."
+    proves_clause: "the answer is committed, exactly one new commit exists on feature/x, it has two parents, and it holds the rewritten new.py and main's shared.py"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_file_staged_by_a_check_is_dropped_from_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Hook rewrites docs/INDEX.md and `git add`s it: committed, unlisted_changes == ['docs/INDEX.md']."
+    proves_clause: "the answer is committed and lists docs/INDEX.md as changed by a check and not committed"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_file_staged_by_a_check_is_dropped_from_the_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "HEAD has two parents, new.py and shared.py equal main's, and `git diff --quiet HEAD^1 HEAD -- docs/INDEX.md` succeeds. Today `diff-tree` prints nothing for a merge commit, so the stray stays."
+    proves_clause: "the new commit has two parents, holds new.py and shared.py, and does not change docs/INDEX.md"
+    code_file: templates/scripts/commit_changes.py
+    must_catch:
+      - "revert the fix"
+      - "list the new commit's files with diff-tree without comparing against the first parent"
+      - "rewrite the commit without the unlisted file with only the first parent"
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: templates/scripts/commit_changes.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It builds the private index, records the commit, drops unlisted files and answers, which is the behaviour the criteria change."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_changes.py
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500a-6
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused as refused / policy_operation_paths_missing. Answer keys: operation (string merge |
+      cherry-pick | revert, or null) and missing_paths (sorted list of repo-relative POSIX path
+      strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py.
+  - ac_id: BO-4500a-3
+    contract: "Checks always run; a fixing check gets a bounded number of retries."
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Two existing behaviours touch the commit after it is first attempted: the retry after a fixing
+  check, and dropping a file the caller did not name. Either can lose the second parent, and main
+  would then no longer count as merged.
+
+  Wrong versions this catches: the retry or the drop records a one-parent commit; a failed check
+  clears the merge.
