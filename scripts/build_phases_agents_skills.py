@@ -63,6 +63,7 @@ from typing import Any
 import agent_grant_delivery_gate as _grants
 import agent_preparation_delivery as _prep
 import project_ability_slots as _slots
+import skill_access as _access
 from build_capability_merge import (
     detect_skill_local_changes,
     propagate_capability_winner,
@@ -276,9 +277,9 @@ def build_agents(target_root: Path, config: dict[str, Any],
     _grants.note_agents_source(agents_template_dir)  # AR-300a: the grant-delivery gate reads declarations from here
     _slots.configure(target_root / "skills", agents_template_dir)  # AR-400d: the project's abilities area + marked ids
 
-    # Load registry once for the whole phase (ticket 29)
     agents_list = _load_registry(_bp.REGISTRY_PATH)
     skills_root = _bp.SKILLS_TEMPLATE_DIR if _bp.SKILLS_TEMPLATE_DIR.exists() else None
+    _access.configure(skills_root, _bp.PACKAGE_ROOT)  # KM-400g-5
 
     platforms = config.get("platforms", {
         "claude": True,

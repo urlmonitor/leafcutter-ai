@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-22'
-last_updated: '2026-12-22'
+last_updated: '2026-12-23'
 components:
   - ac_driven_dev
   - build_orchestration
@@ -24,10 +24,12 @@ related_docs:
   success for work it never did, and its `acs_written` names another run's records. A caller
   that trusts the payload moves on with no requirements authored.
 - **Status:** open, no AC.
-- **Occurrences:** 1, 2026-12-22, `ac/bo-4500d-6-routes-call-catch-up` after merging
+- **Occurrences:** 2. First: 2026-12-22, `ac/bo-4500d-6-routes-call-catch-up` after merging
   `origin/fastlane/bo-4500d`. Worked around by dispatching business-analyst, it-po and
   test-designer directly and committing each stage from the main loop.
-- **First seen:** 2026-12-22 · **Last seen:** 2026-12-22
+  Second: `ac/human-work-hub`, which had merged two branches with stage commits of other runs.
+  Worked around by excluding those branches in a session copy of the workflow script.
+- **First seen:** 2026-12-22 · **Last seen:** 2026-12-23
 - **Where:** on `origin/main` `65c57796e`, `templates/workflows-js/plan-feature.js`:
   - `:730-787` (`scanCommittedStages`): runs `git log --oneline origin/main..HEAD` and adds a
     stage key for every subject matching `plan-feature(<STAGE>`. It does not read the

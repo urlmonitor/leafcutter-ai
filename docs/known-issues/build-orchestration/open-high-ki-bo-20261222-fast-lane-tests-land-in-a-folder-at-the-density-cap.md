@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-22'
-last_updated: '2026-12-22'
+last_updated: '2026-12-23'
 components:
   - build_orchestration
 related_docs:
@@ -36,7 +36,7 @@ related_docs:
   unit_tests/ac_store/" (`TQ-700d-3` `d52753a04`, `d-2` `363f08b65`, `a-4` `eba9935cc`, `a-3`
   `704512865`, `a-2` `5b7b81cfa`, `e-3` `90f158443`, `d-1` `ff147ebb8`). Those runs would have
   hit this at commit.
-- **First seen:** 2026-12-21 · **Last seen:** 2026-12-22
+- **First seen:** 2026-12-21 · **Last seen:** 2026-12-23
 - **Where** (at `origin/main` `5a3a0429c`):
   - `scripts/ac_store/design_prepass.py:131-144` — `named_test_dirs()`: the pre-pass `test_dirs`
     are the existing `test_spec` target_dirs plus `<test-root>/<parent dir name>` for every
@@ -51,6 +51,24 @@ related_docs:
     only a warning.
   - `templates/workflows-js/fast-lane-ship.js:1770-1800` (commit phase: `mark_done`, then the
     commit) and `:1826-1832` (on a failed commit, roll every claim back to `todo`).
+
+## Occurrence 2026-12-23 (DK-700f-5): new code modules too, not only tests
+
+Fast-lane run `DK-700f-5` (merged as PR #1583, `897075e09`), Windows. `check-folder-density`
+refused the lane's commit for two folders, at 17 and 21 files against the limit of 15, and a
+restructuring pass had to move the new files into sub-folders before the commit went through.
+The merged commit has them in `kernel/standalone_agent/ba_lint/` (3 modules and `__init__.py`)
+and `unit_tests/standalone_agent/dk_700f_5/` (7 files and `__init__.py`).
+
+This widens the entry beyond test directories. The records named flat paths for the **code**
+as well: at authoring (`79fb5c70e`, PR #1541) `DK-700f-5.yaml` declared
+`kernel/standalone_agent/ba_lint_loop.py` and `DK-700f-5-i.yaml` declared
+`kernel/standalone_agent/ac_snapshot.py` (`declared_files`, `state: to_be_created`), and every
+`test_spec` of the set had `target_dir: unit_tests/standalone_agent/`. Just before the merge both
+`kernel/standalone_agent/` and `unit_tests/standalone_agent/` held exactly 15 non-markdown files
+(counted at `897075e09^1`), so any new file in either was refused. Nothing in the technical
+planner's `declared_files`, the test design or the lane plans a sub-folder for a set of new
+modules up front. **Not verified:** which of the two folders was at 17 and which at 21.
 
 ## Symptom
 

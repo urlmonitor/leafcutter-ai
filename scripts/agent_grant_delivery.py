@@ -31,6 +31,8 @@ DECISION HISTORY
   (``project_ability_slots.is_not_installed``: project-supplied, shipped by no package, absent from
   the project) is withheld from the expected set, so the build that states "not installed" does not
   refuse itself as ``short-section`` / ``undelivered``. (#AR-400d-2)
+- 2026-12-23 [main-session/KM-400g-5]: A grant whose access is missing (``skill_access``) is not expected;
+  a leftover row for it is a finding. (#KM-400g-5)
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ from typing import Any
 from agent_ability_accounts import find_accounts
 from agent_ability_verdict import normalize_entries
 from project_ability_slots import is_not_installed
+from skill_access import offered
 from template_compiler import parse_frontmatter
 
 _log = logging.getLogger(__name__)
@@ -121,7 +124,7 @@ def verify_grants_delivered(
         The ADR-037 verdict described in the module docstring; never raises on an
         empty or short population -- it returns ``ok: False``.
     """
-    entries = {stem: normalize_entries(raw) for stem, raw in declarations.items()}
+    entries = {stem: offered(normalize_entries(raw)) for stem, raw in declarations.items()}
     granted = {stem: e for stem, e in entries.items() if e}
     known = set(known_skill_ids) | {i["skill_id"] for e in granted.values() for i in e}
     expected = {stem: _expected(e, set(known_skill_ids)) for stem, e in granted.items()}
@@ -139,7 +142,7 @@ def verify_grants_delivered(
             findings.extend(found)
             if not found:
                 complete, no_section = complete + bool(want | withheld), no_section + (not (want | withheld))
-    sides = [side for side, empty in (("compiled_prompts", inspected == 0), ("declarations", not granted)) if empty]
+    sides = [side for side, empty in (("compiled_prompts", inspected == 0), ("declarations", not any(declarations.values()))) if empty]
     findings.extend({"kind": "empty-population", "side": side} for side in sides)
     if inspected < expected_prompt_count:
         findings.append({"kind": "short-population", "inspected": inspected, "expected": expected_prompt_count})

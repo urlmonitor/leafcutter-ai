@@ -107,6 +107,7 @@ flowchart TD
 | Skill | Mode | Condition |
 |-------|------|-----------|
 | `knowledge-query` | conditional | Use when you need to search a keyword across agents, skills, docs and ADRs for component context. |
+| `graph-query` | conditional | When you need the tests or dependents of a requirement, the requirements below it, or the decisions of a component, ask the graph yourself before searching files. Open searches still go where your instructions send them. |
 ---
 
 ## Configuration

@@ -6,9 +6,10 @@ created: '2026-10-01'
 components:
 - knowledge_management
 - decision_kernel
-last_updated: '2026-10-14'
+last_updated: '2026-12-23'
 description: Run scoped repository queries and inspect answer completeness, evidence and observation delivery.
 related_docs:
+- docs/how-to/ask-the-project-graph.md
 - docs/reference/neo4j-native-queries.md
 - docs/reference/knowledge-retrieval-answers.md
 - docs/architecture/adrs/ADR-062-standalone-knowledge-retrieval.md
@@ -17,7 +18,7 @@ related_docs:
 ---
 # How to run standalone knowledge indexing and retrieval
 
-Run commands from the trusted Leafcutter checkout. Indexed Git objects are data, never executable parsers. Architecture and source rules: [ADR-062](../architecture/adrs/ADR-062-standalone-knowledge-retrieval.md), [Stage 0](../analysis/2026-10-01-knowledge-retrieval-stage0.md), [component](../architecture/components/knowledge-retrieval.md).
+For tests of a requirement, ADRs of a component, dependents or a requirement tree, one command is enough: [ask the project graph](ask-the-project-graph.md). Run commands from the trusted Leafcutter checkout. Indexed Git objects are data, never executable parsers. Architecture and source rules: [ADR-062](../architecture/adrs/ADR-062-standalone-knowledge-retrieval.md), [Stage 0](../analysis/2026-10-01-knowledge-retrieval-stage0.md), [component](../architecture/components/knowledge-retrieval.md).
 
 ## Prerequisites
 

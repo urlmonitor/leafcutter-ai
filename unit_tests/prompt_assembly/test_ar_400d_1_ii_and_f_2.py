@@ -41,7 +41,7 @@ from _ar_300ad_support import SCRIPTS_DIR, ability_rows, source_templates  # noq
 
 MACRO = "__ticket_phase_agents__"
 # python-coder's remaining grants, which must be untouched by the deletion.
-PYTHON_CODER_GRANTS = {"signoff", "doc-enforcer", "complexity-reduction"}
+PYTHON_CODER_GRANTS = {"signoff", "doc-enforcer", "complexity-reduction", "graph-query"}  # graph-query: KM-400g-5-i
 # ticket-supervisor's compiled hand-off set BEFORE the AR-400f-2 change. HARD-CODED: captured on
 # 2026-10-14 from the real compile (compile_agent_template over templates/agents/ticket-supervisor.md
 # with config/agent_registry.json's agents) of the current tree; sorted. llm-expert appears once.
