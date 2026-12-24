@@ -14,6 +14,10 @@ from typing import Any
 
 # Explicit entry points ensure a missing package cannot turn into a successful empty glob.
 _REQUIRED = {
+    "kernel/standalone_agent/effective_rights.py",
+    *(f"kernel/standalone_agent/families/{name}.py" for name in (
+        "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
+        "build_authors", "build_case", "build_paths")),
     "kernel/__init__.py",
     "kernel/contracts/__init__.py",
     "kernel/contracts/work.py",
@@ -35,10 +39,6 @@ _REQUIRED = {
     "kernel/standalone_agent/ba_lint/ac_snapshot.py",
     "kernel/standalone_agent/ba_lint/ba_lint_loop.py",
     "kernel/standalone_agent/output.py",
-    "kernel/standalone_agent/effective_rights.py",
-    *(f"kernel/standalone_agent/families/{name}.py" for name in (
-        "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
-        "build_authors", "build_case", "build_paths")),
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output",
             "build-assignment", "build-input", "testwriter-output", "coder-output")
