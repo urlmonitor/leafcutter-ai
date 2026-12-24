@@ -29,7 +29,7 @@ export const meta = {
   name: 'quick-fix',
   description: 'Fast bug-fix: self-isolation, AC creation, strict red/green TDD with mutation proof, fix, commit, changelog, PR',
   phases: [
-    { title: 'Guards', detail: 'Locate a usable worktree or create one, then check the target file is clean' },
+    { title: 'Guards', detail: 'Get a workspace, check the install holds the catch-up step, then check the target file is clean' },
     { title: 'AC Creation', detail: 'Write AC YAML into the hierarchical store and back-link its parent' },
     { title: 'Red Phase', detail: 'test-writer creates failing test, verified red under AC_ENFORCE_STRICT=1' },
     { title: 'Fix', detail: 'python-coder applies targeted fix to single file' },
@@ -250,7 +250,31 @@ const activeBranch = workspaceBranch(workspace.answer)
 const selfIsolated = true
 log(`Workspace ready: ${worktreeRoot} on ${activeBranch || '(branch not reported)'}.`)
 
-// Step 0b — uncommitted-changes guard, anchored to the established worktree.
+// Step 0b — BO-4500d-6-iv: the catch-up step Phase 6b needs, looked for before any costly phase. The folder is
+// Phase 6b's own (the resolver caches it) and is only LISTED. Only positive evidence stops the run: a listing
+// without a name, or a failed `ls`. No answer is logged and Phase 6b still fails closed. No fallback copy.
+const earlyMaker = await resolveRepoAnchoredMakerPath('Guards', '{{config.output_root}}')
+const earlyScripts = earlyMaker.ok ? earlyMaker.path.replace(/\/worktree\.py$/, '') : ''
+const earlyListing = earlyMaker.ok
+  ? shellStepReply(await shellStepDispatch(`ls ${makerQuote(earlyScripts)}`, 'catch-up-precheck', 'Guards'), 'the catch-up precheck')
+  : earlyMaker
+// A failed `ls` says why; a non-zero status with no output at all is no listing answer.
+const earlySaid = !earlyListing.ok ? '' : (earlyListing.exit_status === 0 ? earlyListing.stdout : earlyListing.stderr || earlyListing.stdout).trim()
+if (!earlySaid) {
+  log(`Catch-up precheck gave no answer (${earlyListing.reason || 'empty reply'}); going on. The catch-up point before the push still checks.`)
+} else {
+  const listed = earlyListing.exit_status === 0 ? earlyListing.stdout.split(/\s+/) : []
+  const missing = ['sync_with_main.py', 'sync_with_main_answer.py'].filter((name) => !listed.includes(name))
+  if (missing.length) {
+    return blocked('Guards',
+      `The project's install cannot run the catch-up step: ${earlyScripts} is missing ${missing.join(' and ')}` +
+      (earlyListing.exit_status === 0 ? '' : ` (listing it exited ${earlyListing.exit_status}: ${earlySaid})`) +
+      '. Remedy: rebuild that install with build.py, then run /quick-fix again. Nothing has been started.',
+      { halt_reason: 'catch_up_step_missing', scripts_folder: earlyScripts, missing_files: missing })
+  }
+}
+
+// Step 0c — uncommitted-changes guard, anchored to the established worktree.
 const guardResult = await agent(
   `You are the guard-check phase of /quick-fix, operating in the worktree established by the
 isolation phase. Use single, simple commands only.

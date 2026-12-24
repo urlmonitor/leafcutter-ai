@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-23'
-last_updated: '2026-12-23'
+last_updated: '2026-12-24'
 components:
   - decision_kernel
 related_docs:
@@ -16,7 +16,7 @@ related_docs:
 
 # KI-DK-20261223-manifest-conflict-after-publish-leaves-a-false-accepted — publish, then raise, then a false "accepted"
 
-> Filed 2026-12-23. Index: [decision-kernel.md](../decision-kernel.md).
+> Filed 2026-12-23. Index: [decision-kernel.md](../../decision-kernel.md).
 > Filename severity is the three-level index bucket (`high`); the original grading is the
 > `**Severity:**` line below.
 
@@ -24,7 +24,7 @@ related_docs:
   after the batch is already published, and the next run reports `accepted` for an output
   directory whose repair manifest is not the one for that batch. The manifest's presence is the
   loop's own "publication complete" marker, so the false state is invisible to the loop.
-- **Status:** open, no AC. Review follow-up **M-2** of `DK-700f-5` (PR #1583).
+- **Status:** **RESOLVED 2026-12-24** by `DK-700f-5-v` (commit `d3257b1ab`): `_run_round` refuses a `repair-manifest.json` already present before a round, and a resumed run accepts a present manifest only when its `repairs` equal the accepted round's. Verified by `unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_v_foreign_manifest.py`, red without the fix and green with it under `AC_ENFORCE_STRICT=1`. Originally review follow-up **M-2** of `DK-700f-5` (PR #1583).
 - **Occurrences:** 0 observed in a live run. Found in review and verified by reading the code.
 - **First seen:** 2026-12-23 · **Last seen:** 2026-12-23
 - **Where** (`origin/main` `6130ee68f`):
