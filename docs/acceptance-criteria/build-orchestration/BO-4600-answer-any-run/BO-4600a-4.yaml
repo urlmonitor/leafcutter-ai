@@ -1,0 +1,160 @@
+id: BO-4600a-4
+title: "A failure waiting on you is shown on the Atlas run screen with the failed step, what went wrong, its files and exactly the answers its question offers"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-4d1a waits at the failure gate because its step author-ba
+    returned a partial result: cause "partial result", code partial_batch, attempt 1, remedy
+    "Two of three planned criteria were written; accept them, redraft, retry or cancel.", and the
+    file author-ba/attempt-1/result.json,
+  And the run's failure-gate question offers the answers retry, redraft, accept partial and
+    cancel,
+  When the person opens the run on the Atlas run screen,
+  Then the screen shows the step author-ba, the cause partial result with code partial_batch,
+    attempt 1, the remedy in full and the file path,
+  And it shows exactly the four answers the question offers, in the order the question lists
+    them, and no other answer,
+  And when the same run's question offers only redraft and cancel, the screen shows exactly
+    those two answers.
+depends_on:
+  - BO-4600a
+  - BO-4600a-3
+  - BO-4600e-1
+  - BO-4600e-5
+  - DK-900f-5-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch failureGate (screen plan-feature-gate-review): 'the person sees the named failure and its files and answers ... with only the answers that fit that failure offered'. Its partial-result example is the run here."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+    relevance: "Sections 9.1 (M2 answers) and 9.3 (which answers each failure kind allows)."
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "The open NodeFailure on the run (node, kind, code, attempt, handling, remedy, artifact_paths) in run status."
+  - ac_id: BO-4600e-5
+    contract: "The failure-gate question and the answers it offers for the failure's kind."
+  - ac_id: BO-4600a-3
+    contract: "The question card offering only the question's offered answers."
+declared_files:
+  - path: leafcutter-web/components/runs/failure-panel.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/question-card.tsx
+    state: to_be_created
+it_requirements:
+  - "The failure fields (node, kind, code, attempt, remedy, artifact_paths) are rendered from the open NodeFailure in run status exactly as recorded; Atlas derives no field and maps no failure kind to answers itself (ADR-084 sections 9.2 and 9.3; the answer sets are BO-4600e-5's)."
+  - "The offered answers are the question's own list in its order, rendered through the same answer controls as BO-4600a-3; no answer list is hard-coded for the failure gate."
+  - "The failure's files are run-folder paths and are shown as plain text; Atlas opens no file in the run folder for this view."
+  - "The remedy is shown in full, as plain text."
+test_intent:
+  - clause: >-
+      the screen shows the step author-ba, the cause partial result with code partial_batch, attempt 1, the remedy in full and the file path
+    needs_test: true
+    reason: "Each field comes from the typed failure record, and a renderer that shows only the message would hide the code, attempt and files."
+  - clause: >-
+      it shows exactly the four answers the question offers, in the order the question lists them, and no other answer
+    needs_test: true
+    reason: "A failure gate with a fixed answer list in Atlas would offer answers the gate refuses."
+  - clause: >-
+      when the same run's question offers only redraft and cancel, the screen shows exactly those two answers
+    needs_test: true
+    reason: "The second offer list is what tells a data-driven renderer apart from one that hard-codes the four answers."
+test_spec:
+  - name: test_failure_panel_shows_step_cause_code_attempt_remedy_and_file
+    target_dir: leafcutter-web/__tests__/bo-4600a-4/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "From an open NodeFailure for author-ba (kind partial result, code partial_batch, attempt 1, the full remedy, author-ba/attempt-1/result.json) the panel shows every field as recorded; the file path is plain text with no anchor and no file is read."
+    proves_clause: "the screen shows the step author-ba, the cause partial result with code partial_batch, attempt 1, the remedy in full and the file path"
+    code_file: leafcutter-web/components/runs/failure-panel.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_failure_gate_offers_exactly_the_four_listed_answers_in_order
+    target_dir: leafcutter-web/__tests__/bo-4600a-4/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A question offering retry, redraft, accept partial and cancel renders exactly those four controls in that order and no other."
+    proves_clause: "it shows exactly the four answers the question offers, in the order the question lists them, and no other answer"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_failure_gate_with_only_redraft_and_cancel_shows_exactly_two_answers
+    target_dir: leafcutter-web/__tests__/bo-4600a-4/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The same run's question rebuilt offering only redraft and cancel renders exactly two controls, so a hard-coded four-answer list fails."
+    proves_clause: "when the same run's question offers only redraft and cancel, the screen shows exactly those two answers"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_failure_gate_run_renders_panel_and_card_from_a_stub_run_status
+    target_dir: leafcutter-web/__tests__/bo-4600a-4/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the run screen for pf-20261222-4d1a from a stub run command status holding the open failure and the failure-gate question; panel and answers both appear."
+    proves_clause: "the screen shows the step author-ba, the cause partial result with code partial_batch, attempt 1, the remedy in full and the file path"
+    code_file: leafcutter-web/components/runs/failure-panel.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/failure-panel.tsx
+  - leafcutter-web/components/runs/question-card.tsx
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The failure gate's offered answers come from the question (decision 8); which answers a
+    failure kind gets is BO-4600e-5 (ADR-084 section 9.3). Atlas renders the offered list and
+    the NodeFailure; it decides neither. Narrowed on 2026-12-22 (decision 39): the per-kind
+    answer sets are specified once, in BO-4600e-5; this AC only proves that the screen shows
+    the question's list unchanged.
+  - The failure's files are paths inside the run's folder, not repository paths; they are shown
+    as paths. Whether Atlas should open them is not decided (no view exists).
+  - Flow missing binding 'Failure-gate question options' is the shape this AC renders.
+  - Run id pf-20261222-4d1a (from the flow's failureGate example) is illustrative.
+  - Flow back-link: failureGate.implements lists BO-4600a-4 (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: failureGate
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,164 @@
+id: BO-4600a-3-i
+title: "A path that Atlas has no view for, or that is not in the project, is shown as plain text with the reason, never dropped and never a broken link"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-7c1e waits at pt-gate-mockdata on a question that names three
+    paths:
+      docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json, a mock dataset, for which
+        Atlas has no view,
+      docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-9.yaml, which does
+        not exist in the project,
+      docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
+  When the person opens the run on the Atlas run screen,
+  Then the mock dataset path is shown in full as plain text marked as having no view,
+  And the ACD-3210a-9.yaml path is shown in full as plain text marked as not found,
+  And the flow path is shown as a link to its flow view,
+  And all three paths are shown in the order the question names them.
+depends_on:
+  - BO-4600a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Step ptGate reviews mock datasets, mockups and flows (author-mockdata, author-mockup, author-flow)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: "Section 1.3 names only the /atlas and /flows/<id> views."
+assigned_agent: frontend-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: BO-4600a-3
+  contract: "Path links on the question card."
+declared_files:
+  - path: leafcutter-web/lib/run-control/artifact-links.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/question-card.tsx
+    state: to_be_created
+it_requirements:
+  - "Whether a path has a view is decided by the one mapping of BO-4600a-3, from the kind of path, and whether it exists by a read-only check against the repository root Atlas renders; neither check writes anything."
+  - "A path is never dropped, shortened or reordered; the order is the question's."
+test_intent:
+  - clause: >-
+      the mock dataset path is shown in full as plain text marked as having no view
+    needs_test: true
+    reason: "A renderer that links every path produces a dead link for a kind Atlas has no view for."
+  - clause: >-
+      the ACD-3210a-9.yaml path is shown in full as plain text marked as not found
+    needs_test: true
+    reason: "A path whose kind has a view but whose file is missing must be told apart from a linkable one, which needs a real missing file."
+  - clause: >-
+      the flow path is shown as a link to its flow view
+    needs_test: true
+    reason: "The positive case shows the no-view and not-found handling did not turn every path into plain text."
+  - clause: >-
+      all three paths are shown in the order the question names them
+    needs_test: true
+    reason: "Grouping paths by kind is a natural implementation and silently reorders them."
+test_spec:
+  - name: test_mock_dataset_path_is_plain_text_marked_no_view
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The plan-feature-runs.mock.json path renders in full as plain text with a no-view mark and no anchor element."
+    proves_clause: "the mock dataset path is shown in full as plain text marked as having no view"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_missing_record_path_is_plain_text_marked_not_found
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "ACD-3210a-9.yaml is a kind with a view but the file is genuinely absent from a real temporary repository root; it renders as plain text marked not found, while an existing record of the same kind links. The existence check is read-only."
+    proves_clause: "the ACD-3210a-9.yaml path is shown in full as plain text marked as not found"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the file-exists condition"
+      - "drop the kind-has-a-view condition"
+      - "the gate always allows"
+  - name: test_flow_path_in_the_mixed_list_is_still_a_link
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "In the three-path list the flow path renders as a link to its flow view, so the no-view and not-found handling did not turn every path into plain text."
+    proves_clause: "the flow path is shown as a link to its flow view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_three_paths_keep_the_questions_order
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The rendered order is mock dataset, missing record, flow, exactly as named; grouping by kind would put the flow link first."
+    proves_clause: "all three paths are shown in the order the question names them"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_pt_gate_mockdata_question_card_is_reachable_from_a_run_status
+    target_dir: leafcutter-web/__tests__/bo-4600a-3-i/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the question card from a stub run status for pf-20261025-7c1e at pt-gate-mockdata and assert all three path treatments appear."
+    proves_clause: "the flow path is shown as a link to its flow view"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/question-card.tsx
+  - leafcutter-web/lib/run-control/artifact-links.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - OPEN QUESTION reported to the caller: ptGate reviews mock datasets and mockups, but ADR-085
+    section 1.3 names only the requirements view (/atlas) and the flow view (/flows/<id>).
+    Default assumed here: such a path is shown as plain text marked "no view". If the user wants
+    a mockup preview or a mock-data view, that is a new screen and a new AC.
+  - Own test: a renderer that builds a link from every path produces dead links for these two,
+    and one that skips paths without a view hides what the person is deciding about.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

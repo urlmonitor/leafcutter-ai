@@ -1,0 +1,211 @@
+id: BO-4600a-1
+title: "The Atlas run screen lists every run of the project with its route, state and waiting question, exactly as the run list gives them"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds four runs started from two different worktrees:
+    pf-20261025-7c1e on route plan_feature, completed,
+    pf-20261025-b402 on route plan_feature, waiting for a person at gate-ba,
+    pf-20261025-e9a3 on route plan_feature, cancelled at pt-gate-mockdata,
+    gr-build-0311 on the build route, failed,
+  When the person opens the Atlas run screen,
+  Then it shows exactly these four runs, each with its route and its state as the run list
+    reports it,
+  And for pf-20261025-b402 it shows the waiting step gate-ba and that a question waits for the
+    person,
+  And the runs and states shown equal what the run command's list returns for the same project at
+    the same moment,
+  And opening and refreshing the screen leaves every file in every run's folder unchanged.
+depends_on:
+  - BO-4600a
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo and finalGate render on screen plan-feature-gate-review: a person sees the waiting run before answering."
+  - path: docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json
+    relationship: related
+    status: exists
+    relevance: "Four run cards (pf-20261025-7c1e completed, pf-20261025-b402 paused at gate-ba, pf-20261025-e9a3 cancelled, pf-20261025-31d8 covered)."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.1 (list every run with route, state and pending interaction), section 2.1 (read the run-store files read-only, never the checkpoint database)."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  ac_id: DK-900e-2
+  contract: "The one project-wide run list with the six run states, read from the run-store files under <operational_log_root>/runs/<run-id>/."
+declared_files:
+  - path: leafcutter-web/app/runs/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: to_be_created
+it_requirements:
+  - "Atlas gets the runs and their states from the run command's list operation (DK-900e-2), called with a fixed argument list and no shell, and renders the states it returns unchanged; Atlas composes no state string and keeps no second copy of the state mapping in kernel/graphs/run_states.json (ADR-085 section 1.4)."
+  - "Atlas never imports or runs a graph in its own process and never opens checkpoints.sqlite (ADR-085 sections 1.4 and 2.1); the screen's read path writes nothing anywhere."
+  - "The run command is found in the project's own install under the repository root Atlas already resolves (LEAFCUTTER_REPO_ROOT, else the parent of leafcutter-web/); no absolute or source-checkout path is hard-coded."
+  - "A run command that is missing, exits with an undocumented code or prints anything other than one JSON object is shown on the screen as a named error with its cause, never as an empty run list."
+  - "The run screen for 100 runs renders within 2 seconds on a typical developer machine, the run command's own list time included."
+  - "The run-command module is server-only and is never bundled into client code; no npm dependency is added."
+  - "Must be provable offline: no test may need live credentials, a running provider, Langfuse or Neo4j."
+test_intent:
+  - clause: >-
+      it shows exactly these four runs, each with its route and its state as the run list reports it
+    needs_test: true
+    reason: "A screen that filters or re-labels runs would hide or misstate work, which only a rendered list of real run records shows."
+  - clause: >-
+      for pf-20261025-b402 it shows the waiting step gate-ba and that a question waits for the person
+    needs_test: true
+    reason: "The waiting step and pending question come from a different part of the status answer than the state, so a reader can drop them while the state still shows."
+  - clause: >-
+      the runs and states shown equal what the run command's list returns for the same project at the same moment
+    needs_test: true
+    reason: "A second state mapping inside Atlas would drift from the run command's, and only a side-by-side comparison catches the drift."
+  - clause: >-
+      opening and refreshing the screen leaves every file in every run's folder unchanged
+    needs_test: true
+    reason: "A read path that touches a run file, a lock or the checkpoint would corrupt runs silently, which a before-and-after file snapshot detects."
+test_spec:
+  - name: test_run_screen_shows_exactly_the_four_runs_with_route_and_state_as_listed
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A stub run command lists pf-20261025-7c1e completed, pf-20261025-b402 waiting, pf-20261025-e9a3 cancelled and gr-build-0311 failed; the screen shows exactly those four with route and state strings unchanged and composes no state string."
+    proves_clause: "it shows exactly these four runs, each with its route and its state as the run list reports it"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_waiting_run_shows_its_waiting_step_and_that_a_question_waits
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "pf-20261025-b402 shows step gate-ba and a waiting-question mark taken from the status part of the answer, not from the state."
+    proves_clause: "for pf-20261025-b402 it shows the waiting step gate-ba and that a question waits for the person"
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_runs_and_states_shown_equal_the_run_commands_list_for_the_same_project
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "Run the same stub list operation directly and through lib/data/runs.ts with a state value the screen has no reason to know (a seventh label); the rendered states equal the command's, so a second state mapping inside Atlas shows as a difference."
+    proves_clause: "the runs and states shown equal what the run command's list returns for the same project at the same moment"
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_opening_and_refreshing_the_screen_leaves_every_run_file_unchanged
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: real_artifact
+    description: "A real run location with four run folders is hashed file by file (names, bytes, mtimes) before and after opening and refreshing the screen; nothing differs and no checkpoints.sqlite is opened or created."
+    proves_clause: "opening and refreshing the screen leaves every file in every run's folder unchanged"
+    code_file: leafcutter-web/lib/data/runs.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_run_screen_page_is_reachable_and_lists_runs_through_the_run_command
+    target_dir: leafcutter-web/__tests__/bo-4600a-1/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the app/runs/page.tsx server component with LEAFCUTTER_REPO_ROOT pointing at a stub install; it spawns the stub run command with a fixed argument list and shows the four runs."
+    proves_clause: "it shows exactly these four runs, each with its route and its state as the run list reports it"
+    code_file: leafcutter-web/app/runs/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - leafcutter-web/__tests__/route-gating.test.ts
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - BO-4600a-1-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The run list itself, the six states and their mapping (kernel/graphs/run_states.json) are
+    DK-900e-2's; Atlas renders them and composes no state string of its own. Atlas reads the
+    same list the run command gives (either by calling the run command's list or by reading the
+    same files with the same state file); ADR-085 section 1.4 forbids importing or running a
+    graph in Atlas's process.
+  - Atlas never opens checkpoints.sqlite (ADR-085 section 2.1). Its only writes are BO-4600b's
+    run-control endpoints.
+  - Mock data: plan-feature-runs (pf-*) and standalone-agent-runner (gr-build-0311, failed at the
+    red gate). In the mock data the PlanningRun field "route" holds the triage route
+    (strategic/behavioral); here "route" means the registered route name (plan_feature), as in
+    ADR-084 section 9.7. Reported to the caller as a naming clash.
+  - Atlas is not in config/package_boundary.json and does not ship to adopters (BO-4600a notes,
+    open); in a project without Atlas the terminal answer command (DK-900f-1) keeps every
+    question answerable.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

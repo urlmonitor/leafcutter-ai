@@ -1,0 +1,152 @@
+id: BO-4600e-1-iii
+title: "A blocked result, or an admission refusal about the role, the assignment or a limit, also stops the run as restartable, naming the reason"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A blocked result names what it is waiting for
+    Given planning run pf-20261222-7e20's step author-ba returns a blocked result naming the
+      prerequisite "DK-700a-2",
+    When the run handles the result,
+    Then the run stops in the state failed, marked restartable, with an open failure naming the
+      step author-ba and the prerequisite "DK-700a-2",
+    And no automatic retry runs and the failure gate is not opened.
+
+  Scenario: An admission refusal about the role or its limits stops the run
+    Given admission refuses planning run pf-20261222-7e20's step author-ba because the role is
+      unavailable, or because the assignment is invalid, or because a limit is exceeded,
+    When the run handles the refusal,
+    Then in each case the run stops in the state failed, marked restartable, with an open failure
+      naming the step author-ba and the reason,
+    And no automatic retry runs and the failure gate is not opened.
+depends_on:
+  - BO-4600e-1
+  - DK-700a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch restartableStop: its condition lists role unavailable, invalid assignment, limit exceeded and a blocked result."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 9.3: admission role_unavailable, assignment_invalid or limit_exceeded is M3; a BLOCKED result is M3, naming its prerequisite."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: "The restartable stop and the open NodeFailure on the run record."
+  - ac_id: DK-700a-2
+    contract: "Typed BLOCKED results and stable admission codes on AdmissionError."
+declared_files:
+  - path: kernel/graphs/failure_handling.py
+    state: to_be_created
+  - path: kernel/graphs/node_failure.py
+    state: to_be_created
+it_requirements:
+  - "BLOCKED results and admission refusals are classified from the runner's typed result status and the stable admission codes role_unavailable, assignment_invalid and limit_exceeded (DK-700a-2), never from message text."
+  - "The blocked result's prerequisite is copied into the failure unchanged, and an admission refusal keeps its stable code as the failure code."
+  - "Neither case uses a retry or opens the failure gate; both go through the same restartable stop and the same resume as BO-4600e-1."
+test_intent:
+  - clause: >-
+      the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite "DK-700a-2"
+    needs_test: true
+    reason: "A mapping that sends every non-completed result to the failure gate passes BO-4600e-5 and fails here."
+  - clause: >-
+      no automatic retry runs and the failure gate is not opened
+    needs_test: true
+    reason: "The same clause closes both scenarios; a retry or gate on a blocked result or an admission refusal wastes calls and asks a question no answer can fix."
+  - clause: >-
+      in each case the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the reason
+    needs_test: true
+    reason: "Each of the three admission codes must reach M3, and a mapping that misses one is caught only by running all three."
+test_spec:
+  - name: test_blocked_result_stops_the_run_restartable_naming_the_prerequisite
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A BLOCKED result naming DK-700a-2 stops the run failed and restartable with an open failure naming author-ba and the prerequisite copied unchanged, classified from the typed result status."
+    proves_clause: "the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite \"DK-700a-2\""
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_blocked_and_admission_refusals_neither_retry_nor_open_the_failure_gate
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Parametrised over the blocked result and the three admission refusals, the scripted provider call counter stays at one, no attempt 2 folder exists and no interaction file is written."
+    proves_clause: "no automatic retry runs and the failure gate is not opened"
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_each_admission_code_stops_the_run_restartable_with_its_code_as_failure_code
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "role_unavailable, assignment_invalid and limit_exceeded each, run separately, stop the run failed and restartable with an open failure naming author-ba and keeping the stable code as the failure code; a map missing one fails here."
+    proves_clause: "in each case the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the reason"
+    code_file: kernel/graphs/node_failure.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_blocked_result_stop_is_reported_by_the_run_command_status_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Drive the graph to the blocked stop, then run the run command's status operation as a subprocess; it prints failed with the restartable open failure."
+    proves_clause: "the run stops in the state failed, marked restartable, with an open failure naming the step author-ba and the prerequisite \"DK-700a-2\""
+    code_file: kernel/graphs/failure_handling.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/failure_handling.py
+  - kernel/graphs/node_failure.py
+  - tests/kernel/integration/test_cancel.py
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22; moved here from ACD-2600c-3 under decision 39,
+  because section 9.3 fixes these modes for every route).
+  - Admission codes role_unavailable, assignment_invalid, limit_exceeded (stable codes on
+    AdmissionError are a DK-700 runner prerequisite, section 9.10). The edge branches on the
+    code, never on error text (section 9.2).
+  - Own test: a mapping that sends every non-COMPLETED result to the failure gate passes
+    BO-4600e-5 and fails here.
+  - Provider unavailable is BO-4600e-1 itself; resuming after the fix is the same resume.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

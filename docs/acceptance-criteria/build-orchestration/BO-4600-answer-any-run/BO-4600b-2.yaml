@@ -1,0 +1,213 @@
+id: BO-4600b-2
+title: "From the same screen the person starts a route, stops a run or restarts a stopped one, and each action is confirmed at once"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the registered routes are plan_feature and the build route,
+  And pf-20261025-b402 waits at gate-ba,
+  And pf-20261222-7e20 is failed and restartable at author-ba, and the person has since switched
+    the business-analyst provider to claude,
+  And the person's browser is paired with Atlas,
+  When on the Atlas run screen the person starts plan_feature with the request "Show how many it-po
+    hand-back rounds ran in the final-gate summary", cancels pf-20261025-b402, and restarts
+    pf-20261222-7e20,
+  Then the start offers only plan_feature and the build route to choose from, and the screen shows
+    the new run's id at once, before any step of that run has finished,
+  And the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the
+    state cancelled,
+  And pf-20261222-7e20 continues at author-ba under the same run id,
+  And each of the three actions is confirmed on the screen with the run command's answer before
+    the run it concerns takes a further step.
+depends_on:
+  - BO-4600b
+  - BO-4600a-1
+  - BO-4600a-5
+  - BO-4600e-1
+  - DK-900e-1
+  - DK-900f-1-iv
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Branch restartableStop (restart after the person fixes the cause); step ptGate cancel ('approves it, asks for an edit, or cancels the run')."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Sections 1.2 (start, answer, cancel, continue), 1.4 (route name from the runner's registry, never free text), 4.2 (the write surface is only start, answer, cancel and continue), 5.1."
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-1
+    contract: "The run command's start operation returning the run id at once."
+  - ac_id: DK-900f-1-iv
+    contract: "The cancel operation as a person gate needing a verified channel."
+  - ac_id: DK-900f-2
+    contract: "The continue operation for a stopped run."
+  - ac_id: BO-4600a-5
+    contract: "The restart action, shown only for a restartable run."
+declared_files:
+  - path: leafcutter-web/app/api/runs/start/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/cancel/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/continue/route.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-actions.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/channel-proof.ts
+    state: to_be_created
+it_requirements:
+  - "Not split (BA offered it): start, cancel and continue are three thin endpoints of one agent over three run-command operations, sharing the run-command module and the request guard."
+  - "The start choices come from the runner's route registry as the run command lists it; the start endpoint accepts only a route name from that list and passes the request text as one argument value, never as part of a command line (ADR-085 section 1.4)."
+  - "Cancel is a person gate: the cancel endpoint obtains the atlas proof exactly as in BO-4600b-1, by running the fixed Python helper command kernel/interaction/channel_proof_cli.py through the thin wrapper leafcutter-web/lib/run-control/channel-proof.ts (decision 46; argv list, no shell, no HMAC computed in Node), and passes it; start and continue carry no proof (ADR-085 section 5.1)."
+  - "channel-proof.ts is declared here only because the cancel endpoint calls it; it is BO-4600b-1's thin wrapper around the helper command, not a re-implementation of the proof, and this AC adds nothing to it."
+  - "Continue calls the run command's one continue operation (DK-900f-2, the restart verb of ADR-084 section 9.4) for a failed-restartable run and for a run whose process died alike; Atlas offers no choice of step to restart from."
+  - "Each endpoint returns the run command's one JSON object as soon as it is printed and never waits for the run to take a step; a refusal is shown with its reason code and reason unchanged."
+  - "All three endpoints are reachable only through the request guard of BO-4600b-3; together with the answer endpoint they are Atlas's whole write surface (ADR-085 section 4.2)."
+test_intent:
+  - clause: >-
+      the start offers only plan_feature and the build route to choose from, and the screen shows the new run's id at once, before any step of that run has finished
+    needs_test: true
+    reason: "A free-text or hard-coded route list would let Atlas start a route the registry does not hold, and a start that waits would block the screen."
+  - clause: >-
+      the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the state cancelled
+    needs_test: true
+    reason: "Cancel needs the atlas proof obtained from the Python helper command, so a cancel endpoint that skips it or computes its own is refused by the core, which only the recorded cancel shows."
+  - clause: >-
+      pf-20261222-7e20 continues at author-ba under the same run id
+    needs_test: true
+    reason: "A restart that starts a new run would lose the finished steps, which the run id and the resumed step reveal."
+  - clause: >-
+      each of the three actions is confirmed on the screen with the run command's answer before the run it concerns takes a further step
+    needs_test: true
+    reason: "Each endpoint can wait on the run by mistake, and only a check against a run still working shows the confirmation came first."
+test_spec:
+  - name: test_start_offers_only_registered_routes_and_returns_the_new_run_id_at_once
+    target_dir: leafcutter-web/__tests__/bo-4600b-2/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: "The start choices equal the stub run command's route list (plan_feature and the build route); a route name outside it is refused before the command runs; the request text is one argument value; the run id is returned while the stub run is still working."
+    proves_clause: "the start offers only plan_feature and the build route to choose from, and the screen shows the new run's id at once, before any step of that run has finished"
+    code_file: leafcutter-web/app/api/runs/start/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+    must_catch:
+      - "drop the registered-route condition"
+      - "the gate always allows"
+  - name: test_cancel_is_recorded_as_the_persons_through_atlas_and_the_run_shows_cancelled
+    target_dir: leafcutter-web/__tests__/bo-4600b-2/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The cancel endpoint obtains the atlas proof from the Python helper through channel-proof.ts and passes it; the cancel record names the person and channel atlas and the run then lists as cancelled. A cancel without the proof is refused by the core."
+    proves_clause: "the cancel is recorded as the person's, through Atlas, and pf-20261025-b402 then shows the state cancelled"
+    code_file: leafcutter-web/app/api/runs/cancel/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_continue_resumes_the_same_run_id_at_author_ba
+    target_dir: leafcutter-web/__tests__/bo-4600b-2/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "The continue endpoint calls the run command's continue operation with the run id of pf-20261222-7e20 and no step choice; the stub answer keeps the same run id and names author-ba, and no new run is created."
+    proves_clause: "pf-20261222-7e20 continues at author-ba under the same run id"
+    code_file: leafcutter-web/app/api/runs/continue/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_each_action_is_confirmed_before_the_run_takes_a_further_step
+    target_dir: leafcutter-web/__tests__/bo-4600b-2/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "For start, cancel and continue a stub run keeps working after the command prints its object; each endpoint returns the object while that run has not taken a further step, and a refusal shows its reason code and reason unchanged."
+    proves_clause: "each of the three actions is confirmed on the screen with the run command's answer before the run it concerns takes a further step"
+    code_file: leafcutter-web/lib/run-control/run-command.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/route-gating.test.ts
+  - name: test_start_cancel_and_continue_are_reachable_through_their_real_route_handlers
+    target_dir: leafcutter-web/__tests__/bo-4600b-2/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Call the exported POST of each of the three route files with a paired request and a stub run command; each reaches its run-command operation with a fixed argument list."
+    proves_clause: "each of the three actions is confirmed on the screen with the run command's answer before the run it concerns takes a further step"
+    code_file: leafcutter-web/components/runs/run-actions.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/app/api/runs/start/route.ts
+  - leafcutter-web/app/api/runs/cancel/route.ts
+  - leafcutter-web/app/api/runs/continue/route.ts
+  - leafcutter-web/components/runs/run-actions.tsx
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/route-gating.test.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - ui
+risk_surface: auth
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Start, cancel and continue are three endpoints over three run-command operations; they are
+    one behaviour here (pass the action through the run command, show its answer at once). The
+    IT-PO may split them into three ACs if the endpoints differ enough.
+  - The route list comes from the runner's registry (ADR-085 section 1.4). A start naming an
+    unregistered route is refused by the run command (DK-900e-1-i), not re-checked here.
+  - Restart covers both a failed-restartable run (BO-4600e) and a run whose process died with no
+    pending question (DK-900f-2), through the same continue endpoint (BO-4600b notes). The
+    restartable case is used in the scenario because it is the one this tree adds.
+  - Cancel is a person gate and needs the atlas channel proof (DK-900f-1-iv); start and continue
+    carry no decision and need none (ADR-085 section 5.1). Decision 46 (2026-12-22): the proof
+    comes from the fixed Python helper command of BO-4600b-1, never from Node crypto.
+  - Naming: ADR-084 section 9.4 calls the restart verb "leafcutter resume"; DK-900f-2 and ADR-085
+    call the operation "continue". Reported to the caller.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: restartableStop
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

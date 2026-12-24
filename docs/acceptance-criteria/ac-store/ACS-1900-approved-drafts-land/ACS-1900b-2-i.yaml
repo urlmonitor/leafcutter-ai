@@ -1,0 +1,172 @@
+id: ACS-1900b-2-i
+title: "Before the apply step runs, the record-schema check of the batch writes a validation result, bound to the manifest's hashes, into the same attempt folder"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A batch that passes the record-schema check gets a passing result
+    Given attempt 2 of the business-analyst stage of planning run pf-20261025-7c1e holds a batch of ACD-3210a-1.yaml and ACD-3210a-2.yaml, both valid against the record schema, and its manifest
+    When the run publishes that batch
+    Then the record-schema check runs on the two files of the batch before the shared apply step runs
+    And a validation result is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside the manifest
+    And the result has status passed, lists the two paths with the same hashes as the manifest, and has no findings
+    And the shared apply step is given that result together with the batch and the manifest
+
+  Scenario: A batch that fails the record-schema check gets a failed result and nothing lands
+    Given the same batch, except that ACD-3210a-2.yaml has no title
+    When the run publishes that batch
+    Then the validation result has status failed, lists both paths with the manifest's hashes, and holds one finding naming ACD-3210a-2.yaml and the missing title
+    And no file of the batch appears in the workspace
+
+  Scenario: The requirement rules are not part of this check
+    Given the same batch, where both records are valid against the record schema and ACD-3210a-1.yaml has a Then clause reading "the gate handles the answer properly"
+    When the run publishes that batch
+    Then the validation result has status passed
+    And the wording finding is reported only by the rule check that runs on the landed files before the gate
+depends_on:
+  - ACS-1900b-2
+  - ACS-1900a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step publishProposals (a validated batch is applied); step ruleCheck runs after it, on the landed files, before the gate."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+    relevance: "Amendment 1 section 9.6 (attempt folders); section 9.3 (an output rejected for its content: one automatic redraft, then the failure gate)."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: exists
+    relevance: "Section 9.6: the attempt folder <stage>/attempt-<n>/ the validation result is written into, beside the manifest."
+  - path: docs/reference/requirement-rule-check.md
+    relationship: describes
+    status: exists
+    relevance: "The requirement rule check that runs after landing, on the workspace, and is not part of this check."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/validate_proposals.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+it_requirements:
+  - "CODE HOME (IT-PO decision, settles the open point in notes): the result is written by a route-neutral store step script, scripts/ac_store/validate_proposals.py, beside apply_proposals, not by kernel/standalone_agent/output.py write_batch; DK-700's module gains no second artifact, and the apply step stays a byte placer with no knowledge of record schemas."
+  - "The step must run the same record-schema validator the commit-time record check uses (validate_ac_schema / check_ac_schema), on the batch bytes, so a batch that lands cannot later fail that check at commit; it must not run the requirement rule check (requirement_rule_check.py) or any other rule family."
+  - "RESULT CONTRACT: <attempt folder>/validation.json beside manifest.json = {result_version: 1, status: 'passed'|'failed', files: [{path, sha256}] (exactly the manifest's entries, same order), findings: [{path, message}]}, the contract ACS-1900b-2 already reads; the sha256 values are recomputed from the bytes the check read, never copied from the manifest, so a result never vouches for bytes it did not check."
+  - "validation.json is written atomically (temporary file in the same folder, then one rename); a failed check is a normal answer with status failed, never an unhandled trace, and I/O errors follow the project error handling policy."
+  - "The publishProposals node (kernel/graphs/plan_feature_steps.py) runs the step as an argv subprocess before calling apply_proposals and hands apply_proposals that result with the batch and the manifest of the adopted attempt; no new flow step is added (the flow is at its 20-step cap)."
+  - "validate_proposals.py is added to the store deploy list (scripts/build_phases_ac_store.py) and is covered by the intra-package closure guard; no absolute or source-checkout path."
+  - "Must be provable with a real batch and manifest as write_batch produces them and real record files with column-0 block lists in LF and CRLF; no live model or network."
+test_intent:
+  - clause: >-
+      the record-schema check runs on the two files of the batch before the shared apply step runs
+    needs_test: true
+    reason: "The order is wired in the publish node, and calling the apply step first would land records no check has seen."
+  - clause: >-
+      a validation result is written in the attempt folder of the run (ADR-084 Amendment 1 §9.6) for business-analyst attempt 2, beside the manifest
+    needs_test: true
+    reason: "The result's location is derived from the adopted attempt, and a fixed path would let a later attempt read an earlier attempt's verdict."
+  - clause: >-
+      the result has status passed, lists the two paths with the same hashes as the manifest, and has no findings
+    needs_test: true
+    reason: "The passing result is what the apply step binds to by hash, and wrong or missing hashes make ACS-1900b-2 refuse a valid batch."
+  - clause: >-
+      the shared apply step is given that result together with the batch and the manifest
+    needs_test: true
+    reason: "The publish node must pass the freshly written result rather than none or an older one, which only the apply step's received arguments show."
+  - clause: >-
+      the validation result has status failed, lists both paths with the manifest's hashes, and holds one finding naming ACD-3210a-2.yaml and the missing title
+    needs_test: true
+    reason: "The finding text comes from the shared validator, and a check that stops at the first error or drops the path loses what the person needs to fix."
+  - clause: >-
+      no file of the batch appears in the workspace
+    needs_test: true
+    reason: "A failed result must stop the batch before placement, which only the workspace contents show."
+  - clause: >-
+      the validation result has status passed
+    needs_test: true
+    reason: "A check that also ran the requirement rules would fail this schema-valid batch on its vague wording."
+  - clause: >-
+      the wording finding is reported only by the rule check that runs on the landed files before the gate
+    needs_test: true
+    reason: "The vague Then clause must surface after landing and not in validation.json, which a run through publish and the rule check shows."
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900b-2
+    contract: "<run dir>/<stage>/attempt-<n>/validation.json beside manifest.json: {result_version: 1, status: 'passed'|'failed', files: [{path, sha256}] (exactly the manifest's entries), findings: [{path, message}]} (the contract ACS-1900b-2 already states)."
+expects_from:
+  ac_id: ACS-1900a-3
+  contract: "The adopted attempt's manifest.json, whose paths and hashes the result repeats."
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. ACS-1900b-2's it_requirements define the validation result "pending a
+  producer AC" and its notes report the gap ("no AC defines the validation result this step
+  reads: who writes it, where it sits relative to the batch, how it binds to the batch's
+  hashes"). This is the producer; ACS-1900b-2 is unchanged.
+
+  OPTION CHOSEN: (a) a producer AC, not (b) the apply step validating the records itself.
+  Reasons: ACS-1900b-2 (readiness reviewed) and the ACS-1900 notes ("refuses a batch without
+  a passing schema check but does not re-define validation") stay as they are; the result is
+  an artifact in the attempt folder that a person or a failure report can read; the apply
+  step stays a byte placer with no knowledge of record schemas. Alternative (b), for the
+  user: apply_proposals runs the record-schema check on the batch bytes before placing
+  them; that drops the separate artifact and the hash binding (no stale-result case), gives
+  every route the check for free, but rewrites ACS-1900b-2's criteria, IT-PO fields and test
+  intent.
+
+  WHAT RUNS. Only the record-schema check runs before the apply step; the rule check
+  (requirement_rule_check.py) runs after it, on the landed files, before the gate (decision
+  38; third scenario). Suggested home: a route-neutral store step script beside
+  apply_proposals that runs the same validator the commit-time record check uses
+  (validate_ac_schema / check_ac_schema), so a batch that lands cannot later fail that check
+  at commit; plan-feature's publishProposals node runs it as an argv subprocess before
+  calling apply_proposals (no new flow step; the flow is at its 20-step cap). Whether
+  kernel/standalone_agent/output.py write_batch, which already runs a jsonschema and link
+  check when the agent writes the batch (ACS-1900b-2 notes), could write this result
+  instead is IT-PO's call; that would put a second artifact in DK-700's module.
+
+  ON A FAILED RESULT the graph treats the batch as an output rejected for its content (one
+  automatic redraft, then the failure gate, ADR-084 section 9.3); that mapping is
+  plan-feature's (ACD-2600c family), not this record's. The apply step also refuses it
+  (ACS-1900b-2, code not_validated).
+
+  OPEN (for the user): whether product-truth files in a batch (flows, mockups, datasets) are
+  checked against their own schemas at this point; decision 38 names only the record-schema
+  check, so the scenarios use AC records only.
+
+  PLACEMENT. ACS-1900b is at 5 L2s; the producer is an L3 under the record that consumes
+  its output. Example ids are illustrative (as in ACS-1900b-2).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

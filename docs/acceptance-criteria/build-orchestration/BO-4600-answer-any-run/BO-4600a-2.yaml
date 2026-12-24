@@ -1,0 +1,206 @@
+id: BO-4600a-2
+title: "A waiting question carries the repository paths of the requirements, designs and flows it is about, and the run's status shows them unchanged"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at gate-ba on a question about the business-analyst
+    output, and the gate names two paths for the question, in this order:
+      docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-1.yaml,
+      docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
+  And planning run pf-20261025-7a52 waits at a gate whose question names no path,
+  When anyone reads the status of each run through the run command,
+  Then the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as
+    the gate named them,
+  And the pending question of pf-20261025-7a52 lists an empty set of paths,
+  And the question text and the offered choices of both questions are the same as the gate
+    recorded them.
+depends_on:
+  - BO-4600a
+  - DK-900e-2
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo and finalGate: 'the gate node pauses with interrupt(), its payload persisted in the run store naming repo paths'; missing binding 'Gate question payload and the extracted interaction core'."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.3: a route graph's gate payload must name the repository paths of the AC records or flow files it asks about."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600a-3
+    contract: "The pending question in run status carrying artifact_paths: an ordered list of repository-relative paths, empty when the gate names none."
+  - agent: python-coder
+    ac_id: ACD-2600
+    contract: "The question shape with artifact_paths that each plan-feature gate fills."
+expects_from:
+  - ac_id: DK-900f-5
+    contract: "The shared question shape in kernel/interaction/core.py, which this AC extends with artifact_paths without renaming anything."
+  - ac_id: DK-900e-2
+    contract: "Run status naming each pending interaction with its recorded text."
+declared_files:
+  - path: kernel/contracts/interaction.py
+    state: existing
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - "SHARED FILES (flagged): kernel/contracts/interaction.py is also declared by DK-900a-1 and DK-900f-5; kernel/interaction/core.py is created by DK-900f-5; kernel/graphs/run_control.py is created by DK-900e-1/DK-900e-2. This AC edits them only to add artifact_paths; it renames or removes nothing DK defines and lands after them."
+  - "artifact_paths is an optional ordered list of repository-relative path strings on the shared question shape, empty by default, so interaction files written before the field still load and the forbid-extra rule of the run-store models stays on (decision 8)."
+  - "The paths are stored and returned exactly as the gate named them: order kept, no de-duplication, no normalisation and no existence check (how a path is shown is Atlas's, BO-4600a-3-i)."
+  - "A path that is absolute or climbs out of the repository is refused when the gate raises the question, with a stable reason code, so no reader of the run store ever receives a path outside the repository."
+  - "Run status reads artifact_paths from the interaction file, never from the checkpoint, and carries them unchanged; the only change to run_control.py is passing the field through its question projection."
+  - "The recorded question text and offered choices are byte-identical before and after this change."
+test_intent:
+  - clause: >-
+      the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them
+    needs_test: true
+    reason: "The paths cross three layers (gate payload, interaction file, status), and any of them can drop, sort or rewrite them."
+  - clause: >-
+      the pending question of pf-20261025-7a52 lists an empty set of paths
+    needs_test: true
+    reason: "A question without paths, including one written before the field existed, must load and report an empty list rather than fail or omit the key."
+  - clause: >-
+      the question text and the offered choices of both questions are the same as the gate recorded them
+    needs_test: true
+    reason: "Extending the question shape must not alter the fields the person decides on, which only a before-and-after comparison shows."
+test_spec:
+  - name: test_pending_question_lists_the_two_paths_in_the_gates_order
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "A gate raises its question naming the ACD-3210a-1.yaml path then the flow path; run status read through run_control returns both paths in that order, not sorted, not de-duplicated, not normalised."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_question_without_paths_reports_an_empty_list_including_an_old_interaction_file
+    target_dir: tests/kernel/contracts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "A HumanQuestion built without artifact_paths, and an interaction file written before the field existed, both load and report an empty list rather than failing or omitting the key; extra=forbid stays on."
+    proves_clause: "the pending question of pf-20261025-7a52 lists an empty set of paths"
+    code_file: kernel/contracts/interaction.py
+    convention_test_file: tests/kernel/contracts/test_models.py
+  - name: test_question_text_and_choices_are_unchanged_by_the_new_field
+    target_dir: tests/kernel/contracts/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "For both questions, question text and choices (ids, labels, order) read back through status equal what the gate recorded byte for byte, compared against a snapshot taken before the field is set."
+    proves_clause: "the question text and the offered choices of both questions are the same as the gate recorded them"
+    code_file: kernel/contracts/interaction.py
+    convention_test_file: tests/kernel/contracts/test_models.py
+  - name: test_artifact_paths_survive_the_real_interaction_file_round_trip
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "The shared interaction core writes the question to a real run folder through the file run store; the interaction file is read back from disk and holds the paths, and status reads them from that file and not from the checkpoint."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/interaction/core.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_command_status_reports_the_paths_when_run_as_a_subprocess
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's status operation as a subprocess against a run folder holding a waiting gate with two paths; the one JSON object on stdout lists them in order and the exit code is 0."
+    proves_clause: "the pending question of pf-20261025-b402 lists those two paths, in that order, exactly as the gate named them"
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/contracts/interaction.py
+  - kernel/interaction/core.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/contracts/test_models.py
+file_findings:
+  - file: kernel/contracts/interaction.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines HumanQuestion, the persisted question shape with question text and choices that gains artifact_paths.
+    decision: null
+file_findings_opened_files:
+  - kernel/contracts/interaction.py
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - schema
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Decision 8: the question type gains artifact_paths (and per-gate options). DK-900 has no
+    artifact_paths field; this AC adds it to the shared question shape in
+    kernel/interaction/core.py, optional with an empty default so existing interaction files
+    still load (DK run-store rule: new fields optional, extra=forbid stays).
+  - Split from BO-4600a-3 because the question shape is Python (python-coder) and the screen is
+    Atlas (frontend-coder).
+  - Which paths each plan-feature gate names is the route's (ACD-2600); this AC carries them
+    unchanged. The terminal answer command's display of the paths is not in this tree
+    (DK-1000d owns the terminal display).
+  - Run id pf-20261025-7a52 is illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
