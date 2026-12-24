@@ -5,7 +5,7 @@ components: [knowledge_management, skills_system]
 level: L3
 status: active
 req_status: active
-readiness: reviewed
+readiness: approved
 priority: medium
 work_status: done
 parent: KM-400g-5
@@ -49,7 +49,10 @@ test_required: false
 test_rationale: "The deliverable is a drawn sequence: the build's two outcomes, then a specialist's question and its answer or failure. That the arrows match what the build and the command really do, and that the graph is visibly untouched during the build, needs a person who compares the picture with both. The behaviour itself is tested in KM-400g-5 and KM-400g-1."
 origin_agent: business-analyst
 created: '2026-12-23'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by:
