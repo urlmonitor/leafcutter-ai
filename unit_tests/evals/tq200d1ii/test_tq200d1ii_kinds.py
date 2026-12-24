@@ -1,6 +1,6 @@
 """
 MODULE: unit_tests/evals/tq200d1ii/test_tq200d1ii_kinds.py
-GOAL: RED drift test for TQ-200d-1-ii: the entries ("### `<kind>`") over the four family pages are
+GOAL: RED drift test for TQ-200d-1-ii: the entries ("### `<kind>`") over the five family pages are
     exactly the kinds of produced_tests_scoring.KINDS, each on the page of its registering module,
     none on two pages.
 Target: docs/reference/produced-tests-eval-assertion-kinds-*.md, scripts/evals/produced_tests_scoring.py
@@ -44,5 +44,6 @@ def test_every_registered_kind_has_exactly_one_entry():
     fenced = dict(gold)
     fenced[other] += "\n```\n### `ghost_kind`\n```\n\n#### `ghost_two`\n"
     assert h.check_kinds(fenced) == set()
-    # the module that registers a kind decides its page (derived, not listed): four families, all used
-    assert fam["wrong_version_run"] == "test-writer" and len(set(fam.values())) == 4
+    # the module that registers a kind decides its page (derived, not listed): five families, all used
+    assert fam["wrong_version_run"] == "test-writer" and len(set(fam.values())) == 5
+    assert fam["breaker_receipt"] == "test-breaker"
