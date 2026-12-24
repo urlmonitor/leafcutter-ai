@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import IO
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as gitfx
 import unit_tests.build_orchestration._tq500g1ix_fixtures as ix
@@ -144,14 +145,16 @@ class Live:
         self.out: list[bytes] = []
         self.proc = subprocess.Popen(cmd, cwd=repo.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, env=env(extra_env))
-        self.proc.stdin.close()  # an empty reply: nothing is owed
-        self._threads = [threading.Thread(target=self._read_err, daemon=True),
-                         threading.Thread(target=lambda: self.out.append(self.proc.stdout.read()), daemon=True)]
+        stdin, stdout, stderr = self.proc.stdin, self.proc.stdout, self.proc.stderr
+        assert stdin and stdout and stderr
+        stdin.close()  # an empty reply: nothing is owed
+        self._threads = [threading.Thread(target=self._read_err, args=(stderr,), daemon=True),
+                         threading.Thread(target=lambda: self.out.append(stdout.read()), daemon=True)]
         for thread in self._threads:
             thread.start()
 
-    def _read_err(self) -> None:
-        for raw in iter(self.proc.stderr.readline, b""):
+    def _read_err(self, stream: IO[bytes]) -> None:
+        for raw in iter(stream.readline, b""):
             self.lines.append((time.monotonic(), raw.decode("utf-8", "replace").rstrip()))
 
     def texts(self) -> list[str]:

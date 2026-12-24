@@ -22,7 +22,7 @@ _LIMIT = 300
 def _fields(text: str) -> tuple[float, float, float] | None:
     """(seconds in step, limit, seconds since a test finished): the last three numbers after test_b.py."""
     numbers = re.findall(r"\d+(?:\.\d+)?", text.split("test_b.py", 1)[1])
-    return tuple(float(n) for n in numbers[-3:]) if len(numbers) >= 3 else None
+    return (float(numbers[-3]), float(numbers[-2]), float(numbers[-1])) if len(numbers) >= 3 else None
 
 
 def test_heartbeat_at_least_every_60_seconds_while_a_test_runs(tmp_path: Path):

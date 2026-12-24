@@ -30,12 +30,12 @@ def test_each_step_writes_a_start_and_an_end_line(tmp_path: Path):
     for step in p.STEPS:
         p.assert_start_and_end(proc.stderr, step)
     lines = proc.stderr.splitlines()
-    totals = set()
+    totals: set[str] = set()
     for number, name in enumerate(p.NAMES, start=1):
         for word in ("start", "end"):
             found = p.find(lines, re.escape(name), rf"\b{number} of \d+\b", rf"\b{word}\b")
             assert found, f"no {word!r} line for wrong version {number} {name!r}: {proc.stderr[-1500:]!r}"
-            totals.update(re.search(rf"\b{number} of (\d+)\b", ln).group(1) for ln in found)
+            totals.update(n for ln in found for n in re.findall(rf"\b{number} of (\d+)\b", ln))
     assert len(totals) == 1 and totals <= {"3", "4"}, f"the named wrong versions share no one total: {totals}"
 
 
