@@ -108,5 +108,18 @@
       "no progress:": "no_progress"
     },
     "none_recorded": "No reason was recorded."
+  },
+  "change_texts": {
+    "started": "run started",
+    "question": "asked: {question}",
+    "work": "asked the agent session for {work}",
+    "finished": "run finished",
+    "proposal": "run finished: {count} proposal",
+    "proposals": "run finished: {count} proposals",
+    "in_report": " in report.md",
+    "cancelled_by_person": "cancelled by the person",
+    "cancelled_by_session": "cancelled by the agent session",
+    "running": "run continued",
+    "cancelled": "run cancelled"
   }
 }

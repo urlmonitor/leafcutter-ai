@@ -13,13 +13,19 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from kernel.contracts.interaction import HostWorkRequest, HumanQuestion
+from kernel.contracts.interaction import HumanQuestion
 from kernel.contracts.run import RunEvent
-from kernel.graphs.record_fields import DECISION, end_reason, tables
+from kernel.graphs.record_fields import (
+    DECISION,
+    Packet,
+    end_reason,
+    first_line,
+    tables,
+    work_words,
+)
 from kernel.persistence.base import RunRecord
 from kernel.persistence.run_store import FileRunStore
 
-Packet = HostWorkRequest | HumanQuestion
 _WAITING = ("waiting_human", "waiting_host")
 
 
@@ -84,15 +90,6 @@ def party_of(packet: Packet) -> str:
     return "person" if isinstance(packet, HumanQuestion) else "agent_session"
 
 
-def work_words(operation: str) -> dict[str, str]:
-    """Return the words for work asked of the agent session: in a line and as a heading."""
-    words = tables()["work"].get(operation)
-    if words is not None:
-        return words
-    text = operation.replace("_", " ")
-    return {"text": text, "title": text[:1].upper() + text[1:]}
-
-
 def _head(facts: RunFacts, party: str, closed: dict[str, datetime]) -> Packet | None:
     """Return the oldest open interaction of a party, by its interaction.opened event."""
     opened = {e.refs.get("interaction_id"): e.seq
@@ -142,8 +139,7 @@ def waiting_on(packet: Packet) -> dict[str, Any]:
         "party": party, "party_text": tables()["parties"][party], "interaction_id": packet.id,
         "work": None, "work_text": None, "question_line": None}
     if isinstance(packet, HumanQuestion):
-        block["question_line"] = next(
-            (line.strip() for line in packet.question.splitlines() if line.strip()), "")
+        block["question_line"] = first_line(packet.question)
     else:
         block.update(work=packet.operation, work_text=work_words(packet.operation)["text"])
     return block
