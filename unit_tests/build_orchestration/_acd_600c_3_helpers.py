@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -210,7 +211,9 @@ def prompt_of(result: Any, label: str) -> str:
 def command_in(prompt: str, subcommand: str) -> list[str]:
     """The arguments after fast_lane.py of the *subcommand* line in a dispatch prompt."""
     for line in prompt.splitlines():
-        words = line.split("fast_lane.py ", 1)
-        if len(words) == 2 and words[1].split()[0] == subcommand:
-            return words[1].split()
+        if not line.strip().startswith("python "):
+            continue
+        words = shlex.split(line)
+        if words[1].endswith("/fast_lane.py") and words[2] == subcommand:
+            return words[2:]
     raise AssertionError(f"no fast_lane.py {subcommand} command in the prompt: {prompt}")

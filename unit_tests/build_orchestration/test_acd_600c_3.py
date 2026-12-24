@@ -50,7 +50,7 @@ def test_lane_commit_command_closes_the_finished_parent_before_the_commit(base: 
     assert proc.returncode == 0, (proc.stdout, proc.stderr)
     assert repo.work_status(h.PARENT) == "done", f"the lane's mark_done left the parent open: {answer}"
     assert repo.head() == head_before, "the parent must be closed before the commit is made"
-    mark_at = prompt.index("fast_lane.py mark_done")
+    mark_at = prompt.index("mark_done --ac-ids")
     assert mark_at < prompt.index("Stage every change") < prompt.index("Commit it"), prompt
 
 

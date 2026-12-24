@@ -710,17 +710,34 @@ function buildDeclinedStepHalt(step, agentType, reason, target, failingPhase, me
 }
 
 /**
- * releaseOnDecline — classifies a reply that arrives AFTER the claim succeeded:
- * null unless the step declined; otherwise releases the claimed ACs back to todo (BO-2400f-10) before returning the
+ * releaseOnDecline — for a decline discovered AFTER the claim succeeded,
+ * releases the claimed ACs back to todo (BO-2400f-10) before returning the
  * same declined-step halt buildDeclinedStepHalt produces, merged with the
  * release outcome fields every other post-claim halt already carries.
  */
-async function releaseOnDecline(reply, step, agentType, failingPhase, messagePrefix) {
-  const { kind, reason } = classifyStepReply(reply, { step: step, agent: agentType, isCommandStep: false });
-  if (kind !== "declined") return null;
-  const releaseOutcome = await releaseClaimed(`The "${step}" step declined after claiming.`, `release-on-${step}-decline`, null, claimResult.claimed || [], releaseInvocation);
-  const halt = buildDeclinedStepHalt(step, agentType, reason, declinedStepTarget, failingPhase, messagePrefix);
+async function releaseOnDecline(step, agentType, reason, target, claimedIds, releaseCommand, failingPhase, messagePrefix) {
+  const releaseOutcome = await releaseClaimed(`The "${step}" step declined after claiming.`, `release-on-${step}-decline`, null, claimedIds, releaseCommand);
+  const halt = buildDeclinedStepHalt(step, agentType, reason, target, failingPhase, messagePrefix);
   return { ...halt, message: `${halt.message} ${releaseOutcome.note}`, ...releaseOutcome.fields };
+}
+
+/**
+ * haltIfDeclined — classify an agent step's reply AFTER the claim: the released declined-step halt, or null.
+ */
+async function haltIfDeclined(reply, step, agentType, failingPhase, messagePrefix) {
+  const { kind, reason } = classifyStepReply(reply, { step, agent: agentType, isCommandStep: false });
+  if (kind !== "declined") return null;
+  return releaseOnDecline(step, agentType, reason, declinedStepTarget, claimResult.claimed || [], releaseInvocation, failingPhase, messagePrefix);
+}
+
+/**
+ * haltReleased — the ONE post-claim failure halt: release the claim, then report `blocked`. `halt` holds the
+ * message (the release note is appended) and the halt's own fields; `tail` follows `classification`.
+ */
+async function haltReleased(why, label, phaseName, halt, tail, verb) {
+  const released = await releaseClaimed(why, label, phaseName, claimResult.claimed || [], releaseInvocation, verb);
+  const { message, ...details } = halt;
+  return { status: "blocked", message: `${message} ${released.note}`, ...details, classification: "halt", ...tail, ...released.fields };
 }
 
 /**
@@ -755,6 +772,12 @@ if (!acId || typeof acId !== "string" || !acId.trim()) {
 }
 
 const targetAc = acId.trim();
+// TQ-500g-1-xxx: ids and the workspace path are checked where they enter, before the first command that carries
+// them; a refused value is quoted as data, never cleaned up. Same rule as wvBad (not adopted: ADR-086).
+const PLAIN_ID = /^[A-Za-z0-9._-]+$/;
+const inputRefused = (what, value) => ({ status: "input_refused", classification: "halt",
+  message: `Input refused, no command carried it: the ${what} ${JSON.stringify(value)} holds characters a command may not carry.` });
+if (!PLAIN_ID.test(targetAc)) return inputRefused("AC id", targetAc);
 // Slug derived from the AC id — deterministic, no Date/random (E2 constraint).
 const slug = targetAc.toLowerCase().replace(/[^a-z0-9._-]/g, "-");
 const acStoreRel = "docs/acceptance-criteria";
@@ -774,6 +797,9 @@ phase("Worktree");
 const workspace = await workspaceEnsure("Worktree", { kind: "fastlane", slug: slug, outputRoot: "{{config.output_root}}" });
 if (!workspace.accepted) return workspaceFailure(workspace);
 
+if (/["$`\n\r]/.test(workspace.workspace_path)) return inputRefused("workspace path", workspace.workspace_path);
+// TQ-500g-1-xxx: forward slashes from here on; every command carries a path as one double-quoted word.
+workspace.workspace_path = workspace.workspace_path.replace(/\\/g, "/");
 const worktreePath = workspace.workspace_path;
 const branch = workspaceBranch(workspace.answer) || `fast-lane/${slug}`;
 // BO-2400f-13-iv: carried through to the operator so a green result is never
@@ -794,12 +820,18 @@ const baseMatchesOriginMain =
 // resolver looking in the wrong directory (observed 2026-08-11 on BO-2400f).
 // Deriving it removes the LLM from the trust path for this deterministic value.
 const acStoreRoot = `${worktreePath}/${acStoreRel}`;
-const gateScript = `${worktreePath}/{{config.output_root}}/scripts/build_orchestration/fast_lane.py`;
+const acStoreArg = `"${acStoreRoot}"`; // for commands; prompt prose keeps the bare value
+const gateScript = `"${worktreePath}/{{config.output_root}}/scripts/build_orchestration/fast_lane.py"`;
 
 // BO-2400f-5-iii: every declined-step halt from here on names a confirmed
 // workspace — the worktree steps above are the only ones that halt with a
 // null target.
 const declinedStepTarget = { workspace: worktreePath, branch, ac_id: targetAc };
+
+// The one request shape of a command step (BO-2400f-5-i): the runner is asked to run `command` in this run's
+// workspace; the step it names is the dispatch's own label.
+const commandStep = (command, opts) =>
+  agent(JSON.stringify({ step: opts.label, command, target: declinedStepTarget }), { agentType: "command-step-runner", ...opts });
 
 // Phase 2 — Resolve the connected build set (BO-2400f-1/f-2)
 
@@ -811,7 +843,7 @@ phase("Resolve");
 // it: aim at the branch (BO-2600b-1-i) — the exclusion only prunes the
 // depends_on walk, never the subtree gathered beneath the aimed-at criterion.
 const selectConnectedInvocation =
-  `python ${gateScript} select_connected --ac ${targetAc} --ac-root ${acStoreRoot} ` +
+  `python ${gateScript} select_connected --ac ${targetAc} --ac-root ${acStoreArg} ` +
   `--exclude-structural-parent`;
 
 // What the run REPORTS about its own scope must be read off what the run DID:
@@ -824,19 +856,7 @@ const structuralParentExcluded =
 // BO-4300a-1-ia: the resolver is a command step -- one command-step-runner dispatch (BO-2400f-5-i, the same
 // executor and request shape as the claim step) whose reply must be a result before any field of it is read.
 // A decline, prose, no answer, or a reply without an exit status ends the run quoting what came back.
-const resolverRaw = (await agent(
-  JSON.stringify({
-    step: "resolve-connected",
-    command: selectConnectedInvocation,
-    target: { workspace: worktreePath, branch, ac_id: targetAc },
-  }),
-  {
-    agentType: "command-step-runner",
-    schema: SHELL_REPLY_SCHEMA,
-    label: "resolve-connected",
-    phase: "Resolve",
-  }
-));
+const resolverRaw = await commandStep(selectConnectedInvocation, { schema: SHELL_REPLY_SCHEMA, label: "resolve-connected", phase: "Resolve" });
 
 // BO-2400f-5-iii (re-applied on the maker-era command step): a decline is classified BEFORE the reply is read as a
 // result, so it halts as a declined step and is never read as an empty connected set.
@@ -847,6 +867,7 @@ if (resolverStepClassification.kind === "declined") {
   return buildDeclinedStepHalt("resolve-connected", "command-step-runner", resolverStepClassification.reason, declinedStepTarget, "resolve");
 }
 const resolverReply = shellStepReply(resolverRaw, "resolve-connected");
+const resolveHaltFields = { failing_phase: "resolve", worktree_path: worktreePath, branch, classification: "halt" };
 
 if (!resolverReply.ok) {
   return {
@@ -854,10 +875,7 @@ if (!resolverReply.ok) {
     message:
       `Resolver step for ${targetAc} gave no usable result: ${resolverReply.reason}. ` +
       `Received: ${resolverReply.received}. Nothing was dispatched after it.`,
-    failing_phase: "resolve",
-    worktree_path: worktreePath,
-    branch,
-    classification: "halt",
+    ...resolveHaltFields,
   };
 }
 
@@ -888,13 +906,13 @@ if (resolverMsg) {
       `Resolver could not resolve the connected build set for ${targetAc} — ` +
       `this is a failure, not an empty set. Check that ${targetAc} exists on origin/main. ` +
       `Resolver said: ${resolverMsg}`,
-    failing_phase: "resolve",
-    worktree_path: worktreePath,
-    branch,
     ac_store_root: acStoreRoot,
-    classification: "halt",
+    ...resolveHaltFields,
   };
 }
+
+const badIds = acIds.filter((id) => typeof id !== "string" || !PLAIN_ID.test(id));
+if (badIds.length) return inputRefused("build-set id list", badIds);
 
 // Empty set — clean no-op (nothing to build). No worktree churn beyond the
 // created worktree, no empty PR (BO-2400f-2).
@@ -932,7 +950,7 @@ const batchIdsCsv = acIds.join(",");
 // when it never blocks (BO-2400f-12-ii).
 
 const producibilityInvocation =
-  `python ${gateScript} check_producibility --ac-ids ${batchIdsCsv} --ac-root ${acStoreRoot}`;
+  `python ${gateScript} check_producibility --ac-ids ${batchIdsCsv} --ac-root ${acStoreArg}`;
 
 const producibilityResult = await agent(
   `You are the producibility-guard phase agent for a fast-lane build. Before ` +
@@ -979,10 +997,8 @@ if (producibilityStepClassification.kind === "declined") {
 // default-true, no `|| true` (BO-2400f-12).
 const producibilityVerdictReadable =
   !!producibilityResult && typeof producibilityResult.producible === "boolean";
-const unproducibleMembers =
-  producibilityResult && Array.isArray(producibilityResult.unproducible)
-    ? producibilityResult.unproducible
-    : [];
+const listIn = (reply, key) => (reply && Array.isArray(reply[key]) ? reply[key] : []);
+const unproducibleMembers = listIn(producibilityResult, "unproducible");
 
 if (!producibilityVerdictReadable) {
   // No claim was ever taken at this point, so nothing may be released
@@ -1057,7 +1073,7 @@ if (producibilityResult.producible !== true) {
  */
 const CLAIM_EXECUTOR_AGENT_TYPE = "command-step-runner";
 const claimInvocation =
-  `python ${gateScript} claim --ac-ids ${batchIdsCsv} --ac-root ${acStoreRoot}`;
+  `python ${gateScript} claim --ac-ids ${batchIdsCsv} --ac-root ${acStoreArg}`;
 
 /**
  * The runner answers with one of two shapes that share NO mandatory key: a
@@ -1111,19 +1127,7 @@ function interpretClaimRunnerReply(reply) {
   return parsed;
 }
 
-const claimRunnerReply = await agent(
-  JSON.stringify({
-    step: "claim-connected",
-    command: claimInvocation,
-    target: { workspace: worktreePath, branch, ac_id: targetAc },
-  }),
-  {
-    agentType: CLAIM_EXECUTOR_AGENT_TYPE,
-    schema: CLAIM_RUNNER_SCHEMA,
-    label: "claim-connected",
-    phase: "Resolve",
-  }
-);
+const claimRunnerReply = await commandStep(claimInvocation, { schema: CLAIM_RUNNER_SCHEMA, label: "claim-connected", phase: "Resolve" });
 // BO-2400f-5-iii: the claim runs on command-step-runner, so the RAW runner reply
 // is classified as a command step BEFORE interpretClaimRunnerReply reads it.
 // classifyStepReply alone decides declined versus failed versus result;
@@ -1199,21 +1203,7 @@ if (claimResult.target_refused) {
  */
 const claimedIdsCsv = (claimResult.claimed || []).join(",");
 const releaseInvocation =
-  `python ${gateScript} release --ac-ids ${claimedIdsCsv} --ac-root ${acStoreRoot}`;
-
-// The one shape of a blocked halt after the claim: release, then report `message` followed by the release
-// note, with what the release did. `extra` names what a halt adds; the caller's `message` ends in its separator.
-async function releaseAndBlock(why, label, phaseName, message, extra, verb) {
-  const released = await releaseClaimed(why, label, phaseName, claimResult.claimed || [], releaseInvocation, verb);
-  return {
-    status: "blocked",
-    message: message + released.note,
-    worktree_path: worktreePath,
-    classification: "halt",
-    ...extra,
-    ...released.fields,
-  };
-}
+  `python ${gateScript} release --ac-ids ${claimedIdsCsv} --ac-root ${acStoreArg}`;
 
 // Context Bundle — assemble the prompt-caching layer ONCE per run
 // (BO-2400c-1-ii/-iii/-iv). Obtained exactly once here and threaded verbatim,
@@ -1270,8 +1260,8 @@ const bundleResult = await agent(
 // classification below (which would otherwise read it as CONTEXT_BUNDLE_
 // STATE_NOT_OBTAINED and lose the agent/reason). The claim already
 // succeeded, so this releases like every other post-claim halt (BO-2400f-10).
-const contextBundleDeclined = await releaseOnDecline(bundleResult, "fastlane-context-bundle", "python-coder", "context-bundle", "The context bundle was never obtained.");
-if (contextBundleDeclined) return contextBundleDeclined;
+const contextBundleDecline = await haltIfDeclined(bundleResult, "fastlane-context-bundle", "python-coder", "context-bundle", "The context bundle was never obtained.");
+if (contextBundleDecline) return contextBundleDecline;
 const contextBundleClassification = classifyContextBundle(
   bundleResult, CACHE_BREAKPOINT_MARKER
 );
@@ -1283,16 +1273,14 @@ const contextBundle =
     : "";
 
 if (!contextBundleUsable) {
-  return await releaseAndBlock(
-    "The context-bundle phase failed after claiming.", "release-on-context-bundle-fail", "Resolve",
-    `${contextBundleClassification.message} `,
-    {
-      failing_phase: "context-bundle",
-      context_bundle_state: contextBundleClassification.state,
-      branch,
-      built_ac_ids: acIds,
-    }
-  );
+  return await haltReleased("The context-bundle phase failed after claiming.", "release-on-context-bundle-fail", "Resolve", {
+    message: contextBundleClassification.message,
+    failing_phase: "context-bundle",
+    context_bundle_state: contextBundleClassification.state,
+    worktree_path: worktreePath,
+    branch,
+    built_ac_ids: acIds,
+  });
 }
 
 // Gate invocations (inlined lean loop — scoped to the resolved ids)
@@ -1302,12 +1290,12 @@ if (!contextBundleUsable) {
 // invocation in this file already passes) — never a second, independently
 // resolved path.
 const redBaselineInvocation =
-  `python ${gateScript} verify_red_baseline --ac-ids ${batchIds} --test-root ${worktreePath}` +
-  ` --ac-root ${acStoreRoot}`;
+  `python ${gateScript} verify_red_baseline --ac-ids ${batchIds} --test-root "${worktreePath}"` +
+  ` --ac-root ${acStoreArg}`;
 
 const greenCoverageInvocation =
   `python ${gateScript} verify_green_and_coverage` +
-  ` --ac-ids ${batchIds} --test-root ${worktreePath} --ac-root ${acStoreRoot}`;
+  ` --ac-ids ${batchIds} --test-root "${worktreePath}" --ac-root ${acStoreArg}`;
 
 // BO-4400f-1: a shell step (ADR-030) creates this run's labelled scratch item, owned by $PPID; the
 // test-writer, coder and review dispatches get scratchEnvNote. Fail-open: no item, no note.
@@ -1347,30 +1335,33 @@ const testWriterResult = await agent(
 // BO-2400f-5-iii: classified before the generic "did not return ok" branch
 // below, so a decline is named (step/agent/reason) rather than folded into
 // that branch's own generic message. Post-claim, so it releases (BO-2400f-10).
-const testWriterDeclined = await releaseOnDecline(testWriterResult, "test-writer-connected", "test-writer", "test-writer");
-if (testWriterDeclined) return testWriterDeclined;
+const testWriterDecline = await haltIfDeclined(testWriterResult, "test-writer-connected", "test-writer", "test-writer");
+if (testWriterDecline) return testWriterDecline;
 
 if (!testWriterResult || testWriterResult.status !== "ok") {
-  return await releaseAndBlock(
-    "The test-writer phase failed after claiming.", "release-on-test-writer-fail", "Test Writer",
-    "test-writer phase did not return ok. " +
-      `Detail: ${JSON.stringify(testWriterResult)} `,
-    { failing_phase: "test-writer" }
-  );
+  return await haltReleased("The test-writer phase failed after claiming.", "release-on-test-writer-fail", "Test Writer", {
+    message:
+      "test-writer phase did not return ok. " +
+      `Detail: ${JSON.stringify(testWriterResult)}`,
+    failing_phase: "test-writer",
+    worktree_path: worktreePath,
+  });
 }
 
 // gate_passed is read as a plain JS falsy check so a missing key (version
 // skew between this workflow and an older/newer fast_lane.py) fails closed
 // exactly like an explicit gate_passed: false — never treated as passing.
 if (!testWriterResult.gate_passed) {
-  return await releaseAndBlock(
-    "The red-baseline gate failed after claiming.", "release-on-red-baseline-fail", "Test Writer",
-    "verify_red_baseline gate failed: test-writer reported gate_passed=false. " +
+  return await haltReleased("The red-baseline gate failed after claiming.", "release-on-red-baseline-fail", "Test Writer", {
+    message:
+      "verify_red_baseline gate failed: test-writer reported gate_passed=false. " +
       `Reason: ${testWriterResult.reason || "unknown"}. ` +
       `Green-at-baseline: ${JSON.stringify(testWriterResult.green_at_baseline || [])}. ` +
-      "At least one newly-added scoped test must be red before the coder is dispatched. ",
-    { failing_phase: "test-writer", gate: "verify_red_baseline" }
-  );
+      "At least one newly-added scoped test must be red before the coder is dispatched.",
+    failing_phase: "test-writer",
+    gate: "verify_red_baseline",
+    worktree_path: worktreePath,
+  });
 }
 
 // Phase 4 — python-coder: make green + green+coverage gate
@@ -1406,32 +1397,32 @@ const coderResult = await agent(
 );
 
 // BO-2400f-5-iii: classified before the generic "did not return ok" branch.
-const coderDeclined = await releaseOnDecline(coderResult, "coder-connected", "python-coder", "python-coder");
-if (coderDeclined) return coderDeclined;
+const coderDecline = await haltIfDeclined(coderResult, "coder-connected", "python-coder", "python-coder");
+if (coderDecline) return coderDecline;
 
 if (!coderResult || coderResult.status !== "ok") {
-  return await releaseAndBlock(
-    "The coder phase failed after claiming.", "release-on-coder-fail", "Coder",
-    "python-coder phase did not return ok. " +
-      `Detail: ${JSON.stringify(coderResult)} `,
-    { failing_phase: "python-coder" }
-  );
+  return await haltReleased("The coder phase failed after claiming.", "release-on-coder-fail", "Coder", {
+    message:
+      "python-coder phase did not return ok. " +
+      `Detail: ${JSON.stringify(coderResult)}`,
+    failing_phase: "python-coder",
+    worktree_path: worktreePath,
+  });
 }
 
 // Gate is the arbiter: no commit, no PR unless green AND coverage hold (BO-2400f-4).
 if (!coderResult.green || !coderResult.coverage_ok) {
-  return await releaseAndBlock(
-    "The green+coverage gate failed after claiming.", "release-on-coverage-fail", "Coder",
-    "verify_green_and_coverage gate failed: " +
+  return await haltReleased("The green+coverage gate failed after claiming.", "release-on-coverage-fail", "Coder", {
+    message:
+      "verify_green_and_coverage gate failed: " +
       `green=${coderResult.green}, coverage_ok=${coderResult.coverage_ok}. ` +
       `Uncovered ACs: ${JSON.stringify(coderResult.uncovered_ac_ids || [])}. ` +
-      "No PR is opened — fix failing tests and/or add AC coverage. ",
-    {
-      failing_phase: "python-coder",
-      gate: "verify_green_and_coverage",
-      uncovered_ac_ids: coderResult.uncovered_ac_ids || [],
-    }
-  );
+      "No PR is opened — fix failing tests and/or add AC coverage.",
+    failing_phase: "python-coder",
+    gate: "verify_green_and_coverage",
+    uncovered_ac_ids: coderResult.uncovered_ac_ids || [],
+    worktree_path: worktreePath,
+  });
 }
 
 // Phase 4.5 — Review: pr-reviewer over the uncommitted working diff (BO-2400f-11)
@@ -1474,8 +1465,8 @@ const reviewResult = await agent(
 
 // BO-2400f-5-iii: classified before reviewVerdictUsable's own generic
 // not-committed branch, so a decline is named rather than folded into it.
-const reviewDeclined = await releaseOnDecline(reviewResult, "fastlane-review", "pr-reviewer", "review", "No review verdict was obtained before commit.");
-if (reviewDeclined) return reviewDeclined;
+const reviewDecline = await haltIfDeclined(reviewResult, "fastlane-review", "pr-reviewer", "review", "No review verdict was obtained before commit.");
+if (reviewDecline) return reviewDecline;
 
 // Fail closed on an unusable verdict — the same plain-falsy read already used
 // for the red-baseline gate_passed key (BO-2400f-11). `verdict_obtained` is
@@ -1484,35 +1475,35 @@ if (reviewDeclined) return reviewDeclined;
 const reviewVerdictUsable = !!(
   reviewResult && reviewResult.verdict_obtained === true
 );
-const reviewHighFindings =
-  reviewResult && Array.isArray(reviewResult.high_findings)
-    ? reviewResult.high_findings
-    : [];
+const reviewHighFindings = listIn(reviewResult, "high_findings");
 
 if (!reviewVerdictUsable) {
-  return await releaseAndBlock(
-    "No usable review verdict was obtained before commit.", "release-on-review-no-verdict-fail", "Review",
-    "No review verdict was obtained from pr-reviewer before commit — an unread review " +
+  return await haltReleased("No usable review verdict was obtained before commit.", "release-on-review-no-verdict-fail", "Review", {
+    message:
+      "No review verdict was obtained from pr-reviewer before commit — an unread review " +
       "is never treated as a clean pass. The run halts rather than committing on an " +
-      `unusable verdict. Detail: ${JSON.stringify(reviewResult)} `,
-    { failing_phase: "review", branch, built_ac_ids: acIds }
-  );
+      `unusable verdict. Detail: ${JSON.stringify(reviewResult)}`,
+    failing_phase: "review",
+    worktree_path: worktreePath,
+    branch,
+    built_ac_ids: acIds,
+  });
 }
 
 if (reviewHighFindings.length > 0) {
-  return await releaseAndBlock(
-    "A high-confidence review finding blocked the run before commit.", "release-on-review-high-findings-fail", "Review",
-    "Review blocked the run before commit — high-confidence finding(s): " +
-      reviewHighFindings.join(" | ") +
-      " ",
-    { high_findings: reviewHighFindings, failing_phase: "review", branch, built_ac_ids: acIds }
-  );
+  return await haltReleased("A high-confidence review finding blocked the run before commit.", "release-on-review-high-findings-fail", "Review", {
+    message:
+      "Review blocked the run before commit — high-confidence finding(s): " +
+      reviewHighFindings.join(" | "),
+    high_findings: reviewHighFindings,
+    failing_phase: "review",
+    worktree_path: worktreePath,
+    branch,
+    built_ac_ids: acIds,
+  });
 }
 
-const reviewMediumFindings =
-  reviewResult && Array.isArray(reviewResult.medium_findings)
-    ? reviewResult.medium_findings
-    : [];
+const reviewMediumFindings = listIn(reviewResult, "medium_findings");
 const reviewLowSuppressedCount =
   (reviewResult && reviewResult.low_suppressed_count) || 0;
 
@@ -1536,7 +1527,7 @@ if (changelogRequired) {
   const changelogPayloadInvocation =
     `python ${gateScript} changelog_payload --target-ac ${targetAc} ` +
     `--built-ac-ids ${batchIdsCsv} --files-modified "${filesModified.join(",")}" ` +
-    `--branch ${branch} --ac-root ${acStoreRoot}`;
+    `--branch ${branch} --ac-root ${acStoreArg}`;
 
   changelogResult = await agent(
     `You are the changelog phase agent for a fast-lane build. The delivered change touches ` +
@@ -1567,8 +1558,8 @@ if (changelogRequired) {
   );
 
   // BO-2400f-5-iii: classified before changelogEntryOk's own generic branch.
-  const changelogDeclined = await releaseOnDecline(changelogResult, "fastlane-changelog", "python-coder", "changelog");
-  if (changelogDeclined) return changelogDeclined;
+  const changelogDecline = await haltIfDeclined(changelogResult, "fastlane-changelog", "python-coder", "changelog");
+  if (changelogDecline) return changelogDecline;
 
   // Fail closed exactly like the review verdict above. entry_added must be
   // true from the same response for the entry to count as present — a status
@@ -1587,14 +1578,18 @@ if (changelogRequired) {
       changelogResult && changelogResult.status === "ok"
         ? "changelog_entry_absent_from_change"
         : "changelog_emit_failed";
-    return await releaseAndBlock(
-      "The changelog phase failed after claiming.", "release-on-changelog-fail", "Changelog",
-      `Changelog phase did not produce a verified entry (reason: ${changelogHaltReason}). ` +
+    return await haltReleased("The changelog phase failed after claiming.", "release-on-changelog-fail", "Changelog", {
+      message:
+        `Changelog phase did not produce a verified entry (reason: ${changelogHaltReason}). ` +
         "No pull request is opened — the built work is committed nowhere and the claim is " +
         `released; built ACs: ${batchIds} on branch ${branch}. ` +
-        `Detail: ${JSON.stringify(changelogResult)} `,
-      { failing_phase: "changelog", reason: changelogHaltReason, built_ac_ids: acIds, branch }
-    );
+        `Detail: ${JSON.stringify(changelogResult)}`,
+      failing_phase: "changelog",
+      reason: changelogHaltReason,
+      built_ac_ids: acIds,
+      branch,
+      worktree_path: worktreePath,
+    });
   }
 }
 
@@ -1603,13 +1598,13 @@ if (changelogRequired) {
 // the post-commit `observe` decides the report. Fail-open: no halt branch on either step.
 phase("Knowledge Routing");
 
-const knowledgeRoutingCli = `python3 ${worktreePath.replace(/[^\w\/.:@%+=,-]/g, "\\$&")}/{{config.output_root}}/scripts/knowledge/completion_routing_cli.py`;
+const knowledgeRoutingCli = `python3 "${worktreePath}/{{config.output_root}}/scripts/knowledge/completion_routing_cli.py"`;
 const knowledgeRoutingReply = await agent(
   `You are the knowledge-routing phase agent for a fast-lane build. Stage the ` +
   `knowledge records the phases that just ran emitted into this worktree, so the ` +
   `commit that follows carries them — nobody runs this by hand.\n\n` +
   `Run this single Bash command and return the ONE line of JSON it prints, verbatim:\n` +
-  `   ${knowledgeRoutingCli} stage --working-dir ${worktreePath}\n\n` +
+  `   ${knowledgeRoutingCli} stage --working-dir "${worktreePath}"\n\n` +
   `It always exits 0; its "case" says how the step went. If the command itself ` +
   `cannot be run, return { "case": "did_not_run", "detail": "<why>" }. This step ` +
   `must never block, retry, or fail the build.`,
@@ -1625,25 +1620,30 @@ const knowledgeStageStep = knowledgeStaged.manifest.length
 phase("Wrong-Version Runs");
 const wvDir = `${worktreePath}/{{config.output_root}}/scripts/build_orchestration`;
 const wvIds = acIds.length ? `--ac-ids ${batchIdsCsv} ` : "";
-const wvFlags = `--ac-root ${acStoreRoot} --test-root ${worktreePath} --base-ref HEAD`;
+const wvFlags = `--ac-root ${acStoreArg} --test-root "${worktreePath}" --base-ref HEAD`;
 const wvParseLine = (line) => { try { const out = JSON.parse(line.trim()); return out && typeof out === "object" && !Array.isArray(out) ? out : null; } catch { return null; } };
 const wvLastJsonObject = (stdout) => String(stdout || "").split(/\r?\n/).reverse().map(wvParseLine).find(Boolean) || null;
 const wvStep = async (label, command) => {
   let reply = null;
-  try { reply = await agent(JSON.stringify({ step: label, command, target: { workspace: worktreePath, branch, ac_id: targetAc } }), { agentType: CLAIM_EXECUTOR_AGENT_TYPE, schema: CLAIM_RUNNER_SCHEMA, label, phase: "Wrong-Version Runs" }); } catch (err) { return { ok: false, error: `dispatch failed: ${String((err && err.message) || err)}` }; }
+  try { reply = await commandStep(command, { schema: CLAIM_RUNNER_SCHEMA, label, phase: "Wrong-Version Runs" }); } catch (err) { return { ok: false, error: `dispatch failed: ${String((err && err.message) || err)}` }; }
   const out = wvLastJsonObject(reply && reply.stdout);
   return out || { ok: false, error: `unparseable reply: ${JSON.stringify(reply)}` };
 };
-const wvHalt = (step, detail) => releaseAndBlock(
-  `The wrong-version ${step} step stopped the run before commit.`, "release-on-wrong-version-fail", "Wrong-Version Runs",
-  `Wrong-version ${step} step did not pass: ${JSON.stringify(detail)} No PR is opened. `,
-  { failing_phase: "wrong-version", gate: "wrong_version_gate", wrong_version_step: step, wrong_version_detail: detail, branch, built_ac_ids: acIds }
-);
-const recovered = workspaceCreated === false ? await wvStep("fastlane-wv-recover", `python ${wvDir}/wrong_version_runner.py recover --test-root "${worktreePath}"`) : { ok: true };
+const wvHalt = (step, detail) => haltReleased(`The wrong-version ${step} step stopped the run before commit.`, "release-on-wrong-version-fail", "Wrong-Version Runs", {
+  message: `Wrong-version ${step} step did not pass: ${JSON.stringify(detail)} No PR is opened.`,
+  failing_phase: "wrong-version",
+  gate: "wrong_version_gate",
+  wrong_version_step: step,
+  wrong_version_detail: detail,
+  worktree_path: worktreePath,
+  branch,
+  built_ac_ids: acIds,
+});
+const recovered = workspaceCreated === false ? await wvStep("fastlane-wv-recover", `python "${wvDir}/wrong_version_runner.py" recover --test-root "${worktreePath}"`) : { ok: true };
 if (recovered.ok !== true) return await wvHalt("recover", recovered);
 let wvReply = "";
 if (acIds.length) {
-  const listed = await wvStep("fastlane-wv-list", `python ${wvDir}/wrong_version_writer.py list --work-key ${targetAc} ${wvIds}${wvFlags}`);
+  const listed = await wvStep("fastlane-wv-list", `python "${wvDir}/wrong_version_writer.py" list --work-key ${targetAc} ${wvIds}${wvFlags}`);
   if (!listed || !Array.isArray(listed.owed) || !Array.isArray(listed.to_prepare) || listed.error !== null) return await wvHalt("list", listed);
   if (listed.to_prepare.length) {
     try {
@@ -1655,7 +1655,7 @@ if (acIds.length) {
 let wvDelim = "WV_REPLY_EOF";
 while (wvReply.includes(wvDelim)) wvDelim += "_X";
 const wvFinish = await wvStep("fastlane-wv-finish",
-  `python ${wvDir}/wrong_version_gate.py finish --work-key ${targetAc} --reply - ${wvIds}${wvFlags} <<'${wvDelim}'
+  `python "${wvDir}/wrong_version_gate.py" finish --work-key ${targetAc} --reply - ${wvIds}${wvFlags} <<'${wvDelim}'
 ${wvReply}${wvReply ? "\n" : ""}${wvDelim}`);
 if (!wvFinish || typeof wvFinish.gate_passed !== "boolean" || !wvFinish.gate_passed) return await wvHalt("finish", wvFinish);
 const wvVerdict = wvFinish.verdict || {};
@@ -1666,7 +1666,7 @@ phase("Commit");
 
 const markDoneInvocation =
   `python ${gateScript} mark_done --ac-ids ${batchIdsCsv}` +
-  ` --ac-root ${acStoreRoot} --test-root ${worktreePath}`;
+  ` --ac-root ${acStoreArg} --test-root "${worktreePath}"`;
 
 const commitResult = await agent(
   `You are the commit phase agent for a fast-lane build. The gates have passed ` +
@@ -1703,26 +1703,26 @@ const knowledgeObserveReply = await agent(
   `You are the knowledge-routing observer for a fast-lane build. Report, read-only, what ` +
   `the commit phase actually carried. Run this single Bash command and return the ONE ` +
   `line of JSON it prints, verbatim:\n` +
-  `   ${knowledgeRoutingCli} observe --working-dir ${worktreePath} --commit-status ${commitOk ? "ok" : "failed"}\n\n` +
+  `   ${knowledgeRoutingCli} observe --working-dir "${worktreePath}" --commit-status ${commitOk ? "ok" : "failed"}\n\n` +
   `If it cannot be run, return { "case": "did_not_run", "detail": "<why>" }. Never block, retry, or fail the build.`,
   { agentType: "python-coder", schema: KNOWLEDGE_ROUTING_SCHEMA, label: "knowledge-routing-observe", phase: "Commit" }
 );
 const knowledgeRouting = settleKnowledgeRouting(knowledgeStaged, knowledgeObserveReply);
 
 // BO-2400f-5-iii: classified before the generic "did not succeed" branch.
-const commitDeclineHalt = await releaseOnDecline(commitResult, "fastlane-commit", "commit", "commit");
-if (commitDeclineHalt) return { ...commitDeclineHalt, knowledge_routing: knowledgeRouting };
+const commitDecline = await haltIfDeclined(commitResult, "fastlane-commit", "commit", "commit");
+if (commitDecline) return { ...commitDecline, knowledge_routing: knowledgeRouting };
 
 if (!commitOk) {
   // The commit can fail AFTER mark_done flipped claims to done; nothing was committed, so roll
   // every claim back to todo (done_ids=[] resets even already-done claims, BO-2400f-10).
-  return await releaseAndBlock(
-    "The commit phase failed after claiming and marking done, but nothing was committed.", "release-on-commit-fail", "Commit",
-    "Commit phase did not succeed — no PR opened. " +
-      `Detail: ${JSON.stringify(commitResult)} `,
-    { failing_phase: "commit", knowledge_routing: knowledgeRouting },
-    "Roll"
-  );
+  return await haltReleased("The commit phase failed after claiming and marking done, but nothing was committed.", "release-on-commit-fail", "Commit", {
+    message:
+      "Commit phase did not succeed — no PR opened. " +
+      `Detail: ${JSON.stringify(commitResult)}`,
+    failing_phase: "commit",
+    worktree_path: worktreePath,
+  }, { knowledge_routing: knowledgeRouting }, "Roll");
 }
 
 // ACD-600c-3: null means the commit reply did not report them, which is not the same as none.
