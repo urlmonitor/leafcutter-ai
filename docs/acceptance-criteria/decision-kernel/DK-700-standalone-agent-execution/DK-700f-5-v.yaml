@@ -34,7 +34,7 @@ depends_on:
   - DK-700f-5
   - DK-700f-5-iv
 doc_links:
-  - path: docs/known-issues/decision-kernel/open-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md
+  - path: docs/known-issues/decision-kernel/resolved/resolved-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md
     relationship: related
     status: exists
     relevance: "The diagnosed false-accepted bug this criterion closes."
