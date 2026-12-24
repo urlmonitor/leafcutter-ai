@@ -61,6 +61,11 @@ def _find_ac_file(ac_root: Path, ac_id: str) -> Optional[Path]:
     return None
 
 
+def _locate(ac_root: Path, ac_id: str, proof_run: object | None) -> Optional[Path]:
+    """Find the record file of *ac_id*, from the proof run when one is given."""
+    return _find_ac_file(ac_root, ac_id) if proof_run is None else proof_run.file_of(ac_id)
+
+
 def _read_ticket_source_ac(ticket_path: Path) -> Optional[str]:
     """Parse the source_ac field from a ticket's YAML frontmatter.
 
@@ -94,7 +99,12 @@ def _read_ticket_source_ac(ticket_path: Path) -> Optional[str]:
 
 
 def _composite_verdict(
-    ac_id: str, ac_root: Path, test_root: Optional[Path], dry_run: bool, ctx: str
+    ac_id: str,
+    ac_root: Path,
+    test_root: Optional[Path],
+    dry_run: bool,
+    ctx: str,
+    proof_run: object | None = None,
 ) -> Optional[int]:
     """Apply the BO-202 composite rule; ``None`` means "not blocked, go on".
 
@@ -113,7 +123,7 @@ def _composite_verdict(
         ``None`` to continue, else the exit code (0 in_progress or no-op,
         2 status not active, 3 already-done composite refused, 1 write error).
     """
-    ac_file = _find_ac_file(ac_root, ac_id)
+    ac_file = _locate(ac_root, ac_id, proof_run)
     if ac_file is None:
         return None  # no record: the ordinary gate-and-done path reports not-found
     try:
@@ -122,8 +132,17 @@ def _composite_verdict(
         return None
     if not isinstance(data, dict) or not _composite_child_ids(data.get("covered_by")):
         return None
-    covered = _collect_all_covered_ids(test_root) if test_root else set()
-    unproven = _unproven_composite_children(data, ac_root, covered)
+    if proof_run is None:
+        covered = _collect_all_covered_ids(test_root) if test_root else set()
+        unproven = _unproven_composite_children(data, ac_root, covered)
+    else:
+        unproven = _unproven_composite_children(
+            data,
+            ac_root,
+            proof_run.covered_ids(),
+            store_ids=frozenset(proof_run.paths),
+            resolve=proof_run.child_data,
+        )
     if not unproven:
         return None
     names = ", ".join(unproven)
@@ -147,8 +166,15 @@ def _composite_verdict(
     except (OSError, ValueError, yaml.YAMLError) as exc:
         print(f"ERROR: Cannot mark AC file {ac_file} in_progress: {exc}", file=sys.stderr)
         return 1
+    if proof_run is not None:
+        proof_run.reread(ac_file)
     print(f"marked {ac_id} work_status=in_progress{ctx} (unfinished children: {names})")
     return 0
+
+
+def refusal_line(ac_id: str, reason: str) -> str:
+    """Word the coverage gate's refusal of *ac_id*, for the writer and the roll-up."""
+    return f"REFUSED: {ac_id} is not eligible for done — {reason}"
 
 
 def mark_ac_done(
@@ -158,6 +184,7 @@ def mark_ac_done(
     test_root: Optional[Path] = None,
     dry_run: bool = False,
     ticket_path: Optional[Path] = None,
+    proof_run: object | None = None,
 ) -> int:
     """Set work_status: done on the AC YAML file identified by ac_id.
 
@@ -173,6 +200,11 @@ def mark_ac_done(
             tags.  When supplied, the coverage gate is enforced before writing.
         dry_run: When True, log what would happen but do not write files.
         ticket_path: Optional ticket path — used only for log context.
+        proof_run: Optional ``ProofRun`` holding what this run already read; it
+            never supplies the verdict and must be built for the same roots.
+
+    Raises:
+        ValueError: *proof_run* was built for another AC root or test root.
 
     Returns:
         0 on success (including idempotent no-op), 1 on lookup/read failure
@@ -182,23 +214,25 @@ def mark_ac_done(
         (AC not eligible: no linked test or a linked test is not passing).
     """
     ctx = f" (from ticket {ticket_path.name})" if ticket_path else ""
-    composite_exit = _composite_verdict(ac_id, ac_root, test_root, dry_run, ctx)
+    shared = {}
+    if proof_run is not None:
+        proof_run.require(ac_root, test_root)
+        proof_run.refresh_family(ac_id)  # the proof must hold at the moment of writing
+        shared = {"proof_run": proof_run}
+    composite_exit = _composite_verdict(ac_id, ac_root, test_root, dry_run, ctx, proof_run)
     if composite_exit is not None:
         return composite_exit
 
     if test_root is not None:
         from test_enforcement import verify_done_eligible  # noqa: PLC0415
 
-        verdict = verify_done_eligible(ac_id, ac_root=ac_root, test_root=test_root)
+        verdict = verify_done_eligible(ac_id, ac_root=ac_root, test_root=test_root, **shared)
         if not verdict["eligible"]:
             reason = verdict.get("reason", "coverage gate failed")
-            print(
-                f"REFUSED: {ac_id} is not eligible for done — {reason}",
-                file=sys.stderr,
-            )
+            print(refusal_line(ac_id, reason), file=sys.stderr)
             return 3
 
-    ac_file = _find_ac_file(ac_root, ac_id)
+    ac_file = _locate(ac_root, ac_id, proof_run)
     if ac_file is None:
         ticket_context = "docs/acceptance-criteria/"
         print(
@@ -243,8 +277,10 @@ def mark_ac_done(
     try:
         _set_work_status(ac_file, "done")
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        print(f"ERROR: Cannot mark AC file {ac_file} done: {exc}", file=sys.stderr)
+        print(unwritable_line(ac_file, exc), file=sys.stderr)
         return 1
+    if proof_run is not None:
+        proof_run.reread(ac_file)  # later parents in the run see it as done
 
     print(f"marked {ac_id} work_status=done{ticket_context}")
     return 0
@@ -302,28 +338,26 @@ def _atomic_write(target: Path, text: str) -> None:
         raise
 
 
-def _set_work_status(ac_file: Path, value: str) -> None:
-    """Set the top-level ``work_status`` key of *ac_file* to *value*.
+def updated_record(original: str, value: str) -> str:
+    """Return *original* with its top-level ``work_status`` set to *value*.
 
     Only a line starting at column 0 with ``work_status:`` is treated as the
     key, so prose inside a block scalar that quotes ``work_status: todo`` is
-    never edited. The file is read and written with ``newline=""`` so each
-    line keeps its own ending, and the result is re-parsed to prove the key
-    really reads ``done`` before success is reported.
+    never edited; every line keeps its own ending. This is the writer's whole
+    say on whether a record can be written; the roll-up asks it too.
 
     Args:
-        ac_file: Path to the AC YAML record.
+        original: The record text, line endings untranslated.
         value: New ``work_status`` (``done`` or ``in_progress``).
 
-    Raises:
-        OSError: The file could not be read or written.
-        ValueError: More than one column-0 ``work_status:`` line exists, or
-            the re-parsed record does not read ``work_status: <value>``.
-        yaml.YAMLError: The written record no longer parses.
-    """
-    with ac_file.open(encoding="utf-8", newline="") as fh:
-        original = fh.read()
+    Returns:
+        The new record text.
 
+    Raises:
+        ValueError: More than one column-0 ``work_status:`` line exists, or
+            the new text does not read ``work_status: <value>``.
+        yaml.YAMLError: The new text no longer parses.
+    """
     lines = original.splitlines(keepends=True)
     matches = [i for i, line in enumerate(lines) if line.startswith("work_status:")]
     if len(matches) > 1:
@@ -340,7 +374,40 @@ def _set_work_status(ac_file: Path, value: str) -> None:
             lines[-1] += ending
         lines.append(f"work_status: {value}{ending}")
 
-    _atomic_write(ac_file, "".join(lines))
+    text = "".join(lines)
+    parsed = yaml.safe_load(text)
+    if not isinstance(parsed, dict) or parsed.get("work_status") != value:
+        msg = f"work_status would not read {value!r} after writing"
+        raise ValueError(msg)
+    return text
+
+
+def unwritable_line(ac_file: Path, exc: Exception) -> str:
+    """Word the refusal to write ``done``, for the writer and the roll-up."""
+    return f"ERROR: Cannot mark AC file {ac_file} done: {exc}"
+
+
+def _set_work_status(ac_file: Path, value: str) -> None:
+    """Set the top-level ``work_status`` key of *ac_file* to *value*.
+
+    The new text comes from :func:`updated_record`; the file is read and written
+    with ``newline=""`` and re-parsed to prove the key really reads *value*
+    before success is reported.
+
+    Args:
+        ac_file: Path to the AC YAML record.
+        value: New ``work_status`` (``done`` or ``in_progress``).
+
+    Raises:
+        OSError: The file could not be read or written.
+        ValueError: :func:`updated_record` refuses the record, or the re-parsed
+            record does not read ``work_status: <value>``.
+        yaml.YAMLError: The record does not parse.
+    """
+    with ac_file.open(encoding="utf-8", newline="") as fh:
+        original = fh.read()
+
+    _atomic_write(ac_file, updated_record(original, value))
 
     with ac_file.open(encoding="utf-8", newline="") as fh:
         written = yaml.safe_load(fh.read())
@@ -465,3 +532,6 @@ if __name__ == "__main__":
 #   with or without --test-root. _set_work_status_done became
 #   _set_work_status(value) so the in_progress write stays anchored/atomic.
 #   (ticket 06 EPIC-BuildToolingRunsThrough)
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added refusal_line, shared with the roll-up. (#TICKETLESS reason=acd-600c-2-review-fix)
+# - 2026-12-24 20:00 [python-coder]: Added updated_record and unwritable_line, so the roll-up asks the writer's own check whether a record can be written. (#TICKETLESS reason=acd-600c-2-second-review-fix)
