@@ -304,6 +304,7 @@ task, then pull only those files.
 | workflow constraints | [docs/reference/workflow-constraints.md](reference/workflow-constraints.md) | Reference: Claude Code Workflow Script Constraints |
 | workspace maker answer | [docs/reference/workspace-maker-answer.md](reference/workspace-maker-answer.md) | Every field, status, exit code and outcome code of the answer the workspace maker prints, and the rules a caller must follow when acting on it. |
 | wrong version pins | [docs/reference/wrong-version-pins.md](reference/wrong-version-pins.md) | Lookup for the wrong-version pin store: when a name goes back to the preparer, the checks every pin passes before it is used, what each verdict row names, the kept manifests, and how an operator clears a pin. |
+| wrong version progress lines | [docs/reference/wrong-version-progress-lines.md](reference/wrong-version-progress-lines.md) | Lookup for the lines the wrong-version gate writes while it runs: the fields and their order, the steps and events, the file they can be appended to, and how to tell a slow run from a hung one. |
 | wrong version runs | [docs/reference/wrong-version-runs.md](reference/wrong-version-runs.md) | Lookup for the wrong-version runs every build route makes before it commits: which tests are in scope, which wrong versions run, every result word and stop reason, the put-back, the routes and the /build-epic backstop. |
 
 ## Explanation

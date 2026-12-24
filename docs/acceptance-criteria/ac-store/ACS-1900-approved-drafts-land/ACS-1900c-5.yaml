@@ -1,0 +1,69 @@
+id: ACS-1900c-5
+title: "How-to: place an agent's proposed batch in the workspace from a new route through the shared apply step"
+component: ac-store
+components:
+  - ac_store
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the how-to guide for placing an agent's proposed batch in the workspace,
+  When an author of a new route who has not read the step's code follows it,
+  Then it takes them, in order, through: where the agent's batch is left after its run; the
+    validation done when the agent writes the batch; calling the shared apply step from a graph
+    node right after the agent step; reading the answer; branching on "landed" and on each
+    refusal code; running the rule check and the review gate on the placed files; handing the
+    landed paths to the stage's commit step after approval,
+  And it states that nothing reaches the branch before the commit step runs after approval,
+  And it states that the route must not write records or product-truth files any other way,
+  And it states that routes still on the old workflow scripts keep their current path until they
+    are retired,
+  And every command and answer shown is captured from a real run of the step.
+depends_on:
+  - ACS-1900c
+  - ACS-1900c-1
+  - ACS-1900c-2
+  - ACS-1900c-3
+  - ACS-1900c-4
+doc_links:
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: "Section 7.1: no new adoption by an E2 route."
+assigned_agent: documentation-expert
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+declared_files:
+  - path: docs/how-to/land-proposed-drafts-from-a-route.md
+    state: to_be_created
+it_requirements:
+  - "Written per docs/how-to/documentation/write-how-to.md; it links the ACS-1900c-4 reference for the code table and does not repeat it."
+  - "Every command and answer shown is captured from a real run of the deployed step (python3 .leafcutter/scripts/ac_store/apply_proposals.py) or its module entry, against a temporary workspace."
+test_required: false
+test_rationale: "ACS-1900c-5 is a how-to guide that walks a route author from the agent's batch through the apply step, rule check and gate to the commit step; its value is a followable order of steps judged by the documentation review against a real run, which no executable test can observe."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: how-to on ACS-1900c. Links the ACS-1900c-4 reference instead of
+  repeating the code table.
+  Decision 38 (2026-12-22): order is publishProposals -> ruleCheck -> gate -> commitStage in
+  the plan-feature flow; the first draft of this record had the batch validated and approved
+  before landing.

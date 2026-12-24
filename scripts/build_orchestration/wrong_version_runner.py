@@ -33,6 +33,7 @@ import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import _wvg_progress as progress
 import _wvr_db as db_mod
 import _wvr_gate as gate_mod
 import gate_verdict_records as gvr
@@ -300,7 +301,7 @@ def _undone_files(ctx: Context) -> dict[str, bytes] | None:
 
 def _drive(ctx: Context, versions: list[WrongVersion], runnable: list[ScopedTest], rows: list[dict]) -> dict:
     """Run each wrong version in turn and return the verdict; a failed put-back stops the drive."""
-    for wv in versions:
+    for wv in progress.each_version(versions):
         files, early = _files_for(wv, ctx)
         ident = identity(None if wv.is_undone else ctx.manifest.get(wv.key), _undone_files(ctx) if wv.is_undone else None)
         if early:
@@ -376,7 +377,8 @@ def _verdict_for(scope: Scope, out_rows: list[dict], test_root: Path, ac_root: P
         return assemble(rows)
     ctx.db_names = scope.db_names
     versions = _wrong_versions(runnable)
-    base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
+    with progress.step("run on the code as written"):
+        base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
     if not ok:
         reason = "failing on the code as written" if base_rows and "failing" in base_rows[0]["detail"] else "unfinished"
         return assemble(rows + base_rows, reason_override=reason if reason != "unfinished" else None)
@@ -509,3 +511,4 @@ if __name__ == "__main__":
 # - 2026-10-25 22:30 [python-coder]: Rows of each wrong version are labelled with the identity keys from its own manifest entry only. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06)
 # - 2026-10-25 20:30 [python-coder]: Baseline run traces the altered files; rows of tests that ran no changed
 #   line become not_executed. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)
+# - 2026-12-24 07:00 [python-coder]: The run on the code as written and each wrong version are announced steps. (#fast-lane/TQ-500g-1-xxv)

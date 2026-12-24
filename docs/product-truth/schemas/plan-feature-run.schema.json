@@ -1,0 +1,288 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature run (PlanningRun) illustrative design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/plan-feature-runs.mock.json entities.PlanningRun.fields (v4; v4 adds the optional mode, flow_relation, reference_flow, flow_nodes, flow_ids and failure fields and uses the kernel's existing RunStatus value waiting_human, from kernel/contracts/enums.py, where v3 had the non-kernel name paused_awaiting_input; no new status value is added, ADR-084 §9.7). One /plan-feature run of the standalone plan-feature LangGraph graph (ADR-078 option C, ADR-084): a plain Python process started by `leafcutter run plan-feature`, checkpointed through kernel.persistence.checkpointer.open_checkpointer with thread_id equal to the run id, its run directory at <operational_log_root>/runs/<run-id>/. No graph, state model or runtime validation exists for it yet; cross-field rules live in the dataset's invariants and are not expressed here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "request_id",
+    "graph",
+    "route_fingerprint",
+    "thread_id",
+    "route",
+    "pt_outcome",
+    "covering_ac_ids",
+    "status",
+    "paused_at_gate",
+    "cancelled_at",
+    "branch",
+    "ac_ids",
+    "priority",
+    "started_at",
+    "ended_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^pf-[0-9]{8}-[0-9a-f]{4}$",
+      "description": "string — run id pf-<yyyymmdd>-<4 hex>"
+    },
+    "request_id": {
+      "type": "string",
+      "description": "string — the Request this run plans"
+    },
+    "graph": {
+      "type": "string",
+      "enum": [
+        "plan_feature"
+      ]
+    },
+    "route_fingerprint": {
+      "type": "string",
+      "description": "string — hash over the graph's nodes, each node's kind and the edges, recorded when the run starts; prompts and other node content never enter it, so a prompt-only edit does not change it. Resume continues only when the installed graph's fingerprint equals it (ADR-084 §9.5, §9.7)"
+    },
+    "thread_id": {
+      "type": "string",
+      "pattern": "^pf-[0-9]{8}-[0-9a-f]{4}$",
+      "description": "string — the LangGraph checkpoint thread, equal to the run id (ADR-084 §5.1); a resume continues the same thread"
+    },
+    "route": {
+      "type": "string",
+      "enum": [
+        "strategic",
+        "behavioral",
+        "technical",
+        "covered"
+      ],
+      "description": "string — the route the ac-triage agent returned; a covered-route answer of amend or force re-routes the run to technical or strategic"
+    },
+    "pt_outcome": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "full-set",
+        "mockup+data",
+        "mockup-only",
+        "mock-data-only",
+        "none",
+        null
+      ]
+    },
+    "covering_ac_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "waiting_human",
+        "completed",
+        "cancelled",
+        "failed"
+      ],
+      "description": "string — a subset of the kernel's RunStatus values (kernel/contracts/enums.py); waiting_human (RunStatus.WAITING_HUMAN) while a gate waits for a person (dataset v3 used the non-kernel name paused_awaiting_input). failed is terminal only when failure is null or failure.restartable is false; a restartable stop is failed with failure.restartable true and is continued by leafcutter resume <run-id> (ADR-084 §9.1, §9.7: no new status value is added)"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "standalone",
+        "embedded"
+      ],
+      "description": "string — standalone when started by leafcutter run plan-feature with its own run folder; embedded when compiled as a sub-graph of a parent graph, which owns the run id, checkpoint and workspace (decision 3 of the 2026-12-22 planning round). Absent on records stored before v4, which are all standalone"
+    },
+    "flow_relation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "none",
+        "cite",
+        "extend",
+        "create",
+        null
+      ],
+      "description": "string | null — how the request relates to existing flows, set by the product-truth classifier from the flow candidates: none (no flow), cite (an existing flow and at least one of its nodes is the reference, confirmed by the person), extend or create (flow-author runs first). null before classification. Absent on records stored before v4"
+    },
+    "reference_flow": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the flow id cited or extended; null for none and create until the new flow exists"
+    },
+    "flow_nodes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "string[] — node ids of reference_flow the request's criteria derive from; at least one when flow_relation is cite"
+    },
+    "flow_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "string[] — every flow in the assignment (cited, extended or written by any stage); reconciliation runs whenever this is non-empty, and back-links are keyed by (flow id, node id)"
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/definitions/node_failure"
+        }
+      ],
+      "description": "NodeFailure | null — the open node failure (ADR-084 §9.2, §9.7), or null. Absent on records stored before v4"
+    },
+    "paused_at_gate": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cancelled_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the authoring branch of the workspace the maker answered with"
+    },
+    "ac_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priority": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        null
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "ended_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "definitions": {
+    "node_failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "NodeFailure (ADR-084 §9.2): one typed record per node failure. Edges branch on its typed fields, never on error text. PROPOSED, not implemented: nothing under kernel/graphs/ defines it yet.",
+      "required": [
+        "node",
+        "kind",
+        "code",
+        "attempt",
+        "input_fingerprint",
+        "handling",
+        "restartable",
+        "remedy",
+        "artifact_paths",
+        "step_answer",
+        "provider"
+      ],
+      "properties": {
+        "node": {
+          "type": "string",
+          "description": "string — the graph node that failed"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "result_failed",
+            "result_partial",
+            "result_waiting",
+            "result_blocked",
+            "admission",
+            "provider_unavailable",
+            "output_rejected",
+            "commit",
+            "rule_check",
+            "step_answer",
+            "unit_reply_lost",
+            "branch_moved",
+            "crash"
+          ],
+          "description": "string — the failure kind ADR-084 §9.3 maps to a handling mode; unit_reply_lost and branch_moved are the plan-feature additions for a lost per-unit reply and a moved authoring branch found on resume"
+        },
+        "code": {
+          "type": "string",
+          "description": "string — the stable code of the error or step answer (for example prerequisite_missing, role_unavailable, hook_failed, step_branch_moved)"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "integer — attempt number read from the <stage>/attempt-<n>/ folder on disk (ADR-084 §9.6)"
+        },
+        "input_fingerprint": {
+          "type": "string"
+        },
+        "handling": {
+          "type": "string",
+          "enum": [
+            "M1",
+            "M2",
+            "M3"
+          ],
+          "description": "string — M1 automatic retry, M2 failure gate, M3 restartable stop (ADR-084 §9.1)"
+        },
+        "restartable": {
+          "type": "boolean",
+          "description": "boolean — true for an M3 stop that leafcutter resume <run-id> continues"
+        },
+        "remedy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "artifact_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "step_answer": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "object | null — the deterministic step's JSON answer when a step failed; its shape is that step's own contract"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

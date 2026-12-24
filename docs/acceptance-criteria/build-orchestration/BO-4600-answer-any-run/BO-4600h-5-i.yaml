@@ -1,0 +1,123 @@
+id: BO-4600h-5-i
+title: "Stage 2: A refused answer keeps the person on the same question, with the reason and what they typed"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser with the question of human-work-hub-20261222 open and the comment "use real
+    run ids" typed,
+  And case A: the answer is refused for a reason that leaves the question open,
+  And case B: the question was answered in the terminal at 08:44 in the meantime,
+  And case C: a criterion the run works on changed after the question was asked,
+  When the person sends "edit" in each case,
+  Then in no case does the hub move on to another question by itself,
+  And in case A it shows the reason, the same answers and the typed comment,
+  And in case B it shows that the question was answered through the terminal at 08:44, offers no
+    answer any more and offers the next question,
+  And in case C it names the changed criterion, shows that the run has stopped, and offers exactly
+    the two choices start fresh and leave stopped; nothing starts until the person picks one.
+depends_on:
+  - BO-4600h-5
+  - DK-900a-3-i
+  - DK-900f-1-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-next-item, answer-refused, answer-refused-stale."
+  - path: docs/product-truth/mockups/leafcutter/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/hub/question-view.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - Which of the cases applies is told by the reason code of the refusal, never by its wording.
+  - Until the start of a run from Atlas (BO-4600b-2) is available, "start fresh" names the terminal command instead
+    of a button.
+test_intent:
+  - clause: in no case does the hub move on to another question by itself
+    needs_test: true
+    reason: Moving on after a refusal would hide that the answer was not taken.
+  - clause: in case A it shows the reason, the same answers and the typed comment
+    needs_test: true
+    reason: Losing the typed comment would make the person write it again.
+  - clause: in case B it shows that the question was answered through the terminal at 08:44, offers no answer any
+      more and offers the next question
+    needs_test: true
+    reason: Offering answers to a question already answered would lead to a second refusal.
+  - clause: in case C it names the changed criterion, shows that the run has stopped, and offers exactly the two
+      choices start fresh and leave stopped; nothing starts until the person picks one
+    needs_test: true
+    reason: Starting without the person's choice would begin a run on changed criteria.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The refusals and the two choices are DK-900's. Taking "start fresh" inside Atlas needs the start
+    action of BO-4600b-2, which the flow places in Stage 3; until then the choice names the terminal
+    command.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: answer-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: answer-refused-stale
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: open-next-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'

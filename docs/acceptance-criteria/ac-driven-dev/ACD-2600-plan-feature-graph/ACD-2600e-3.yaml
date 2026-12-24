@@ -1,0 +1,118 @@
+id: ACD-2600e-3
+title: "Stopping or failing one planning part inside a bigger job stops only that part, the others keep going, and the job shows which part failed, where and why"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A cancel inside the planning part ends only the planning part
+    Given parent run bf-20261222-01a4 runs planning as one of its steps, and the planning part waits at its business-analyst gate after its product-owner stage was committed
+    When the person cancels at the business-analyst gate
+    Then the planning part hands back status cancelled, the branch, and the ids of the criteria committed so far
+    And the parent run bf-20261222-01a4 is not cancelled and goes on to the step it takes after a cancelled planning part
+
+  Scenario: One failing planning part stops alone while its siblings keep running
+    Given parent run bf-20261222-01a4 runs three planning parts side by side, for the requests "CSV export", "PDF export" and "print view"
+    And the "PDF export" part's business-analyst step stops as failed and restartable because its provider does not answer
+    When the parent run carries on
+    Then the "PDF export" part stops as failed and restartable and runs no further step
+    And the "CSV export" and "print view" parts keep running to their own ends and hand back their results
+    And the parent run is neither cancelled nor failed because of the "PDF export" part
+    And the parent run's status shows that the "PDF export" part failed, at its business-analyst step, with the cause "provider unavailable" and its remedy
+depends_on:
+  - ACD-2600e-2
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from the cancel and failure clauses of branch embeddedRun."
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.4: parents branch on typed state."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_embedded.py
+    state: to_be_created
+it_requirements:
+  - "A planning sub-graph must never raise out of its parent's node for a cancel or a failure: it hands back a typed status (cancelled or failed with its NodeFailure), because a raise fails the whole parallel superstep and would stop the sibling parts (decision 41)."
+  - "The parent must keep each part's hand-back under the part's id with a reducer that merges per part, so one part's result never overwrites another's."
+  - "The parent's run record must expose each failed part's NodeFailure (part, node, kind, remedy) so status and Atlas can show it (BO-4600e-1 run status, BO-4600a-5); the parent itself stays running, not failed or cancelled."
+  - "Sibling parts share the parent's workspace and branch, so their stage commits must be serialized and each commit must contain only its own part's recorded files."
+test_intent:
+  - clause: the planning part hands back status cancelled, the branch, and the ids of the criteria committed so far
+    needs_test: true
+    reason: A cancel inside the part must become a typed hand-back, which a raised cancellation would replace.
+  - clause: the parent run bf-20261222-01a4 is not cancelled and goes on to the step it takes after a cancelled planning part
+    needs_test: true
+    reason: Propagating the cancel to the parent is the defect decision 3 forbids, visible in the parent's state.
+  - clause: the "PDF export" part stops as failed and restartable and runs no further step
+    needs_test: true
+    reason: The failing part must stop at its failed step, which its step log shows.
+  - clause: the "CSV export" and "print view" parts keep running to their own ends and hand back their results
+    needs_test: true
+    reason: A raise inside the parallel step would stop the siblings, which is exactly what decision 41 rules out.
+  - clause: the parent run is neither cancelled nor failed because of the "PDF export" part
+    needs_test: true
+    reason: The parent's status after one part fails is computed state that a propagated failure would flip.
+  - clause: the parent run's status shows that the "PDF export" part failed, at its business-analyst step, with the cause "provider unavailable" and its remedy
+    needs_test: true
+    reason: The parent must surface the part's NodeFailure, and a dropped failure field would hide the issue from the person.
+delivers_to:
+  agent: python-coder
+  contract: "Parent state after the parallel planning step: {parts: {<part_id>: hand-back}} where a failed part's hand-back is {status: 'failed', branch, ac_ids, priority, failure: NodeFailure with restartable true}; ACD-2600e-3-i re-enters exactly the parts whose status is failed."
+expects_from:
+  ac_id: ACD-2600e-2
+  contract: "Hand-back per planning part: {part_id: str, status: 'completed'|'cancelled'|'failed', branch: str, ac_ids: [str], priority: str|null, failure: NodeFailure|null}."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600e-3-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch embeddedRun ("a cancel hands back status cancelled while the parent run
+  goes on"; "when one of several planning sub-graphs fails, only that one stops as
+  failed and restartable, its siblings keep running, and the parent shows which
+  sub-graph failed, at which step and why"). SOURCE: ACD-2600e notes ("a cancel inside
+  it ends only the sub-graph"; "the hand-back's status distinguishes completed,
+  cancelled and failed so a parent branches on typed state", ADR-084 1.4) and decision
+  41 (2026-12-22): embedded failure is isolated.
+
+  IMPLEMENTATION NOTE (decision 41, not part of the Gherkin): the sub-graph must hand
+  back a typed failed status ({status: failed, branch, ac_ids, priority} plus the
+  NodeFailure) instead of raising. In LangGraph a node that raises fails the whole
+  parallel superstep, which would stop the sibling sub-graphs too. The parent keeps the
+  failed sub-graph's NodeFailure on its own run record so status and Atlas can show it
+  (BO-4600e-1 run status, BO-4600a-5).
+
+  Restarting re-enters only the stopped part: ACD-2600e-3-i.
+
+  The example requests are illustrative; the three parts share the parent's run id and
+  workspace (decision 3), each on its own checkpoint namespace inside the parent's
+  thread.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: embeddedRun
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,50 @@
+id: ACS-1900a
+title: "Drafts arrive word for word as the agent wrote them."
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Drafts arrive word for word as the agent wrote them.
+
+  Nothing is reworded, reformatted or reordered on the way into your project, so what
+  you open and review is identical to what the agent proposed.
+depends_on:
+  - ACS-1900
+  - DK-1100f
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'reworded for decision 38 (drafts are placed in the workspace before review):
+    drafts arrive word for word as the agent wrote them.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - ACS-1900a-1
+  - ACS-1900a-2
+  - ACS-1900a-3
+implemented_by: []
+documentation_triggers:
+  - reference-doc
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  The proposed batch as the agent wrote it (AC record YAML files and product-truth files: flows, mockups,
+  mock datasets) is copied into the workspace byte-for-byte: same bytes, same line
+  endings, same order, landing at the repo paths the batch names. Covers both kinds in
+  one step (decision 7). Prove it against a real batch produced by output.write_batch,
+  comparing bytes, not parsed YAML.

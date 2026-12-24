@@ -121,6 +121,8 @@ covered_by:
   - GE-120e-1-i
   - GE-120e-1-ii
   - GE-120e-1-iii
+  - GE-120e-1-iv
+  - GE-120e-1-v
 implemented_by:
 - tickets/00_inbox/epics/EPIC-TrustThatAGreenCheckActuallyChecked/28_TICKET-20260825-GE-120e-1.md
 - templates/scripts/commit_guardian/_authored_change.py

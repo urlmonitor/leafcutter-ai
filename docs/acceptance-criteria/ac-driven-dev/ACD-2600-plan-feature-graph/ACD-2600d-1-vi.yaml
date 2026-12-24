@@ -1,0 +1,162 @@
+id: ACD-2600d-1-vi
+title: "The product-truth classifier counts command-line and data journeys as flows and offers a flow without a mockup when there is no screen"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A command-line journey with sample data and no screen gets a flow and data, no mockup
+    Given the request "add a workspace repair command that checks the workspace, rebuilds its install and reports each of the three steps"
+    And the request names no screen
+    When the classifier answers
+    Then it answers that a flow is needed, mock data is needed and no mockup is needed
+    And its outcome is flow+data
+    And its dispatch lists the mock-data author and the flow author and does not list the mockup author
+
+  Scenario: A data pipeline with no sample data and no screen gets a flow only
+    Given the request "every night, pull the requirement store, rebuild its index and publish the index" that needs no sample records and names no screen
+    When the classifier answers
+    Then it answers that a flow is needed and neither mock data nor a mockup is needed
+    And its outcome is flow-only
+    And its dispatch lists only the flow author
+
+  Scenario: A change to one screen is still not a flow
+    Given the request "add a sort toggle to the parts list screen"
+    When the classifier answers
+    Then it answers that no flow is needed and a mockup is needed
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step classifyPt and branch screenlessFlow (gap G1)."
+  - path: templates/agents/pt-classifier.md
+    relationship: describes
+    status: exists
+    relevance: "S2 defines a flow as a journey across more than one screen and its outcome table has a flow only in full-set."
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-021-plan-feature-product-truth-phase.md
+    relationship: describes
+    status: exists
+    relevance: "Decision 1: the outcome enum and OUTCOME_TO_STAGES as the row-for-row inverse of the validator's OUTCOME_BY_COMBO."
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/pt-classifier.md
+    state: existing
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/classifier-eval.schema.json
+    state: existing
+  - path: docs/product-truth/classifier/eval.jsonl
+    state: existing
+  - path: docs/product-truth/scripts/product_truth_checks.py
+    state: existing
+  - path: scripts/evals/label_scoring.py
+    state: existing
+  - path: templates/workflows-js/plan-feature.js
+    state: existing
+it_requirements:
+  - "IT-PO DECISION (no split): the combination table is enforced in these places, which must change together in one commit with the JS copy named in the requirement below: the prompt's S2 outcome table and S3 routing table, the outcome enum of pt-classifier-output.schema.json and of classifier-eval.schema.json, OUTCOME_BY_COMBO in docs/product-truth/scripts/product_truth_checks.py (the validator the prompt cites) and OUTCOME_BY_COMBO in scripts/evals/label_scoring.py (the eval scorer). Each gains exactly the two rows (T,T,F) flow+data and (T,F,F) flow-only; the five existing rows are unchanged."
+  - "The two Python tables must stay data-only rows of the existing mapping (no new branching logic); the existing (F,T,T), (F,F,T), (F,T,F), (F,F,F) and (T,T,T) rows must keep their outcome names, and every other combination stays inconsistent."
+  - "The needs_flow definition must cover multi-step command-line, pipeline and data journeys as well as screen journeys, and still exclude a change to a single screen or a single component."
+  - "The eval set gains these three scenarios as cases; every eval row, old and new, must pass the existing product-truth validation and the eval scorer after the change."
+  - "EVERY OUTCOME-TABLE COPY CHANGES IN THE SAME COMMIT, including the legacy JS route: OUTCOME_TO_STAGES in templates/workflows-js/plan-feature.js (and its OUTCOME_BY_COMBO comment) gains the same two rows, flow+data -> mock data and flow without mockup, flow-only -> flow without mock data or mockup, as the row-for-row inverse of OUTCOME_BY_COMBO (ADR-021 decision 1). The JS route stays canonical until the ADR-086 cutover (ACD-2600f), so it must keep routing: a classifier answer with either new outcome must be routed to its stages and never refused as an unknown outcome. No other JS behaviour changes."
+test_intent:
+  - clause: it answers that a flow is needed, mock data is needed and no mockup is needed
+    needs_test: false
+    reason: Which flags a live model sets for a request is an LLM judgement, proved by the new eval case rather than a unit test.
+  - clause: its outcome is flow+data
+    needs_test: true
+    reason: The outcome is derived from the flags through OUTCOME_BY_COMBO in the validator and the eval scorer, and a missing row rejects or mis-scores a valid answer.
+  - clause: its dispatch lists the mock-data author and the flow author and does not list the mockup author
+    needs_test: false
+    reason: The dispatch list is advisory model output written from the S3 table, and the graph routes from the needs flags in ACD-2600d-1-ii, where that routing is tested.
+  - clause: it answers that a flow is needed and neither mock data nor a mockup is needed
+    needs_test: false
+    reason: Recognising a screenless data pipeline as a flow is the model's judgement, proved by the pipeline eval case.
+  - clause: its outcome is flow-only
+    needs_test: true
+    reason: The (T,F,F) row is new in both Python tables, and without it the validator reports the answer as an inconsistent combination.
+  - clause: its dispatch lists only the flow author
+    needs_test: false
+    reason: Like the other dispatch list it is advisory model text that no code in this record computes.
+  - clause: it answers that no flow is needed and a mockup is needed
+    needs_test: false
+    reason: Keeping a single-screen change out of the flow definition is a model judgement guarded by the existing and new eval cases.
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600d-1-ii
+    contract: "Classifier answer with needs_flow true and needs_mockup false is a valid combination: (T,T,F) -> outcome 'flow+data', dispatch [mock-data-author, flow-author]; (T,F,F) -> outcome 'flow-only', dispatch [flow-author]."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - prompt
+  - code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. Prompt side of gap G1. ACD-2600d-1-ii (graph side, python-coder) routes the
+  design stages from the needs flags and names the pt-classifier prompt as a companion
+  surface owned elsewhere; this is that record. It sits under ACD-2600d-1 because
+  ACD-2600d-1-ii is itself an L3 and the tree has no L4; delivers_to points at
+  ACD-2600d-1-ii, the record that consumes the new outcomes.
+
+  WORK. templates/agents/pt-classifier.md: the needs_flow definition covers multi-step
+  command-line, pipeline and data journeys as well as screen journeys; the S2 outcome table
+  and the S3 routing table gain the two rows (T,T,F) flow+data and (T,F,F) flow-only; the
+  eval set gains these three scenarios. The combination table is also enforced outside the
+  prompt (OUTCOME_BY_COMBO in the validator the prompt cites, and the outcome enum of
+  docs/product-truth/schemas/pt-classifier-output.schema.json); those code and schema edits
+  are companion surfaces: split them to python-coder if they are out of llm-expert's scope.
+
+  ASSUMPTION (logged, for the user): the outcome names flow+data and flow-only are the BA's
+  proposal; the decisions name only "a flow-only outcome for a flow without screens". The
+  names follow the existing pattern (mockup+data, mock-data-only).
+
+  EVIDENCE (ACD-2600d notes item 3, G1): OUTCOME_TO_STAGES (plan-feature.js:950-956) has
+  the flow only in full-set; pt-classifier.md:91-104 defines a flow as a journey "across
+  more than one screen". Example requests are illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: classifyPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-23'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: screenlessFlow
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-23'

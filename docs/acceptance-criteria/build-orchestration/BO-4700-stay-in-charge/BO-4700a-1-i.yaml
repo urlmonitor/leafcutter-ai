@@ -1,0 +1,110 @@
+id: BO-4700a-1-i
+title: "Stage 3: A step with unknown token counts or a model without a price has an unknown cost, and every total that holds it is marked incomplete"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run A has two live model steps, one costing 0.0024 dollars and one whose provider sent no
+    token counts,
+  And run B has two live model steps, one costing 0.0024 dollars and one with known counts on a model
+    that is not in the price list,
+  When any caller reads the cost of each run,
+  Then in both runs the second step's cost reads unknown with its reason, and never 0,
+  And the cost of both runs reads 0.0024 dollars and incomplete, naming the step that is missing,
+  And the token total of run A is incomplete and that of run B is complete.
+depends_on:
+  - BO-4700a-1
+  - DK-900c-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes usage-incomplete, read-run-cost."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/observability/run_cost.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Costs are computed with exact decimal arithmetic; sums use unrounded values and only the output is rounded,
+    to four decimal places.
+  - Unknown is null with a reason (token counts unknown, or no price for the model); a model name without an exact
+    price entry has no price and is never matched to a similar one.
+test_intent:
+  - clause: in both runs the second step's cost reads unknown with its reason, and never 0
+    needs_test: true
+    reason: A zero for an unknown cost would make an expensive step look free.
+  - clause: the cost of both runs reads 0.0024 dollars and incomplete, naming the step that is missing
+    needs_test: true
+    reason: A total without the missing step would be taken for the whole cost.
+  - clause: the token total of run A is incomplete and that of run B is complete
+    needs_test: true
+    reason: Tokens and cost can be incomplete independently, and one shared flag would get run B wrong.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700a-2-i
+    contract: 'cost_usd null with unknown_reason string for a step; per total complete: bool and missing[{step_id,
+      reason}], given for tokens and cost separately.'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Missing counts are DK-900c-1-i's; the missing price is an addition: a new model is the usual way
+    a price list goes out of date.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-cost
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - ModelPrice
+      - RunGraphLevel
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: usage-incomplete
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

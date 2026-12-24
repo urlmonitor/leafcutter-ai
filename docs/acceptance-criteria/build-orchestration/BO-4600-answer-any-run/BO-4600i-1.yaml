@@ -1,0 +1,189 @@
+id: BO-4600i-1
+title: "Stage 2: A run that opened a pull request asks at its end whether to merge it, and merges only on the person's answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 has finished its work on branch ac/UXP-920a-1 and opened pull request
+    1602 for it,
+  When the run reaches its end,
+  Then it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the
+    address of the pull request and the state of its required checks at that moment,
+  And it offers exactly the answers merge, request changes and leave open, each with what it leads to,
+  And the question is in the one list of open questions like every other question,
+  And while it waits, pull request 1602 is not merged and no model is called,
+  And when the person answers merge, exactly pull request 1602 is merged once and the run reads
+    completed, naming the merge,
+  And when the person answers request changes with feedback, nothing is merged and the run works the
+    feedback in before it asks again,
+  And when the person answers leave open, nothing is merged and the run reads completed, naming the
+    pull request as still open,
+  And an answer that does not come from a person merges nothing and the run keeps waiting.
+depends_on:
+  - BO-4600i
+  - DK-900b-3
+  - DK-900f-1
+  - DK-900f-5
+  - BO-4600a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-hub-inbox, work-on-item, submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: kernel/graphs/build_run.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+  - path: templates/scripts/merge_pr.py
+    state: to_be_created
+  - path: config/merge_pr_step.json
+    state: to_be_created
+  - path: config/merge_pr_step.schema.json
+    state: to_be_created
+it_requirements:
+  - Exactly one shared merge step exists for all routes; no route merges in its own code.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+    read as "merged", and no token or credential reaches the output or the logs.'
+  - 'The merge step answers like the shared review step (BO-4500c): one JSON object, a declared reason code, and
+    the account rule of BO-4500c-2.'
+  - It merges only the pull request and the exact commit the person saw in the question; the merge method comes
+    from configuration.
+  - 'Must be safe to repeat after a crash at any point: a pull request that is found merged counts as merged and
+    is never merged a second time.'
+  - The question is asked after the required checks have finished, green or red (DK-900b-1-i); while they run, the
+    run waits for the outside event.
+  - A pull request already found merged when the question would be asked ends the run as completed without a question.
+  - Only an answer recorded by the one interaction core as coming from a person may start the merge.
+test_intent:
+  - clause: it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the address of
+      the pull request and the state of its required checks at that moment
+    needs_test: true
+    reason: The question names figures that exist only at that moment, and a wrong one makes the person decide on
+      false facts.
+  - clause: it offers exactly the answers merge, request changes and leave open, each with what it leads to
+    needs_test: true
+    reason: A missing or extra answer would take a decision from the person.
+  - clause: the question is in the one list of open questions like every other question
+    needs_test: true
+    reason: A question outside the list would never be seen in the hub.
+  - clause: while it waits, pull request 1602 is not merged and no model is called
+    needs_test: true
+    reason: Merging or calling a model before the answer would take the decision away from the person.
+  - clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+      naming the merge
+    needs_test: true
+    reason: Merging twice, or another pull request, cannot be undone.
+  - clause: when the person answers request changes with feedback, nothing is merged and the run works the feedback
+      in before it asks again
+    needs_test: true
+    reason: Feedback that is ignored, or a merge in spite of it, would ship what the person rejected.
+  - clause: when the person answers leave open, nothing is merged and the run reads completed, naming the pull request
+      as still open
+    needs_test: true
+    reason: Leave open has to end the run without a merge, or it waits forever.
+  - clause: an answer that does not come from a person merges nothing and the run keeps waiting
+    needs_test: true
+    reason: An answer from an agent session that merges would remove the last human check.
+delivers_to: null
+expects_from:
+  - ac_id: DK-900b-3
+    contract: 'The opened pull request in the record of the run: number, address, branch and head commit.'
+  - ac_id: DK-900f-5
+    contract: 'The one core that checks the channel and the offered answers and records the first valid answer of
+      the person: answer id, comment|null, channel, time.'
+  - ac_id: BO-4600a-2
+    contract: 'The question shape: interaction id, text, offered answers with id and label, artifact_paths relative
+      to the project.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600i-1-i
+  - BO-4600i-1-ii
+  - BO-4600i-1-iii
+  - BO-4600i-1-iv
+  - BO-4600i-1-v
+  - BO-4600i-1-vi
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New, user decision 2026-12-22. Checked first: BO-4600, DK-900 and DK-1000 do not promise it.
+    BO-3200c-2-i holds the same rule for the old finalize route; this AC is for graph runs.
+  - CONFLICT reported to the caller: ACD-2600e-1 (last scenario) says a planning run reads completed
+    once its pull request is open. With this decision it reads waiting for a person first. A planning
+    part inside a bigger job opens no pull request (ACD-2600e-2) and so asks nothing.
+  - One waiting list: Atlas never lists pull requests from git or GitHub. A run started before this
+    exists never asks.
+  - The three answers are the user's decision of 2026-12-23. Request changes is BO-4600i-1-iii (the
+    rework and the second question), -iv (no feedback), -v (the rework fails) and -vi (the pull
+    request is already merged or closed).
+  - The merge itself uses the shared delivery step, not a copy in a
+    route; BO-4500 has no merge step yet (gap for the IT-PO).
+  IT-PO (2026-12-23):
+  - Merge step settled: BO-4500 has no merge step, so it is declared here in the same form as its
+    review step.
+  - Order proposed: the merge watch of DK-900b-1-i first, then the question. To be confirmed when
+    that record is built.
+  - ACD-2600e-1 (a planning run reads completed once its pull request is open) needs an amendment
+    before this record is built.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: work-on-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'

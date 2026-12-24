@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-11-17'
+last_updated: '2026-12-24'
 components:
   - build_pipeline
 related_docs:
@@ -101,7 +101,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`build-pipeline/resolved/`](build-pipeline/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 51** (0 blocker, 22 high, 4 medium, 25 low) · **Resolved: 14** (recounted from the directory 2026-11-17, after KI-BP-018's filename was corrected from blocker to the medium its entry has stated since 2026-09-01; the table below still lacks rows for some entries filed since 2026-09-28)
+**Open: 52** (0 blocker, 22 high, 4 medium, 26 low) · **Resolved: 14** (recounted from the directory 2026-12-24 after KI-BP-20261224-agent-card-build-resolves-the-same-sources-again was filed. Earlier count: recounted from the directory 2026-11-17, after KI-BP-018's filename was corrected from blocker to the medium its entry has stated since 2026-09-01; the table below still lacks rows for some entries filed since 2026-09-28)
 
 ## Open
 
@@ -160,6 +160,7 @@ Fixed issues move to [`build-pipeline/resolved/`](build-pipeline/resolved/) and 
 | `low` | KI-BP-20260914-1415 — a test asserts a literal string appears exactly twice in `build.py`'s source text, so relocating either function fails a fixture premise far from the cause | [open-low-ki-bp-20260914-1415.md](build-pipeline/open-low-ki-bp-20260914-1415.md) |
 | `low` | KI-BP-20260927 — the closure walk's second-hop symlink fix has no regression test, so a reintroduced `.resolve()` would only be caught by an unrelated CI failure | [open-low-ki-bp-20260927-closure-walk-symlink-hop-untested.md](build-pipeline/open-low-ki-bp-20260927-closure-walk-symlink-hop-untested.md) |
 | `low` | KI-BP-20260928-closure-guard-reads-comparison-literals-as-file-reads — the intra-package closure guard treats a `dir/file.ext` literal used only for path comparison as a data-file read and fails the build with a false missing-deploy-mapping | [open-low-ki-bp-20260928-closure-guard-reads-comparison-literals-as-file-reads.md](build-pipeline/open-low-ki-bp-20260928-closure-guard-reads-comparison-literals-as-file-reads.md) |
+| `low` | KI-BP-20261224-agent-card-build-resolves-the-same-sources-again — building the agent cards resolves 267 source references, 34 of them different, from scratch each time (`agent_card_source_resolver.py`); 60 s measured on a calm machine, against the workspace maker's 300 s build limit | [open-low-ki-bp-20261224-agent-card-build-resolves-the-same-sources-again.md](build-pipeline/open-low-ki-bp-20261224-agent-card-build-resolves-the-same-sources-again.md) |
 | `medium` | KI-BP-20261014-halt-guard-widens-to-every-changelog-when-the-pin-is-unreachable — when `git log <pin>..HEAD` fails, `build_halt_guard` silently treats every changelog entry as new, so an already-applied breaking migration halts the build again instead of the guard saying it could not tell | [open-medium-ki-bp-20261014-halt-guard-widens-to-every-changelog-when-the-pin-is-unreachable.md](build-pipeline/open-medium-ki-bp-20261014-halt-guard-widens-to-every-changelog-when-the-pin-is-unreachable.md) |
 
 ## Resolved

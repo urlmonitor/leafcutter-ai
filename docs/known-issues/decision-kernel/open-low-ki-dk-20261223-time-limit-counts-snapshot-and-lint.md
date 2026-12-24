@@ -11,7 +11,7 @@ components:
 related_docs:
   - docs/known-issues/decision-kernel.md
   - docs/architecture/components/decision-kernel.md
-  - docs/known-issues/decision-kernel/open-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md
+  - docs/known-issues/decision-kernel/resolved/resolved-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md
 ---
 
 # KI-DK-20261223-time-limit-counts-snapshot-and-lint — the specialist's time limit also pays for the snapshot and the lint

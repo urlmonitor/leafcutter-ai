@@ -5,7 +5,7 @@ components: [knowledge_management, skills_system]
 level: L3
 status: active
 req_status: active
-readiness: reviewed
+readiness: approved
 priority: high
 work_status: done
 parent: KM-400g-5
@@ -51,7 +51,10 @@ test_required: false
 test_rationale: "The deliverable is a passage in the how-to for project owners. Whether an owner who has just added or removed the settings understands who is offered the questions, when that is decided and what a found setting does not prove, only a reader can judge. The build's own statement and the absence of values are tested in KM-400g-5; here a reviewer compares the quoted statement and the command with a real build."
 origin_agent: business-analyst
 created: '2026-12-23'
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
 superseded_by: null
 covered_by: []
 implemented_by:

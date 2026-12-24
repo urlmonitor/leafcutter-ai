@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunIndexStatus illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.RunIndexStatus (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string"
+    },
+    "case": {
+      "type": "string",
+      "description": "string: the situation"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum: available | unavailable",
+      "enum": [
+        "available",
+        "unavailable"
+      ]
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "enum: not configured | not reachable | null",
+      "enum": [
+        "not configured",
+        "not reachable",
+        null
+      ]
+    },
+    "address": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null"
+    },
+    "shown": {
+      "type": "string",
+      "description": "string: what the screen says, never an empty list"
+    },
+    "run_list": {
+      "type": "string",
+      "description": "string: the run list keeps working without the index"
+    }
+  },
+  "required": [
+    "id",
+    "case",
+    "status",
+    "reason",
+    "address",
+    "shown",
+    "run_list"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Requirement rule check report, partial (source-reviewed documentation)",
+  "description": "Partial, source-reviewed transcription of the JSON report scripts/ac_store/requirement_rule_check.py prints (assembled by scripts/ac_store/_rc_report.py build_report). verdict is passed only when at least one record was checked and no finding blocks; the script exits 0 only on passed. Finding entries are objects whose keys are not described here. Manual review only: no automatic parity with the script.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "location", "records_checked", "findings", "family_counts"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["passed", "failed"]},
+    "location": {"type": "string"},
+    "records_checked": {"type": "integer", "minimum": 0},
+    "findings": {"type": "array", "items": {"type": "object"}},
+    "family_counts": {"type": "object"},
+    "records_to_commit": {"type": "array", "items": {"type": "string"}},
+    "before_state": {"type": "object"}
+  }
+}

@@ -4,11 +4,12 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-12-10
+last_updated: 2026-12-23
 components:
   - testing_quality
   - build_orchestration
 related_docs:
+  - docs/reference/wrong-version-progress-lines.md
   - docs/reference/consumer-test-sweep.md
   - docs/testing/test-angles.md
   - docs/how-to/write-a-test-that-catches-the-wrong-version.md
@@ -25,7 +26,7 @@ A **wrong version** is a copy of the finished code altered in one plausible way,
 
 Terms used below. A **route** is one of the four ways a build runs (the fast lane, `/build-feature`, a single ticket, `/build-epic`); a **drive** is one run of a route. `--ac-ids` are the acceptance criteria (ACs) the work builds; their records are described in [AC schema](ac-schema.md). The **work key** names the work folder the writer fills. The **base ref** is the git ref the work began from.
 
-Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wrong-version-runner-components.md), [run sequence](../architecture/diagrams/c3-036-wrong-version-run-sequence.md).
+Components and diagrams: [component diagram](../architecture/diagrams/c3-035-wrong-version-runner-components.md), [run sequence](../architecture/diagrams/c3-036-wrong-version-run-sequence.md). What a run says while it is under way: [progress lines](wrong-version-progress-lines.md).
 
 ---
 
@@ -65,7 +66,7 @@ The constant `ALIASES` in `_wvr_scope.py` is `{"revert the fix", "the fix undone
 | Any other status | `invalid`: `wrong version could not be prepared: the change of <path> has status <S>, which cannot be undone` |
 | No file to restore | `not_applicable`: `every changed non-test file is new (<n> created); the fix undone does not apply`. The same text, with `(0 created)`, appears when no non-test file changed at all. |
 
-Files of the AC store are excluded. Test files are never altered by any wrong version. A path is a test file when it lies under the test root or a `tests/`, `unit_tests/`, `test/` or `__tests__/` folder, is named `test_*`, `*_test.py`, `*.test.ts`, `*.test.tsx` or `*.spec.ts`, or is `conftest.py`.
+Files of the AC store are excluded. Test files are never altered by any wrong version. A path is a test file when it lies under the test root or a `tests/`, `unit_tests/`, `test/` or `__tests__/` folder, is named `*.test.ts`, `*.test.tsx`, `*.spec.ts` or `*.spec.tsx`, or is `conftest.py`. A file named `test_*` or `*_test.py` counts only when a folder above it has the word `test` or `tests` in its name (such as `integration_tests/`) or when it lies at the top of the repository, so `scripts/ac_store/test_enforcement.py` is production code. A Python test beside its code in any other folder does not count.
 
 ## Each test answers for its own names
 
@@ -77,7 +78,7 @@ A named version is held per test: a sibling's catch never covers another test. T
 |---|---|
 | 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], error}`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
 | 2. Prepare | Agent `test-breaker` (tool `Read` only; never runs tests, never says what would be caught) replies `{work_key, entries: [{name, status: prepared or could_not_prepare, reason, replacements: [{path, old, new}]}], anomalies}`. |
-| 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies}`. Exit 1 when it stops. |
+| 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies, preparer_notice}`. `preparer_notice` is the text that stood before the reply's one JSON object (for example a platform warning), word for word, or `null` when there was none or the step stopped before it read the reply; it never passes or fails the work. A second whole object stops the step (`two answers were found`). Exit 1 when it stops. |
 
 Scope per name: `declared` is the union of `in_scope_files` over the entries naming it, minus test files. `derived` is the `A` and `M` paths plus untracked, non-ignored files against the base ref, minus test files and the AC store, sorted. A missing base ref stops the list with `the base ref "<ref>" does not exist, so the files the work changed cannot be worked out`. The work key must be one plain path segment.
 

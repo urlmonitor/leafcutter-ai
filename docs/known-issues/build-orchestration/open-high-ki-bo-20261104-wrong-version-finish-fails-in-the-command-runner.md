@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-11-04'
-last_updated: '2026-12-23'
+last_updated: '2026-12-24'
 components:
   - build_orchestration
 related_docs:
@@ -27,7 +27,7 @@ related_docs:
   change cannot ship through the lane on these runs, and the halt message (`unparseable reply` or
   a script error) points at the gate, which worked.
 - **Status:** open. No AC.
-- **Occurrences:** 13. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
+- **Occurrences:** 14. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
   - `wf_39ec449a-05e` (`TQ-200d-2-iii`): backslashes lost from the path.
   - `wf_c8675472-b9c` (`TQ-200d-5-iv`): foreground timeout, no exit status.
   - `wf_8a32dad7-55f` (`TQ-200d-1-iv`): runner declined on safety grounds.
@@ -36,6 +36,9 @@ related_docs:
   5 more of failure (c) and 4 of a new failure (d). See "Occurrences 2026-12-21/22" below.
 
   1 more of failure (a) on 2026-12-23 (`DK-700d-3-ii`). See "Occurrence 2026-12-23" below.
+
+  1 more of failure (b) on 2026-12-23 (`TQ-500g-1-xxxvi`), which left a wrong version in the source
+  file. See "Occurrence 2026-12-23, evening" below.
 - **First seen:** 2026-11-04 · **Last seen:** 2026-12-23
 - **Where** (`templates/workflows-js/fast-lane-ship.js` at `origin/main` `72ddec43f`):
   - `:1728-1730` — `wvDir`, `wvIds`, `wvFlags`: the worktree path and AC-store path pasted in
@@ -137,6 +140,22 @@ AC. The finish command is still built with the unquoted `wvDir` and `wvFlags`
 (`fast-lane-ship.js:1728-1730`, `:1761` at `origin/main` `6130ee68f`). Recorded in full, with the
 claim and resolve sightings, in `KI-BO-20261021-unquoted-shell-args`.
 
+## Occurrence 2026-12-23, evening (TQ-500g-1-xxxvi): failure (b), and a wrong version left in the source file
+
+Fast-lane run `wf_05757f72-d58`, Windows. The runner waited about 15 minutes, answered without an
+exit status, and the lane halted and released the AC. When the runner ended, its background command
+was killed in the middle of a wrong-version run. The working file
+`scripts/registry_verification_flags.py` then held the fifth wrong version ("drop the
+requires_verification-is-not-true condition") in place of the finished code.
+
+Neither the halt message nor the release step said so. A person who commits the workspace after
+such a halt commits the wrong version. The runner had kept the original and an open journal in
+`<git-dir>/leafcutter/wrong-version-runs/<run-id>/`, so nothing was lost: the runner's own
+`wrong_version_runner.py recover --test-root <workspace>` put the file back, byte for byte. The gate
+then passed when run by hand (14 minutes).
+
+After a halt at this step, run `recover` first, before looking at or committing the diff.
+
 ## Mechanism
 
 1. **One command carries all the data.** The step puts the whole test-breaker reply inside the
@@ -180,7 +199,8 @@ reply written to a file. A normal verdict means the gate was fine.
 
 ## Workaround
 
-Run `wrong_version_gate.py finish` by hand in the workspace with the reply from a file, check the
+First run `wrong_version_runner.py recover --test-root <workspace>`: a killed run can leave a wrong
+version in the source file. Then run `wrong_version_gate.py finish` by hand in the workspace with the reply from a file, check the
 verdict, then finish the commit and PR by hand. A rerun of the lane may pass, but it redoes all
 the earlier phases.
 

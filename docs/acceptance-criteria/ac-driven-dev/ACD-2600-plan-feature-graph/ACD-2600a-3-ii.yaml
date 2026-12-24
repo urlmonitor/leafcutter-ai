@@ -1,0 +1,159 @@
+id: ACD-2600a-3-ii
+title: "When the configured rule-check repair rounds run out, the planning waits at the failure gate with its drafts kept and listed"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: With the default of one repair round, a second failed check goes to the failure gate
+    Given the repair-round setting is absent from the configuration, so one repair round is allowed
+    And the business analyst of run pf-20261025-b402 has written 3 drafted criteria, and the rule check reports a failed verdict on them naming 2 findings, before the business-analyst gate is shown
+    When the repair round runs and the rule check fails again
+    Then no second repair round runs
+    And the rule check's report names how many records it checked
+    And the run waits at the failure gate with a failure of kind rule check naming the 2 findings
+    And the 3 drafted criteria are still in the workspace and their paths are listed at the failure gate
+    And the stage still shows 0 edits used, so the person's edit is untouched
+    And the run is not aborted and the drafts are not discarded
+
+  Scenario: The number of repair rounds comes from configuration
+    Given the repair-round setting is 2
+    And the rule check fails on the business analyst's drafted criteria after the first repair round
+    When the second repair round runs and the rule check passes
+    Then the business-analyst gate is shown and lists both repair rounds
+    And the failure gate is not opened
+
+  Scenario: With no repair rounds, the first failed check goes to the failure gate
+    Given the repair-round setting is 0
+    When the rule check reports a failed verdict on the business analyst's drafted criteria
+    Then no repair round runs and the run waits at the failure gate with the drafts kept and listed
+depends_on:
+  - ACD-2600a-3
+  - BO-4600e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch ruleCheckFails and step ruleCheck."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 9.3: a rule check still failing after its redraft is handled at the failure gate (M2)."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_gates.py
+    state: to_be_created
+  - path: kernel/graphs/plan_feature_steps.py
+    state: to_be_created
+  - path: config/kernel_config.default.json
+    state: existing
+  - path: config/kernel_config.schema.json
+    state: existing
+it_requirements:
+  - "The number of repair rounds must be read from one configuration key, limits.max_rule_check_repairs, placed beside limits.max_retries in config/kernel_config.default.json (default 1) and declared in config/kernel_config.schema.json as an integer with minimum 0 and default 1 (decision 43); graph code never hard-codes the number."
+  - "An absent key must resolve to the schema default of 1, and 0 must be honoured as no repair round at all; the key must not change limits.max_node_retries (the M1 retry limit), limits.max_retries or any other existing limit."
+  - "If the kernel config loader validates the limits block with a typed model, the new key must be accepted there too, so every place that reads the configuration agrees on it (log a file finding if that loader is not one of the declared files)."
+  - "The rule check must run as the requirement_rule_check.py --stage argv step after each authoring stage and before that stage's gate; the graph branches on the report's typed verdict and findings fields, never on its text (ADR-084 section 9.2)."
+  - "When the rounds are used up the failure is recorded as a NodeFailure of kind rule_check with handling M2, the drafts' paths in artifact_paths and the findings in step_answer; the failure gate itself and its answers are BO-4600e-5's and are not reimplemented here."
+  - "Repair rounds must never change the person's edit counter, and the drafts must stay uncommitted in the workspace while the failure gate waits (no abort, no discard, no commit)."
+  - "Conflict to keep visible: approved DK-900d-1-i specifies no model repair and a return to the authoring gate; this AC follows the flow, ADR-084 section 9.3 and decision 40. The implementation must not try to satisfy both."
+test_intent:
+  - clause: no second repair round runs
+    needs_test: true
+    reason: The loop bound comes from configuration and an off-by-one would run an extra model call.
+  - clause: the rule check's report names how many records it checked
+    needs_test: true
+    reason: A report that checked zero records must not pass as clean, so the count is the guard against a check that looked at nothing.
+  - clause: the run waits at the failure gate with a failure of kind rule check naming the 2 findings
+    needs_test: true
+    reason: The failure kind and findings are mapped from the report and a wrong mapping would open the wrong gate or lose the findings.
+  - clause: the 3 drafted criteria are still in the workspace and their paths are listed at the failure gate
+    needs_test: true
+    reason: The JS route aborted with drafts uncommitted and unlisted, which is the defect this clause guards.
+  - clause: the stage still shows 0 edits used, so the person's edit is untouched
+    needs_test: true
+    reason: A repair miscounted as an edit would silently take the person's only edit.
+  - clause: the run is not aborted and the drafts are not discarded
+    needs_test: true
+    reason: Only the run state and the workspace after the second failure show that no abort or cleanup happened.
+  - clause: the business-analyst gate is shown and lists both repair rounds
+    needs_test: true
+    reason: A configured value of 2 must allow a second round and list it, which a hard-coded 1 would break.
+  - clause: the failure gate is not opened
+    needs_test: true
+    reason: Opening the failure gate after a passing repair would be a wrong edge that the run state reveals.
+  - clause: no repair round runs and the run waits at the failure gate with the drafts kept and listed
+    needs_test: true
+    reason: A value of 0 is an edge case where a loop written as do-while would still run once.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target:
+  - code
+  - config
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch ruleCheckFails ("each repair round is listed on the stage without
+  touching the person's edit budget, the repairs stop at the configured number of
+  rounds, and if the check still fails the run waits at the failure gate with the
+  drafts kept and listed"); step ruleCheck ("the report names how many records were
+  checked"). The failure gate itself (its answers) is BO-4600e-5. ruleCheck runs after
+  each authoring stage and BEFORE that stage's gate, so the repair rounds happen before
+  the person sees the gate.
+
+  DECISION 40 (2026-12-22): the number of repair rounds is configurable, default 1;
+  then the failure gate opens and the drafts are kept. Proposed key:
+  limits.max_rule_check_repairs in config/kernel_config.default.json, in the same limits
+  block as the M1 node retry limit limits.max_node_retries (default 2) and the
+  scheduler's limits.max_retries, with a matching entry in
+  config/kernel_config.schema.json (integer, minimum 0, default 1). The IT-PO confirms
+  the key. Graph code never hard-codes the number.
+
+  JS evidence the graph must not carry (ACD-2600a notes, G5): a second rule-check
+  failure aborts with drafts uncommitted (plan-feature.js:2589-2599, :2692).
+
+  NodeFailure kind for this case: rule_check, handling M2 (flow branch agent text).
+  DECISION 39: rule check out of repairs is one of plan-feature's own failure points;
+  it is specified here and not again under ACD-2600c.
+
+  CONFLICT WITH DK-900d-1-i (approved, branch ac/langgraph-token-efficient-execution):
+  it specifies that a failed check returns to the authoring gate with edit/cancel and
+  that no model step repairs the draft. This AC (flow + ADR-084 9.3 + decision 40) has
+  configurable model repair rounds and then the failure gate. The DK-900d-1-i change is
+  listed in the decisions file as still needing an owner.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ruleCheck
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ruleCheckFails
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

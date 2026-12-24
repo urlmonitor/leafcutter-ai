@@ -1,0 +1,158 @@
+id: BO-4600f-1-iii
+title: "Stage 1: An unreadable run carries its id as name and no progress, waiting line or failed count, never zeros"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run pf-20261025-x0c9's record was cut off while it was written, and human-work-hub-20261222
+    is readable with 4 of 19 steps finished,
+  When any caller asks for the run list,
+  Then pf-20261025-x0c9 carries its id as its name, the marker unreadable and the reason,
+  And its state, progress, waiting line and failed-step count are given as unknown, not as 0 or as
+    an empty text,
+  And human-work-hub-20261222 carries the name, progress and waiting line of BO-4600f-1.
+depends_on:
+  - BO-4600f-1
+  - DK-900e-2-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node unreadable-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Unknown is given as null together with the marker unreadable and its reason; no figure, date or text is guessed
+    from the folder.
+test_intent:
+  - clause: pf-20261025-x0c9 carries its id as its name, the marker unreadable and the reason
+    needs_test: true
+    reason: An unreadable run without id, marker and reason would vanish or look healthy.
+  - clause: its state, progress, waiting line and failed-step count are given as unknown, not as 0 or as an empty
+      text
+    needs_test: true
+    reason: A zero or an empty text would be read as a real figure.
+  - clause: human-work-hub-20261222 carries the name, progress and waiting line of BO-4600f-1
+    needs_test: true
+    reason: One damaged folder must not take the figures of the readable runs with it.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Only the new fields of BO-4600f-1 are specified here; the marker is DK-900e-2-ii's and its
+    display is BO-4600a-1-i's.
+test_spec:
+  - name: test_unreadable_run_carries_id_marker_and_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'run.json of pf-20261025-x0c9 cut off mid-write beside a readable human-work-hub-20261222: name
+      equals the id, markers holds ''unreadable'', reason is non-empty. Rests on kernel/graphs/run_view.py, which
+      does not exist yet (not opened).'
+    proves_clause: pf-20261025-x0c9 carries its id as its name, the marker unreadable and the reason
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unreadable_run_has_unknown_figures_never_zero_or_empty
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: status, progress, waiting_for and failed_leaf_count are JSON null (assert with 'is None', so 0,
+      '' and {} go red). waiting_for null must not be told apart from 'waits for nothing' without the marker. Rests
+      on kernel/graphs/run_view.py, which does not exist yet (not opened).
+    proves_clause: its state, progress, waiting line and failed-step count are given as unknown, not as 0 or as
+      an empty text
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_readable_run_keeps_its_figures_next_to_a_broken_one
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'The readable run carries ''Plan: human work hub in Atlas'', 4 of 19 and its waiting line. Rests
+      on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: human-work-hub-20261222 carries the name, progress and waiting line of BO-4600f-1
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_survives_an_unreadable_run
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Exit 0, two entries, no traceback, run folders unchanged.
+    proves_clause: human-work-hub-20261222 carries the name, progress and waiting line of BO-4600f-1
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: unreadable-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
