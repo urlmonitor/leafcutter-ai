@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-readiness: draft
+readiness: reviewed
 priority: high
 roadmap_phase: phase_1
 work_status: todo
@@ -55,14 +55,66 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Reported cause, second half: _create_shim copies the package version over the installed folder."
+  - path: "docs/acceptance-criteria/build_pipeline/BP-1500-honest-builds/BP-1500g-2-ii.yaml"
+    relationship: describes
+    status: exists
+    relevance: "Limits the carry to a mirror: only where the package itself put that item. It also names the trap that commands are mirrored under .gemini/workflows."
+  - path: docs/explanation/consolidated-output-root.md
+    relationship: describes
+    status: exists
+    relevance: "Describes the copy layout as the Windows fallback and the layout this AC is about."
 assigned_agent: python-coder
-estimated_complexity: M
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: scripts/build_ownership.py
+    state: existing
+  - path: scripts/build_capability_merge.py
+    state: existing
+  - path: scripts/build_helpers.py
+    state: existing
+  - path: scripts/build_phases_local_change.py
+    state: existing
+it_requirements:
+  - "USE THE RECORD THE BUILD ALREADY KEEPS. `.build_manifest.json` in the project root holds, under `output_mappings`, one expected content hash per installed file. Measured 2026-12-24 in a copy-layout project: every file in the five families had an entry whose hash matched the installed copy. An item is edited when its installed copy differs from what the previous build recorded for it, not when it differs from the package's current version. Do not add a second record of the same facts unless this one is shown to be insufficient."
+  - "READ THE PREVIOUS RECORD, NOT THIS RUN'S. The build rewrites the manifest before it installs the copies, so at that moment the file on disk already describes the new package version. The comparison must use the record as it stood before the run; the build already captures it at the start."
+  - "KEEPING AN ITEM MUST NOT MAKE IT THE BASELINE. The record must never take over the content of a kept item as what the package installed. This holds for an edited item and for an item kept because no record existed."
+  - "THE RECORD MUST DESCRIBE WHAT WAS REALLY INSTALLED AS A COPY. The manifest is also rewritten by a run that then installs no copies, for example with --no-shims or --no-overwrite. Such a run must not make the next ordinary build report an unedited item as a collision."
+  - "NO USABLE RECORD IS ITS OWN ANSWER, NOT 'UNCHANGED'. Manifest missing, unreadable, without usable output_mappings, or without an entry for the item: if the item differs from the package's current version, keep it and report it. If it is identical, say nothing. A copy that cannot be read is kept and reported too. The existing check answers 'not changed' when there is no record, so its answer alone is not enough here."
+  - "THE ITEM IS THE UNIT, NOT THE FILE. A skill is its whole folder. When any shipped file in it was edited, no file in that folder may be changed by the run, including files the package has since changed or added, and the skill is reported once. Other items in the same family are still updated. Files that only appear through use, such as Python caches, are not edits."
+  - "ONCE PER ITEM FOR THE WHOLE RUN. The five families, their mirrors and the earlier build phases together produce one collision line per edited item. The line keeps the format the existing collision parser reads. Several names exist in more than one family (for example `commit` as agent, command and workflow), so the output must let the adopter tell which one is meant."
+  - "THE MIRROR FOLLOWS THE SAME WINNER (ADR-041 section 5). In the copy layout the item under `.gemini` must also resolve to the adopter's version after each run, but only where the package itself put that item. Commands are mirrored under `.gemini/workflows`; the Claude Code workflow scripts have no mirror (BP-1500g-2-ii). A mirror copy that the build itself filled with the adopter's content must not be reported as a further edit on the next run."
+  - "THE OUTPUT ROOT KEEPS THE PACKAGE'S VERSION (ADR-041 section 5), so an adopter who deletes or renames their item gets the package's version back on the next build."
+  - "BOTH ROUTES INTO THE COPY LAYOUT BEHAVE THE SAME: requested through the config or LEAFCUTTER_SHIM_STRATEGY, and reached because the machine refuses links, including a refusal that only shows when the link is created."
+  - "The link layout, the `scripts/` folders, `.pre-commit-config.yaml` and `.claude/settings.json` keep their present behaviour. The shared copy step serves them too, so a change there must not alter them unnoticed."
+  - "A build without a collision prints no additional output, and a dry run changes no file."
+  - "Must follow the project error handling policy, and must not grow a file that is already over the file-size limit. If that needs a new module, add it to declared_files."
+test_intent:
+  - clause: "after each of the two runs every edited item is byte for byte what the adopter left there"
+    needs_test: true
+    reason: "This is the reported data loss, and the second run is where a repair that adopts the edit as its new baseline would lose it."
+  - clause: "each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run"
+    needs_test: true
+    reason: "The report is computed per item across five families and their mirrors, so an edit can be missed, reported twice, or dropped on the second run."
+  - clause: "after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision"
+    needs_test: true
+    reason: "A repair that never overwrites an existing copy would pass the other clauses while freezing the package's own content."
+  - clause: "that item is byte for byte what it was before the run"
+    needs_test: true
+    reason: "Without a record the existing check answers 'not changed', so a repair that relies on it alone would overwrite the item."
+  - clause: "the run names it exactly once as a collision and states that the version already in the project is the one the project will run"
+    needs_test: true
+    reason: "The kept item may be outdated, and this line is the only way the adopter learns that someone has to look at it."
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
 created_by_ticket: null
-amended_by: []
+amended_by:
+  - action: technical_enrichment
+    agent: it-po
+    date: '2026-12-24'
+    reason: "Added declared_files, it_requirements, test_intent, package_surface (false: no registry entry is added) and two doc_links; complexity M to L because four files change. Criteria, title, depends_on and notes unchanged. Both reported causes were confirmed by a traced rebuild at b128337fa in the copy layout: the check in detect_skill_local_changes found nothing for the edited ac-audit, and each of the five edits disappeared inside _create_shim."
 superseded_by: null
 covered_by: []
 implemented_by: []
