@@ -1,0 +1,57 @@
+id: ACD-2600b-4
+title: "How-to: leave a planning run at a gate, come back later, and what happens if its workspace or branch changed"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the resume behaviour of ACD-2600b-1, ACD-2600b-2 and ACD-2600b-3
+  When the how-to guide is written
+  Then it shows a reader how to leave a planning run waiting at a gate, read its status later, answer, and resume it with its run id
+  And it states that a resumed run does not ask triage or the classifier again and does not redo an approved stage
+  And it shows what the reader sees when the run's workspace was deleted: the workspace made again and the run carrying on
+  And it shows the stop the reader gets when the run's branch moved, the message naming the branch and both commits, and how to put the branch back and resume
+  And every command and message shown is copied from a run of the new planning
+depends_on:
+  - ACD-2600b-1
+  - ACD-2600b-2
+  - ACD-2600b-3
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/leave-and-resume-a-plan-feature-graph-run.md
+    state: to_be_created
+it_requirements:
+  - "Run the route-knowledge pre-flight before writing."
+  - "Topic overlap to settle before writing: DK-900f-3 declares docs/how-to/resume-a-paused-plan-feature-run.md. If that page exists when this record is built, add the planning-specific resume cases (deleted workspace, moved branch, no re-triage) as a section of it only after its owner agrees, and otherwise write this page and link to it; never write two pages that both explain the generic resume steps."
+  - "Every command and message is copied from a recorded run of the graph route; the commands are leafcutter status, answer and resume as installed, not the JS route's."
+  - "The page carries the project's how-to frontmatter and is registered in the docs index by the project's usual route."
+test_required: false
+test_rationale: "This record is a how-to page on leaving a planning run at a gate and resuming it after its workspace or branch changed; it holds instructions and copied output only, so no executable test applies, and review against a recorded resume of the graph route verifies it."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600b's documentation_triggers entry "how-to" (BA section
+  7b). Generic start / follow / answer / continue steps are DK-900f-3's guide; link to
+  it rather than repeat it. Carries no product_truth (derived from the documentation
+  trigger).

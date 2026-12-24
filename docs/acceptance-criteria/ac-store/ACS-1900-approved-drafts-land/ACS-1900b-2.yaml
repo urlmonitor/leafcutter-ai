@@ -1,0 +1,97 @@
+id: ACS-1900b-2
+title: "A batch without a passing validation result is refused before anything lands"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given two batches, each of the two new records ACD-3210a-1.yaml and ACD-3210a-2.yaml:
+    batch A has no validation result at all,
+    batch B has a validation result saying the record check made when the agent wrote the
+      batch failed on ACD-3210a-2.yaml because its required title is missing,
+  When the shared apply step is asked to place batch A and then batch B in the workspace,
+  Then each batch is refused with the reason that it has no passing validation, and the
+    refusal of batch B names ACD-3210a-2.yaml and the missing title,
+  And no file of either batch appears in the workspace,
+  And the workspace is byte-for-byte as it was before the step ran.
+depends_on:
+  - ACS-1900b
+  - ACS-1900a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals; the rule check (step ruleCheck, ACD-2600) runs AFTER it, on the workspace, before the gate."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-2
+    contract: "A refusal kind 'not validated' with the findings when a failed result exists."
+expects_from:
+  ac_id: ACS-1900a-1
+  contract: "The landing step."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+it_requirements:
+  - "The step reads the validation result and never validates content itself. It lands a batch only when the result says passed and lists exactly the manifest's paths with the same hashes, so a passing result for another batch or another version of it is refused."
+  - "VALIDATION RESULT CONTRACT: JSON {result_version: 1, status: 'passed' or 'failed', files: [{path: string, sha256: string}], findings: [{path: string, message: string}]}, written into the adopted attempt's folder beside manifest.json by the publish-time record-schema step scripts/ac_store/validate_proposals.py (producer ACS-1900b-2-i), which runs on the batch after the agent wrote it and before this step."
+  - "The refusal code is not_validated; when a failed result exists, its findings (path and message) are carried into the refusal unchanged."
+test_intent:
+  - clause: >-
+      each batch is refused with the reason that it has no passing validation, and the refusal of batch B names ACD-3210a-2.yaml and the missing title
+    needs_test: true
+    reason: "A missing result and a failed result are two different inputs, and a step that treats an absent result as passing lands unvalidated records."
+  - clause: >-
+      no file of either batch appears in the workspace
+    needs_test: true
+    reason: "The refusal must come before placement, which only the workspace shows."
+  - clause: >-
+      the workspace is byte-for-byte as it was before the step ran
+    needs_test: true
+    reason: "The refusal must leave no partial or temporary file, which a whole-tree snapshot detects."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - ACS-1900b-2-i
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The step does not validate content itself; it refuses a batch without a passing result.
+  - Which validation (decision 38, 2026-12-22): the flow order is agent -> publishProposals ->
+    ruleCheck -> gate -> commitStage, so the only validation BEFORE this step is the
+    record-schema check of the publish-time step scripts/ac_store/validate_proposals.py
+    (ACS-1900b-2-i), run by the publishProposals node on the adopted attempt's batch before it
+    calls this step. The rule check (requirement_rule_check.py) runs after landing, on the
+    workspace, before the gate (ruleCheck; failure path ACD-2600a-3-ii). Batch B was a
+    rule-check failure in the first draft; it is a schema failure now.
+  - Producer (2026-12-23): ACS-1900b-2-i writes the validation result into the adopted
+    attempt's folder beside the manifest (ACS-1900a-3), listing the manifest's paths and
+    hashes; a passing result for a different batch then fails as ACS-1900b-1-i.
+  - Suggested stable code: not_validated.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

@@ -1,0 +1,201 @@
+id: BO-4600a-3
+title: "Atlas shows a waiting question in full, beside a link to every requirement and flow it is about, and offers only the answers the question offers"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 waits at gate-ba, its question text as the run recorded it is
+    312 characters long, it names the paths
+      docs/acceptance-criteria/ac-driven-dev/ACD-3210-handback-rounds/ACD-3210a-1.yaml and
+      docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json,
+    and it offers the answers approve, edit with feedback and cancel,
+  When the person opens pf-20261025-b402 on the Atlas run screen,
+  Then the question text is shown in full, character for character as recorded, and never cut short,
+  And ACD-3210a-1.yaml is shown as a link that opens that record in Atlas's requirements view,
+  And plan-a-feature-langgraph.flow.json is shown as a link that opens the flow
+    leafcutter/plan-a-feature-langgraph in Atlas's flow view,
+  And approve, edit with feedback and cancel are the only answers the screen offers for this
+    question.
+depends_on:
+  - BO-4600a
+  - BO-4600a-1
+  - BO-4600a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Steps ptGate, gatePo and finalGate (screen plan-feature-gate-review): the person reviews the drafted artifact and answers approve, edit or cancel."
+  - path: docs/product-truth/mockups/leafcutter/plan-feature-gate-review.mockup.json
+    relationship: related
+    status: exists
+    relevance: "Run pf-20261025-b402 card: gate-ba awaiting your answer, with Approve / Edit with feedback / Cancel run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 1.3: link each path to the view Atlas already renders (/atlas, /flows/<id>); section 2.1: the question shown is the graph's own persisted interrupt payload."
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600b-1
+    contract: "The answer controls for exactly the offered answers of the pending question."
+expects_from:
+  ac_id: BO-4600a-2
+  contract: "The pending question with its recorded text, offered choices and artifact_paths in run status."
+declared_files:
+  - path: leafcutter-web/components/runs/question-card.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/artifact-links.ts
+    state: to_be_created
+it_requirements:
+  - "The question text is rendered as plain text from the run's recorded question, never as HTML or markdown, so no recorded character is lost and none is interpreted as markup."
+  - "Link targets are derived from the path alone through one mapping in Atlas (an AC record path to its /atlas view, a flow file path to /flows/<flow id> through the existing flow URL helper); no target is hard-coded per question or per route."
+  - "The answer controls come only from the question's offered choices, in their recorded order; no answer set is hard-coded per gate or per route."
+  - "A link opens an existing Atlas read view; this AC adds no new page for a record or a flow."
+test_intent:
+  - clause: >-
+      the question text is shown in full, character for character as recorded, and never cut short
+    needs_test: true
+    reason: "Card layouts commonly truncate long text, and the person must decide on the whole question."
+  - clause: >-
+      ACD-3210a-1.yaml is shown as a link that opens that record in Atlas's requirements view
+    needs_test: true
+    reason: "The record link is computed from the path, and a wrong mapping opens the wrong record or nothing."
+  - clause: >-
+      plan-a-feature-langgraph.flow.json is shown as a link that opens the flow leafcutter/plan-a-feature-langgraph in Atlas's flow view
+    needs_test: true
+    reason: "The flow id must be derived from the file path, which a naive mapping gets wrong."
+  - clause: >-
+      approve, edit with feedback and cancel are the only answers the screen offers for this question
+    needs_test: true
+    reason: "A hard-coded answer set would offer answers the gate does not accept, which only a question with its own choices exposes."
+test_spec:
+  - name: test_question_text_is_shown_in_full_as_plain_text
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A 312-character question containing markup-like characters renders with every character present, in the document text, not cut short, and none interpreted as HTML or markdown."
+    proves_clause: "the question text is shown in full, character for character as recorded, and never cut short"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_ac_record_path_links_to_the_requirements_view
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: "The ACD-3210a-1.yaml path maps to a link whose href is that record's /atlas view and the card renders that link."
+    proves_clause: "ACD-3210a-1.yaml is shown as a link that opens that record in Atlas's requirements view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_flow_file_path_links_to_the_flow_view_with_the_flow_id_derived_from_the_path
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: unit
+    angle: criterion
+    description: "docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json maps to /flows/leafcutter/plan-a-feature-langgraph through the existing flow URL helper; the .flow.json suffix and the directory prefix are not left in the id."
+    proves_clause: "plan-a-feature-langgraph.flow.json is shown as a link that opens the flow leafcutter/plan-a-feature-langgraph in Atlas's flow view"
+    code_file: leafcutter-web/lib/run-control/artifact-links.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_card_offers_only_the_questions_own_choices_in_recorded_order
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: "A question offering approve, edit with feedback and cancel renders exactly three controls in that order; a second question offering only two choices renders two, so a hard-coded answer set fails."
+    proves_clause: "approve, edit with feedback and cancel are the only answers the screen offers for this question"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+  - name: test_run_screen_question_card_is_reachable_for_a_waiting_run
+    target_dir: leafcutter-web/__tests__/bo-4600a-3/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: "Render the question card from a stub run command status answer for pf-20261025-b402 (paths, choices and text as recorded) and assert text, both links and the three answers appear."
+    proves_clause: "the question text is shown in full, character for character as recorded, and never cut short"
+    code_file: leafcutter-web/components/runs/question-card.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - leafcutter-web/components/runs/question-card.tsx
+  - leafcutter-web/lib/run-control/artifact-links.ts
+  - leafcutter-web/__tests__/uxp-617-3/uxp-617-3.test.tsx
+file_findings: []
+file_findings_opened_files: []
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - BO-4600a-3-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - The offered choices come from the question (decision 8: per-gate options). An answer the
+    gate does not offer is refused by the interaction core (DK-900f-5-iv); this AC only makes
+    the screen offer nothing else.
+  - The requirements view is Atlas's /atlas page and the flow view /flows/<id> (ADR-085
+    section 1.3). A path with no view is BO-4600a-3-i.
+  - Atlas shows a gate's question; the content of the plan-feature gates (planned units at
+    gatePo, the approval preview and held criteria at finalGate) is the route's question text
+    and is specified under ACD-2600.
+  - The 312-character text is a fixture length chosen to exceed a one-line card; the test reads a
+    real interaction file.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: finalGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: gatePo
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: ptGate
+    node_kind: step
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - GateDecision
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

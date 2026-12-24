@@ -1,0 +1,132 @@
+id: ACD-2600d-1-v
+title: "The product-truth classifier answers exactly one flow relation, naming the reference flow and its nodes when it cites one"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - ux_prototyping
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A request inside an existing journey is answered as cite
+    Given the request "show the edit budget left at the final gate of a planning run"
+    And its candidate flows are leafcutter/plan-a-feature-langgraph with node finalGate (basis "sibling link") and leafcutter/ac-lifecycle with no node (basis "entity overlap")
+    When the classifier answers
+    Then its answer gives the flow relation cite, the reference flow leafcutter/plan-a-feature-langgraph and the node list [finalGate]
+    And every node it names is a node of the reference flow
+
+  Scenario: A request with no candidate and no journey is answered as none
+    Given the request "rename the report option of the approval command" and an empty candidate list
+    When the classifier answers
+    Then its answer gives the flow relation none, no reference flow and an empty node list
+
+  Scenario: A request that adds steps to a candidate journey is answered as extend
+    Given the request "after the final gate, send the approved list to the issue tracker and wait for its receipt"
+    And the candidate flow leafcutter/plan-a-feature-langgraph with node finalGate (basis "sibling link")
+    When the classifier answers
+    Then its answer gives the flow relation extend and the reference flow leafcutter/plan-a-feature-langgraph
+
+  Scenario: A new journey no candidate covers is answered as create
+    Given the request "let a person export a finished planning run as a printable summary in three steps" and candidates that share no step with it
+    When the classifier answers
+    Then its answer gives the flow relation create and no reference flow
+depends_on:
+  - ACD-2600d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from step classifyPt and its missing binding 'Flow relation in the classifier's answer'."
+  - path: templates/agents/pt-classifier.md
+    relationship: describes
+    status: exists
+    relevance: "The prompt this record changes: today it answers only decision create or extend and extends, with no cite or none relation and no node list."
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The classifier's output contract the new answer fields must be added to."
+  - path: docs/product-truth/schemas/plan-feature-flow-candidates.schema.json
+    relationship: describes
+    status: exists
+    relevance: "The lookupFlows candidate list ({flow_id, node_ids, basis}) the classifier reads as input."
+  - path: docs/architecture/adrs/ADR-021-plan-feature-product-truth-phase.md
+    relationship: describes
+    status: exists
+    relevance: "The always-on classifier and its output contract on the product-truth phase."
+assigned_agent: llm-expert
+estimated_complexity: M
+declared_files:
+  - path: templates/agents/pt-classifier.md
+    state: existing
+  - path: docs/product-truth/schemas/pt-classifier-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/classifier-eval.schema.json
+    state: existing
+  - path: docs/product-truth/classifier/eval.jsonl
+    state: existing
+it_requirements:
+  - "The three answer fields (flow_relation, reference_flow, nodes) must be added in the same change to the prompt's S4 output example and rules, to docs/product-truth/schemas/pt-classifier-output.schema.json and to docs/product-truth/schemas/classifier-eval.schema.json, so the prompt, its output schema and the eval rows never disagree; both schemas keep additionalProperties false."
+  - "IT-PO DECISION on the existing fields: decision and extends stay beside flow_relation (they describe create-or-extend for every artifact kind, and the JS route and the eval scorer still read them). flow_relation extend must come with decision extend and extends naming the reference flow; flow_relation is the only field the graph routes on."
+  - "The classifier must take reference_flow and nodes only from the candidate list in its input (plan-feature-flow-candidates.schema.json shape); it must never name a flow or node id that is not in that list, and on an empty list it answers none or create."
+  - "The eval set gains at least one case per relation (none, cite, extend, create), these four scenarios as the starting set, each carrying its candidate list as input; every new row must pass the existing product-truth validation of the eval set."
+  - "The change must not break the legacy JS route, which reads the same prompt: the fields it reads today keep their names, types and meaning."
+test_required: false
+test_rationale: "Prompt-and-contract deliverable for the pt-classifier flow relation: which relation a live model picks for a request is an LLM judgement no unit test can reproduce, so it is proved by the four new eval cases scored through scripts/evals/run_agent_eval.py, while the graph side that routes on the relation is tested with the scripted provider in ACD-2600d-1."
+delivers_to:
+  - agent: python-coder
+    ac_id: ACD-2600d-1
+    contract: "Classifier answer gains: flow_relation: 'none'|'cite'|'extend'|'create' (exactly one), reference_flow: str|null (product-truth flow id; required on cite and extend, null on none and create), nodes: [str] (at least one on cite, each a node id of reference_flow; empty on none). Input gains the lookupFlows candidate list {flow_id, node_ids, basis}."
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-23'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  GAP CLOSED. The IT-PO pass found no record for the prompt side of ACD-2600d-1: the graph
+  routes on a flow relation the classifier does not return today. ACD-2600d-1's
+  it_requirements name the pt-classifier prompt contract as a companion surface "owned
+  elsewhere"; this is that record. The graph side stays in ACD-2600d-1 and is tested with
+  the scripted provider; this record makes the real classifier return the same fields.
+
+  PLACEMENT. An L3 under ACD-2600d-1 because ACD-2600 is at 7 L1s and ACD-2600d at 5 L2s;
+  check_ac_limits caps only L1-per-L0 and L2-per-L1, so L3s under the behaviour L2 they
+  serve need no merge or split. The graph does not hard-depend on this record (it runs on
+  the scripted provider), so ACD-2600d-1 keeps expects_from null.
+
+  WORK. templates/agents/pt-classifier.md: S2 gains the flow relation, reference flow and
+  node list read from the candidate list in the input; S4's output example and rules gain
+  the three fields; the eval set (docs/product-truth/schemas/classifier-eval.schema.json
+  cases) gains one case per relation, these four scenarios being the starting set. The
+  output schema docs/product-truth/schemas/pt-classifier-output.schema.json needs the same
+  fields; if a schema edit is out of llm-expert's scope, split it to python-coder.
+  The existing decision / extends fields: whether they stay beside flow_relation (extend
+  maps to decision extend) is IT-PO's call; flow relation is the field the graph routes on.
+
+  SOURCE: ACD-2600d notes item 1 (decision 15); flow classifyPt missing binding "Flow
+  relation in the classifier's answer". Example requests are illustrative.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: classifyPt
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+      - Request
+    source: real
+    asof: '2026-12-23'

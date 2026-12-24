@@ -1,0 +1,166 @@
+id: BO-4600e-2
+title: "After a crash during an agent call, a finished attempt is kept without calling the agent again, and an unfinished one runs again as the next attempt"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-c5b1's process died while its step author-ba was running, so
+    the run's status still says running while no process holds the run,
+  And case A: author-ba's attempt 1 folder holds its completion marker with a completed result,
+  And case B: author-ba's attempt 1 folder holds partial output and no completion marker,
+  When the run is resumed by its run id in each case,
+  Then in case A the completed attempt 1 is taken as author-ba's result, the business-analyst
+    agent is not called again, and the run moves on to gate-ba,
+  And in case B the business-analyst agent is called once more, its output goes into a new
+    attempt 2 folder, and the files in the attempt 1 folder are left as they were,
+  And in both cases no step before author-ba runs again.
+depends_on:
+  - BO-4600e
+  - DK-900f-2
+  - DK-1100f
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Flow branch interruptedAttempt (from authorBa): its acceptance scenario is this AC."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: specifies
+    status: exists
+    relevance: "Section 9.3 crash row (status running while the run lock is free), section 9.6 attempt folders and the result.json completion marker."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: BO-4600e-3
+    contract: "Attempt folders <stage>/attempt-<n>/ under the run directory, each ended by an atomically written result.json."
+expects_from:
+  - ac_id: DK-900f-2
+    contract: "Status reports process not alive and can continue for a run whose record says running and whose run lock is free; continue resumes from the last saved step."
+declared_files:
+  - path: kernel/graphs/attempts.py
+    state: to_be_created
+  - path: kernel/standalone_agent/graph_node.py
+    state: existing
+it_requirements:
+  - "Each agent-node attempt writes into <run dir>/<stage>/attempt-<n>/ and ends by writing result.json atomically (a temporary file in the same folder, then one rename), so a result.json is never seen half-written (ADR-084 section 9.6)."
+  - "On resume the marker on disk decides: an attempt whose result.json holds a COMPLETED result is adopted without calling the agent, also when the checkpoint after that step was never saved; any other attempt runs again as the next attempt."
+  - "Earlier attempt folders are never modified, moved or deleted."
+  - "The runner's output folder is the attempt folder under the run directory, passed with attempt and continuation through the one-node wrapper (graph_node.py run_via_graph_node); the runner-side support is DK-700's (ADR-084 section 9.10) and no second output location is added."
+  - "Crash detection (record says running, run lock free) stays DK-900f-2's; this AC adds only what resume does inside the interrupted agent step."
+  - "Must be provable offline with the scripted provider; no test may need live credentials, a running provider, Atlas, Langfuse or Neo4j."
+test_intent:
+  - clause: >-
+      in case A the completed attempt 1 is taken as author-ba's result, the business-analyst agent is not called again, and the run moves on to gate-ba
+    needs_test: true
+    reason: "Re-running a finished agent call costs a model call and can change the result, which only a completed marker with no checkpoint shows."
+  - clause: >-
+      in case B the business-analyst agent is called once more, its output goes into a new attempt 2 folder, and the files in the attempt 1 folder are left as they were
+    needs_test: true
+    reason: "Writing the retry into the old folder mixes two attempts' output, which only the folder contents reveal."
+  - clause: >-
+      in both cases no step before author-ba runs again
+    needs_test: true
+    reason: "Crash recovery that restarts the route from the top repeats paid work, visible in the step records."
+test_spec:
+  - name: test_completed_attempt_one_is_adopted_without_calling_the_agent_again
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Case A: attempt-1 holds result.json with a COMPLETED result and the checkpoint after author-ba was never saved; on resume the scripted provider call counter stays at zero for author-ba and the run moves on to gate-ba."
+    proves_clause: "in case A the completed attempt 1 is taken as author-ba's result, the business-analyst agent is not called again, and the run moves on to gate-ba"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_unfinished_attempt_one_stays_untouched_and_the_agent_runs_as_attempt_two
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: "Case B: attempt-1 holds partial output and no result.json; resume calls the agent once, writes attempt-2 with an atomically written result.json, and every attempt-1 file is byte-identical before and after (read back from disk)."
+    proves_clause: "in case B the business-analyst agent is called once more, its output goes into a new attempt 2 folder, and the files in the attempt 1 folder are left as they were"
+    code_file: kernel/standalone_agent/graph_node.py
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+  - name: test_no_step_before_author_ba_runs_again_in_either_case
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "In both cases the step records for steps before author-ba are unchanged in count after the resume."
+    proves_clause: "in both cases no step before author-ba runs again"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_continue_subprocess_resumes_a_crashed_run_through_the_attempt_folders
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Run the run command's continue operation as a subprocess on a run whose record says running and whose run lock is free, with the case A folder; exit code 0 and the run reaches gate-ba."
+    proves_clause: "in case A the completed attempt 1 is taken as author-ba's result, the business-analyst agent is not called again, and the run moves on to gate-ba"
+    code_file: kernel/graphs/attempts.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - kernel/graphs/attempts.py
+  - kernel/standalone_agent/graph_node.py
+  - tests/kernel/integration/test_cancel.py
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+file_findings:
+  - file: kernel/standalone_agent/graph_node.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds run_via_graph_node, the one-node wrapper through which the runner's output folder (the attempt folder) is passed.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/graph_node.py
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - BO-4600e-2-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Section 9.6: each agent-node attempt writes into <stage>/attempt-<n>/ under the run
+    directory (ADR-084 section 5.2) and ends by writing result.json atomically as its completion
+    marker. On resume a marker holding COMPLETED is adopted without running the agent again; an
+    attempt without a marker runs again as the next attempt.
+  - Crash detection (running + lock free) is DK-900f-2's; this AC adds what happens inside the
+    interrupted agent step. DK-900f-2's scenario stops at "none of the first four steps runs
+    again"; within the fifth step it says nothing about attempts.
+  - Runner prerequisites (build_invocation taking attempt and continuation; the runner's output
+    folder allowed under the run directory) are DK-700's (section 9.10); no DK-700 id names them
+    yet, so none is listed in depends_on. Reported to the caller.
+  - Case A must also hold when the checkpoint after author-ba was never saved: the marker on
+    disk, not the checkpoint, decides.
+  - Flow back-link: interruptedAttempt.implements lists BO-4600e-2 and BO-4600e-2-i (written 2026-12-22).
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: interruptedAttempt
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'
