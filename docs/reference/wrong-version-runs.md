@@ -66,7 +66,7 @@ The constant `ALIASES` in `_wvr_scope.py` is `{"revert the fix", "the fix undone
 | Any other status | `invalid`: `wrong version could not be prepared: the change of <path> has status <S>, which cannot be undone` |
 | No file to restore | `not_applicable`: `every changed non-test file is new (<n> created); the fix undone does not apply`. The same text, with `(0 created)`, appears when no non-test file changed at all. |
 
-Files of the AC store are excluded. Test files are never altered by any wrong version. A path is a test file when it lies under the test root or a `tests/`, `unit_tests/`, `test/` or `__tests__/` folder, is named `test_*`, `*_test.py`, `*.test.ts`, `*.test.tsx` or `*.spec.ts`, or is `conftest.py`.
+Files of the AC store are excluded. Test files are never altered by any wrong version. A path is a test file when it lies under the test root or a `tests/`, `unit_tests/`, `test/` or `__tests__/` folder, is named `*.test.ts`, `*.test.tsx`, `*.spec.ts` or `*.spec.tsx`, or is `conftest.py`. A file named `test_*` or `*_test.py` counts only when a folder above it has the word `test` or `tests` in its name (such as `integration_tests/`) or when it lies at the top of the repository, so `scripts/ac_store/test_enforcement.py` is production code. A Python test beside its code in any other folder does not count.
 
 ## Each test answers for its own names
 
