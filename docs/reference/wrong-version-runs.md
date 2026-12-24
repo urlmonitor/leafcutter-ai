@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-12-10
+last_updated: 2026-12-23
 components:
   - testing_quality
   - build_orchestration
@@ -77,7 +77,7 @@ A named version is held per test: a sibling's catch never covers another test. T
 |---|---|
 | 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], error}`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
 | 2. Prepare | Agent `test-breaker` (tool `Read` only; never runs tests, never says what would be caught) replies `{work_key, entries: [{name, status: prepared or could_not_prepare, reason, replacements: [{path, old, new}]}], anomalies}`. |
-| 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies}`. Exit 1 when it stops. |
+| 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies, preparer_notice}`. `preparer_notice` is the text that stood before the reply's one JSON object (for example a platform warning), word for word, or `null` when there was none or the step stopped before it read the reply; it never passes or fails the work. A second whole object stops the step (`two answers were found`). Exit 1 when it stops. |
 
 Scope per name: `declared` is the union of `in_scope_files` over the entries naming it, minus test files. `derived` is the `A` and `M` paths plus untracked, non-ignored files against the base ref, minus test files and the AC store, sorted. A missing base ref stops the list with `the base ref "<ref>" does not exist, so the files the work changed cannot be worked out`. The work key must be one plain path segment.
 

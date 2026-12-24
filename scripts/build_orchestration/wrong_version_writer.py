@@ -105,7 +105,7 @@ def _guarded(step: Callable[[], tuple[dict, int]], command: str, work_key: str =
         if command == "reset":
             return {"work_key": work_key, "cleared": [], "not_pinned": [], "error": message}, 1
         return {"written": False, "manifest_path": None, "error": message, "entries": [],
-                "ignored_reply_names": [], "preparer_anomalies": []}, 1
+                "ignored_reply_names": [], "preparer_anomalies": [], "preparer_notice": None}, 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -141,3 +141,4 @@ if __name__ == "__main__":
 # ================================================================================
 # - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
 # - 2026-10-26 09:00 [python-coder]: Added the reset step (argument parsing only; clearing lives in _wvp_store). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)
+# - 2026-12-24 00:55 [python-coder]: The internal-error answer of the write step carries preparer_notice too, so every answer has the same keys. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxi)
