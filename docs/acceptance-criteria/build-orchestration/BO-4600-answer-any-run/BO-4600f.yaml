@@ -31,7 +31,7 @@ doc_links:
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
     relationship: specifies
     status: exists
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
     relationship: related
     status: exists
 delivers_to: null

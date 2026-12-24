@@ -25,7 +25,7 @@ doc_links:
     relationship: implements
     status: exists
     relevance: "Node answer-refused."
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-hub-item.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-hub-item.mockup.json
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md

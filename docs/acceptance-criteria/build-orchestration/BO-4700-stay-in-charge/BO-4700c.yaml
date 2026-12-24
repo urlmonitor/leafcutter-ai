@@ -33,7 +33,7 @@ doc_links:
   - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
     relationship: specifies
     status: exists
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
     relationship: related
     status: exists
 delivers_to: null

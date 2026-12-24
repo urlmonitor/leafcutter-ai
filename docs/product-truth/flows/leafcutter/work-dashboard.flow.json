@@ -4863,7 +4863,7 @@
             "name": "Failure answer of the run list operation",
             "direction": "consumes",
             "reason": "No AC, dataset record or serialized error covers a run list that cannot be read at all: DK-900e-2-ii covers one unreadable run and DK-900e-2-iii covers the index only. The overview mockup shows the message as a mock-only switch.",
-            "source": "docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json"
+            "source": "docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json"
           }
         ]
       },

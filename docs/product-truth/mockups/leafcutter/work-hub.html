@@ -300,9 +300,9 @@ table.st td{padding:.4rem .5rem;border-bottom:1px solid hsl(var(--border) / .5);
 <div id="layer2"></div>
 <script>
 /* Data comes from the canonical store dataset (docs/product-truth/mock-data/leafcutter/work-hub.mock.json), fetched at load. */
-const STORE_URL = "../../../mock-data/leafcutter/work-hub.mock.json";
+const STORE_URL = "../../mock-data/leafcutter/work-hub.mock.json";
 fetch(STORE_URL).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(start, err => {
-  document.getElementById("main").innerHTML = '<div style="padding:2rem;max-width:40rem;line-height:1.6"><h2>Could not load the mock data</h2><p>' + String(err && err.message || err).replace(/</g, "&lt;") + '</p><p>This page reads <code>' + STORE_URL + '</code> with fetch(), which browsers block on file:// pages. Open it through a local server: run <code>python -m http.server</code> from <code>docs/product-truth</code>, then open <code>http://localhost:8000/mockups/leafcutter/work-hub/work-hub.html</code>.</p></div>';
+  document.getElementById("main").innerHTML = '<div style="padding:2rem;max-width:40rem;line-height:1.6"><h2>Could not load the mock data</h2><p>' + String(err && err.message || err).replace(/</g, "&lt;") + '</p><p>This page reads <code>' + STORE_URL + '</code> with fetch(), which browsers block on file:// pages. Open it through a local server: run <code>python -m http.server</code> from <code>docs/product-truth</code>, then open <code>http://localhost:8000/mockups/leafcutter/work-hub.html</code>.</p></div>';
 });
 function start(STORE) {
 "use strict";
@@ -323,7 +323,7 @@ const itemById = Object.fromEntries(items.map(i => [i.id, i]));
 // The store has no top-level snapshot time; items carry created_at and age_minutes (whole minutes until as_of), so as_of is read back from them.
 const AS_OF = new Date(Math.max(...items.map(i => new Date(i.created_at).getTime() + i.age_minutes * 60000)));
 const PRICES = (() => { const m = rec("ModelPrice"); return { source: m.length ? m[0].source : "missing in dataset", fetched: m.length ? m[0].fetched : "missing", label: m.length ? m[0].label : "", verified: m.length > 0 && m.every(x => x.verified), models: m }; })();
-const GATE_REVIEW = "../plan-feature-gate-review.html";   // existing mockup that covers a plan-feature gate in detail
+const GATE_REVIEW = "plan-feature-gate-review.html";   // existing mockup that covers a plan-feature gate in detail
 
 const E = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mm = (n) => n < 60 ? n + " min" : n < 1440 ? Math.floor(n / 60) + " h" : Math.floor(n / 1440) + " d";

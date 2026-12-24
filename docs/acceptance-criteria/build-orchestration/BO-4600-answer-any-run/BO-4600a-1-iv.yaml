@@ -37,7 +37,7 @@ doc_links:
     relationship: implements
     status: exists
     relevance: "Node scan-runs-overview."
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
     relationship: related
     status: exists
     relevance: "Drawn with a fixed step list for decision runs; this record describes what such a run really records."

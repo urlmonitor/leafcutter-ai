@@ -36,7 +36,7 @@ doc_links:
     relationship: implements
     status: exists
     relevance: "Nodes request-priority-change, priority-change-refused."
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-runs-overview.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-runs-overview.mockup.json
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md

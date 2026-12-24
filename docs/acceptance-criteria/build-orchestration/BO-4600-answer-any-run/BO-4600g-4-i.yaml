@@ -29,7 +29,7 @@ doc_links:
     relationship: implements
     status: exists
     relevance: "Node failed-part."
-  - path: docs/product-truth/mockups/leafcutter/work-hub/work-run-detail.mockup.json
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
     relationship: related
     status: exists
   - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
