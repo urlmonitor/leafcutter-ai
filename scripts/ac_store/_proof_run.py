@@ -428,7 +428,7 @@ class ProofRun:
 
         pending = [f for f in test_files if str(f) not in self._vitest]
         results = run_vitest_and_parse(pending, project_dir=project_dir) if pending else {}
-        unfinished = getattr(results, "unfinished", set())
+        unfinished: set[str] = getattr(results, "unfinished", set())
         self._vitest.update((f, o) for f, o in results.items() if f not in unfinished)
         return {str(f): self._vitest.get(str(f), "FAILED") for f in test_files}
 

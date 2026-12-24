@@ -60,8 +60,12 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # AC-store status map + shared BO-2500a-1-ii predicate (BP-100n-4-ii-ii
@@ -562,7 +566,7 @@ def _handle_no_direct_tests(
     ac_status_map: dict[str, dict],
     all_tags: list[dict],
     dangling_tags: list[dict],
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Return the verdict for an AC with zero direct covers-tagged tests.
 
@@ -701,7 +705,7 @@ def _manual_opt_in_args(linked_functions: tuple[str, ...]) -> list[str]:
 
 
 def _run_python_test_phase(
-    ac_id: str, py_linked: list[dict], proof_run: object | None = None
+    ac_id: str, py_linked: list[dict], proof_run: ProofRun | None = None
 ) -> tuple[list[str], list[str], dict[str, str], str | None]:
     """Run pytest on the AC's linked Python tests and classify outcomes.
 
@@ -771,7 +775,7 @@ def _classify_ts_outcomes(
     return ts_passing, ts_failing
 
 
-def _run_ts_test_phase(ts_linked: list[dict], proof_run: object | None = None) -> tuple[list[str], list[str]]:
+def _run_ts_test_phase(ts_linked: list[dict], proof_run: ProofRun | None = None) -> tuple[list[str], list[str]]:
     """Run vitest on the AC's linked TS/TSX tests and classify outcomes.
 
     Only invoked when >= 1 linked ``.ts``/``.tsx`` test exists (BO-2500e-2 /

@@ -169,6 +169,10 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # Import the single shared covers-tag seam (BO-2500e-1).
 # test_enforcement lazily imports done_proof inside a function body,
@@ -783,7 +787,7 @@ def verify_done_eligible(
     ac_root: Path,
     test_root: Path,
     reachability_spec: dict | None = None,
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Run :func:`_verify_done_eligible` and add the tag-scan report to its verdict.
 
@@ -812,7 +816,7 @@ def _verify_done_eligible(
     test_root: Path,
     reachability_spec: dict | None = None,
     all_tags: list[dict],
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 

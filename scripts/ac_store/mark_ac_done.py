@@ -25,7 +25,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import yaml
 
@@ -34,6 +34,9 @@ from _done_proof_composite import (
     _composite_child_ids,
     _unproven_composite_children,
 )
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +64,7 @@ def _find_ac_file(ac_root: Path, ac_id: str) -> Optional[Path]:
     return None
 
 
-def _locate(ac_root: Path, ac_id: str, proof_run: object | None) -> Optional[Path]:
+def _locate(ac_root: Path, ac_id: str, proof_run: ProofRun | None) -> Optional[Path]:
     """Find the record file of *ac_id*, from the proof run when one is given."""
     return _find_ac_file(ac_root, ac_id) if proof_run is None else proof_run.file_of(ac_id)
 
@@ -104,7 +107,7 @@ def _composite_verdict(
     test_root: Optional[Path],
     dry_run: bool,
     ctx: str,
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> Optional[int]:
     """Apply the BO-202 composite rule; ``None`` means "not blocked, go on".
 
@@ -184,7 +187,7 @@ def mark_ac_done(
     test_root: Optional[Path] = None,
     dry_run: bool = False,
     ticket_path: Optional[Path] = None,
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> int:
     """Set work_status: done on the AC YAML file identified by ac_id.
 

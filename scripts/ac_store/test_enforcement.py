@@ -47,9 +47,12 @@ import sys
 import tokenize
 import types
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -390,7 +393,7 @@ def verify_done_eligible(
     *,
     ac_root: Path,
     test_root: Path,
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 

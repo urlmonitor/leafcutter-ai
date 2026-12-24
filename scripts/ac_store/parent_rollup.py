@@ -624,7 +624,7 @@ def roll_up(
         _climb(answer, finished_ids, proof_run, report_only, only)
     except Exception as exc:
         # Parents closed before the failure stay closed, so the caller must learn of them.
-        exc.partial_answer = answer  # type: ignore[attr-defined]
+        vars(exc)["partial_answer"] = answer
         raise
     return answer
 

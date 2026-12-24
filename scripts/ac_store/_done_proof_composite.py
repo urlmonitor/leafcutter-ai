@@ -19,11 +19,15 @@ import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 
 import ac_retirement  # ACS-900d-4: the ONE retired-record predicate (looked up at call time)
 from test_enforcement import COVERS_TAG_RE, covers_ids_from_match
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # Directory names excluded from all test-file scanning (both .py and .ts/.tsx).
 # Prevents traversal into node_modules and other non-test subtrees.
@@ -571,7 +575,7 @@ def _verify_composite_eligible(
     ac_status_map: dict[str, dict],
     all_tags: list[dict],
     dangling_tags: list[dict],
-    proof_run: object | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Require coverage and passing test outcomes for every leaf descendant.
 
