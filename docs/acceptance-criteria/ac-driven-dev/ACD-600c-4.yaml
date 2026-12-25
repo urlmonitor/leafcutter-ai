@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given branch EPIC-Alpha built the ticket alpha-02.md with source criterion BO-9100a-2,
     both still open, and BO-9100a-2 has a passing test,
@@ -48,7 +48,11 @@ declared_files:
     state: existing
   - path: scripts/build_orchestration/_fcs_records.py
     state: existing
+  - path: scripts/build_orchestration/finalize_closable_set.py
+    state: existing
   - path: templates/workflows-js/finalize-feature.js
+    state: existing
+  - path: templates/agents/command-step-runner.md
     state: existing
 it_requirements:
   - >-
@@ -78,8 +82,8 @@ it_requirements:
     for it.
   - >-
     close starts the closing form once, after the tickets and criteria, from the criteria in
-    the set, with --only set to the parents in the set. It writes nothing outside the
-    approved list. The existing check for changes outside the set covers parents as well.
+    the set, with --only set to the criteria records in the set, parents included. It writes
+    nothing outside the approved list. The existing check for changes outside the set covers parents as well.
   - >-
     The reply of close holds each parent in results like every record, and the new key
     open_parents (list of {id, path, reason_code, reason, children}) for parents outside the
@@ -89,7 +93,11 @@ it_requirements:
     The calls use the test root, which is the workspace, and the scripts root the closer
     already uses. A scripts root without the command is a named failure, not a crash. The
     time limit fits a run of the children's tests; the 300 seconds of the other closers are
-    not enough.
+    not enough. It ends before the 600 seconds after which the command runner stops a
+    command, and the workflow tells the runner that timeout.
+  - >-
+    No parent is listed while a criteria record or a code file is uncommitted, since a covering
+    test can have any name; the listing names the files. The closing commit would otherwise miss what proves the parent.
   - >-
     finalize-feature.js adds the open parents to the closure report and does not count a
     parent as a source AC. It measures 1290 lines against a limit of 1000 and may not grow,
@@ -190,21 +198,24 @@ test_spec:
   type: integration
   angle: discrimination
   description: 'File unit_tests/build_orchestration/test_acd_600c_4.py, on _bo400e3_support.Store and
-    unit_tests/workflows/_bo400e3_finalize_harness. Records written with yaml.safe_dump and explicit levels
-    (BO-9100 L0, BO-9100a L1, BO-9100a-1 and -2 L2, BO-9100b L1), passing covers-tagged tests committed
-    for BO-9100a-1 and -2 (tag built as ''# covers: '' + id). Real derive CLI. BO-9100a-1 open: the parent
-    is absent and the digest equals the digest of the set without parents. BO-9100a-1 done and proven:
-    it is present and the digest differs, so a resumed answer for the old digest halts closure_set_changed
-    in the workflow. BO-9100a with uncommitted edits: undeterminable, uncommitted_record_changes. A copy
-    of scripts/build_orchestration without the ac_store command beside it: derive still lists ticket and
-    criterion and the listing says parents could not be judged. Wrong version: derive adds every ancestor
-    of a listed criterion.'
+    unit_tests/workflows/_bo400e3_finalize_harness. Records written with yaml.safe_dump and explicit
+    levels (BO-9100 L0, BO-9100a L1, BO-9100a-1 and -2 L2, BO-9100b L1), passing covers-tagged tests
+    committed for BO-9100a-1 and -2 (tag built as ''# covers: '' + id). Real derive CLI. BO-9100a-1
+    open: the parent is absent and the digest equals the digest of the set without parents. BO-9100a-1
+    done and proven: it is present and the digest differs, so a resumed answer for the old digest halts
+    closure_set_changed in the workflow. BO-9100a with uncommitted edits: undeterminable, uncommitted_record_changes.
+    A copy of scripts/build_orchestration without the ac_store command beside it: derive still lists
+    ticket and criterion and the listing says parents could not be judged. Wrong version: derive adds
+    every ancestor of a listed criterion. In both cases BO-9100 is absent from the set, because BO-9100b
+    is open.'
   proves_clause: the question lists alpha-02.md, BO-9100a-2 and BO-9100a, each with its path and current
     status, and marks BO-9100a as a parent that closes with BO-9100a-2
-  code_file: scripts/build_orchestration/_fcs_derive.py
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
   must_catch:
-  - drop the would_close condition
-  - the gate always allows
+  - derive adds a parent to the closable set although the report-only roll-up does not list it under
+    would_close
 - name: test_preparing_the_question_changes_no_record
   target_dir: unit_tests/build_orchestration/
   framework: pytest
@@ -240,18 +251,22 @@ test_spec:
   type: integration
   angle: discrimination
   description: 'File unit_tests/build_orchestration/test_acd_600c_4.py, on _bo400e3_support.Store and
-    unit_tests/workflows/_bo400e3_finalize_harness. Records written with yaml.safe_dump and explicit levels
-    (BO-9100 L0, BO-9100a L1, BO-9100a-1 and -2 L2, BO-9100b L1), passing covers-tagged tests committed
-    for BO-9100a-1 and -2 (tag built as ''# covers: '' + id). Real close CLI. After derive, make BO-9100b
-    done and proven so BO-9100 could now close: BO-9100 stays byte-identical, is in open_parents with
-    reason_code not_requested, and only listed files changed. Second case: a set holding the criterion
-    and no parent (parent not closable at derive, made closable before close) writes no parent.'
+    unit_tests/workflows/_bo400e3_finalize_harness. Records written with yaml.safe_dump and explicit
+    levels (BO-9100 L0, BO-9100a L1, BO-9100a-1 and -2 L2, BO-9100b L1), passing covers-tagged tests
+    committed for BO-9100a-1 and -2 (tag built as ''# covers: '' + id). Real close CLI. After derive,
+    make BO-9100b done and proven so BO-9100 could now close: BO-9100 stays byte-identical, is in open_parents
+    with reason_code not_requested, and only listed files changed. Second case: a set holding the criterion
+    and no parent (parent not closable at derive, made closable before close) writes no parent. Both
+    cases compare the parent file''s bytes, since an emptied commit_paths alone would not show the write.
+    In the second case BO-9100a is closable when close runs: its other child was made done and proven
+    after derive.'
   proves_clause: no record outside the list changes
-  code_file: scripts/build_orchestration/_fcs_close.py
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
   must_catch:
-  - drop the --only set-parents condition
-  - drop the --only condition when the set holds no parent
-  - the gate always allows
+  - close lets the roll-up close a parent outside an approved set that holds parents
+  - close lets the roll-up close a parent when the approved set holds no parent at all
 - name: test_report_lists_the_closed_parent_and_the_next_parent_with_its_open_child
   target_dir: unit_tests/build_orchestration/
   framework: pytest
@@ -268,6 +283,36 @@ test_spec:
   proves_clause: the run's report lists BO-9100a as closed, and BO-9100 as not closed because BO-9100b
     is open
   code_file: templates/workflows-js/finalize-feature.js
+- name: test_a_rollup_that_takes_too_long_leaves_the_set_without_parents_and_says_so
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4.py. The roll-up command hangs and the whole command has a few seconds. derive still answers closable with the ticket and the criterion, and the listing says that parents could not be judged and why. The real budget lies above 300 s and below the timeout the workflow hands the command runner. Wrong version: the runner stops the command first and finalize halts.'
+  proves_clause: "the question lists alpha-02.md, BO-9100a-2 and BO-9100a, each with its path and current status, and marks BO-9100a as a parent that closes with BO-9100a-2"
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
+- name: test_no_parent_is_listed_while_a_childs_record_or_test_is_uncommitted
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4.py. The other child reads done only in the working tree, or its test is a new untracked file, with a test_ name and with another name: no parent is in the set and the listing names the uncommitted files. After a commit the parent is listed. Wrong version: only the listed records are checked for uncommitted changes.'
+  proves_clause: "the question lists alpha-02.md, BO-9100a-2 and BO-9100a, each with its path and current status, and marks BO-9100a as a parent that closes with BO-9100a-2"
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
+- name: test_a_source_criterion_that_is_a_parent_closes_with_its_child
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4.py. Two tickets of the branch name BO-9100a-2 and its parent BO-9100a as source criteria. After close BO-9100a reads done, is in commit_paths and is not in open_parents. Wrong version: the roll-up may close only records marked as parents, so BO-9100a stays in_progress while the report calls it closed.'
+  proves_clause: "alpha-02.md, BO-9100a-2 and BO-9100a read done in one commit on the work's branch, made before the merge is requested"
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-24'
@@ -279,6 +324,7 @@ test_design_opened_files:
 - unit_tests/build_orchestration/_bo400e3_support.py
 - unit_tests/workflows/_bo400e3_finalize_harness.py
 - unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
+- scripts/build_orchestration/_fcs_parents.py
 file_findings:
 - file: scripts/build_orchestration/_fcs_close.py
   verdict: consistent

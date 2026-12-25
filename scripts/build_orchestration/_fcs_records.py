@@ -127,14 +127,22 @@ def set_digest(records: list[dict]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def listing_text(records: list[dict]) -> str:
-    """The ready-to-show list: a counts header, then '<id>  <path>  <status>' per record."""
+def listing_text(records: list[dict], note: str | None = None) -> str:
+    """The ready-to-show list: a counts header, then '<id>  <path>  <status>' per record.
+
+    A parent's line also says which records it closes with; *note* is added as a last line.
+    """
     tickets = sum(1 for r in records if r["kind"] == "ticket")
     lines = [f"{tickets} ticket(s), {len(records) - tickets} acceptance criteria"]
-    lines.extend(f"{r['id']}  {r['path']}  {r['status']}" for r in records)
+    for r in records:
+        parent = f"  parent, closes with {', '.join(r['closes_with'])}" if "closes_with" in r else ""
+        lines.append(f"{r['id']}  {r['path']}  {r['status']}{parent}")
+    if note:
+        lines.append(note)
     return "\n".join(lines)
 
 
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-16 12:00 [python-coder]: Created shared record helpers for the closable-set CLI. (#BO-400e/3-ii)
+# - 2026-12-24 22:00 [python-coder]: The listing marks parents and can carry a note (ACD-600c-4). (#TICKETLESS reason=acd-600c-4-ac-driven-no-ticket-file)

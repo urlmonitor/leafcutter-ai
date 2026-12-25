@@ -33,6 +33,7 @@ from pathlib import Path
 
 from _fcs_close import SetRefused, close
 from _fcs_derive import derive
+from _fcs_parents import start_clock
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -57,6 +58,7 @@ def _emit(reply: dict) -> None:
 
 def run(argv: list[str]) -> int:
     """Run one subcommand; returns the process exit code."""
+    start_clock()
     args, extra = _parser().parse_known_args(argv)
     worktree = Path(args.worktree)
     if args.command == "derive":
@@ -90,3 +92,4 @@ if __name__ == "__main__":
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-16 12:00 [python-coder]: Created derive/close CLI so the closable set is computed and closed by code, not agent prose. (#BO-400e/3-ii)
+# - 2026-12-24 23:30 [python-coder]: Starts the clock that bounds the parent roll-up. (#TICKETLESS reason=acd-600c-4-review-fix)
