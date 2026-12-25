@@ -8,7 +8,9 @@ BUSINESS CONTEXT: TQ-500g-1-i / -ii / -iii. A test that passes on the finished
     from real pytest runs alone: scope is declared in the AC ``test_spec`` (never
     inferred), each test answers for the wrong versions its OWN entry names,
     "the fix undone" is prepared from git against the base ref, and the code is put
-    back byte for byte after every run, even a run that is cut short.
+    back byte for byte after every run, even a run that is cut short. Every
+    alteration is applied and run only in a throwaway copy outside the workspace
+    (TQ-500g-1-xxvii, ``_wvr_copy``).
 ARCHITECTURE: Public module (no leading underscore: scripts/evals imports it) with
     its own CLI, siblings ``_wvr_scope`` (scope, manifest, fix undone),
     ``_wvr_pytest`` (one run, read through the shared parser and kind rule),
@@ -31,11 +33,16 @@ import signal
 import sys
 import time
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 
+import _wvg_progress as progress
+import _wvr_copy as copy_mod
 import _wvr_db as db_mod
 import _wvr_gate as gate_mod
+import _wvr_origin as origin
 import gate_verdict_records as gvr
+from done_proof import _discover_project_dir
 from _wvr_effect import changed_lines
 from _wvr_extras import demote, extra_rows
 from _wvr_pytest import PytestRun, run_selected
@@ -56,6 +63,7 @@ from _wvr_scope import (
 )
 from _wvr_trace import Traced, apply_reach, run_traced
 from _wvr_verdict import NO_SOURCE_OUTCOME, NOT_APPLIED, NOT_PREPARED, assemble, classify_run, identity, label_rows, row
+from project_python import resolve_project_python
 
 _LOG = logging.getLogger("wrong_version_runner")
 NO_TESTS_OUTCOME = "wrong-version runs not applicable: no covering test declares a wrong version or the discrimination angle"
@@ -105,7 +113,7 @@ def _interrupted(_signum: int, _frame: object) -> None:
 
 @dataclass
 class Context:
-    """Everything one run needs."""
+    """Everything one run needs; ``root`` is the throwaway copy."""
 
     root: Path
     test_root_rel: str | None
@@ -124,6 +132,9 @@ class Context:
     db_seen: tuple[db_mod.Session, dict] | None = None  # the last run's database session and findings
     traced: Traced = field(default_factory=Traced)  # TQ-500g-1-xiv: what each test ran on the code as written
     changes: dict[str, dict[str, set[int]]] = field(default_factory=dict)  # wrong version key -> {file: changed lines}
+    workspace: Path | None = None  # never altered (TQ-500g-1-xxvii)
+    run_tests: partial = field(default_factory=lambda: partial(run_selected))  # the workspace's interpreter, the copy's code
+    read: list[dict] = field(default_factory=list)  # what the last wrong-version run read and started
 
     def shared_diff(self) -> DiffCache:
         """The run's one ``git diff``, shared by the fix undone and the per-name scope check."""
@@ -198,10 +209,14 @@ def _as_written(root: Path, rel: str) -> bytes | None:
         return None
 
 
-def _run(tests: list[ScopedTest], db: db_mod.Session) -> PytestRun:
-    """One pytest run over *tests*, with the database plugin only when *db* carries it."""
-    nodes = [t.node for t in tests]
-    return run_selected(nodes) if db.child is None else run_selected(nodes, db.child)
+def _run(ctx: Context, files: dict[str, bytes], tests: list[ScopedTest], db: db_mod.Session) -> PytestRun:
+    """One watched pytest run over *tests*, with the database plugin only when *db* carries it."""
+    with origin.watching(ctx.workspace, list(files)) as watch:
+        extras = [extra for extra in (db.child, watch.extra) if extra]
+        roots = (watch.folder, *ctx.run_tests.keywords["import_roots"])
+        run = ctx.run_tests([t.node for t in tests], extras, import_roots=roots)
+    ctx.read = watch.events or []
+    return run
 
 
 def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], tests: list[ScopedTest]) -> PytestRun:
@@ -215,7 +230,7 @@ def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], 
     try:
         db = db_mod.begin(ctx.root, files, tests, ctx.db_names)
         ctx.gate.apply(wv.name, files)
-        run = _run(tests, db)
+        run = _run(ctx, files, tests, db)
     except gate_mod.GateError as exc:
         run = PytestRun("crash", str(exc))
     except OSError as exc:
@@ -283,7 +298,7 @@ def _baseline(ctx: Context, versions: list[WrongVersion], tests: list[ScopedTest
     """
     with db:
         run, ctx.traced = run_traced([t.node for t in tests], _trace_scope(ctx, versions), ctx.root,
-                                     None if db.child is None else [db.child], run_selected)
+                                     None if db.child is None else [db.child], ctx.run_tests)
         unfinished = db_mod.baseline_rows(tests, db, ctx.db_names)
     if run.status != "ran":
         return [row(t.label, "", "not_run", f"the run on the code as written was cut short ({run.status}): {run.detail}") for t in tests], False
@@ -298,26 +313,47 @@ def _undone_files(ctx: Context) -> dict[str, bytes] | None:
     return ctx.undone[0] if ctx.undone is not None and ctx.undone[1] == "ready" else None
 
 
+def _judge(ctx: Context, wv: WrongVersion, ran: list[ScopedTest], run: PytestRun, session: db_mod.Session,
+           findings: dict) -> list[dict]:
+    """The rows of one run of one wrong version."""
+    judged = db_mod.judge(classify_run(ran, wv.holders, run, wv.name, wv.is_undone), session, findings, ran,
+                          ctx.db_names, wv.name)
+    if not wv.is_undone and run.status == "ran" and ctx.changes.get(wv.key):
+        judged = apply_reach(judged, {t.label: t.node.identity for t in wv.holders}, ctx.changes[wv.key], ctx.traced)
+    return origin.judge(judged, ran, ctx.read)
+
+
+def _confirm_read(ctx: Context, wv: WrongVersion, files: dict[str, bytes], ran: list[ScopedTest],
+                  run: PytestRun, judged: list[dict]) -> list[dict]:
+    """Repeat the run with the altered files unloadable when a survivor is not yet shown to read the copy.
+
+    The same tests run again, so a later one meets the same cached modules and fixtures.
+    """
+    doubtful = origin.suspects(judged, ran, run.outcome, ctx.read)
+    dead = origin.unloadable(files)
+    if not doubtful or not dead or ctx.interrupted:
+        return judged
+    return origin.not_shown(judged, doubtful, _apply_run_restore(ctx, wv, dead, ran))
+
+
 def _drive(ctx: Context, versions: list[WrongVersion], runnable: list[ScopedTest], rows: list[dict]) -> dict:
     """Run each wrong version in turn and return the verdict; a failed put-back stops the drive."""
-    for wv in versions:
+    for wv in progress.each_version(versions):
         files, early = _files_for(wv, ctx)
+        ran = runnable if wv.is_undone else wv.holders
         ident = identity(None if wv.is_undone else ctx.manifest.get(wv.key), _undone_files(ctx) if wv.is_undone else None)
         if early:
             rows += label_rows(early, wv.name, ident)
             continue
         try:
-            run = _apply_run_restore(ctx, wv, files, runnable if wv.is_undone else wv.holders)
+            run = _apply_run_restore(ctx, wv, files, ran)
             session, findings = _db_findings(ctx)
+            judged = _judge(ctx, wv, ran, run, session, findings)
+            judged = _confirm_read(ctx, wv, files, ran, run, judged)
         except PutBackFailed as exc:
             rows += label_rows([row(t.label, wv.name, "not_run", str(exc)) for t in wv.holders]
                                or [row("", wv.name, "not_run", str(exc))], wv.name, ident)
             return _stopped(str(exc), rows)
-        ran = runnable if wv.is_undone else wv.holders
-        new = classify_run(ran, wv.holders, run, wv.name, wv.is_undone)
-        judged = db_mod.judge(new, session, findings, ran, ctx.db_names, wv.name)
-        if not wv.is_undone and run.status == "ran" and ctx.changes.get(wv.key):
-            judged = apply_reach(judged, {t.label: t.node.identity for t in wv.holders}, ctx.changes[wv.key], ctx.traced)
         rows += label_rows(demote(judged, wv.extra_labels), wv.name, ident)
         if ctx.interrupted:
             break
@@ -329,6 +365,7 @@ def _execute(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str, a
     if not ac_ids:
         return assemble([], applicable=False, outcome=NO_SOURCE_OUTCOME)
     gate_dir = gate_mod.gate_root(test_root)
+    copy_mod.sweep(gate_dir)
     recovered = gate_mod.recover_all(gate_dir)
     if not recovered.ok:
         return _stopped("; ".join(recovered.failures))
@@ -362,23 +399,53 @@ def _verdict_for(scope: Scope, out_rows: list[dict], test_root: Path, ac_root: P
     for t in tests:  # rows name a test by its repo-relative path (the form a to-run-later file uses)
         rel = _rel_to(root, Path(t.label.partition("::")[0]))
         t.label = t.label if rel is None else rel + "::" + t.label.partition("::")[2]
-        if t.node is not None:
-            t.node = replace(t.node, cwd=root)  # the pytest child runs at the repo root
-    manifest, problem = load_manifest(alterations)
-    run_id = f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
-    ctx = Context(root, _rel_to(root, test_root), _rel_to(root, ac_root), base_ref, manifest, problem,
-                  gate_mod.RunGate(root, gate_dir / run_id), tests=[t for t in tests if t.node is not None])
     unresolved = [t for t in tests if t.node is None]
     rows = [row(t.label, "", "invalid", t.issue) for t in unresolved] + out_rows
     runnable, blocked = db_mod.gate([t for t in tests if t.node is not None], scope.db_names, root)
     rows += blocked
     if not runnable:
         return assemble(rows)
+    projects = {_rel_to(root, _discover_project_dir([Path(t.node.file).resolve()])) for t in runnable
+                if t.node.runner == "vitest"}
+    try:
+        with copy_mod.throwaway(root, gate_dir, {"" if p == "." else p for p in projects if p}) as made:
+            verdict = _in_copy(_context(scope, root, made.tree, test_root, ac_root, base_ref, alterations, gate_dir),
+                               runnable, rows, made.left_out)
+    except copy_mod.CopyError as exc:
+        _LOG.warning("no wrong version is run: %s", exc)
+        return assemble([*rows, row("", "", "not_run", str(exc))], reason_override=str(exc), outcome=str(exc))
+    return verdict
+
+
+def _context(scope: Scope, workspace: Path, tree: Path, test_root: Path, ac_root: Path, base_ref: str,
+             alterations: str | None, gate_dir: Path) -> Context:
+    """The run's context: every test node and the run gate are rooted at the copy *tree*."""
+    for t in scope.tests:
+        if t.node is not None:
+            rel = _rel_to(workspace, Path(t.node.file))
+            file = t.node.file if rel is None else tree / rel
+            t.node = replace(t.node, file=file, cwd=tree)  # the pytest child runs at the copy's root
+    manifest, problem = load_manifest(alterations)
+    run_id = f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
+    ctx = Context(tree, _rel_to(workspace, test_root), _rel_to(workspace, ac_root), base_ref, manifest, problem,
+                  gate_mod.RunGate(tree, gate_dir / run_id, disposable=True),
+                  tests=[t for t in scope.tests if t.node is not None], workspace=workspace)
+    ctx.run_tests = partial(run_selected, judge=resolve_project_python(workspace),
+                            import_roots=tuple(p for p in (tree / "src", tree) if p.is_dir()))
     ctx.db_names = scope.db_names
+    return ctx
+
+
+def _in_copy(ctx: Context, runnable: list[ScopedTest], rows: list[dict], left_out: list[str]) -> dict:
+    """The run on the code as written, then each wrong version, all in the copy."""
     versions = _wrong_versions(runnable)
-    base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
+    with progress.step("run on the code as written"):
+        base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
     if not ok:
         reason = "failing on the code as written" if base_rows and "failing" in base_rows[0]["detail"] else "unfinished"
+        if left_out:
+            note = f" (ignored folders left out of the copy: {', '.join(left_out)})"
+            base_rows = [{**r, "detail": r["detail"] + note} for r in base_rows]
         return assemble(rows + base_rows, reason_override=reason if reason != "unfinished" else None)
     return _drive(ctx, versions, runnable, rows)
 
@@ -397,9 +464,19 @@ def run_runner(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str 
         The verdict dict; an internal error gives ``gate_passed`` false.
     """
     try:
-        return _execute(ac_ids, Path(test_root), Path(ac_root), base_ref or "HEAD", alterations)
+        return _noted(_execute(ac_ids, Path(test_root), Path(ac_root), base_ref or "HEAD", alterations))
     except Exception as exc:  # noqa: BLE001 -- the JSON shape must print whatever went wrong
         return _failure_verdict(exc, Path(test_root))
+
+
+def _stuck_note() -> str:
+    """Name every throwaway copy that could not be removed, else ``""``."""
+    return "".join(f"; the throwaway copy could not be removed: {p}" for p in copy_mod.stuck_copies())
+
+
+def _noted(verdict: dict) -> dict:
+    """*verdict* with the copies that stayed named in its outcome; they change no verdict."""
+    return {**verdict, "outcome": verdict["outcome"] + _stuck_note()}
 
 
 def _failure_verdict(exc: BaseException, test_root: Path) -> dict:
@@ -416,7 +493,7 @@ def _failure_verdict(exc: BaseException, test_root: Path) -> dict:
         else:
             if not left.ok:
                 reason += "; " + "; ".join(left.failures)
-    return assemble([row("", "", "not_run", reason)], reason_override=reason, outcome=reason)
+    return _noted(assemble([row("", "", "not_run", reason)], reason_override=reason, outcome=reason))
 
 
 def recover(cwd: Path) -> dict:
@@ -429,12 +506,14 @@ def recover(cwd: Path) -> dict:
         ``{restored, ok, copy_dir}``.
     """
     try:
-        result = gate_mod.recover_all(gate_mod.gate_root(cwd))
+        gate_dir = gate_mod.gate_root(cwd)
+        copy_mod.sweep(gate_dir)
+        result = gate_mod.recover_all(gate_dir)
     except gate_mod.GateError as exc:
         _LOG.warning("recovery could not run: %s", exc)
         return {"restored": [], "ok": False, "copy_dir": None, "detail": str(exc)}
     return {"restored": result.restored, "ok": result.ok, "copy_dir": result.copy_dir,
-            "detail": "; ".join(result.failures)}
+            "detail": ("; ".join(result.failures) + _stuck_note()).removeprefix("; ")}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -509,3 +588,7 @@ if __name__ == "__main__":
 # - 2026-10-25 22:30 [python-coder]: Rows of each wrong version are labelled with the identity keys from its own manifest entry only. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06)
 # - 2026-10-25 20:30 [python-coder]: Baseline run traces the altered files; rows of tests that ran no changed
 #   line become not_executed. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)
+# - 2026-12-24 07:00 [python-coder]: The run on the code as written and each wrong version are announced steps. (#fast-lane/TQ-500g-1-xxv)
+# - 2026-12-24 [python-coder]: Wrong versions are applied and run in a throwaway copy; a test that read the
+#   workspace's code is invalid. (#fast-lane/TQ-500g-1-xxvii)
+# - 2026-12-25 [python-coder]: Review findings: the extra run repeats all tests; a copy that stays is named in every ending. (#fast-lane/TQ-500g-1-xxvii)

@@ -1,0 +1,93 @@
+id: ACD-2600b-3
+title: "A resumed planning run whose branch moved stops by name, commits nothing, and carries on once the branch is put back"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261025-b402 recorded branch ac/plan-feature-handback-rounds at commit 3f2a91c after its last stage commit, and waits at its business-analyst gate
+  And the branch now points at commit 8d04e7b
+  When the person resumes the run with its run id
+  Then the run stops as failed and restartable, with a failure naming the branch ac/plan-feature-handback-rounds, the recorded commit 3f2a91c, the commit 8d04e7b it now points at, and what to do
+  And no commit is made and no gate is shown to the person
+  And after the branch points at 3f2a91c again and the person resumes the run, the run continues at the business-analyst gate
+depends_on:
+  - ACD-2600b
+  - BO-4600e-1
+  - BO-4600e
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch branchMovedOnResume and its acceptance scenario."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/plan_feature_resume.py
+    state: to_be_created
+it_requirements:
+  - "The branch head must be recorded in run state after each stage commit (read from the commit step's answer or from git rev-parse as an argv step) and compared with the branch's current head right after the resume's workspace ensure, before any other node."
+  - "A mismatch must be recorded as one NodeFailure (kind branch_moved, handling M3, restartable true) whose fields name the branch, the recorded commit, the current commit and a remedy; the restartable stop and its resume are BO-4600e-1's mechanics, not reimplemented."
+  - "The check must write nothing to git or the workspace: no commit, no reset, no checkout."
+  - "Only an exact match counts as put right; whether a fast-forward containing the recorded commit is accepted is undecided and must not be decided in code (see notes)."
+  - "The comparison must branch on commit ids, never on git message text (ADR-084 section 9.2)."
+test_intent:
+  - clause: the run stops as failed and restartable, with a failure naming the branch ac/plan-feature-handback-rounds, the recorded commit 3f2a91c, the commit 8d04e7b it now points at, and what to do
+    needs_test: true
+    reason: The failure record is assembled from recorded and current heads, and a wrong source would name the wrong commits or none.
+  - clause: no commit is made and no gate is shown to the person
+    needs_test: true
+    reason: The check must stop the run before any commit or gate node, which the branch and pending questions after resume show.
+  - clause: after the branch points at 3f2a91c again and the person resumes the run, the run continues at the business-analyst gate
+    needs_test: true
+    reason: A failure that latches would strand the run, so the second resume after the fix must pass the check.
+delivers_to: null
+expects_from:
+  ac_id: ACD-2600e-1
+  contract: "Each committed stage in run state carries {stage: str, commit: str (full sha), branch: str, head_after_commit: str (full sha)}; head_after_commit of the last stage commit is the value compared on resume."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch branchMovedOnResume ("the run stops as failed and restartable with a
+  failure naming the moved branch and its remedy, nothing is committed, and resume
+  continues the run once the branch is put right"). ACD-2600b notes, decision 12.
+
+  TECHNICAL READING. Compare the branch head the workspace step reports with the head
+  recorded at the last stage commit; a mismatch records a NodeFailure of kind
+  branch_moved, handling M3, restartable true (BO-4600e-1: record, restartable stop and
+  resume). Commit ids are illustrative.
+
+  OPEN (reported, not resolved): "put right" is undefined. The criteria use the only
+  unambiguous case (the branch points at the recorded commit again); whether a
+  fast-forward that contains the recorded commit is accepted is not decided anywhere.
+  ADR-084 9.3 has no branch_moved row; the closest row is "error answer from the
+  worktree step -> M3".
+
+  Flow back-link: branchMovedOnResume lists ACD-2600b-3 in its implements.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: branchMovedOnResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Commit
+      - PlanningRun
+    source: real
+    asof: '2026-12-22'

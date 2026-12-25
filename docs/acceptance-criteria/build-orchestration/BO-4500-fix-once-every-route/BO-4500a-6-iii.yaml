@@ -1,0 +1,221 @@
+id: BO-4500a-6-iii
+title: "A file the operation left in conflict is never committed half-resolved"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-6.yaml"
+criteria: |
+  Given a merge of main into feature/x is in progress, in which main added new.py and both.py
+    conflicted, and both.py is still marked unresolved and still holds the conflict markers,
+  When a caller asks the shared commit step to commit both.py and new.py,
+  Then the answer is refused with a reason naming the merge in progress and both.py as unresolved,
+  And no commit is recorded and no check is run,
+  And both.py is still marked unresolved with the same content, and the merge is still in progress.
+
+  Given the same workspace,
+  When a caller names only new.py,
+  Then the answer is refused and names both.py as unresolved, and no commit is recorded.
+depends_on: [BO-4500a-6]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+    relationship: describes
+    status: exists
+    relevance: "The incident's merge was resolved by hand before the step was called; this record covers the call made too early."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500d-4-i.yaml
+    relationship: related
+    status: exists
+    relevance: "The catch-up step's own rule for unresolved files. Same idea, separate step."
+  - path: docs/reference/shared-commit-step.md
+    relationship: modifies
+    status: exists
+    relevance: "The new reason code and answer key are added here in the same change."
+  - path: docs/reference/shared-blocks.md
+    relationship: modifies
+    status: exists
+    relevance: "Lists the commit step's reason codes; the new code is added here in the same change."
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_step_operation.py
+    state: to_be_created
+  - path: config/commit_step.json
+    state: existing
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+  - path: docs/reference/shared-blocks.md
+    state: existing
+it_requirements:
+  - >-
+    A call made while git records any file of the operation as unresolved is status refused with
+    the new code policy_operation_unresolved, in the policy_ family. The reason text names the
+    operation and the unresolved files.
+  - >-
+    One answer key is added: unresolved_paths (list of strings, empty value []), every file git
+    records as unresolved in the workspace, as sorted repo-relative POSIX paths. It is filled only
+    on refused answers.
+  - >-
+    When files are both unresolved and missing, the code is policy_operation_unresolved, and
+    missing_paths is filled as well, so that the caller learns everything from one answer. An
+    unresolved file that the caller did not name appears in both lists.
+  - >-
+    Unresolved is what git itself records. The step neither searches file contents for conflict
+    markers nor marks a file resolved, whether or not it is named.
+  - >-
+    The refusal comes before any check starts and leaves all conflict stages of the file in the
+    index as they were.
+  - >-
+    The new vocabulary is added to config/commit_step.json only; the step's code holds no copy of
+    it. answer_version stays 1, because adding a code or a key is additive (BO-4500a-4). The same
+    change adds the code to both pages that list the vocabulary,
+    docs/reference/shared-commit-step.md and docs/reference/shared-blocks.md.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is refused with a reason naming the merge in progress and both.py as unresolved
+    needs_test: true
+    reason: "Naming a conflicted file is easily taken as proof that it was resolved, and conflict markers would then be committed."
+  - clause: >-
+      no commit is recorded and no check is run
+    needs_test: true
+    reason: "Checks that ran on conflict markers, or a recorded commit, would mean the refusal came too late."
+  - clause: >-
+      both.py is still marked unresolved with the same content, and the merge is still in progress
+    needs_test: true
+    reason: "Marking the file resolved on the caller's behalf would hide the conflict from the person."
+  - clause: >-
+      the answer is refused and names both.py as unresolved, and no commit is recorded
+    needs_test: true
+    reason: "An unresolved file has to stop the commit even when the caller does not name it."
+test_spec:
+  - name: test_unresolved_file_blocks_the_merge_commit_named_or_not
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "new.py added by main, both.py conflicted and unresolved. Naming both: refused, policy_operation_unresolved, operation merge, unresolved_paths == ['both.py'], missing_paths []."
+    proves_clause: "the answer is refused with a reason naming the merge in progress and both.py as unresolved"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+    must_catch:
+      - "revert the fix"
+      - "drop the unresolved_paths condition"
+      - "the gate always allows"
+      - "treat naming a conflicted file as proof that it was resolved"
+  - name: test_unresolved_file_blocks_the_merge_commit_named_or_not
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "HEAD unchanged and a counting hook ran zero times."
+    proves_clause: "no commit is recorded and no check is run"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_unresolved_file_blocks_the_merge_commit_named_or_not
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Real CLI subprocess: the stage 1-3 entries of both.py, its bytes and MERGE_HEAD are unchanged."
+    proves_clause: "both.py is still marked unresolved with the same content, and the merge is still in progress"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - name: test_unresolved_file_blocks_the_merge_commit_named_or_not
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "Second call naming only new.py: still policy_operation_unresolved, both.py in unresolved_paths and in missing_paths, no commit."
+    proves_clause: "the answer is refused and names both.py as unresolved, and no commit is recorded"
+    code_file: templates/scripts/commit_step_operation.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: config/commit_step.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the reason codes and answer keys that the criteria extend."
+    decision: null
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 57-277
+    found_in: null
+    reason: "It documents the answer keys, reason codes, rules and example answers of the step but implements none of them."
+    decision:
+      choice: assignment stands
+      reason: "The page gets the new code and the unresolved_paths key in the same change, so it stays with python-coder, who adds them."
+      by: it-po
+  - file: docs/reference/shared-blocks.md
+    verdict: describes, does not implement
+    line_range: 200-236
+    found_in: null
+    reason: "It lists the commit step's reason codes for the COMMIT-ANSWER block but implements none of the behaviour."
+    decision:
+      choice: assignment stands
+      reason: "The page only repeats the reason-code list, so the one-line addition stays with python-coder, who adds the code."
+      by: it-po
+file_findings_opened_files:
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500a-6
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused as refused / policy_operation_paths_missing. Answer keys: operation (string merge |
+      cherry-pick | revert, or null) and missing_paths (sorted list of repo-relative POSIX path
+      strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_operation.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
+notes: |
+  Without this record, naming every file would satisfy BO-4500a-6 while the commit carried conflict
+  markers. Unresolved means what git itself records as unresolved. The caller marks the file
+  resolved, and the step never does so on the caller's behalf.
+
+  Wrong version this catches: naming a conflicted file is taken as proof that it was resolved.

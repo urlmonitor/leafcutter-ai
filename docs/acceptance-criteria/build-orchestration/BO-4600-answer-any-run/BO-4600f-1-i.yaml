@@ -1,0 +1,176 @@
+id: BO-4600f-1-i
+title: "Stage 1: A run that works through many criteria in one step also says how many of them are finished"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has 2 of 7 steps finished, and its running step
+    "Build ACs" holds one part per criterion, 39 of 70 finished,
+  And planning run human-work-hub-20261222 has no step that works per criterion,
+  When any caller asks for the run list,
+  Then pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line
+    "Build ACs" with 39 of 70 ACs,
+  And human-work-hub-20261222 carries no such line, and not a line reading 0 of 0.
+depends_on:
+  - BO-4600f-1
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes scan-runs-overview, roll-up-status."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+  - path: kernel/graphs/run_levels.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Whether a step works criterion by criterion is a declared property of the step in its route, never read from
+    its label.
+  - The line is null, not an object with zeros, when the run has no such step or the step has not started its parts.
+test_intent:
+  - clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs" with
+      39 of 70 ACs
+    needs_test: true
+    reason: The criteria line comes from another level of the run than the step progress, so the two counts are
+      easily mixed up.
+  - clause: human-work-hub-20261222 carries no such line, and not a line reading 0 of 0
+    needs_test: true
+    reason: A line reading 0 of 0 would suggest work that this run never had.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: 'Per run: headline_subgraph {step_id, label, level_id, done: int, total: int, unit: "ACs"}|null; null
+      = the run has no such step.'
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: 'Per level: progress {done: int, total: int} and its step id, label and level id.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Own test: 2 of 7 steps alone makes a run that is more than half done look barely started.
+test_spec:
+  - name: test_criteria_line_comes_from_the_step_level_not_the_step_progress
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'pf-tq-700-run-tests-20261221 with 2 of 7 steps and a ''Build ACs'' level of 70 parts, 39 done.
+      progress stays {2, 7, steps} and headline_subgraph is {label: Build ACs, done: 39, total: 70, unit: ACs} with
+      step and level id. Goes red when the two counts are swapped. Rests on kernel/graphs/run_view.py, which does
+      not exist yet (not opened).'
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_step_is_per_criterion_by_route_declaration_not_by_label
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A step labelled 'Build ACs' that the route does not declare per-criterion gives no line; a differently
+      labelled declared step gives one. Rests on kernel/graphs/run_levels.py, which does not exist yet (not opened).
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/graphs/run_levels.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_without_a_per_criterion_step_has_no_line
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'human-work-hub-20261222, and a build run whose per-criterion step has not started its parts: headline_subgraph
+      is null, never an object with 0 of 0. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: human-work-hub-20261222 carries no such line, and not a line reading 0 of 0
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_carries_the_criteria_line
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Both recorded runs are present; only the build run carries the line.
+    proves_clause: pf-tq-700-run-tests-20261221 carries, beside its progress of 2 of 7 steps, the line "Build ACs"
+      with 39 of 70 ACs
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: roll-up-status
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

@@ -1,0 +1,110 @@
+---
+title: "How to answer or cancel a waiting run"
+description: "Answer a run's question or cancel a waiting run from your own terminal with leafcutter answer, the way in for Atlas, what each refusal means and what this protection does not cover."
+type: how-to
+status: active
+created: 2026-12-25
+last_updated: 2026-12-25
+components:
+  - decision_kernel
+related_docs:
+  - docs/how-to/run-the-decision-kernel.md
+  - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+related_code:
+  - kernel/graphs/answering/commands.py
+  - kernel/graphs/answering/operations.py
+  - kernel/interaction/channel_proof.py
+  - kernel/graphs/planning/answer.py
+---
+
+# How to answer or cancel a waiting run
+
+A run that asks a person waits until you answer. Atlas does not have to be running.
+
+## Answer at your terminal
+
+Run `leafcutter answer` in your own terminal. It lists every waiting question of the project with
+its run id, then asks for a run id and your answer:
+
+- a choice id, for example `approve`
+- a choice id with a note: `approve -- priority: high`
+- any other text, where the question allows free text
+- `:cancel` to cancel the run. It asks once; only `y` or `yes` cancels.
+
+Enter, `q`, end of input or Ctrl-C leave everything as it was. The text for you goes to stderr;
+stdout carries one JSON object `{questions, answered, cancelled}`.
+
+The command refuses before it asks anything when it runs inside an agent session
+(`agent_session`) or its input is not a real terminal (`input_not_interactive`). In Git Bash's
+own window on Windows the input is a pipe: use Windows Terminal, PowerShell or `winpty`.
+
+Control characters in a question, except newline and tab, are shown as escapes. The recorded
+text and the JSON are unchanged.
+
+A decision run is listed but cannot be answered here yet. A run of `build-feature` answers
+`route_unavailable` until its graph ships; nothing is recorded.
+
+## Answer a planning run
+
+An accepted answer continues the same `plan-feature` run by itself. What a gate takes:
+
+| Gate | Type |
+|---|---|
+| a stage (mock data, mockup, flow, PO, BA, IT PO) | `approve` or `cancel` |
+| the last stage (test design) | `approve -- priority: high` (`critical`, `high`, `medium` or `low`), or `cancel` |
+| a request triage found covered | `force` or `cancel` |
+
+An answer the run cannot take is refused and nothing is recorded. Correct it and answer again.
+
+- `semantic_invalid`: a choice the gate does not offer, or a note where the gate takes none.
+- `answer_refused`: a last approval without a priority, or an approval while the files or the
+  branch differ from what the gate showed. The refusal names what to type, the run's branch or the
+  changed file.
+
+## If a planning run stops after your answer
+
+| The run shows | What happened | What to do |
+|---|---|---|
+| failed, restartable | a step or the run's process failed | continue the run |
+| running, but no process works on it | the process was killed | continue the run |
+| waiting, but your question is gone | the command died right after recording the answer | continue the run |
+
+To continue a run, call `continue_planning_run` in `kernel/graphs/plan_feature.py`; there is no
+command for that yet. It applies a recorded answer, repeats only the unfinished step, and puts a
+run that had already reached its next gate back to waiting there. A run that a process still works
+on is refused.
+
+At a terminal this library call is the only way: `leafcutter answer` no longer lists an answered
+question, and `leafcutter submit` needs a proof.
+
+## The way in for Atlas
+
+```
+leafcutter submit <run-id> <interaction-id> <state-revision> --channel atlas --proof HEX
+leafcutter cancel <run-id> --channel atlas --proof HEX
+```
+
+`submit` reads the answer object (`{"choice_id": ...}`, `{"free_text": ...}`) on stdin. The proof
+is computed with the key of your user account; `kernel/interaction/channel_proof.py` documents the
+exact form. Without a valid proof the call is refused as `channel_unverified`, and an answer
+attempt is noted in the run's events. Exit code 0 means served, 2 refused with
+`{"reason": {"code", "text"}}`.
+
+The first recorded answer wins. A different second answer is refused as `not_pending` and names
+the channel and time of the first. The identical answer again reports `replayed`. It does nothing,
+except when the run still waits on exactly that answer, because the command died right after
+recording it: then it starts the run.
+
+Only a run that waits can be cancelled. Cancelling deletes and commits no file.
+
+## The key
+
+The key is `leafcutter/answer.key` in your user configuration folder (Windows:
+`AppData\Roaming` of your profile; macOS: `~/Library/Application Support`; Linux: `~/.config`).
+It is created on first use, readable by you alone, and refused if that folder lies in the
+project, a workspace or the run folder. `HOME`, `APPDATA` and `XDG_CONFIG_HOME` do not move it.
+
+## What this does not protect against
+
+This stops mistakes and honest agents. It does not stop a hostile program running under the same
+account: such a program can read the key, so it can make a proof (ADR-085 section 3.7).

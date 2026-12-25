@@ -1,0 +1,108 @@
+id: BO-4600i-1-iv
+title: "Stage 2: Request changes without feedback is refused and the question stays open"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 waits on "Merge pull request 1602?",
+  When the person answers request changes, once with no feedback and once with only spaces,
+  Then each answer is refused with the reason that request changes needs feedback,
+  And the question stays open with the answers merge, request changes and leave open,
+  And no answer is recorded, no step starts and pull request 1602 is unchanged,
+  And request changes with the feedback "Name the refused criterion in the message." is then accepted
+    as the first answer to the question.
+depends_on:
+  - BO-4600i-1
+  - DK-900f-5-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes submit-answer, answer-refused."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/interaction/core.py
+    state: to_be_created
+  - path: kernel/contracts/interaction.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - An answer option declares that it needs text; the one interaction core checks it for every channel, and no channel
+    has a check of its own.
+  - Text of only white space counts as missing.
+test_intent:
+  - clause: each answer is refused with the reason that request changes needs feedback
+    needs_test: true
+    reason: Without feedback the rework would start with nothing to work in.
+  - clause: the question stays open with the answers merge, request changes and leave open
+    needs_test: true
+    reason: A refusal that closes the question would lose the decision.
+  - clause: no answer is recorded, no step starts and pull request 1602 is unchanged
+    needs_test: true
+    reason: A half-recorded answer would start work or block the next answer.
+  - clause: request changes with the feedback "Name the refused criterion in the message." is then accepted as the
+      first answer to the question
+    needs_test: true
+    reason: After a refusal the valid answer must still count as the first one.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - The run command refuses, so every caller gets the same reason. DK-900f-5-iv is the same kind of
+    refusal: an answer that does not fit the question writes nothing.
+  - Own test: starting a rework without feedback would spend model calls on a guess.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: answer-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

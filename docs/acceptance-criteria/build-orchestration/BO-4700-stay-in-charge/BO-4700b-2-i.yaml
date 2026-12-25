@@ -1,0 +1,103 @@
+id: BO-4700b-2-i
+title: "Stage 3: Only the person resumes what the person paused: an agent session's request to continue is refused and the pause stays"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused by the person,
+  When an agent session asks the run command to continue it,
+  Then the request is refused because it did not come through a person channel, naming the open pause,
+  And the run still reads waiting for a person with the marker paused, and no step starts,
+  And the run's status says that the run cannot be continued by just anyone and that the person can
+    resume it.
+depends_on:
+  - BO-4700b-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node resume-not-by-person."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.4, 6.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/person_pause.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Pause and resume follow ADR-085 Amendment 1 (rules 6.1 to 6.8); only a request with the proof of a person channel
+    counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - The refusal uses the reason code channel_unverified and names the open pause.
+test_intent:
+  - clause: the request is refused because it did not come through a person channel, naming the open pause
+    needs_test: true
+    reason: An agent session that can resume would override the person's decision to stop.
+  - clause: the run still reads waiting for a person with the marker paused, and no step starts
+    needs_test: true
+    reason: A refusal that still starts a step would make the pause worthless.
+  - clause: the run's status says that the run cannot be continued by just anyone and that the person can resume
+      it
+    needs_test: true
+    reason: Callers need both facts to know that only the person can go on.
+delivers_to: null
+expects_from:
+  - ac_id: DK-900f-2
+    contract: The continue operation, which refuses here with reason code channel_unverified and the pause id while
+      a person pause is open.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rules 6.4 and 6.6. This narrows DK-900f-2 (approved), which lets an agent
+    session continue a stopped run; its text needs an amendment. Reported to the caller.
+  IT-PO (2026-12-23):
+  - DK-900f-2 (approved) needs an amendment: its continue operation must refuse while a person pause
+    is open.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: resume-not-by-person
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

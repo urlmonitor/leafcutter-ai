@@ -38,6 +38,7 @@ CONTRACT_KEYS = frozenset({
     "status", "reason_code", "reason", "sha", "paths", "added_parents", "unlisted_changes",
     "autofixed", "hook_name", "failing_files", "hook_output", "remedy", "handoff",
     "skip_request_ignored", "run", "ac_id", "answer_version",
+    "operation", "missing_paths", "unresolved_paths",
 })
 FAMILIES = ("policy", "step", "check", "nothing")
 GUARDIAN_DIR = REPO_ROOT / "templates" / "scripts" / "commit_guardian"

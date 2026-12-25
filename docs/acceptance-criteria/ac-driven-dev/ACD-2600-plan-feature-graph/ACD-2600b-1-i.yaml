@@ -1,0 +1,95 @@
+id: ACD-2600b-1-i
+title: "An answer at the covered-route gate survives a resume and is never lost to a second triage"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given triage of a planning run found that ACD-2600a-1 already covers the request
+  And the person answered amend at the covered-route gate
+  And the run's process stopped before the next step started
+  When the run is resumed with its run id
+  Then the run continues on the technical route with the covering id ACD-2600a-1
+  And triage is not run again
+  And the covered-route gate is not shown to the person again
+depends_on:
+  - ACD-2600b-1
+  - ACD-2600e-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Derived from branch coveredRoute (the resume clause) and branch pauseResume."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/plan_feature.py
+    state: to_be_created
+it_requirements:
+  - "The covered-route answer and the route it selects (technical with the covering ids, strategic, or cancelled) must be written to checkpointed run state by the gate node itself, before any later node starts, so a stop between the answer and the next node cannot lose it."
+  - "The triage node must not be on the path a resume takes after the covered-route gate was answered; resume continues from the checkpoint and never re-enters triage (ADR-084 section 5.3)."
+  - "The regression must be provable by stopping the process between the answer and the next node; the test seam must allow that stop without a live model."
+test_intent:
+  - clause: the run continues on the technical route with the covering id ACD-2600a-1
+    needs_test: true
+    reason: The persisted answer must drive the route after a restart, and a lost answer would fall back to a fresh triage.
+  - clause: triage is not run again
+    needs_test: true
+    reason: KI-ACD-20261104 is a resume that re-ran triage and dropped the answer, so the triage call count after resume is the guard.
+  - clause: the covered-route gate is not shown to the person again
+    needs_test: true
+    reason: Asking the person twice is the visible symptom of the lost answer and shows in the run's pending questions.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR IT-PO
+
+  FLOW: branch coveredRoute, last clause ("the answer survives a resume without the
+  request being triaged again"). The gate's three answers themselves are
+  ACD-2600e-1-ii.
+
+  Regression for KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages:
+  the JS route re-triaged on resume and dropped the covered-route answer. It needs its
+  own test because the defect only shows when the process stops between the answer
+  and the next step.
+
+  PRODUCT_TRUTH is generated (2026-12-22) from the implements of flow nodes coveredRoute
+  and pauseResume.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: coveredRoute
+    node_kind: branch
+    flow_kind: user
+    screen: plan-feature-gate-review
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - Ac
+      - GateDecision
+      - PlanningRun
+    source: real
+    asof: '2026-12-21'
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: pauseResume
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningRun
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

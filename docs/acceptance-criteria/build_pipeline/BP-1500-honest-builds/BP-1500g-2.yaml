@@ -139,10 +139,19 @@ amended_by:
     agent: it-po
     date: '2026-09-08'
     reason: "Added assigned_agent (python-coder), estimated_complexity (M), it_requirements, test_spec, test_rationale, delivers_to and expects_from. Criteria, title, depends_on and doc_links UNCHANGED; readiness remains draft. WHAT THE ENRICHMENT ADDS. (1) The single-run clause is specified as a TEST-SHAPE constraint, not only an implementation one -- writing two runs that each demonstrate one half is the natural thing to do and is exactly what the clause forbids, so the first entry is defined as one invocation carrying both assertions. (2) A cheap-pass DIFFERENTIAL was added: the state produced by the cheapest BP-1500g-1 repair (adopter content intact, package items on disk, discovery link absent) is constructed in the test body and this AC's reachability assertion is required to be RED against it, so the rejected repair is refuted by the suite and not only by prose. (3) RECOMPUTATION is required in three places, including a count-agnostic entry that mints a new package item at run time -- `every capability the package currently ships` is a moving target by construction, and a contract that pins the set at authoring time degrades into a contract about a subset without anyone noticing. `_build_source_manifests` in `scripts/build.py` is named as the existing derivation to reuse. (4) Set EQUALITY rather than membership, because one silently dropped item out of dozens is the realistic failure shape and membership assertions are close to blind to it. (5) The it_requirements record that KI-BP-009's allowlist fallback fails this AC too, for a reason distinct from BP-1500g-3-i's: it makes the package's own delivery guarantee conditional on a declaration file staying accurate."
+  - action: reopened
+    agent: plan-feature
+    date: '2026-12-24'
+    reason: "work_status done -> in_progress, criteria unchanged. The new child BP-1500g-2-iii is not built yet, and a parent is only done when all its children are. Evidence: measured 2026-12-23 at 354e2558e, a rebuild in the copy layout overwrites the adopter's edited skills, agents, commands, hooks and workflows without a report. Returns to done when BP-1500g-2-iii is done."
+  - action: completed
+    agent: fast-lane-ship
+    date: '2026-12-24'
+    reason: "work_status in_progress -> done, criteria unchanged. BP-1500g-2-iii is built and all three children are done."
 superseded_by: null
 covered_by:
   - BP-1500g-2-i
   - BP-1500g-2-ii
+  - BP-1500g-2-iii
 implemented_by:
   - scripts/build_capability_merge.py
   - scripts/build_helpers.py

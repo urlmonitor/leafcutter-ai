@@ -18,6 +18,7 @@ ARCHITECTURE: Reads staged diff via git diff --cached (or HOOK_TEST_DIFF env var
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -54,6 +55,17 @@ except ImportError:
     # check script in isolation (e.g. a test fixture that predates GE-120e-1).
     get_authored_change = None  # type: ignore[assignment]
 
+try:
+    from _operation_record import read_git  # type: ignore[import]
+except ImportError:
+    def read_git(args: list[str], cwd: Path | None = None) -> tuple[str | None, str]:
+        """Fallback when the shared git reader is not deployed: could not check."""
+        return None, f"`git {' '.join(args)}` not run: _operation_record.py is missing"
+
+
+class _UnreadableDiff(Exception):
+    """A git read failed; the message names the command and the cause."""
+
 
 # ---------------------------------------------------------------------------
 # Constants — detection patterns
@@ -73,42 +85,14 @@ _TEST_PATH_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Patterns for test-weakening changes (lines ADDED in the diff).
-#
-# Deletion of a test function or a whole test file is NOT in this list — those
-# two cannot be decided from a single line. A body edit renders as a removed
-# `-    def test_x` AND an added `+    def test_x` for the same name, and an
-# ordinary modification of a test file still puts it on the `--- a/` side. Both
-# were reported as deletions, so every edited test and every merge commit was
-# blocked (GE-111f, renumbered from GE-119 by TICKET-20260817-GE-122e-1). They
-# are detected by _find_deleted_tests /
-# _find_deleted_test_files below, which correlate the two sides of the diff.
-# Each pattern anchors the token to the START of the added line (after the
-# diff's own "+" and the line's indentation) and requires real call/decorator
-# syntax. The previous `^\+.*<token>` form matched the token ANYWHERE in an
-# added line, so it fired on text that merely mentions these names:
-#
-#   +        \"\"\"A diff exercising pytest.skip, pytest.mark.xfail   <- docstring
-#   +            "pytest.mark.xfail                                    <- string literal
-#   +            +    @unittest.skip(                                  <- a diff INSIDE a
-#                                                                         fixture string, so
-#                                                                         the real line starts
-#                                                                         with a second "+"
-#   +description: "... check_contract_shrinking ... xfail ..."         <- changelog prose
-#
-# That made this guard unable to review its own test suite or any changelog
-# describing it, and it blocked merge commits that imported such files.
-# Anchoring keeps every genuine form (`+    @unittest.skip("flaky")`,
-# `+        pytest.skip("reason")`) while rejecting all of the above.
-#
-# Deliberate narrowing: a skip called mid-statement (`+  if x: pytest.skip(y)`)
-# is no longer flagged. Prose and fixtures mentioning these tokens are far more
-# common than mid-statement skips, and this guard is a backstop, not a parser —
-# a false block on every merge commit is worse than missing that rare form.
-#
-# `@unittest.skip\s*\(` does NOT match `@unittest.skipUnless(` / `skipIf(`,
-# because those have a letter, not `(` or whitespace, after "skip" — a
-# conditional guard is not a disabled test.
+# Patterns for test-weakening changes (lines ADDED in the diff). Deleted tests
+# and test files cannot be decided from one line: see _find_deleted_tests and
+# _find_deleted_test_files, which correlate both sides of the diff (GE-111f).
+# Each pattern anchors the token to the START of the added line and requires
+# real call/decorator syntax, so prose, docstrings and fixture strings that only
+# mention these names do not match. Deliberate narrowing: a skip called
+# mid-statement is not flagged. `@unittest.skip\s*\(` does not match
+# skipIf/skipUnless, which are conditional guards rather than disabled tests.
 _WEAKENING_PATTERNS: list[tuple[str, str]] = [
     # pytest.skip call added as its own statement
     (r"^\+\s*pytest\.skip\s*\(", "pytest.skip added"),
@@ -339,47 +323,31 @@ def _name_only(*extra: str) -> list[str] | None:
     Returns:
         Repo-relative path strings, or None when the git call fails.
     """
-    try:
-        proc = subprocess.run(
-            ["git", "diff", "--cached", "-z", "--name-only", *extra],
-            capture_output=True, text=True, timeout=_GIT_TIMEOUT, check=True,
-        )
-    except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-        print(
-            f"[contract-shrinking guard] WARNING: `git diff --name-only {' '.join(extra)}` "
-            f"failed: {exc} — falling back to the unscoped diff",
-            file=sys.stderr,
-        )
+    output, problem = read_git(["diff", "--cached", "-z", "--name-only", *extra])
+    if output is None:
+        print(f"[contract-shrinking guard] WARNING: {problem}; unscoped diff", file=sys.stderr)
         return None
-    return [p for p in proc.stdout.split("\0") if p]
+    return [p for p in output.split("\0") if p]
 
 
 def _merge_scoped_paths() -> list[str] | None:
     """Return paths differing from BOTH merge parents, or None when not merging.
 
-    NOTE: this is a DELIBERATELY SEPARATE, stricter (intersection) predicate
-    from the shared ``_authored_change.get_authored_change()`` derivation
-    (GE-120e-1) that ``main()``/``_get_weakening_diff`` below use for the
-    actual guard verdict. ``unit_tests/commit_guardian/test_ac_limits_merge_scope.py``
-    (AC ACS-100c-1, a different family) drives this exact function directly
-    and requires content taken verbatim from EITHER parent — including the
-    author's own, already-committed-elsewhere content — to be excluded; that
-    is stricter than GE-120e-1's "the verdict on the author's own content is
-    unchanged" requirement, which the shared module instead satisfies by
-    excluding only content matching the OTHER (``MERGE_HEAD``) side. The two
-    predicates cannot be unified without breaking one of the two AC's tests,
-    so this function keeps its own git calls rather than delegating.
+    DELIBERATELY a stricter (intersection) predicate than the shared
+    ``get_authored_change()`` derivation that ``main()`` uses: AC ACS-100c-1
+    (``test_ac_limits_merge_scope.py``) requires content taken from EITHER
+    parent to be excluded, while GE-120e-1 excludes only the ``MERGE_HEAD``
+    side. Unifying them would break one of the two.
 
     Returns:
-        Repo-relative paths to scope to; an empty list when the merge
-        introduces no such file; or None when this is not a merge, or the
-        merge state cannot be determined (caller then uses the unscoped diff —
-        the stricter behaviour).
+        Repo-relative paths to scope to (possibly empty), or None when this is
+        not a merge or its state cannot be determined (the caller then uses
+        the unscoped diff — the stricter behaviour).
     """
     try:
         probe = subprocess.run(
             ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"],
-            capture_output=True, text=True, timeout=_GIT_TIMEOUT, check=False,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(
@@ -395,8 +363,7 @@ def _merge_scoped_paths() -> list[str] | None:
     theirs = _name_only("MERGE_HEAD")
     if ours is None or theirs is None:
         return None
-    theirs_set = set(theirs)
-    return [p for p in ours if p in theirs_set]
+    return list(filter(set(theirs).__contains__, ours))
 
 
 def _git_diff(paths: list[str] | None = None) -> str:
@@ -413,18 +380,15 @@ def _git_diff(paths: list[str] | None = None) -> str:
 
     Returns:
         The diff text.
+
+    Raises:
+        _UnreadableDiff: The diff could not be read from git (GE-120e-1-v).
     """
-    cmd = ["git", "diff", "--cached"]
-    if paths:
-        cmd += ["--", *(f":(top){p}" for p in paths)]
-    try:
-        result = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=_GIT_TIMEOUT, check=True,
-        )
-        return result.stdout
-    except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
-        print(f"[contract-shrinking guard] ERROR: git diff --cached failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+    paths_args = ["--", *(f":(top){p}" for p in paths)] if paths else []
+    text, problem = read_git(["diff", "--cached", *paths_args])
+    if text is None:
+        raise _UnreadableDiff(problem)
+    return text
 
 
 def _get_staged_diff() -> str:
@@ -490,9 +454,11 @@ def _get_weakening_diff(full_diff: str) -> str | None:
 
     Returns:
         The diff text to scan for weakening patterns, or ``None`` when the
-        shared derivation could not be computed (could-not-check — the
-        caller MUST NOT fall back to the unscoped diff on ``None``, per
-        GE-120e-1's Implementation Notes).
+        shared module is broken (could-not-check — the caller MUST NOT fall
+        back to the unscoped diff, per GE-120e-1's Implementation Notes).
+
+    Raises:
+        _UnreadableDiff: The shared derivation could not read git.
     """
     if os.environ.get("HOOK_TEST_DIFF"):
         return full_diff
@@ -501,8 +467,10 @@ def _get_weakening_diff(full_diff: str) -> str | None:
         return full_diff  # shared module unavailable in this working copy
 
     authored = _get_shared_authored_change()
-    if authored is None or authored.could_not_check:
+    if authored is None:
         return None  # could not be computed — could-not-check, never widen
+    if authored.could_not_check:
+        raise _UnreadableDiff(authored.error)
     if len(authored.states) <= 1:
         return full_diff  # not a merge
     return authored.diff_text  # merge-scoped; "" when nothing authored
@@ -560,18 +528,10 @@ def _scan_diff(diff: str, weakening_diff: str | None = None) -> ScanResult:
 def _report_if_nothing_to_inspect() -> None:
     """Emit GE-120e-1-i's outcome when the merge author authored nothing here.
 
-    GE-120e-1-i: an empty authored (merge-scoped) change set is a value to
-    report, never a signal to widen the scan back to the whole staged diff —
-    that anti-pattern is already avoided by construction in
-    ``_get_weakening_diff`` (an empty shared-derivation set yields ``""``,
-    not a fallback to ``full_diff``). This function only decides whether to
-    ANNOUNCE that empty state on the shared, machine-readable RESULT line,
-    distinguishing "nothing of the author's to inspect" from GE-120a-1's
-    OUTCOME_COULD_NOT_CHECK ("a check that never looked"). Called only from
-    the non-blocking (pass) path in ``main()`` — empty is a PASS, not a skip.
-    Uses the SAME shared derivation as ``_get_weakening_diff`` (not the
-    stricter, private ``_merge_scoped_paths()``) so this announcement never
-    disagrees with the scan it is reporting on.
+    An empty authored change set is reported on the RESULT line, distinct from
+    could-not-check, and never widens the scan. Called only on the pass path.
+    Uses the same shared derivation as ``_get_weakening_diff``, so the two
+    never disagree.
     """
     if os.environ.get("HOOK_TEST_DIFF"):
         return  # unit-test diff-injection path; no real merge state to probe
@@ -585,6 +545,27 @@ def _report_if_nothing_to_inspect() -> None:
         emit_result(OUTCOME_NOTHING_TO_INSPECT)
 
 
+def _announce_unreadable(cause: str) -> int:
+    """Report could-not-check and let the commit go ahead (GE-120e-1-v).
+
+    The one place this block-or-announce choice is made: nothing was found,
+    so nothing the author did can be blocked.
+
+    Args:
+        cause: What could not be read, and why.
+
+    Returns:
+        The exit code, always 0.
+    """
+    print(
+        "[contract-shrinking guard] WARNING: could not check for weakened "
+        f"tests, so the commit goes ahead unchecked: {cause}",
+        file=sys.stderr,
+    )
+    emit_result(OUTCOME_COULD_NOT_CHECK)
+    return 0
+
+
 def main() -> int:
     """Run the contract-shrinking guard.
 
@@ -593,27 +574,21 @@ def main() -> int:
         see GE-120a-1's fail-open-but-announce disposition), 1 if it is
         blocked.
     """
-    diff = _get_staged_diff()
+    # read_git's failures are reported here, once: silence its own log line.
+    logging.getLogger("_operation_record").addHandler(logging.NullHandler())
+    # A UTF-8 diff line may not fit the console's encoding: escape, never crash.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
 
-    if not diff.strip():
-        # Nothing staged — pass silently.
-        return 0
-
-    weakening_diff = _get_weakening_diff(diff)
+    try:
+        diff = _get_staged_diff()
+        if not diff.strip():
+            return 0  # Nothing staged — pass silently.
+        weakening_diff = _get_weakening_diff(diff)
+    except _UnreadableDiff as exc:
+        return _announce_unreadable(str(exc))
     if weakening_diff is None:
-        # GE-120e-1: the shared change-set derivation could not be computed
-        # (e.g. git failure resolving the merge-parent side). Report
-        # could-not-check and skip the weakening scan for THIS commit rather
-        # than widening it to the unscoped staged diff.
-        print(
-            "[contract-shrinking guard] WARNING: could not derive the "
-            "authored (merge-scoped) change set for this commit — skipping "
-            "the test-weakening scan rather than falling back to the whole "
-            "staged diff.",
-            file=sys.stderr,
-        )
-        emit_result(OUTCOME_COULD_NOT_CHECK)
-        return 0
+        return _announce_unreadable("the shared change-set derivation is broken")
 
     scan = _scan_diff(diff, weakening_diff)
 
@@ -656,6 +631,10 @@ if __name__ == "__main__":
 # ===========================================================================
 # DECISION HISTORY
 # ===========================================================================
+# - 2026-12-24 15:08 [python-coder/GE-120e-1-v]: Git output is read as UTF-8
+#   (GE-120e-1-iv). A failed diff read, full or merge-scoped, announces
+#   could-not-check and lets the commit through instead of exiting 1.
+#   (#TICKET-20261007-ContractShrinkingHookDecodesUtf8)
 # - 2026-08-31 [python-coder/GE-120e-1, pr-reviewer remediation]: Renamed the
 #   shared module this file imports from _resolve_change_set.py/
 #   get_change_set() to _authored_change.py/get_authored_change(), to honour

@@ -1,0 +1,98 @@
+id: BO-4600i-1-i
+title: "Stage 2: If the pull request changed or can no longer be merged when the person says merge, nothing is merged and the run asks again with the reason"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0301 asked "Merge pull request 1602?" when the branch stood at commit 4f2a91c with
+    all required checks green,
+  And case A: another commit 88d03be was pushed to the branch since,
+  And case B: a required check has turned red since,
+  And case C: the branch now conflicts with the main line,
+  When the person answers merge in each case,
+  Then nothing is merged,
+  And the run asks again, naming what changed: the new commit 88d03be, the red check by its name, or
+    the conflict,
+  And the person's first answer stays on record and is not used for the new question,
+  And the run neither fixes the branch nor waits for the checks by itself.
+depends_on:
+  - BO-4600i-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/shared_steps.py
+    state: to_be_created
+  - path: templates/scripts/merge_pr.py
+    state: to_be_created
+it_requirements:
+  - Exactly one shared merge step exists for all routes; no route merges in its own code.
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+    read as "merged", and no token or credential reaches the output or the logs.'
+  - The state of the pull request is checked again right before the merge, and the merge is bound to the commit
+    the person saw, so a push in between cannot slip in.
+  - A check whose state cannot be read counts as not green.
+test_intent:
+  - clause: nothing is merged
+    needs_test: true
+    reason: A changed pull request that is merged ships something the person never saw.
+  - clause: 'the run asks again, naming what changed: the new commit 88d03be, the red check by its name, or the
+      conflict'
+    needs_test: true
+    reason: The new question has to name what changed, or it looks like a repetition.
+  - clause: the person's first answer stays on record and is not used for the new question
+    needs_test: true
+    reason: An old answer used for the new question would merge without a decision.
+  - clause: the run neither fixes the branch nor waits for the checks by itself
+    needs_test: true
+    reason: A run that repairs or waits by itself would act beyond the answer.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - An approval counts for what the person saw. Own test: merging whatever the branch holds at the
+    time of the answer passes BO-4600i-1 and fails case A.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

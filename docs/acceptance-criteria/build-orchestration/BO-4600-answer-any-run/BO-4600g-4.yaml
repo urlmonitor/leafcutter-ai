@@ -1,0 +1,241 @@
+id: BO-4600g-4
+title: "Stage 1: In Atlas the person goes down into a step that is itself a graph, level by level to a part's attempts, and back up"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run pf-tq-700-run-tests-20261221 has the step "Build ACs" with 70 parts, one of them is
+    TQ-700b-4 with 7 steps, and its step "Code (coder)" holds two attempts,
+  When the person opens "Build ACs", then TQ-700b-4, then "Code (coder)",
+  Then "Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its 7
+    steps with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running,
+  And the first attempt, which ended with the tests still red, shows that outcome beside its status
+    done,
+  And every status, count and progress is the one the run's status gives,
+  And the last level names the whole way down: the run, Build ACs, TQ-700b-4, Code (coder),
+  And going up one level shows TQ-700b-4 again,
+  And opening the address of the last level in a new tab shows that same level,
+  And a step that holds no graph offers no way down.
+depends_on:
+  - BO-4600g
+  - BO-4600g-3
+  - BO-4600g-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node drill-into-subgraph."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/level-view.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - Levels may be nested to any depth; a level with 100 parts must stay readable.
+test_intent:
+  - clause: '"Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its 7 steps
+      with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running'
+    needs_test: true
+    reason: Three levels with different parts and counts show whether the way down opens the right level each time.
+  - clause: the first attempt, which ended with the tests still red, shows that outcome beside its status done
+    needs_test: true
+    reason: Without the outcome a failed attempt would look like a successful one.
+  - clause: every status, count and progress is the one the run's status gives
+    needs_test: true
+    reason: A figure computed on the screen could differ from the one other callers see.
+  - clause: 'the last level names the whole way down: the run, Build ACs, TQ-700b-4, Code (coder)'
+    needs_test: true
+    reason: Without the full path the person cannot tell where in the run a step belongs.
+  - clause: going up one level shows TQ-700b-4 again
+    needs_test: true
+    reason: Going up to the wrong level would lose the place in the run.
+  - clause: opening the address of the last level in a new tab shows that same level
+    needs_test: true
+    reason: A level that opens only by clicking cannot be shared or reloaded.
+  - clause: a step that holds no graph offers no way down
+    needs_test: true
+    reason: A way down that leads to an empty level would suggest hidden work.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600g-1
+    contract: 'One level per sub-graph: {id, run_id, path[], parent_level_id|null, breadcrumb[], label, status:
+      waiting_human|running|waiting_host|failed|done|pending, counts{done,running,waiting_human,waiting_host,pending,failed,skipped:
+      int}, progress{done,total: int}, children[{id,label,actor_kind,status,is_subgraph,level_id|null,progress|null,attempt_outcome:
+      string|null}]}; attempt_outcome = how an attempt ended, e.g. failed, kept when its status reads done because
+      a further attempt followed; null for an attempt that has not ended and for a part that is no attempt.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: 'clause added: a replaced attempt shows how it ended beside its status done; approved by the user at the final gate'
+    date: '2026-12-23'
+    by: main-session
+    directed_by: user
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
+superseded_by: null
+covered_by:
+  - BO-4600g-4-i
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the drill-down. That sub-graphs run inside the parent's run is ACD-2600e-2's and is not
+    needed to build this screen: build runs have sub-graphs too.
+test_spec:
+  - name: test_drilling_three_levels_shows_each_levels_parts_and_progress
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'Follow the links Build ACs -> TQ-700b-4 -> Code (coder): 70 parts with status and ''39 of 70'',
+      7 steps and ''2 of 7'', two attempts with the second running. Levels from the mock''s RunGraphLevel records,
+      padded to 70 parts; the ''pausing'' marker is removed. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: '"Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its
+      7 steps with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running'
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_first_attempt_shows_its_red_outcome_beside_done
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The fixture adds attempt_outcome 'failed' to attempt 1 (the mock data has no such field); both
+      'done' and the outcome are shown; attempt 2 shows no outcome. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).
+    proves_clause: the first attempt, which ended with the tests still red, shows that outcome beside its status
+      done
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_level_shows_the_figures_of_the_answer_not_recounted_ones
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: The answer's progress and counts deliberately disagree with the listed children; the screen shows
+      the answer's figures. Rests on leafcutter-web/components/runs/level-view.tsx, which does not exist yet (not
+      opened).
+    proves_clause: every status, count and progress is the one the run's status gives
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_last_level_names_the_whole_way_down
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: Breadcrumb reads run name, Build ACs, TQ-700b-4, Code (coder), in order. Rests on leafcutter-web/components/runs/level-view.tsx,
+      which does not exist yet (not opened).
+    proves_clause: 'the last level names the whole way down: the run, Build ACs, TQ-700b-4, Code (coder)'
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_going_up_one_level_shows_the_criterion_again
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: The up link of the coder level leads to the TQ-700b-4 address, not to the run or to Build ACs.
+      Rests on leafcutter-web/components/runs/level-view.tsx, which does not exist yet (not opened).
+    proves_clause: going up one level shows TQ-700b-4 again
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_address_of_the_last_level_opens_that_level
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: seam
+    description: Render app/runs/[...path]/page.tsx with the three step segments (one contains a dot) in fresh module
+      state; the coder level is shown. Rests on leafcutter-web/app/runs/[...path]/page.tsx, which does not exist
+      yet (not opened).
+    proves_clause: opening the address of the last level in a new tab shows that same level
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_step_without_a_graph_offers_no_way_down
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: Children with is_subgraph false, and is_subgraph true with level_id null (not started), have no
+      link. Rests on leafcutter-web/components/runs/level-view.tsx, which does not exist yet (not opened).
+    proves_clause: a step that holds no graph offers no way down
+    code_file: leafcutter-web/components/runs/level-view.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_run_page_links_lead_down_to_the_attempts
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Starts at app/runs/[...path]/page.tsx for the run and reaches every level only through rendered
+      hrefs. Only the process boundary is faked (vi.mock of node:child_process, answering per argv in the shape
+      of the run command's JSON); the real page, lib/data loader and components run. Rests on leafcutter-web/components/runs/run-detail.tsx,
+      which does not exist yet (not opened).
+    proves_clause: '"Build ACs" shows its 70 parts with their status and 39 of 70 finished, TQ-700b-4 shows its
+      7 steps with 2 of 7 finished, and "Code (coder)" shows both attempts, the second one running'
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/helpers/flow-routes.ts
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/[...id]/page.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/middleware.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: drill-into-subgraph
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunGraphLevel
+    source: mock
+    asof: '2026-12-23'

@@ -1,0 +1,57 @@
+id: ACD-2600a-4
+title: "State diagram: a planning gate's states, from waiting through edits, repairs and the failure gate to its outcome"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the gate behaviour of ACD-2600a-1, ACD-2600a-2 and ACD-2600a-3 and its edge cases ACD-2600a-3-i and ACD-2600a-3-ii
+  When the state diagram is produced
+  Then it shows a planning gate's states: waiting for a person, redrafting after an edit, repairing after a failed rule check, waiting at the failure gate, approved, deferred (final gate only) and cancelled
+  And it labels every transition with the answer or check result that causes it: approve, approve without a priority, approve with an invalid priority, edit, redraft, defer, cancel, rule check passed, rule check failed
+  And it shows the person's edits and the rule-check repairs as two separate counters, each with its own limit
+  And it shows that a used-up edit budget returns the gate to waiting with approve, redraft and cancel, and has no transition that ends the run
+  And it shows that repairs used up lead to the failure gate, never to an abort
+depends_on:
+  - ACD-2600a-1
+  - ACD-2600a-2
+  - ACD-2600a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: describes
+    status: exists
+    relevance: "Gate nodes finalGate, gateCancel, gateEdit, editBudgetUsed, ruleCheckFails."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-plan-feature-gate-states.md
+    state: to_be_created
+it_requirements:
+  - "Load the write-c4-diagram skill before writing; the file name carries no sequence number so it cannot collide with a diagram id allocated on another branch (re-check the diagrams folder before publishing)."
+  - "State names and transition labels must use the run's real vocabulary: waiting_human for a waiting gate (RunStatus.WAITING_HUMAN), failed with restartable for a stop, and the gate answer names approve, edit, redraft, defer and cancel exactly as the gate payload spells them."
+  - "The diagram must draw the edit counter and the repair-round counter as separate state variables and name the configuration key limits.max_rule_check_repairs as the repair limit."
+  - "Generic pause and continue states owned by DK-900a-5 and DK-900f-4 are linked, not redrawn."
+test_required: false
+test_rationale: "This record produces a Mermaid state diagram of the planning gate's states inside a markdown page; it changes no executable code, so no test can run it, and its correctness is checked by review against the gate behaviour of ACD-2600a-1 to ACD-2600a-3-ii."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  FOR IT-PO
+
+  Documentation AC for ACD-2600a's documentation_triggers entry "state-diagram"
+  (BA section 7b). The how-to trigger is ACD-2600a-5. Carries no product_truth: it is
+  derived from the L1's documentation trigger, not from a flow node.

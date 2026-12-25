@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature authoring unit illustrative design",
+  "description": "One bounded authoring unit of a plan-feature run (gaps G3 and G4 of the 2026-12-22 sizing audit). Before anything is written, the planned tree places the derived criteria under as many feature-level parents (and, if needed, a new top-level parent) as the tree limits allow, and the person sees that split at the gate. The business-analyst and test-design stages then run once per unit (one feature-level parent or one flow slice), each within one agent call; each unit's reply is checked, its written ids are recorded, and a lost reply is a typed failure of that unit. No graph node or runtime validation exists yet; the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "run_id",
+    "stage",
+    "parent_id",
+    "new_parent",
+    "flow_id",
+    "node_ids",
+    "planned_count",
+    "status",
+    "written_ids"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string — <run id>/u<n>"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "ba",
+        "test-design"
+      ]
+    },
+    "parent_id": {
+      "type": "string",
+      "description": "string — the feature-level criterion this unit writes under"
+    },
+    "new_parent": {
+      "type": "boolean",
+      "description": "boolean — true when the tree plan added this parent to stay within the limits (at most 5 behaviour criteria per feature-level criterion, at most 7 feature-level criteria per top-level criterion)"
+    },
+    "flow_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the flow this unit's slice comes from; null when the relation is none"
+    },
+    "node_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "planned_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "integer — criteria the tree plan places in this unit; never above the per-parent limit"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "planned",
+        "done",
+        "lost",
+        "failed"
+      ],
+      "description": "string — lost when the unit's reply could not be read; a lost reply is a failure, never an empty result"
+    },
+    "written_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

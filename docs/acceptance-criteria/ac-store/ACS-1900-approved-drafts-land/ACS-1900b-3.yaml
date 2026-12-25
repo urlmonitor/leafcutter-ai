@@ -1,0 +1,94 @@
+id: ACS-1900b-3
+title: "A file aimed outside the AC store, outside the product-truth tree or outside the workspace is refused"
+component: ac-store
+components:
+  - ac_store
+  - ux_prototyping
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three validated batches, each holding one file whose target path is:
+    batch A: "docs/how-to/plan-a-feature.md", inside the workspace but outside the AC store and
+      the product-truth tree,
+    batch B: "docs/acceptance-criteria/../../scripts/build.py", which climbs out of the AC store,
+    batch C: "/home/person/.bashrc", an absolute path,
+  When the shared apply step is asked to land each batch,
+  Then each batch is refused with the reason that its target lies outside the allowed trees,
+    naming the target path exactly as the batch gave it,
+  And no file is created or changed anywhere, inside or outside the workspace, including
+    scripts/build.py and /home/person/.bashrc.
+depends_on:
+  - ACS-1900b
+  - ACS-1900a-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
+    relationship: related
+    status: exists
+    relevance: "Flow step publishProposals."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to:
+  - agent: python-coder
+    ac_id: ACS-1900c-2
+    contract: "A refusal kind 'target outside allowed trees' with the path as given."
+expects_from:
+  ac_id: ACS-1900a-1
+  contract: "The landing step."
+declared_files:
+  - path: scripts/ac_store/_apply_proposals_checks.py
+    state: to_be_created
+  - path: config/apply_proposals_step.json
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - "The allowed trees are declared once as data in config/apply_proposals_step.json (docs/acceptance-criteria/ and docs/product-truth/ of the target workspace, which includes docs/product-truth/index.json) and read from there; no prefix list is hard-coded in code."
+  - "Containment is decided on the fully resolved target path (after normalising '..' and resolving the symbolic links of existing parents) relative to the resolved workspace, never on a string prefix of the path as given."
+  - "The refusal code is path_outside_allowed_trees; it names the target path exactly as the batch gave it."
+  - "The config file is a non-code dependency of a deployed store module, so it is added to the store deploy list (scripts/build_phases_ac_store.py) and is covered by the closure guard (CLAUDE.md, hook and gate dependencies)."
+test_intent:
+  - clause: >-
+      each batch is refused with the reason that its target lies outside the allowed trees, naming the target path exactly as the batch gave it
+    needs_test: true
+    reason: "Three different escapes (wrong tree, '..' climb, absolute path) each defeat a different naive check."
+  - clause: >-
+      no file is created or changed anywhere, inside or outside the workspace, including scripts/build.py and /home/person/.bashrc
+    needs_test: true
+    reason: "A write outside the workspace is the worst outcome this check prevents, and only checking the named targets proves none happened."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by:
+  - ACS-1900b-3-i
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Allowed trees: docs/acceptance-criteria/ and docs/product-truth/ inside the target
+    workspace (ACS-1900b notes). Whether the product-truth index docs/product-truth/index.json
+    may be in a batch is not decided (the mockup's commits stage index.json beside each
+    product-truth file); assumed allowed because it lies inside the product-truth tree.
+  - Decide containment on the resolved path, after normalising "..", never on a string prefix
+    of the path as given.
+  - Suggested stable code: path_outside_allowed_trees.
+product_truth:
+  - flow: leafcutter/plan-a-feature-langgraph
+    node: publishProposals
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/plan-feature-runs
+    entities:
+      - PlanningStage
+    source: real
+    asof: '2026-12-22'

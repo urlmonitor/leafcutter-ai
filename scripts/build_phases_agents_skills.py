@@ -68,7 +68,7 @@ from build_capability_merge import (
     detect_skill_local_changes,
     propagate_capability_winner,
 )
-from role_graph_fields import compile_graph_fields
+from role_graph_fields import compile_declarations, compile_graph_fields
 from template_compiler import (
     _load_registry,
     compile_agent_template,
@@ -137,7 +137,7 @@ def _build_role_catalog(
                 "mutates": frontmatter.get("mutates", []),
             },
             "produces": frontmatter.get("produces"),
-            **compile_graph_fields(role_id, frontmatter),
+            **compile_graph_fields(role_id, frontmatter), **compile_declarations(frontmatter),
         }
     return {"version": _ROLE_CATALOG_VERSION, "roles": roles}
 

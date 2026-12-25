@@ -1,0 +1,45 @@
+{
+  "id": "leafcutter/work-hub-item",
+  "component": "ux-prototyping",
+  "screen": "work-hub-item",
+  "title": "Atlas work dashboard: questions waiting for a person",
+  "summary": "Stage 2. The central place where a person picks up a question a run itself asked: an inbox of open questions in queue order with a 'Work next' action, and a two-column work view with the full question, the context from earlier steps and the files it names (linked, or shown as plain text with the reason) next to only the answers it offers (decide, approve or edit or cancel at a gate, retry or redraft or accept partial or cancel at a failure gate). When this install cannot take the answer in Atlas the terminal command is shown instead of buttons. Refused answers are listed with their reason (unverified channel, not offered, already answered or wrong gate, stale); a stale answer shows the run as stopped for good. After an answer the next open question opens. Plan-feature gates link to the plan-feature-gate-review mockup instead of repeating it. Pull-request merges, decision publishing and restarts are not questions and are not listed. Builds on BO-4600a, DK-900a, DK-900f and DK-1000c. In the mockup an answer changes page state only.",
+  "entities": [
+    "HumanItem",
+    "WorkflowRun",
+    "WorkflowBlueprint"
+  ],
+  "source": "mock",
+  "realization": "spec",
+  "renders": "work-hub-item.html",
+  "status": "active",
+  "superseded_by": null,
+  "readiness": "draft",
+  "version": 2,
+  "shape_version": 1,
+  "tags": [
+    "atlas",
+    "work-hub",
+    "langgraph",
+    "questions",
+    "inbox",
+    "refused-answers",
+    "terminal-answer",
+    "stage-2"
+  ],
+  "mock_data_ref": "leafcutter/work-hub",
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "Adopted from the CD2 UI study mockup (leafcutter-mock/index.html, not redrawn), shared rendering work-hub.html, which fetches the store dataset mock-data/leafcutter/work-hub.mock.json; styled from Atlas tokens already copied from leafcutter-web/app/globals.css, kit.tsx, layout.tsx. Entry hash #/hub. Mock data: leafcutter/work-hub."
+    },
+    {
+      "action": "extended",
+      "by": "mockup-author",
+      "date": "2026-12-22",
+      "note": "v2: re-drawn data access for dataset v2 (only questions runs ask; offered answers only; artifact links and plain text; where_to_answer; refusals; stale stop). Removed the free send-back to an earlier step, review and feedback kinds, seen marks and guessed staleness. Update of the existing screen, look unchanged."
+    }
+  ]
+}

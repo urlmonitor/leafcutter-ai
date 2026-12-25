@@ -1,0 +1,161 @@
+id: BO-4600f-2-ii
+title: "Stage 1: When a run's branch is gone, its priority is read from the main line and says so; when nothing can be read it is unknown, not none"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 names six criteria and its branch no longer exists,
+  And case A: the six criteria are on the main line, all medium,
+  And case B: none of the six can be found anywhere,
+  When any caller asks for the run list in each case,
+  Then in case A the run carries the priority medium and names the main line as the place it was read
+    from,
+  And in case B its priority reads unknown with the reason that its criteria were not found, and it
+    is not given as none,
+  And in both cases every other run is listed as usual.
+depends_on:
+  - BO-4600f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node derive-read-only-priority."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_priority.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The place read from is always named, and the fall-back to the main line happens only when the branch cannot
+    be found, not when it is slow to read.
+test_intent:
+  - clause: in case A the run carries the priority medium and names the main line as the place it was read from
+    needs_test: true
+    reason: Without the named place the person could not tell an older main-line priority from the one on the branch.
+  - clause: in case B its priority reads unknown with the reason that its criteria were not found, and it is not
+      given as none
+    needs_test: true
+    reason: Giving an unreadable priority as none would hide that criteria exist.
+  - clause: in both cases every other run is listed as usual
+    needs_test: true
+    reason: A missing branch of one run must not break the list for the others.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - Case A is in the mock data. Case B is an addition by the business analyst: none would claim that
+    the run has no criteria. ASSUMPTION: an unknown priority is ordered like none.
+test_spec:
+  - name: test_priority_falls_back_to_the_main_line_and_says_so
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'isolated-ba-evaluation-20261220 naming six criteria, its branch deleted, all six medium on main
+      of a temporary git repository: priority medium and read_from names the main line. Rests on kernel/graphs/run_priority.py,
+      which does not exist yet (not opened).'
+    proves_clause: in case A the run carries the priority medium and names the main line as the place it was read
+      from
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_criteria_found_nowhere_read_unknown_with_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'None of the six exists anywhere: priority_status ''unknown'' with a reason saying the criteria
+      were not found; goes red when it reads ''none'' or a default. Rests on kernel/graphs/run_priority.py, which
+      does not exist yet (not opened).'
+    proves_clause: in case B its priority reads unknown with the reason that its criteria were not found, and it
+      is not given as none
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_missing_branch_of_one_run_leaves_the_others_listed
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: A second run with its own present branch keeps its priority and place in both cases. Rests on kernel/graphs/run_priority.py,
+      which does not exist yet (not opened).
+    proves_clause: in both cases every other run is listed as usual
+    code_file: kernel/graphs/run_priority.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_launcher_list_reports_unknown_priority
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Exit 0; the run reads unknown with its reason and the other runs are listed.
+    proves_clause: in case B its priority reads unknown with the reason that its criteria were not found, and it
+      is not given as none
+    code_file: kernel/standalone_agent/cli.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: derive-read-only-priority
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

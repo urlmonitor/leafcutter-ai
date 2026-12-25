@@ -65,7 +65,7 @@ RED_BASELINE_GATE_LABEL = "red-baseline-gate"
 # Both subcommand names are matched so this ONE extractor keeps working
 # whichever subcommand a given captured prompt actually names.
 _GATE_INVOCATION_RE = re.compile(
-    r"python3?\s+\S*fast_lane\.py\s+(?:verify_red_baseline|heavy_lane_gate)[^\n\"]*",
+    r'python3?\s+(?:"[^"\n]*fast_lane\.py"|\S*fast_lane\.py)\s+(?:verify_red_baseline|heavy_lane_gate)(?:"[^"\n]*"(?=\s|$)|[^\n"])*',
     re.IGNORECASE,
 )
 

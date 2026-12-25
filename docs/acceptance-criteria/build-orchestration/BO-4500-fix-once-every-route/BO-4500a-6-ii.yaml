@@ -1,0 +1,230 @@
+id: BO-4500a-6-ii
+title: "Deleted, renamed and set-aside files count as brought in, and work staged by somebody else does not"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-6.yaml"
+criteria: |
+  Given a merge of main into feature/x is in progress without conflicts, in which main deleted
+    old.py and renamed before.py to after.py,
+  When a caller asks the shared commit step to commit exactly after.py,
+  Then the answer is refused and lists before.py and old.py, and no other file, as missing.
+
+  Given the same merge,
+  When the caller names after.py, before.py and old.py and every check passes,
+  Then the answer is committed, and the new commit holds after.py and neither before.py nor
+    old.py.
+
+  Given a merge in progress in which main changed shared.py and new.py, and a person has put
+    shared.py back to feature/x's own version, so that it no longer shows as changed,
+  When a caller names only new.py,
+  Then the answer is refused and lists shared.py as missing.
+
+  Given that same workspace,
+  When the caller names new.py and shared.py and every check passes,
+  Then the answer is committed, the new commit has two parents, and shared.py in it is feature/x's
+    own version.
+
+  Given a merge in progress in which main changed only new.py, and another caller has since staged
+    tickets/t.md, which main did not change,
+  When a caller names only new.py and every check passes,
+  Then the answer is committed, tickets/t.md is not in the commit and is not reported as missing,
+  And tickets/t.md is still staged with the content it had before the call.
+depends_on: [BO-4500a-6, BO-4500a-1-i]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+    relationship: describes
+    status: exists
+    relevance: "The workaround lists paths with renames switched off, because a rename seen as one path hides the deleted half."
+  - path: docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: "Work another caller staged stays out of the commit and stays staged. Still true during an operation."
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_changes.py
+    state: existing
+  - path: templates/scripts/commit_step_operation.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Brought-in files are compared path by path, without rename detection: a rename counts as one
+    deleted and one added file, and both are reported when missing.
+  - >-
+    The brought-in set does not depend on the index or the work tree at the time of the call.
+    Setting a file back to the branch's version does not remove it from the set, and work staged
+    by somebody else does not add to it.
+  - >-
+    EVERY MISSING FILE CAN BE NAMED. Each file reported in missing_paths is accepted as a PATH in
+    the next call, even when it exists neither in the branch's last commit nor in the work tree,
+    for example a file that is new from main and that the person deleted on purpose. Naming it
+    states that its absence is intended. Without this, policy_path_not_found would leave the merge
+    impossible to finish through the step. A path that no operation brought in keeps
+    policy_path_not_found.
+  - >-
+    A named file whose content equals the branch's last commit counts as covered. It is not listed
+    in paths, because paths lists the files the commit changes against the branch's last commit
+    (BO-4500a-4).
+  - >-
+    Paths with spaces or non-ASCII characters are compared and reported exactly as they are in the
+    repository.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is refused and lists before.py and old.py, and no other file, as missing
+    needs_test: true
+    reason: "Deleted files and the old half of a rename are the entries a name-based comparison most easily hides."
+  - clause: >-
+      the answer is committed, and the new commit holds after.py and neither before.py nor old.py
+    needs_test: true
+    reason: "Naming a deleted file must record the deletion instead of being refused as not found."
+  - clause: >-
+      the answer is refused and lists shared.py as missing
+    needs_test: true
+    reason: "A file put back to the branch's version no longer looks changed, so a check of the staged state would miss it."
+  - clause: >-
+      the answer is committed, the new commit has two parents, and shared.py in it is feature/x's
+      own version
+    needs_test: true
+    reason: "Choosing the branch's own version must be possible once it is named, without losing the second parent."
+  - clause: >-
+      the answer is committed, tickets/t.md is not in the commit and is not reported as missing
+    needs_test: true
+    reason: "Counting another caller's staged work as brought in would refuse a correct merge."
+  - clause: >-
+      tickets/t.md is still staged with the content it had before the call
+    needs_test: true
+    reason: "Another caller's staged work must survive the call unchanged."
+test_spec:
+  - name: test_merge_deleted_and_renamed_files_must_be_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "main deleted old.py and renamed before.py (several lines, so git sees a rename) to after.py. Naming after.py: missing_paths == ['before.py', 'old.py']."
+    proves_clause: "the answer is refused and lists before.py and old.py, and no other file, as missing"
+    code_file: templates/scripts/commit_changes.py
+    must_catch:
+      - "revert the fix"
+      - "compare the paths with rename detection so before.py is not reported"
+      - "the gate always allows"
+  - name: test_merge_deleted_and_renamed_files_must_be_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Naming all three: committed; `git ls-tree` of HEAD holds after.py and neither old name."
+    proves_clause: "the answer is committed, and the new commit holds after.py and neither before.py nor old.py"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_file_put_back_to_the_branch_version_is_still_missing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "`git checkout HEAD -- shared.py` during the merge; naming new.py: refused, missing_paths == ['shared.py']."
+    proves_clause: "the answer is refused and lists shared.py as missing"
+    code_file: templates/scripts/commit_changes.py
+    must_catch:
+      - "revert the fix"
+      - "read the brought-in set from what is staged at the time of the call"
+      - "the gate always allows"
+  - name: test_file_put_back_to_the_branch_version_is_still_missing
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Naming new.py and shared.py: committed, two parents, HEAD:shared.py equals HEAD^1:shared.py."
+    proves_clause: "the answer is committed, the new commit has two parents, and shared.py in it is feature/x's own version"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_work_staged_by_another_caller_is_not_brought_in
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "tickets/t.md is added to the shared index during the merge; naming new.py: committed, operation merge, missing_paths [], tickets/t.md not in HEAD."
+    proves_clause: "the answer is committed, tickets/t.md is not in the commit and is not reported as missing"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_work_staged_by_another_caller_is_not_brought_in
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "The `git ls-files -s` line of tickets/t.md is the same before and after the call."
+    proves_clause: "tickets/t.md is still staged with the content it had before the call"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_new_file_from_main_deleted_on_purpose_can_be_named
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "main adds a file whose name has a space and a non-ASCII letter; it is `git rm -f`'d during the merge. A call without it lists exactly that path; naming it is accepted (not policy_path_not_found) and the merge commit lacks it."
+    proves_clause: "the answer is committed, and the new commit holds after.py and neither before.py nor old.py"
+    code_file: templates/scripts/commit_changes.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: templates/scripts/commit_changes.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It builds the private index, records the commit, drops unlisted files and answers, which is the behaviour the criteria change."
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_changes.py
+delivers_to: null
+expects_from:
+  - ac_id: BO-4500a-6
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused as refused / policy_operation_paths_missing. Answer keys: operation (string merge |
+      cherry-pick | revert, or null) and missing_paths (sorted list of repo-relative POSIX path
+      strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_operation.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
+notes: |
+  Choosing the branch's own version of a file is a legitimate resolution, but it must be said by
+  naming the file; otherwise it cannot be told apart from an accidental loss.
+
+  Wrong versions this catches: the missing files are read from what is staged at the time of the
+  call (misses shared.py, wrongly reports tickets/t.md); a rename is reported as after.py only.

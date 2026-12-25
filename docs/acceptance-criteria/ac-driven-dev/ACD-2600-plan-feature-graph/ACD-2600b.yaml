@@ -1,0 +1,85 @@
+id: ACD-2600b
+title: "Stop and pick up where you left off"
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Leave planning at any point and it carries on exactly where it stopped.
+
+  Coming back never repeats a question you answered or redoes a stage you approved.
+  If the place your drafts were kept has gone, it is set up again and the planning
+  continues; if your work was changed underneath it, the planning stops and tells
+  you so before saving anything.
+depends_on:
+  - ACD-2600
+  - BO-4600b
+  - BO-4600e
+  - DK-900f-2
+  - DK-900f-5-v
+  - DK-900d-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - ACD-2600b-1
+  - ACD-2600b-2
+  - ACD-2600b-3
+  - ACD-2600b-4
+  - ACD-2600b-5
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 2 ("pause/resume from the checkpoint"), decision 12 (second and
+  third bullets), settled list (resume never rescans git), ADR-084 §5.
+
+  WHAT IT MEANS TECHNICALLY.
+    - Every gate pauses the graph; `leafcutter resume <run-id>` loads the checkpoint
+      (open_checkpointer, thread_id = run id) and continues at the same node. Resume
+      never rebuilds state by scanning git or the AC store (ADR-084 §5.3).
+    - That removes the git-rebuild class behind KI-ACD-20261009-resume-reclassifies,
+      KI-ACD-20261009-resume-reads-own-drafts-as-orphans and
+      KI-ACD-20261104-covered-route-answer-dropped-when-the-resume-re-triages (the
+      covered-route answer survives resume without re-triage). Their regression tests
+      are ACD-2600f's parity set.
+    - Missing workspace on resume: re-requested through worktree.py ensure, and the run
+      continues (decision 12).
+    - Branch moved under the run: the run fails by name with nothing committed
+      (decision 12).
+    - Per-stage commits happen only after each approving gate, so an approved stage is
+      never redone on return.
+    - Closes the flow's pauseResume missing binding together with DK-900f-5 (the
+      shared interaction core and its submission shape).
+
+  DK MACHINERY (decision 32; PR #1538, not in this store yet; the store accepts the
+  edges). Cite, do not restate: DK-900f-2 (a run whose process stopped with no
+  question pending continues from its last saved step), DK-900f-5-v (an answer
+  recorded just before the process stops is kept, and the restarted run continues
+  with it instead of asking again), DK-900d-2 (approving a stage continues the same
+  planning run: the stage is saved and the next authoring step starts without a new
+  session). This L1 adds the plan-feature cases DK does not cover: the missing
+  workspace re-requested through worktree.py ensure, the moved branch failing by name
+  with nothing committed, and the KI regressions above.
+
+  FIRST-DELIVERY SLICE: pause and resume from the checkpoint is part of the walking
+  skeleton (priority high).

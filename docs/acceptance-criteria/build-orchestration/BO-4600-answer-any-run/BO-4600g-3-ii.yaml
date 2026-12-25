@@ -1,0 +1,188 @@
+id: BO-4600g-3-ii
+title: "Stage 1: Opening a failed run shows the step it failed at, the cause, the remedy and whether it can be restarted"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run pf-20261222-7e20 is failed and restartable at its step author-ba because the
+    provider codex was unavailable, with the remedy "The codex provider is unavailable; switch the
+    business-analyst provider in config or restore it, then run leafcutter resume.",
+  And planning run pf-20261221-9c3e is failed at its step gate-ba because its assignment changed while
+    it waited, cannot be restarted, and has the remedy "Start a fresh run on the current criteria, or
+    leave this one stopped.",
+  When the person opens each of them in Atlas, in a browser that is not paired,
+  Then pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+    the provider codex, the remedy in full and that the run can be restarted,
+  And pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and
+    that the run cannot be restarted,
+  And opening either run starts nothing and changes no run file.
+depends_on:
+  - BO-4600g-3
+  - BO-4600f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-run-detail, failed-run-shown."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-failure.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The restart line states what the run command says; until the restart action of BO-4600a-5 is available, the
+    screen shows the fact and offers no button that does not work.
+test_intent:
+  - clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable, the provider
+      codex, the remedy in full and that the run can be restarted
+    needs_test: true
+    reason: Cause, provider and remedy must reach the person in full to be of use.
+  - clause: pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and that the
+      run cannot be restarted
+    needs_test: true
+    reason: A run that cannot be restarted has to say so, or the person tries in vain.
+  - clause: opening either run starts nothing and changes no run file
+    needs_test: true
+    reason: Looking at a failure must not trigger a restart.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4600f-1
+    contract: 'The open failure of a run in the run''s status: failure {node, kind, code, attempt, remedy, restartable: bool, provider: string|null, artifact_paths: [string]}|null (null = no open failure is recorded), read from the one optional run field this record shares with BO-4600e-1.'
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): depends_on and expects_from BO-4600e-1 replaced by BO-4600f-1. This record only shows a failure that is on record; BO-4600e-1 makes a run stop and resume and so needs the continue command. BO-4600f-1 already holds the shared open-failure field when it is built first. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-23).
+  - New: BO-4600f-4 shows only the state and the marker restartable, BO-4600g-1-ii and BO-4600g-4-i only
+    a failed part. BO-4600a-5 shows the same facts for a whole run but also demands a restart action,
+    which works only in Stage 3 (BO-4600b-2).
+  - This AC says nothing about a restart action, so it still holds once BO-4600a-5 adds one.
+test_spec:
+  - name: test_restartable_failed_run_shows_step_cause_provider_remedy
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: criterion
+    description: 'The status answer carries failure {node, kind, code, attempt, remedy, restartable, provider, artifact_paths}
+      as BO-4600f-1 delivers it (not BO-4600e-1, no continue command involved). pf-20261222-7e20: kind and code provider_unavailable,
+      provider codex, restartable true, artifact_paths []. author-ba marked failed, ''provider unavailable'', codex,
+      the remedy compared in full, and that it can be restarted; no restart button (BO-4600a-5 is Stage 3). Goes red
+      when the provider or part of the remedy is dropped. Rests on leafcutter-web/components/runs/run-failure.tsx,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+      the provider codex, the remedy in full and that the run can be restarted
+    code_file: leafcutter-web/components/runs/run-failure.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_non_restartable_failed_run_says_it_cannot_be_restarted
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: 'The status answer carries failure {node, kind, code, attempt, remedy, restartable, provider, artifact_paths}
+      as BO-4600f-1 delivers it (not BO-4600e-1, no continue command involved). pf-20261221-9c3e: node gate-ba, code
+      stale_assignment, restartable false, provider null, artifact_paths []. gate-ba marked, its cause, full remedy
+      and ''cannot be restarted'', no provider line. Showing ''restartable'' for every failed run, or an empty provider
+      line for provider null, goes red. Rests on leafcutter-web/components/runs/run-failure.tsx, which does not exist
+      yet (not opened).'
+    proves_clause: pf-20261221-9c3e marks gate-ba as the failed step and shows its cause, its remedy in full and
+      that the run cannot be restarted
+    code_file: leafcutter-web/components/runs/run-failure.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_looking_at_a_failure_triggers_no_restart
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: component
+    angle: failure
+    description: No pairing cookie is set; rendering both runs issues only read calls and renders no control that
+      restarts. Rests on leafcutter-web/components/runs/run-detail.tsx, which does not exist yet (not opened).
+    proves_clause: opening either run starts nothing and changes no run file
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - name: test_detail_view_shows_the_failure_block_for_a_failed_run
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Renders app/runs/[...path]/page.tsx (declared by BO-4600g-3) for both ids. Only the process boundary
+      is faked (vi.mock of node:child_process, answering per argv in the shape of the run command's JSON); the real
+      page, lib/data loader and components run. Rests on leafcutter-web/components/runs/run-detail.tsx, which does
+      not exist yet (not opened).
+    proves_clause: pf-20261222-7e20 marks author-ba as the failed step and shows the cause provider unavailable,
+      the provider codex, the remedy in full and that the run can be restarted
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
+  - leafcutter-web/app/flows/page.tsx
+  - leafcutter-web/lib/data/__tests__/flows.contracts.test.ts
+  - leafcutter-web/package.json
+  - leafcutter-web/vitest.config.ts
+  - leafcutter-web/vitest.setup.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: failed-run-shown
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

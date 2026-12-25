@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker answer, partial (source-reviewed documentation)",
+  "description": "Partial, source-reviewed transcription of the one JSON object templates/scripts/worktree.py prints for `ensure`: only the keys a planning run reads are described, and every other key the maker adds (hub, checks, bootstrap and more) is allowed but not described. status, verb, schema_version and code are attached by templates/scripts/worktree_answer.py finalize_answer; the ok-answer keys come from worktree.py and worktree_paths.py path_fields. A refused or error answer never carries a workspace location. Manual review only: no automatic parity with the script.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["status", "code", "verb"],
+  "properties": {
+    "status": {"type": "string", "enum": ["ok", "refused", "error"]},
+    "code": {"type": "string", "description": "OK on an ok answer, else the refusal or error code."},
+    "verb": {"type": "string"},
+    "schema_version": {"type": ["integer", "string"]},
+    "kind": {"type": "string"},
+    "slug": {"type": "string"},
+    "branch": {"type": "string"},
+    "workspace_action": {"type": "string"},
+    "workspace_path": {"type": "string"},
+    "workspace_path_posix": {"type": "string"}
+  }
+}

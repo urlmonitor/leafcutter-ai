@@ -1,0 +1,156 @@
+id: BO-4600
+title: "Everything waiting on you is in plain sight, and a failure never costs you finished work"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  See what waits on you, answer at a glance, never lose work to a failure.
+
+  When automated work needs a decision, you see it on one screen next to the
+  requirements and designs it is about, and you answer, stop or restart it from
+  there. When a step fails, you learn which step failed and why; once you have fixed
+  the cause, the work picks up at that step without repeating anything already
+  finished. It refuses to carry on only when the steps of the work itself have changed
+  since it began, and then it tells you so and changes nothing.
+
+  You see at a glance how all your work stands, most important first, and can look inside
+  any of it. You can work through the waiting questions one after the other, and work that
+  ends in a change for you to approve asks you there before it is merged.
+depends_on:
+  - DK-900e
+  - DK-900f
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'narrowed to what only this tree delivers (decision 32): the Atlas run screen and
+    the ADR-084 section 9 restart mechanics. BO-4600c and BO-4600d deleted (covered by
+    DK-900f-1, DK-900f-5 and DK-1000e); depends_on DK-900e and DK-900f added.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+- reason: 'criteria extended and four L1s added for Stages 1 and 2 of the Atlas work
+    dashboard: BO-4600f (the run list at a glance), BO-4600g (look inside one run),
+    BO-4600h (work through the waiting questions) and BO-4600i (approve a pull request as
+    a question the run asks). Stage 3 is its own goal, BO-4700.'
+  date: '2026-12-23'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - BO-4600a
+  - BO-4600b
+  - BO-4600e
+  - BO-4600f
+  - BO-4600g
+  - BO-4600h
+  - BO-4600i
+implemented_by: []
+change_target:
+  - code
+  - infrastructure
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  WHAT THIS IS (product-owner, 2026-12-22; narrowed the same day by BrainCandy's
+  decision 32, "DK-900 owns, BO-4600 narrows"). This goal keeps only what no other
+  tree delivers: the Atlas side of run control and the route-neutral restart
+  mechanics of ADR-084 §9. The shared run machinery (the run commands, answering,
+  the interaction core, the run list and packaging) belongs to DK-900 (PR #1538,
+  branch ac/langgraph-token-efficient-execution) and DK-1000 (PR #1553, branch
+  ac/kernel-answer-channel). L0/L1 text is outcome-only (decision 17); technical
+  detail is in these notes and the L1 notes.
+
+  L1 MAP (decisions 17 and 32).
+    a  see everything waiting on you, beside what it is about (the Atlas run list
+       screen, artifact_paths on the question, Atlas links to /atlas and /flows/<id>)
+    b  answer, stop or restart work from the same screen (the Atlas start / answer /
+       cancel / continue endpoints, pairing cookie, loopback binding)
+    e  a failed step restarts safely (ADR-084 §9 mechanics: NodeFailure, attempt
+       folders, route fingerprint)
+    f  Stage 1: the run list at a glance (name, progress, waiting line, workspaces,
+       priority and order; added 2026-12-23)
+    g  Stage 1: look inside one run, down to a nested step (added 2026-12-23)
+    h  Stage 2: work through the waiting questions of all runs (added 2026-12-23)
+    i  Stage 2: approve a pull request as a question the run asks (added 2026-12-23)
+  Stage 3 (cost, pause, archive, priority preview, workflow catalogue) is BO-4700. With
+  seven L1s this goal is at its child limit.
+
+  RETIRED L1s (decision 32, applied 2026-12-22). BO-4600c ("only your own answer
+  counts") and BO-4600d ("a stale or duplicate answer changes nothing and tells you
+  why") were deleted, not marked superseded. They existed only on this unmerged
+  branch, and the superseded check refuses a successor id that is not in the store,
+  which the DK ids are not until #1538 and #1553 merge. What they promised is covered
+  by:
+    - BO-4600c (person channel, channel proof, sessions refused): DK-900f-1 (the
+      person answers from the terminal or Atlas, recorded with its channel; the
+      answer key and HMAC proof), DK-900f-1-i (an agent's answer is refused),
+      DK-900f-1-iv (an agent's cancel is refused), DK-900f-5-ii (an answer with no
+      verified person channel is refused) and DK-1000e (only your own answers count,
+      switched on in one step).
+    - BO-4600d (shared answer core, late and duplicate answers, run lock): DK-900f-5
+      (route graphs check and record answers through the kernel's own interaction
+      core), DK-900f-5-i and DK-900f-1-iii (two answers: one ledger entry, the second
+      told who answered), DK-900f-5-iii and -iv (answer to the wrong gate or an
+      offered-choice mismatch is refused), DK-900f-5-v (an answer recorded just
+      before a stop is kept) and DK-900f-2-i (a second process cannot continue a run
+      that is still running).
+  The detached resume after an answer (decision 6) is DK-1000c-2 (decision 34: DK
+  resumes detached). Starting, listing and following runs is DK-900e (DK-900e-1 run
+  command, DK-900e-2 one run list). Continuing a stopped run is DK-900f-2.
+
+  DEPENDS ON DK. depends_on names DK-900e and DK-900f although they are not in this
+  store yet: the store accepts the edge (validator and check-ac-circular-deps pass,
+  2026-12-22). The ids resolve once #1538 merges.
+
+  BOUNDARY WITH DK-900g-3-i. "A run waiting in a route that an update changed is
+  refused as stale" is the install-update case of the same refusal BO-4600e defines.
+  Per decision 34, DK-900 adapts to §9: that L2 should judge "changed" by the route
+  fingerprint of BO-4600e, not restate it.
+
+  CODE HOME (decision 33, revises decision 5). Graph code lives in kernel/graphs/ and
+  the shared interaction core in kernel/interaction/core.py, as DK-900 builds them.
+  The checkpointer stays where it is (ADR-084 Amendment A1); nothing moves it.
+
+  WHY build-orchestration AND NOT decision-kernel. Rejected anyway although the code
+  lands under kernel/: ADR-084 §7 says route graphs are NOT the kernel decision
+  scheduler, and ADR-086 §9 puts the umbrella whose slot (a) this goal fills in
+  build_orchestration. decision_kernel stays in `components` because BO-4600e
+  extends the run record in kernel/persistence/.
+
+  RELATION TO THE ADR-086 UMBRELLA. Not authored yet. When it is, its slot (a) MUST
+  depend_on DK-900e/f, DK-1000e, BO-4600, ACS-1900 (approved drafts land exactly as
+  reviewed), ACS-1800 (record writer) and BO-4500c (open_pr.py) without restating
+  them; its slot (b) points to ACD-2600.
+
+  SUPERSEDES ACD-1300d (decision 19, applied 2026-12-22): for now ACD-1300d names
+  BO-4600 as its successor. After #1538 and #1553 merge it moves to DK-900e-2 +
+  DK-1000c-1, with BO-4600a for the Atlas screen (decision 32).
+
+  ROADMAP. phase_langgraph_migration (decision 21); that phase id does NOT exist in
+  docs/roadmap.json yet (branch and origin/main, 2026-12-22).
+
+  ID. BO-4600 is the next free hundred after BO-4500 (branch and origin/main;
+  `git log --all -S` empty; shared main tree clean). Re-verify at merge (KI-ACD-008).

@@ -1,0 +1,90 @@
+id: BO-4600b
+title: "Answer, stop or restart work from the same screen"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Act on any waiting work right where you see it, and know it was taken.
+
+  From the same screen you can give your answer, start new work, stop a piece of
+  work or set going again one that stopped. The screen confirms at once, so you can
+  close it straight away, and it can be used only from your own machine and your own
+  browser.
+depends_on:
+  - BO-4600
+  - BO-4600a
+  - BO-4600e
+  - DK-900e-1
+  - DK-900f-1
+  - DK-900f-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-22
+amended_by:
+- reason: 'narrowed to the Atlas endpoints, pairing cookie and loopback binding (decision
+    32); answering, the person-only rule, continue and the detached resume belong to
+    DK-900f and DK-1000; depends_on BO-4600c/d replaced by DK-900e-1, DK-900f-1, DK-900f-2.'
+  date: '2026-12-22'
+  by: product-owner
+  directed_by: user
+superseded_by: null
+covered_by:
+  - BO-4600b-1
+  - BO-4600b-2
+  - BO-4600b-3
+  - BO-4600b-4
+  - BO-4600b-5
+implemented_by: []
+documentation_triggers:
+  - how-to
+  - sequence-diagram
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: decision 4 (Atlas run control), decision 32 (narrowed to Atlas), ADR-085
+  §1.2, §1.4, §2.2, §3.5, §4.
+
+  SCOPE AFTER DECISION 32. Only the Atlas server side. DK-900f-1 explicitly leaves
+  "the Atlas server handler, pairing cookie and loopback binding (ADR-085 sections
+  3.5 and 4)" out of its scope; they are here. NOT here (owned by DK, cite, do not
+  restate): the run command Atlas calls (DK-900e-1), the answer operation, the
+  channel proof and the person-only rule (DK-900f-1, DK-900f-1-i/-iv, DK-1000e),
+  continuing a stopped run and refusing a second process (DK-900f-2, DK-900f-2-i),
+  the detached resume after an answer (DK-1000c-2; decision 34), late and duplicate
+  answers (DK-900f-5, DK-900f-1-iii).
+
+  WHAT IT MEANS TECHNICALLY.
+    - Atlas start / answer / cancel / continue endpoints call the run command with a
+      fixed argument list (DK-900e-1, DK-900f-1); the route name comes from the
+      runner's registry, never free text; Atlas never imports or runs a graph (§1.4)
+      and writes no ledger entry, checkpoint or run file itself (§2.2).
+    - Atlas's server-side handler computes the `atlas` channel proof with the one
+      module DK-900f-1 defines (kernel/interaction/channel_proof.py) and passes it to
+      the run command; it never re-implements the proof.
+    - Pairing-URL cookie (HttpOnly, SameSite=Strict) on the write endpoints (§3.5);
+      Atlas binds 127.0.0.1 and refuses non-loopback Host/Origin (§4).
+    - "Confirms at once": each endpoint returns the run command's one JSON object as
+      soon as the answer is recorded; it never waits for the run to finish.
+    - "Set going again one that stopped" covers both a run whose process died with no
+      pending question (DK-900f-2) and the M3 restart of a failed-restartable run
+      (BO-4600e), through the same continue endpoint.
+
+  DEPENDS ON DK-900e-1, DK-900f-1, DK-900f-2 (PR #1538, not in this store yet; the
+  store accepts the edges).

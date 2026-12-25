@@ -1,0 +1,189 @@
+"""
+MODULE: kernel.graphs.planning.drive
+GOAL: Drive a planning run until it waits, ends or fails, and write how it stands on the run.
+BUSINESS CONTEXT: DK-900d-1. A run that stops must say where and why; a run that waits must
+    really wait in its checkpoint.
+ARCHITECTURE: A step that stops raises out of the graph, so the checkpoint stays before it and
+    continue_planning_run repeats only that node, or after a failed content check asks the
+    stage's author once more (a second start of the run is refused). The
+    record says "waiting" only after the checkpoint holds the interrupt.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from typing import Any
+
+from kernel.contracts.base import sha256_hex
+from kernel.contracts.enums import RunStatus
+from kernel.graphs import run_control, runtime
+from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
+from kernel.graphs.planning import routing
+from kernel.graphs.planning.graph import build_planning_graph
+from kernel.graphs.planning.request import PendingGate, PlanningOutcome, StageStop
+from kernel.graphs.planning.state import RunEnv
+from kernel.persistence.base import EndReason, NodeFailure
+from kernel.persistence.fsutil import file_lock
+
+logger = logging.getLogger(__name__)
+
+_MODEL_NODES = ("triage", "classify")
+_LOCK_SECONDS = 5
+
+
+def run_env(install_root: Path, run_id: str) -> RunEnv:
+    """Bind one drive to the project's shared run location."""
+    install = Path(install_root).resolve()
+    store = run_control.open_store(install)
+    return RunEnv(run_id, install, store, store.run_dir(run_id))
+
+
+@contextmanager
+def driving(env: RunEnv, refusal: type[ValueError]) -> Iterator[None]:
+    """Hold the run for this process; refuse while another one drives it."""
+    env.run_dir.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as held:
+        try:  # only the lock: a time-out inside the drive is a failure of the drive
+            held.enter_context(file_lock(env.run_dir / "drive.lock", timeout=_LOCK_SECONDS))
+        except TimeoutError as exc:
+            logger.warning("run %s is being driven: %s", env.run_id, exc)
+            message = f"run {env.run_id} is being driven by another process"
+            raise refusal(message) from exc
+        yield
+
+
+def _kind_of(node: str) -> str:
+    """The node kind of a node of this graph."""
+    if node in _MODEL_NODES or node.startswith("author_"):
+        return "model"
+    return "gate" if node.startswith(("gate_", "open_gate_")) else "code"
+
+
+def _fail(env: RunEnv, stop: StageStop) -> None:
+    """Record the failed step and the run's failure."""
+    runtime.record_step(env.store, env.run_id, stop.node, _kind_of(stop.node),
+                        outcome="failed", model_called=stop.model_called, attempt=None)
+    failure = NodeFailure(
+        node=stop.node, kind=stop.kind, code=stop.code, attempt=1, handling="M3",
+        restartable=True, remedy=stop.remedy, step_answer=stop.step_answer,
+        input_fingerprint=f"sha256:{sha256_hex(f'{env.run_id}:{stop.node}')}")
+    runtime.set_run_status(env.store, env.run_id, RunStatus.FAILED,
+                           f"step {stop.node} failed", failure=failure)
+
+
+def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> None:
+    """Write the status of a drive that returned."""
+    if waiting:
+        status, why = RunStatus.WAITING_HUMAN, f"asked: {waiting[0]}"
+    elif values.get("cancelled"):
+        status, why = RunStatus.CANCELLED, "cancelled at a gate"
+    else:
+        status, why = RunStatus.COMPLETED, "run finished"
+    held = None if waiting else _held_reason(values.get("held") or [])
+    runtime.set_run_status(env.store, env.run_id, status, why, end_reason=held)
+
+
+def _held_reason(held: list[dict[str, Any]]) -> EndReason | None:
+    """Say which records the final approval left unapproved, or None when it approved all."""
+    if not held:
+        return None
+    named = ", ".join(f"{item.get('id')} ({item.get('reason')})" for item in held)
+    return EndReason(code="approval_held", text=f"Saved, but not approved, held: {named}")
+
+
+async def _invoke(env: RunEnv, value: Any) -> None:
+    """Run the graph from its checkpoint and record how it stopped."""
+    async with runtime.open_run_checkpoint(env.run_dir, env.run_id) as (saver, config):
+        graph = build_planning_graph(env).compile(checkpointer=saver)
+        try:
+            await graph.ainvoke(value, config)
+        except StageStop as stop:
+            logger.warning("run %s stopped: %s", env.run_id, stop)
+            _fail(env, stop)
+        except ModelStepStopped as exc:  # the model step already wrote the failure
+            logger.warning("run %s stopped: %s", env.run_id, exc)
+            runtime.record_step(env.store, env.run_id, exc.failure.node, "model",
+                                outcome="failed", attempt=None)
+        except ModelStepRunCancelled as exc:
+            logger.warning("run %s: %s", env.run_id, exc)
+        except Exception as exc:
+            logger.exception("run %s crashed", env.run_id)
+            node = next(iter((await graph.aget_state(config)).next), "start_run")
+            _fail(env, StageStop(node, kind="crashed", code="step_crashed",
+                                 remedy=f"{type(exc).__name__}: {str(exc)[:600]}"))
+            raise
+        else:
+            snapshot = await graph.aget_state(config)
+            _settle(env, snapshot.next, snapshot.values)
+
+
+async def _snapshot(env: RunEnv) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Read the checkpointed state and the nodes still to run."""
+    async with runtime.open_run_checkpoint(env.run_dir, env.run_id) as (saver, config):
+        graph = build_planning_graph(env).compile(checkpointer=saver)
+        found = await graph.aget_state(config)
+        return dict(found.values), tuple(found.next)
+
+
+def snapshot(env: RunEnv) -> tuple[dict[str, Any], tuple[str, ...]]:
+    """Return the run's state and next nodes; both empty for a run without a checkpoint."""
+    if not (env.run_dir / "checkpoints.sqlite").is_file():
+        return {}, ()
+    return asyncio.run(_snapshot(env))
+
+
+#: Failures of a check itself, which say nothing about the draft.
+_BROKEN_CHECKS = ("tree_limit_check_failed", "rule_check_unanswered")
+
+
+async def _redraft(env: RunEnv, findings: str) -> None:
+    """Move the checkpoint back before the author of the current stage."""
+    async with runtime.open_run_checkpoint(env.run_dir, env.run_id) as (saver, config):
+        graph = build_planning_graph(env).compile(checkpointer=saver)
+        state = (await graph.aget_state(config)).values
+        stage = state["stages"][state["stage_index"]]
+        before = state.get("redraft") or {}
+        attempt = before["attempt"] + 1 if before.get("stage") == stage else 2
+        await graph.aupdate_state(
+            config, {"redraft": {"stage": stage, "attempt": attempt, "findings": findings}},
+            as_node="choose_stages")  # its edge leads to the current stage's first node
+
+
+def redraft_if_refused(env: RunEnv, failure: NodeFailure | None) -> None:
+    """After a failed content check, have the author asked again instead of repeating it."""
+    if failure is None or failure.kind != "check_failed" \
+            or not failure.node.startswith("check_") or failure.code in _BROKEN_CHECKS:
+        return
+    asyncio.run(_redraft(env, failure.remedy))
+
+
+def drive(env: RunEnv, value: Any) -> PlanningOutcome:
+    """Run the graph with a start state or a resume command and return how the run stands."""
+    asyncio.run(_invoke(env, value))
+    values, waiting = snapshot(env)
+    status = env.store.get_run(env.run_id).status
+    gate = None
+    if status is RunStatus.WAITING_HUMAN:
+        stage = waiting[0].removeprefix("gate_")
+        covered = stage == routing.COVERED
+        gate = PendingGate(
+            gate_id=waiting[0], stage=stage, choices=routing.choices(stage),
+            paths=() if covered else tuple(sorted(values["files"])),
+            draft_dir="" if covered else values["draft_dir"],
+            interaction_id=values["interaction_id"])
+    return PlanningOutcome(env.run_id, status.value, gate,
+                           runtime.run_usage(env.store, env.run_id),
+                           tuple(values.get("held") or ()))
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-25 [python-coder]: Drive, failure record and run status. (#DK-900d-1)
+# - 2026-12-25 [python-coder]: The run's binding and lock moved here, shared with the answer
+#   entry. (#DK-900d-2)
+# ====================================================================

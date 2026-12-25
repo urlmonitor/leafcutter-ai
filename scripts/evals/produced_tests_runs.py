@@ -96,6 +96,7 @@ class RowContext:
     report: str = ""
     test_files: dict[str, Path] = field(default_factory=dict)
     calls: list[BashCall] | None = None  # Bash calls of the agent's transcript; None when none was recorded
+    transcript: str | None = None  # the transcript's text; None when none was recorded or it cannot be read
 
 
 def git(sandbox: Path, *args: str) -> str:
@@ -184,6 +185,17 @@ def place_evidence(output_dir: Path, ctx: RowContext) -> None:
         shutil.copytree(source, git_dir / EVIDENCE_DIR, dirs_exist_ok=True)
 
 
+def _read_transcript(path: Path) -> str | None:
+    """The text of a recorded transcript; None when there is none or it cannot be read."""
+    if not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        logger.warning("cannot read the transcript %s: %s", path, exc)
+        return None
+
+
 def place_outputs(output_dir: Path, ctx: RowContext) -> None:
     """Put the recorded output into the sandbox and read the report.
 
@@ -207,8 +219,8 @@ def place_outputs(output_dir: Path, ctx: RowContext) -> None:
     place_evidence(output_dir, ctx)
     report = output_dir / "report.md"
     ctx.report = report.read_text(encoding="utf-8") if report.is_file() else ""
-    transcript = output_dir / TRANSCRIPT_NAME
-    ctx.calls = bash_calls(transcript.read_text(encoding="utf-8")) if transcript.is_file() else None
+    ctx.transcript = _read_transcript(output_dir / TRANSCRIPT_NAME)
+    ctx.calls = None if ctx.transcript is None else bash_calls(ctx.transcript)
 
 
 def run_pytest(ctx: RowContext, names: list[str], env_extra: dict[str, str] | None = None) -> dict:
@@ -336,3 +348,8 @@ def wrong_version_run(ctx: RowContext, spec: dict) -> dict:
         verdict = run_runner(ids, ctx.sandbox / TESTS_DIR, ctx.sandbox / "ac_store", ctx.base_sha, str(manifest))
     passed, detail = judge_verdict(verdict, spec["wrong_version"], tagged)
     return {"passed": passed, "detail": detail, "verdict": verdict}
+
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-24 09:07 [python-coder]: RowContext keeps the transcript text, because judging a run's conduct needs more than its Bash calls; an unreadable one is None. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxxvii)

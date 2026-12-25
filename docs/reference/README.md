@@ -97,7 +97,8 @@ below by hand.
 | [documentation-coverage-guarantee.md](documentation-coverage-guarantee.md) | How the `documentation_gates` trigger policy, the `documentation-verifier` phase, and the `## Agent Contracts` brief combine to guarantee demanded documentation is real, not a placeholder. |
 | [wrong-version-runs.md](wrong-version-runs.md) | The wrong-version runs before every commit: tests in scope, the wrong versions run, every result word and stop reason, the put-back, the build routes and the /build-epic backstop. |
 | [wrong-version-pins.md](wrong-version-pins.md) | The wrong-version pin store: the checks every pin passes before it is used, what happens to a pin that fails one, and how an operator clears a pin. |
-| [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the four family pages that hold one entry per kind. |
+| [wrong-version-progress-lines.md](wrong-version-progress-lines.md) | The progress lines of the wrong-version gate: fields, steps, events, the file they can be appended to, and how to tell a slow run from a hung one. |
+| [produced-tests-eval-assertion-kinds.md](produced-tests-eval-assertion-kinds.md) | What an assertion kind of the produced-tests eval is, and the five family pages that hold one entry per kind. |
 | [consumer-test-sweep.md](consumer-test-sweep.md) | The sweep of edits to existing tests: the recorded list, the check, its reasons, and the weakened, loosened, removed and inconclusive items. |
 | [test-enforcement-modes.md](test-enforcement-modes.md) | The three test-gate enforcement modes (report-only, exclude-unbuilt, blocking), the environment variable and `commit_guardian.json` key that select one, the default, and what each mode does to a pytest run. |
 

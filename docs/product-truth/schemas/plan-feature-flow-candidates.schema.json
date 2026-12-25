@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED plan-feature flow candidates illustrative design",
+  "description": "The answer of the deterministic flow-relation lookup node that runs before the product-truth classifier (decision 15 of the 2026-12-22 plan-feature graph planning round). It collects candidate flows and flow nodes from the flow links (step implements) of the run's parent criterion and its siblings, plus flows whose entities overlap the request's. The classifier reads it to set PlanningRun.flow_relation. No lookup script, graph node or runtime validation exists yet; the authority is design only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "parent_ac_id",
+    "sibling_ac_ids",
+    "entities",
+    "candidates"
+  ],
+  "properties": {
+    "run_id": {
+      "type": "string"
+    },
+    "parent_ac_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null — the parent criterion the run writes under (the triage parent on the behavioural route); null on the strategic route before the product owner names one"
+    },
+    "sibling_ac_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "string[] — entity names the overlap search used"
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "flow_id",
+          "node_ids",
+          "basis"
+        ],
+        "properties": {
+          "flow_id": {
+            "type": "string"
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "parent_link",
+              "sibling_link",
+              "entity_overlap"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

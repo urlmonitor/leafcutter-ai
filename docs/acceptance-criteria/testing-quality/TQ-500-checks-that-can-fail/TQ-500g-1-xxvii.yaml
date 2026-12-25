@@ -7,7 +7,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -159,8 +159,9 @@ it_requirements:
     starts records every open or import of an altered file at its WORKSPACE path; such a test is 'invalid' with a
     reason that says it ran the workspace's code. A test that would be reported as survived and started a process
     the hook cannot see, or runs under vitest, is run once more with the altered file made unloadable in the copy:
-    if it still passes, it is 'invalid' because it was not shown to read the copy. The extra run is made for such
-    survivors only.
+    if it still passes, it is 'invalid' because it was not shown to read the copy. The extra run is made only when
+    such a doubt exists; it then covers every passing test of that run, because a cached module or a shared
+    fixture carries a workspace read into later tests.
   - >-
     Test ids in the rows stay repository-relative and equal to today's, so pins, verdict records and reports do
     not change. run_runner keeps its public signature (scripts/evals/produced_tests_runs.py calls it).

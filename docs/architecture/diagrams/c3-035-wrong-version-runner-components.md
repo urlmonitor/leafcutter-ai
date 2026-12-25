@@ -7,7 +7,7 @@ diagram_type: component
 status: draft
 root: true
 created: 2026-10-23
-last_updated: 2026-10-23
+last_updated: 2026-12-25
 source_ticket: null
 components:
   - testing_quality
@@ -33,6 +33,10 @@ related_code:
   - scripts/build_orchestration/wrong_version_runner.py
   - scripts/build_orchestration/consumer_sweep.py
   - scripts/build_orchestration/_wvr_scope.py
+  - scripts/build_orchestration/_wvr_copy.py
+  - scripts/build_orchestration/_wvr_copy_files.py
+  - scripts/build_orchestration/_wvr_origin.py
+  - scripts/build_orchestration/_wvr_origin_plugin.py
   - scripts/build_orchestration/_wvr_records.py
   - scripts/build_orchestration/_wvr_extras.py
   - scripts/build_orchestration/_wvr_pytest.py
@@ -59,7 +63,8 @@ tags:
 
 A test that passes on the finished code but would also pass on a wrong version proves nothing.
 Before a build commits, the wrong-version runner applies each wrong version the guarding tests
-name, runs those tests, puts the code back and stops the work when a wrong version survives. There
+name in a throwaway copy of the code outside the workspace, runs those tests, puts the copy's code
+back and stops the work when a wrong version survives. No wrong version is applied to a workspace file. There
 is one runner. Four routes call it, and none of them holds a copy of its rule (TQ-500g-1).
 
 This page shows the parts and what each one reads. Commands, reply fields, outcomes and file
@@ -85,7 +90,9 @@ C4Component
     Container_Boundary(cli, "Shared CLIs - scripts/build_orchestration") {
         Component(gate, "wrong_version_gate.py finish", "Python CLI", "1. consumer_sweep check, 2. writer write, 3. runner run")
         Component(sweep, "consumer_sweep.py", "Python CLI: record, check", "check stops on an edit to an existing test no list names; _cs_runs compares base and now")
-        Component(wvr, "wrong_version_runner.py", "Python CLI: run, recover", "_wvr_scope, _wvr_records, _wvr_extras; applies, runs, puts back; fix undone from git")
+        Component(wvr, "wrong_version_runner.py", "Python CLI: run, recover", "_wvr_scope, _wvr_records, _wvr_extras; applies, runs, puts back in the copy; fix undone from git")
+        Component(cp, "_wvr_copy.py, _wvr_copy_files.py", "Python modules", "Make, remove and sweep the throwaway copy")
+        Component(org, "_wvr_origin.py, _wvr_origin_plugin.py", "judge and pytest plugin", "Invalid: a test that read the workspace, or was not shown to read the copy")
     }
     Component(por, "pytest_outcome_reader.py", "shared reading, kind rule", "parse_pytest_outcomes; done_proof_kind_support and _kind_plugin")
     Component(dp, "done_proof verify_done_eligible", "proof-of-done check", "Reads runs through the shared reading")
@@ -94,6 +101,7 @@ C4Component
     ComponentDb(acs, "AC store test_spec", "docs/acceptance-criteria/**/*.yaml", "must_catch, angle: discrimination, in_scope_files, requires_db")
     ComponentDb(cov, "covers tags", "test root", "# covers: tags link tests to requirement ids")
     ComponentDb(wvrun, "Run folder", "<git-dir>/leafcutter/wrong-version-runs/<run-id>/", "copy-<n>-<file>, journal.json")
+    ComponentDb(tcopy, "Throwaway copy", "folder outside the workspace", "Code as written plus its own git; the only place code is altered")
     ComponentDb(trl, "To-run-later files", "<git-dir>/leafcutter/to-run-later/<ac-id>.json", "Extra wrong versions; a survivor never stops the work")
     Component(chk, "scripts/db_check/checker.py", "the only database reader", "check_test_db, resolve_test_db_address")
     SystemDb_Ext(tdb, "Configured test database", "testing_context.db_connection_test")
@@ -124,6 +132,12 @@ C4Component
     Rel(wvr, cov, "covers_tags")
     Rel(wvr, trl, "_wvr_extras, non-blocking")
     Rel(wvr, wvrun, "copies and journal; recover reads it")
+    Rel(wvr, cp, "one copy per run; sweep")
+    Rel(wvw, cp, "list and write: load check only")
+    Rel(cp, tcopy, "makes and removes")
+    Rel(cp, wvrun, "records each copy in copies/")
+    Rel(wvr, tcopy, "applies, runs, puts back")
+    Rel(wvr, org, "which code did each test read")
     Rel(wvw, acs, "owed names, via the runner's scope reader")
     Rel(wvr, por, "_wvr_pytest")
     Rel(sweep, por, "_cs_runs through _wvr_pytest")
@@ -186,11 +200,12 @@ The preparation step has two parts. `test-breaker` (tools: Read only) reads the 
 and returns exact-match replacements for each owed name. It writes no file and runs nothing.
 `wrong_version_writer.py write` applies each replacement where it matches exactly once, computes
 the diffs itself and writes `<git-dir>/leafcutter/work/<work-key>/alterations.json`. The route
-calls `finish`, and `finish` runs `write` before `run`. When the writer stops
+calls `finish`, and `finish` runs `write` before `run`. When the writer's load check has to
+execute an altered Python file, in `list` or `write`, it does so in a throwaway copy. When the writer stops
 (`stopped_at: "write"`), the runner does not run.
 
 The runner only reads that manifest. "The fix undone" is not prepared by the preparation step. The
-runner prepares it itself from git, as the code stood at the base ref.
+runner prepares it itself from git, as the code stood at the base ref, and applies it in the copy.
 
 ## What the runner reads
 
@@ -200,7 +215,7 @@ runner prepares it itself from git, as the code stood at the base ref.
 | `# covers:` tags | `_wvr_records.covers_tags` | Found in the test root |
 | To-run-later files | `_wvr_extras` | `<git-dir>/leafcutter/to-run-later/<ac-id>.json`, a second input. Extras are run and reported, but a survivor among them never stops the work. The writer's `list` sees the same set |
 | Alterations manifest | `_wvr_scope` | Only `name`, `status`, `reason` and `files` are read. Claim fields such as `caught` are never read |
-| Run folder | `_wvr_gate` | `<git-dir>/leafcutter/wrong-version-runs/<run-id>/` holds the as-written copies (`copy-<n>-<file>`) and `journal.json`, written before a file is altered. `recover`, and the start of every `run`, reads it and puts back a cut-short run's code |
+| Run folder | `_wvr_gate` | `<git-dir>/leafcutter/wrong-version-runs/<run-id>/` holds the as-written copies (`copy-<n>-<file>`) and `journal.json`, written before a file in the copy is altered; `copies/` beside the run folders records each copy. `recover`, and the start of a `run` with `--ac-ids`, removes a killed run's copy, and puts code back only from a journal naming the workspace (left by an older version) |
 
 ## One shared reading of test runs
 

@@ -1,0 +1,70 @@
+id: BO-4600b-5
+title: "Sequence diagram: an action on the Atlas screen, from the paired browser through Atlas's checks to the run command and back, confirmed before the run goes on"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the sequence diagram of one answer given on the Atlas screen,
+  When it is read,
+  Then it shows, in order: the browser reading the run screen from the run's records; the browser
+    sending the answer with its pairing cookie; Atlas checking the address, the origin and the
+    cookie; Atlas producing the channel proof on its server side; Atlas calling the run command
+    with a fixed argument list; the run command's answer returning to the browser as the
+    confirmation; the run continuing afterwards in its own process,
+  And it shows, as the alternative path, a request from an unpaired or foreign origin being refused
+    by Atlas before the run command is called,
+  And it shows that the browser never holds the answer key and that Atlas writes no run file,
+  And it links the existing diagram of an agent and Atlas driving the same run for the run side
+    instead of drawing that side again.
+depends_on:
+  - BO-4600b
+  - BO-4600b-1
+  - BO-4600b-3
+  - DK-900f-4
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: related
+    status: exists
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-4
+  contract: "The sequence diagram of an agent and the Atlas screen driving the same run, linked for the run side."
+declared_files:
+  - path: docs/architecture/diagrams/c3-atlas-run-action-sequence.md
+    state: to_be_created
+it_requirements:
+  - "Follows the repository's diagram conventions (write-c4-diagram skill, docs/architecture/diagrams/README.md). If a sequence number is allocated with scripts/next_diagram_seq.py, it is allocated immediately before publishing and the declared path is updated in the same change."
+  - "The run side links the DK-900f-4 diagram (docs/architecture/diagrams/c3-graph-run-control-sequence.md) and is not redrawn."
+  - "Drawn from the built Atlas endpoints and request guard (BO-4600b-1, BO-4600b-3), never from intent; participant names match the shipped module names."
+test_required: false
+test_rationale: "BO-4600b-5 is a sequence diagram of one Atlas answer, from the paired browser through the request guard and server-side proof to the run command; it is a picture checked by the diagram review against the built endpoints, and no executable test can observe whether a diagram is correct."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-22'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  documentation_triggers: sequence-diagram on BO-4600a and on BO-4600b. One diagram serves both;
+  BO-4600a has no diagram AC of its own (rationale reported to the caller). DK-900f-4 draws the
+  run side (agent starts, Atlas reads, person answers in Atlas, run continues); this diagram draws
+  the Atlas server side DK leaves out (cookie, loopback and origin checks, server-side proof).
+  Re-measure the diagram id with scripts/next_diagram_seq.py just before publishing.
