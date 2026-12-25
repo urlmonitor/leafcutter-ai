@@ -127,6 +127,18 @@ def _own_folder(item: pytest.Item) -> str | None:
     return str(folder) if isinstance(folder, Path) else None
 
 
+def _factory_base(config: pytest.Config) -> str | None:
+    """Return the base folder of ``tmp_path_factory``; None without that plugin.
+
+    pytest keeps the factory in an attribute its ``Config`` class does not
+    declare, so its type is checked here.
+    """
+    factory = getattr(config, "_tmp_path_factory", None)
+    if not isinstance(factory, pytest.TempPathFactory):
+        return None
+    return str(factory.getbasetemp())
+
+
 def scratch_facts(item: pytest.Item) -> dict[str, str | None]:
     """Return the folders that may hold this test's files.
 
@@ -134,9 +146,7 @@ def scratch_facts(item: pytest.Item) -> dict[str, str | None]:
     when the test may use folders from ``tmp_path_factory``: those cannot be
     attributed to one test.
     """
-    base = None
-    if _may_use_factory_folders(item):
-        base = str(item.config._tmp_path_factory.getbasetemp())  # type: ignore[attr-defined]
+    base = _factory_base(item.config) if _may_use_factory_folders(item) else None
     return {"own": _own_folder(item), "base": base}
 
 

@@ -8,11 +8,15 @@ PROOF SHAPE: real pytest subprocesses in a redirected home; disk is inspected
 """
 from __future__ import annotations
 
-import sys
-
 import pytest
 
-from ._bo4400f2_cleanup_helpers import link_dir, sandbox, tree
+from ._bo4400f2_cleanup_helpers import (
+    BLOCKED_REMOVAL,
+    IS_POSIX_ROOT,
+    link_dir,
+    sandbox,
+    tree,
+)
 
 PASSING = "def test_ok(tmp_path):\n    (tmp_path / 'f.txt').write_text('x')\n"
 
@@ -25,13 +29,6 @@ def test_ok(tmp_path):
     blob = objects / "blob"
     blob.write_text("x")
     os.chmod(blob, stat.S_IREAD)
-'''
-
-HELD_OPEN = '''
-HELD = []
-
-def test_ok(tmp_path):
-    HELD.append(open(tmp_path / "held.txt", "w"))
 '''
 
 LINKED = '''
@@ -84,17 +81,17 @@ def test_green_run_does_not_follow_a_junction_out_of_its_folder():
         assert box.items() == [], tree(box.scratch)
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="POSIX can delete an open file")
+@pytest.mark.skipif(IS_POSIX_ROOT, reason="root ignores the permissions that block the removal")
 def test_leftover_of_a_green_run_is_warned_about_and_keeps_the_exit_code():
     # covers: BO-4400f-2
     # angle: failure
     # must_catch: a removal failure that is swallowed, or that turns the run red
     with sandbox() as box:
-        run = box.pytest(box.project("project", {"test_a.py": HELD_OPEN}))
+        run = box.pytest(box.project("project", {"test_a.py": BLOCKED_REMOVAL}))
         assert "1 passed" in run.stdout, run.stdout[-3000:]
         assert run.returncode == 0, run.stdout[-3000:]
         left = box.items()
-        assert len(left) == 1, "setup: the open file should have blocked the removal"
+        assert len(left) == 1, "setup: the removal should have been blocked"
         assert str(left[0]) in run.stdout, (
             f"no warning names the leftover {left[0]}:\n{run.stdout[-3000:]}"
         )

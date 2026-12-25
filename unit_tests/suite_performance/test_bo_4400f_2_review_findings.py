@@ -8,18 +8,10 @@ PROOF SHAPE: real pytest subprocesses in a redirected home (see
 """
 from __future__ import annotations
 
-import sys
-
 import pytest
 
-from ._bo4400f2_cleanup_helpers import sandbox, tree
+from ._bo4400f2_cleanup_helpers import BLOCKED_REMOVAL, IS_POSIX_ROOT, sandbox, tree
 
-HELD_OPEN = '''
-HELD = []
-
-def test_ok(tmp_path):
-    HELD.append(open(tmp_path / "held.txt", "w"))
-'''
 CLOSE_STDERR = '''
 import os, sys
 from pathlib import Path
@@ -62,18 +54,18 @@ def test_3_pass(tmp_path):
 '''
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="POSIX can delete an open file")
+@pytest.mark.skipif(IS_POSIX_ROOT, reason="root ignores the permissions that block the removal")
 def test_leftover_warning_on_a_closed_stderr_keeps_the_exit_code():
     # covers: BO-4400f-2
     # angle: failure
     # must_catch: an unguarded write of the warning that raises and turns a
     #   green run red
     with sandbox() as box:
-        files = {"test_a.py": HELD_OPEN, "conftest.py": CLOSE_STDERR}
+        files = {"test_a.py": BLOCKED_REMOVAL, "conftest.py": CLOSE_STDERR}
         run = box.pytest(box.project("project", files))
         assert "1 passed" in run.stdout, run.stdout[-3000:]
         assert (box.base / "stderr-closed").exists(), "setup: stderr was never closed"
-        assert box.items(), "setup: the open file should have blocked the removal"
+        assert box.items(), "setup: the removal should have been blocked"
         assert run.returncode == 0, run.stdout[-3000:]
 
 

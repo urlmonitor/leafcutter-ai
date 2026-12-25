@@ -25,6 +25,29 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PYTEST_INI = REPO_ROOT / "pytest.ini"
 LAYOUT_PREFIX = "leafcutter-shared-reference-layout-"
 _DROPPED_ENV = ("PYTEST_", "LEAFCUTTER_", "COV_")
+# Root ignores folder permissions, so nothing can block a removal on POSIX then.
+IS_POSIX_ROOT = sys.platform != "win32" and os.geteuid() == 0
+
+# A passing test whose run cannot remove its scratch item. Windows refuses to
+# delete an open file. POSIX does not, but removing an item needs write access
+# to the scratch root around it, and the clean-up may not change anything
+# outside the item. The path comes from SANDBOX, so it is never the real root.
+BLOCKED_REMOVAL = '''
+import os
+from pathlib import Path
+
+HELD = []
+
+def test_ok(tmp_path):
+    held = tmp_path / "held.txt"
+    held.write_text("x")
+    if os.name == "nt":
+        HELD.append(open(held))
+    else:
+        root = Path(os.environ["SANDBOX"]) / "home" / ".cache" / "leafcutter" / "scratch"
+        assert root in tmp_path.parents, tmp_path
+        root.chmod(0o500)
+'''
 
 
 def link_dir(link: Path, target: Path) -> None:
@@ -38,6 +61,15 @@ def link_dir(link: Path, target: Path) -> None:
 
 
 def _force_remove(root: Path) -> None:
+    if sys.platform != "win32":
+        # Top down, so that a locked folder is open before it is listed.
+        root.chmod(stat.S_IRWXU)
+        for parent, folders, _files in os.walk(root):
+            for name in folders:
+                folder = Path(parent, name)
+                if not folder.is_symlink():
+                    folder.chmod(stat.S_IRWXU)
+
     def retry_writable(func, path, _exc):
         os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
         func(path)
