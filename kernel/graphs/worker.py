@@ -27,7 +27,7 @@ from typing import Any
 from kernel.contracts.base import sha256_hex, utc_now
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control
-from kernel.graphs.answering.continuation import resume_run
+from kernel.graphs.answering.continuation import RunHeld, resume_run
 from kernel.graphs.record_fields import started_change
 from kernel.graphs.routes import ROUTES, Route
 from kernel.graphs.run_control import Refusal
@@ -161,7 +161,17 @@ def _create_record(
     raise Refusal("run_root_unwritable", text)
 
 
-def _fail(store: FileRunStore, run_id: str, code: str, remedy: str) -> None:
+def _restartable_answer(
+    registry: Mapping[str, Route], store: FileRunStore, run_id: str
+) -> bool:
+    """Say whether a failed continuation of this run can be continued again."""
+    route = registry.get(store.get_run(run_id).route or "")
+    return route is not None and route.restartable_answer
+
+
+def _fail(
+    store: FileRunStore, run_id: str, code: str, remedy: str, *, restartable: bool = False
+) -> None:
     """Record that a run that still says running has failed; any other state is kept."""
     for _ in range(_ATTEMPTS):
         record = store.get_run(run_id)
@@ -169,7 +179,8 @@ def _fail(store: FileRunStore, run_id: str, code: str, remedy: str) -> None:
             return
         node = record.route or "start"
         failure = NodeFailure(
-            node=node, kind="crashed", code=code, attempt=1, handling="M3", restartable=False,
+            node=node, kind="crashed", code=code, attempt=1, handling="M3",
+            restartable=restartable,
             input_fingerprint=f"sha256:{sha256_hex(f'{node} {record.subject_ids}')}",
             remedy=remedy)
         now = utc_now()
@@ -277,7 +288,7 @@ def requested_workspace(store: FileRunStore, run_id: str) -> Path | None:
 
 def start_continuation(
     store: FileRunStore, run_id: str, interaction_id: str, install_root: Path,
-    worker_command: Sequence[str] | None = None,
+    worker_command: Sequence[str] | None = None, routes: Mapping[str, Route] | None = None,
 ) -> None:
     """Start the process that continues an answered run.
 
@@ -291,7 +302,9 @@ def start_continuation(
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         logger.warning("cannot continue run %s: %s", run_id, exc)
         text = f"The answer is recorded, but the run's process could not be started: {exc}"
-        _fail(store, run_id, "worker_start_failed", text)
+        registry = ROUTES if routes is None else routes
+        _fail(store, run_id, "worker_start_failed", text,
+              restartable=_restartable_answer(registry, store, run_id))
         raise Refusal("worker_start_failed", text) from exc
 
 
@@ -335,12 +348,16 @@ def main(
             resume_run(registry, store, run_id, args[2], install_root)
         else:
             _drive(registry, job, install_root, run_id)
+    except RunHeld as exc:  # its holder writes how the run stands
+        logger.warning("run %s is left to the process that drives it: %s", run_id, exc)
+        return 1
     except Exception as exc:
         logger.exception("run %s failed in its worker", run_id)
         # A ValueError is a refusal whose own text tells the person what to change.
         remedy = str(exc) if isinstance(exc, ValueError) else (
             f"{type(exc).__name__}; read {_LOG_FILE} in the run's folder.")
-        _fail(store, run_id, "worker_failed", remedy)
+        _fail(store, run_id, "worker_failed", remedy,
+              restartable=resumed and _restartable_answer(registry, store, run_id))
         return 1
     return 0
 
@@ -348,6 +365,9 @@ def main(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: A worker that finds the run held writes nothing. (#DK-900d-2)
+# - 2026-12-25 [python-coder]: A continuation that fails stays restartable where the route
+#   says so, so the recorded answer is not stranded. (#DK-900d-2)
 # - 2026-12-25 [python-coder]: The process also continues an answered run. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: One run, one detached process. The start and the worker share
 #   this module: run_control.py was full and kernel/graphs is near its folder limit. (#DK-900e-1)

@@ -2136,10 +2136,10 @@
       ],
       "impl_summary": {
         "done": 0,
-        "in_progress": 0,
-        "not_started": 42,
+        "in_progress": 3,
+        "not_started": 39,
         "total": 42,
-        "asof": "2026-12-24"
+        "asof": "2026-12-25"
       }
     }
   ],
@@ -3683,13 +3683,13 @@
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "path": "flows/leafcutter/work-dashboard.flow.json",
-      "impl_status": "not_started",
+      "impl_status": "in_progress",
       "impl_summary": {
         "done": 0,
-        "in_progress": 0,
-        "not_started": 42,
+        "in_progress": 3,
+        "not_started": 39,
         "total": 42,
-        "asof": "2026-12-24"
+        "asof": "2026-12-25"
       },
       "expands": [],
       "parents": []

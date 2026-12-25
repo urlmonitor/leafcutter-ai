@@ -119,6 +119,7 @@
             "items": {
                 "graphs/plan_feature.py": "portable",
                 "graphs/planning/__init__.py": "portable",
+                "graphs/planning/answer.py": "portable",
                 "graphs/planning/assignments.py": "portable",
                 "graphs/planning/author_steps.py": "portable",
                 "graphs/planning/checks/__init__.py": "portable",
@@ -140,6 +141,20 @@
                 "graphs/planning/state.py": "portable",
                 "graphs/planning/workspace.py": "portable",
                 "persistence/checkpointer.py": "portable",
+                "graphs/build_run/__init__.py": "portable",
+                "graphs/build_run/api.py": "portable",
+                "graphs/build_run/author_steps.py": "portable",
+                "graphs/build_run/delivery_steps.py": "portable",
+                "graphs/build_run/drive.py": "portable",
+                "graphs/build_run/finish_steps.py": "portable",
+                "graphs/build_run/gate_steps.py": "portable",
+                "graphs/build_run/graph.py": "portable",
+                "graphs/build_run/models.py": "portable",
+                "graphs/build_run/preflight.py": "portable",
+                "graphs/build_run/request.py": "portable",
+                "graphs/build_run/scripts.py": "portable",
+                "graphs/build_run/state.py": "portable",
+                "graphs/build_run/tree.py": "portable",
                 "interaction/__init__.py": "portable",
                 "interaction/core.py": "portable"
             }

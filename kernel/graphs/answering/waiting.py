@@ -38,6 +38,13 @@ def open_questions(facts: run_facts.RunFacts) -> list[HumanQuestion]:
     return sorted(found, key=lambda packet: (packet.created_at, packet.id))
 
 
+def newest_question(facts: run_facts.RunFacts) -> str | None:
+    """Return the id of the question a run asked last, answered or not."""
+    asked = [packet for packet in facts.packets.values() if isinstance(packet, HumanQuestion)]
+    last = max(asked, key=lambda packet: (packet.created_at, packet.id), default=None)
+    return last.id if last else None
+
+
 def _can_continue(facts: run_facts.RunFacts, registry: Mapping[str, Route]) -> bool:
     """Return whether an answer given here could continue the run."""
     if facts.is_decision:
@@ -83,4 +90,5 @@ def waiting_questions(store: FileRunStore, registry: Mapping[str, Route]) -> lis
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: The waiting questions of all runs. (#DK-900f-1)
+# - 2026-12-25 [python-coder]: The newest question of a run. (#DK-900d-2)
 # ====================================================================

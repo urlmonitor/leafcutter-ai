@@ -44,12 +44,13 @@ def test_putback_failure_surfaces_when_run_raises_unexpected_error(tmp_path, mon
     monkeypatch.chdir(sb.work)
     real, calls = rv.wvr.run_selected, []
 
-    def flaky(nodes, extra=None):
+    def flaky(nodes, extra=None, **kwargs):
         calls.append(1)
         if len(calls) == 1:
-            return real(nodes, extra) if extra is not None else real(nodes)
-        os.remove(sb.target)
-        os.mkdir(sb.target)  # the put-back cannot write over a directory
+            return real(nodes, extra, **kwargs)
+        target = Path(nodes[0].cwd) / "refresh_config.py"  # the file the runner altered: in the copy
+        os.remove(target)
+        os.mkdir(target)  # the put-back cannot write over a directory
         msg = "boom mid-run"
         raise TypeError(msg)
 
@@ -60,6 +61,7 @@ def test_putback_failure_surfaces_when_run_raises_unexpected_error(tmp_path, mon
     text = rv.text_of(verdict)
     assert "may still be altered" in text, text
     assert fx.norm(str(sb.gate_dir)) in text, "the kept copy's path must be named"
+    assert sb.target.read_bytes() == sb.as_written, "the workspace file was altered"
 
 
 def test_unexpected_exception_types_still_print_the_json_shape(tmp_path, monkeypatch):
@@ -149,9 +151,12 @@ def test_unreadable_target_is_never_treated_as_absent(tmp_path, monkeypatch):
     sb = _one_wv_sandbox(tmp_path)
     monkeypatch.chdir(sb.work)
     target, real = sb.target.resolve(), Path.read_bytes
+    sandbox, denied = sb.root.resolve(), []
 
     def deny(self):
-        if self.name == "refresh_config.py" and self.resolve() == target:
+        # the workspace file, and the file the runner alters: the throwaway copy's, outside the sandbox
+        if self.name == "refresh_config.py" and (self.resolve() == target or not self.resolve().is_relative_to(sandbox)):
+            denied.append(self.resolve())
             raise PermissionError(13, "denied")
         return real(self)
 
@@ -160,6 +165,7 @@ def test_unreadable_target_is_never_treated_as_absent(tmp_path, monkeypatch):
         verdict, exc = rv.attempt(rv.inproc, sb)
     after = rv.read_or_none(sb.target)
     assert after == sb.as_written, f"the file was altered or removed (now {after!r}); run raised {exc!r}"
+    assert [p for p in denied if not p.is_relative_to(sandbox)], f"the copy's file was never read: {denied}"
     assert verdict is not None and verdict["gate_passed"] is False, verdict
     drop = fx.rows(verdict, fx.T1, fx.WV_DROP)
     assert [r["result"] for r in drop] in (["invalid"], ["not_run"]) and drop[0]["detail"], drop
@@ -183,7 +189,7 @@ def test_putback_keeps_executable_mode(tmp_path):
 
 _PKG_TEST = '''\
 from pathlib import Path
-WORK = {work!r}
+WORK = Path(__file__).resolve().parents[1]  # the tree this test file lies in
 
 
 def test_pkg_is_gone():
@@ -199,7 +205,7 @@ def test_fix_undone_can_recreate_a_deleted_directory_and_put_it_back(tmp_path):
     # crashes to not_run instead of catching, or the put-back leaves pkg/ behind.
     sb = rv.plain_sandbox(
         tmp_path, base={"pkg/mod.py": "VALUE = 1\n"}, final={"pkg": None},
-        tests={"test_pkg.py": _PKG_TEST.format(work=str(tmp_path / "work"))},
+        tests={"test_pkg.py": _PKG_TEST},
         must_catch={"test_pkg_is_gone": [fx.WV_ALIAS]})
     before = rv.status(sb.work)
     proc, verdict = fx.run_runner(sb)
@@ -207,6 +213,11 @@ def test_fix_undone_can_recreate_a_deleted_directory_and_put_it_back(tmp_path):
     assert [r["result"] for r in rows] == ["caught"], verdict["results"]
     assert not (sb.work / "pkg").exists(), "the directory is gone again after the put-back"
     assert rv.status(sb.work) == before and proc.returncode == 0
+    # The put-back itself removes a directory the alteration had to create.
+    gate = rv.gate_mod.RunGate(sb.work, sb.gate_dir / "older-run")
+    gate.apply(fx.WV_UNDONE, {"pkg/mod.py": b"VALUE = 1\n"})
+    assert (sb.work / "pkg" / "mod.py").is_file()
+    assert gate.restore().ok and not (sb.work / "pkg").exists()
 
 
 def test_stray_temp_file_from_a_hard_kill_is_swept(tmp_path, monkeypatch):

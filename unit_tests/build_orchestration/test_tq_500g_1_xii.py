@@ -205,7 +205,7 @@ def test_multi_replacement_pin_is_judged_in_order_against_the_result_of_the_one_
             assert (listed["to_prepare"] == []) == (want == f.PINNED), f"{label}: {listed['to_prepare']}"
 
 
-def test_list_output_and_plan_are_byte_identical_for_the_same_state():
+def test_list_output_apart_from_the_reply_file_and_plan_are_byte_identical_for_the_same_state():
     # covers: TQ-500g-1-xii
     # angle: boundary
     with tempfile.TemporaryDirectory() as tmp:
@@ -216,7 +216,13 @@ def test_list_output_and_plan_are_byte_identical_for_the_same_state():
         first, first_json = f.run_list(sb, v.WK)
         first_plan = plan.read_bytes()
         again, again_json = f.run_list(sb, v.WK)
-        assert first.stdout == again.stdout and first_json == again_json, "the list output changed with nothing changed"
+        one, two = first_json["reply_file"], again_json["reply_file"]
+        assert one and two and one != two, f"each round must name its own reply file: {one!r}, {two!r}"
+        assert first.stdout.count(json.dumps(one)) == 1 and again.stdout.count(json.dumps(two)) == 1, (first.stdout, again.stdout)
+        same = json.dumps("<reply_file>")
+        assert first.stdout.replace(json.dumps(one), same) == again.stdout.replace(json.dumps(two), same), "the list output changed with nothing changed"
+        assert {k: v for k, v in first_json.items() if k != "reply_file"} == {
+            k: v for k, v in again_json.items() if k != "reply_file"}, "the list answer changed with nothing changed"
         assert plan.read_bytes() == first_plan, "plan.json changed with nothing changed"
         assert len(_names(first_json["to_prepare"])) == 3 and first_json["to_prepare"] == [
             i for i in first_json["owed"] if i["name"] in {v.N2, v.COLD, v.N5}], first_json["to_prepare"]

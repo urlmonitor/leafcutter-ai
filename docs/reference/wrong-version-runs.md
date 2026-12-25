@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 components:
   - testing_quality
   - build_orchestration
@@ -22,7 +22,7 @@ related_docs:
 
 Lets a reader whose work was stopped with a report such as "drop the retry_due condition survived test_refresh_gate" look up what ran, what each result word means, whether it stops the work, and what to change.
 
-A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition". A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs (vitest runs for TypeScript tests); no agent's claim about a result is read.
+A **wrong version** is a copy of the finished code altered in one plausible way, for example "drop the `retry_due` condition"; it is applied only in a [throwaway copy](#put-back) outside the workspace. A guarding test is **caught** when it fails under that wrong version and passes on the code as written. The runs are real `pytest` runs (vitest runs for TypeScript tests); no agent's claim about a result is read.
 
 Terms used below. A **route** is one of the four ways a build runs (the fast lane, `/build-feature`, a single ticket, `/build-epic`); a **drive** is one run of a route. `--ac-ids` are the acceptance criteria (ACs) the work builds; their records are described in [AC schema](ac-schema.md). The **work key** names the work folder the writer fills. The **base ref** is the git ref the work began from.
 
@@ -45,7 +45,7 @@ A TypeScript tag names the `it(...)` / `test(...)` call it sits in, or the call 
 | An AC record cannot be read | Run stops. | reason `declared_ac_record_unavailable: <ids>` |
 | No in-scope test and none declared | Not applicable. | outcome `wrong-version runs not applicable: no covering test declares a wrong version or the discrimination angle` |
 
-Only in-scope tests run, selected by node id: one `pytest` run per wrong version, never the whole suite. In-scope TypeScript tests run in the same step under vitest, from the nearest directory holding `vitest.config.ts` or `package.json`, selected with `--testNamePattern` on their titles. A vitest failure counts as an assertion unless every failure message is a missing-name error (`is not defined`, `Cannot find module`, `Failed to resolve import` and the like), which reads `did_not_load`, as does a spec file that fails with no test of that title. When vitest cannot judge (no `node_modules`, no vitest binary, a launch error, a timeout or no JSON report), the run is cut short and every test is `not_run` with that cause. Before any wrong version, the in-scope tests run once on the code as written. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
+Only in-scope tests run, selected by node id: one `pytest` run per wrong version (plus an extra run when in doubt, see [Result words](#result-words)), never the whole suite. In-scope TypeScript tests run in the same step under vitest, from the nearest directory holding `vitest.config.ts` or `package.json`, selected with `--testNamePattern` on their titles. A vitest failure counts as an assertion unless every failure message is a missing-name error (`is not defined`, `Cannot find module`, `Failed to resolve import` and the like), which reads `did_not_load`, as does a spec file that fails with no test of that title. When vitest cannot judge (no `node_modules`, no vitest binary, a launch error, a timeout or no JSON report), the run is cut short and every test is `not_run` with that cause. Before any wrong version, the in-scope tests run once on the code as written, in the copy. A test that is not `PASSED` there is `not_run` with `failing on the code as written (outcome <X>)`, and the verdict reason is `failing on the code as written`; when ignored folders were left out of the copy, the detail ends `(ignored folders left out of the copy: <folders>)`. With no source requirement (`--ac-ids` empty) the outcome is `wrong-version runs not applicable: no source requirement`.
 
 ## Which wrong versions run
 
@@ -57,7 +57,7 @@ Only in-scope tests run, selected by node id: one `pytest` run per wrong version
 
 The constant `ALIASES` in `_wvr_scope.py` is `{"revert the fix", "the fix undone"}`. An alias means the fix undone and is never sent to `test-breaker`. A test with `angle: discrimination` and no `must_catch` answers only for the fix undone.
 
-**The fix undone** is prepared from git, never by an agent. The non-test files changed against `--base-ref` (`git diff --name-status --no-renames`) go back to their base content:
+**The fix undone** is prepared from git, never by an agent. The non-test files changed against `--base-ref` (`git diff --name-status --no-renames`) go back, in the copy, to their base content:
 
 | Status | Handling |
 |---|---|
@@ -76,7 +76,7 @@ A named version is held per test: a sibling's catch never covers another test. T
 
 | Step | Command and output |
 |---|---|
-| 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], error}`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
+| 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], to_prepare, decisions, error, reply_file}`. With `--work-key`, `reply_file` is the absolute path (forward slashes) of a new, empty file for this round, `<workspace>/.leafcutter/wrong-version/<work-key>/<round>/reply.json`; that folder ignores itself, so change status never shows it. Without `--work-key`, or when the step failed, it is `null`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
 | 2. Prepare | Agent `test-breaker` (tool `Read` only; never runs tests, never says what would be caught) replies `{work_key, entries: [{name, status: prepared or could_not_prepare, reason, replacements: [{path, old, new}]}], anomalies}`. |
 | 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies, preparer_notice}`. `preparer_notice` is the text that stood before the reply's one JSON object (for example a platform warning), word for word, or `null` when there was none or the step stopped before it read the reply; it never passes or fails the work. A second whole object stops the step (`two answers were found`). Exit 1 when it stops. |
 
@@ -97,7 +97,7 @@ Each row of `results` is `{test, wrong_version, result, blocking, detail}`. `blo
 | `did_not_load` | Yes | Yes | `wrong version did not load: not a valid run`, suffixed `(the test file failed to collect)` or `(the failure was an import, name or attribute lookup)`. |
 | `not_applied` | Yes | Yes | `wrong version not applied: it changes nothing`. The run is not made. |
 | `invalid` | Yes | Yes | The run is not a valid test of the wrong version. Causes below. |
-| `not_run` | Yes | Yes | No valid result: `the run was cut short (<timeout, crash, interrupted or unreadable>): <detail>`, `the test produced no result in this run`, `the test ended <OUTCOME>, neither passed nor failed`, the baseline row `the run on the code as written was cut short (<status>): <detail>` (reason `unfinished`), and the database and put-back rows. |
+| `not_run` | Yes | Yes | No valid result: `the run was cut short (<timeout, crash, interrupted or unreadable>): <detail>`, `the test produced no result in this run`, `the test ended <OUTCOME>, neither passed nor failed`, the baseline row `the run on the code as written was cut short (<status>): <detail>` (reason `unfinished`), and the database, no-copy and put-back rows. |
 | `not_executed` | Yes | Yes | `not executed: the test runs none of the changed lines`. The test never ran a line the wrong version changes on the run on the code as written, so the wrong version could not reach it. It is not a survivor and does not mean the test is weak. See [Reached or not executed](#reached-or-not-executed). |
 | `not_in_scope` | No | No | A test outside scope, or an unusable to-run-later note. |
 | `not_applicable` | No | No | The fix undone has nothing to restore. |
@@ -118,6 +118,7 @@ Each row of `results` is `{test, wrong_version, result, blocking, detail}`. `blo
 | Test not found or not resolved | See [Scope](#scope-which-tests-are-in-scope). |
 | Failure kind unknown | `the kind of the failure could not be determined from the run` |
 | The suite put the correct code back | `the suite put the correct code back before the tests ran: <object> held the code as written`. See [Database tests](#database-tests). |
+| The test read the workspace, or was not shown to read the copy | `invalid run: the test ran the workspace's code and not the altered copy` (it, or a Python process it started, opened or imported the workspace's own file of an altered one; a read at collection counts for the whole module). Or `invalid run: the test was not shown to read the altered copy (it may read the workspace's code)` plus `: it still passed with the altered file made unloadable in the copy` or `: the extra run was cut short (<status>)`. That extra run repeats the wrong version's tests when one passed and either runs under vitest or the run read the workspace or started a process; `.sql` files are not made unloadable. |
 | Bad `--record` key (runner CLI) | `record: ticket key '<key>' is not one plain path segment` |
 
 ## Reached or not executed
@@ -161,12 +162,13 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 | `the code may still be altered: <path> <why>; the copy of the code as written is kept at <absolute path>` | The put-back failed. The outcome carries the same text. |
 | `the database was not put back: <objects> still differs from the code as written` | The database put-back failed (`... could not be verified against the code as written` when unverifiable). |
 | `declared_ac_record_unavailable: <ids>` | An AC record cannot be read. |
+| `the copy of the code as written could not be made: <why>`, `the copy was not made: <why>`, `the files to copy could not be listed: <why>` (or `read`) | No copy, so no wrong version runs; a `not_run` row and the outcome carry the same text. The writer's `list` and `write` give it as `error`. |
 | `internal error: <error>` | The runner failed; recovery text is appended when the code may be altered. The outcome carries the same text, with no prefix. |
 | `record: <error>` | With `--record`, the verdict record could not be written; `gate_passed` becomes false. The outcome is left as the runner printed it. |
 
 ## The finish command
 
-`wrong_version_gate.py finish --work-key --reply - [--ac-ids] --ac-root --test-root --base-ref [--record]` is the one command a route runs before commit. Only `--reply -` (stdin) is supported. It prints `{gate_passed, stopped_at, sweep, writer, verdict, pins}` and exits 0 if and only if `gate_passed` is true. Order: `consumer_sweep.py check`, then the writer's `write`, then the runner's `run`, then the writer's `pin` step, which records the work's proven replacements for the next run ([wrong-version-pins.md](wrong-version-pins.md)).
+`wrong_version_gate.py finish --work-key --reply <path or -> [--ac-ids] --ac-root --test-root --base-ref [--record]` is the one command a route runs before commit. `--reply -` reads the reply from stdin; a path reads that file, which is never changed. A path that does not exist, is a folder or cannot be read is refused by name on stderr. An empty file is an empty reply. It prints `{gate_passed, stopped_at, sweep, writer, verdict, pins}` and exits 0 if and only if `gate_passed` is true. Order: `consumer_sweep.py check`, then the writer's `write`, then the runner's `run`, then the writer's `pin` step, which records the work's proven replacements for the next run ([wrong-version-pins.md](wrong-version-pins.md)).
 
 | Case | `gate_passed` | `stopped_at` | `sweep` / `writer` / `verdict` |
 |---|---|---|---|
@@ -174,7 +176,7 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 | Writer did not write a manifest | false | `"write"` | sweep / writer object / null. The runner is not called. |
 | Runner ran, but the pins could not be written | false | `"pin"` | all three objects; `pins` is the pin step's answer or null. A pin-write failure fails the gate (TQ-500g-1-xi). |
 | Runner ran and the pins were written | the verdict's `gate_passed` | `null` | all three objects, plus `pins`. |
-| With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or `--reply` other than `-` | false | `null` | all three null. |
+| With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or a `--reply` path that cannot be read (also without `--record`) | false | `null` | all three null. |
 
 **Route halts.** A halt payload carries `gate: "wrong_version_gate"`, `wrong_version_step` and `wrong_version_detail` (the parsed reply verbatim), and a message that starts `Wrong-version <step> step did not pass: <json>` and ends with a route-specific note (for example `No PR is opened.`, `No ticket was dispatched.`, `No phase agent was spawned.`). Two steps use their own message: `batch-serial-check` reads `This ticket owes wrong-version runs but its batch ran in parallel; no wrong-version step ran.`, and the `input-check` at the drive head of `/build-feature` and the single-ticket route reads `Wrong-version inputs are not plain values, no command was run: <json>`. Steps: `input-check` (not on the fast lane), `recover`, `list`, `finish`, and `batch-serial-check` (`/build-feature` and `/build-epic`). `/build-epic` also halts with `gate: "gate_verdict_marker"` and `marker_step` `input-check` or `open`, message `Gate-verdict marker <step> did not pass for <ticket path>: <json>. The ticket-supervisor was not dispatched.` The fast lane releases its claimed ACs on a halt.
 
@@ -188,17 +190,14 @@ The block above is one source, `templates/workflows-js/_shared/wrong-version-ste
 
 ## Put-back
 
-Per run, the copies of the code as written and `journal.json` live in `<git-dir>/leafcutter/wrong-version-runs/<run-id>/`. The run id is `<YYYYMMDDTHHMMSS>-<pid>`; copies are named `copy-<n>-<file name>`. The journal is written durably before any file is altered. After each run every file is put back and compared byte for byte, the journal is closed by renaming it `journal.done`, and the folder is cleared. `git stash`, `git checkout` and `git restore` are never used.
-
-Every `run` step starts with the same recovery. `wrong_version_runner.py recover` prints `{restored, ok, copy_dir, detail}`; a closed run folder is never restored. A timeout, crash or interruption puts the code back first and gives `not_run`. A hard kill leaves the journal open for the next invocation. A failed put-back stops the run, and no later wrong version runs.
-
-**When the report says `the code may still be altered`:**
-
-1. Commit nothing.
-2. Run `python <scripts>/build_orchestration/wrong_version_runner.py recover` from the worktree.
-3. When `ok` is false, compare the named file with the copy at the path the message gives.
-4. Never delete the run folder while `ok` is false.
-5. Re-drive the build.
+| Topic | Rule |
+|---|---|
+| The copy | Altered code is applied, run and put back only in a throwaway copy outside the workspace: no run applies an alteration to a workspace file, also not when no copy can be made. `run` makes one when it has a test to run; the writer's `list` and `write` only for the load check. The workspace's interpreter runs it, with the copy's `src/` and root first on the import path. |
+| Contents | Every tracked and every untracked, not ignored file as now written (a deleted one stays absent); ignored files and folders, `.env` included; its own git repository, borrowing the workspace's objects, with its refs, HEAD, index, local settings and a remote that reaches nothing. Left out of the ignored ones: virtual environments (`.venv`, `venv`, folders with `pyvenv.cfg`), `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.leafcutter/wrong-version/`, `.leafcutter/paused_runs/`, and `node_modules` except in or above the project folder of a vitest test in scope. The ignored files may total 2048 MB (2 GB), or the whole number of megabytes in `LEAFCUTTER_WRONG_VERSION_COPY_LIMIT_MB` (any other value is refused); above that no copy is made and the reason names the largest ignored folder and its size. |
+| Environment | For the test processes, a value that is an absolute path into the workspace, a list of paths, or a URL naming such a path points to the copy instead; `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR` and `GIT_OBJECT_DIRECTORY` are removed. Unchanged: paths into a left-out virtual environment, the `wrong-version-runs/` folder itself and the progress-file variable. |
+| Put-back | In the copy. `<git-dir>/leafcutter/wrong-version-runs/<run-id>/` (`<YYYYMMDDTHHMMSS>-<pid>`) holds the as-written files (`copy-<n>-<file name>`) and `journal.json`, written durably before a file is altered. Each file is put back and byte-compared, the journal renamed `journal.done`, the folder cleared; `git stash`, `checkout` and `restore` are never used. A timeout, crash or interruption gives `not_run`; a failed put-back stops the run. |
+| Left behind | The copy is removed however the step ends. A killed run leaves it, and the workspace as written; the next `run` (with `--ac-ids`), `recover` or new copy removes it. A copy that cannot be removed changes no verdict and is named: `; the throwaway copy could not be removed: <path>` in the runner's `outcome` and `recover`'s `detail`, and `copy_not_removed` (paths) in a writer answer such as `list`'s. |
+| Recovery | `wrong_version_runner.py recover` prints `{restored, ok, copy_dir, detail}`; a `run` with `--ac-ids` starts with the same recovery. It removes left-over copies and puts code back only from an open journal that names the workspace (left by an older version); a closed run folder is never restored. **`the code may still be altered`** after a wrong version, or in the writer's `error`, means a file in the copy. From the recovery (row with empty `wrong_version`) it means a workspace file: commit nothing, run `python <scripts>/build_orchestration/wrong_version_runner.py recover` from the worktree, and while `ok` is false compare the file with the copy at the path given and keep that run folder; then re-drive. |
 
 ## Database tests
 
@@ -285,7 +284,7 @@ No flag turns the runs off. Deleting `must_catch` names, narrowing `in_scope_fil
 | `not_executed` | The test never ran a line the wrong version changes. Make the test run the changed code (call the function the name describes), or, if the wrong version alters the wrong line, re-drive so it is prepared again. Do not weaken the name. |
 | `could_not_prepare` | The name describes code that does not exist or is too vague. Amend the AC's `must_catch` name or `in_scope_files` through the AC authoring path. |
 | `did_not_load` | Re-drive so the version is prepared again. If it recurs, see Known limits. |
-| `failing on the code as written` | Fix the code or the test first. |
+| `failing on the code as written` | Fix the code or the test first; if the detail names left-out folders, the test may need one of them. |
 | Database `not_run` | Configure `testing_context.db_connection_test` or install a driver. |
 | Re-deploy `invalid` | Install the database objects from the source files the work changes. |
 | Sweep stop | Undo the weakening, or hand the test back. |
@@ -302,6 +301,7 @@ No flag turns the runs off. Deleting `must_catch` names, narrowing `in_scope_fil
 | `verified` can read true together with `applicable: false` when covering tests exist but none is in scope (known issue, filed). | — |
 | In a shared-worktree parallel batch, a sibling's unlisted edit can stop another ticket's finish. | TQ-500g-3 |
 | On `/build-epic` the backstop is bypassed by `--no-verify`. | TQ-500g-1-viii |
+| A tracked relative link that points outside the workspace is remade with an absolute target, so git in the copy shows it as changed. | TQ-500g-1-xxvii |
 
 Sweep gaps left to `pr-reviewer` are listed on the [sweep page](consumer-test-sweep.md#known-limits).
 
