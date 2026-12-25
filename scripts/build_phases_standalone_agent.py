@@ -23,6 +23,8 @@ _REQUIRED = {
         "__init__", "authors", "case", "decisions", "design", "existing", "family", "guard",
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
         "validators")),
+    *(f"kernel/standalone_agent/families/review/{name}.py" for name in (
+        "__init__", "breaker", "change", "common", "reviewer", "wrong_version_check")),
     # What the product-truth model contracts import, so none is resolved outside the install.
     *(f"kernel/memory/{name}.py" for name in (
         "__init__", "index", "models", "port", "record_sections")),
@@ -81,7 +83,8 @@ _REQUIRED = {
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output",
             "build-assignment", "build-input", "testwriter-output", "coder-output",
-            "planning-assignment", "planning-input", "planning-output", "planning-handoff")
+            "planning-assignment", "planning-input", "planning-output", "planning-handoff",
+            "review-assignment", "review-input", "review-verdict", "wrong-version-reply")
 _TRUTH = "docs/product-truth"
 #: Repository schemas the planning checks validate against, shipped beside the validators.
 _TRUTH_SCHEMAS = ("ac-triage-output", "pt-classifier-output", "design-prepass-report", "flow",
@@ -170,6 +173,7 @@ def deploy_files(
 # 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)
 # 2026-12-25 [DK-900g-1] The copy rule moved into deploy_files, shared with the graph-run
 # phase. What this phase installs is unchanged. (#DK-900g-1)
+# 2026-12-25 [DK-700a-5] Ship pr-reviewer and test-breaker and their schemas. (#DK-700a-5)
 # 2026-12-24 [DK-700a-5-x] Ship the planning roles, their schemas and the product-truth
 # validators they run. (#DK-700a-5-x)
 # 2026-12-24 [DK-700a-5-x] Ship the modules the model contracts import and the deny rules;

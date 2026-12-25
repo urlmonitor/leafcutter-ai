@@ -70,6 +70,15 @@ def _planning(stage: str, output: str, inputs: tuple[str, ...], **rules: Any) ->
     )
 
 
+def _review(stage: str, output: str, inputs: tuple[str, ...]) -> RoleProfile:
+    """One role that judges finished work; it runs through the planning family's decision path."""
+    return RoleProfile(
+        family="planning", capability_id=f"review.{stage}",
+        assignment_schema="review-assignment", input_schema="review-input",
+        output_schema=output, stage=stage, inputs=inputs, decision_file="decision.json",
+    )
+
+
 _ENRICHED_FIELDS = (
     "assigned_agent", "change_target", "declared_files", "delivers_to", "doc_links",
     "estimated_complexity", "expects_from", "hold_reason", "implements_pattern",
@@ -96,6 +105,9 @@ PROFILES: dict[str, RoleProfile] = {
                        own_fields=_ENRICHED_FIELDS),
     "test-designer": _planning("design", _FILES, ("handoff", "pre_pass_report"),
                                handoff_from="it-po", own_fields=_DESIGN_FIELDS),
+    "pr-reviewer": _review("review", "review-verdict", ("ac", "base")),
+    "test-breaker": _review(
+        "break", "wrong-version-reply", ("work_key", "requirement_ids", "wrong_versions")),
     "business-analyst": RoleProfile(
         family="ba", capability_id="ba.decompose-l1", assignment_schema="cli-assignment",
         input_schema="ba-input", output_schema="ba-output",
@@ -136,4 +148,5 @@ def by_capability(capability_id: str) -> RoleProfile:
 #   decides requires read alone. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: mock_data and mockups follow the classification; it-po also
 #   writes test_rationale. (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: Added pr-reviewer and test-breaker. (#DK-700a-5)
 # ====================================================================

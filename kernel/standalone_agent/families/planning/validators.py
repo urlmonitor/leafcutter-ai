@@ -76,8 +76,16 @@ def truth_errors(
         AdmissionError: If the checker is missing or did not complete.
     """
     script = Path(__file__).with_name("truth_validator.py")
-    out = _run(install_root, script, [str(install_root / _TRUTH_SCRIPTS), check],
-               json.dumps(payload, default=str), fail)
+    return script_errors(install_root, script, [str(install_root / _TRUTH_SCRIPTS), check],
+                         payload, check, fail)
+
+
+def script_errors(
+    install_root: Path, script: Path, arguments: list[str], payload: dict[str, Any], check: str,
+    fail: Refusal = fail_admission,
+) -> list[str]:
+    """Run one shipped check script over ``payload`` and return the findings it prints."""
+    out = _run(install_root, script, arguments, json.dumps(payload, default=str), fail)
     try:
         errors = json.loads(out)["errors"]
     except (ValueError, KeyError, TypeError, RecursionError):
@@ -102,4 +110,6 @@ def pre_pass(install_root: Path, workspace: Path, ids: list[str]) -> Any:
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: Scripts moved below docs/ so their package root is the
 #   install; a crash after the provider ran is a rejected output. (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: script_errors also runs the review roles' reply check.
+#   (#DK-700a-5)
 # ====================================================================

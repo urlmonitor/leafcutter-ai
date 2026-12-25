@@ -27,6 +27,7 @@ from kernel.standalone_agent.families.planning import (
 )
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 from kernel.standalone_agent.families.profiles import RoleProfile
+from kernel.standalone_agent.families.review import breaker, reviewer
 from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.invocation import new_invocation
 from kernel.standalone_agent.read_budget import ReadLedger
@@ -46,6 +47,10 @@ class Stage(NamedTuple):
     """Takes the admitted run and the decision (decision roles) or the proposed files; may
     return anomalies to report with the run."""
     stand_in: Callable[[PlanningCase], Any]
+    note: str = ""
+    """Added to the live protocol frame."""
+    recheck: Callable[[Any], None] | None = None
+    """Takes the admitted run before publication; refuses when what it judged has changed."""
 
 
 STAGES: dict[str, Stage] = {
@@ -58,6 +63,10 @@ STAGES: dict[str, Stage] = {
     "features": Stage(records.gather_features, records.check_features, records.stand_in_features),
     "enrich": Stage(records.gather_enrich, records.check_enrich, records.stand_in_enrich),
     "design": Stage(design.gather_design, design.check_design, design.stand_in_design),
+    "review": Stage(reviewer.gather_review, reviewer.check_review, reviewer.stand_in_review,
+                    reviewer.NOTE, reviewer.recheck_review),
+    "break": Stage(breaker.gather_breaker, breaker.check_breaker, breaker.stand_in_breaker,
+                   breaker.NOTE),
 }
 
 
@@ -166,6 +175,9 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
     if monotonic() - admitted.started >= admitted.request["limits"]["seconds"]:
         fail_output_rejected("Assignment time limit exceeded before publication")
     guard.check_unchanged(*admitted.detail.facts["guard"])
+    recheck = STAGES[admitted.profile.stage].recheck
+    if recheck:
+        recheck(admitted)
     if admitted.profile.decision_file:
         decision = json.dumps(candidate.result.output_payload, indent=2) + "\n"
         texts = {admitted.profile.decision_file: decision}
@@ -180,4 +192,6 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # - 2026-12-24 21:00 [python-coder]: New module. The third role family. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: Rechecks sources and time before publishing; optional
 #   inputs and reported anomalies. (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: The two review roles are stages here; a stage may add to the
+#   live frame and recheck before publication. (#DK-700a-5)
 # ====================================================================

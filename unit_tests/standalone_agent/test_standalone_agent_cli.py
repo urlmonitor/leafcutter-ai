@@ -391,7 +391,7 @@ def test_launcher_discovers_catalog_entries_generically(deployed, workspace):
     probe = workspace / "role-probe.json"
     messages = {}
     unknown = "definitely-not-a-real-role-xyz"
-    for role in ("sql-coder", "pr-reviewer", unknown):
+    for role in ("sql-coder", "research-agent", unknown):
         # Match the role in the command and input. Otherwise the mismatch
         # would block admission before the installed catalog was consulted.
         probe.write_text(json.dumps({**assignment, "role": role}), encoding="utf-8")
@@ -399,7 +399,7 @@ def test_launcher_discovers_catalog_entries_generically(deployed, workspace):
         assert role in receipt["error"]
         messages[role] = receipt["error"].replace(role, "<ROLE>")
 
-    assert messages["sql-coder"] == messages["pr-reviewer"]
+    assert messages["sql-coder"] == messages["research-agent"]
     assert "recognized" in messages["sql-coder"].lower()
     assert "unknown" in messages[unknown].lower()
     assert messages[unknown] != messages["sql-coder"]

@@ -89,7 +89,7 @@ def live(
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the reply is malformed or over budget.
     """
-    frame = f"{_FRAME}\nOutput schema:\n{json.dumps(output_schema)}\n"
+    frame = f"{_FRAME}{STAGES[profile.stage].note}\nOutput schema:\n{json.dumps(output_schema)}\n"
     evidence = json.dumps({"goal": context.goal, **case.evidence}, ensure_ascii=False, default=str)
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
@@ -107,4 +107,5 @@ def live(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: A stage's note is added to the live frame. (#DK-700a-5)
 # ====================================================================
