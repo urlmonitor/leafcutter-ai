@@ -1,0 +1,459 @@
+id: DK-900f-2-iii
+title: A cancel and a continue of the same run at the same moment never both succeed, and a recorded cancel stays
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run gr-plan-0203 is waiting at its "business-analyst" gate, and the person's answer
+    "approve" is recorded but not yet applied because the continuing process stopped,
+  When the person cancels gr-plan-0203 at the terminal at the same moment as another process
+    continues it,
+  Then exactly one of the two is accepted,
+  And when the cancel is recorded first, the continue is refused with the reason that the run is
+    cancelled, no step of the run starts and no model is called,
+  And from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps who
+    cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to
+    continue it and after a late report from a process of the run that it is running, waiting,
+    completed or failed,
+  And when the continue is recorded first, the cancel is refused with the reason that the run is
+    running and no longer waits, the record holds nothing of that cancel, and the run goes on once
+    with "approve",
+  And a build run waiting for its pull request's checks behaves the same when the person cancels it
+    at the same moment as the report arrives that the pull request is merged.
+depends_on:
+- DK-900f-2
+- DK-900f-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-1-iv.yaml
+    relationship: related
+    status: exists
+    relevance: Who may cancel a run and what a cancel records; this AC keeps that cancel once it is recorded.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-5-v.yaml
+    relationship: related
+    status: exists
+    relevance: The starting point, a recorded answer whose run has not continued yet.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+  - path: kernel/graphs/plan_feature.py
+    state: existing
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/api.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+it_requirements:
+  - 'Starting state of the Given: the answer is in the run''s ledger, run.json still says waiting_human and no process drives the run. The process that stopped is the one that recorded the answer and was about to continue the run; it ended before its change to running. A run whose worker died after that change says running; it is not this case, and its cancel stays refused as today.'
+  - 'Where it is decided: in the store, inside the locked step of compare_and_update, after the comparison of DK-900f-2-ii has passed. When the stored record carries a cancel, a new record is taken only if its cancel and last status change are the stored ones and its status is cancelled; otherwise nothing is written and a named run-is-cancelled error is raised. Reason: this is one rule for every status writer, while a check before each set_run_status call leaves a gap between check and write and can be forgotten in the next route.'
+  - 'The rule depends on the recorded cancel, not on the word cancelled alone. Other changes to a cancelled record are still taken, among them the added workspace of DK-900f-2-ii and the kernel service''s own end-of-run write.'
+  - 'The rule is one shared function used by FileRunStore and MemoryRunStore and is stated on RunStorePort. It applies to compare_and_update only; update_run stays the unconditional replace for test set-up.'
+  - 'The run-is-cancelled error is not a lost comparison: it is raised at once and never retried. A stale writer gets the lost comparison first, reads the cancelled record and then meets this rule.'
+  - 'Continuing takes effect with the accepted change to running. resume_planning_run, continue_planning_run, resume_build_run, continue_build_run and the first status write of start_build_run turn the run-is-cancelled error into their own existing refusal type with a text saying that the run is cancelled, before any step or model call.'
+  - 'An answer that resume_planning_run or resume_build_run recorded in the ledger before it lost against the cancel may stay there. It is never applied and the refusal must not say that nothing was recorded.'
+  - 'A late status report from the process that drives the run (settling, a failed step, a crash) changes nothing on a cancelled record. The planning and the build drive end as cancelled, as they already do for a cancelled model step, and a build drive also handles its claim as it does today for a cancelled run.'
+  - 'A real error in a step of a cancelled run must not vanish. The original error is written to the process''s log at error level with its type, message and traceback, before or independently of the refused status report. It is not recorded as a failure of the run and not raised further: the drive returns the cancelled outcome and the process ends with exit code 0. The run-is-cancelled error itself is no crash and is not logged as one.'
+  - 'The build gates write waiting_human from inside a graph node (_ask in kernel/graphs/build_run/gate_steps.py). When the run is cancelled there, the run-is-cancelled error leaves the node and the graph unchanged, and the build drive (build_run/drive.py) ends as cancelled by the same rule, never as step_crashed. gate_steps.py does not change. The question saved just before may stay in the run''s folder; it is not offered, because a cancelled run has no open questions.'
+  - 'The cancel keeps judging the status on the record it is about to replace, again in every attempt. Its refusal names the status it was judged against, not one read afterwards, because the run may already wait again by then.'
+  - 'The refusal codes and exit codes of the cancel, answer and submit commands stay as they are.'
+  - 'Decision runs keep working unchanged: the first cancel wins, a second one changes nothing, and a graph that finishes after the cancel ends as cancelled.'
+  - 'Built after the lane that lets build runs take an answer. A continuation added to kernel/graphs/build_run/ by that lane writes status through set_run_status and follows the same refusal and late-report rules.'
+  - 'That lane adds kernel/graphs/build_run/answer.py, whose apply() writes running after a half-asked question was asked to its end, so a cancel can land between the two. When it does, continue_build_run refuses as above, and resume() in answer.py, which runs in the worker, ends as cancelled with exit code 0 and without a crash entry. The file is not in this workspace yet; once the lane is merged it belongs to the files this requirement changes.'
+  - 'The proof of the race must use two real processes and both orders, and must run and pass on Windows and on Linux. A test that runs on only one operating system does not close this requirement.'
+test_intent:
+  - clause: 'exactly one of the two is accepted'
+    needs_test: true
+    reason: 'Both are accepted today when the cancel lands between the check of the run and its change to running.'
+  - clause: 'when the cancel is recorded first, the continue is refused with the reason that the run is cancelled, no step of the run starts and no model is called'
+    needs_test: true
+    reason: 'Steps or model calls after an accepted cancel do work and cost tokens the person has stopped.'
+  - clause: 'from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps who cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to continue it and after a late report from a process of the run that it is running, waiting, completed or failed'
+    needs_test: true
+    reason: 'The status writer sets its state without looking at the cancel, so every kind of late report has to be shown to leave it alone.'
+  - clause: 'when the continue is recorded first, the cancel is refused with the reason that the run is running and no longer waits, the record holds nothing of that cancel, and the run goes on once with "approve"'
+    needs_test: true
+    reason: 'A cancel that is refused but leaves a trace, or a run that continues twice, would misstate what the person decided.'
+  - clause: 'a build run waiting for its pull request''s checks behaves the same when the person cancels it at the same moment as the report arrives that the pull request is merged'
+    needs_test: true
+    reason: 'The build route has its own continue and status code, so the planning proof does not cover it.'
+delivers_to: null
+expects_from:
+  ac_id: DK-900f-2-ii
+  contract: 'compare_and_update(record, expected_revision) -> bool on both run stores. True: the record is stored and its state_revision is higher than before, whatever number the caller passed in. False: the stored state_revision is not expected_revision, nothing is written and the newer record stays.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_cancel_and_continue_from_two_processes_accept_exactly_one
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Start state: a planning run driven to its business-analyst gate (planning_run/answer
+    fixture waiting("ba")), then "approve" submitted while kernel.graphs.answering.operations._change
+    is patched to raise a BaseException: the ledger holds the answer and the record still says waiting_human.
+    Do not use DEAD_WORKER for this: it leaves the record "running", where every cancel is refused.
+    File test_dk_900f_2_iii_race.py plus a helper child module (not a test module). Child "cancel" calls
+    kernel.graphs.cli.main with the real cancel argv and terminal proof; child "continue" applies the
+    scripted stand-ins as _worker.py does, notes every specialist call and calls continue_planning_run.
+    Gate in each child, at class level on FileRunStore.compare_and_update, fired once on the first write
+    whose record status is cancelled (cancel) or running (continue): write <label>.read, wait <label>.write,
+    call the real method, write <label>.wrote in a finally, wait <label>.go. The parent waits for both
+    .read, releases the first writer and waits for its .wrote, releases the second and waits for its
+    .wrote, and only then writes both .go. So in the continue-first order the continue cannot reach
+    its next gate before the cancel has been judged. Parametrize both orders. Assert exactly one child
+    reports success. No skip marker: it must run on Windows and Linux.'
+  proves_clause: exactly one of the two is accepted
+  code_file: kernel/graphs/plan_feature.py
+  must_catch:
+  - revert the fix
+  - check record.cancel in continue_planning_run before set_run_status instead of in the store
+  - after a lost comparison set_run_status writes running on the cancelled record it has just read
+- name: test_the_cancel_command_as_its_own_process_stops_a_continue_already_under_way
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In the race test file. The continue child is held at its running write; then the cancel
+    is run as a real subprocess with real argv (the command mode of run_answer/_driver.py or the cancel
+    child, not an in-process call); then the continue is released. Assert the cancel exits 0, the continue
+    reports PlanningRefused saying cancelled, no specialist call and no new step run happen, and `status`
+    reads cancelled.
+  proves_clause: when the cancel is recorded first, the continue is refused with the reason that the
+    run is cancelled, no step of the run starts and no model is called
+  code_file: kernel/graphs/answering/operations.py
+- name: test_both_run_stores_take_no_status_change_over_a_recorded_cancel
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In the RunStoreContract mixin of test_run_store.py (memory and file). On a record with
+    a cancel, compare_and_update with the current revision raises for: status running, waiting_human,
+    completed or failed; a removed cancel; a changed cancel.by, at or channel; a changed last_status_change.
+    The raised error is not RunRecordContended and the stored record is unchanged. This design does
+    not fix the new error''s class name: assert that an exception is raised, whatever its class, as
+    long as it is not RunRecordContended. Still returns True: an added workspace, and a kernel-service
+    style write that keeps cancel, last_status_change and status cancelled. A stale expected revision
+    returns False and raises nothing. update_run still replaces. A cancelled status without a cancel
+    object does not trigger the rule.'
+  proves_clause: from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps
+    who cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to
+    continue it and after a late report from a process of the run that it is running, waiting, completed
+    or failed
+  code_file: kernel/persistence/base.py
+  must_catch:
+  - revert the fix
+  - judge only the status word cancelled instead of the recorded cancel
+  - refuse every change of a cancelled record, also an added workspace
+  - compare only the status and let a changed cancel or last_status_change through
+  - apply the rule in FileRunStore only and leave MemoryRunStore unchanged
+  - raise the run-is-cancelled error before the revision comparison, so a stale writer raises instead
+    of getting False
+- name: test_continue_and_resume_after_the_cancel_are_refused_before_any_step_or_call
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File test_dk_900f_2_iii_refused.py. In process. Parametrize over continue_planning_run
+    (start state: ledger entry and record waiting_human, as in the race test) and resume_planning_run
+    (run waiting at the gate, decision approve). Wrap compare_and_update so that before the first write
+    whose status is running the real `cancel` command runs, then delegate: the cancel lands after all
+    of the entry''s checks. Assert PlanningRefused (no other exception type) whose text contains "cancel"
+    and does not say that nothing was recorded; node ids, specialist calls, commits and drafted files
+    are unchanged; run.json reads cancelled with that cancel; a ledger entry recorded by resume_planning_run
+    may exist. Red today and with DK-900f-2-ii alone: the retry writes running over the cancel and the
+    graph goes on.'
+  proves_clause: when the cancel is recorded first, the continue is refused with the reason that the
+    run is cancelled, no step of the run starts and no model is called
+  code_file: kernel/graphs/plan_feature.py
+  must_catch:
+  - revert the fix
+  - check record.cancel in continue_planning_run and resume_planning_run just before set_run_status
+    instead of in the store
+  - let the run-is-cancelled error escape these entries instead of turning it into PlanningRefused
+  - treat the run-is-cancelled error as a lost comparison and retry until RunRecordContended
+- name: test_start_resume_and_continue_of_a_cancelled_build_run_call_no_model
+  target_dir: tests/kernel/integration/build_run/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File test_dk_900f_2_iii_build.py, install and project fixtures of build_run. Three cases.
+    start_build_run on a pre-created record of kind build that already carries a cancel (status cancelled):
+    BuildRefused, no step run, no call, workspace untouched. resume_build_run at the merge watch with
+    the cancel landing just before its running write (same wrapper): DecisionRefused. continue_build_run
+    on a run that is failed and restartable, or running with no driver, with the cancel written through
+    compare_and_update just before its running write: BuildRefused. Each text contains "cancel". Also,
+    once the answer lane is merged, continue_build_run on a waiting_human gate run with a recorded unapplied
+    answer (its build_run/answer test support builds that state). Do not import any new module of that
+    lane.'
+  proves_clause: when the cancel is recorded first, the continue is refused with the reason that the
+    run is cancelled, no step of the run starts and no model is called
+  code_file: kernel/graphs/build_run/api.py
+  must_catch:
+  - revert the fix
+  - turn the error into a refusal in resume_build_run only, not in continue_build_run
+  - leave the first status write of start_build_run unhandled so the error escapes or preflight still
+    runs
+- name: test_late_reports_and_a_second_continue_leave_the_cancel_as_recorded
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Cancel a run at the business-analyst gate with a recorded unapplied answer by the real
+    command, keep cancel and last_status_change. Call continue_planning_run twice (refused both times),
+    then runtime.set_run_status with running, waiting_human, completed and failed (with a NodeFailure).
+    A call may raise; assert afterwards, after each one, that run.json''s status, cancel and last_status_change
+    are byte for byte the kept values and failure is unset, and that the `list` command reads cancelled
+    for the run. Red today: set_run_status writes the status.'
+  proves_clause: from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps
+    who cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to
+    continue it and after a late report from a process of the run that it is running, waiting, completed
+    or failed
+  code_file: kernel/persistence/run_store.py
+- name: test_a_planning_drive_that_reports_after_the_cancel_ends_as_cancelled
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Parametrize over the three reports of a running planning drive: it settles at a gate,
+    a step stops with a failure, a step raises an unexpected exception. Inside a step of that drive
+    (for example a patched specialist call for author_ba) record the cancel with compare_and_update
+    in the form the cancel command writes, then let the drive go on. A running run cannot be cancelled
+    by the command, so this direct write is the way to set it up. Assert the drive returns without raising,
+    outcome status cancelled, the record keeps cancel and last_status_change, failure stays None and
+    nothing calls it a crash. For the unexpected exception also assert that the original error, with
+    its type, message and traceback, is in the log at error level (caplog).'
+  proves_clause: from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps
+    who cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to
+    continue it and after a late report from a process of the run that it is running, waiting, completed
+    or failed
+  code_file: kernel/graphs/planning/drive.py
+  must_catch:
+  - revert the fix
+  - catch the run-is-cancelled error around _settle only, not around the failed-step and crash writes
+    in _invoke
+  - let the generic exception handler record the run-is-cancelled error as step_crashed or re-raise
+    it
+  - end as cancelled without writing the original exception to the log
+- name: test_a_build_drive_that_reports_after_the_cancel_ends_cancelled_and_releases_the_claim
+  target_dir: tests/kernel/integration/build_run/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Like the planning drive test on a build run, in the file test_dk_900f_2_iii_build.py.
+    Cases: cancel inside write_failing_tests with tests="green" so the red gate path later writes a
+    status from inside a node (gate_steps) or settles; cancel inside implement followed by an exception
+    (also assert that this original error is in the log at error level);
+    cancel followed by a step that stops. Assert no exception leaves the drive, status cancelled, cancel
+    unchanged, failure not set to a crash, and the requirement file is released as for a cancelled run
+    today (its bytes equal those before the run; see assert_cancelled_and_taken_back in the answer lane
+    for the same expectation).'
+  proves_clause: from then on the run list reads "cancelled" for gr-plan-0203, and its record keeps
+    who cancelled it, the channel "terminal" and the time unchanged, also after a second attempt to
+    continue it and after a late report from a process of the run that it is running, waiting, completed
+    or failed
+  code_file: kernel/graphs/build_run/drive.py
+  must_catch:
+  - revert the fix
+  - handle the run-is-cancelled error without calling _account_claim, so the requirement stays claimed
+  - handle it around _settle only and not where a status is written from inside a graph node or in fail()
+- name: test_cancel_that_loses_to_a_continue_names_running_and_leaves_no_trace
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In process, the run waiting with a recorded unapplied answer. Wrap the store so that
+    before the cancel command''s first compare_and_update another real write sets status running (the
+    continue recorded first), and directly after the first get_run that returns that running record
+    the run is written back to waiting_human (it already waits again). Assert the cancel is refused
+    with code run_not_cancellable, its text says running and not waiting_human, run.json has no cancel
+    and no person cancel in last_status_change. Red today: the text is built from a fresh read (and
+    without DK-900f-2-ii the cancel is even accepted).'
+  proves_clause: when the continue is recorded first, the cancel is refused with the reason that the
+    run is running and no longer waits, the record holds nothing of that cancel, and the run goes on
+    once with "approve"
+  code_file: kernel/graphs/answering/operations.py
+  must_catch:
+  - revert the fix
+  - keep building the refusal text from a get_run made after the attempts
+  - judge the status once before the attempts and not again in every attempt
+- name: test_continue_recorded_first_goes_on_once_with_approve
+  target_dir: tests/kernel/integration/planning_run/answer/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'The continue-first order of the two-process gate: cancel exits 2 run_not_cancellable
+    and says running; after .go the continue reaches the next gate (waiting_human), the run has exactly
+    one further author call and one approval of the business-analyst stage, the ledger bytes are unchanged,
+    run.json has no cancel, and a second continue_planning_run is refused because the run waits for
+    an answer. Green once DK-900f-2-ii is built; red on today''s code, where both writes are taken.'
+  proves_clause: when the continue is recorded first, the cancel is refused with the reason that the
+    run is running and no longer waits, the record holds nothing of that cancel, and the run goes on
+    once with "approve"
+  code_file: kernel/graphs/plan_feature.py
+- name: test_cancel_and_the_merged_report_from_two_processes_accept_exactly_one
+  target_dir: tests/kernel/integration/build_run/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Build run taken to waiting_host at the merge watch (sup.start with the scenario). Two
+    processes with the same gate as the planning race: the real `cancel` command, and a child that applies
+    the build stand-ins (as build_run/answer/_worker.py does) and calls resume_build_run with the merged
+    checks event (pr_number 301). Both orders, no skip marker. Cancel first: the report child gets DecisionRefused
+    saying cancelled, run.json stays cancelled with who, terminal and time, no new step run and no model
+    call; a second report is refused too. Report first: the cancel exits 2 and says running, run.json
+    has no cancel, the run completes once.'
+  proves_clause: a build run waiting for its pull request's checks behaves the same when the person
+    cancels it at the same moment as the report arrives that the pull request is merged
+  code_file: kernel/graphs/build_run/api.py
+  must_catch:
+  - revert the fix
+  - enforce the recorded cancel on the planning entries only and let resume_build_run write running
+    over it
+  - check record.cancel in resume_build_run before set_run_status instead of in the store
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/persistence/memory.py
+- kernel/graphs/runtime.py
+- tests/kernel/persistence/test_run_store.py
+- tests/kernel/persistence/cas_child.py
+- tests/kernel/persistence/test_fixb_cross_process.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+- tests/kernel/integration/run_answer/conftest.py
+- tests/kernel/integration/run_answer/test_dk_900f_1_iv_cancel.py
+- tests/kernel/run_list_support.py
+- tests/kernel/integration/test_bo_4600f_3_run_workspaces.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/cli.py
+- kernel/graphs/run_control.py
+- kernel/graphs/worker.py
+- kernel/graphs/model_step.py
+- kernel/service_cancel.py
+- kernel/persistence/fsutil.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/planning/answer.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/answering/continuation.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/planning_run/answer/_worker.py
+- tests/kernel/integration/planning_run/answer/test_dk_900d_2_crash_cancel.py
+- tests/kernel/integration/planning_run/_support.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+file_findings:
+- file: kernel/persistence/base.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the port and the record's cancel field that the new refusal rule rests on.
+  decision: null
+- file: kernel/persistence/run_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: FileRunStore.compare_and_update is the locked step where a write over a cancel is taken today.
+  decision: null
+- file: kernel/persistence/memory.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: MemoryRunStore.compare_and_update takes a write over a cancel the same way.
+  decision: null
+- file: kernel/graphs/plan_feature.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resume_planning_run and continue_planning_run set the run running after their checks and before
+    the graph goes on.
+  decision: null
+- file: kernel/graphs/planning/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _settle and _fail write the planning drive's late status reports.
+  decision: null
+- file: kernel/graphs/build_run/api.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: start_build_run, resume_build_run and continue_build_run write running after their checks.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _settle, fail and _account_claim write the build drive's status and handle the claim.
+  decision: null
+- file: kernel/graphs/answering/operations.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: cancel and _change judge the status and record the cancel, and the refusal reads the status
+    afterwards.
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/persistence/memory.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/answering/operations.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-25: BrainCandy approved writing this requirement and having it built at
+  once ("Ja, gleich bauen"), with priority high. The approval step sets the readiness.
+
+  THE KNOWN CASE. A review found that a cancel arriving while continue_planning_run starts an
+  unapplied answer is overwritten with running. resume_planning_run, resume_build_run and
+  continue_build_run set the state the same way.
+
+  DK-900f-2-ii ALONE IS NOT ENOUGH (for the technical planner). The run's status writer tries again
+  after a lost comparison: it reads the now cancelled record and sets running on it. The new state
+  has to be judged against the record as it stands at the moment of the change.
+
+  ASSUMPTION. Only a run that waits can be cancelled, as the cancel command behaves today; that is
+  why the cancel loses when the continue is recorded first. An it_requirement of DK-900f-1-iv
+  describes a cancel of a run whose process is working, which the command refuses today. If that is
+  built later, only the clause "when the continue is recorded first" changes.
