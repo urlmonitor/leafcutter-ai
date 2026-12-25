@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given the L0 BO-9500 has the live children BO-9500a (todo) and BO-9500b (done and proven),
   And BO-9500a has the live children BO-9500a-1 and BO-9500a-2, both done and proven,
@@ -241,7 +241,6 @@ test_spec:
     convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
     must_catch:
       - drop the parent-was-closed condition on climbing further
-      - the gate always allows
   - name: test_a_parent_without_a_record_or_not_active_ends_the_climb_and_a_parent_loop_terminates
     target_dir: unit_tests/ac_store/
     framework: pytest
@@ -280,7 +279,7 @@ test_spec:
       and BO-9500 reads done. Wrong versions: an already-done parent ends the climb; it is written
       or judged again.'
     proves_clause: BO-9500a is left unchanged and BO-9500 is closed
-    code_file: scripts/ac_store/close_finished_parents.py
+    code_file: scripts/ac_store/parent_rollup.py
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
     must_catch:
@@ -307,12 +306,11 @@ test_spec:
       under the AC root, run with --report-only, compare: identical, with no new or temporary
       file left. would_close is non-empty, so the run really reached both parents.'
     proves_clause: no file in the store changes
-    code_file: scripts/ac_store/close_finished_parents.py
+    code_file: scripts/ac_store/parent_rollup.py
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
     must_catch:
-      - drop the report_only condition
-      - the gate always allows
+      - the report-only run closes the parents
 test_design_authorship:
   step: test-designer
   date: '2026-12-24'

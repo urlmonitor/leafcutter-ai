@@ -17,12 +17,17 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 
 import ac_retirement  # ACS-900d-4: the ONE retired-record predicate (looked up at call time)
 from test_enforcement import COVERS_TAG_RE, covers_ids_from_match
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # Directory names excluded from all test-file scanning (both .py and .ts/.tsx).
 # Prevents traversal into node_modules and other non-test subtrees.
@@ -37,6 +42,25 @@ _EXCLUDED_SCAN_DIRS: frozenset[str] = frozenset(
         ".venv",
     }
 )
+
+
+def covered_ids_in_text(text: str) -> set[str]:
+    """Return the AC ids the covers tags of *text* name, wherever a tag stands.
+
+    The one rule for "has a covers tag": the commit hook's walk below and the
+    run-wide proof (_proof_run.py) both ask it.
+
+    Args:
+        text: The whole content of one test file.
+
+    Returns:
+        The AC ids named by any covers tag in *text*.
+    """
+    return {
+        ac_id
+        for match in COVERS_TAG_RE.finditer(text)
+        for ac_id in covers_ids_from_match(text, match)
+    }
 
 
 def _collect_all_covered_ids(test_root: Path) -> set[str]:
@@ -87,8 +111,7 @@ def _collect_all_covered_ids(test_root: Path) -> set[str]:
                 file=sys.stderr,
             )
             continue
-        for match in COVERS_TAG_RE.finditer(text):
-            covered.update(covers_ids_from_match(text, match))
+        covered.update(covered_ids_in_text(text))
     return covered
 
 
@@ -330,6 +353,7 @@ def _judge_child(
     store_ids: frozenset[str],
     seen: set[str],
     assumed_done: frozenset[str],
+    resolve: Callable[[str], dict | None] | None = None,
 ) -> tuple[bool, list[str]]:
     """Judge one AC-id child of a composite: is it live, and what is unproven?
 
@@ -347,7 +371,10 @@ def _judge_child(
     """
     from done_proof import is_covers_tag_waived  # local: avoids module-load cycle
 
-    child_data = _resolve_child_ac(ac_root, child_id) if ac_root is not None else None
+    if resolve is not None:
+        child_data = resolve(child_id)
+    else:
+        child_data = _resolve_child_ac(ac_root, child_id) if ac_root is not None else None
     if child_data is None:
         return False, [child_id]
     if not ac_retirement.is_live_child(child_data, store_ids):
@@ -357,7 +384,7 @@ def _judge_child(
     if _composite_child_ids(child_data.get("covered_by")):
         nested = _unproven_composite_children(
             child_data, ac_root, all_covered_ids,
-            store_ids=store_ids, assumed_done=assumed_done, _seen=seen,
+            store_ids=store_ids, assumed_done=assumed_done, resolve=resolve, _seen=seen,
         )
         return True, nested
     proven = child_id in all_covered_ids or is_covers_tag_waived(child_data)
@@ -371,6 +398,7 @@ def _unproven_composite_children(
     *,
     store_ids: frozenset[str] | None = None,
     assumed_done: frozenset[str] = frozenset(),
+    resolve: Callable[[str], dict | None] | None = None,
     _seen: set[str] | None = None,
 ) -> list[str]:
     """Return the ids of ``covered_by`` children that fail to prove a composite done.
@@ -439,7 +467,7 @@ def _unproven_composite_children(
             continue
         seen.add(child_id_str)
         live, child_unproven = _judge_child(
-            child_id_str, ac_root, all_covered_ids, store_ids, seen, assumed_done
+            child_id_str, ac_root, all_covered_ids, store_ids, seen, assumed_done, resolve
         )
         live_children += live
         unproven.extend(child_unproven)
@@ -547,6 +575,7 @@ def _verify_composite_eligible(
     ac_status_map: dict[str, dict],
     all_tags: list[dict],
     dangling_tags: list[dict],
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Require coverage and passing test outcomes for every leaf descendant.
 
@@ -609,7 +638,7 @@ def _verify_composite_eligible(
     linked_tests = [test for tests in per_child_tests.values() for test in tests]
     py_linked, ts_linked = _split_linked_tests_by_language(linked_tests)
     py_passing, py_failing, pytest_results, incomplete_reason = _run_python_test_phase(
-        ac_id, py_linked
+        ac_id, py_linked, proof_run
     )
     if incomplete_reason is not None:
         return {
@@ -622,7 +651,7 @@ def _verify_composite_eligible(
         }
 
     try:
-        ts_passing, ts_failing = _run_ts_test_phase(ts_linked)
+        ts_passing, ts_failing = _run_ts_test_phase(ts_linked, proof_run)
     except JsRunnerUnavailable as exc:
         return {
             "eligible": False,
@@ -677,3 +706,5 @@ def _verify_composite_eligible(
 #   existing key, reason text or eligibility changed.
 #   (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
 # - 2026-12-24 12:00 [python-coder]: ACD-600c-1: a deprecated child is no longer a live child on either composite path; assumed_done lets the roll-up judge before a record is written. (#TICKETLESS reason=acd-600c-1-ac-driven-no-ticket-file)
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added covered_ids_in_text so the hook and the run-wide proof share one covers rule. (#TICKETLESS reason=acd-600c-2-review-fix)

@@ -47,9 +47,12 @@ import sys
 import tokenize
 import types
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -390,6 +393,7 @@ def verify_done_eligible(
     *,
     ac_root: Path,
     test_root: Path,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 
@@ -400,10 +404,15 @@ def verify_done_eligible(
         ac_id: The AC identifier string to evaluate.
         ac_root: Root directory of the AC YAML store.
         test_root: Root directory to scan for ``# covers:`` tags.
+        proof_run: Optional ``ProofRun``, handed on unchanged.
 
     Returns:
         Eligibility verdict dict; see ``done_proof.verify_done_eligible``.
     """
     from done_proof import verify_done_eligible as _impl  # noqa: PLC0415
 
-    return _impl(ac_id, ac_root=ac_root, test_root=test_root)
+    return _impl(ac_id, ac_root=ac_root, test_root=test_root, proof_run=proof_run)
+
+# DECISION HISTORY
+# ================================================================================
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: the verify_done_eligible wrapper hands proof_run on unchanged. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)

@@ -23,6 +23,7 @@ import json
 import re
 import sys
 import tokenize
+from collections.abc import Callable
 from pathlib import Path
 
 from test_enforcement import COVERS_TAG_RE, covers_ids_from_match, read_tag_lines
@@ -178,7 +179,9 @@ def _scan_test_file_for_all_tags(py_file: Path) -> tuple[list[dict], dict[str, i
     return tags, def_linenos
 
 
-def _scan_test_file_report(py_file: Path) -> tuple[list[dict], dict[str, int], list[dict], bool]:
+def _scan_test_file_report(
+    py_file: Path, on_text: Callable[[str], None] | None = None
+) -> tuple[list[dict], dict[str, int], list[dict], bool]:
     """Single read + single scan of *py_file* for BOTH tag axes plus malformed tags.
 
     BP-1100g-3 "ONE SCANNER, TWO AXES": this is the single location that
@@ -195,6 +198,8 @@ def _scan_test_file_report(py_file: Path) -> tuple[list[dict], dict[str, int], l
 
     Args:
         py_file: Path to the Python source file to scan.
+        on_text: Optional receiver of the file's text, so a caller that needs
+            the text too does not read the file a second time.
 
     Returns:
         ``(tags, def_linenos)`` where ``tags`` is a list of dicts, one per
@@ -220,6 +225,8 @@ def _scan_test_file_report(py_file: Path) -> tuple[list[dict], dict[str, int], l
             file=sys.stderr,
         )
         return [], {}, [], False  # reported as unscannable, never as "zero tags"
+    if on_text is not None:
+        on_text("".join(lines))
 
     def_linenos: dict[str, int] = {}
     for lineno, line in enumerate(lines, 1):
@@ -295,7 +302,9 @@ def _scan_single_test_file(py_file: Path) -> list[dict]:
     return [tag for tag in tags if tag["tag_type"] == "covers"]
 
 
-def _scan_single_ts_file(ts_file: Path) -> list[dict]:
+def _scan_single_ts_file(
+    ts_file: Path, on_text: Callable[[str], None] | None = None
+) -> list[dict]:
     """Scan one TypeScript/TSX file for ``// covers:`` tags.
 
     Unlike Python scanning, there is no ``def test_`` enclosing function
@@ -306,6 +315,7 @@ def _scan_single_ts_file(ts_file: Path) -> list[dict]:
 
     Args:
         ts_file: Path to the TypeScript or TSX source file to scan.
+        on_text: Optional receiver of the file's text.
 
     Returns:
         List of tag dicts with keys: ``ac_id``, ``location`` (``"<file>:<lineno>"``),
@@ -322,6 +332,8 @@ def _scan_single_ts_file(ts_file: Path) -> list[dict]:
             file=sys.stderr,
         )
         return results
+    if on_text is not None:
+        on_text("".join(lines))
     for lineno, line in enumerate(lines, 1):
         tag_match = COVERS_TAG_RE.search(line)
         if tag_match:
@@ -342,7 +354,9 @@ def _scan_test_root_for_covers_tags(test_root: Path) -> list[dict]:
     return _scan_test_root_report(test_root)[0]
 
 
-def _scan_test_root_report(test_root: Path) -> tuple[list[dict], list[dict], list[str]]:
+def _scan_test_root_report(
+    test_root: Path, on_text: Callable[[str], None] | None = None
+) -> tuple[list[dict], list[dict], list[str]]:
     """Scan all test files under *test_root* for covers tags (one parse per file).
 
     Scans both Python (``*.py``) and TypeScript/TSX (``*.ts``, ``*.tsx``) files.
@@ -352,6 +366,7 @@ def _scan_test_root_report(test_root: Path) -> tuple[list[dict], list[dict], lis
 
     Args:
         test_root: Root directory to search recursively for test files.
+        on_text: Optional receiver of the text of every file that was read.
 
     Returns:
         ``(tags, malformed, unscannable)``: flat tag dicts (``ac_id``,
@@ -373,14 +388,14 @@ def _scan_test_root_report(test_root: Path) -> tuple[list[dict], list[dict], lis
         return results, malformed, unscannable
     for py_file in py_files:
         if not _is_excluded_path(py_file):
-            tags, _defs, bad, parsed = _scan_test_file_report(py_file)
+            tags, _defs, bad, parsed = _scan_test_file_report(py_file, on_text)
             results.extend(t for t in tags if t["tag_type"] == "covers")
             malformed.extend(bad)
             if not parsed:
                 unscannable.append(str(py_file))
     for ts_file in list(ts_files) + list(tsx_files):
         if not _is_excluded_path(ts_file):
-            results.extend(_scan_single_ts_file(ts_file))
+            results.extend(_scan_single_ts_file(ts_file, on_text))
     return results, malformed, unscannable
 
 
@@ -592,3 +607,4 @@ def find_unrecognised_angle_tags(records: list[dict]) -> list[dict]:
                     }
                 )
     return unrecognised
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: The tree scan can hand each file's text to a caller, so it is read once. (#TICKETLESS reason=acd-600c-2-review-fix)

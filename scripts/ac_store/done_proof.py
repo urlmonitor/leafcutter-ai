@@ -67,7 +67,7 @@ ARCHITECTURE: Subprocess-invoking utility.  Scans the test tree for covers tags
             │       │       └── _parse_pytest_verbose_output(stdout)
             │       └── _classify_outcomes(py_linked, pytest_results)
             │               └── _find_nodeid_for_test(func, basename, results)
-            └── [ts path] _run_ts_test_phase(ts_linked)
+            └── [ts path] _run_ts_test_phase(ts_linked, proof_run)
             │       └── _discover_project_dir(ts_files) → project_dir
             │       └── run_vitest_and_parse(ts_files, project_dir=…)
             │       └── _classify_ts_outcomes(ts_linked, vitest_results)
@@ -169,6 +169,10 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # Import the single shared covers-tag seam (BO-2500e-1).
 # test_enforcement lazily imports done_proof inside a function body,
@@ -215,6 +219,7 @@ from pytest_outcome_reader import (  # TQ-500g-4: the ONE shared reading of a py
 # docstring), so loading it here never re-enters this module while it is
 # still mid-definition.
 from _done_proof_phase_helpers import (
+    VitestOutcomes,
     _build_abs_path_map, _build_ac_status_map,
     _build_failure_reason,
     _build_raw_results_from_json,
@@ -452,20 +457,12 @@ def run_vitest_and_parse(
     cmd = _build_vitest_command(vitest_bin, abs_by_original, test_files)
 
     proc = _execute_vitest(cmd, project_dir_abs)
-    if proc is None:
-        return {str(f): "FAILED" for f in test_files}
-
-    data = _parse_vitest_stdout(proc.stdout)
-    if data is None:
-        return {str(f): "FAILED" for f in test_files}
-
-    raw_results = _build_raw_results_from_json(data)
+    data = None if proc is None else _parse_vitest_stdout(proc.stdout)
+    raw_results = {} if data is None else _build_raw_results_from_json(data)
 
     # Fail-closed: any requested file absent from JSON output → FAILED.
     # Keyed by the caller's original path spelling; matched by absolute path.
-    return {
-        str(f): raw_results.get(abs_by_original[str(f)], "FAILED") for f in test_files
-    }
+    return VitestOutcomes(abs_by_original, raw_results)
 
 
 # Internal helpers - I/O layer
@@ -482,7 +479,11 @@ def run_vitest_and_parse(
 # Moved verbatim, no behaviour change.
 
 
-def _run_pytest_and_parse(test_files: list[Path], linked_functions: tuple[str, ...] = ()) -> dict[str, str]:
+def _run_pytest_and_parse(
+    test_files: list[Path],
+    linked_functions: tuple[str, ...] = (),
+    selection: list[str] | None = None,
+) -> dict[str, str]:
     """Execute pytest on *test_files* and return ``{nodeid: outcome}``.
 
     Runs ``python -m pytest -v --tb=no --no-header`` on the given files as a
@@ -570,6 +571,8 @@ def _run_pytest_and_parse(test_files: list[Path], linked_functions: tuple[str, .
     Args:
         test_files: Absolute paths to Python test files to execute.
         linked_functions: Bare names of the linked test functions.
+        selection: Pytest selection argv to use instead of the one derived
+            from *linked_functions* (the run-wide proof narrows further).
 
     Returns:
         Dict mapping pytest nodeid strings to outcome strings.  Returns an
@@ -581,7 +584,9 @@ def _run_pytest_and_parse(test_files: list[Path], linked_functions: tuple[str, .
     if not test_files:
         return {}
     cmd = [*resolve_for_files(test_files).argv, "-m", "pytest", "-v", "--tb=no", "--no-header"]
-    cmd.extend([*_manual_opt_in_args(linked_functions), *(str(f) for f in test_files)])
+    if selection is None:
+        selection = _manual_opt_in_args(linked_functions)
+    cmd.extend([*selection, *(str(f) for f in test_files)])
     child_env = {**os.environ, "AC_ENFORCE_STRICT": "1"}
     timeout_seconds = _resolve_pytest_timeout_seconds(test_files)
     try:
@@ -782,6 +787,7 @@ def verify_done_eligible(
     ac_root: Path,
     test_root: Path,
     reachability_spec: dict | None = None,
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Run :func:`_verify_done_eligible` and add the tag-scan report to its verdict.
 
@@ -791,10 +797,14 @@ def verify_done_eligible(
     distinct from ``dangling_tags``; informational, never changes ``eligible``)
     and ``unscannable_files`` (paths of test files that failed to parse).
     """
-    tags, malformed, unscannable = _scan_test_root_report(test_root)
+    if proof_run is None:
+        tags, malformed, unscannable = _scan_test_root_report(test_root)
+    else:
+        proof_run.require(ac_root, test_root)  # ACD-600c-2-i
+        tags, malformed, unscannable = proof_run.tag_report()
     verdict = _verify_done_eligible(
         ac_id, ac_root=ac_root, test_root=test_root,
-        reachability_spec=reachability_spec, all_tags=tags,
+        reachability_spec=reachability_spec, all_tags=tags, proof_run=proof_run,
     )
     return {**verdict, "malformed_tags": malformed, "unscannable_files": unscannable}
 
@@ -806,6 +816,7 @@ def _verify_done_eligible(
     test_root: Path,
     reachability_spec: dict | None = None,
     all_tags: list[dict],
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Check whether *ac_id* is eligible to be marked done via covers-tag linkage.
 
@@ -947,7 +958,7 @@ def _verify_done_eligible(
     """
     # BP-100n-4: orchestration only; each phase lives in a helper above
     # (see the DECISION HISTORY entry at the bottom of this module).
-    ac_status_map = _build_ac_status_map(ac_root)
+    ac_status_map = _build_ac_status_map(ac_root) if proof_run is None else proof_run.status_map()
     dangling_tags = _collect_dangling_tags(all_tags, ac_status_map)
     retired = _retired_verdict(ac_id, ac_status_map, dangling_tags)  # ACS-900d-4
     if retired is not None:
@@ -960,6 +971,7 @@ def _verify_done_eligible(
             ac_status_map=ac_status_map,
             all_tags=all_tags,
             dangling_tags=dangling_tags,
+            proof_run=proof_run,
         )
 
     # Split linked tests by language: .py → pytest path; .ts/.tsx → vitest path.
@@ -977,7 +989,7 @@ def _verify_done_eligible(
 
     # --- Python path ---
     py_passing, py_failing, pytest_results, incomplete_reason = _run_python_test_phase(
-        ac_id, py_linked
+        ac_id, py_linked, proof_run
     )
     if incomplete_reason is not None:
         return {
@@ -991,7 +1003,7 @@ def _verify_done_eligible(
     # --- TypeScript/JavaScript path (BO-2500e-2 / BO-2500e-4-i) ---
     # Only invoked when ≥1 linked .ts/.tsx test exists.
     try:
-        ts_passing, ts_failing = _run_ts_test_phase(ts_linked)
+        ts_passing, ts_failing = _run_ts_test_phase(ts_linked, proof_run)
     except JsRunnerUnavailable as exc:
         return {
             "eligible": False,
@@ -1138,3 +1150,6 @@ def _verify_done_eligible(
 #   sibling and reuse Python/TypeScript phases. Child coverage stays mandatory;
 #   TS children no longer enter pytest. Keep the re-export and runner seams.
 #   (#TICKETLESS reason=user-authorized-composite-proof-ci-repair)
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: The leaf path hands proof_run to the TS phase too; run_vitest_and_parse returns VitestOutcomes. (#TICKETLESS reason=acd-600c-2-review-fix)
+# - 2026-12-24 20:00 [python-coder]: _run_pytest_and_parse takes an explicit selection for the run-wide proof. (#TICKETLESS reason=acd-600c-2-second-review-fix)
