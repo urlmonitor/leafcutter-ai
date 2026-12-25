@@ -132,6 +132,9 @@ def main(argv: list[str], *, install_root: Path) -> int:
         f"invocation {invocation.id}: resolved and wrote {len(files)} proposal(s) to "
         f"{output_dir}; provider '{provider}', {diagnostic}\n"
     )
+    notes = (result.output_payload or {}).get("anomalies")
+    for note in notes if isinstance(notes, list) else []:
+        sys.stderr.write(f"anomaly: {note}\n")
     _print_receipt("completed", provider, files, None)
     return _EXIT_SUCCESS
 
@@ -139,6 +142,8 @@ def main(argv: list[str], *, install_root: Path) -> int:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: A completed run's anomalies are printed to stderr.
+#   (#DK-700a-5-x)
 # - 2026-12-24 [python-coder]: Commands other than 'agent' go to the run command.
 #   (#DK-900e-2)
 # - 2026-12-21 [python-coder]: The stderr diagnostic line now reports the

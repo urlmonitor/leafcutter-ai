@@ -1,0 +1,120 @@
+id: DK-700f-4-vii
+title: "Leave the pre-node and post-validator hook time out of the specialist's time limit"
+component: decision-kernel
+components:
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a graph built by the generic factory around the shared runner, whose admitted
+    assignment carries a time limit (limits.seconds) measured from admission, and whose
+    configuration declares a pre-node hook and a post-validator hook (in the BA lint loop:
+    the AC store snapshot clone and the draft stage-and-lint),
+  When  the pre-node hook or the post-validator hook takes longer than the remaining
+    time limit while admission plus the one provider call stay within it,
+  Then  the run is not rejected as over time: the wall-clock time spent in the pre-node
+    and post-validator hook phases is left out of the limit before the candidate is
+    validated, so the provider keeps the full time it was told it had at admission,
+  And   a provider call that by itself exceeds the time limit is still rejected with
+    'Assignment time limit exceeded',
+  And   the bug symptom ("limits.seconds is measured from admission (runner.admit_assignment sets started = monotonic(); runner.validate_candidate rejects with 'Assignment time limit exceeded' when monotonic() - admitted.started >= limits.seconds). In the BA lint loop the pre-node hook clones the AC store snapshot (ba_lint/ac_snapshot.py) and the post-validator hook stages and lints the draft (ba_lint/ac_lint.py), both inside that window, so the loop's own checks spend the specialist's time limit and a correct draft can be rejected as over time, while the provider was told at admission it had the full remaining time. Known issue: docs/known-issues/decision-kernel/resolved/resolved-low-ki-dk-20261223-time-limit-counts-snapshot-and-lint.md") must not occur
+depends_on:
+  - DK-700f-4
+doc_links:
+  - path: kernel/standalone_agent/graph/factory.py
+    relationship: modifies
+    status: exists
+    relevance: >-
+      THE EDIT SURFACE. run() fires the pre-node and post-validator hooks inside the
+      admission-to-validation window and calls stages.validate() without excluding them.
+  - path: kernel/standalone_agent/runner.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      admit_assignment sets started = monotonic(); validate_candidate enforces
+      limits.seconds against it. No edit expected.
+  - path: docs/known-issues/decision-kernel/resolved/resolved-low-ki-dk-20261223-time-limit-counts-snapshot-and-lint.md
+    relationship: related
+    status: exists
+    relevance: "The known issue this criterion closes."
+declared_files:
+  - path: kernel/standalone_agent/graph/factory.py
+    state: existing
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - >-
+    Measure the pre-node and post-validator hook phases with time.monotonic() inside
+    run() and exclude that duration before stages.validate(); for _RunnerStages move the
+    admitted start later (dataclasses.replace(self.admitted, started=self.admitted.started
+    + seconds)); for _InjectedStages the exclusion is a no-op.
+  - Do not change runner.py, do not add a separate budget, and do not exclude the preparation phase.
+  - Tests must simulate slow hooks with a patched clock, never a real sleep.
+delivers_to: null
+expects_from: null
+test_spec:
+  - name: test_dk_700f_4_vii_slow_pre_node_hook_is_not_counted_against_time_limit
+    target_dir: unit_tests/standalone_agent/dk_700f_4/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      With a patched monotonic clock, a pre-node hook advances the clock past
+      limits.seconds while admission plus the provider call stay within it; the run is
+      not rejected with 'Assignment time limit exceeded'. NAMED MUTATION: drop the
+      exclusion of the hook duration; this test must go RED.
+    proves_clause: "the run is not rejected as over time: the wall-clock time spent in the pre-node and post-validator hook phases is left out of the limit before the candidate is validated, so the provider keeps the full time it was told it had at admission"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: false
+  - name: test_dk_700f_4_vii_slow_post_validator_hook_is_not_counted_against_time_limit
+    target_dir: unit_tests/standalone_agent/dk_700f_4/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Same as above with the post-validator hook advancing the patched clock past the
+      limit; the run is not rejected as over time.
+    proves_clause: "the run is not rejected as over time: the wall-clock time spent in the pre-node and post-validator hook phases is left out of the limit before the candidate is validated, so the provider keeps the full time it was told it had at admission"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: false
+  - name: test_dk_700f_4_vii_provider_call_over_limit_is_still_rejected
+    target_dir: unit_tests/standalone_agent/dk_700f_4/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: >-
+      With fast hooks and a provider call that advances the patched clock past
+      limits.seconds, the run is still rejected with 'Assignment time limit exceeded'.
+    proves_clause: "a provider call that by itself exceeds the time limit is still rejected with 'Assignment time limit exceeded'"
+    code_file: kernel/standalone_agent/graph/factory.py
+    to_be_created: false
+    must_catch:
+      - "exclude the provider call duration as well"
+      - "the gate always allows"
+test_rationale: |
+  The defect is wall-clock accounting, so the proof patches the monotonic clock instead
+  of sleeping: deterministic and fast on every platform. The two hook tests show each
+  excluded phase separately; the provider-over-limit test guards against an exclusion that
+  is too wide and would disable the time limit altogether.
+origin_agent: BrainCandy
+created: 2026-12-24
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/standalone_agent/dk_700f_4/test_dk_700f_4_vii_time_limit_excludes_hooks.py
+implemented_by:
+  - kernel/standalone_agent/graph/factory.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Authored by /quick-fix. Root cause: graph/factory.py run() fires the pre-node and post-validator hooks inside the single admission-to-validation wall-clock window and never excludes their duration from the limit. Fix (chosen): in run(), measure the wall-clock time spent in the pre-node and post-validator hook phases with time.monotonic() and leave it out of the limit before stages.validate(): for _RunnerStages, move the admitted run's start later by that duration (self.admitted = dataclasses.replace(self.admitted, started=self.admitted.started + seconds)); _InjectedStages has no time limit, so its exclusion is a no-op. Do not change runner.py, do not add a separate budget, do not exclude the 'preparation' phase. Tests: a pre-node or post-validator hook that takes longer than limits.seconds (simulate with a patched clock, not a real sleep) no longer causes 'Assignment time limit exceeded' when admission plus the provider call stay within the limit; a provider call that itself exceeds the limit is still rejected as over time..
+
+  PLACEMENT: an L3 technical constraint on DK-700f-4 (the generic factory whose run()
+  owns the hook phases). DK-700f already holds 5 L2 children (the cap), so no new L2 was
+  added. The id DK-700f-4-vi is skipped on purpose: it was used earlier and its content
+  moved to DK-700d-3-ii, so reusing it would be ambiguous in history.

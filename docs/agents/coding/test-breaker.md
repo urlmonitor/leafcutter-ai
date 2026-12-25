@@ -3,7 +3,7 @@ title: 'Agent Reference: test-breaker'
 type: reference
 status: active
 created: 2026-10-14
-last_updated: 2026-10-14
+last_updated: 2026-12-25
 components:
 - testing_quality
 related_docs:
@@ -59,6 +59,15 @@ alterations manifest. The runner (TQ-500g-1-i) then applies each alteration.
 - Read-only: no Write, Edit, Bash, Agent or search tools; `requires_verification: false`, `permits_shell: false`.
 - Never runs tests and never says whether a test would catch a wrong version; the runs decide.
 - Reply carries no diff, no altered copy and no outcome claim.
+
+## Standalone Run
+
+`leafcutter agent run test-breaker` takes `work_key`, `requirement_ids` and `wrong_versions` (the
+`to_prepare` items of the writer's `list` step) and writes the reply to `decision.json`. One bad
+entry refuses the whole reply.
+
+A standalone run has no sub-reviewers, no research agent and no second opinion. It sees the named
+in-scope files only, never a test file.
 
 ## 6. See Also
 

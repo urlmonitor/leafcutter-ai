@@ -100,7 +100,7 @@ def _rmtree(path: Path) -> None:
             shutil.rmtree(path, onexc=_chmod_retry)
         else:
             shutil.rmtree(path, onerror=_chmod_retry)
-    except OSError as exc:
+    except (OSError, TypeError) as exc:  # 3.12+ on POSIX reports os.open, which the retry cannot call
         _LOG.warning("the base export %s could not be removed: %s", path, exc)
 
 
@@ -306,4 +306,6 @@ def run_checks(root: Path, base_sha: str, pairs: list[tuple[str, str]], test_roo
 # - 2026-12-09 [python-coder/TQ-500g-3-v]: _rmtree passed onexc=, which only
 #   exists on Python 3.12+; on 3.11 the TypeError escaped and crashed the check.
 #   It now passes onexc where shutil.rmtree has it, else onerror.
+# - 2026-12-25 [python-coder]: _rmtree also catches the TypeError of the retry when 3.12+ reports os.open.
+#   (#fast-lane/TQ-500g-1-xxvii)
 # ====================================================================

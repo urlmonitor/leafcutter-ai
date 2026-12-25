@@ -11,7 +11,7 @@ components:
 related_docs:
   - docs/known-issues/decision-kernel.md
   - docs/architecture/components/decision-kernel.md
-  - docs/known-issues/decision-kernel/open-low-ki-dk-20261223-time-limit-counts-snapshot-and-lint.md
+  - docs/known-issues/decision-kernel/resolved/resolved-low-ki-dk-20261223-time-limit-counts-snapshot-and-lint.md
 ---
 
 # KI-DK-20261223-manifest-conflict-after-publish-leaves-a-false-accepted — publish, then raise, then a false "accepted"
