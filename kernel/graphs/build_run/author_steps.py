@@ -1,0 +1,183 @@
+"""
+MODULE: kernel.graphs.build_run.author_steps
+GOAL: The four model steps of the build: write the failing tests, implement, review and
+    prepare the wrong versions.
+BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Only these steps cost anything. A role proposes;
+    this code checks the workspace again and writes exactly the proposed files.
+ARCHITECTURE: Each function takes (env, state) and returns a state update. A redraft first
+    takes back the previous draft's files: the test writer may not replace an existing file.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from kernel.graphs import runtime
+from kernel.graphs.build_run import models, scripts
+from kernel.graphs.build_run.request import StageStop
+from kernel.graphs.build_run.state import AC_ROOT, BuildState, RunEnv
+from kernel.graphs.build_run.tree import Ledger, read_bytes
+from kernel.standalone_agent.families.build_paths import is_permitted
+
+_FINDINGS = ("high_findings", "medium_findings")
+#: One record per preparer reply that could not be used; only these call for a new reply.
+REJECTED = "wrong_version_reply_rejected"
+
+
+def _ledger(env: RunEnv, state: BuildState) -> Ledger:
+    return Ledger(env.run_dir, Path(state["workspace"]))
+
+
+def _assignment(state: BuildState) -> dict[str, Any]:
+    """What both build specialists are given about the requirement."""
+    requirement = state["requirement"]
+    return {"ac": state["ac_id"], "component": requirement["component"],
+            "criteria": requirement["criteria"]}
+
+
+def _apply(env: RunEnv, state: BuildState, node: str, attempt: int,
+           names: list[str]) -> list[str]:
+    """Write the proposed files into the workspace, after checking it again."""
+    ledger = _ledger(env, state)
+    ledger.verify(node)
+    for name in names:
+        data = read_bytes(models.draft_of(env, node, attempt, name))
+        if data is None:
+            raise StageStop(node, kind="output_rejected", code="proposal_missing",
+                            remedy=f"the proposal names {name} but holds no such file")
+        if not is_permitted(Path(state["workspace"]), name):
+            raise StageStop(node, kind="output_rejected", code="proposal_not_permitted",
+                            remedy=f"no role may propose {name}")
+        ledger.write(node, name, data)
+    return sorted(names)
+
+
+def _take_back(ledger: Ledger, node: str, paths: list[str]) -> None:
+    """Remove the previous draft before the next one, unless someone else changed it."""
+    left = ledger.take_back(node, paths)
+    if left:
+        raise StageStop(node, kind="workspace", code="run_files_changed", remedy=(
+            f"the earlier draft was changed by someone else: {', '.join(left)}"))
+
+
+def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Model step: the test writer proposes the tests; a redraft also gets the gate's answer."""
+    node = "write_failing_tests"
+    attempt = state.get("test_attempt", 0) + 1
+    ledger = _ledger(env, state)
+    if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
+        ledger.verify(node)
+        if attempt > 1:
+            _take_back(ledger, node, state["test_files"])
+    keys = ("requirement", "red_gate_answer") if attempt > 1 else ("requirement",)
+    payload = models.run(env, state, node, "test-writer", keys,
+                         {**_assignment(state), "targets": state["declared"]}, attempt=attempt)
+    names = _apply(env, state, node, attempt, list(payload["tests"]))
+    return {"test_attempt": attempt, "test_files": names}
+
+
+def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Model step: the coder proposes the change; a redraft also gets the gate's answer."""
+    node = "implement"
+    attempt = state.get("code_attempt", 0) + 1
+    ledger = _ledger(env, state)
+    if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
+        ledger.verify(node)
+        if attempt > 1:
+            _take_back(ledger, node, [name for name in state["changed_files"]
+                                      if name not in state["test_files"]])
+    keys = ("requirement", "test_files", *(("code_gate_answer",) if attempt > 1 else ()))
+    payload = models.run(env, state, node, "python-coder", keys, {
+        **_assignment(state), "targets": state["sources"],
+        "supplied_tests": state["test_files"]}, attempt=attempt)
+    names = _apply(env, state, node, attempt, list(payload["files"]))
+    return {"code_attempt": attempt, "changed_files": sorted({*state["test_files"], *names})}
+
+
+def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Model step: the reviewer judges the whole change; no verdict halts the run."""
+    node = "review"
+    attempt = state.get("review_attempt", 0) + 1
+    ledger = _ledger(env, state)
+    ledger.verify(node)
+    while _without_verdict(env, node, attempt):
+        attempt += 1
+    verdict = models.run(env, state, node, "pr-reviewer", ("requirement", "changed_files"),
+                         {"ac": state["ac_id"], "base": "origin/main"}, attempt=attempt)
+    if verdict.get("verdict_obtained") is not True:
+        raise StageStop(node, kind="output_rejected", code="review_no_verdict",
+                        model_called=False,
+                        remedy=f"no review verdict: {verdict.get('message') or 'no reason'}")
+    high, medium = (list(verdict.get(key) or []) for key in _FINDINGS)
+    if high:
+        raise StageStop(node, kind="output_rejected", code="review_findings",
+                        restartable=False, step_answer="\n".join(high), remedy=(
+                            f"the review found: {' | '.join(high)}. The built files stay "
+                            "uncommitted in the workspace."))
+    return {"review_attempt": attempt, "findings": medium}
+
+
+def _without_verdict(env: RunEnv, node: str, attempt: int) -> bool:
+    """Whether that attempt already answered without a verdict, so a new one is wanted."""
+    done = runtime.completed_step(env.store, env.run_id, node, attempt)
+    if done is None:
+        return False
+    return (done.output or {}).get("payload", {}).get("verdict_obtained") is not True
+
+
+def _owed(env: RunEnv, state: BuildState, node: str) -> list[Mapping[str, Any]]:
+    """The wrong versions still to prepare; one already pinned to this work is replayed free."""
+    root = Path(state["workspace"])
+    done = scripts.call(env, node, scripts.WV_WRITER, [
+        "list", "--work-key", state["ac_id"], "--ac-ids", state["ac_id"],
+        "--ac-root", str(root / AC_ROOT), "--test-root", str(root), "--base-ref", "HEAD"],
+        cwd=root)
+    listed = scripts.answer_of(node, scripts.WV_WRITER, done)
+    if done.exit_code != 0 or listed.get("error") is not None:
+        raise StageStop(node, kind="step_answer", code="wrong_version_list_failed",
+                        remedy=f"the wrong versions cannot be listed: {listed.get('error')}",
+                        step_answer=done.stdout)
+    return list(listed.get("to_prepare") or [])
+
+
+def prepare(env: RunEnv, state: BuildState, attempt: int) -> dict[str, Any] | None:
+    """Ask the preparer for the owed wrong versions; None when nothing is owed, without a call."""
+    node = "prepare_wrong_versions"
+    _ledger(env, state).verify(node)
+    done = runtime.completed_step(env.store, env.run_id, node, attempt)
+    owed: list[Mapping[str, Any]] = []
+    if done is None:
+        owed = _owed(env, state, node)
+    if (done is None and not owed) or (done is not None and done.node_kind == "code"):
+        return None
+    return models.run(env, {**state, "wrong_versions": owed}, node, "test-breaker",
+                      ("requirement", "wrong_versions"), {
+                          "work_key": state["ac_id"], "requirement_ids": [state["ac_id"]],
+                          "wrong_versions": owed}, attempt=attempt)
+
+
+def preparer_attempt(env: RunEnv, state: BuildState) -> int:
+    """Which reply is wanted: a new one after each new draft of the code and each unusable one."""
+    rejected = sum(step.node_id == REJECTED for step in env.store.read_step_runs(env.run_id))
+    return state.get("code_attempt", 1) + rejected
+
+
+def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Model step: the preparer replies the named wrong versions."""
+    attempt = preparer_attempt(env, state)
+    reply = prepare(env, state, attempt)
+    if reply is None:
+        runtime.record_step(env.store, env.run_id, "prepare_wrong_versions", "code",
+                            attempt=attempt)
+    return {"wrong_version_reply": reply, "wrong_version_attempt": attempt}
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-25 12:00 [python-coder]: The four model steps of the build route. (#DK-900b-1)
+# - 2026-12-25 18:00 [python-coder]: A continued run reused the coder's first draft, so a
+#   failed gate could never pass. (#DK-900b-1)
+# ====================================================================

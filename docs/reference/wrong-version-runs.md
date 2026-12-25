@@ -4,7 +4,7 @@ description: "Lookup for the wrong-version runs every build route makes before i
 type: reference
 status: active
 created: 2026-10-23
-last_updated: 2026-12-23
+last_updated: 2026-12-24
 components:
   - testing_quality
   - build_orchestration
@@ -76,7 +76,7 @@ A named version is held per test: a sibling's catch never covers another test. T
 
 | Step | Command and output |
 |---|---|
-| 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], error}`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
+| 1. List | `wrong_version_writer.py list --ac-ids --ac-root --test-root --base-ref` prints `{owed: [{name, files, scope}], to_prepare, decisions, error, reply_file}`. With `--work-key`, `reply_file` is the absolute path (forward slashes) of a new, empty file for this round, `<workspace>/.leafcutter/wrong-version/<work-key>/<round>/reply.json`; that folder ignores itself, so change status never shows it. Without `--work-key`, or when the step failed, it is `null`. `scope` is `declared` or `derived`. A to-run-later extra also carries `blocking: false` and `origin: "to_run_later"`. |
 | 2. Prepare | Agent `test-breaker` (tool `Read` only; never runs tests, never says what would be caught) replies `{work_key, entries: [{name, status: prepared or could_not_prepare, reason, replacements: [{path, old, new}]}], anomalies}`. |
 | 3. Write | `wrong_version_writer.py write --work-key --reply -` writes `<git-dir>/leafcutter/work/<work-key>/alterations.json` and `copies/`, and prints `{written, manifest_path, error, entries, ignored_reply_names, preparer_anomalies, preparer_notice}`. `preparer_notice` is the text that stood before the reply's one JSON object (for example a platform warning), word for word, or `null` when there was none or the step stopped before it read the reply; it never passes or fails the work. A second whole object stops the step (`two answers were found`). Exit 1 when it stops. |
 
@@ -166,7 +166,7 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 
 ## The finish command
 
-`wrong_version_gate.py finish --work-key --reply - [--ac-ids] --ac-root --test-root --base-ref [--record]` is the one command a route runs before commit. Only `--reply -` (stdin) is supported. It prints `{gate_passed, stopped_at, sweep, writer, verdict, pins}` and exits 0 if and only if `gate_passed` is true. Order: `consumer_sweep.py check`, then the writer's `write`, then the runner's `run`, then the writer's `pin` step, which records the work's proven replacements for the next run ([wrong-version-pins.md](wrong-version-pins.md)).
+`wrong_version_gate.py finish --work-key --reply <path or -> [--ac-ids] --ac-root --test-root --base-ref [--record]` is the one command a route runs before commit. `--reply -` reads the reply from stdin; a path reads that file, which is never changed. A path that does not exist, is a folder or cannot be read is refused by name on stderr. An empty file is an empty reply. It prints `{gate_passed, stopped_at, sweep, writer, verdict, pins}` and exits 0 if and only if `gate_passed` is true. Order: `consumer_sweep.py check`, then the writer's `write`, then the runner's `run`, then the writer's `pin` step, which records the work's proven replacements for the next run ([wrong-version-pins.md](wrong-version-pins.md)).
 
 | Case | `gate_passed` | `stopped_at` | `sweep` / `writer` / `verdict` |
 |---|---|---|---|
@@ -174,7 +174,7 @@ The runner prints one JSON object and exits 0 if and only if `gate_passed` is tr
 | Writer did not write a manifest | false | `"write"` | sweep / writer object / null. The runner is not called. |
 | Runner ran, but the pins could not be written | false | `"pin"` | all three objects; `pins` is the pin step's answer or null. A pin-write failure fails the gate (TQ-500g-1-xi). |
 | Runner ran and the pins were written | the verdict's `gate_passed` | `null` | all three objects, plus `pins`. |
-| With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or `--reply` other than `-` | false | `null` | all three null. |
+| With `--record`: invalid ticket key, the earlier `wrong_version.json` cannot be removed, or a `--reply` path that cannot be read (also without `--record`) | false | `null` | all three null. |
 
 **Route halts.** A halt payload carries `gate: "wrong_version_gate"`, `wrong_version_step` and `wrong_version_detail` (the parsed reply verbatim), and a message that starts `Wrong-version <step> step did not pass: <json>` and ends with a route-specific note (for example `No PR is opened.`, `No ticket was dispatched.`, `No phase agent was spawned.`). Two steps use their own message: `batch-serial-check` reads `This ticket owes wrong-version runs but its batch ran in parallel; no wrong-version step ran.`, and the `input-check` at the drive head of `/build-feature` and the single-ticket route reads `Wrong-version inputs are not plain values, no command was run: <json>`. Steps: `input-check` (not on the fast lane), `recover`, `list`, `finish`, and `batch-serial-check` (`/build-feature` and `/build-epic`). `/build-epic` also halts with `gate: "gate_verdict_marker"` and `marker_step` `input-check` or `open`, message `Gate-verdict marker <step> did not pass for <ticket path>: <json>. The ticket-supervisor was not dispatched.` The fast lane releases its claimed ACs on a halt.
 

@@ -17,7 +17,8 @@
     "author_test_design": {"allowance_tokens": 120000},
     "write_failing_tests": {"allowance_tokens": 120000},
     "implement": {"allowance_tokens": 110000},
-    "review": {"allowance_tokens": 120000}
+    "review": {"allowance_tokens": 120000},
+    "prepare_wrong_versions": {"allowance_tokens": 120000}
   },
   "provider_overhead_tokens": {
     "scripted": 0,
