@@ -97,6 +97,8 @@ amended_by:
 superseded_by: null
 covered_by:
 - DK-900f-2-i
+- DK-900f-2-ii
+- DK-900f-2-iii
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
