@@ -23,6 +23,7 @@ from kernel.persistence.base import (
     StepRun,
     SubmissionRecord,
     aggregate_gaps,
+    with_raised_revision,
 )
 
 ARTIFACT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -88,9 +89,10 @@ class MemoryRunStore:
 
     def compare_and_update(self, record: RunRecord, expected_revision: int) -> bool:
         """Replace the record only if the stored state_revision equals expected_revision."""
-        if self.get_run(record.run_id).state_revision != expected_revision:
+        replaced = self.get_run(record.run_id)
+        if replaced.state_revision != expected_revision:
             return False
-        self._runs[record.run_id] = record
+        self._runs[record.run_id] = with_raised_revision(record, replaced)
         return True
 
     def list_run_ids(self) -> list[str]:
@@ -189,6 +191,8 @@ class MemoryArtifactStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: compare_and_update raises state_revision by the file store's
+#   rule. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Step-run records, as the file store keeps them. (#DK-900d-1)
 # - 2026-12-24 [python-coder]: list_run_dirs for the run list. (#DK-900e-2-ii)
 # - 2026-10-01 20:00 [python-coder]: record_submission reports whether it created the entry and

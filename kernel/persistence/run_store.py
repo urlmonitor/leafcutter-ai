@@ -34,6 +34,7 @@ from kernel.persistence.base import (
     StepRun,
     StoredInteraction,
     SubmissionRecord,
+    with_raised_revision,
 )
 from kernel.persistence.fsutil import (
     append_line,
@@ -136,12 +137,15 @@ class FileRunStore:
         """Replace the record only if the stored state_revision equals expected_revision.
 
         Returns:
-            bool: True if written, False if the stored revision differs (caller is stale).
+            bool: True if written with a raised state_revision, False if the stored revision
+            differs (caller is stale).
         """
         with self._run_locked(record.run_id):
-            if self.get_run(record.run_id).state_revision != expected_revision:
+            replaced = self.get_run(record.run_id)
+            if replaced.state_revision != expected_revision:
                 return False
-            atomic_write_bytes(self._run_file(record.run_id), _dump(record))
+            stored = with_raised_revision(record, replaced)
+            atomic_write_bytes(self._run_file(record.run_id), _dump(stored))
             return True
 
     def list_run_dirs(self) -> list[str]:
@@ -309,6 +313,8 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: An accepted compare_and_update raises state_revision inside the
+#   locked step. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Step-run records, one atomic file each. (#DK-900d-1)
 # - 2026-12-24 [python-coder]: Run directory listing, a strict event read and the recorded
 #   outcome, so a run with a broken record is named instead of left out. (#DK-900e-2-ii)
