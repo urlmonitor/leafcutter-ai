@@ -1,0 +1,212 @@
+id: ACD-600c-1-ii
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "A retired child neither blocks a parent nor finishes it"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L1 parent BO-9500a has the live child BO-9500a-1, done and proven, the
+    deprecated child BO-9500a-2 at todo, and the child BO-9500a-3 at todo, superseded by the
+    existing live record BO-9600a-1,
+  When the roll-up considers BO-9500a,
+  Then BO-9500a is closed.
+
+  Given the L1 parent BO-9500b, whose only children BO-9500b-1 and BO-9500b-2 are both
+    deprecated and read done,
+  When the roll-up considers BO-9500b,
+  Then the file of BO-9500b is byte-identical to before,
+  And the answer lists BO-9500b as not closed because it has no live child.
+depends_on: [ACD-600c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+  - path: scripts/ac_store/ac_retirement.py
+    state: existing
+  - path: scripts/ac_store/_done_proof_composite.py
+    state: existing
+it_requirements:
+  - >-
+    ac_retirement.is_retired keeps its meaning: a deprecated record is not retired and still
+    owes its own proof (ACS-900d-4). Its existing tests stay unchanged and green.
+  - >-
+    Whether a record counts as a live child of a parent is one shared rule in
+    scripts/ac_store/ac_retirement.py: a retired record and a record with status deprecated
+    do not count, every other record does. The roll-up and both composite paths in
+    _done_proof_composite.py (_judge_child for the commit hook; _resolve_all_child_ids and
+    _has_live_child for the CI proof) use that rule. Otherwise the writer and the commit
+    hook refuse the parent in the first scenario.
+  - >-
+    A deprecated child neither blocks nor proves, on the commit path and on the CI path
+    alike. A parent whose children are all retired or deprecated falls back to its own proof
+    in the shared rule, as it already does for superseded children.
+  - >-
+    The roll-up is stricter in one point: a parent without a live child is not closed, with
+    reason_code no_live_child, even when it has a passing test of its own.
+  - >-
+    A superseded child whose successor is missing, empty or the child itself still counts as
+    a live child.
+  - >-
+    Before the pull request, compare the shared composite verdict of every done parent in
+    the store before and after the change, and list each id whose verdict changed. None was
+    expected on 2026-12-23: no done parent then had a deprecated child.
+test_intent:
+  - clause: "BO-9500a is closed"
+    needs_test: true
+    reason: "The shared composite rule counts a deprecated child as open today, so this closing fails without the change."
+  - clause: "the file of BO-9500b is byte-identical to before"
+    needs_test: true
+    reason: "Two deprecated children that read done could be taken for proof, and only the unchanged file shows they were not."
+  - clause: "the answer lists BO-9500b as not closed because it has no live child"
+    needs_test: true
+    reason: "The reason is computed and must differ from the one for an open child."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Retired is the shared rule of ACS-900d-4 (ac_retirement.py): a superseded record counts
+  as retired only when every named successor exists and none is the record itself.
+
+  IT PO, 2026-12-23. CONFLICT WITH THE CODE, resolved here. The note above calls "retired" the shared rule of
+  ACS-900d-4, but that rule never counts deprecated as retired, and the writer and the commit hook follow it. The approved
+  criteria and ACD-600c ("retired children (superseded, deprecated) do not count") need the deprecated child ignored.
+  Smallest option taken: the judgement of a record itself stays as it is; only the question whether it counts as a child changes.
+  ACS-900d-4-iv speaks of superseded children only and stays true. Checked on 2026-12-23: 7 active parents
+  have a deprecated child; all of them also have an open live child, so no verdict on a done parent changes.
+test_spec:
+  - name: test_command_closes_a_parent_with_deprecated_and_superseded_children
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'test_acd_600c_1_ii.py: the command as a subprocess on BO-9500a (one proven child, one deprecated todo child, one todo child superseded by the existing BO-9600a-1) lists it closed and the file reads done.'
+    proves_clause: BO-9500a is closed
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_commit_and_ci_rollups_ignore_a_deprecated_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: A done parent with a proven, a deprecated todo and a superseded todo child passes check_done_proof.py in precommit, ci-changed and ci (run_all_done_proof_paths of _acs_900d_4_fixtures), and composite_verdicts returns [] and the live child only.
+    proves_clause: BO-9500a is closed
+    code_file: scripts/ac_store/_done_proof_composite.py
+    must_catch:
+      - revert the fix
+      - drop the status deprecated condition
+      - drop the is_retired condition
+      - leave _judge_child unchanged
+      - leave _resolve_all_child_ids unchanged
+  - name: test_a_deprecated_record_is_not_a_child_but_is_not_retired
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The roll-up closes BO-9500a, while the deprecated record itself, set to done without a test, is still refused by check_done_proof.py and is_retired still answers False for it.
+    proves_clause: BO-9500a is closed
+    code_file: scripts/ac_store/ac_retirement.py
+    must_catch:
+      - revert the fix
+      - count deprecated as retired in is_retired
+  - name: test_a_superseded_child_without_a_real_successor_still_blocks
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'With the successor missing, empty or the child itself, the todo child counts as live: BO-9500a is not closed and the child is named.'
+    proves_clause: BO-9500a is closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_a_parent_with_only_deprecated_children_is_never_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500b has its own passing test and two deprecated children that read done and are covered by passing tests: its file is byte-identical after the command.'
+    proves_clause: the file of BO-9500b is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the no_live_child condition
+      - drop the status deprecated condition
+      - the gate always allows
+  - name: test_only_deprecated_children_fall_back_to_own_proof_on_both_paths
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Through check_done_proof.py (precommit, ci-changed, ci): a done parent whose children are all deprecated passes with its own covering test and is refused without one, although the children are done and covered.'
+    proves_clause: the file of BO-9500b is byte-identical to before
+    code_file: scripts/ac_store/_done_proof_composite.py
+    must_catch:
+      - revert the fix
+      - leave _has_live_child unchanged
+      - leave _judge_child unchanged
+      - counts a deprecated done child as proof
+  - name: test_the_reason_is_no_live_child_and_not_open_child
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: not_closed holds BO-9500b with reason_code no_live_child and children []; a control parent with a live todo child answers open_child.
+    proves_clause: the answer lists BO-9500b as not closed because it has no live child
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - scripts/ac_store/parent_rollup.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/ac_parent_id.py
+  - unit_tests/ac_store/test_done_proof_composite.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py
+  - unit_tests/ac_store/test_acs_900d_4_is_retired_predicate.py
+  - unit_tests/commit_guardian/test_acs_900d_4_iv_retired_child_composite.py
+  - unit_tests/commit_guardian/_acs_900d_4_fixtures.py
+file_findings:
+  - file: scripts/ac_store/_done_proof_composite.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It implements both composite paths that decide today that a deprecated child is still a live, open child.
+    decision: null
+  - file: scripts/ac_store/ac_retirement.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the one retirement rule, never counting deprecated as retired, next to which the live-child rule belongs.
+    decision: null
+file_findings_opened_files:
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py

@@ -1,0 +1,225 @@
+id: ACD-600c-5
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "One command names every closable parent in the store and changes nothing"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a store where BO-9500a is todo and all its live children are done and proven,
+  And its parent BO-9500 is todo and has no other open child,
+  And BO-9600a is todo and has the open child BO-9600a-1,
+  And the deprecated parent BO-9700a is todo and all its children are done and proven,
+  When a person runs the check for closable parents,
+  Then it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a
+    is closed,
+  And it states how many open parents it judged,
+  And it ends successfully although it named closable parents,
+  And no file in the store changes.
+
+  Given a store without a closable parent,
+  When a person runs the check,
+  Then it says that no parent is closable and states how many open parents it judged.
+depends_on: [ACD-600c, ACD-600c-2]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/how-to/ac-traceability-store.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/find_closable_parents.py
+    state: to_be_created
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+it_requirements:
+  - >-
+    One command: python scripts/ac_store/find_closable_parents.py [--ac-root DIR]
+    [--test-root DIR]. The defaults are docs/acceptance-criteria and the current directory.
+    It has no option that writes or closes.
+  - >-
+    It uses judge_parent of ACD-600c-2 and has no rule of its own about what is closable.
+    Parents are judged deepest level first, and a parent that would close counts as done for
+    the parents above it.
+  - >-
+    An open parent is an active record that does not read done and has at least one child by
+    the rule of ACD-600c-1-i. The number stated counts exactly these.
+  - >-
+    The whole command is one run in the sense of ACD-600c-2-i: one scan of the store, one
+    scan of the test tree, each test at most once.
+  - >-
+    Output is plain text on stdout: each closable parent with id and path, for a parent that
+    waits for another one the id it follows, then the number judged. Progress goes to
+    stderr, because the tests of many parents can take a long time.
+  - >-
+    Exit 0 when parents were judged, with or without findings. It is not registered as a
+    hook or a CI step.
+  - >-
+    The new file is added to AC_STORE_DEPLOY_MAP in the same change, and the deployed
+    command is run once after a build.
+test_intent:
+  - clause: "it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is closed"
+    needs_test: true
+    reason: "The list and the order in it are computed over the whole store, and a deprecated or blocked parent must not slip in."
+  - clause: "it states how many open parents it judged"
+    needs_test: true
+    reason: "The number shows how much was looked at, and a wrong filter would change it without notice."
+  - clause: "it ends successfully although it named closable parents"
+    needs_test: true
+    reason: "A failing exit code would turn the report into a gate."
+  - clause: "no file in the store changes"
+    needs_test: true
+    reason: "The check must never change a record, and it uses code that can."
+  - clause: "it says that no parent is closable and states how many open parents it judged"
+    needs_test: true
+    reason: "An empty result must still say what was judged, or it looks like a check that did nothing."
+delivers_to: null
+expects_from:
+  - ac_id: ACD-600c-2
+    contract: >-
+      Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+      DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+      closes; with it, it writes nothing, counts the --from records and every parent that
+      would close as done, and fills would_close instead of closed. --only limits closing: a
+      parent outside the list is judged, is never written, and is returned in not_closed
+      with reason_code not_requested when it could have closed. A --from record that is not
+      done is no error: its parent is returned with that child as open_child. One JSON
+      object with the keys closed, would_close, already_done, not_closed and error. closed,
+      would_close and not_closed are lists of objects with id (str), path (str, relative to
+      the AC root, forward slashes) and status (str or null, work_status before the run).
+      would_close and closed entries add closes_with (list[str], the direct children that are
+      finished records of this run, by being named or by closing in it). not_closed entries add
+      reason_code (str), reason (str) and
+      children (list of {id: str, work_status: str or null, listed: bool}, the children that
+      hold it open, else []). already_done is a list[str]. error is null, or a str when the
+      run could not judge anything. Lists are in the order of the climb. Exit 0 when the
+      climb ran, whatever it closed; 1 when nothing could be judged; 2 wrong arguments. In
+      process, same answer: parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path,
+      test_root: Path, report_only: bool = False, only: frozenset[str] | None = None) ->
+      dict, and parent_rollup.judge_parent(parent_id, *, ac_root, test_root,
+      assumed_done=frozenset()) -> dict.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: [ACD-600c-5-i]
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Finds what other routes left open, such as a child closed by hand or by the post-merge
+  hook. It uses the report-only roll-up, so the check and the build routes cannot disagree
+  about which parent is closable. The one-scan rule of ACD-600c-2-i applies to it too.
+
+  It is a report, not a gate: no commit and no CI job depends on its findings.
+  Closing the existing backlog (116 open parents at 6130ee68f, 80 of them pass the shared
+  proof) is a separate change. The check may name fewer than 80, because ACD-600c-1-i and
+  ACD-600c-1-iii are stricter than the shared proof.
+
+  IT PO, 2026-12-23. The name starts with find_ and not check_, because check_ is the form of the blocking hooks.
+  A separate file instead of an option of close_finished_parents.py: a command that changes nothing should not share its entry with one that writes.
+  Declared files do not overlap with ACD-600c-3 and ACD-600c-4.
+test_spec:
+- name: test_cli_names_the_closable_parent_and_the_one_that_follows_it
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Call find_closable_parents.main(argv) in process and also run the file
+    as a subprocess. The AC ids in stdout are exactly BO-9500a and BO-9500 (BO-9600a with an open child
+    and the deprecated BO-9700a are absent), each with its path, and BO-9500''s line names BO-9500a as
+    the one it follows. Also with tests that append to a log outside the store: each linked test ran once.
+    Wrong versions: parents judged without counting the lower one as done; one proof run per parent.'
+  proves_clause: it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is
+    closed
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_it_states_the_number_of_open_parents_judged
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Store with three open parents plus a done parent, a deprecated parent
+    and leaves: the line about judged parents states 3. Wrong version: done, deprecated or childless records
+    are counted.'
+  proves_clause: it states how many open parents it judged
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_findings_still_exit_zero
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Subprocess on the store with closable parents: return code 0, and stdout
+    names them. Wrong version: findings exit 1.'
+  proves_clause: it ends successfully although it named closable parents
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_no_file_in_the_store_changes
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Path list and bytes of the whole store before and after the subprocess
+    are identical while stdout names both parents. Wrong version: the closing form of the roll-up is used.'
+  proves_clause: no file in the store changes
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_no_closable_parent_is_said_with_the_number_judged
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Every open parent has an open child: exit 0, stdout says no parent
+    is closable and states the judged count. Wrong version: empty output.'
+  proves_clause: it says that no parent is closable and states how many open parents it judged
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_deployed_command_judges_parents_from_the_built_layout
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: deployed
+  description: 'File unit_tests/ac_store/test_acd_600c_5.py. Temp store (yaml.safe_dump) and temp test
+    tree with covers-tagged tests. Marked shared_layout_reader, using shared_reference_layout: run .leafcutter/scripts/ac_store/find_closable_parents.py
+    with --ac-root and --test-root on the temp store. No ModuleNotFoundError, same parents named. Wrong
+    version: the file or an import of it is missing from AC_STORE_DEPLOY_MAP.'
+  proves_clause: it names exactly BO-9500a and BO-9500, and says that BO-9500 follows once BO-9500a is
+    closed
+  code_file: scripts/build_phases_ac_store.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+- scripts/ac_store/find_closable_parents.py
+- scripts/build_phases_ac_store.py
+- unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+file_findings:
+- file: scripts/build_phases_ac_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines AC_STORE_DEPLOY_MAP, which decides whether the new command is deployed
+  decision: null
+file_findings_opened_files:
+- scripts/build_phases_ac_store.py

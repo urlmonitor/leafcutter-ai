@@ -19,6 +19,8 @@ criteria: |
         to build the ticket "TICKET-X.md"
       And on "feat-close-x" the ticket "TICKET-X.md" is edited so that every phase it names is
         signed off or not needed, and its source acceptance criterion is "BO-9100a-1"
+      And the parent of "BO-9100a-1", "BO-9100a", has another child that is still open, so
+        the parent rule of ACD-600c-4 adds nothing to the set
       And after the branch was created, main gains a commit M1 that edits the ticket
         "TICKET-Y.md" and the acceptance criterion "BO-9200a-1", both of which stay unfinished
       And the store also holds the ticket "TICKET-Z.md" and the acceptance criterion
@@ -338,7 +340,16 @@ test_rationale: >-
   deploy-manifest trap.
 origin_agent: BrainCandy
 created: 2026-10-15
-amended_by: []
+amended_by:
+  - action: amended
+    agent: BrainCandy
+    date: '2026-12-23'
+    reason: >-
+      Narrow amendment decided by the user. A parent requirement may join the closable set only
+      when its last open child is in the same set, and only when it is found by climbing from
+      that child, never by searching the store. ACD-600c-4 owns that behaviour. Here only the
+      example is made explicit (the parent of BO-9100a-1 keeps another open child), so every
+      scenario still holds as written. Everything else is unchanged.
 superseded_by: null
 covered_by:
   - unit_tests/build_orchestration/test_bo_400e_3_ii_derivation.py
