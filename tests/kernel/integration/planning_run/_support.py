@@ -123,7 +123,7 @@ class Project:
     log_root: Path
     settings: Path
     calls: list[dict[str, Any]] = field(default_factory=list)
-    """Every specialist assignment sent to run_assignment, in order."""
+    """The assignment of every provider call, in order; a refusal before the call adds none."""
     usage: list[dict[str, int]] = field(default_factory=list)
     """The distinct usage attached to each of those calls."""
 
@@ -204,26 +204,39 @@ def _distinct_usage(number: int) -> dict[str, int]:
 
 
 def scenario(project: Project, monkeypatch: Any, **answers: Any) -> None:
-    """Record every specialist call and set the recorded answers of one scenario.
+    """Record every provider call and set the recorded answers of one scenario.
 
-    run_assignment stays the real one. Its result gets a distinct usage per call, because the
-    scripted provider reports zero for everything and a sum of zeros proves nothing.
+    A call is counted where a family's author runs, so an attempt refused before it (the
+    allowance) is not one. run_assignment stays the real one. Its result gets a distinct usage
+    per call, because the scripted provider reports zero for everything and a sum of zeros
+    proves nothing.
     """
     graph()
     from kernel.contracts.capability import Usage
-    from kernel.standalone_agent import graph_node
+    from kernel.standalone_agent import graph_node, providers
     from kernel.standalone_agent.families.planning import family
 
     real = graph_node.run_assignment
+    sending: dict[str, Any] = {}
+
+    def counted(author: Any) -> Any:
+        def call(*inputs: Any) -> Any:
+            project.calls.append(dict(sending))
+            return author(*inputs)
+
+        return call
 
     def recorded(assignment: dict[str, Any], **parameters: Any) -> Any:
-        project.calls.append(json.loads(json.dumps(assignment)))
+        sending.clear()
+        sending.update(json.loads(json.dumps(assignment)))
         invocation, result = real(assignment, **parameters)
         project.usage.append(_distinct_usage(len(project.calls)))
         usage = Usage.model_validate({"provider": "host", **project.usage[-1]})
         return invocation, result.model_copy(update={"usage": [usage]})
 
     monkeypatch.setattr(graph_node, "run_assignment", recorded)
+    for name, author in list(providers._FAMILIES.items()):
+        monkeypatch.setitem(providers._FAMILIES, name, counted(author))
     for name, stage in _answers.replacements(family, **answers).items():
         monkeypatch.setitem(family.STAGES, name, stage)
 
