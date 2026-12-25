@@ -1,10 +1,10 @@
 ---
 title: "ADR-085: Atlas Is Where a Person Starts, Follows and Answers Leafcutter Runs"
-description: "Atlas gains a localhost-only run-control surface that reads each LangGraph run's pending interrupt() payloads straight from the run store and takes a person's answers, so no LLM session spends tokens relaying questions and approvals. An answer counts as a person's only when it arrives through a person channel (Atlas or an interactive terminal command) that the graph verifies and records, not because the submission declares itself human."
+description: "Atlas gains a localhost-only run-control surface that reads each LangGraph run's pending interrupt() payloads straight from the run store and takes a person's answers, so no LLM session spends tokens relaying questions and approvals. An answer counts as a person's only when it arrives through a person channel (Atlas or an interactive terminal command) that the graph verifies and records, not because the submission declares itself human. Amendment 2 (2026-12-25) adds §8: giving a run input and sending work back."
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-22"
+last_updated: "2026-12-25"
 deciders:
   - BrainCandy
 components:
@@ -14,6 +14,7 @@ components:
 related_docs:
   - docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
   - docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+  - docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/architecture/adrs/ADR-078-plan-feature-pause-resume-runtime.md
   - docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
@@ -49,6 +50,7 @@ related_code:
 | **Deciders** | BrainCandy |
 | **Supersedes** | None. Answers [ADR-078](ADR-078-plan-feature-pause-resume-runtime.md) Q2 for every route. |
 | **Amended** | 2026-12-22 — Amendment 1 (adds §6 pause and resume, §7 archive: a person pauses a running run between nodes and resumes it through `leafcutter resume`; a paused run is waiting for a person with a `paused` marker and keeps its workspace; a person archives a finished run, which the runner hides from default lists and never deletes; Accepted). See [Amendment 1](amendments/ADR-085/amendment-1-pause-and-archive-runs.md). |
+| **Amended** | 2026-12-25 — Amendment 2 (adds §8, input and send-back from Atlas, the terminal or a chat session: both go through the runner's command; a person's carry a channel proof; a session's always count as an agent's, within the three rounds; neither is ever an answer; Accepted). See [Amendment 2](amendments/ADR-085/amendment-2-input-and-send-back.md). |
 
 Everything §1-§5 requires is **planned**. Only code cited with a file and line exists today.
 
@@ -235,6 +237,11 @@ command.
 
 Added by [Amendment 1](amendments/ADR-085/amendment-1-pause-and-archive-runs.md), which also widens
 §1.1, §1.2, §3.1, §3.5, §4.2, §5.1 and §5.2. Where the two differ, the amendment applies.
+
+### 8. Input and send-back from outside the run (planned)
+
+Added by [Amendment 2](amendments/ADR-085/amendment-2-input-and-send-back.md), which also widens
+§1.2, §3.5, §3.6, §4.2 and §5.1. Where the two differ, the amendment applies.
 
 ## Consequences
 

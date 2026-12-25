@@ -4,7 +4,7 @@ description: "Full text of Amendment 1 (2026-12-22, Accepted) to ADR-085. It is 
 type: "adr"
 status: "active"
 created: "2026-12-22"
-last_updated: "2026-12-22"
+last_updated: "2026-12-25"
 deciders:
   - BrainCandy
 components:
@@ -37,6 +37,8 @@ related_code:
 > It is part of ADR-085, not a separate ADR, and has no ADR number of its own. It adds §6 (pause
 > and resume) and §7 (archive) to ADR-085 and widens §1.2, §3.1 and §4.2 as A1.8 states. Rules
 > below are cited as ADR-085 §6.x and §7.x.
+> [Amendment 2](amendment-2-input-and-send-back.md) (2026-12-25) widens §1.2, §3.5, §4.2 and §5.1 further
+> than A1.8; its A2.1 has the lists in force.
 
 | Field | Value |
 |---|---|
