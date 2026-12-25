@@ -1,0 +1,223 @@
+id: DK-1200a-3-ii
+title: "Input that would take a step over its allowance stops the run before the model is called and is kept whole"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder step of gr-build-0328 may start with 40,000 tokens,
+  And with the waiting input of 9,100 tokens it would start with 46,200,
+  When the coder step is about to start,
+  Then no model is called,
+  And the run stops so that it can be resumed, and names the allowance of 40,000, the 46,200 and the
+    9,100 of the input,
+  And the input is neither shortened nor dropped and stays waiting,
+  And when the person raises the allowance and resumes the run, the coder starts with the whole input.
+depends_on:
+  - DK-1200a-3
+  - DK-900b-2-i
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-too-large."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/graphs/record_fields.py
+    state: existing
+it_requirements:
+  - The refusal of the existing pre-call measurement (context_allowance_exceeded) is extended by the share of
+    the waiting inputs in tokens; it is not built a second time.
+  - 'The stop is restartable, and the message names what the person can do: raise the allowance of this step or
+    cancel the run.'
+  - The resume command of BO-4600e-1 does not exist yet. Up to there the record can be proven through continue_build_run
+    and continue_planning_run.
+  - The input is not marked as used by a stopped attempt.
+test_intent:
+  - clause: no model is called
+    needs_test: true
+    reason: The call would already cost money.
+  - clause: the run stops so that it can be resumed, and names the allowance of 40,000, the 46,200 and the 9,100
+      of the input
+    needs_test: true
+    reason: The person needs the three numbers to decide.
+  - clause: the input is neither shortened nor dropped and stays waiting
+    needs_test: true
+    reason: A silent cut would change the meaning of the instruction.
+  - clause: when the person raises the allowance and resumes the run, the coder starts with the whole input
+    needs_test: true
+    reason: The input must survive the stop.
+change_target: code
+risk_surface: cost
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_over_allowance_because_of_input_calls_no_model
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_3_ii_allowance.py. A control run without input records the
+    implement step's precall_tokens B. In the stop run the settings give implement B+5,000 tokens and, during
+    the test-writer call, tell_atlas gives a text of 36,400 ASCII characters (9,100 tokens at the scripted bytes/4)
+    with distinct head and tail marks. 40,000 and 46,200 of the record are these two numbers in the example; the
+    test does not pad the fixture to hit them. The coder's offline author (build_authors.scripted, counted by
+    wrapping it) is not called and implement has no usage record.
+  proves_clause: no model is called
+  code_file: kernel/graphs/model_step.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_i_allowance_stop.py
+  must_catch:
+  - measure the allowance without the waiting inputs
+  - the gate always allows
+- name: test_the_stop_is_restartable_and_names_allowance_measured_size_and_input_share
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_ii_allowance.py. A control run without input records the
+    implement step''s precall_tokens B. In the stop run the settings give implement B+5,000 tokens and, during
+    the test-writer call, tell_atlas gives a text of 36,400 ASCII characters (9,100 tokens at the scripted bytes/4)
+    with distinct head and tail marks. 40,000 and 46,200 of the record are these two numbers in the example; the
+    test does not pad the fixture to hit them. run.json: status failed, failure.node implement, code context_allowance_exceeded,
+    restartable true, allowance_tokens B+5,000, measured_tokens > B+9,000; the remedy text contains the allowance,
+    the measured size and 9100 (digits compared with thousands separators removed).'
+  proves_clause: the run stops so that it can be resumed, and names the allowance of 40,000, the 46,200 and the
+    9,100 of the input
+  code_file: kernel/graphs/model_step.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_i_allowance_stop.py
+  must_catch:
+  - leave the input's share out of the message
+  - record the stop as not restartable
+- name: test_the_input_is_kept_whole_and_stays_waiting_after_the_stop
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_3_ii_allowance.py. A control run without input records the
+    implement step's precall_tokens B. In the stop run the settings give implement B+5,000 tokens and, during
+    the test-writer call, tell_atlas gives a text of 36,400 ASCII characters (9,100 tokens at the scripted bytes/4)
+    with distinct head and tail marks. 40,000 and 46,200 of the record are these two numbers in the example; the
+    test does not pad the fixture to hit them. The input file is byte-identical and its text 36,400 long; status
+    shows state 'waiting' with used_by_step_id null.
+  proves_clause: the input is neither shortened nor dropped and stays waiting
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_i_allowance_stop.py
+  must_catch:
+  - shorten the input to fit the allowance
+  - drop the input and call the model
+  - mark the input used when the stopped attempt starts
+- name: test_after_the_allowance_is_raised_and_the_run_continued_the_coder_gets_it_whole
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In run_feedback/input/test_dk_1200a_3_ii_allowance.py. A control run without input records the
+    implement step's precall_tokens B. In the stop run the settings give implement B+5,000 tokens and, during
+    the test-writer call, tell_atlas gives a text of 36,400 ASCII characters (9,100 tokens at the scripted bytes/4)
+    with distinct head and tail marks. 40,000 and 46,200 of the record are these two numbers in the example; the
+    test does not pad the fixture to hit them. Rewrite the settings to B+20,000 and call continue_build_run (the
+    resume command of BO-4600e-1 does not exist). The coder goal holds the whole text once, precall_tokens equals
+    the measured size of the stop, and status shows used by implement.
+  proves_clause: when the person raises the allowance and resumes the run, the coder starts with the whole input
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_build_run_stops_on_input_over_the_allowance
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In run_feedback/input/test_dk_1200a_3_ii_allowance.py. A control run without input records the
+    implement step''s precall_tokens B. In the stop run the settings give implement B+5,000 tokens and, during
+    the test-writer call, tell_atlas gives a text of 36,400 ASCII characters (9,100 tokens at the scripted bytes/4)
+    with distinct head and tail marks. 40,000 and 46,200 of the record are these two numbers in the example; the
+    test does not pad the fixture to hit them. The same stop driven by run_feedback/_driver.py from the install:
+    it prints status failed, and run.json on disk names the three numbers.'
+  proves_clause: the run stops so that it can be resumed, and names the allowance of 40,000, the 46,200 and the
+    9,100 of the input
+  code_file: kernel/graphs/model_step.py
+  convention_test_file: tests/kernel/integration/model_step/test_dk_900b_2_i_allowance_stop.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/model_step.py
+  - tests/kernel/integration/model_step/test_dk_900b_2_i_allowance_stop.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/providers.py
+  - tests/kernel/model_step_support.py
+  - kernel/graphs/record_fields.py
+  - kernel/graphs/build_run/drive.py
+file_findings:
+  - file: kernel/graphs/model_step.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the pre-call allowance stop and its message.
+    decision: null
+  - file: kernel/graphs/record_fields.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the rules for the words a run record says about a stop, while the allowance message
+      itself is built in model_step.py.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/model_step.py
+  - kernel/graphs/record_fields.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-too-large
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

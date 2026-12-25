@@ -1,10 +1,10 @@
 ---
 title: "ADR-084: LangGraph Is Leafcutter's Orchestration Runtime; Host CLIs Do the LLM Work"
-description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals. Amendment 1 (2026-12-22) adds §9: how a failed node is handled and how a stopped run is restarted."
+description: "Every Leafcutter route becomes a LangGraph graph run by a plain Python process; LLM work happens only inside nodes that launch the Claude Code or Codex CLI through the ADR-083 runner contract, deterministic steps call the shared step scripts directly, and run state lives in a SQLite checkpointer under the durable log root. No LLM orchestrates, so no tokens are spent relaying routing, questions and approvals. Amendment 1 (2026-12-22) adds §9: how a failed node is handled and how a stopped run is restarted. Amendment 3 (2026-12-25) adds §10: input to a running run and sending finished work back."
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-22"
+last_updated: "2026-12-25"
 deciders:
   - BrainCandy
 components:
@@ -26,6 +26,7 @@ related_docs:
   - docs/architecture/adrs/ADR-055-capability-registry-starts-empty.md
   - docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
   - docs/architecture/adrs/amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md
+  - docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
 related_code:
   - kernel/standalone_agent/runner.py
   - kernel/standalone_agent/cli.py
@@ -52,6 +53,7 @@ related_code:
 | **Supersedes** | None as a whole. As [ADR-086](ADR-086-moving-every-route-onto-langgraph.md) moves each route, this ADR supersedes ADR-030, ADR-070 and ADR-024 for that route (see Consequences). |
 | **Amended** | 2026-12-22 — Amendment 1 (adds §9, node failure and restart: no failure ends a run for good; a WAITING result with a routable addressee continues the same specialist run; resume is refused by name, changing nothing, when the route fingerprint differs; Accepted). See [Amendment 1](amendments/ADR-084/amendment-1-node-failure-and-restart.md). |
 | **Amended** | 2026-12-21 — Amendment 2 (numbered 2 because Amendment 1 reached main first; §5 run state stays in SQLite and is visible across all worktrees through the shared root; Neo4j is a derived, rebuildable run index no run needs; the checkpointer sits behind one port; Accepted). See [Amendment 2](amendments/ADR-084/amendment-2-derived-graph-index-and-checkpointer-port.md). |
+| **Amended** | 2026-12-25 — Amendment 3 (adds §10, input and send-back: recorded input reaches the next working agent step; a finished agent step can get its work back, and it and everything after it runs again, forward on the same thread; agents get three rounds per matter, then the person is asked; feedback is never an approval; resume still takes no step; Accepted). See [Amendment 3](amendments/ADR-084/amendment-3-input-and-send-back.md). |
 | **Implementation** | Planned. Only the items marked "exists" in the Context table are built. Everything else here is planned work that needs its own ACs. |
 
 ## Context
@@ -232,6 +234,13 @@ handled by automatic retry, a failure gate or a restartable stop. A WAITING resu
 routable addressee is not a failure; its answer continues the same specialist run.
 `leafcutter resume <run-id>` is the only restart verb, and it refuses by name, changing nothing, when
 the run's route fingerprint differs from the installed graph's.
+
+### 10. Input and send-back *(Amendment 3, 2026-12-25; planned)*
+
+Added by [Amendment 3](amendments/ADR-084/amendment-3-input-and-send-back.md), which holds the full
+text of rules 10.1–10.9 and also changes §9.3, §9.4 and §9.6 (A3.1). Where the two amendments differ,
+Amendment 3 applies. Input reaches the next agent step that does work of its own. A send-back hands a
+finished agent step its work back, and that step and everything after it runs again.
 
 ## Consequences
 

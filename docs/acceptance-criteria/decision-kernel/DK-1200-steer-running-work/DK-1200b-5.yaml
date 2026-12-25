@@ -1,0 +1,98 @@
+id: DK-1200b-5
+title: "Sequence diagram: a send-back from the feedback to the settled result"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the sequence diagram of sending work back,
+  When it is read,
+  Then it shows, in order: a person, an agent step or a chat session sending work back; the record being
+    made while the running step finishes; the send-back taking effect; the step working again; the later
+    steps running again; the person being asked again for an approval; the send-back being settled,
+  And it shows where a send-back is refused and where the person is asked after three rounds,
+  And it marks which steps call a model and which do not.
+depends_on:
+  - DK-1200b
+  - DK-1200b-1
+  - DK-1200b-1-i
+  - DK-1200b-1-ii
+  - DK-1200b-2
+  - DK-1200b-2-i
+  - DK-1200b-3
+  - DK-1200b-4
+  - DK-1200b-4-ii
+  - DK-1200b-4-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.1 to 10.7."
+assigned_agent: architecture-diagram-author
+estimated_complexity: S
+declared_files:
+  - path: docs/architecture/diagrams/c3-047-kernel-send-back.md
+    state: to_be_created
+  - path: docs/architecture/components/decision-kernel.md
+    state: existing
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - 'At most 15 nodes; file, frontmatter and links follow the diagram standard, and the number is measured again
+    with scripts/next_diagram_seq.py right before writing (last one now: c3-046).'
+  - The diagram is linked from docs/architecture/components/decision-kernel.md and listed in docs/INDEX.md.
+  - It shows the built state and is drawn after the records it depends on; differences to ADR-084 Amendment 3
+    are reported and not drawn over.
+test_required: false
+test_rationale: The deliverable is a sequence diagram of a send-back from the feedback to the settled result.
+  Whether the order, the refusals and the marks for model calls agree with the built run is checked by reading
+  it against the code; a drawing has no behaviour to run.
+change_target: docs
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  documentation_triggers: sequence-diagram (DK-1200b).
+file_findings:
+  - file: docs/architecture/components/decision-kernel.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the component document that links the diagrams of the decision kernel, where the new diagram must
+      be linked
+    decision: null
+  - file: docs/INDEX.md
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the documentation index that lists every diagram, where the new one must appear (the file is generated
+      by a script)
+    decision: null
+file_findings_opened_files:
+  - docs/architecture/components/decision-kernel.md
+  - docs/INDEX.md

@@ -1,0 +1,140 @@
+id: DK-1200a-3-i
+title: "Input meant for a later step waits for that step and is not given to an earlier one"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0321 is at its test check, with the review and then the preparation of wrong versions
+    still to come,
+  When the person gives the input "One of the wrong versions should accept a postcode with only three
+    digits." for the preparation of wrong versions,
+  Then the review starts without this input, and the run still shows it as waiting for the later step,
+  And the preparation of wrong versions starts with it word for word.
+depends_on:
+  - DK-1200a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-for-later-step."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+it_requirements:
+  - A chosen later step is stored with the input. The step table of DK-1200a-1 decides whether a step is still
+    to come.
+  - The preparation of wrong versions is an agent step of the build route and can be chosen like any other.
+test_intent:
+  - clause: the review starts without this input, and the run still shows it as waiting for the later step
+    needs_test: true
+    reason: The usual rule "next step" must not win over the choice.
+  - clause: the preparation of wrong versions starts with it word for word
+    needs_test: true
+    reason: The input has to wait across several steps and still arrive whole.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_the_review_starts_without_an_input_meant_for_the_wrong_versions
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_i_later_step.py. during_script={''green_gate'': ...} (the
+    run is at its test check): tell_terminal --for prepare_wrong_versions "One of the wrong versions should accept
+    a postcode with only three digits." The pr-reviewer goal has no run_input section; during the review, status
+    shows the input state ''waiting'' with for_step_id ''prepare_wrong_versions''.'
+  proves_clause: the review starts without this input, and the run still shows it as waiting for the later step
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the chosen step condition and give the input to the next agent step
+  - the gate always allows
+- name: test_the_preparation_of_wrong_versions_starts_with_the_input_word_for_word
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In run_feedback/input/test_dk_1200a_3_i_later_step.py. during_script={''green_gate'': ...} (the
+    run is at its test check): tell_terminal --for prepare_wrong_versions "One of the wrong versions should accept
+    a postcode with only three digits." inputs_in(goal of test-breaker) is exactly that text with order 1; afterwards
+    status shows used_by_step_id ''prepare_wrong_versions''. An input with --for prepare_wrong_versions given
+    during the test writer also survives coder and review unchanged.'
+  proves_clause: the preparation of wrong versions starts with it word for word
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_build_run_keeps_a_later_step_input_until_that_step
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In the same file: run_feedback/_driver.py (H4) with a tell carrying for_step_id during python-coder;
+    only the test-breaker goal of the installed run holds it.'
+  proves_clause: the preparation of wrong versions starts with it word for word
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/graphs/model_step.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/providers.py
+  - tests/kernel/model_step_support.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-for-later-step
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunInput
+    source: real
+    asof: '2026-12-25'

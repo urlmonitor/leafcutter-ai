@@ -1,0 +1,203 @@
+id: DK-1200b-1-ii
+title: "While earlier work is still being redone, a send-back is refused with its own reason and says when it is possible again"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The step that last got work back is still working on it
+    Given the work of gr-build-0324 was sent back to the test writer, which has started again and has not
+      finished,
+    When the person sends the work back once more,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the test writer has finished,
+    And when the test writer has finished, a send-back to it is accepted.
+
+  Scenario: The step that is meant still waits to be redone
+    Given the test writer of gr-build-0324 has finished again, and the coder, which comes after it, still
+      waits to be redone,
+    When the person sends the work back to the coder,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the coder has finished.
+
+  Scenario: A send-back to the same step is already waiting
+    Given gr-build-0329 is running its review, and a send-back to the coder waits for the review to finish,
+    When a second send-back to the coder is sent,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the coder has finished,
+    And the waiting send-back keeps its feedback, and the run's status no longer names the coder as a step
+      work can be sent back to.
+depends_on:
+  - DK-1200b-1
+  - DK-1200b-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-refused."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+it_requirements:
+  - A target is not possible as long as it waits to be redone itself, already has a waiting send-back, or the
+    step that last got work back has not finished. The status and the refusal give the same reason.
+  - Two callers at the same time cannot both get a send-back to the same target accepted.
+  - A refused send-back is not kept for later.
+test_intent:
+  - clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+      again once the test writer has finished
+    needs_test: true
+    reason: Two overlapping send-backs would redo the same steps against each other.
+  - clause: when the test writer has finished, a send-back to it is accepted
+    needs_test: true
+    reason: The block has to end again by itself.
+  - clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+      again once the coder has finished
+    needs_test: true
+    reason: A second waiting send-back to the same step would overwrite the first feedback.
+  - clause: the waiting send-back keeps its feedback, and the run's status no longer names the coder as a step
+      work can be sent back to
+    needs_test: true
+    reason: The status must not offer what is refused.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. The three scenarios are the three cases of the one reason. A send-back to a
+  different step while an earlier one is only recorded is DK-1200b-1-iv.
+  Not proven by a test: two send-backs to the same step that arrive at exactly the same moment. The design rests on the short lock of the run, which DK-1200b-1-v tests.
+test_spec:
+- name: test_a_second_send_back_while_the_test_writer_redoes_is_refused_and_says_when
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Run gr-build-0301, a first send-back to write_failing_tests sent inside the reviewer call; the
+    harness''s scripted test writer of the second pass adds one test that fails on the present code, so the pass
+    goes on without DK-1200b-3-i. Inside the second test-writer call a second send-back (new id) is refused: reason.code
+    earlier_steps_being_redone, text names the test writer finishing.'
+  proves_clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+    again once the test writer has finished
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the 'step that last got work back has not finished' condition
+  - the gate always allows
+- name: test_the_send_back_is_accepted_again_once_the_test_writer_has_finished
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Run gr-build-0301, a first send-back to write_failing_tests sent inside the reviewer call; the
+    harness''s scripted test writer of the second pass adds one test that fails on the present code, so the pass
+    goes on without DK-1200b-3-i. The installed command is run inside the second coder call (test writer finished)
+    with target write_failing_tests: accepted true.'
+  proves_clause: when the test writer has finished, a send-back to it is accepted
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - keep the block until the whole pass has finished
+  - keep the block for ever once one send-back exists
+- name: test_a_step_that_still_waits_to_be_redone_cannot_get_work_back
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Run gr-build-0301, a first send-back to write_failing_tests sent inside the reviewer call; the
+    harness''s scripted test writer of the second pass adds one test that fails on the present code, so the pass
+    goes on without DK-1200b-3-i. Meeting point between test writer and coder: wrap build_run.scripts.call and
+    send on the second verify_red_baseline call. Send-back to implement is refused earlier_steps_being_redone
+    and the text names the coder finishing.'
+  proves_clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+    again once the coder has finished
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the 'target waits to be redone' condition
+  - the gate always allows
+- name: test_a_second_send_back_to_a_waiting_target_is_refused_and_the_status_stops_offering_it
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Inside the reviewer call send to implement, then a second one to implement with other feedback:
+    second refused; the first file is byte-identical; `status` in a fresh process lists feedback.offers.send_back.target_step_ids
+    without implement and still with write_failing_tests.'
+  proves_clause: the waiting send-back keeps its feedback, and the run's status no longer names the coder as a
+    step work can be sent back to
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - drop the 'a send-back to this target already waits' condition
+  - overwrite the waiting feedback with the second one
+  - compute the status targets without looking at waiting send-backs
+- name: test_the_refusal_for_a_waiting_target_says_possible_once_the_coder_finished
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same fixture as the previous test (third scenario, same clause text): the refusal code is earlier_steps_being_redone
+    and names the coder finishing.'
+  proves_clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+    again once the coder has finished
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings: []
+file_findings_opened_files: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

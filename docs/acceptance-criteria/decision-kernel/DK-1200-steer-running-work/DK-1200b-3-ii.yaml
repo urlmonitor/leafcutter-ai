@@ -1,0 +1,160 @@
+id: DK-1200b-3-ii
+title: "A redo that changes no file goes on with the existing commit and pull request"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The redo changes no file
+    Given pull request 1704 already holds a commit of this run,
+    When the later steps have run again and no file differs from that commit,
+    Then the run goes on with the existing commit and pull request 1704 instead of ending,
+    And the send-back says that the redo changed no file.
+depends_on:
+  - DK-1200b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: Node redo-later-steps.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: Rules 10.4 and 10.5.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+it_requirements:
+  - A redo that changes no file is no error. For a first build nothing_to_commit ends the run without a push (DK-900b-3-i);
+    today the build route stops on it in every case.
+  - 'Compared is the state of the files with the last commit of this run, not the statement of an agent, and only
+    after the done mark and the changelog entry are written again (DK-1200b-3: one changelog entry per run, unchanged
+    when nothing changed).'
+  - No empty commit is made. If the existing commit was not pushed yet, it is pushed in the same way as a new
+    one.
+  - The requirement is marked done again and the checks and the merge question refer to the existing commit.
+test_intent:
+  - clause: the run goes on with the existing commit and pull request 1704 instead of ending
+    needs_test: true
+    reason: Ending here would leave the pull request without its merge question.
+  - clause: the send-back says that the redo changed no file
+    needs_test: true
+    reason: Otherwise the person looks for a new commit that does not exist.
+change_target: code
+risk_surface: internal
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: 'For a redo without changes: a note on the send-back that no file changed; commit keeps the existing
+      commit id.'
+expects_from:
+  - ac_id: DK-1200b-3
+    contract: The commit and the pull request of the earlier pass, still readable in the record of the run.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Governs a redo after a send-back; the nothing_to_commit clause of DK-900b-3-i governs a first build.
+test_spec:
+- name: test_a_redo_without_changes_goes_on_with_the_existing_commit_and_pull_request
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'gr-build-0301 at waiting_host, commit pushed (bare origin and pull request stand-in of DK-1200b-3).
+    Send back to implement; every second pass reply is identical to the first. The run waits at the merge watch
+    again, not failed; HEAD sha unchanged, `git status` empty (also no second changelog file), one commit_changes
+    call in total, one pull request, requirement done. Second case: send-back sent from the catch-up step (commit
+    made, not pushed): after the redo the same sha reaches the bare origin once.'
+  proves_clause: the run goes on with the existing commit and pull request 1704 instead of ending
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - revert the fix
+  - make an empty commit
+  - write a second changelog entry in the new pass
+  - skip push because this pass made no commit
+  - drop the 'a commit of this run already exists' condition
+- name: test_the_send_back_says_the_redo_changed_no_file
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'gr-build-0301 at waiting_host, commit pushed (bare origin and pull request stand-in of DK-1200b-3).
+    Send back to implement; every second pass reply is identical to the first. Installed command and worker: `status`
+    in a fresh process shows on the entry in feedback.handbacks a note that no file changed and commit = the first
+    sha.'
+  proves_clause: the send-back says that the redo changed no file
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - report a new commit that does not exist
+  - take the agent's statement instead of comparing the files
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/delivery_steps.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _make_commit stops with nothing_to_commit when no file differs.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It orders commit, catch up, push and watch.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/graph.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-later-steps
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

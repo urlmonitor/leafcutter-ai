@@ -1,0 +1,186 @@
+id: BO-4700f-3
+title: "Stage 4: In Atlas the person follows each send-back: who sent it, what was redone with which result, and the round"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a run with a settled send-back from the person that asked for new tests, and one from an agent that
+    is under way as round 2 of 3,
+  When the person opens the run in Atlas,
+  Then each send-back shows who sent it, whether that was a person or an agent, and its feedback,
+  And each shows every later step with its new result or that it is still waiting,
+  And the first shows each new test with its result before and after the fix, and that the requirement is
+    done again,
+  And the second shows round 2 of 3 and that the requirement does not count as done at the moment.
+depends_on:
+  - BO-4700f
+  - DK-1200b-3
+  - DK-1200b-3-i
+  - DK-1200b-3-ii
+  - DK-1200b-4
+  - DK-1200b-4-i
+  - DK-1200c-2
+  - BO-4600g-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node follow-send-back."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-feedback.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+it_requirements:
+  - Order, round, limit, results and texts come from the run command. Atlas counts and sorts nothing itself.
+  - Reading works without pairing, as the other read views.
+  - Results that are missing are shown as still waiting only if the run command says so; otherwise as unavailable.
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: each send-back shows who sent it, whether that was a person or an agent, and its feedback
+    needs_test: true
+    reason: Person and agent must be told apart.
+  - clause: each shows every later step with its new result or that it is still waiting
+    needs_test: true
+    reason: The list comes from several passes.
+  - clause: the first shows each new test with its result before and after the fix, and that the requirement is
+      done again
+    needs_test: true
+    reason: The proof of the repair is the reason for the new tests.
+  - clause: the second shows round 2 of 3 and that the requirement does not count as done at the moment
+    needs_test: true
+    reason: An old "done" would mislead the person.
+change_target: ui
+risk_surface: internal
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200b-3
+    contract: 'Per send-back in the status: sender, feedback, state, later_steps[] {step_id, again, result pending|passed|failed|sent_back|waiting_human},
+      done_mark, commit|null.'
+  - ac_id: DK-1200b-3-i
+    contract: 'For the test check of a send-back: result passed with the note "already satisfied by the present
+      code", or the result that its new tests failed first.'
+  - ac_id: DK-1200b-3-ii
+    contract: 'For a redo without changes: a note on the send-back that no file changed; commit keeps the existing
+      commit id.'
+  - ac_id: DK-1200b-4-i
+    contract: round int and round_limit int per send-back.
+  - ac_id: DK-1200c-2
+    contract: new_tests[] {path, name, before_fix passed|failed|null, after_fix passed|failed|null}.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+  - name: test_each_send_back_shows_sender_kind_and_feedback
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'File __tests__/bo-4700f-3/bo-4700f-3.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+      in the first entry of BO-4700f-1. Fixture: gr-build-0323 with wh-01 (person, settled, new tests) plus wh-03
+      (agent python-coder) moved into this run with round 2, round_limit 3, state running, done_mark {before:''done'',
+      while_redoing:''withdrawn'', after:null}; no single mock run holds both. Real page over the stand-in, no pairing
+      cookie (reading needs none). Each send-back is its own group: the first says ''person'' and its feedback word
+      for word, the second says ''agent'', python-coder and its feedback; ''<'' in a feedback is shown as text,
+      not markup. No sender or feedback appears in the other group.'
+    proves_clause: each send-back shows who sent it, whether that was a person or an agent, and its feedback
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - name: test_each_send_back_lists_every_later_step_with_result_or_waiting
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: 'Same file and fixture. Each group has one row per later_steps entry, in the order served (serve
+      one order that differs from the route order), labelled from feedback.steps: passed rows say passed, waiting_human
+      says waiting for a person, pending rows say still waiting. A row with result missing says unavailable, not
+      waiting.'
+    proves_clause: each shows every later step with its new result or that it is still waiting
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - name: test_settled_send_back_shows_each_new_test_before_and_after_and_done_again
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: 'Same file. In the first group: test_note_shows_at_exactly_five_left before failed, after passed;
+      test_no_note_at_six_left before passed, after passed, each in its own row with before and after told apart
+      by word; and the text that the requirement is done again. Variant with after_fix null shows not run, never
+      passed.'
+    proves_clause: the first shows each new test with its result before and after the fix, and that the requirement
+      is done again
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - name: test_running_agent_send_back_shows_round_2_of_3_and_not_done
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: 'Same file. The second group says round 2 of 3 (serve round_limit 5 once: it shows 5, so the limit
+      is not fixed in Atlas) and that the requirement does not count as done at the moment; it does not say done
+      again. The person''s group shows no round.'
+    proves_clause: the second shows round 2 of 3 and that the requirement does not count as done at the moment
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings:
+  - file: leafcutter-web/components/runs/run-detail.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It renders the page of one run and is where the feedback forms and lists the criteria describe are shown
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: follow-send-back
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: mock
+    asof: '2026-12-25'

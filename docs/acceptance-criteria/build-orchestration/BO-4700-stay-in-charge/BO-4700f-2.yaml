@@ -1,0 +1,224 @@
+id: BO-4700f-2
+title: "Stage 4: In Atlas the person sends a finished step back, can name a spot and ask for new tests, and sees beforehand what runs again"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser and gr-build-0323 open in Atlas, waiting for the merge answer,
+  When the person chooses to send work back,
+  Then only the finished agent steps can be chosen,
+  And after choosing the test writer, the person sees which steps will run again and that the merge
+    question will be asked again, before anything is sent,
+  And when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the run
+    command's answer, and the run holds exactly what the person wrote.
+depends_on:
+  - BO-4700f
+  - DK-1200a-1
+  - DK-1200b-1
+  - DK-1200b-2-i
+  - DK-1200c-1
+  - BO-4600g-3
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-run-work-back."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1, 8.2 and 8.6."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/send-back-form.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-feedback.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/feedback-commands.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/send-back/route.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: existing
+it_requirements:
+  - Atlas writes no run file itself. It calls the installed run command on the server side with a fixed argument
+    list and without a shell (ADR-085); long texts go through standard input, never through the command line.
+  - The way to send comes from BO-4600b-1 and its protection from BO-4600b-3; both do not exist yet. Their channel
+    proof and guard are used, not copied.
+  - The steps to choose from and the preview come from the run command for the chosen step; Atlas computes neither.
+  - 'What the person confirmed is what is sent: Atlas asks for the preview again right before sending, and if
+    it has changed, the person sees the new one first.'
+  - A double click or a repeated request creates one send-back only.
+  - The run holds no fixed list of steps in Atlas; a route with other steps works without a change.
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+  - leafcutter-web/lib/run-control/run-command.ts has to let tell and send-back through with data on standard
+    input and has to hand on code and full text of a refusal, without a prefix and without cutting it. Today it
+    allows only list and status, ignores standard input, drops the code and cuts at 300 characters. The read calls
+    keep their behaviour.
+  - Atlas makes the id of the send-back and sends it with --channel atlas and the proof. The proof comes from
+    the helper of BO-4600b-1 (kernel/interaction/channel_proof_cli.py) with the slot send-back:<id> and revision
+    0 (ADR-085 Amendment 2, 8.2); Atlas computes none itself.
+  - What Atlas sends is compared in the test with the recorded call in tests/kernel/integration/run_feedback/atlas_calls.json,
+    which the test of DK-1200b-1 feeds to the real command.
+  - The form of the call, the preview and the answer is defined in DK-1200b-1, the reason codes in DK-1200a-1.
+test_intent:
+  - clause: only the finished agent steps can be chosen
+    needs_test: true
+    reason: The choice depends on the state of the run.
+  - clause: after choosing the test writer, the person sees which steps will run again and that the merge question
+      will be asked again, before anything is sent
+    needs_test: true
+    reason: The person must know the cost before sending.
+  - clause: when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the run
+      command's answer, and the run holds exactly what the person wrote
+    needs_test: true
+    reason: Spot and wish for tests can be lost between form and run.
+change_target: ui
+risk_surface: contract_boundary
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200a-1
+    contract: 'Field feedback of the status: offers.send_back {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}].'
+  - ac_id: DK-1200b-1
+    contract: 'Preview for a chosen step without sending (empty standard input): {run_id, to_step_id, later_steps[]
+      {step_id, again redone|checked|asked}, approvals_asked_again[]}; after sending {run_id, accepted {id, state
+      waiting}, later_steps[], approvals_asked_again[]} with exit code 0 or {reason {code, text with the way out}}
+      with exit code 2.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by:
+  - BO-4700f-2-i
+implemented_by: []
+notes: |
+  Lasting effect: the send-back from Atlas is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+test_spec:
+- name: test_only_the_target_steps_the_run_command_names_can_be_chosen
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'File __tests__/bo-4700f-2/bo-4700f-2.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+    in the first entry of BO-4700f-1. gr-build-0323 (mock record). The select ''To which finished step'' holds
+    exactly the labels of offers.send_back.target_step_ids. Served variant: remove ''review'' from target_step_ids
+    although that step is done and a model step; it must then be absent. So a list computed from step status or
+    actor kind in Atlas fails. No code step and no person gate is listed.'
+  proves_clause: only the finished agent steps can be chosen
+  code_file: leafcutter-web/components/runs/run-detail.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_preview_from_the_run_command_is_shown_before_anything_is_sent
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'Same file. Choose ''Write failing tests''. The stub answers send-back with empty stdin (the preview
+    as DK-1200b-1 defines it) with later_steps that deliberately omit changelog_entry and give watch_merge again
+    ''asked''. The form lists exactly those steps with their again value, says the merge question will be asked
+    again, and omits the changelog step (a list computed from the step order fails). At this point no request
+    with feedback was made and no send call reached the command. Then change the preview reply and press ''Send
+    back'': the new preview is shown first and nothing is sent until the person confirms again.'
+  proves_clause: after choosing the test writer, the person sees which steps will run again and that the merge
+    question will be asked again, before anything is sent
+  code_file: leafcutter-web/components/runs/run-detail.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_send_back_from_the_run_page_is_confirmed_with_the_command_answer
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: reachability
+  description: Same file. Real page, pairedFetch, real send-back route, stand-in run command. Fill 'What does
+    not work (needed)', 'File', 'Place in the file', 'What you saw', 'What you expected' with the values of mock
+    record wh-01, tick 'Write new tests for this spot', press 'Send back' twice in a row. A role=status confirmation
+    names the id of the answer {run_id, accepted:{id,state:'waiting'}}, which is the id Atlas sent with --id
+    (the stub fills it in from the argument list); exactly one send call reaches the command.
+  proves_clause: when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the
+    run command's answer, and the run holds exactly what the person wrote
+  code_file: leafcutter-web/app/runs/[...path]/page.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_stored_send_back_holds_exactly_what_the_person_wrote
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: real_artifact
+  description: 'Same file. Same send with feedback of two lines with quotes, ''&'', ''<'' and an umlaut. The stand-in
+    (separate process) appends argv and stdin to debugging/runs/gr-build-0323/handbacks.jsonl; read fresh: one
+    entry; feedback, spot path, place, seen, expected equal character for character; target write_failing_tests;
+    write_new_tests true; channel atlas with a proof; no text in argv. Control: with the box unticked write_new_tests
+    is false. Limit: this proves the hand-over to the run command, not its storing; see DK-1200b-1. The argument
+    list and the stdin object equal the recorded send-back call in tests/kernel/integration/run_feedback/atlas_calls.json,
+    placeholders filled in.'
+  proves_clause: when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the
+    run command's answer, and the run holds exactly what the person wrote
+  code_file: leafcutter-web/lib/run-control/feedback-commands.ts
+  to_be_created: true
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings:
+- file: leafcutter-web/components/runs/run-detail.tsx
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It renders the page of one run and is where the feedback forms and lists the criteria describe are shown
+  decision: null
+- file: leafcutter-web/lib/run-control/run-command.ts
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It allows only list and status, gives the command no standard input, drops the reason code and cuts
+    a refusal at 300 characters.
+  decision: null
+file_findings_opened_files:
+- leafcutter-web/components/runs/run-detail.tsx
+- leafcutter-web/lib/run-control/run-command.ts
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: send-run-work-back
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: mock
+    asof: '2026-12-25'

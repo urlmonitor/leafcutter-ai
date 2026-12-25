@@ -1,0 +1,173 @@
+id: DK-1200b-1-i
+title: "A send-back without feedback, to a step that has not run or in an ended run is refused with its reason"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329, whose review is running and whose preparation of wrong versions has not run yet,
+    and the completed run gr-build-0321,
+  When the person sends the work of gr-build-0329 back to the coder without any feedback,
+  And sends the work of gr-build-0329 back to the preparation of wrong versions with the feedback "Also
+    try an empty name.",
+  And sends the work of gr-build-0321 back to the coder with the feedback "Also accept 1012ab.",
+  Then the first is refused because feedback is missing,
+  And the second is refused because that step has not run yet, and the refusal points to giving an input
+    for it instead,
+  And the third is refused because the run has ended, and the refusal points to starting a new run,
+  And no step runs again, and every done mark and approval stays as it was.
+depends_on:
+  - DK-1200b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-refused."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+it_requirements:
+  - All checks run before anything is written. Reasons come from the one decision of DK-1200a-1.
+  - A target that is no agent step or that the run does not have is refused as step_unknown; the answer names
+    the possible steps. The other codes are feedback_missing, step_not_reached and run_ended (DK-1200a-1).
+test_intent:
+  - clause: the first is refused because feedback is missing
+    needs_test: true
+    reason: Without feedback the agent would repeat the same work.
+  - clause: the second is refused because that step has not run yet, and the refusal points to giving an input
+      for it instead
+    needs_test: true
+    reason: Input and send-back are easily confused; the refusal has to show the right one.
+  - clause: the third is refused because the run has ended, and the refusal points to starting a new run
+    needs_test: true
+    reason: An ended run must not wake up.
+  - clause: no step runs again, and every done mark and approval stays as it was
+    needs_test: true
+    reason: A refusal that already changed something would be the worst case.
+change_target: code
+risk_surface: contract_boundary
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_a_send_back_without_feedback_is_refused
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'One run fixture: gr-build-0301 with the reviewer call open (preparation of wrong versions not
+    run yet) plus a second project whose build run is driven to completed with the two checks notifications, as
+    `finished` in test_dk_900b_1_build_run.py. Proven send-back to implement with feedback '''' and with whitespace
+    only: exit 2, reason.code feedback_missing (mock-data code).'
+  proves_clause: the first is refused because feedback is missing
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the feedback condition
+  - treat whitespace-only feedback as feedback
+  - the gate always allows
+- name: test_a_send_back_to_a_step_that_has_not_run_points_to_input
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'One run fixture: gr-build-0301 with the reviewer call open (preparation of wrong versions not
+    run yet) plus a second project whose build run is driven to completed with the two checks notifications, as
+    `finished` in test_dk_900b_1_build_run.py. Target prepare_wrong_versions: reason.code step_not_reached and
+    the text names giving an input (`leafcutter tell`). Second case: target red_gate (no agent step) is refused
+    with step_unknown and the text names the possible steps.'
+  proves_clause: the second is refused because that step has not run yet, and the refusal points to giving an
+    input for it instead
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the step-reached condition
+  - drop the agent-step condition
+  - the gate always allows
+- name: test_a_send_back_to_an_ended_run_points_to_a_new_run
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'One run fixture: gr-build-0301 with the reviewer call open (preparation of wrong versions not
+    run yet) plus a second project whose build run is driven to completed with the two checks notifications, as
+    `finished` in test_dk_900b_1_build_run.py. Target implement on the completed run: reason.code run_ended, the
+    text names starting a new run, the run stays completed.'
+  proves_clause: the third is refused because the run has ended, and the refusal points to starting a new run
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the run-ended condition
+  - the gate always allows
+- name: test_a_refused_send_back_changes_nothing_and_no_step_runs_again
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed-copy subprocess sends all refusals inside the reviewer call. Afterwards: no send-back
+    file exists, requirement YAML bytes unchanged, step-run records unchanged, the drive goes on to changelog_entry
+    and coder and test writer were each called once; the completed run''s files are byte-identical.'
+  proves_clause: no step runs again, and every done mark and approval stays as it was
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - write the send-back file before the checks run
+  - keep a refused send-back and carry it out later
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings: []
+file_findings_opened_files: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

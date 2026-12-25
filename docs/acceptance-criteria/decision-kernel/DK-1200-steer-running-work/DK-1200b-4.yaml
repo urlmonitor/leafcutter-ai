@@ -1,0 +1,346 @@
+id: DK-1200b-4
+title: "An agent step can send earlier work back instead of changing it itself, counted as one of three rounds"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: An agent step sends work back
+    Given the coder of gr-build-0324 finds that test_fee_is_charged_below_limit contradicts the requirement,
+    When the coder step ends by sending the work back to the test writer with the feedback "Free delivery
+      starts at 50 euros, the test expects it at 49.",
+    Then the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter,
+    And the coder has not changed the test,
+    And the test writer starts with the feedback, and every step after it runs again as after a person's
+      send-back.
+depends_on:
+  - DK-1200b
+  - DK-1200b-2
+  - DK-1200b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node agent-sends-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.2 and 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-coder-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+    state: existing
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+it_requirements:
+  - 'A finished step cannot carry a request (CapabilityResult). An agent sends work back through an optional,
+    checked field of its own output. This record alone defines it: send_back {to_step_id, feedback, spot? {path,
+    place, seen, expected}, write_new_tests?, continues?}.'
+  - An output that sends work back may name no changed files; today the coder output requires at least one, and
+    runner.proposal_files refuses an empty list for every role. The rule for a reply without files is defined
+    in DK-1200d-1; whichever of the two records is built first builds it. Files that a send-back names nevertheless
+    are not put into the workspace.
+  - Role, step and run of the sender are set by the run. The target is checked like that of a person; a refused
+    send-back of an agent is a failure of its step with the reason, never silence.
+  - The fixed instructions of the roles forbid turning to other agents today. The run must tell a role when and
+    how it may send work back; the installed role texts stay unchanged.
+  - New drafts that the run starts by itself after a red gate are not send-backs and count no round.
+  - What a review with serious findings does is DK-1200b-4-iv.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+test_intent:
+  - clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+    needs_test: true
+    reason: Sender and round decide when the person is asked.
+  - clause: the coder has not changed the test
+    needs_test: true
+    reason: A coder that changes the test makes its own work pass.
+  - clause: the test writer starts with the feedback, and every step after it runs again as after a person's send-back
+    needs_test: true
+    reason: Agents and people must take the same way, otherwise steps are left out.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200b-4-i
+    contract: The recorded send-backs of agents with role, target step, named earlier item|null and spot or test|null.
+  - agent: python-coder
+    ac_id: DK-1200c-1
+    contract: The send-back of an agent or a session with spot {path, place, seen, expected}|null and write_new_tests
+      bool.
+  - agent: python-coder
+    ac_id: DK-1200b-4-iv
+    contract: 'The way an agent step sends work back: recorded with role, target step and feedback, taking effect
+      after the step.'
+expects_from:
+  - ac_id: DK-1200b-2
+    contract: The one way a recorded send-back takes effect between two steps, the same for a person and for an
+      agent.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by:
+  - DK-1200b-4-i
+  - DK-1200b-4-ii
+  - DK-1200b-4-iii
+  - DK-1200b-4-iv
+implemented_by: []
+notes: |
+  The role handback in planning stays ADR-084 9.3 and ACD-2500.
+  Lasting effect: the send-back of the agent is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Planning agents get no send_back field here; that follows later in a requirement of its own (user decision 2026-12-25). A person and a session can send back in planning runs (DK-1200b-2-i, DK-1200b-4-ii).
+test_spec:
+- name: test_coder_send_back_is_recorded_as_agent_round_one
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File run_feedback/rounds/test_dk_1200b_4_agent_send_back.py on the shared harness (DK-1200a-1):
+    run_feedback/_feedback.py and run_feedback/_driver.py with the commands status and continue; the worker is
+    run_feedback/_feedback_worker.py. These records need from it: scripted turns per role AND per call (test files
+    per test-writer call, a later call may propose its own earlier file again, see DK-1200b-2, or a new name;
+    source text and extra payload keys per python-coder call; payload per pr-reviewer call; a preparer reply whose
+    ''old'' strings are taken from the current source file), kept in run_feedback/_feedback.py, which is loaded
+    by file path like _answers.py, so that run_feedback/_driver.py can use them without importing from tests;
+    meeting points that run a given command while a given role call is being answered (patch of graph_node.run_assignment);
+    handbacks(project), which reads the list status[''feedback''][''handbacks''] (WorkHandback field names; siblings
+    inputs and exchanges) from the `status <run-id>` command in a separate process. Scenario: the first coder
+    call returns {files: [], consumed_tests, evidence, send_back: {to_step_id: ''write_failing_tests'', feedback:
+    ''Free delivery starts at 50 euros, the test expects it at 49.''}}. The output field is the one this record
+    defines. Today the run fails with output_rejected. Assert exactly one handback: sent_by ''agent'', role_or_name
+    ''python-coder'', channel ''host_node'', from_step_id ''implement'', to_step_id ''write_failing_tests'', feedback
+    word for word, round 1, round_limit 3.'
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - role or sender is taken from the agent's output instead of being set by the run
+  - an agent send-back is recorded as sent_by person with no round
+  - the send_back field is accepted by the schema and then dropped
+- name: test_send_back_output_changes_no_file_of_the_coder
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. The sending coder call ALSO names scripts/x.py and unit_tests/test_x.py with new text.
+    At the meeting point of the second test-writer call read both files from disk: the source still equals _answers.BEFORE
+    and the test file still has the bytes of the first draft; the run does not fail. A second case names no file
+    at all and is accepted.'
+  proves_clause: the coder has not changed the test
+  code_file: kernel/graphs/build_run/author_steps.py
+  must_catch:
+  - revert the fix
+  - files named next to send_back are applied to the workspace
+  - files stays required with minItems 1, so a send-back without changed files is rejected
+  - a send-back output that names a test file fails the step and loses the send-back
+- name: test_agent_send_back_takes_effect_like_a_persons
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Same file. After the sending coder step the step runs are write_failing_tests, red_gate, implement,
+    green_gate, review, changelog_entry and so on to watch_merge, each recorded for the new pass; run status waiting_host;
+    the goal of the second test-writer call holds the feedback word for word. Relies on DK-1200b-2/-3 (one way
+    a send-back takes effect, passes).
+  proves_clause: the test writer starts with the feedback, and every step after it runs again as after a person's
+    send-back
+  code_file: kernel/graphs/build_run/graph.py
+  must_catch:
+  - the graph goes on to green_gate after the sending coder call instead of back to the test writer
+  - the redone coder step adopts the completed attempt that only sent work back
+  - the test writer redraft does not receive the feedback
+- name: test_refused_agent_send_back_fails_its_step_with_the_reason
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: Same file. The coder sends back with to_step_id 'review' (has not run yet). Run status failed,
+    failure node 'implement', the remedy holds the refusal text a person gets for the same target; no handback
+    is listed; the test writer is not called again.
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - a refused agent send-back is ignored and the run goes on
+  - the target of an agent send-back is not checked
+- name: test_an_automatic_redraft_after_a_red_gate_counts_no_round
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'Same file. The first test-writer call returns green tests (the red gate redrafts once by itself),
+    then the coder sends back: exactly one handback, round 1.'
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/graphs/build_run/gate_steps.py
+  must_catch:
+  - automatic new drafts after a gate are recorded or counted as send-backs
+- name: test_a_role_is_told_how_to_send_work_back
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'Same file, no run: build_authors.prompt(case, context, schema) for a python-coder case returns
+    a frame or evidence that names send_back and to_step_id; today the frame only says not to request other agents.
+    Needed because the scripted provider passes without any instruction.'
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/standalone_agent/families/build_authors.py
+  must_catch:
+  - the schema gains send_back but no prompt tells a live role about it
+- name: test_coder_send_back_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Same file. run_feedback/_driver.py start from the installed copy with the coder send-back spec:
+    status waiting_host, roles test-writer, python-coder, test-writer, python-coder, pr-reviewer, test-breaker;
+    a fresh status process shows the handback. Also proves the new kernel files are in GRAPH_RUN_FILES.'
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/graphs/build_run/author_steps.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/graphs/planning/author_steps.py
+- kernel/standalone_agent/families/build_authors.py
+- kernel/standalone_agent/families/build_checks.py
+- kernel/standalone_agent/families/profiles.py
+- scripts/build_phases_graph_runs.py
+- docs/product-truth/schemas/standalone-coder-output.schema.json
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the coder step and applies its proposed files, where an agent's send-back arrives.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides the way on after a coder draft and counts the automatic new drafts that are no rounds.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its edges lead from the coder only forward to the green gate today.
+  decision: null
+- file: kernel/standalone_agent/families/build_authors.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the frame that forbids turning to other agents today.
+  decision: null
+- file: kernel/standalone_agent/families/build_checks.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It checks the files of a proposal against the role's boundaries.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the list of installed kernel files.
+  decision: null
+- file: docs/product-truth/schemas/standalone-coder-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It requires at least one changed file and allows no send-back field today.
+  decision: null
+- file: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It allows no send-back field today.
+  decision: null
+- file: kernel/standalone_agent/runner.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: proposal_files refuses a reply that lists no file, also when the reply only sends work back.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/planning/author_steps.py
+- kernel/standalone_agent/families/build_authors.py
+- kernel/standalone_agent/families/build_checks.py
+- scripts/build_phases_graph_runs.py
+- docs/product-truth/schemas/standalone-coder-output.schema.json
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- kernel/standalone_agent/runner.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

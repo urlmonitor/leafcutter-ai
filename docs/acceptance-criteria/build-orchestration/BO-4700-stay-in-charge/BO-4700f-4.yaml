@@ -1,0 +1,148 @@
+id: BO-4700f-4
+title: "Stage 4: In Atlas the person reads what agents asked each other, and answers only what is asked of a person"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0326, in which the coder and the test writer used three rounds and the question is now open
+    to the person,
+  When the person opens the run in Atlas,
+  Then the three rounds are shown in order, each with its question and its answer, and cannot be edited or
+    answered,
+  And the question to the person is shown as open and is answered like every other question of a run, not
+    with an input.
+depends_on:
+  - BO-4700f
+  - DK-1200d-3
+  - DK-1200d-3-i
+  - DK-1200d-3-ii
+  - BO-4600g-3
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-agent-questions."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/agent-exchanges.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+it_requirements:
+  - The exchanges are for reading only and offer no field and no button.
+  - The question to the person uses the question card of BO-4600b-1 (components/runs/question-card.tsx), which
+    does not exist yet; no second one is built.
+  - 'The same field mismatch as in BO-4700f-1 holds for the open question: the run command gives addressee and
+    text, Atlas reads party and question.'
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: the three rounds are shown in order, each with its question and its answer, and cannot be edited or
+      answered
+    needs_test: true
+    reason: Order and pairs of question and answer can be mixed up.
+  - clause: the question to the person is shown as open and is answered like every other question of a run, not
+      with an input
+    needs_test: true
+    reason: An input would look like an answer and leave the run waiting.
+change_target: ui
+risk_surface: internal
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200d-3
+    contract: 'Exchanges in the status: AgentExchange with rounds[] {round, question, asked_at, answer|null, answered_at|null},
+      round_limit, state and person_question|null.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+  - name: test_three_rounds_are_listed_in_order_with_question_and_answer_and_no_controls
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: criterion
+    description: 'File __tests__/bo-4700f-4/bo-4700f-4.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+      in the first entry of BO-4700f-1. gr-build-0326 with ax-04 in feedback.exchanges. A region for agent questions
+      holds three items in round order (serve rounds 1,2,3), each holding its own question and answer text and neither
+      of another round. The region holds no textbox, button, select, checkbox or radio. A variant with answer null
+      shows waiting for the answer.'
+    proves_clause: the three rounds are shown in order, each with its question and its answer, and cannot be edited
+      or answered
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - name: test_question_to_the_person_is_answered_through_the_answer_route_not_as_input
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Same file. Real page. The status carries the pending person question (''May a discount code also
+      cover the delivery fee?'') in the field names the run command emits after finding 3 is fixed (today addressee
+      and text, run_control._pending). It is shown in the region ''Open question'' with the question card of BO-4600b-1.
+      Type ''No, only the plants.'' there and send: exactly one request to /api/runs/answer (pairedFetch extended
+      with that route) and one answer/submit call; no request to /api/runs/input and no tell call. The input form,
+      which stays offered, is outside that region and says it is not an answer. DEPENDS ON finding 3 and on BO-4600b-1.'
+    proves_clause: the question to the person is shown as open and is answered like every other question of a run,
+      not with an input
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+  - kernel/graphs/run_control.py
+file_findings:
+  - file: leafcutter-web/components/runs/run-detail.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It renders the page of one run and is where the feedback forms and lists the criteria describe are shown
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-agent-questions
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - AgentExchange
+    source: mock
+    asof: '2026-12-25'

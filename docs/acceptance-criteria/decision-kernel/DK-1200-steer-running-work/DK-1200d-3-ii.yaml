@@ -1,0 +1,219 @@
+id: DK-1200d-3-ii
+title: "After three rounds the question goes to the person, and only the person's answer lets the agent go on"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three rounds between the coder and the test writer of gr-build-0326 have not settled whether a
+    discount code may cover the delivery fee,
+  When the coder would ask a fourth time,
+  Then the test writer does not start,
+  And the person is asked the question and sees the three rounds,
+  And an input from the person and an answer from a chat session each leave the question open,
+  And when the person answers "No, only the plants.", the coder goes on with that answer in the same
+    attempt,
+  And if the coder asks about this matter again, the question goes to the person and not to the test
+    writer.
+depends_on:
+  - DK-1200d-3
+  - DK-1200d-3-i
+  - DK-900f-1
+  - DK-900f-1-i
+  - BO-4600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node question-limit."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+it_requirements:
+  - Builds on the question to the person in the middle of a step (BO-4600e-3-i), which does not exist yet.
+  - The person question shows all rounds and takes a free text; only a verified person can answer it. It is the
+    existing HumanQuestion of kernel/contracts/interaction.py, used unchanged.
+  - 'After the answer of the person the matter stays with the person: every further question on it goes there
+    directly.'
+  - The answer of the person is given to the asker like the answer of an agent, marked as given by the person.
+  - If another question to the person is open, it comes first.
+test_intent:
+  - clause: the test writer does not start
+    needs_test: true
+    reason: The fourth call must not happen.
+  - clause: the person is asked the question and sees the three rounds
+    needs_test: true
+    reason: The person decides on the basis of the rounds.
+  - clause: an input from the person and an answer from a chat session each leave the question open
+    needs_test: true
+    reason: An input is no answer, and a session is not the person.
+  - clause: when the person answers "No, only the plants.", the coder goes on with that answer in the same attempt
+    needs_test: true
+    reason: The attempt must survive the wait.
+  - clause: if the coder asks about this matter again, the question goes to the person and not to the test writer
+    needs_test: true
+    reason: The agents would otherwise turn in the same circle again.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_fourth_question_goes_to_the_person_with_the_three_rounds
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_ii_question_limit.py: Turns: the coder asks four times, questions 2 to 4 with
+    continues=<that exchange>; the test writer answers three times. Exactly three answering calls are made and
+    there is no fourth answer_question record; the run is waiting_human.'
+  proves_clause: the test writer does not start
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the round-limit condition
+  - the gate always allows
+  - compare with greater-than, so a fourth round starts
+- name: test_fourth_question_goes_to_the_person_with_the_three_rounds
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_3_ii_question_limit.py: Same function. The one open HumanQuestion has free_text_allowed
+    true and its text holds the fourth question and the three earlier questions with their answers, word for word;
+    the entry in status[''feedback''][''exchanges''] has state ''person_asked'', three rounds and person_question
+    with answer null.'
+  proves_clause: the person is asked the question and sees the three rounds
+  code_file: kernel/graphs/feedback/questions.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_input_and_session_answer_leave_the_question_open
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_ii_question_limit.py: On the waiting run: record a person input with DK-1200a-2''s
+    command, and `submit` the question through kernel.graphs.cli with CLAUDECODE=1 and no proof (as test_dk_900f_1_i_session
+    does). The submit is refused channel_unverified, the question is still listed by waiting_questions, the run
+    is still waiting_human and no coder call was added. Clear CLAUDE*/CODEX* from the environment first.'
+  proves_clause: an input from the person and an answer from a chat session each leave the question open
+  code_file: kernel/graphs/answering/waiting.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - take a waiting input as the answer to the limit question
+  - drop the verified-person condition
+  - the gate always allows
+- name: test_person_answer_lets_the_coder_go_on_and_the_matter_stays_with_the_person
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_3_ii_question_limit.py: The installed command: `submit` with a terminal proof
+    computed with the project''s key in a temporary config folder (as run_answer/_support.Project.proof does),
+    free_text ''No, only the plants.'', with a worker command that runs run_feedback/_feedback_worker.py (installs
+    the scripted turns, then calls kernel.graphs.worker.main). In the worker the coder''s goal holds the exact
+    answer marked as given by the person; implement''s completed record has requested_attempt 1; no further answering
+    call. Relies on answers for build runs (kernel.graphs.build_run.answer), which is not in this tree yet.'
+  proves_clause: when the person answers "No, only the plants.", the coder goes on with that answer in the same
+    attempt
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_person_answer_lets_the_coder_go_on_and_the_matter_stays_with_the_person
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_ii_question_limit.py: Same function. After the person''s answer the coder''s
+    turn asks again on the matter: the run is waiting_human again with a new interaction id and the answering-call
+    count is still three.'
+  proves_clause: if the coder asks about this matter again, the question goes to the person and not to the test
+    writer
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - reset the matter's count after the person's answer
+  - settle the exchange so that a follow-up opens a new matter
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/answering/waiting.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/interaction.py
+- kernel/graphs/answering/operations.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+- tests/kernel/integration/run_answer/test_dk_900f_1_i_session.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/answering/waiting.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the questions that wait for a person, where the limit question appears and stays until a person
+    answers.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It opens the questions of the build run and finds the open question by its node.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/answering/waiting.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/interaction.py
+- kernel/graphs/build_run/gate_steps.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: question-limit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

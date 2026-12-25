@@ -1,0 +1,225 @@
+id: DK-1200c-2-i
+title: "If no new test shows the fault, the tests are written once more automatically, and then the person is asked for more detail"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given in gr-build-0327 the person reported an empty basket after signing in and asked for new tests,
+  When every new test passes on the code as it is,
+  Then the coder does not start, and the test writer writes the tests once more without anyone asking,
+  And when these pass on the code as it is too, the coder still does not start, and the fault is not
+    reported as fixed,
+  And the person is asked for more detail, and sees the tests that were tried,
+  And when the person answers with more detail, the test writer starts again with it.
+depends_on:
+  - DK-1200c-2
+  - DK-900b-1-ii
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node new-tests-already-pass."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.1."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/retest.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+it_requirements:
+  - Before the first question the tests are drafted once more automatically. After each answer of the person there
+    is exactly one new draft; if its new tests pass on the present code too, the person is asked again, without
+    a further automatic draft. These drafts count per pass and are no rounds between agents.
+  - The question is the existing HumanQuestion with a text as the answer; this record alone defines its gate gate_retest_detail.
+    It names the tests that were tried, goes through the existing answer command and is answered only by the person.
+  - The tests that did not show the fault stay readable in the record; whether they stay in the workspace is decided
+    by the test writer in the next draft.
+  - The answer reaches the test writer word for word together with the original feedback.
+test_intent:
+  - clause: the coder does not start, and the test writer writes the tests once more without anyone asking
+    needs_test: true
+    reason: The coder would repair something nobody has shown.
+  - clause: when these pass on the code as it is too, the coder still does not start, and the fault is not reported
+      as fixed
+    needs_test: true
+    reason: A green test is easily read as repaired.
+  - clause: the person is asked for more detail, and sees the tests that were tried
+    needs_test: true
+    reason: Without the tried tests the person cannot say more.
+  - clause: when the person answers with more detail, the test writer starts again with it
+    needs_test: true
+    reason: The answer must lead back to the test writer and not to the coder.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Same automatic redraft as DK-900b-1-ii at the first pass of the tests; new here is the question for more detail.
+test_spec:
+- name: test_green_new_tests_are_redrafted_once_then_the_person_is_asked
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: File run_feedback/retest/test_dk_1200c_2_i_no_fault.py, harness of DK-1200c-1 with a correct first
+    coder, so every retest test passes. Test-writer calls 2 and 3 each propose a new green file. Assert 3 test-writer
+    calls, 1 coder call, and no question stored between calls 2 and 3.
+  proves_clause: the coder does not start, and the test writer writes the tests once more without anyone asking
+  code_file: kernel/graphs/feedback/retest.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - the automatic redraft is still counted per run (test_attempt <= 1), so a redo asks at once
+  - the green-tests exception after a send-back (DK-1200b-3-i) lets this case through to the coder
+  - the gate always allows
+- name: test_green_new_tests_are_redrafted_once_then_the_person_is_asked
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test: coder calls stay 1, handback state ''person_asked'' (not ''finished''), requirement
+    work_status is not done, nothing new committed.'
+  proves_clause: when these pass on the code as it is too, the coder still does not start, and the fault is not
+    reported as fixed
+  code_file: kernel/graphs/build_run/gate_steps.py
+  must_catch:
+  - drop the at-least-one-failing-new-test condition on the second draft
+  - the send-back is closed as finished after the second green draft
+- name: test_green_new_tests_are_redrafted_once_then_the_person_is_asked
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: status waiting_human, gate id gate_retest_detail (fixed by this design), free text
+    allowed; the question text names the new tests of BOTH drafts.'
+  proves_clause: the person is asked for more detail, and sees the tests that were tried
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - only the tests of the last draft are named
+  - the red gate question retry/redraft/cancel is used
+  - no free text is allowed
+- name: test_the_persons_detail_goes_back_to_the_test_writer
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. First a session `submit` of free text without proof is refused and the question stays
+    open. Then the proven answer ''Only after signing in twice.'' through `submit`: the next model call is the
+    test writer and its goal holds the detail and the original feedback word for word. With a still green draft
+    exactly one writer call happens, then the question is asked again.'
+  proves_clause: when the person answers with more detail, the test writer starts again with it
+  code_file: kernel/graphs/feedback/retest.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - the answer starts the coder
+  - the detail replaces the original feedback
+  - drop the person condition
+  - an answer buys a draft plus an automatic redraft
+- name: test_the_detail_question_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed copy: the green-retest spec in fresh processes ends waiting_human at gate_retest_detail;
+    a further process answers with a proof; the test writer is called again.'
+  proves_clause: the person is asked for more detail, and sees the tests that were tried
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/contracts/payloads_human.py
+- tests/kernel/integration/run_answer/_support.py
+file_findings:
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the red gate and its questions to the person.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its edge after the red gate redrafts once per run and then asks.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the counters of the drafts, which are per run today.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/contracts/payloads_human.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: new-tests-already-pass
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

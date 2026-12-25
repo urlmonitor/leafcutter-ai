@@ -931,6 +931,119 @@ function runModal(r) {
     </div></div></div>`;
 }
 
+/* ---------- run detail: input, send-back and agent questions (dataset run-feedback) ---------- */
+const FB_URL = "../../mock-data/leafcutter/run-feedback.mock.json";
+let FB = null, FBERR = null;
+const fbAdded = [];                       // session only: what was typed into this mockup
+const fbRec = n => ((FB && FB.entities[n]) || {}).records || [];
+const fbRun = id => fbRec("RunFeedbackView").find(r => r.id === id);
+const fbLoad = fetch(FB_URL).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(d => { FB = d; }, e => { FBERR = String(e && e.message || e); });
+const FBST = { done: "--success", running: "--warning", waiting_human: "--info", waiting_host: "--chart-4", pending: "--muted-foreground", failed: "--destructive", to_be_redone: "--chart-6", completed: "--success", cancelled: "--muted-foreground" };
+const FBSTATE = { waiting: "--info", used: "--success", not_used: "--muted-foreground", refused: "--destructive", running: "--warning", finished: "--success", person_asked: "--warning", waiting_for_answer: "--info", settled: "--success", stopped: "--destructive", not_deliverable: "--destructive", passed: "--success", failed: "--destructive", pending: "--muted-foreground", sent_back: "--chart-6", waiting_human: "--info" };
+const words = s => E(String(s).replace(/_/g, " "));
+const fbBadge = s => badge(FBSTATE[s] || FBST[s] || "--muted-foreground", words(s));
+const fbStep = (v, id) => { const s = v.steps.find(x => x.id === id); return s ? s.label : id; };
+
+function fbSteps(v) {
+  return `<div class="eyebrow mb2">Steps</div><ol class="stepl scroll">${v.steps.map(s => `<li class="${s.status} ${s.id === v.current_step_id ? "cur" : ""}" style="--t:var(${FBST[s.status]})"><span class="si"></span>
+    <div><div class="lbl">${E(s.label)}${s.id === v.current_step_id ? ' <span class="xs muted">· current</span>' : ""}</div><div class="note">${s.role ? E(s.role) : ""}${s.passes > 1 ? (s.role ? " · " : "") + "started " + s.passes + " times" : ""}</div></div>
+    <div class="flex ic g2">${actorChip(s.actor_kind)}${badge(FBST[s.status], words(s.status))}</div></li>`).join("")}</ol>`;
+}
+function fbInputForm(v) {
+  const o = v.offers.give_input;
+  if (!o.enabled) return `<div class="callout mb4" style="--t:var(--muted-foreground)"><div class="eyebrow">Give input</div><p class="sm">${E(o.disabled_reason)}</p></div>`;
+  const at = v.steps.findIndex(s => s.id === v.current_step_id);
+  const later = v.steps.filter((s, k) => s.actor_kind === "llm" && (s.status === "pending" || s.status === "to_be_redone" || k > at));
+  return `<form class="mb4" data-fbform="input"><div class="eyebrow mb2">Give input</div>
+    <p class="xs muted mb2">The run does not have to ask. A running step is not interrupted. Input is never an approval or an answer to a question.</p>
+    <textarea class="inp" name="text" aria-label="Input for the run" placeholder="What should the agent know?"></textarea>
+    <div class="flex wrap ic g3 mt2"><label class="xs muted">For<br><select class="inp" name="for" style="width:auto"><option value="">the next agent step</option>${later.map(s => `<option value="${E(s.id)}">${E(s.label)}</option>`).join("")}</select></label>
+    <button class="btn pri ml-a" type="submit">Give input</button></div></form>`;
+}
+function fbAfter(v, to) {
+  const from = v.steps.findIndex(s => s.id === to); if (from < 0) return "";
+  const l = v.steps.slice(from + 1).filter(s => s.passes > 0);
+  return `<div class="xs muted">Redone or checked again after ${E(fbStep(v, to))}:</div><div class="flex wrap g1 mt1">${l.length ? l.map(s => `<span class="badge">${E(s.label)}</span>`).join("") : '<span class="xs muted">no later step has run yet</span>'}</div>
+    <div class="xs muted mt1">An approval that lies behind this step is asked for again.</div>`;
+}
+function fbBackForm(v) {
+  const o = v.offers.send_back;
+  if (!o.enabled) return `<div class="callout mb4" style="--t:var(--muted-foreground)"><div class="eyebrow">Send back</div><p class="sm">${E(o.disabled_reason)}</p></div>`;
+  return `<form data-fbform="back"><div class="eyebrow mb2">Send work back</div>
+    <label class="xs muted">To which finished step<select class="inp" name="to">${o.target_step_ids.map(id => `<option value="${E(id)}">${E(fbStep(v, id))}</option>`).join("")}</select></label>
+    <label class="xs muted">What does not work (needed)<textarea class="inp" name="feedback" placeholder="This spot does not work. Please test it again and write new tests."></textarea></label>
+    <div class="flex wrap g2 mt2">${[["path", "File"], ["place", "Place in the file"], ["seen", "What you saw"], ["expected", "What you expected"]].map(([k, l]) => `<label class="xs muted grow" style="min-width:14rem">${l}<input class="inp" name="${k}"></label>`).join("")}</div>
+    <label class="flex ic g2 sm mt2"><input type="checkbox" name="tests"> Write new tests for this spot</label>
+    <p class="xs muted mt1">If the new tests already pass before a fix, the coder is not started and you are asked for more detail.</p>
+    <div class="mt3" data-fbafter>${fbAfter(v, o.target_step_ids[0])}</div>
+    <div class="actions"><button class="btn pri" type="submit">Send back</button><span class="xs muted">No round limit for a person.</span></div></form>`;
+}
+function fbInputs(v) {
+  const l = fbRec("RunInput").filter(i => i.run_id === v.id).concat(fbAdded.filter(i => i.kind === "input" && i.run_id === v.id));
+  if (!l.length) return "";
+  return `<hr class="sep"><div class="eyebrow mb2">Input given</div><div class="flex col g2">${l.map(i => `<div class="callout" style="--t:var(${FBSTATE[i.state]})"><div class="flex wrap ic g2 mb2">${fbBadge(i.state)}<span class="xs muted">${E(i.role_or_name)} (${E(i.given_by)}) · ${E(i.channel)} · ${E(fmtT(i.given_at))}</span></div>
+    <p class="sm">${E(i.text) || '<span class="muted">(empty)</span>'}</p>
+    <p class="xs muted mt1">${i.used_by_step_id ? "Used by: " + E(fbStep(v, i.used_by_step_id)) : i.state === "waiting" ? "For: " + E(i.for_step_id ? fbStep(v, i.for_step_id) : "the next agent step") : ""}${i.step_start_tokens ? " · step start " + fmtTok(i.step_start_tokens) + " of " + fmtTok(i.allowance_tokens) + " tokens" : ""}</p>
+    ${i.detail || i.reason_code ? `<p class="xs mt1">${E(i.detail || "")}${i.reason_code ? ` <span class="mono muted">(${E(i.reason_code)})</span>` : ""}</p>` : ""}</div>`).join("")}</div>`;
+}
+function fbBacks(v) {
+  const l = fbRec("WorkHandback").filter(h => h.run_id === v.id).concat(fbAdded.filter(h => h.kind === "back" && h.run_id === v.id));
+  if (!l.length) return "";
+  return `<hr class="sep"><div class="eyebrow mb2">Sent back</div><div class="flex col g3">${l.map(h => `<div class="callout" style="--t:var(${FBSTATE[h.state]})"><div class="flex wrap ic g2 mb2">${fbBadge(h.state)}${h.round ? badge(h.round > h.round_limit ? "--warning" : "--muted-foreground", "round " + h.round + " · limit " + h.round_limit) : ""}<span class="xs muted">${E(h.role_or_name)} (${E(h.sent_by)}) · ${E(h.channel)} · ${E(fmtT(h.sent_at))}</span></div>
+    <p class="sm fw5">${h.from_step_id ? E(fbStep(v, h.from_step_id)) + " → " : "To "}${E(fbStep(v, h.to_step_id))}</p><p class="sm mt1">${E(h.feedback) || '<span class="muted">(no feedback)</span>'}</p>
+    ${h.spot ? `<dl class="kv mt2" style="margin-bottom:0"><dt>Spot</dt><dd class="mono xs">${E(h.spot.path)} · ${E(h.spot.place)}</dd><dt>Seen</dt><dd class="xs">${E(h.spot.seen)}</dd><dt>Expected</dt><dd class="xs">${E(h.spot.expected)}</dd></dl>` : ""}
+    ${h.write_new_tests ? `<div class="xs mt2">New tests asked for${h.new_tests.length ? "" : ": not written yet"}</div>${h.new_tests.map(t => `<div class="flex wrap ic g2 xs mt1"><span class="mono">${E(t.name)}</span><span class="muted">before the fix</span>${fbBadge(t.before_fix)}<span class="muted">after</span>${t.after_fix ? fbBadge(t.after_fix) : badge("--muted-foreground", "not run")}</div>`).join("")}` : ""}
+    ${h.later_steps.length ? `<table class="st"><thead><tr><th>Later step</th><th>Again</th><th>Result</th></tr></thead><tbody>${h.later_steps.map(s => `<tr><td class="xs">${E(fbStep(v, s.step_id))}${s.note ? `<div class="muted">${E(s.note)}</div>` : ""}</td><td class="xs">${words(s.again || "redone or checked")}</td><td>${fbBadge(s.result)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${h.done_mark ? `<p class="xs mt2">Done mark: before ${words(h.done_mark.before)} · while redoing ${words(h.done_mark.while_redoing)} · after ${h.done_mark.after ? words(h.done_mark.after) : "open"}</p>` : ""}
+    ${h.pr_effect ? `<p class="xs mt1">${E(h.pr_effect)}${h.commit ? ` <span class="mono muted">${E(h.commit)}</span>` : ""}</p>` : ""}
+    ${h.detail || h.reason_code ? `<p class="xs mt1">${E(h.detail || "")}${h.reason_code ? ` <span class="mono muted">(${E(h.reason_code)})</span>` : ""}</p>` : ""}</div>`).join("")}</div>`;
+}
+function fbAsks(v) {
+  const l = fbRec("AgentExchange").filter(a => a.run_id === v.id); if (!l.length) return "";
+  return `<hr class="sep"><div class="eyebrow mb2">Agents asking each other (read only)</div><div class="flex col g3">${l.map(a => `<div class="callout" style="--t:var(${FBSTATE[a.state]})"><div class="flex wrap ic g2 mb2">${fbBadge(a.state)}<span class="xs fw5">${E(a.asked_by_role)} asks ${E(a.answered_by_role)}</span><span class="xs muted">${a.rounds.length} of ${a.round_limit} rounds</span></div>
+    <p class="xs mono muted">${E(a.about)}</p>${a.rounds.map(r => `<p class="sm mt2"><b>${r.round}.</b> ${E(r.question)}</p><p class="sm muted mt1">${r.answer ? E(r.answer) : "waiting for the answer"}</p>`).join("")}
+    ${a.outcome ? `<p class="xs mt2">${E(a.outcome)}${a.reason_code ? ` <span class="mono muted">(${E(a.reason_code)})</span>` : ""}</p>` : ""}
+    ${a.person_question ? `<p class="sm mt2 fw5">Asked to a person: ${E(a.person_question.text)}</p><p class="xs muted">${a.person_question.answer ? "Answer: " + E(a.person_question.answer) : "Open. It is answered as a question of the run, not with an input."}</p>` : ""}</div>`).join("")}</div>`;
+}
+function fbModal(v) {
+  const pick = `<div class="mockonly mb4"><span class="eyebrow" style="color:hsl(var(--warning))">Mockup only</span><select class="inp" data-fbpick aria-label="Sample run" style="width:auto">${fbRec("RunFeedbackView").map(r => `<option value="${E(r.id)}" ${r.id === v.id ? "selected" : ""}>${E(r.id)} · ${E(r.subject)}</option>`).join("")}</select><a class="xs" style="color:hsl(var(--info))" href="#/runs/run-bcb0b6ce3bd04c6b">detail with controls and tokens</a></div>`;
+  return `<div class="ovl" id="ovl"><div class="panel modal" role="dialog" aria-modal="true" aria-label="${E(v.subject)}">
+    <div class="mh"><div class="min0"><div class="flex ic g2 wrap mb2">${dotBadge(FBST[v.status], words(v.status))}${v.markers.map(m => badge("--chart-6", words(m))).join("")}${v.pr_number ? badge("--chart-4", "PR #" + v.pr_number) : ""}<span class="badge">${words(v.route)}</span></div>
+      <h2 style="font-size:1.25rem;font-weight:600;letter-spacing:-.02em">${E(v.subject)}</h2><div class="refs mt1">${E(v.id)} · ${E(v.branch)} · as of ${E(fmtT(v.as_of))}</div></div>
+      <button class="btn ghost" id="closeM" aria-label="Close">${ico("x")}</button></div>
+    <div class="mb">${pick}
+      ${v.waiting_for ? `<div class="callout mb4" style="--t:var(--info)"><div class="eyebrow">Waiting for</div><p class="sm">${E(v.waiting_for)}</p></div>` : ""}
+      ${v.failure ? `<div class="callout mb4" style="--t:var(--destructive)"><div class="eyebrow">Failed at ${E(fbStep(v, v.failure.node))}</div><p class="sm">${E(v.failure.detail)}</p></div>` : ""}
+      <div id="fbForms">${fbInputForm(v)}${fbBackForm(v)}</div>
+      ${fbInputs(v)}${fbBacks(v)}${fbAsks(v)}<hr class="sep">${fbSteps(v)}
+    </div></div></div>`;
+}
+function openFbModal(id) {
+  if (!FB) { if (FBERR) toast("Could not load " + FB_URL + ": " + E(FBERR)); else fbLoad.then(route); return; }
+  const v = fbRun(id); if (!v) return;
+  const layer = document.getElementById("layer"); layer.innerHTML = fbModal(v); bindClose();
+  layer.querySelector("[data-fbpick]").onchange = e => { location.hash = "#/runs/" + e.target.value; };
+  layer.querySelectorAll("[data-fbform]").forEach(f => {
+    if (f.dataset.fbform === "back") f.elements.to.onchange = () => { f.querySelector("[data-fbafter]").innerHTML = fbAfter(v, f.elements.to.value); };
+    f.onsubmit = e => {
+      e.preventDefault(); const d = Object.fromEntries(new FormData(f));
+      const base = { run_id: v.id, role_or_name: "you", channel: "atlas" };
+      const agentRunning = v.status === "running" || v.status === "waiting_host";
+      if (f.dataset.fbform === "input") {
+        const t = d.text.trim();
+        fbAdded.push(Object.assign(base, { kind: "input", given_by: "person", given_at: nowIso(), text: t, for_step_id: d.for || null, state: t ? "waiting" : "refused", reason_code: t ? null : "empty_input", detail: t ? "Taken up when that step starts. Shown for this page only." : "Nothing was typed, so nothing was recorded." }));
+      } else {
+        const t = d.feedback.trim(); const from = v.steps.findIndex(s => s.id === d.to);
+        fbAdded.push(Object.assign(base, { kind: "back", sent_by: "person", sent_at: nowIso(), from_step_id: v.current_step_id, to_step_id: d.to, feedback: t, write_new_tests: d.tests === "on", new_tests: [], state: t ? "waiting" : "refused", reason_code: t ? null : "feedback_missing",
+          spot: d.path || d.place || d.seen || d.expected ? { path: d.path, place: d.place, seen: d.seen, expected: d.expected } : null,
+          later_steps: t ? v.steps.slice(from + 1).filter(s => s.passes > 0).map(s => ({ step_id: s.id, again: null, result: "pending" })) : [],
+          detail: t ? (agentRunning ? "A running step finishes first. Shown for this page only." : "Shown for this page only.") : "Say what does not work. Nothing was changed." }));
+      }
+      openFbModal(id);
+    };
+  });
+}
+
 /* ---------- 3. blueprints ---------- */
 function stepChip(s) {
   const t = ACTOR[s.actor_kind][0];
@@ -1019,7 +1132,9 @@ function route() {
       const open = () => { history.replaceState(null, "", "#/runs/" + row.dataset.run); openRunModal(row.dataset.run); };
       row.onclick = open; row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
     });
+    main.firstElementChild.insertAdjacentHTML("afterbegin", `<div class="mb4">${mockOnly(`<a class="xs" style="color:hsl(var(--info))" href="#/runs/gr-build-0323">Run detail with input and send-back (sample runs)</a>`)}</div>`);
     if (p[1] && runById[p[1]]) openRunModal(p[1], p[2] ? p[2].split("~") : []);
+    else if (p[1] && p[1].indexOf("run-") !== 0) openFbModal(p[1]);
   } else if (p[0] === "blueprints") {
     renderShell("blueprints"); main.innerHTML = viewBlueprints(p[1]);
     if (p[1]) { const el = document.getElementById(p[1]); if (el) el.scrollIntoView({ block: "start" }); }
