@@ -189,7 +189,7 @@ In these cases nothing is recorded and the operation stays open, so a person con
 |---|---|
 | None of the named files differs from `HEAD`, for example when a merge was resolved entirely to the branch's own version. | `nothing_to_commit` / `nothing_changed`, with `operation` filled. Given even when files the operation brought in are not named. |
 | The operation moved a submodule pointer. | `missing_paths` lists the submodule, but naming a directory is refused. |
-| Several incoming commits (octopus merge), or a cherry-pick or revert of a merge commit. | `step_operation_unreadable` |
+| A merge of several branches at once, or a cherry-pick or revert of a merge commit. | `step_operation_unreadable` |
 | Git older than 2.38 (merge) or 2.40 (cherry-pick, revert). | `step_operation_unreadable` |
 
 What an operation brought in is worked out with git's default merge strategy. After a merge started with another strategy or a strategy option (for example `-X subtree`), that list can differ from what git staged. The step does not notice this; compare with `git diff --cached --name-only --no-renames HEAD` first.
