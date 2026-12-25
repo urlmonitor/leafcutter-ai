@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -93,13 +94,17 @@ def _not_installed() -> Any:
     raise ImportError("this route's graph is not part of the install")
 
 
+def _entry(start: Any) -> tuple[Any, Any]:
+    return HeldRequest, start
+
+
 def routes() -> dict[str, Any]:
     """The test registry; two names are those of the real routes."""
     from kernel.graphs.routes import Route
 
     entries = {"plan-feature": _held, "build-feature": _held, "held-route": _held,
                "raising-route": _raising, "dying-route": _dying}
-    made = {name: Route(name=name, load=lambda start=start: (HeldRequest, start))
+    made = {name: Route(name=name, load=partial(_entry, start))
             for name, start in entries.items()}
     made["absent-route"] = Route(name="absent-route", load=_not_installed)
     return made
