@@ -50,7 +50,6 @@ depends_on:
   - BO-4600e-3
   - DK-700a-2
   - DK-900f-5
-  - DK-1100c
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
@@ -245,6 +244,10 @@ amended_by:
   - reason: 'User decision 2026-12-23: every M2 kind outside PARTIAL and unroutable WAITING offers retry, redraft and cancel, including commit hook_failed and a rule check still failing after its repair rounds; the IT-PO assumption is now a confirmed rule (it_requirements and notes).'
     date: '2026-12-23'
     by: BrainCandy
+  - reason: 'depends_on link to DK-1100c removed for now: its record is not written yet (see notes)'
+    date: '2026-12-25'
+    by: it-po
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -268,6 +271,9 @@ notes: |
   - Atlas renders this question and its offered answers (BO-4600a-4); it decides neither.
   - Run ids pf-20261222-4d1a (the flow's failureGate example) and pf-20261222-4e7b are
     illustrative.
+  - Missing prerequisite: DK-1100c (a PARTIAL result is kept and handed over, the runner side of
+    accept_partial). Its record is not written yet, so the depends_on link was removed on
+    2026-12-25; restore it once DK-1100c exists.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: failureGate
