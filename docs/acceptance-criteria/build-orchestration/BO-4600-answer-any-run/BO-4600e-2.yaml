@@ -25,7 +25,6 @@ criteria: |
 depends_on:
   - BO-4600e
   - DK-900f-2
-  - DK-1100f
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
@@ -132,6 +131,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'depends_on link to DK-1100f removed for now: its record is not written yet (see notes)'
+    date: '2026-12-25'
+    by: it-po
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-2-i
@@ -153,6 +156,9 @@ notes: |
   - Case A must also hold when the checkpoint after author-ba was never saved: the marker on
     disk, not the checkpoint, decides.
   - Flow back-link: interruptedAttempt.implements lists BO-4600e-2 and BO-4600e-2-i (written 2026-12-22).
+  - Missing prerequisite: DK-1100f (the runner writes into the run's attempt folder). Its record
+    is not written yet, so the depends_on link was removed on 2026-12-25; restore it once
+    DK-1100f exists.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: interruptedAttempt
