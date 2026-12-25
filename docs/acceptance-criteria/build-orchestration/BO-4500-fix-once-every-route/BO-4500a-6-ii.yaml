@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -42,7 +42,7 @@ criteria: |
   And tickets/t.md is still staged with the content it had before the call.
 depends_on: [BO-4500a-6, BO-4500a-1-i]
 doc_links:
-  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
     relationship: describes
     status: exists
     relevance: "The workaround lists paths with renames switched off, because a rename seen as one path hides the deleted half."
@@ -217,7 +217,11 @@ amended_by:
   date: '2026-12-24'
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_operation.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
 notes: |
   Choosing the branch's own version of a file is a legitimate resolution, but it must be said by
   naming the file; otherwise it cannot be told apart from an accidental loss.
