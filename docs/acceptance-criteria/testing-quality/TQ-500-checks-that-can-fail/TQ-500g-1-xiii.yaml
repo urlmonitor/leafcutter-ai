@@ -39,10 +39,11 @@ criteria: |
     And "still loads" is decided by executing the altered file as a module in
       a separate interpreter, not by checking only that it parses, so a P3
       whose new text calls the renamed function at module level reads "did
-      not load"; the altered file is applied and put back through the same
-      recorded apply-and-put-back the wrong-version runs use, and after the
-      check refresh_config.py is byte for byte as written, whatever the
-      outcome,
+      not load"; the altered file is applied and put back only in a throwaway
+      copy outside the workspace, through the same recorded apply-and-put-back
+      the wrong-version runs use, and refresh_config.py is byte for byte as
+      written in the workspace at every moment of the check, and in the copy
+      after the check, whatever the outcome,
     And a re-prepared replacement is held to the same checks before it is
       run; when it passes, it is run and becomes that name's pin in place of
       the earlier one,
@@ -306,7 +307,7 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-10-24'
-  - reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: the check that an altered file still loads is then made in the throwaway copy, not by altering the workspace file and putting it back. Every other check is unchanged. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords the still-loads clause."
+  - reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: the check that an altered file still loads is then made in the throwaway copy, not by altering the workspace file and putting it back. Every other check is unchanged. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords the still-loads clause. Reworded on 2026-12-25 in that change: the clause now describes the throwaway copy and the untouched workspace."
     date: '2026-12-22'
     by: business-analyst
     directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"
