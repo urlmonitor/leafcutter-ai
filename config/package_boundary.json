@@ -182,6 +182,17 @@
                 "schemas/standalone-planning-handoff.schema.json": "portable"
             }
         },
+        "standalone-review-contracts": {
+            "_comment": "DK-700a-5: the schemas of pr-reviewer and test-breaker.",
+            "live_dir": "docs/product-truth",
+            "template_dir": "docs/product-truth",
+            "items": {
+                "schemas/standalone-review-assignment.schema.json": "portable",
+                "schemas/standalone-review-input.schema.json": "portable",
+                "schemas/standalone-review-verdict.schema.json": "portable",
+                "schemas/standalone-wrong-version-reply.schema.json": "portable"
+            }
+        },
         "standalone-run-list": {
             "_comment": "DK-900e-2 ships the run list and status, file by file, through the same standalone phase.",
             "live_dir": "kernel",
