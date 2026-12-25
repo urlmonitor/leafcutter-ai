@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-10-25
+last_updated: 2026-12-24
 components:
   - build_orchestration
   - commit_guardian
@@ -78,6 +78,13 @@ The default mode is `--mode precommit`. Its logic is:
 This is a **static filesystem scan only**. The hook does not invoke pytest; it
 does not verify that the tagged test actually passes. It checks tag *presence*,
 nothing more.
+
+**Parents with children:** at commit time, a done parent is proven by its live
+children, each of which must be done and proven. A retired or deprecated child is
+not live: it neither blocks its parent nor proves it, at commit time and in CI. A
+parent whose children are all retired or deprecated needs proof of its own: its
+own covers tag or a valid test-free declaration. A deprecated record is still not
+retired, so it keeps its own proof obligation.
 
 **Fail-open safety:** If the hook crashes unexpectedly (for example, due to an
 import error in a fresh worktree), it exits 0 rather than 1. A crash never
