@@ -10,7 +10,9 @@ ARCHITECTURE: kernel.standalone_agent.cli.main catches exactly these three types
 
 from __future__ import annotations
 
-from typing import NoReturn
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from typing import Any, NoReturn
 
 
 class StandaloneAgentError(Exception):
@@ -31,8 +33,21 @@ class ProviderUnavailableError(StandaloneAgentError):
 class OutputRejectedError(StandaloneAgentError):
     """A proposed file or the output destination was invalid (exit code 4).
 
-    Raised before any file is written; the whole batch is rejected atomically.
+    Raised before any file is written; the whole batch is rejected atomically. ``usage`` is
+    what the call cost when a provider had already answered.
     """
+
+    usage: Sequence[Any] = ()
+
+
+@contextmanager
+def usage_kept(usage: Sequence[Any]) -> Iterator[None]:
+    """Put the usage of the call that answered on a refusal of its answer."""
+    try:
+        yield
+    except OutputRejectedError as exc:
+        exc.usage = list(usage)
+        raise
 
 
 class ContextAllowanceExceeded(StandaloneAgentError):
@@ -82,3 +97,10 @@ def fail_output_rejected(message: str) -> NoReturn:
         message: Human-readable reason the output or a proposed file was refused.
     """
     raise OutputRejectedError(message)
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-25 18:00 [python-coder]: A refused answer keeps what it cost. (#DK-900b-1)
+# ====================================================================
