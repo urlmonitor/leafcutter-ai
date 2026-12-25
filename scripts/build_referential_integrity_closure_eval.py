@@ -391,6 +391,24 @@ def _eval_call_path_literal(
     return None
 
 
+def _eval_call_with_name_path(
+    node: ast.Call,
+    script: Path,
+    assignments: dict[str, ast.AST],
+    _seen: frozenset[str],
+) -> list[Path] | None:
+    """Reduce ``<path>.with_name("<literal>")``, a data file beside its reader."""
+    if not (isinstance(node.func, ast.Attribute) and node.func.attr == "with_name" and node.args):
+        return None
+    name = node.args[0]
+    if not (isinstance(name, ast.Constant) and isinstance(name.value, str)):
+        return None
+    base = _eval_static_path(node.func.value, script, assignments, _seen)
+    if base is None or Path(name.value).name != name.value or name.value in ("", ".."):
+        return None
+    return [path.with_name(name.value) for path in base if path.name]
+
+
 _CALL_PATH_HANDLERS: tuple[
     Callable[[ast.Call, Path, dict[str, ast.AST], frozenset[str]], list[Path] | None], ...
 ] = (
@@ -398,6 +416,7 @@ _CALL_PATH_HANDLERS: tuple[
     _eval_call_str_path,
     _eval_call_path_from_file,
     _eval_call_path_literal,
+    _eval_call_with_name_path,
 )
 
 

@@ -121,12 +121,33 @@ def build_standalone_agent_runtime(
     """Deploy the standalone runtime using the normal overwrite and failure rules."""
     import build_phases as bp
 
+    return deploy_files("build_standalone_agent_runtime", _runtime_files(bp.PACKAGE_ROOT),
+                        target_root, dry_run, force)
+
+
+def deploy_files(
+    phase: str, files: dict[str, str], target_root: Path, dry_run: bool, force: bool,
+) -> int:
+    """Copy package files (source name to install name) for one phase.
+
+    Args:
+        phase: Phase named in a deploy failure.
+        files: Source name below the package root to name below the output root.
+        target_root: The consolidated output root.
+        dry_run: Report without writing.
+        force: Overwrite existing files.
+
+    Returns:
+        Number of files written or, in a dry run, that would be written.
+    """
+    import build_phases as bp
+
     written = 0
-    for source, target in _runtime_files(bp.PACKAGE_ROOT).items():
+    for source, target in files.items():
         src = bp.PACKAGE_ROOT / source
         dest = target_root / target
         if not src.is_file():
-            bp.record_deploy_failure("build_standalone_agent_runtime", target, src)
+            bp.record_deploy_failure(phase, target, src)
             continue
         if not bp._should_overwrite(dest, force):
             continue
@@ -147,6 +168,8 @@ def build_standalone_agent_runtime(
 
 # DECISION HISTORY
 # 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)
+# 2026-12-25 [DK-900g-1] The copy rule moved into deploy_files, shared with the graph-run
+# phase. What this phase installs is unchanged. (#DK-900g-1)
 # 2026-12-24 [DK-700a-5-x] Ship the planning roles, their schemas and the product-truth
 # validators they run. (#DK-700a-5-x)
 # 2026-12-24 [DK-700a-5-x] Ship the modules the model contracts import and the deny rules;

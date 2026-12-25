@@ -85,6 +85,33 @@ from build_referential_integrity import check_referential_integrity, format_inte
 from build_retired_outputs import run_retired_output_sweep
 
 
+def _inject_changelogs_dir(config: dict, package_root: Path) -> None:
+    """Inject changelogs_dir from commit_guardian.json into the config dict.
+
+    Reads changelogs_dir from the commit-guardian template JSON and adds
+    changelog_folder to config so that the changelog-agent template
+    can reference it as {{config.changelog_folder}}.
+
+    Falls back to "changelogs/" when the JSON is absent or malformed.
+
+    Args:
+        config: The mutable config dict returned by load_config; modified
+            in-place with the new changelog_folder key.
+        package_root: Absolute path to the leafcutter package root,
+            used to locate templates/scripts/commit_guardian/commit_guardian.json.
+    """
+    cg_path = package_root / "templates" / "scripts" / "commit_guardian" / "commit_guardian.json"
+    changelogs_dir: str = "changelogs/"
+    try:
+        with cg_path.open(encoding="utf-8") as fh:
+            cg = json.load(fh)
+        raw = cg.get("changelogs_dir", "changelogs")
+        changelogs_dir = raw.rstrip("/") + "/"
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        pass
+    config["changelog_folder"] = changelogs_dir
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     """Construct the build.py CLI argument parser (BP-100n-4 split of main())."""
     parser = argparse.ArgumentParser(

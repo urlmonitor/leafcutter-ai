@@ -30,7 +30,7 @@ pauses whenever it needs host work or a human answer. You drive it with `python 
 - Python 3.13 or newer and the dev dependencies (`pip install -r requirements-dev.txt`).
 - A Jev API key. Langfuse keys are optional: without them runs still work and
   `trace_refs.observability` reports `degraded`.
-- You are in the leafcutter-ai checkout. The kernel is not shipped to adopter projects.
+- You are in the leafcutter-ai checkout. Adopter installs get the run packages (no scheduler); there, `pip install -r .leafcutter/requirements-standalone-graph.txt`.
 
 ## Steps
 

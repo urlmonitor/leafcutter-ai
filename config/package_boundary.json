@@ -112,6 +112,16 @@
                 "write-c4-diagram":    "portable"
             }
         },
+        "graph-run-runtime": {
+            "_comment": "DK-900g-1: what the graph-run phase carries beyond the standalone and run-list files.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "persistence/checkpointer.py": "portable",
+                "interaction/__init__.py": "portable",
+                "interaction/core.py": "portable"
+            }
+        },
         "standalone-agent-launchers": {
             "live_dir": "templates/bin",
             "template_dir": "templates/bin",

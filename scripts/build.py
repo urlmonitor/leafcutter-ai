@@ -62,7 +62,7 @@ from build_phases import (
     build_agent_support_scripts,
     build_template_standalone_scripts,
     build_product_truth,
-    build_standalone_agent_runtime,
+    build_standalone_agent_runtime, build_graph_runs_runtime,
     run_phase_groups,
     check_command_reachability,
     set_local_change_baseline,
@@ -110,7 +110,7 @@ from build_ownership import (
     run_migration_report,
 )
 from build_reconciliation_helpers import run_adr041_reconciliation, check_blocked_conflicts
-from build_closure_guard import _source_file_for_deploy_path, _phase_for_deploy_path
+from build_closure_guard import _source_file_for_deploy_path, _phase_for_deploy_path, check_graph_run_closure
 from registry_validator import validate_agent_registry
 from project_context_discovery import (  # noqa: F401 — re-exported for callers
     find_project_contexts,
@@ -164,6 +164,7 @@ from template_compiler import (  # noqa: F401
 # a handful of these are called with build.py's local functions passed in
 # as parameters rather than imported back (avoiding a circular import).
 from build_main_helpers import (
+    _inject_changelogs_dir,
     _build_arg_parser,
     _run_validation_guards,
     _maybe_run_migration_report,
@@ -343,33 +344,6 @@ def _inject_file_size_limits(config: dict, package_root: Path) -> None:
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         pass  # Fallback already set to 400
     config["file_size_limit_py"] = py_limit
-
-
-def _inject_changelogs_dir(config: dict, package_root: Path) -> None:
-    """Inject changelogs_dir from commit_guardian.json into the config dict.
-
-    Reads changelogs_dir from the commit-guardian template JSON and adds
-    changelog_folder to config so that the changelog-agent template
-    can reference it as {{config.changelog_folder}}.
-
-    Falls back to "changelogs/" when the JSON is absent or malformed.
-
-    Args:
-        config: The mutable config dict returned by load_config; modified
-            in-place with the new changelog_folder key.
-        package_root: Absolute path to the leafcutter package root,
-            used to locate templates/scripts/commit_guardian/commit_guardian.json.
-    """
-    cg_path = package_root / "templates" / "scripts" / "commit_guardian" / "commit_guardian.json"
-    changelogs_dir: str = "changelogs/"
-    try:
-        with cg_path.open(encoding="utf-8") as fh:
-            cg = json.load(fh)
-        raw = cg.get("changelogs_dir", "changelogs")
-        changelogs_dir = raw.rstrip("/") + "/"
-    except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        pass
-    config["changelog_folder"] = changelogs_dir
 
 
 def _validate_all(config: dict, package_root: Path, validate_only: bool, dry_run: bool) -> int:
@@ -1160,7 +1134,7 @@ def _run_phases(
         ("Build orchestration scripts", build_build_orchestration_scripts),
         ("Agent support scripts", build_agent_support_scripts),
         ("Template standalone scripts", build_template_standalone_scripts),
-        ("Standalone agent runtime", build_standalone_agent_runtime),
+        ("Standalone agent runtime", build_standalone_agent_runtime), ("Graph run runtime", build_graph_runs_runtime),
     ]
 
     # Phases that write user-curated scaffolds at target_root (write-if-absent)
@@ -1519,7 +1493,7 @@ def main(argv: list[str] | None = None) -> int:
         (
             _check_script_reference_guard,
             _check_tracked_source_guard,
-            _check_intra_package_closure_guard,
+            _check_intra_package_closure_guard, check_graph_run_closure,
         ),
     )
     if guard_exit is not None:
@@ -1893,3 +1867,5 @@ if __name__ == "__main__":
 #   replace a populated map with an empty one (KI-BP-016). Zero net growth.
 #   (#TICKETLESS reason=quick-fix-BP-1500a-1)
 # ====================================================================
+# - 2026-12-25 [DK-900g-1]: Graph-run phase and guard wired in; _inject_changelogs_dir moved to
+#   build_main_helpers.py to keep this file from growing. (#DK-900g-1)
