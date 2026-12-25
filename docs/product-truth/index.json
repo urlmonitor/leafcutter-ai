@@ -2108,14 +2108,14 @@
       "id": "leafcutter/work-dashboard",
       "type": "flow",
       "title": "Follow and answer workflow runs in the Atlas work dashboard",
-      "summary": "Stage 1 follows every workflow run read-only, Stage 2 answers what runs ask, Stage 3 adds cost, controls and blueprints.",
+      "summary": "Stage 1 follows runs, Stage 2 answers them, Stage 3 adds cost and controls, Stage 4 gives input and sends work back.",
       "kind": "user",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "flows/leafcutter/work-dashboard.flow.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 3,
       "entities": [
         "WorkflowRun",
         "RunGraphLevel",
@@ -2145,14 +2145,56 @@
         "pause-resume-archive",
         "priority-preview",
         "blueprints",
-        "staged-delivery"
+        "staged-delivery",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "agent-questions"
       ],
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 42,
-        "total": 42,
-        "asof": "2026-12-24"
+        "not_started": 48,
+        "total": 48,
+        "asof": "2026-12-25"
+      }
+    },
+    {
+      "id": "leafcutter/give-feedback-in-a-run",
+      "type": "flow",
+      "title": "Give a run input, send work back, and let agents ask each other",
+      "summary": "Give a LangGraph run input at any time, send work back to an earlier step, and let agents ask each other.",
+      "kind": "user",
+      "source": "real",
+      "component": "decision-kernel",
+      "path": "flows/leafcutter/give-feedback-in-a-run.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 2,
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "mock_data_ref": "leafcutter/run-feedback",
+      "tags": [
+        "langgraph",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "redo",
+        "retest",
+        "agent-questions",
+        "round-limit",
+        "terminal"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 34,
+        "total": 34,
+        "asof": "2026-12-25"
       }
     },
     {
@@ -2223,6 +2265,7 @@
     "decision-kernel": {
       "flows": [
         "leafcutter/ba-lint-correction",
+        "leafcutter/give-feedback-in-a-run",
         "leafcutter/standalone-agent-cli",
         "leafcutter/standalone-agent-execution",
         "leafcutter/standalone-agent-wrapper",
@@ -2358,7 +2401,11 @@
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/run-feedback"
       },
-      "flows": {}
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
     },
     "BaLintRound": {
       "canonical_mock_data": {
@@ -2808,7 +2855,11 @@
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/run-feedback"
       },
-      "flows": {}
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
     },
     "RunGraphLevel": {
       "canonical_mock_data": {
@@ -2834,7 +2885,11 @@
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/run-feedback"
       },
-      "flows": {}
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
     },
     "RunnerEvalCase": {
       "canonical_mock_data": {
@@ -2905,7 +2960,11 @@
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/run-feedback"
       },
-      "flows": {}
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
     },
     "WorkflowBlueprint": {
       "canonical_mock_data": {
@@ -3361,6 +3420,28 @@
       "expands": [],
       "parents": []
     },
+    "leafcutter/give-feedback-in-a-run": {
+      "component": "decision-kernel",
+      "level": "journey",
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "mock_data_ref": "leafcutter/run-feedback",
+      "path": "flows/leafcutter/give-feedback-in-a-run.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 34,
+        "total": 34,
+        "asof": "2026-12-25"
+      },
+      "expands": [],
+      "parents": []
+    },
     "leafcutter/how-acs-are-built": {
       "component": "build-pipeline",
       "level": "pipeline",
@@ -3756,9 +3837,9 @@
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 42,
-        "total": 42,
-        "asof": "2026-12-24"
+        "not_started": 48,
+        "total": 48,
+        "asof": "2026-12-25"
       },
       "expands": [],
       "parents": []

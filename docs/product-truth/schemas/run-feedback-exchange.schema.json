@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentExchange illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (field descriptions and stored records, v3). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: ax-NN"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "RunFeedbackView.id"
+    },
+    "asked_at_step_id": {
+      "type": "string",
+      "description": "string: the step that asks"
+    },
+    "asked_by_role": {
+      "type": "string",
+      "description": "string: agent role"
+    },
+    "answered_by_role": {
+      "type": "string",
+      "description": "string: agent role asked"
+    },
+    "about": {
+      "type": "string",
+      "description": "string: file, test or place"
+    },
+    "rounds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "round": {
+            "type": "integer"
+          },
+          "question": {
+            "type": "string"
+          },
+          "asked_at": {
+            "type": "string"
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answered_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answer_start_tokens": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "round",
+          "question",
+          "asked_at",
+          "answer",
+          "answered_at",
+          "answer_start_tokens"
+        ]
+      },
+      "maxItems": 3,
+      "description": "[{round, question, asked_at, answer | null, answered_at | null, answer_start_tokens | null}]: one question and its answer; each answer is its own step with a fresh start from recorded state"
+    },
+    "round_limit": {
+      "type": "integer",
+      "description": "integer: 3 (decided by the user, 2026-12-25), then the person is asked"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "waiting_for_answer",
+        "settled",
+        "person_asked",
+        "stopped",
+        "not_deliverable"
+      ],
+      "description": "enum: waiting_for_answer | settled | person_asked | stopped | not_deliverable"
+    },
+    "asker_attempt": {
+      "type": "integer",
+      "description": "integer: unchanged by asking (ADR-084 9.3)"
+    },
+    "outcome": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: plain words"
+    },
+    "person_question": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "asked_at": {
+          "type": "string"
+        },
+        "answer": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "channel": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "atlas",
+            "terminal",
+            null
+          ]
+        },
+        "answered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text",
+        "asked_at",
+        "answer",
+        "channel",
+        "answered_at"
+      ],
+      "description": "{text, asked_at, answer, channel, answered_at} | null: set once the rounds are used up"
+    },
+    "handback_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "WorkHandback.id | null: when the answer means that finished work must change"
+    },
+    "counts_as_approval": {
+      "type": "boolean",
+      "const": false,
+      "description": "boolean: always false"
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: PROPOSED codes, except provider_unavailable"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "asked_at_step_id",
+    "asked_by_role",
+    "answered_by_role",
+    "about",
+    "rounds",
+    "round_limit",
+    "state",
+    "asker_attempt",
+    "outcome",
+    "person_question",
+    "handback_id",
+    "counts_as_approval",
+    "reason_code"
+  ]
+}
