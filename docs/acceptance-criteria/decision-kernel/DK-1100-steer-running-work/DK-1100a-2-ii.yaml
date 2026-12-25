@@ -1,0 +1,58 @@
+id: DK-1100a-2-ii
+title: "Input to a paused or a failed run is kept and waits, and does not set the run going"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0331, which the person paused, and gr-build-0328, which failed and can be restarted,
+  When the person gives each of them the input "The newest order comes first in the list.",
+  Then both inputs are recorded and shown as waiting,
+  And gr-build-0331 stays paused and gr-build-0328 stays failed, and no step starts in either,
+  And when the person resumes each run, its next agent step starts with the input.
+depends_on:
+  - DK-1100a-2
+  - DK-1100a-3
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-while-paused."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-while-paused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

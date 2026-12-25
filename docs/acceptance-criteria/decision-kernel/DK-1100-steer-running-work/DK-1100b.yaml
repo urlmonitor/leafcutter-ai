@@ -48,7 +48,12 @@ origin_agent: product-owner
 created: 2026-12-25
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-1100b-1
+  - DK-1100b-2
+  - DK-1100b-3
+  - DK-1100b-4
+  - DK-1100b-5
 implemented_by: []
 documentation_triggers:
   - sequence-diagram
@@ -59,9 +64,9 @@ risk_surface: contract_boundary
 notes: |
   FOR BA/IT-PO
 
-  BEFORE BUILDING: ADR-084 9.4 (Amendment 1) must be amended. It forbids choosing the step a run
-  continues from and changing its state; a send-back does both. Restarting after a failure stays
-  as it is: `leafcutter resume` continues from the last saved step.
+  ARCHITECTURE. ADR-084 Amendment 3 (section 10) allows sending back; ADR-085 Amendment 2 (section
+  8) says who may do it. Restarting after a failure stays as it is: `leafcutter resume` continues
+  from the last saved step.
 
   SOURCE: user decisions 2026-12-25; flow steps send-back to redo-step, redo-later-steps and
   settle-send-back, with their branches.
@@ -72,7 +77,6 @@ notes: |
 
   REFUSED: no feedback, step has not run yet, run has ended, or earlier steps are still being
   redone. The last one has its own reason and says when sending back is possible again (user
-  decision; the approved flow does not list it yet).
+  decision).
 
-  DATA. run-feedback describes the round as counted per pair of steps. The user decided per
-  matter; the flow is right and the data description must be corrected.
+  ROUNDS are counted per matter, not per pair of steps (user decision).

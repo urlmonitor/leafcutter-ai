@@ -1,0 +1,59 @@
+id: BO-4700f-4
+title: "Stage 4: In Atlas the person reads what agents asked each other, and answers only what is asked of a person"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0326, in which the coder and the test writer used three rounds and the question is now open
+    to the person,
+  When the person opens the run in Atlas,
+  Then the three rounds are shown in order, each with its question and its answer, and cannot be edited or
+    answered,
+  And the question to the person is shown as open and is answered like every other question of a run, not
+    with an input.
+depends_on:
+  - BO-4700f
+  - DK-1100d-3
+  - DK-1100d-3-i
+  - DK-1100d-3-ii
+  - BO-4600g-3
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-agent-questions."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-agent-questions
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - AgentExchange
+    source: mock
+    asof: '2026-12-25'

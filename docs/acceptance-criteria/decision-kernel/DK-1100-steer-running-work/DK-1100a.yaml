@@ -40,7 +40,11 @@ origin_agent: product-owner
 created: 2026-12-25
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-1100a-1
+  - DK-1100a-2
+  - DK-1100a-3
+  - DK-1100a-4
 implemented_by: []
 documentation_triggers:
   - how-to
@@ -62,5 +66,5 @@ notes: |
   PAUSE is BO-4700b. No edge on purpose: only the child about paused runs needs it.
 
   SESSIONS. The approved sample data takes input from a Claude Code session, marked as coming
-  from an agent. ADR-085 5.1 lets a session only start and read a run, so it must be widened
-  before that part is built; the amendment of 4.2 (BO-4700f) is the place.
+  from an agent. ADR-085 Amendment 2 (8.3) allows this: a session may give input, always as an
+  agent.

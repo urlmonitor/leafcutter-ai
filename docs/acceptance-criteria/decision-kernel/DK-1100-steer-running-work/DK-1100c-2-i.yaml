@@ -1,0 +1,56 @@
+id: DK-1100c-2-i
+title: "If no new test shows the fault, the tests are written once more automatically, and then the person is asked for more detail"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given in gr-build-0327 the person reported an empty basket after signing in and asked for new tests,
+  When every new test passes on the code as it is,
+  Then the coder does not start, and the test writer writes the tests once more without anyone asking,
+  And when these pass on the code as it is too, the coder still does not start, and the fault is not
+    reported as fixed,
+  And the person is asked for more detail, and sees the tests that were tried,
+  And when the person answers with more detail, the test writer starts again with it.
+depends_on:
+  - DK-1100c-2
+  - DK-900b-1-ii
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node new-tests-already-pass."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Same automatic redraft as DK-900b-1-ii at the first pass of the tests; new here is the question for more detail.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: new-tests-already-pass
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

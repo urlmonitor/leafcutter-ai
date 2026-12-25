@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RunInput illustrative mock-record design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (field descriptions and stored records, v3). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

@@ -1,0 +1,57 @@
+id: DK-1100d-3
+title: "The asking agent goes on with the answer, and asking has cost it none of its attempts"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0330 is on its first attempt and the test writer has answered its question,
+  When the coder goes on,
+  Then it has its question and the answer word for word,
+  And it is still on its first attempt,
+  And anyone can read the question, the answer and that the coder went on with it.
+depends_on:
+  - DK-1100d
+  - DK-1100d-2
+  - BO-4600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node continue-with-answer."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8 (section 9.3)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1100d-3-i
+  - DK-1100d-3-ii
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: continue-with-answer
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

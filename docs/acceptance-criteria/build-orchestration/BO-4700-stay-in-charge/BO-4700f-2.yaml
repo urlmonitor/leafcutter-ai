@@ -1,0 +1,70 @@
+id: BO-4700f-2
+title: "Stage 4: In Atlas the person sends a finished step back, can name a spot and ask for new tests, and sees beforehand what runs again"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser and gr-build-0323 open in Atlas, waiting for the merge answer,
+  When the person chooses to send work back,
+  Then only the finished agent steps can be chosen,
+  And after choosing the test writer, the person sees which steps will run again and that the merge
+    question will be asked again, before anything is sent,
+  And when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the run
+    command's answer, and the run holds exactly what the person wrote.
+depends_on:
+  - BO-4700f
+  - DK-1100a-1
+  - DK-1100b-1
+  - DK-1100b-2-i
+  - DK-1100c-1
+  - BO-4600g-3
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-run-work-back."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1, 8.2 and 8.6."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from:
+  - ac_id: DK-1100a-1
+    contract: "The steps work can be sent back to."
+  - ac_id: DK-1100b-1
+    contract: "What runs again and which approvals are asked again; the answer to a send-back."
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700f-2-i
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: send-run-work-back
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: mock
+    asof: '2026-12-25'

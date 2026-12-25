@@ -35,7 +35,10 @@ origin_agent: product-owner
 created: 2026-12-25
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-1100c-1
+  - DK-1100c-2
+  - DK-1100c-3
 implemented_by: []
 documentation_triggers:
   - how-to
@@ -55,4 +58,4 @@ notes: |
   tests for the named spot, the proof that they show the fault, the one automatic redraft and the
   question to the person. A person or an agent can ask for it.
 
-  ADR-084 9.4 must be amended first; see DK-1100b.
+  ARCHITECTURE. ADR-084 Amendment 3 (10.1) allows naming a spot and asking for new tests.

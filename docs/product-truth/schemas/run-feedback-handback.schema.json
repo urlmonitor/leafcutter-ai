@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WorkHandback illustrative mock-record design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (field descriptions and stored records, v3). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -30,9 +30,10 @@
       "enum": [
         "atlas",
         "terminal",
+        "session",
         "host_node"
       ],
-      "description": "enum: atlas | terminal | host_node"
+      "description": "enum: atlas | terminal | session | host_node; session = a chat session (Claude Code or Codex), which always counts as an agent"
     },
     "from_step_id": {
       "type": [
@@ -155,14 +156,14 @@
         "integer",
         "null"
       ],
-      "description": "integer | null: agents only, counted per pair of steps in one run"
+      "description": "integer | null: agents only, counted per matter, whichever step or chat session sends; one that names no earlier item, spot or test counts toward the latest matter with the same target step, and only a different named spot or test starts a new matter; send-backs and questions are counted separately"
     },
     "round_limit": {
       "type": [
         "integer",
         "null"
       ],
-      "description": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; a person has no limit"
+      "description": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; \"send it back once more\" allows exactly one further round, then the person is asked again; a person has no limit, and a person's own send-back gives the agents no new rounds on a used-up matter"
     },
     "furthest_step_before": {
       "type": [
@@ -283,7 +284,7 @@
         "string",
         "null"
       ],
-      "description": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii)"
+      "description": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii); earlier_steps_being_redone = refused, because the target still waits to be redone, a send-back to it already waits, or the step that last got work back has not finished"
     },
     "detail": {
       "type": [

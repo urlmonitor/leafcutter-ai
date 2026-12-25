@@ -50,7 +50,12 @@ origin_agent: product-owner
 created: 2026-12-25
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - BO-4700f-1
+  - BO-4700f-2
+  - BO-4700f-3
+  - BO-4700f-4
+  - BO-4700f-5
 implemented_by: []
 documentation_triggers:
   - how-to
@@ -62,9 +67,8 @@ risk_surface: auth
 notes: |
   FOR BA/IT-PO
 
-  BEFORE BUILDING: ADR-085 4.2 must be amended. It lists everything Atlas may write (start,
-  answer, cancel and continue; Amendment 1 adds pause, resume and archive); giving input and
-  sending work back are not in it.
+  ARCHITECTURE. ADR-085 Amendment 2 adds giving input and sending work back to what Atlas may
+  write (4.2). ADR-084 Amendment 3 decides what the two actions do.
 
   STAGE: 4 of the Atlas work dashboard. SOURCE: user decisions 2026-12-25; work-dashboard steps
   give-run-input and send-run-work-back, branches follow-send-back, read-agent-questions,

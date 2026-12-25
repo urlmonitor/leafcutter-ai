@@ -1,0 +1,45 @@
+id: DK-1100b-2-ii
+title: "A run that stops during a send-back carries it out exactly once after it is resumed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the work of gr-build-0329 was sent back to the coder,
+  And case A: the run's process stopped after the send-back was recorded, before it took effect,
+  And case B: the run's process stopped while the coder was redoing its work,
+  When the run is resumed in each case,
+  Then in both cases the coder redoes its work with the same feedback, without anyone sending it again,
+  And the coder's result from before the send-back is never taken as the redone work,
+  And the send-back is listed once and has taken effect once.
+depends_on:
+  - DK-1100b-2
+  - BO-4600e-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5; A3.1 (section 9.6)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []

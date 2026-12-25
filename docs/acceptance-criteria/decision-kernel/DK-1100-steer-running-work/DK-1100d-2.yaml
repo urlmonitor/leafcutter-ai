@@ -1,0 +1,60 @@
+id: DK-1100d-2
+title: "The asked agent answers from the record without changing any work, and its answer is never an approval"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the test writer of gr-build-0330 has been asked the coder's question, and an input from the person
+    is waiting in the run,
+  When the test writer answers "Once per customer and restock.",
+  Then it has started from the run's recorded state within its token allowance,
+  And its answer is recorded word for word,
+  And no test, code or other finished work has changed, and no finished step has to run again,
+  And the waiting input was not given to it and still waits for the next step with work of its own,
+  And the answer closes no question that is open to the person.
+depends_on:
+  - DK-1100d
+  - DK-1100d-1
+  - DK-1100a-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node answer-question."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.6, 10.8 and 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1100d-2-i
+  - DK-1100d-2-ii
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: answer-question
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

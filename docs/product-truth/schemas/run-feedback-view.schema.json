@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "RunFeedbackView illustrative mock-record design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (field descriptions and stored records, v3). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -207,7 +207,7 @@
         "give_input",
         "send_back"
       ],
-      "description": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal and Atlas may offer now; the targets are the finished agent steps"
+      "description": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal, Atlas and a chat session may offer now; the targets are the finished agent steps, without one for which a send-back already waits"
     },
     "input_ids": {
       "type": "array",

@@ -1,0 +1,73 @@
+id: BO-4700f-1
+title: "Stage 4: In Atlas the person gives a running run input for the next or a later step and sees what became of it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a paired browser and gr-build-0330 open in Atlas, running and asking nothing,
+  When the person writes "The notice goes only to customers who asked for it.", leaves the choice at the
+    next agent step and sends it,
+  Then Atlas confirms it with the run command's answer and lists the input as waiting,
+  And before sending, the person could also choose a later agent step, and could read that the running step
+    is not interrupted and that input is no approval,
+  And once a step has used the input, Atlas shows which one and when,
+  And an input that came too late is shown as not used.
+depends_on:
+  - BO-4700f
+  - DK-1100a-1
+  - DK-1100a-2
+  - DK-1100a-3
+  - DK-1100a-3-i
+  - DK-1100a-3-iii
+  - BO-4600g-3
+  - BO-4600b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node give-run-input."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1 and 8.2."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from:
+  - ac_id: DK-1100a-1
+    contract: "What is possible in the run now, with reasons."
+  - ac_id: DK-1100a-2
+    contract: "The answer to an input and its later state."
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700f-1-i
+  - BO-4700f-1-ii
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: give-run-input
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: mock
+    asof: '2026-12-25'

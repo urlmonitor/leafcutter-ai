@@ -11,7 +11,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 2,
+  "version": 3,
   "shape_version": 2,
   "tags": [
     "langgraph",
@@ -35,22 +35,22 @@
     "run_feedback_view": {
       "schema": "docs/product-truth/schemas/run-feedback-view.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "run_input": {
       "schema": "docs/product-truth/schemas/run-feedback-input.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "work_handback": {
       "schema": "docs/product-truth/schemas/run-feedback-handback.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "agent_exchange": {
       "schema": "docs/product-truth/schemas/run-feedback-exchange.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     }
   },
   "steps": [
@@ -64,7 +64,9 @@
       "reads": [
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-1"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -198,7 +200,9 @@
       "reads": [
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -357,7 +361,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -577,7 +583,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-3"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -855,7 +863,9 @@
       "reads": [
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-1"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1083,7 +1093,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-1"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1407,7 +1419,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1735,7 +1749,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -1928,7 +1944,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100c-1"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2109,7 +2127,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100c-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2280,7 +2300,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-3"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2563,7 +2585,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-3"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -2882,7 +2906,9 @@
       "writes": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-1"
+      ],
       "io_contracts": {
         "consumes": [],
         "produces": [
@@ -3010,7 +3036,9 @@
       "writes": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-1"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3207,7 +3235,9 @@
       "writes": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3433,7 +3463,9 @@
       "writes": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-3"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3626,7 +3658,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-3-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3823,7 +3857,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2-iv"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -3992,12 +4028,12 @@
               "given_by": "agent",
               "role_or_name": "python-coder",
               "channel": "host_node",
-              "given_at": "2026-12-24T14:09:40Z",
+              "given_at": "2026-12-24T14:10:02Z",
               "during_step_id": "implement",
               "for_step_id": "write_failing_tests",
               "state": "used",
               "counts_as_approval": false,
-              "detail": null
+              "detail": "Given after the coder sent work back to the test writer, so that step still had to start again and could take input."
             }
           }
         ],
@@ -4049,7 +4085,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4341,7 +4379,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4560,7 +4600,9 @@
         "RunInput",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-3-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4850,7 +4892,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-3-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5068,7 +5112,9 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100a-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5284,10 +5330,10 @@
       "id": "agent-sends-back",
       "from": "send-back",
       "outcome_kind": "alternative",
-      "condition": "an agent finds that earlier work must change",
+      "condition": "an agent, in a step of the run or in a chat session, finds that earlier work must change",
       "label": "An agent sends work back",
-      "description": "An agent hands an earlier step its work back with feedback, and the run counts this as one round on the matter.",
-      "agent": "agent step",
+      "description": "An agent step or a chat session hands an earlier step its work back with feedback, and the run counts this as one round on the matter.",
+      "agent": "agent step or chat session",
       "actor_kind": "llm",
       "reads": [
         "RunFeedbackView"
@@ -5295,7 +5341,10 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-4",
+        "DK-1100b-4-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5505,6 +5554,34 @@
               "round": 1,
               "round_limit": 3
             }
+          },
+          {
+            "contract": "work_handback",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: a chat session sends work back and counts as an agent; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/WorkHandback/records/13"
+            },
+            "value": {
+              "run_id": "gr-build-0331",
+              "sent_by": "agent",
+              "role_or_name": "claude-code session",
+              "channel": "session",
+              "from_step_id": "review",
+              "to_step_id": "implement",
+              "feedback": "The order history leaves out cancelled orders. Please show them too, marked as cancelled.",
+              "spot": {
+                "path": "shop/order_history.py",
+                "place": "list_orders()",
+                "seen": "a cancelled order is missing",
+                "expected": "the cancelled order is listed and marked as cancelled"
+              },
+              "write_new_tests": false,
+              "round": 1,
+              "round_limit": 3
+            }
           }
         ],
         "missing_bindings": [
@@ -5512,6 +5589,12 @@
             "name": "Reply of an agent step that asks, answers, gives input or sends work back",
             "direction": "both",
             "reason": "The dataset defines the record the run keeps. How an agent step says this in its own reply is not defined for any role.",
+            "source": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json"
+          },
+          {
+            "name": "Request of a chat session to the run command, and its confirmation",
+            "direction": "both",
+            "reason": "The dataset defines the record that results. The command a chat session uses, its arguments and its confirmation are not defined.",
             "source": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json"
           }
         ]
@@ -5556,7 +5639,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-4-iii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -5741,7 +5826,7 @@
               "round": 4,
               "round_limit": 3,
               "reason_code": "round_limit_reached",
-              "detail": "Three rounds between review and coder are used up. Nothing is redone until you decide: send it back once more, accept the change as it is, or cancel the run."
+              "detail": "Three rounds on this matter are used up. Nothing is redone until you decide: send it back once more, accept the change as it is, or cancel the run."
             }
           },
           {
@@ -5801,7 +5886,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6033,7 +6120,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100c-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6288,7 +6377,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-4-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6517,7 +6608,7 @@
       "id": "send-back-refused",
       "from": "record-send-back",
       "outcome_kind": "failure",
-      "condition": "there is no feedback, the step has not run yet, or the run has ended",
+      "condition": "there is no feedback, the step has not run yet, the run has ended, or earlier steps are still being redone",
       "label": "The send-back is refused",
       "description": "The run command refuses the send-back, says why and what to do instead, and leaves every result as it is.",
       "agent": "leafcutter run command",
@@ -6529,7 +6620,10 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100b-1-i",
+        "DK-1100b-1-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6560,6 +6654,33 @@
               {
                 "path": "/feedback",
                 "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "run_feedback_view",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/disabled_reason",
+                "types": [
+                  "null",
                   "string"
                 ],
                 "required": true
@@ -6719,6 +6840,25 @@
               "reason_code": "run_ended",
               "detail": "Pull request 1702 is already merged. Start a new run for this."
             }
+          },
+          {
+            "contract": "run_feedback_view",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: a run whose earlier steps are still being redone, so a send-back is refused; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunFeedbackView/records/2"
+            },
+            "value": {
+              "id": "gr-build-0324",
+              "offers": {
+                "send_back": {
+                  "enabled": false,
+                  "disabled_reason": "Earlier steps are still being redone. Sending back is possible again once the test writer has finished."
+                }
+              }
+            }
           }
         ]
       },
@@ -6726,7 +6866,10 @@
         "work_handback/run_id: string (required)",
         "work_handback/from_step_id: null|string (required)",
         "work_handback/to_step_id: string (required)",
-        "work_handback/feedback: string (required)"
+        "work_handback/feedback: string (required)",
+        "run_feedback_view/id: string (required)",
+        "run_feedback_view/offers/send_back/enabled: boolean (required)",
+        "run_feedback_view/offers/send_back/disabled_reason: null|string (required)"
       ],
       "produces": [
         "work_handback/id: string (required)",
@@ -6757,7 +6900,9 @@
       "writes": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-3-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -6973,7 +7118,9 @@
         "AgentExchange",
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-2-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7257,7 +7404,9 @@
         "AgentExchange",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-3-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7539,7 +7688,9 @@
         "AgentExchange",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-1-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -7773,7 +7924,9 @@
         "AgentExchange",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "DK-1100d-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -8053,7 +8206,7 @@
     },
     {
       "for": "input-from-agent",
-      "given": "the coder sees that the free delivery limit counts the plants only",
+      "given": "the coder has just sent work back to the test writer, which has not started again yet, and sees that the free delivery limit counts the plants only",
       "when": "it leaves this as an input for the test writer step",
       "then": "the test writer starts with it, and the record says that an agent gave it, in which role and through which channel [Feature A]"
     },
@@ -8139,13 +8292,13 @@
       "for": "agent-sends-back",
       "given": "the coder finds a test that contradicts the requirement",
       "when": "it sends the work back to the test writer",
-      "then": "the test writer corrects the test, the coder never changes the test itself, all later steps run again, and the send-back counts as round 1 of 3 [Feature B. Role handback in planning stays with ACD-2500]"
+      "then": "the test writer corrects the test, the coder never changes the test itself, all later steps run again, and the send-back counts as round 1 of 3; one from a chat session counts as an agent's in the same way, never as the person's [Feature B. Role handback in planning stays with ACD-2500]"
     },
     {
       "for": "send-back-limit",
       "given": "the reviewer has sent the same matter back to the coder three times",
       "when": "it sends it back a fourth time",
-      "then": "the coder does not start, and the person chooses to send it back once more, accept the change as it is or cancel the run, while a different matter between the same two steps starts at round 1 and a person's own send-backs have no limit [Feature B]"
+      "then": "the coder does not start, and the person chooses to send it back once more, accept the change as it is or cancel the run; once more allows exactly one further round before the person is asked again, while questions on the same matter are counted separately, one that names nothing counts toward the latest matter with the same step, only a different named spot or test starts at round 1, and a person's own send-backs have no limit but give the agents no new rounds [Feature B]"
     },
     {
       "for": "approval-asked-again",
@@ -8167,9 +8320,9 @@
     },
     {
       "for": "send-back-refused",
-      "given": "a send-back to a step that has not run yet, one without feedback, and one to an ended run",
+      "given": "a send-back to a step that has not run yet, one without feedback, one to an ended run, one while the step that last got work back is still redoing it, and one to a step for which a send-back already waits",
       "when": "each one is sent",
-      "then": "each is refused with its reason and the way to go instead, and no step, done mark or approval changes [Feature B]"
+      "then": "each is refused with its reason and the way to go instead, the last two with the reason that earlier steps are still being redone and when it is possible again, and no step, done mark or approval changes [Feature B]"
     },
     {
       "for": "ask-agent",
@@ -8181,7 +8334,7 @@
       "for": "deliver-question",
       "given": "a first question from the coder to the test writer",
       "when": "the run takes it over",
-      "then": "it is recorded as round 1 of 3 on this matter, whatever the two asked each other about other matters, and the test writer is started as a step of its own, visible in the run [Feature C]"
+      "then": "it is recorded as round 1 of 3 on this matter, whatever the two asked each other about other matters and however often work was sent back on this one, and the test writer is started as a step of its own, visible in the run [Feature C]"
     },
     {
       "for": "answer-question",
@@ -8199,7 +8352,7 @@
       "for": "ask-again",
       "given": "the coder has answered the reviewer's first question",
       "when": "the reviewer asks where that rule is written down",
-      "then": "this is round 2 of 3 on the same matter, and the coder sees the earlier question and answer [Feature C]"
+      "then": "this is round 2 of 3 on the same matter, also when the question does not name what it continues, and the coder sees the earlier question and answer [Feature C]"
     },
     {
       "for": "answer-changes-work",
@@ -8238,6 +8391,12 @@
       "by": "flow-author",
       "date": "2026-12-25",
       "note": "v2: wording only, no step, branch or contract changed. Three decisions of the user of 2026-12-25, made when approving this flow, are now stated: an input goes to the next agent step that does work of its own, never to an agent started only to answer another agent's question; the limit of 3 rounds counts per matter, not per pair of steps; new tests that do not show the fault are drafted once more automatically before the person is asked."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author",
+      "date": "2026-12-25",
+      "note": "v3: corrected to the final decisions of the user of 2026-12-25; no step, branch, id or screen changed. A chat session may send work back and counts as an agent; a send-back is also refused while earlier steps are still being redone; once more after the third round allows exactly one further round; questions and send-backs are counted separately. Also after the approval of the requirements: a send-back or question that names nothing counts toward the latest matter with the same step, a person's own send-back gives the agents no new rounds, and a second send-back to a step for which one waits is refused. The steps are linked to their requirements."
     }
   ],
   "impl_summary": {

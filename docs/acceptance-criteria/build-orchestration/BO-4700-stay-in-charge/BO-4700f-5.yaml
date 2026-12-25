@@ -1,0 +1,52 @@
+id: BO-4700f-5
+title: "Stage 4: How-to: give input, send work back and follow it in Atlas"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the existing guide for acting on runs in Atlas,
+  When a reader follows its new part on giving feedback,
+  Then it takes them through: giving an input and seeing what became of it; sending a finished step back;
+    naming a spot and asking for new tests; following what is redone; reading what agents asked each other,
+  And it says why an action may not be offered or may be refused, and that neither input nor sending back is
+    an approval,
+  And it links to the terminal guides of DK-1100a-4 and DK-1100c-3 instead of repeating them,
+  And every screenshot comes from a real run,
+  And it extends the existing guide instead of adding a second one.
+depends_on:
+  - BO-4700f
+  - BO-4700f-1
+  - BO-4700f-1-i
+  - BO-4700f-2
+  - BO-4700f-2-i
+  - BO-4700f-3
+  - BO-4700f-4
+  - DK-1100a-4
+  - DK-1100c-3
+  - BO-4600b-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: related
+    status: exists
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  documentation_triggers: how-to (BO-4700f).

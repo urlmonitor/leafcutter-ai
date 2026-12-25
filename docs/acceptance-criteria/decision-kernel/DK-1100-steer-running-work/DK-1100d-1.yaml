@@ -1,0 +1,67 @@
+id: DK-1100d-1
+title: "An agent's question to another agent ends its step, and the asked agent starts as a step of its own"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0330 does not know what "once" means in a test,
+  When it asks the test writer "Once per customer or once per plant?",
+  Then the coder's step ends with the question as its result, and the coder changes nothing on a guess,
+  And the question is recorded word for word with who asks whom, as round 1 of 3 on this matter,
+  And the test writer starts as a step of its own that everyone can see in the run,
+  And nothing is asked of the person.
+depends_on:
+  - DK-1100d
+  - DK-900b-2
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes ask-agent, deliver-question."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.7 and 10.8 (section 2.1: one agent call per step)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1100d-1-i
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: ask-agent
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: deliver-question
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

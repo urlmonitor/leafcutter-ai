@@ -11,7 +11,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 3,
+  "version": 4,
   "shape_version": 2,
   "tags": [
     "atlas",
@@ -93,22 +93,22 @@
     "run_feedback_view": {
       "schema": "docs/product-truth/schemas/run-feedback-view.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "run_input": {
       "schema": "docs/product-truth/schemas/run-feedback-input.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "work_handback": {
       "schema": "docs/product-truth/schemas/run-feedback-handback.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     },
     "agent_exchange": {
       "schema": "docs/product-truth/schemas/run-feedback-exchange.schema.json",
       "authority": "illustrative_design",
-      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (v3). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     }
   },
   "steps": [
@@ -4621,7 +4621,10 @@
       "writes": [
         "RunInput"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-1",
+        "BO-4700f-1-ii"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -4921,7 +4924,9 @@
       "writes": [
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-2"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -8937,7 +8942,9 @@
         "WorkHandback",
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-3"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -9263,7 +9270,9 @@
       "reads": [
         "AgentExchange"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-4"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -9461,7 +9470,9 @@
       "reads": [
         "RunFeedbackView"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-1-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -9588,7 +9599,7 @@
                 "send_back": {
                   "enabled": false,
                   "target_step_ids": [],
-                  "disabled_reason": "The earlier agent steps are already being redone."
+                  "disabled_reason": "Earlier steps are still being redone. Sending back is possible again once the test writer has finished."
                 }
               }
             }
@@ -9624,7 +9635,9 @@
         "RunInput",
         "WorkHandback"
       ],
-      "implements": [],
+      "implements": [
+        "BO-4700f-2-i"
+      ],
       "io_contracts": {
         "consumes": [
           {
@@ -10114,7 +10127,7 @@
       "for": "feedback-not-offered",
       "given": "an ended run, and a run whose earlier agent steps are being redone",
       "when": "the person opens each",
-      "then": "the ended run shows for both actions why they are not possible, the other one offers input only, and Atlas works out neither by itself [Stage 4]"
+      "then": "the ended run shows for both actions why they are not possible, the other one offers input only and says when sending back is possible again, and Atlas works out neither by itself [Stage 4]"
     },
     {
       "for": "feedback-refused",
@@ -10141,6 +10154,12 @@
       "by": "flow-author",
       "date": "2026-12-25",
       "note": "v3: Stage 4 added = steps 19-20 (give-run-input, send-run-work-back) and branches follow-send-back, read-agent-questions, feedback-not-offered and feedback-refused, wired to mockup work-run-detail v3. This is feature D under BO-4600; the run's own behaviour is the flow leafcutter/give-feedback-in-a-run. The records come from the second dataset leafcutter/run-feedback, so its entities are named on the steps only: mock_data_ref holds one id and stays leafcutter/work-hub. Every earlier step, branch and AC link is unchanged. Atlas may not write these yet: ADR-085 4.2 needs an amendment. The journey now has 20 steps, the size limit."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author",
+      "date": "2026-12-25",
+      "note": "v4: no step, branch, id or screen changed. The reason why sending back is not possible also says when it is possible again, as in leafcutter/run-feedback v4, and the Stage 4 nodes are linked to their requirements under BO-4700f."
     }
   ],
   "impl_summary": {

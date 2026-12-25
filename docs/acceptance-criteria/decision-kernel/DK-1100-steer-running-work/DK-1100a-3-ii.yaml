@@ -1,0 +1,59 @@
+id: DK-1100a-3-ii
+title: "Input that would take a step over its allowance stops the run before the model is called and is kept whole"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder step of gr-build-0328 may start with 40,000 tokens,
+  And with the waiting input of 9,100 tokens it would start with 46,200,
+  When the coder step is about to start,
+  Then no model is called,
+  And the run stops so that it can be resumed, and names the allowance of 40,000, the 46,200 and the
+    9,100 of the input,
+  And the input is neither shortened nor dropped and stays waiting,
+  And when the person raises the allowance and resumes the run, the coder starts with the whole input.
+depends_on:
+  - DK-1100a-3
+  - DK-900b-2-i
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-too-large."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-too-large
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

@@ -1,0 +1,58 @@
+id: BO-4700f-1-ii
+title: "Stage 4: Giving input and sending work back work only from the paired browser on this machine"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0330 is running, and Atlas is paired with the person's browser,
+  When a browser that is not paired sends an input for the run, and then sends work of the run back,
+  Then both are refused with the reason, as BO-4600b-3 defines for every other action,
+  And neither reaches the run command, and the run lists no new input and no new send-back.
+depends_on:
+  - BO-4700f-1
+  - BO-4700f-2
+  - BO-4600b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node give-run-input."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule A2.1 (section 3.5)."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: give-run-input
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: mock
+    asof: '2026-12-25'

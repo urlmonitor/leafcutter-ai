@@ -1,0 +1,58 @@
+id: BO-4700f-1-i
+title: "Stage 4: Where input or sending back is not possible, Atlas shows the run command's reason instead of the form"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the ended run gr-build-0332, and gr-build-0324, in which the test writer is redoing its work,
+  When the person opens each of them in Atlas,
+  Then gr-build-0332 shows no form for either action, and for both the reason that the run has ended,
+  And gr-build-0324 offers input, and in place of the form for sending back shows the reason and when it is
+    possible again,
+  And each reason is the one the run command gives.
+depends_on:
+  - BO-4700f-1
+  - DK-1100b-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node feedback-not-offered."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.1."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: feedback-not-offered
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunFeedbackView
+    source: mock
+    asof: '2026-12-25'

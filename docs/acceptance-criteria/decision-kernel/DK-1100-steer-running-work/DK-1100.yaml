@@ -80,8 +80,10 @@ notes: |
       token allowance (DK-900b-2).
     - Input and feedback never answer a gate; only a person does (ADR-085 2.3 and 3.1).
     - Agents get three rounds per matter, then the person is asked. No limit for a person.
-    - Same matter: a follow-up names the earlier question or send-back it continues. One that
-      names none starts a new matter, but the same named spot or test is always the same matter.
+    - Same matter: a follow-up names the earlier question or send-back it continues. The
+      same named spot or test is always the same matter. An agent's follow-up that names none of
+      these counts toward the latest matter with the same target step; only a different named spot
+      or test starts a new matter. (If that step has no earlier matter, it starts the first one.)
 
   ALREADY THERE, NOT REPEATED. Answer or cancel a waiting run: DK-900a, DK-900f. Changes at a
   planning gate: DK-900d-3. Redraft at the failed red gate: DK-900b-1-ii. Changes at the merge

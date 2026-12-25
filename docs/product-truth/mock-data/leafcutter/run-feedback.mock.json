@@ -4,7 +4,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 3,
+  "version": 4,
   "shape_version": 2,
   "reusable": true,
   "realization": "spec",
@@ -36,12 +36,13 @@
     "A refused RunInput or WorkHandback has a reason_code and a detail, changes nothing and is not listed on the run",
     "WorkHandback.to_step_id is an agent step before the furthest step reached; feedback is empty only on a refusal with reason_code feedback_missing",
     "WorkHandback.later_steps is, unless refused, every step after to_step_id up to furthest_step_before, in the route's order: none is skipped silently",
-    "WorkHandback.sent_by == agent implies round and round_limit are set; round > round_limit implies state person_asked and takes_effect_at null; both are null for a person or on a refusal",
+    "WorkHandback.sent_by == agent implies round and round_limit are set; a send-back over the limit has state person_asked and takes_effect_at null until the person chooses to send it back once more, which allows exactly that one round, and the next one is held again; both are null for a person or on a refusal",
     "WorkHandback.state == finished implies no later step is pending; write_new_tests is true iff new_tests is non-empty",
     "WorkHandback.write_new_tests with every new test passing before the fix implies state person_asked and the coder step still pending",
     "AgentExchange.rounds has at most round_limit entries, asked_by_role != answered_by_role; person_question is set iff the rounds were used up; state person_asked iff that question is still open",
-    "RunFeedbackView.offers.give_input is disabled iff the run is completed or cancelled; offers.send_back is disabled iff the run is completed or cancelled or no agent step has status done; send_back.target_step_ids are the agent steps with status done, and empty when send_back is disabled",
-    "RunFeedbackView.steps[].status == to_be_redone implies passes >= 1 and an accepted WorkHandback of the run"
+    "RunFeedbackView.offers.give_input is disabled iff the run is completed or cancelled; offers.send_back is disabled iff the run is completed or cancelled or no finished agent step is left as a target or the step that last got work back has not finished; send_back.target_step_ids are the agent steps with status done, except one for which a send-back already waits, and empty when send_back is disabled",
+    "RunFeedbackView.steps[].status == to_be_redone implies passes >= 1 and an accepted WorkHandback of the run",
+    "WorkHandback.channel == session implies sent_by == agent: a chat session uses up the same three rounds per matter as the agent steps, and approvals that rest on the redone work are asked again"
   ],
   "entities": {
     "RunFeedbackView": {
@@ -58,7 +59,7 @@
         "steps": "[{id, label, actor_kind: human|llm|deterministic, role, status: done|running|waiting_human|failed|pending|to_be_redone, passes}]: passes counts how often the step has started; to_be_redone = ran before and must run again after a send-back",
         "branch": "string",
         "pr_number": "integer | null",
-        "offers": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal and Atlas may offer now; the targets are the finished agent steps",
+        "offers": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal, Atlas and a chat session may offer now; the targets are the finished agent steps, without one for which a send-back already waits",
         "input_ids": "[RunInput.id]: accepted inputs only",
         "handback_ids": "[WorkHandback.id]: accepted send-backs only",
         "exchange_ids": "[AgentExchange.id]"
@@ -521,7 +522,7 @@
             "send_back": {
               "enabled": false,
               "target_step_ids": [],
-              "disabled_reason": "The earlier agent steps are already being redone."
+              "disabled_reason": "Earlier steps are still being redone. Sending back is possible again once the test writer has finished."
             }
           },
           "input_ids": [
@@ -1297,8 +1298,7 @@
             "send_back": {
               "enabled": true,
               "target_step_ids": [
-                "write_failing_tests",
-                "implement"
+                "write_failing_tests"
               ],
               "disabled_reason": null
             }
@@ -1608,8 +1608,7 @@
             "send_back": {
               "enabled": true,
               "target_step_ids": [
-                "write_failing_tests",
-                "implement"
+                "write_failing_tests"
               ],
               "disabled_reason": null
             }
@@ -1617,7 +1616,9 @@
           "input_ids": [
             "ri-09"
           ],
-          "handback_ids": [],
+          "handback_ids": [
+            "wh-14"
+          ],
           "exchange_ids": []
         },
         {
@@ -2470,7 +2471,7 @@
           "given_by": "agent",
           "role_or_name": "python-coder",
           "channel": "host_node",
-          "given_at": "2026-12-24T14:09:40Z",
+          "given_at": "2026-12-24T14:10:02Z",
           "during_step_id": "implement",
           "for_step_id": "write_failing_tests",
           "state": "used",
@@ -2482,7 +2483,7 @@
           "allowance_tokens": 40000,
           "counts_as_approval": false,
           "reason_code": null,
-          "detail": null
+          "detail": "Given after the coder sent work back to the test writer, so that step still had to start again and could take input."
         },
         {
           "id": "ri-12",
@@ -2555,7 +2556,7 @@
         "run_id": "RunFeedbackView.id",
         "sent_by": "enum: person | agent",
         "role_or_name": "string: display name or agent role",
-        "channel": "enum: atlas | terminal | host_node",
+        "channel": "enum: atlas | terminal | session | host_node; session = a chat session (Claude Code or Codex), which always counts as an agent",
         "from_step_id": "string | null: where the run was; null after its end",
         "to_step_id": "string: the earlier step that gets the work",
         "feedback": "string: word for word",
@@ -2566,8 +2567,8 @@
         "state": "enum: waiting (a running step finishes first) | running | finished | person_asked | refused",
         "takes_effect_at": "ISO-8601 UTC | null: start of the step that gets the work",
         "settled_at": "ISO-8601 UTC | null",
-        "round": "integer | null: agents only, counted per pair of steps in one run",
-        "round_limit": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; a person has no limit",
+        "round": "integer | null: agents only, counted per matter, whichever step or chat session sends; one that names no earlier item, spot or test counts toward the latest matter with the same target step, and only a different named spot or test starts a new matter; send-backs and questions are counted separately",
+        "round_limit": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; \"send it back once more\" allows exactly one further round, then the person is asked again; a person has no limit, and a person's own send-back gives the agents no new rounds on a used-up matter",
         "furthest_step_before": "string | null: how far the run had come",
         "later_steps": "[{step_id, again: redone|checked|asked, result: pending|passed|failed|sent_back|waiting_human, note}]: every step after the target that had already been reached, in order",
         "step_start_tokens": "integer | null: start of the step that gets the work",
@@ -2577,7 +2578,7 @@
         "pr_effect": "string | null",
         "exchange_id": "AgentExchange.id | null: the question that led to it",
         "counts_as_approval": "boolean: always false",
-        "reason_code": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii)",
+        "reason_code": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii); earlier_steps_being_redone = refused, because the target still waits to be redone, a send-back to it already waits, or the step that last got work back has not finished",
         "detail": "string | null: plain words"
       },
       "records": [
@@ -2998,7 +2999,7 @@
           "exchange_id": null,
           "counts_as_approval": false,
           "reason_code": "round_limit_reached",
-          "detail": "Three rounds between review and coder are used up. Nothing is redone until you decide: send it back once more, accept the change as it is, or cancel the run."
+          "detail": "Three rounds on this matter are used up. Nothing is redone until you decide: send it back once more, accept the change as it is, or cancel the run."
         },
         {
           "id": "wh-07",
@@ -3253,6 +3254,48 @@
           "counts_as_approval": false,
           "reason_code": "run_ended",
           "detail": "Pull request 1702 is already merged. Start a new run for this."
+        },
+        {
+          "id": "wh-14",
+          "run_id": "gr-build-0331",
+          "sent_by": "agent",
+          "role_or_name": "claude-code session",
+          "channel": "session",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The order history leaves out cancelled orders. Please show them too, marked as cancelled.",
+          "spot": {
+            "path": "shop/order_history.py",
+            "place": "list_orders()",
+            "seen": "a cancelled order is missing",
+            "expected": "the cancelled order is listed and marked as cancelled"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T17:02:40Z",
+          "state": "waiting",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": 1,
+          "round_limit": 3,
+          "furthest_step_before": "green_gate",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "pending",
+              "note": null
+            }
+          ],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "Sent from a chat session, so it counts as an agent's. The coder starts with it once the paused run is resumed."
         }
       ]
     },
@@ -3265,7 +3308,7 @@
         "answered_by_role": "string: agent role asked",
         "about": "string: file, test or place",
         "rounds": "[{round, question, asked_at, answer | null, answered_at | null, answer_start_tokens | null}]: one question and its answer; each answer is its own step with a fresh start from recorded state",
-        "round_limit": "integer: 3 (decided by the user, 2026-12-25), then the person is asked",
+        "round_limit": "integer: 3 (decided by the user, 2026-12-25), then the person is asked; counted per matter, separately from send-backs; a question that names no earlier question, spot or test counts toward the latest matter with the same asked step",
         "state": "enum: waiting_for_answer | settled | person_asked | stopped | not_deliverable",
         "asker_attempt": "integer: unchanged by asking (ADR-084 9.3)",
         "outcome": "string | null: plain words",
@@ -3556,6 +3599,12 @@
       "by": "mock-data-author (plan-feature, agent feedback loops)",
       "date": "2026-12-25",
       "note": "v3: no record changed. The rule about offers now matches the records: sending back is also not offered while no agent step is finished, for example while the earlier agent steps are being redone (gr-build-0324)."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author",
+      "date": "2026-12-25",
+      "note": "v4: corrected to the final decisions of the user of 2026-12-25 (ADR-084 Amendment 3, ADR-085 Amendment 2). Rounds count per matter, separately for send-backs and questions. A chat session may send work back and counts as an agent: new channel value session, new sample wh-14 in gr-build-0331. \"Send it back once more\" allows exactly one further round. A send-back is refused while earlier steps are still being redone; the code earlier_steps_being_redone is PROPOSED. After the approval of the requirements: a send-back or question that names nothing counts toward the latest matter with the same step; a person's own send-back gives the agents no new rounds; a step for which a send-back waits is not offered (gr-build-0329, gr-build-0331); ri-11 is given after the send-back; gr-build-0324 says when sending back is possible again."
     }
   ]
 }

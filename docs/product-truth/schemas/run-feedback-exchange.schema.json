@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AgentExchange illustrative mock-record design",
-  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (field descriptions and stored records, v3). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -77,7 +77,7 @@
     },
     "round_limit": {
       "type": "integer",
-      "description": "integer: 3 (decided by the user, 2026-12-25), then the person is asked"
+      "description": "integer: 3 (decided by the user, 2026-12-25), then the person is asked; counted per matter, separately from send-backs; a question that names no earlier question, spot or test counts toward the latest matter with the same asked step"
     },
     "state": {
       "type": "string",

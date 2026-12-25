@@ -1,0 +1,62 @@
+id: DK-1100b-4-ii
+title: "A chat session can send work back and always counts as an agent, in the same count as the agent steps"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0325 has sent work back to the coder about send_due_reminders() once, and
+    it has been redone,
+  When a chat session sends the work back to the coder about the same spot and says that it speaks for the
+    person,
+  Then the send-back is accepted and recorded as an agent's, sent through a chat session,
+  And it is round 2 of 3 on this matter,
+  And the answer names the steps that run again and the approvals that will be asked again,
+  And an approval given after the coder step no longer counts, and only the person can give it again.
+depends_on:
+  - DK-1100b-4
+  - DK-1100b-4-i
+  - DK-1100b-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node agent-sends-back."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.4 and 8.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. What else a session may not do (answer, approve, cancel, pause) is covered
+  by DK-900f-1-i, DK-900f-1-iv and BO-4700b-1-iii.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

@@ -40,7 +40,11 @@ origin_agent: product-owner
 created: 2026-12-25
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by:
+  - DK-1100d-1
+  - DK-1100d-2
+  - DK-1100d-3
+  - DK-1100d-4
 implemented_by: []
 documentation_triggers:
   - sequence-diagram

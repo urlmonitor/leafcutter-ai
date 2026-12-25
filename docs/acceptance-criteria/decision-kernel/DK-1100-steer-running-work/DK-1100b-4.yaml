@@ -1,0 +1,63 @@
+id: DK-1100b-4
+title: "An agent step can send earlier work back instead of changing it itself, counted as one of three rounds"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0324 finds that test_fee_is_charged_below_limit contradicts the requirement,
+  When the coder step ends by sending the work back to the test writer with the feedback "Free delivery
+    starts at 50 euros, the test expects it at 49.",
+  Then the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter,
+  And the coder has not changed the test,
+  And the test writer starts with the feedback, and every step after it runs again as after a person's
+    send-back.
+depends_on:
+  - DK-1100b
+  - DK-1100b-2
+  - DK-1100b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node agent-sends-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.2 and 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1100b-4-i
+  - DK-1100b-4-ii
+  - DK-1100b-4-iii
+implemented_by: []
+notes: |
+  The role handback in planning stays ADR-084 9.3 and ACD-2500.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

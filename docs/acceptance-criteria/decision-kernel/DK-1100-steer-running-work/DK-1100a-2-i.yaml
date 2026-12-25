@@ -1,0 +1,59 @@
+id: DK-1100a-2-i
+title: "An input without text, for an ended run or for a finished step is refused with its reason, and nothing changes"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329, whose coder step has finished and whose review is running, and the completed
+    run gr-build-0321,
+  When the person gives gr-build-0329 an input of three spaces,
+  And gives gr-build-0321 the input "Also check Belgian postcodes.",
+  And gives gr-build-0329 the input "Name the delivery address in the e-mail." for the coder step,
+  Then the first is refused because an input needs text,
+  And the second is refused because the run has ended,
+  And the third is refused because the coder step has already finished, and the refusal says that the
+    work can be sent back to the coder instead,
+  And no run lists any of the three as waiting, and no later step starts with one of them.
+depends_on:
+  - DK-1100a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-refused."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.1."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

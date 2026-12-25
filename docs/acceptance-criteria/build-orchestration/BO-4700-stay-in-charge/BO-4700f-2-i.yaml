@@ -1,0 +1,64 @@
+id: BO-4700f-2-i
+title: "Stage 4: If the run has moved on since the form was opened, Atlas shows the refusal and what to do instead"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the person opened the input form of gr-build-0330 while the coder step was running,
+  And the coder step has finished since,
+  When the person sends an input for the coder step,
+  Then Atlas shows the run command's refusal word for word: the step has already finished, and the work can
+    be sent back instead,
+  And the text the person wrote is still there,
+  And nothing in the run has changed,
+  And a refused send-back is shown in the same way.
+depends_on:
+  - BO-4700f-2
+  - BO-4700f-1
+  - DK-1100a-2-i
+  - DK-1100b-1-i
+  - DK-1100b-1-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node feedback-refused."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.1."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: feedback-refused
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunInput
+      - WorkHandback
+    source: mock
+    asof: '2026-12-25'
