@@ -58,10 +58,20 @@ class RunRecordContended(RuntimeError):
 
 
 class CancelInfo(KernelModel):
-    """Who cancelled a run and when."""
+    """Who cancelled a run, when and through which person channel."""
 
     by: str
     at: datetime
+    channel: Literal["atlas", "terminal"] | None = None
+    """None for a cancel recorded before channels, or by a kernel run."""
+
+    @model_serializer(mode="wrap")
+    def _omit_channel(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave an unknown channel out, so older readers accept the record."""
+        data = handler(self)
+        if data.get("channel") is None:
+            data.pop("channel", None)
+        return data
 
 
 class RecordedWorkspace(BaseModel):
@@ -318,6 +328,7 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: A cancel records its channel. (#DK-900f-1-iv)
 # - 2026-12-25 [python-coder]: A started run records its route, subjects, start time and
 #   starting channel. (#DK-900e-1)
 # - 2026-12-24 23:00 [python-coder]: A failure may carry the allowance and measured size;
