@@ -129,6 +129,7 @@ from _fl_lifecycle import (
     mark_done_leaves_then_composites,
     release_claim,
 )
+from _fl_parent_rollup import restore_parents, roll_up_parents
 from _fl_dispatch_plan import _roster_ids, compute_dispatch_plan, load_roster
 from _fl_producibility import compute_producibility_verdict
 from _fl_backlog_report import build_buildability_report
@@ -642,7 +643,8 @@ def main(argv: list[str] | None = None) -> int:
         ac_ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
         ac_root = Path(args.ac_root)
         release_result = release_claim(ac_ids, [], ac_root=ac_root)
-        print(json.dumps({"released": release_result["released"]}))
+        restored = restore_parents(ac_root=ac_root)  # ACD-600c-3-i: after the claims
+        print(json.dumps({"released": release_result["released"], **restored}))
         return 0
 
     if args.subcommand == "mark_done":
@@ -659,11 +661,18 @@ def main(argv: list[str] | None = None) -> int:
         )
         # BO-2400f-9-ii: a deferred parent (unfinished child) stays todo and is not stale.
         stale_result = check_no_stale_todo(mark_result["stale_checked"], ac_root=ac_root)
+        # ACD-600c-3: close finished parents before the commit, never when the guard failed.
+        parents = (
+            roll_up_parents(mark_result["marked_done"], ac_root=ac_root, test_root=test_root)
+            if stale_result["all_done"]
+            else {"closed": [], "not_closed": [], "error": "not run: stale-todo guard failed"}
+        )
         mark_done_payload = {
             "marked_done": mark_result["marked_done"],
             "all_done": stale_result["all_done"],
             "stale": stale_result["stale"],
             "deferred_composites": mark_result["deferred_composites"],
+            "parents": parents,
         }
         print(json.dumps(mark_done_payload))
         return 0 if stale_result["all_done"] else 1
@@ -725,4 +734,7 @@ if __name__ == "__main__":
 #   mark_done_leaves_then_composites (the check-done-proof hook's composite rule)
 #   and runs the stale-todo guard over its stale_checked set; the payload gains
 #   deferred_composites. Fixes the BO-4500c-2 run that could not ship.
+# - 2026-12-24 15:30 [python-coder]: mark_done closes finished parents
+#   (payload key parents); release puts them back (_fl_parent_rollup).
+#   (#TICKETLESS reason=acd-600c-3-ac-driven-no-ticket-file)
 # ====================================================================
