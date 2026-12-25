@@ -1,0 +1,408 @@
+id: BO-4500a-6
+title: "A commit made while a merge, cherry-pick or revert is in progress holds everything the operation brought in, or is refused naming what is missing"
+component: build-orchestration
+components:
+  - build_orchestration
+  - git_vcs_operations
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+change_target: code
+risk_surface: safety
+created_by: "docs/acceptance-criteria/build-orchestration/BO-4500-fix-once-every-route/BO-4500a.yaml"
+criteria: |
+  Given a workspace on branch feature/x where a person merged main, main's changes being a new
+    file new.py, an edit to shared.py and an edit to both.py that conflicted,
+  And the person has resolved both.py and marked it resolved, and the merge is not yet committed,
+  When a caller asks the shared commit step to commit exactly both.py,
+  Then the answer is refused with a reason naming the merge in progress,
+  And the answer lists new.py and shared.py, and no other file, as missing from the caller's list,
+  And no commit is recorded and no check is run,
+  And the merge is still in progress on the same incoming commit, with every staged entry and
+    every file in the workspace as it was before the call.
+
+  Given the same workspace,
+  When a caller asks the step to commit both.py, new.py and shared.py and every check passes,
+  Then the answer is committed with exactly those three files in paths,
+  And the new commit has two parents, feature/x's previous commit and the merged commit of main,
+  And new.py and shared.py in the new commit are byte-identical to main's versions, and both.py
+    holds the person's resolution,
+  And no merge is in progress in the workspace any more.
+
+  Given the same workspace, where the caller has also edited notes.md, a file main did not change,
+  When the caller names both.py, new.py, shared.py and notes.md and every check passes,
+  Then the answer is committed and the merge commit holds all four files.
+
+  Given a workspace with no operation in progress, where a.py and b.py are changed,
+  When a caller asks the step to commit exactly a.py and every check passes,
+  Then the answer is committed with only a.py in paths, and b.py is not reported as missing.
+depends_on: [BO-4500a, BO-4500a-1, BO-4500a-4]
+doc_links:
+  - path: docs/known-issues/build-orchestration/resolved/resolved-high-ki-bo-20261222-commit-step-drops-main-on-a-partial-merge-commit.md
+    relationship: describes
+    status: exists
+    relevance: "The incident this record closes: commit 55a64b67a had two parents and lost every file of main the caller did not list, and the step answered committed. The first scenario is its regression shape."
+  - path: docs/reference/shared-commit-step.md
+    relationship: modifies
+    status: exists
+    relevance: "The step's reference page. Any new reason code or answer key is added here in the same change."
+  - path: templates/scripts/commit_changes.py
+    relationship: modifies
+    status: exists
+    relevance: "The shared commit step, as located by the known issue."
+  - path: docs/reference/sync-with-main-step.md
+    relationship: related
+    status: exists
+    relevance: "The catch-up step records and audits its own merge commits. Out of scope here."
+  - path: docs/reference/shared-blocks.md
+    relationship: modifies
+    status: exists
+    relevance: "Lists the commit step's reason codes for the shared COMMIT-ANSWER block; the new code is added here in the same change."
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: templates/scripts/commit_changes.py
+    state: existing
+  - path: templates/scripts/commit_step_base.py
+    state: existing
+  - path: templates/scripts/commit_step_operation.py
+    state: to_be_created
+  - path: config/commit_step.json
+    state: existing
+  - path: docs/reference/shared-commit-step.md
+    state: existing
+  - path: docs/reference/shared-blocks.md
+    state: existing
+it_requirements:
+  - >-
+    THE RULE. A commit made while a merge is in progress is recorded only when every file the
+    merge brought in is covered by the caller's named files plus the structural parents the step
+    adds itself (BO-4500a-1-ii). Brought in is defined in the notes. It is derived from the
+    branch's last commit and the operation's own commits, never from what is staged at the time of
+    the call. The step names what is missing and adds nothing.
+  - >-
+    REASON CODE. The refusal is status refused with the new code policy_operation_paths_missing.
+    It is in the policy_ family because the request must change before it can succeed, so no
+    caller retries it unchanged. One code serves merge, cherry-pick and revert. The reason text
+    names the operation and how many files are missing.
+  - >-
+    ANSWER KEYS. Two keys are added, present on every answer like all others. operation (string or
+    null, empty value null) is merge, cherry-pick or revert: the operation in progress when the
+    call started. It is filled on every answer given after the step has looked for one, committed
+    included, so a caller can see that a merge was recorded. missing_paths (list of strings, empty
+    value []) holds every brought-in file the call did not cover, as sorted repo-relative POSIX
+    paths, complete and never shortened. It is filled only on refused answers.
+  - >-
+    The new vocabulary is added to config/commit_step.json only; the step's code holds no copy of
+    it. answer_version stays 1, because adding a code or a key is additive (BO-4500a-4). The same
+    change adds the code to both pages that list the vocabulary,
+    docs/reference/shared-commit-step.md and docs/reference/shared-blocks.md.
+  - >-
+    ORDER OF ANSWERS. Existing refusals of the request (protected branch, detached checkout, held
+    index, bad path) keep their codes and come first. nothing_to_commit / nothing_changed comes
+    next and stands even when brought-in files are missing (see OUT OF SCOPE in the notes). The
+    new refusal follows, before any check starts.
+  - >-
+    A refused call leaves the operation's recorded state, every index entry (blob, mode and
+    conflict stage) and every work-tree file exactly as they were.
+  - >-
+    EXACT CONTENT. A brought-in file that the caller named and that has no unstaged change is
+    committed with exactly the content and file mode the operation staged for it, on every
+    platform. A file mode the operating system cannot show in the work tree must not be lost: on
+    Windows, an executable script that is new from main must stay executable in the merge commit.
+  - >-
+    The lookup of the operation and the recording of the commit happen under the same
+    per-workspace git-write guard (BO-4500a-4-ii), so that no overlapping call can end or change
+    the operation between the two.
+  - >-
+    The lookup must not pass a file list on a command line, so it keeps working for a merge that
+    brought in thousands of files. The existing limit on the caller's own list is a separate known
+    issue and is not fixed here.
+  - >-
+    The lookup adds under 5 seconds for a merge that brought in 500 files and under 0.5 seconds
+    when no operation is in progress, the checks' runtime excluded.
+  - >-
+    MODE-ONLY CHANGES COUNT. A file whose content is unchanged but whose file mode the operation
+    changes (for example the executable bit) is brought in like any other, and is listed as
+    missing when the caller did not name it.
+  - >-
+    Existing tests that hold the full key list (unit_tests/build_orchestration/
+    _bo4500a4_support.py) and the example answers in docs/reference/shared-commit-step.md gain the
+    new keys in the same change.
+  - >-
+    FILE PLACEMENT. The operation lookup and the coverage rule live in the new sibling module
+    templates/scripts/commit_step_operation.py, because commit_changes.py is already 547 lines
+    long. The module is stdlib-only and must work in the deployed copy of the step, not only in
+    the source tree.
+  - >-
+    Errors are handled per the project error handling policy: every failure ends in the one JSON
+    answer, with diagnostics on standard error only.
+test_intent:
+  - clause: >-
+      the answer is refused with a reason naming the merge in progress
+    needs_test: true
+    reason: "A partial list during a merge is the incident itself, and today the step answers committed."
+  - clause: >-
+      the answer lists new.py and shared.py, and no other file, as missing from the caller's list
+    needs_test: true
+    reason: "The list is computed, and a wrong comparison would leave a file out or report one that is not missing."
+  - clause: >-
+      no commit is recorded and no check is run
+    needs_test: true
+    reason: "Recording a commit or starting the checks before the refusal would defeat the guard."
+  - clause: >-
+      the merge is still in progress on the same incoming commit, with every staged entry and
+      every file in the workspace as it was before the call
+    needs_test: true
+    reason: "A refusal that disturbed the merge, the index or the files would cost the person their resolution."
+  - clause: >-
+      the answer is committed with exactly those three files in paths
+    needs_test: true
+    reason: "A complete list must go through, or the guard would block every merge commit."
+  - clause: >-
+      the new commit has two parents, feature/x's previous commit and the merged commit of main
+    needs_test: true
+    reason: "Without the second parent git would not count main as merged."
+  - clause: >-
+      new.py and shared.py in the new commit are byte-identical to main's versions, and both.py
+      holds the person's resolution
+    needs_test: true
+    reason: "Main's content reaching the commit unchanged is the loss this record exists to prevent."
+  - clause: >-
+      no merge is in progress in the workspace any more
+    needs_test: true
+    reason: "A merge left open after its commit would make the next call judge an operation that is already finished."
+  - clause: >-
+      the answer is committed and the merge commit holds all four files
+    needs_test: true
+    reason: "An extra file the caller names is legitimate and must be neither refused nor dropped."
+  - clause: >-
+      the answer is committed with only a.py in paths, and b.py is not reported as missing
+    needs_test: true
+    reason: "An ordinary commit must keep its behaviour, and a guard that fires without an operation would block every route."
+test_spec:
+  - name: test_merge_partial_list_is_refused_and_merge_is_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Merge of main in progress (new.py, shared.py, conflicted both.py resolved and added); the CLI is run with both.py only. status refused, reason_code policy_operation_paths_missing, operation merge, reason names the merge."
+    proves_clause: "the answer is refused with a reason naming the merge in progress"
+    code_file: templates/scripts/commit_changes.py
+    must_catch:
+      - "revert the fix"
+      - "drop the missing_paths condition"
+      - "the gate always allows"
+  - name: test_merge_partial_list_is_refused_and_merge_is_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same call: missing_paths == ['new.py', 'shared.py'] exactly."
+    proves_clause: "the answer lists new.py and shared.py, and no other file, as missing from the caller's list"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_partial_list_is_refused_and_merge_is_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "Real CLI subprocess: HEAD is unchanged and a counting pre-commit hook ran zero times."
+    proves_clause: "no commit is recorded and no check is run"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_partial_list_is_refused_and_merge_is_untouched
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "MERGE_HEAD, `git ls-files -s` (blob, mode, stage) and every work-tree file's bytes equal the snapshot taken before the call."
+    proves_clause: "the merge is still in progress on the same incoming commit, with every staged entry and every file in the workspace as it was before the call"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_complete_list_records_a_real_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Same fixture, names both.py, new.py, shared.py with a passing hook: committed, paths are exactly those three."
+    proves_clause: "the answer is committed with exactly those three files in paths"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_complete_list_records_a_real_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "HEAD has parents [previous feature/x tip, main tip]."
+    proves_clause: "the new commit has two parents, feature/x's previous commit and the merged commit of main"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_complete_list_records_a_real_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Blob ids of new.py and shared.py equal main's; both.py holds the resolution text."
+    proves_clause: "new.py and shared.py in the new commit are byte-identical to main's versions, and both.py holds the person's resolution"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_complete_list_records_a_real_merge_commit
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "MERGE_HEAD is gone after the call."
+    proves_clause: "no merge is in progress in the workspace any more"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_merge_keeps_modes_and_bytes_the_work_tree_cannot_show
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: "Repository with core.filemode=false (so Linux shows the Windows behaviour). main adds executable new.sh, sets the executable bit on an existing tool.sh whose content it also edits, and adds crlf.txt with CRLF line ends; core.autocrlf=true is set after the merge is staged. All named: each HEAD entry (mode and blob) equals the entry the merge had staged."
+    proves_clause: "new.py and shared.py in the new commit are byte-identical to main's versions, and both.py holds the person's resolution"
+    code_file: templates/scripts/commit_changes.py
+    must_catch:
+      - "revert the fix"
+      - "re-add named files from the work tree with update-index instead of taking the operation's staged mode and blob"
+  - name: test_merge_accepts_an_extra_edited_file
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "Caller also edited notes.md and names all four: committed and `git diff --name-only HEAD^1 HEAD` holds all four."
+    proves_clause: "the answer is committed and the merge commit holds all four files"
+    code_file: templates/scripts/commit_changes.py
+  - name: test_ordinary_commit_is_not_held_to_any_operation
+    target_dir: unit_tests/scripts/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: "No operation: a.py and b.py changed, a.py named: committed with paths ['a.py'], missing_paths [], operation null, b.py still modified."
+    proves_clause: "the answer is committed with only a.py in paths, and b.py is not reported as missing"
+    code_file: templates/scripts/commit_changes.py
+test_design_authorship:
+  step: test-designer
+  date: "2026-12-23"
+test_design_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - templates/scripts/commit_step_config.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+  - unit_tests/build_orchestration/_commit_step_support.py
+  - unit_tests/build_orchestration/_bo4500a3_support.py
+  - unit_tests/build_orchestration/_bo4500a4_support.py
+  - unit_tests/build_orchestration/conftest.py
+  - unit_tests/build_orchestration/test_commit_step_staged_deletion.py
+  - unit_tests/build_orchestration/test_bo4500a_5_xi_commit_in_workspace.py
+  - unit_tests/reference/test_bo4500a_4_vi_shared_commit_step_reference.py
+file_findings:
+  - file: templates/scripts/commit_changes.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It builds the private index, records the commit, drops unlisted files and answers, which is the behaviour the criteria change."
+    decision: null
+  - file: templates/scripts/commit_step_base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines StepRefusal and the one answer object the new refusals go through, although the new lists can also be passed to answer() without editing it."
+    decision: null
+  - file: config/commit_step.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: "It defines the reason codes and answer keys that the criteria extend."
+    decision: null
+  - file: docs/reference/shared-commit-step.md
+    verdict: describes, does not implement
+    line_range: 57-277
+    found_in: null
+    reason: "It documents the answer keys, reason codes, rules and example answers of the step but implements none of them."
+    decision:
+      choice: assignment stands
+      reason: "The page is the step's published contract and gets the new code, keys and rule in the same change, so it stays with python-coder, who writes the behaviour."
+      by: it-po
+  - file: docs/reference/shared-blocks.md
+    verdict: describes, does not implement
+    line_range: 200-236
+    found_in: null
+    reason: "It lists the commit step's reason codes for the COMMIT-ANSWER block but implements none of the behaviour."
+    decision:
+      choice: assignment stands
+      reason: "The page only repeats the reason-code list from config/commit_step.json, so the one-line addition stays with python-coder, who adds the code."
+      by: it-po
+file_findings_opened_files:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
+  - docs/reference/shared-commit-step.md
+  - docs/reference/shared-blocks.md
+delivers_to:
+  - agent: python-coder
+    contract: >-
+      The rule that a commit made during an operation holds every file the operation brought in, or
+      is refused with nothing recorded, as refused / policy_operation_paths_missing. Answer keys:
+      operation (string merge | cherry-pick | revert, or null) and missing_paths (sorted list of
+      repo-relative POSIX path strings, [] when none). The lookup and the coverage rule are in
+      templates/scripts/commit_step_operation.py. Consumed by BO-4500a-6-i, -ii, -iii, -iv and -v.
+expects_from:
+  - ac_id: BO-4500a-1
+    contract: "Explicit-path rule: the commit is HEAD plus the named files; nothing is added on the caller's behalf."
+  - ac_id: BO-4500a-4
+    contract: "The one-answer contract: four statuses, a reason code on every refusal, additive answer keys."
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: [BO-4500a-6-i, BO-4500a-6-ii, BO-4500a-6-iii, BO-4500a-6-iv, BO-4500a-6-v]
+implemented_by:
+  - templates/scripts/commit_changes.py
+  - templates/scripts/commit_step_operation.py
+  - templates/scripts/commit_step_base.py
+  - config/commit_step.json
+notes: |
+  WHY REFUSE RATHER THAN ADD. BO-4500a-1 promises the step never adds a file the caller did not
+  name. Adding main's files silently would break that promise, so the step names them and the
+  caller decides. Naming a file is the caller's statement that its workspace content is intended.
+
+  BROUGHT IN means: every file whose content or file mode in the operation's own result differs
+  from the branch's last commit, plus every file the operation left in conflict. It does not mean "whatever
+  is staged now"; BO-4500a-6-ii gives the cases where the two differ.
+
+  PLACEMENT. A sibling of BO-4500a-1, not an L3 under it: BO-4500a-1 is done, and a done record
+  with an unfinished child is refused by the done-proof check. This is the sixth L2 of BO-4500a,
+  whose cap is five; BO-4500a carries child_limit_override: 6 for it (approved by BrainCandy,
+  2026-12-23).
+
+  OUT OF SCOPE.
+    - sync_with_main.py (BO-4500d) records its own merge commits.
+    - A rebase in progress leaves the workspace on no branch, which BO-4500a-4-i already refuses.
+    - A squash merge records one parent and never claims main is merged.
+    - When every named file equals the branch's last commit, the existing nothing_to_commit answer
+      stands: nothing is recorded and nothing is lost.
+    - KI-BO-20261222-commit-step-passes-every-path-on-one-command-line: on Windows a very long list
+      still cannot be passed to the step. That call fails without a commit, so nothing is lost.
+
+  KNOWN LIMITS (BrainCandy, final gate 2026-12-23: note them, no follow-up record). Nothing is
+  lost in either case, but the merge must be concluded by hand:
+    - A merge resolved entirely to the branch's own version answers nothing_to_commit.
+    - A submodule pointer that main moved is listed as missing, but the step refuses a directory
+      in the caller's list.
+
+  MODE. That a mode-only change counts as brought in was decided at the same gate.
+
+  DOCUMENTATION. No separate documentation record. BO-4500a's component and sequence diagrams
+  (BO-4500a-5-ix, -x) gain no component, actor or step order. The reference page (BO-4500a-4-vi)
+  gains the new refusal, in the same change as the code.
+
+  PROOF. Every scenario runs the real step against a real scratch repository with a real operation
+  in progress, and reads parents and contents back from git.
+
+  No matching pattern was found in the store, so the criteria stand alone.

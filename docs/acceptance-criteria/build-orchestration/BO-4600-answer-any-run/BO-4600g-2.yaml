@@ -1,0 +1,254 @@
+id: BO-4600g-2
+title: "Stage 1: A run's status says who or what changed its state last, when and why"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run run-bcb0b6ce3bd04c6b completed at 2026-12-22 08:02:30 with 5 proposals in its report,
+  And run wf_7d736c0d-ece was cancelled by the person through Atlas at 2026-12-22 07:54:42,
+  And run human-work-hub-20261222 has waited for a person since 2026-12-22 08:38:00, and was read
+    many times since,
+  When any caller asks for the status of each run,
+  Then the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last
+    change,
+  And the second names the person, the channel Atlas, 07:54:42 and the cancel,
+  And the third names 08:38:00 and the question it asked as the reason; reading a run is never given
+    as a change.
+depends_on:
+  - BO-4600g
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-run-detail."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/service.py
+    state: existing
+  - path: kernel/service_cancel.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The last change (by person or runner, channel, time, why) is written together with the state change in one store
+    update, so the two can never disagree.
+  - Every way of cancelling a run writes the last change in the same store update as the cancelled state, the cancel
+    commit in kernel/service_cancel.py included. A repeated cancel leaves the recorded last change as it is.
+  - The channel of a cancel (atlas or terminal) is handed from the run command down to that write, through KernelService.cancel_run
+    as an optional value, so existing callers keep working; a cancel without a channel records channel null and
+    is never recorded as Atlas or terminal.
+  - A run recorded before this field existed gives the last change as unknown; it is never derived from file times.
+  - Times are recorded in UTC.
+test_intent:
+  - clause: 'the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last change'
+    needs_test: true
+    reason: The runner's own change must carry its time and its reason, or a finished run cannot be explained.
+  - clause: the second names the person, the channel Atlas, 07:54:42 and the cancel
+    needs_test: true
+    reason: A cancel by the person that reads as the runner's doing would hide who decided it.
+  - clause: the third names 08:38:00 and the question it asked as the reason; reading a run is never given as a
+      change
+    needs_test: true
+    reason: Counting a read as a change would overwrite the reason on every refresh.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600g-3
+    contract: 'last_status_change {by: person|runner, channel: atlas|terminal|null, at: ISO-8601 UTC, why: string}|null;
+      null = unknown.'
+expects_from:
+  - ac_id: DK-900e-2
+    contract: The run status answer, one JSON object per run, which this AC extends with last_status_change.
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New. "Last changed" is the change of state, not the last write to the run's folder.
+  IT-PO (2026-12-23):
+  - The cancelled state is written by the cancel commit in kernel/service_cancel.py, and KernelService.cancel_run
+    takes no channel today (found by the test-designer); both are part of this record.
+test_spec:
+  - name: test_completed_run_names_runner_time_and_reason
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Drive a scripted run to completion with a fixed clock: last_status_change {by: runner, at: the
+      completion time in UTC, why: ''run finished: 5 proposals in report.md''} (recorded case run-bcb0b6ce3bd04c6b).'
+    proves_clause: 'the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last
+      change'
+    code_file: kernel/service.py
+  - name: test_cancel_by_the_person_names_person_channel_and_time
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Cancel a waiting run through the run command''s cancel operation with the channel given as atlas
+      (no Atlas screen involved): the channel reaches the cancel commit through KernelService.cancel_run; by person,
+      channel atlas, the cancel time, why naming the cancel, written in the same store update as the cancelled state.
+      A second cancel, also with another channel, changes nothing. Stamping ''runner'' or dropping the channel on
+      the way down goes red. Rests on kernel/graphs/run_control.py, which does not exist yet (not opened).'
+    proves_clause: the second names the person, the channel Atlas, 07:54:42 and the cancel
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_cancel_without_a_channel_records_channel_null
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Call KernelService.cancel_run(run_id, actor) as existing callers do (no channel) on a waiting
+      run: it still cancels; last_status_change has by person, channel null, the cancel time and why, in the same
+      run.json write as status cancelled (commit_cancel). Defaulting to atlas or terminal, or writing no last change
+      on this path, goes red.'
+    proves_clause: the second names the person, the channel Atlas, 07:54:42 and the cancel
+    code_file: kernel/service_cancel.py
+  - name: test_waiting_run_keeps_its_question_time_after_many_reads
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Question opened at 08:38:00; then status read repeatedly with a later clock, including a rejected
+      submission and a persist that changes no state: at stays 08:38:00 and why is the question. Deriving it from
+      updated_at, file times or every persist goes red.'
+    proves_clause: the third names 08:38:00 and the question it asked as the reason; reading a run is never given
+      as a change
+    code_file: kernel/service.py
+  - name: test_launcher_status_reports_the_last_change
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. Status of a recorded cancelled run, and of an old run.json without the field, which
+      reads null.
+    proves_clause: the second names the person, the channel Atlas, 07:54:42 and the cancel
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_last_change_is_written_with_the_state_in_one_store_update
+    target_dir: tests/kernel/persistence/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: 'Both stores: the record with status and last change is written by one update; a lost compare_and_update
+      writes neither; run.json read back by a new FileRunStore holds both; an old file without the field loads.'
+    proves_clause: 'the first names the runner, 08:02:30 and "run finished: 5 proposals in report.md" as its last
+      change'
+    code_file: kernel/persistence/base.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/service.py
+  - kernel/service_cancel.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: RunRecord holds status, cancel and updated_at but no last change (who, channel, why), so the field belongs
+      here.
+    decision: null
+  - file: kernel/persistence/run_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: FileRunStore.update_run and compare_and_update are the single atomic run.json writes that the state
+      and the last change must share.
+    decision: null
+  - file: kernel/persistence/memory.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: MemoryRunStore implements the same update_run and compare_and_update, so it must carry the new field
+      the same way.
+    decision: null
+  - file: kernel/service.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: KernelService writes the run state through _persist and _updated_record, and cancel_run, which takes
+      no channel yet, hands the cancel to commit_cancel.
+    decision: null
+  - file: kernel/service_cancel.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: commit_cancel writes the cancelled state to run.json in one compare_and_update, so the last change of
+      a cancel belongs in that write.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/service.py
+  - kernel/service_cancel.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-run-detail
+    node_kind: step
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

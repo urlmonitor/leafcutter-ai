@@ -1,0 +1,80 @@
+id: BO-4700e-3
+title: "Stage 3: How-to: control runs in Atlas, read their cost, preview a priority and browse the workflows"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the guide for driving a run with its part on acting in Atlas,
+  When a reader follows the part on controlling runs,
+  Then it takes them through pausing a running run and resuming it, and says that the current step
+    finishes first and the workspace is kept,
+  And it says when to pause, when to cancel and when to archive, that a cancel is final and that
+    archiving deletes nothing,
+  And it explains what the estimated cost is based on, and what unknown and incomplete mean,
+  And it says that the priority preview changes nothing and where a priority is really changed,
+  And it shows how to go from a workflow to the workflows inside it,
+  And every screenshot comes from a real run,
+  And it extends the existing guide instead of adding a second one.
+depends_on:
+  - BO-4700e
+  - BO-4700a-2
+  - BO-4700b-4
+  - BO-4700b-4-ii
+  - BO-4700c-2
+  - BO-4700d-2
+  - BO-4700e-2
+  - BO-4600b-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: related
+    status: exists
+    relevance: "Nodes read-run-cost, pause-run, resume-run, cancel-run, archive-run, request-priority-change, browse-blueprints."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: M
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/reference/graph-run-control.md
+    state: to_be_created
+  - path: docs/INDEX.md
+    state: existing
+it_requirements:
+  - Must follow the how-to conventions of docs/how-to/documentation/write-how-to.md and extend docs/how-to/drive-a-graph-run.md;
+    no second guide is written.
+  - Screenshots must show no user name, home folder path, token or other private data.
+  - State names, markers and command names must be exactly those of the run command and of docs/reference/graph-run-control.md;
+    the guide links to that reference instead of restating it.
+  - docs/INDEX.md must lead to the guide.
+  - docs/reference/graph-run-control.md must name the new commands, markers and reason codes of ADR-085 Amendment
+    1.
+test_required: false
+test_rationale: The deliverable is the guide and reference text for run control, cost, priority preview and the
+  workflow catalogue; a reader follows it by hand, and nothing in it is loaded or run by the package.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: docs
+risk_surface: internal
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - documentation_triggers how-to on BO-4700e; it covers all of Stage 3.

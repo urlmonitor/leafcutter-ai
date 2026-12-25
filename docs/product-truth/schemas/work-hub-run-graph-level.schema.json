@@ -1,0 +1,331 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunGraphLevel illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.RunGraphLevel (field descriptions and stored records, v2). Design only: no Atlas work view, run-list answer or runtime validation with this shape exists. Atlas shows these values as the run command answers them and computes none of them. A field marked NO AC YET has no acceptance criterion yet. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: '<run id>/<node id>~<node id>...' (the path the detail modal URL carries)"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "WorkflowRun.id"
+    },
+    "path": {
+      "type": "array",
+      "description": "[node id] from the run's top level down to this sub-graph",
+      "items": {
+        "type": "string"
+      }
+    },
+    "depth": {
+      "type": "integer",
+      "description": "integer == len(path)"
+    },
+    "parent_level_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "RunGraphLevel.id | null (null for a sub-graph directly under the run's top level)"
+    },
+    "breadcrumb": {
+      "type": "array",
+      "description": "[label]: run name, then each node label (Run > Build ACs > TQ-700b-4 > Code)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "label": {
+      "type": "string",
+      "description": "string"
+    },
+    "graph_label": {
+      "type": "string",
+      "description": "string | null: what the children are (ACs, AC build, attempts)"
+    },
+    "blueprint_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "WorkflowBlueprint.id | null: the sub-graph blueprint this level runs"
+    },
+    "status": {
+      "type": "string",
+      "description": "enum: waiting_human | running | waiting_host | failed | done | pending: rolled up from the children in that order, as the status answer gives it. NO AC YET.",
+      "enum": [
+        "waiting_human",
+        "running",
+        "waiting_host",
+        "failed",
+        "done",
+        "pending"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "description": "{done, running, waiting_human, waiting_host, pending, failed, skipped}: children by rolled-up status, as the status answer gives it. NO AC YET.",
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "waiting_human": {
+          "type": "integer"
+        },
+        "waiting_host": {
+          "type": "integer"
+        },
+        "pending": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "done",
+        "running",
+        "waiting_human",
+        "waiting_host",
+        "pending",
+        "failed",
+        "skipped"
+      ]
+    },
+    "progress": {
+      "type": "object",
+      "description": "{done, total}: done == counts.done + counts.skipped, total == len(children)",
+      "additionalProperties": false,
+      "properties": {
+        "done": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "done",
+        "total"
+      ]
+    },
+    "url_fragment": {
+      "type": "string",
+      "description": "string: '#/runs/<run>/<id>~<id>' so a link opens at this level"
+    },
+    "children": {
+      "type": "array",
+      "description": "[same shape as WorkflowRun.steps[]]: one level at a time; level_id null where no record of that child level is kept (it follows its blueprint)",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "llm",
+              "jev",
+              "deterministic"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "running",
+              "waiting_human",
+              "waiting_host",
+              "pending",
+              "skipped",
+              "failed"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "is_subgraph": {
+            "type": "boolean"
+          },
+          "level_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "done": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "done",
+              "total"
+            ]
+          },
+          "blueprint_id": {
+            "type": "string"
+          },
+          "usage": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "input_tokens": {
+                "type": "integer"
+              },
+              "output_tokens": {
+                "type": "integer"
+              },
+              "cache_read_tokens": {
+                "type": "integer"
+              },
+              "cache_write_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              },
+              "cost_usd": {
+                "type": "number"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "input_tokens",
+              "output_tokens",
+              "cache_read_tokens",
+              "cache_write_tokens",
+              "total_tokens",
+              "cost_usd"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "actor_kind",
+          "status",
+          "is_subgraph",
+          "usage"
+        ]
+      }
+    },
+    "usage_total": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "same shape as WorkflowRun.usage_total, or null when no child has usage",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "cache_read_tokens": {
+          "type": "integer"
+        },
+        "cache_write_tokens": {
+          "type": "integer"
+        },
+        "total_tokens": {
+          "type": "integer"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "step_id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "step_id",
+              "reason"
+            ]
+          }
+        },
+        "usage_kind": {
+          "type": "string",
+          "enum": [
+            "live",
+            "offline-scripted"
+          ]
+        }
+      },
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "total_tokens",
+        "cost_usd",
+        "complete",
+        "missing",
+        "usage_kind"
+      ]
+    },
+    "realness": {
+      "type": "string",
+      "description": "string"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "path",
+    "depth",
+    "parent_level_id",
+    "breadcrumb",
+    "label",
+    "graph_label",
+    "blueprint_id",
+    "status",
+    "counts",
+    "progress",
+    "url_fragment",
+    "children",
+    "usage_total",
+    "realness"
+  ]
+}

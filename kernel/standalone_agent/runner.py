@@ -7,7 +7,11 @@ GOAL: Run exactly one installed specialist from a single explicitly supplied ass
 BUSINESS CONTEXT: DK-700a-1 through DK-700a-4, DK-700f-2 and DK-700a-2-ii. The caller
     identity, consumer workspace and role selection come from the invocation (CLI or direct
     call), never as new fields added to the supplied assignment.
-ARCHITECTURE: The one Python API this package exposes: run_assignment(). Every step raises a
+ARCHITECTURE: The one Python API this package exposes: run_assignment(). The stages are the
+    same for every role; the role's profile (kernel.standalone_agent.families.profiles) selects a family
+    module (ba_family, build_family, planning.family) for admission, provider inputs, checks and publication.
+    Effective rights are computed at admission and again around the provider call and the
+    publication. Every step raises a
     typed StandaloneAgentError subclass (AdmissionError / ProviderUnavailableError /
     OutputRejectedError) the CLI surface maps to its fixed exit codes; nothing is written to
     output_dir, and no provider starts, until the step responsible for it is reached.
@@ -15,65 +19,64 @@ ARCHITECTURE: The one Python API this package exposes: run_assignment(). Every s
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import logging
 from pathlib import Path
 from time import monotonic
-from typing import Any, NamedTuple, TypedDict, cast
+from types import ModuleType
+from typing import Any, cast
 
 import jsonschema
 
 from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.work import CapabilityInvocation
-from kernel.standalone_agent import catalog, output, schemas
+from kernel.standalone_agent import catalog, schemas
+from kernel.standalone_agent.families import ba_family, build_family
+from kernel.standalone_agent.families.planning import family as planning_family
+from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, Candidate
 from kernel.standalone_agent.ba.claude import LiveContext
-from kernel.standalone_agent.ba.records import Proposal
-from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
-from kernel.standalone_agent.flow_resolution import FlowContext, load_flow, resolve_nodes
-from kernel.standalone_agent.invocation import BaInput, build_invocation
-from kernel.standalone_agent.mock_data import resolve_mock_data
-from kernel.standalone_agent.parent_lookup import ParentMeta, load_parent_meta
+from kernel.standalone_agent.effective_rights import role_rights
+from kernel.standalone_agent.errors import (
+    AdmissionError, fail_admission, fail_output_rejected,
+)
 from kernel.standalone_agent.paths import resolve_output_target
-from kernel.standalone_agent.providers import run_provider
-from kernel.standalone_agent.read_budget import ReadLedger
+from kernel.standalone_agent.families.profiles import PROFILES
+from kernel.standalone_agent.providers import Allowance, run_provider
+
+__all__ = [
+    "SUPPORTED_ROLES", "AdmittedRun", "Candidate", "admit_assignment", "produce_candidate",
+    "proposal_files", "publish_candidate", "run_assignment", "validate_candidate",
+]
+
+logger = logging.getLogger(__name__)
 
 #: Roles this build actually ships a specialist for.
-SUPPORTED_ROLES = ("business-analyst",)
+SUPPORTED_ROLES = tuple(PROFILES)
 
-class _Policy(TypedDict):
-    read_roots: list[str]
-    write_mode: str
-
-
-class _Limits(TypedDict):
-    reads: int
-    tokens: int
-    seconds: int
+_FAMILIES: dict[str, ModuleType] = {
+    "ba": ba_family, "build": build_family, "planning": planning_family,
+}
 
 
-class _Assignment(BaInput):
-    """Fields guaranteed by the installed assignment schema."""
+def proposal_files(result: CapabilityResult, role: str = "business-analyst") -> list[str]:
+    """Narrow the kernel's opaque JSON to the role's nonempty proposal list.
 
-    goal: str
-    role: str
-    role_policy: _Policy
-    limits: _Limits
-
-
-def proposal_files(result: CapabilityResult) -> list[str]:
-    """Narrow the kernel's opaque JSON to a nonempty proposal list."""
-    files = (result.output_payload or {}).get("files")
+    A role that only decides lists no file: the runner writes its one decision file.
+    """
+    profile = PROFILES[role]
+    if profile.decision_file:
+        return [profile.decision_file]
+    files = (result.output_payload or {}).get(profile.files_key)
     if not isinstance(files, list) or not files or not all(isinstance(item, str) for item in files):
         fail_output_rejected("Expected a list of proposal filenames")
     return cast(list[str], files)
 
 
-def _admit_role(role: object, install_root: Path) -> str:
+def _admit_role(role: object, install_root: Path) -> tuple[str, dict[str, Any]]:
     """Discover the requested role before validating a specialist-specific assignment.
 
     Returns:
-        str: The role's own installed, raw instructions text (frontmatter included) — a
-            live provider strips the frontmatter itself; the scripted provider never
-            reads it.
+        tuple[str, dict]: The role's own installed, raw instructions text (frontmatter
+            included; a live provider strips it) and its catalog entry.
     """
     if not isinstance(role, str) or not role:
         fail_admission("A role name is required. No provider started.")
@@ -85,51 +88,13 @@ def _admit_role(role: object, install_root: Path) -> str:
             f"Role '{role}' is recognized but has no runnable specialist in this build. "
             "No provider started."
         )
-    return schemas.load_role_definition(install_root, role, relative=roles[role]["compiled_prompt"])
-
-
-def _build_ba_input(assignment: _Assignment, install_root: Path) -> BaInput:
-    """Project the outer assignment onto the specialist's own payload and validate it."""
-    ba_input = BaInput(parent=assignment["parent"], flow=assignment["flow"],
-                       nodes=assignment["nodes"], mock_data=assignment["mock_data"])
-    schemas.validate_against(install_root, "ba-input", ba_input)
-    return ba_input
-
-
-def _check_scenarios(flow_ctx: FlowContext) -> None:
-    """Require the scripted provider's source scenario for each step and branch."""
-    for node in flow_ctx.nodes.values():
-        if not node.scenario or not all(isinstance(node.scenario.get(key), str)
-                                        for key in ("given", "when", "then")):
-            fail_admission(f"Missing acceptance scenario for {node.node_id}")
-        if node.kind == "branch" and node.from_node not in flow_ctx.nodes:
-            fail_admission(f"Missing source step for {node.node_id}")
-
-
-@dataclass(frozen=True)
-class AdmittedRun:
-    """Everything admission resolved, held until the run is validated and published."""
-
-    request: _Assignment
-    ba_input: BaInput
-    invocation: CapabilityInvocation
-    flow_ctx: FlowContext
-    parent_meta: ParentMeta
-    live_context: LiveContext
-    output_target: Path
-    schemas: dict[str, dict[str, Any]]
-    started: float
-
-
-class Candidate(NamedTuple):
-    """The provider's private result: not validated and not externally visible yet."""
-
-    result: CapabilityResult
-    proposals: list[Proposal]
+    text = schemas.load_role_definition(install_root, role, relative=roles[role]["compiled_prompt"])
+    return text, roles[role]
 
 
 def admit_assignment(
     assignment: dict[str, object], *, workspace: Path, install_root: Path, output_dir: Path,
+    provider: str = "scripted",
 ) -> AdmittedRun:
     """Admit one assignment: every check that must pass before any provider starts.
 
@@ -138,12 +103,13 @@ def admit_assignment(
         workspace: The consumer workspace root the run is confined to.
         install_root: The deployed .leafcutter install root.
         output_dir: The directory the run is permitted to publish into.
+        provider: The selected backend, one source of the effective rights.
 
     Returns:
         AdmittedRun: The resolved invocation, context and schemas for the later stages.
 
     Raises:
-        AdmissionError: If the assignment, role or a required prerequisite is invalid.
+        AdmissionError: If the assignment, role, a right or a prerequisite is invalid.
         OutputRejectedError: If the output destination is invalid.
     """
     started = monotonic()
@@ -151,56 +117,60 @@ def admit_assignment(
     install_root = install_root.resolve()
     resolved_output = resolve_output_target(workspace, str(output_dir))
 
-    # The shipped assignment schema describes the BA. Discover and reject
-    # unavailable specialists before applying that role's narrower contract.
-    role_text = _admit_role(
-        assignment.get("role") if isinstance(assignment, dict) else None, install_root,
-    )
-    schemas.validate_against(install_root, "cli-assignment", assignment)
-    request = cast(_Assignment, assignment)
+    # Each role has its own assignment schema. Discover and reject unavailable
+    # specialists before applying that role's narrower contract.
+    role = assignment.get("role") if isinstance(assignment, dict) else None
+    role_text, entry = _admit_role(role, install_root)
+    profile = PROFILES[cast(str, role)]
+    family = _FAMILIES[profile.family]
+    schemas.validate_against(install_root, profile.assignment_schema, assignment)
+    request = cast(Assignment, assignment)
     if not request["goal"].strip():
         fail_admission("A non-empty goal is required")
     if "required_rule" in assignment:
         fail_admission("Additional rule resolution is unavailable in supplied-input mode")
+    role_rights(entry, request["role_policy"], provider, profile.rights)
     loaded = {name: schemas.load_schema(install_root, name)
-              for name in ("ba-output", "cli-result", "ac-store")}
+              for name in (profile.output_schema, "cli-result", *family.EXTRA_SCHEMAS)}
 
-    read_roots = list(request["role_policy"]["read_roots"])
-    ba_input = _build_ba_input(request, install_root)
-    ledger = ReadLedger(limit=int(request["limits"]["reads"]))
-
-    flow_doc = load_flow(workspace, ba_input["flow"], read_roots, ledger)
-    if flow_doc.get("mock_data_ref") != ba_input["mock_data"]:
-        fail_admission("The catalog reference does not match the selected flow")
-    try:
-        flow_ctx = resolve_nodes(flow_doc, ba_input["flow"], list(ba_input["nodes"]))
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
-        fail_admission(f"Invalid flow nodes: {exc}")
-    _check_scenarios(flow_ctx)
-    mock_data_doc = resolve_mock_data(workspace, ba_input["mock_data"], read_roots, ledger)
-    parent_meta = load_parent_meta(workspace, ba_input["parent"], read_roots, ledger)
+    detail, invocation, documents = family.admit(
+        request, profile, workspace=workspace, install_root=install_root,
+        output_target=resolved_output)
 
     if monotonic() - started >= request["limits"]["seconds"]:
         fail_admission("Assignment time limit exceeded before invocation")
     live_context = LiveContext(
-        goal=request["goal"], role=role_text, catalog=mock_data_doc,
+        goal=request["goal"], role=role_text, catalog=documents,
         seconds=request["limits"]["seconds"] - (monotonic() - started),
         tokens=int(request["limits"]["tokens"]),
     )
     return AdmittedRun(
-        request=request, ba_input=ba_input, invocation=build_invocation(ba_input),
-        flow_ctx=flow_ctx, parent_meta=parent_meta, live_context=live_context,
-        output_target=resolved_output, schemas=loaded, started=started,
+        request=request, profile=profile, entry=entry, invocation=invocation, detail=detail,
+        live_context=live_context, output_target=resolved_output, workspace=workspace,
+        install_root=install_root, schemas=loaded,
+        started=started,
     )
 
 
-def produce_candidate(admitted: AdmittedRun, provider: str) -> Candidate:
-    """Run the one provider call and return its private candidate (nothing is published)."""
-    ba_input = admitted.ba_input
+def _check_rights(admitted: AdmittedRun, provider: str) -> None:
+    """Check the rights again, against the declarations installed right now."""
+    roles = catalog.load_catalog(admitted.install_root)["roles"]
+    entry = roles.get(admitted.request["role"], {})
+    role_rights(entry, admitted.request["role_policy"], provider, admitted.profile.rights)
+
+
+def produce_candidate(
+    admitted: AdmittedRun, provider: str, allowance: Allowance | None = None,
+) -> Candidate:
+    """Run the one provider call and return its private candidate (nothing is published).
+
+    Raises:
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`; nothing is called.
+    """
+    _check_rights(admitted, provider)
+    inputs = _FAMILIES[admitted.profile.family].provider_inputs(admitted)
     result, proposals = run_provider(
-        provider, admitted.invocation, list(ba_input["nodes"]), admitted.flow_ctx,
-        admitted.parent_meta, ba_input["mock_data"], admitted.live_context,
-    )
+        provider, admitted.invocation, *inputs, allowance=allowance)
     return Candidate(result, proposals)
 
 
@@ -216,7 +186,8 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
         list[str]: The validated proposal filenames to publish.
 
     Raises:
-        OutputRejectedError: If the time limit passed or the result, manifest or receipt is invalid.
+        OutputRejectedError: If the time limit passed or the result, manifest, receipt or a
+            proposed file is invalid.
     """
     result = candidate.result
     if monotonic() - admitted.started >= admitted.request["limits"]["seconds"]:
@@ -224,37 +195,49 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
     if result.invocation_id != admitted.invocation.id or result.status.value != "completed":
         fail_output_rejected("Expected a completed result for this invocation")
     try:
-        jsonschema.validate(result.output_payload, admitted.schemas["ba-output"])
-        result_files = proposal_files(result)
+        jsonschema.validate(result.output_payload, admitted.schemas[admitted.profile.output_schema])
+        result_files = proposal_files(result, admitted.request["role"])
         jsonschema.validate({"status": "completed", "provider": provider,
                              "files": result_files, "error": None}, admitted.schemas["cli-result"])
     except jsonschema.ValidationError as exc:
         fail_output_rejected(f"Invalid output manifest or receipt: {exc.message}")
+    except RecursionError:
+        fail_output_rejected("The output is nested too deeply to check")
+    _FAMILIES[admitted.profile.family].check(admitted, candidate, result_files)
     return result_files
 
 
 def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
-    """Publish the validated batch atomically (the only externally visible write)."""
-    output.write_batch(
-        admitted.output_target, candidate.proposals, result_files, admitted.schemas["ac-store"],
-        parent=admitted.parent_meta.id, flow=admitted.flow_ctx, catalog=admitted.ba_input["mock_data"],
-    )
+    """Publish the validated batch atomically (the only externally visible write).
+
+    Raises:
+        OutputRejectedError: If the rights were revoked since the provider was started, or
+            the batch cannot be published.
+    """
+    try:
+        _check_rights(admitted, str(candidate.result.diagnostics.get("provider", "")))
+    except AdmissionError as exc:
+        logger.warning("Rights changed during the run: %s", exc)
+        fail_output_rejected(
+            "The role's rights were revoked during the run; the proposal was not published")
+    _FAMILIES[admitted.profile.family].publish(admitted, candidate, result_files)
 
 
 def run_assignment(
     assignment: dict[str, object], *, workspace: Path, install_root: Path,
-    output_dir: Path, provider: str = "scripted",
+    output_dir: Path, provider: str = "scripted", allowance: Allowance | None = None,
 ) -> tuple[CapabilityInvocation, CapabilityResult]:
     """Admit, run and publish exactly one specialist invocation.
 
     Args:
-        assignment: The parsed outer assignment (role, goal, parent, flow, nodes, mock_data,
+        assignment: The parsed outer assignment of the named role (goal, role inputs,
             role_policy, limits) — caller identity, workspace and role selection come from the
             invocation surface, never from new fields added here.
         workspace: The consumer workspace root the run is confined to.
         install_root: The deployed .leafcutter install root (schemas, agent definitions).
         output_dir: The directory the run is permitted to write validated proposals into.
-        provider: The selected backend ('scripted' is the only one this build runs).
+        provider: The selected backend ('scripted' or 'claude').
+        allowance: The caller's limit on the complete prompt; None checks nothing.
 
     Returns:
         tuple[CapabilityInvocation, CapabilityResult]: The one validated invocation and its
@@ -264,10 +247,11 @@ def run_assignment(
         AdmissionError: If the assignment, role or a required prerequisite is invalid.
         ProviderUnavailableError: If the selected provider cannot run.
         OutputRejectedError: If the output destination or a proposed file is invalid.
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`.
     """
     admitted = admit_assignment(assignment, workspace=workspace, install_root=install_root,
-                                output_dir=output_dir)
-    candidate = produce_candidate(admitted, provider)
+                                output_dir=output_dir, provider=provider)
+    candidate = produce_candidate(admitted, provider, allowance)
     publish_candidate(admitted, candidate, validate_candidate(admitted, candidate, provider))
     return admitted.invocation, candidate.result
 
@@ -294,4 +278,12 @@ def run_assignment(
 #   LiveContext (goal, role text, catalog, remaining seconds, tokens) passed
 #   to run_provider — the only new material a live Claude Code run needs
 #   beyond what the scripted provider already used. (#DK-700a-2-ii)
+# - 2026-12-24 12:04 [python-coder]: Stages are role-independent; role differences come from
+#   profiles and family modules, and effective rights are computed around each stage.
+#   (#DK-700a-5-vii, #DK-700a-5-xi)
+# - 2026-12-24 21:00 [python-coder]: Added the planning family; required rights come from the
+#   profile. (#DK-700a-5-x)
+# - 2026-12-24 21:00 [python-coder]: A revocation found at publication is a rejected output,
+#   because the provider had already run. (#DK-700a-5-vii)
+# - 2026-12-25 [python-coder]: A caller's allowance is passed to the provider call. (#DK-900b-2-i)
 # ====================================================================

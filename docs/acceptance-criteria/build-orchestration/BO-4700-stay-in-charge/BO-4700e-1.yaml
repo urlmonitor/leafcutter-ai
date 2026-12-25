@@ -1,0 +1,124 @@
+id: BO-4700e-1
+title: "Stage 3: The run command describes every workflow: who does each step, where a person is asked, and which workflows run inside it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the registered build route runs, inside its step "Build ACs", one graph per criterion with 7
+    steps,
+  And build run pf-tq-700-run-tests-20261221 is unfinished,
+  When any caller asks for the workflows,
+  Then the build route is given with a title, the command that starts it, and its steps in order, each
+    with whether a person, a model, Jev or code does it,
+  And each step where a person is asked is marked and names the answers it offers,
+  And the step "Build ACs" names the inner workflow, the inner workflow is given with its own 7 steps,
+    names the build route as the one it runs inside, and has no start command,
+  And pf-tq-700-run-tests-20261221 is named as an unfinished run of both,
+  And the steps and their order are the ones a run of the route really has; asking starts no run.
+depends_on:
+  - BO-4700e
+  - DK-900e-1
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node browse-blueprints."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/catalogue.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Steps, order, actors, gates and their answers come from the same declaration the route graph is built from;
+    no hand-written copy of a workflow exists.
+  - An inner workflow is given once and names every workflow it runs inside.
+  - The catalogue may be read without starting a run and without the graph packages being loaded.
+test_intent:
+  - clause: the build route is given with a title, the command that starts it, and its steps in order, each with
+      whether a person, a model, Jev or code does it
+    needs_test: true
+    reason: A description kept beside the route would drift from what the route does.
+  - clause: each step where a person is asked is marked and names the answers it offers
+    needs_test: true
+    reason: A gate without its answers would not show where the person comes in.
+  - clause: the step "Build ACs" names the inner workflow, the inner workflow is given with its own 7 steps, names
+      the build route as the one it runs inside, and has no start command
+    needs_test: true
+    reason: The link has to work in both directions, and an inner workflow with a start command could be started
+      alone.
+  - clause: pf-tq-700-run-tests-20261221 is named as an unfinished run of both
+    needs_test: true
+    reason: A run inside a nested workflow has to appear with both.
+  - clause: the steps and their order are the ones a run of the route really has; asking starts no run
+    needs_test: true
+    reason: Showing other steps than a real run has, or starting one, would make the catalogue wrong or harmful.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700e-2
+    contract: 'workflows[{name, title, start_command string|null, availability available|planned, flow_ref|null,
+      steps[{id, label, actor_kind: human|llm|jev|deterministic, human_gate: bool, gate_options[string], sub_blueprint|null}],
+      used_by[string], active_run_ids[string]}].'
+expects_from:
+  - ac_id: DK-900e-1
+    contract: The registered routes by name and the command that starts each.
+  - ac_id: DK-900e-2
+    contract: 'The unfinished runs of each route: run id, route and state.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700e-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: no AC covers a catalogue. The steps come from the route itself, not from a second, hand-kept
+    description that can go out of date. A linked flow owns the detailed contract of each step.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: browse-blueprints
+    node_kind: step
+    flow_kind: user
+    screen: work-blueprints
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowBlueprint
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

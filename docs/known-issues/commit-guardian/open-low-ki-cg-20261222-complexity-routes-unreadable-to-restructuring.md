@@ -10,7 +10,7 @@ components:
   - commit_guardian
 related_docs:
   - docs/known-issues/commit-guardian.md
-  - docs/known-issues/commit-guardian/open-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
+  - docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
 ---
 
 # KI-CG-20261222-complexity-routes-unreadable-to-restructuring — when check-complexity cannot read a file's previous version, it still tells the person to bring in the restructuring specialist and emits AUTOFIX_AGENT for it

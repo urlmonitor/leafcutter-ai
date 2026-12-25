@@ -28,7 +28,7 @@ criteria: |
   failed'). Run B with the same evidence dir sees an accepted round plus a present
   manifest, skips _replay and returns LoopRun('accepted') although the manifest
   belongs to another run. Known issue:
-  docs/known-issues/decision-kernel/open-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md")
+  docs/known-issues/decision-kernel/resolved/resolved-high-ki-dk-20261223-manifest-conflict-after-publish-leaves-a-false-accepted.md")
   must not occur.
 depends_on:
   - DK-700f-5
@@ -105,7 +105,11 @@ delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-12-24
-amended_by: []
+amended_by:
+- action: amended
+  agent: human user (BrainCandy)
+  date: '2026-12-24'
+  reason: "repoint the known-issue path in criteria to its resolved/ location after the issue was resolved (PR #1604)"
 superseded_by: null
 covered_by:
 - unit_tests/standalone_agent/dk_700f_5/test_dk_700f_5_v_foreign_manifest.py
