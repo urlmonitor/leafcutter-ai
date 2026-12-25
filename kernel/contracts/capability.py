@@ -15,9 +15,15 @@ from kernel.contracts.verbatim import VerbatimJson
 
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from kernel.contracts import schema_ids
 from kernel.contracts.base import KernelModel, fail, utc_now
@@ -48,6 +54,19 @@ class Usage(KernelModel):
     cost_usd: float | None = Field(default=None, ge=0.0)
     cost_provenance: Literal["reported", "estimated", "unavailable"] = "unavailable"
     calls: int | None = Field(default=None, ge=0)
+    cache_write_tokens: int | None = Field(default=None, ge=0)
+    """Part of input_tokens written to the prompt cache; input_tokens stays the total."""
+    cache_read_tokens: int | None = Field(default=None, ge=0)
+    """Part of input_tokens read from the prompt cache."""
+
+    @model_serializer(mode="wrap")
+    def _omit_unreported_cache(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave unreported cache parts out, so older records and hashes stay byte-identical."""
+        data = handler(self)
+        for name in ("cache_write_tokens", "cache_read_tokens"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
     @model_validator(mode="after")
     def _cost_provenance(self) -> Usage:
@@ -254,6 +273,8 @@ class RegistrySnapshot(KernelModel):
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 23:00 [python-coder]: Usage records the cache parts of the input total,
+#   omitted when unreported. (#DK-900b-2)
 # - 2026-09-30 22:00 [python-coder]: partial/blocked results may not carry requests or a
 #   continuation (unfinished dependencies are waiting, Rev 3 section 7.6); added a
 #   limitations list to CapabilityResult so the partial invariant has a typed home.

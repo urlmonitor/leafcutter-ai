@@ -1,0 +1,118 @@
+"""
+MODULE: kernel.graphs.build_run.graph
+GOAL: The build route graph: its nodes and the edges between them.
+BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Every edge reads typed state only; no edge calls
+    a model.
+ARCHITECTURE: One node per recorded step, so a checkpoint follows each of them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, Protocol
+
+from langgraph.graph import END, START, StateGraph
+
+from kernel.graphs.build_run import (
+    author_steps,
+    delivery_steps,
+    finish_steps,
+    gate_steps,
+)
+from kernel.graphs.build_run.state import BuildState, RunEnv
+
+_Step = Callable[[RunEnv, BuildState], dict[str, Any]]
+
+#: The steps from the green gate to the merge watch, in order.
+_LINE: tuple[_Step, ...] = (
+    author_steps.implement, gate_steps.green_gate, author_steps.review,
+    finish_steps.changelog_entry, finish_steps.stage_knowledge,
+    author_steps.prepare_wrong_versions, finish_steps.wrong_version_check,
+    finish_steps.mark_done, delivery_steps.commit, delivery_steps.catch_up_with_main,
+    delivery_steps.push, delivery_steps.watch_merge,
+)
+_REDRAFTS_WITHOUT_ASKING = 1
+#: Each gate that can send the code back, with the step that follows it when it passes.
+_CODE_GATES = {"green_gate": "review", "wrong_version_check": "mark_done"}
+
+
+class _Node(Protocol):
+    """A graph node: LangGraph reads the parameter name `state`."""
+
+    def __call__(self, state: BuildState) -> dict[str, Any]: ...
+
+
+def _bound(env: RunEnv, step: _Step) -> _Node:
+    """Return the node that runs a step for this drive."""
+    def node(state: BuildState) -> dict[str, Any]:
+        return step(env, state)
+
+    return node
+
+
+def _after_red(state: BuildState) -> str:
+    """Go on, redraft once on its own, or ask."""
+    if state["red_passed"]:
+        return "implement"
+    return "write_failing_tests" if state["test_attempt"] <= _REDRAFTS_WITHOUT_ASKING \
+        else "open_red_gate"
+
+
+def _after_decision(state: BuildState) -> str:
+    """The node the person's choice names."""
+    return {"retry": "red_gate", "redraft": "write_failing_tests"}.get(
+        str(state["decision"]), "cancel_run")
+
+
+def _after_code_gate(state: BuildState) -> str:
+    """Go on, give the coder its one redraft, or ask."""
+    if state["gate_passed"]:
+        return _CODE_GATES[state["gate_stage"]]
+    return "implement" if state["gate_redraft"] else "open_code_gate"
+
+
+def _after_code_decision(state: BuildState) -> str:
+    """The node the person's choice names."""
+    return {"retry": state["gate_stage"], "redraft": "implement"}.get(
+        str(state["decision"]), "cancel_run")
+
+
+def build_graph(env: RunEnv) -> StateGraph:
+    """Return the build graph of one drive, not yet compiled."""
+    graph = StateGraph(BuildState)
+    for step in (finish_steps.assemble_context, author_steps.write_failing_tests,
+                 gate_steps.red_gate, gate_steps.open_red_gate, gate_steps.red_decision,
+                 gate_steps.open_code_gate, gate_steps.code_decision, gate_steps.cancel_run,
+                 *_LINE):
+        graph.add_node(step.__name__, _bound(env, step))
+    graph.add_edge(START, "assemble_context")
+    graph.add_edge("assemble_context", "write_failing_tests")
+    graph.add_edge("write_failing_tests", "red_gate")
+    graph.add_conditional_edges(
+        "red_gate", _after_red, ["implement", "write_failing_tests", "open_red_gate"])
+    graph.add_edge("open_red_gate", "red_decision")
+    graph.add_conditional_edges(
+        "red_decision", _after_decision, ["red_gate", "write_failing_tests", "cancel_run"])
+    graph.add_edge("cancel_run", END)
+    for first, second in zip(_LINE, _LINE[1:], strict=False):
+        if first.__name__ not in _CODE_GATES:
+            graph.add_edge(first.__name__, second.__name__)
+    for gate, following in _CODE_GATES.items():
+        graph.add_conditional_edges(
+            gate, _after_code_gate, [following, "implement", "open_code_gate"])
+    graph.add_edge("open_code_gate", "code_decision")
+    graph.add_conditional_edges(
+        "code_decision", _after_code_decision, [*_CODE_GATES, "implement", "cancel_run"])
+    graph.add_conditional_edges(
+        "watch_merge", lambda state: END if state["merged"] else "watch_merge",
+        ["watch_merge", END])
+    return graph
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-25 12:00 [python-coder]: The build graph. (#DK-900b-1) (#DK-900b-1-ii)
+# - 2026-12-25 18:00 [python-coder]: Edges back to the coder from the green gate and the
+#   wrong-version check. (#DK-900b-1)
+# ====================================================================

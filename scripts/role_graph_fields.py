@@ -5,7 +5,8 @@ GOAL: Compile a role template's graph frontmatter (ordered optional hook ids, de
     an unknown or ill-ordered hook id at build time instead of compiling it.
 BUSINESS CONTEXT: DK-700f-4-v. The generic graph factory configures a role's graph from the
     installed role catalog with no per-role generated graph code; this module is the only place
-    the build derives those fields, from the same frontmatter the build already parses.
+    the build derives those fields, from the same frontmatter the build already parses. It also
+    copies the template declarations the runtime rights are computed from (DK-700a-5-vii).
 ARCHITECTURE: Pure functions over an already-parsed frontmatter dict, imported by
     build_phases_agents_skills._build_role_catalog. The known hook ids and their phases mirror
     the trusted registry the host supplies at run time; the run-time admission in
@@ -59,6 +60,23 @@ def _check_hooks(role: str, hooks: Any) -> list[str]:
                         f"it is declared before '{hook_id}' (declare {' then '.join(phases)})")
         previous = hook_id
     return list(hooks)
+
+
+#: Template declarations the runtime derives a role's rights from, under their own names.
+DECLARATIONS = ("tools", "skills", "spawn_allowlist", "pre_flight_reads", "inputs", "outputs",
+                "mutates", "visibility", "signoff")
+
+
+def compile_declarations(frontmatter: dict[str, Any]) -> dict[str, Any]:
+    """Copy the role's declared rights fields unchanged; an undeclared field stays absent.
+
+    Args:
+        frontmatter: The role template's parsed frontmatter.
+
+    Returns:
+        dict: Each declared field under its frontmatter key name.
+    """
+    return {key: frontmatter[key] for key in DECLARATIONS if key in frontmatter}
 
 
 def compile_graph_fields(role: str, frontmatter: dict[str, Any]) -> dict[str, Any]:

@@ -22,9 +22,10 @@ import logging
 from datetime import datetime
 from typing import Any, cast
 
-from kernel.contracts.enums import RunStatus, WorkItemStatus
+from kernel.contracts.enums import ActorKind, RunStatus, WorkItemStatus
 from kernel.contracts.run import RunEvent
-from kernel.persistence.base import CancelInfo, RunRecord, RunStorePort
+from kernel.graphs.record_fields import cancel_change
+from kernel.persistence.base import CancelInfo, Channel, RunRecord, RunStorePort
 from kernel.scheduler import guards
 from kernel.scheduler.nodes_lifecycle import decide_outcome
 from kernel.scheduler.state import KernelState
@@ -57,7 +58,8 @@ def compare_and_write(run_store: RunStorePort, record: RunRecord, expected_revis
     return run_store.compare_and_update(record, expected_revision)
 
 
-def commit_cancel(run_store: RunStorePort, run_id: str, actor_id: str, now: datetime
+def commit_cancel(run_store: RunStorePort, run_id: str, actor_id: str, now: datetime,
+                  channel: Channel | None = None, actor: ActorKind = ActorKind.HUMAN
                   ) -> tuple[RunRecord, bool]:
     """Record the cancellation in run.json; the first actor wins and later calls change nothing.
 
@@ -74,7 +76,8 @@ def commit_cancel(run_store: RunStorePort, run_id: str, actor_id: str, now: date
             return record, False
         cancelled = record.model_copy(update={
             "cancel": CancelInfo(by=actor_id, at=now), "status": RunStatus.CANCELLED,
-            "updated_at": now, "state_revision": record.state_revision + 1})
+            "updated_at": now, "state_revision": record.state_revision + 1,
+            "last_status_change": cancel_change(channel, now, actor)})
         if compare_and_write(run_store, cancelled, record.state_revision):
             return cancelled, True
     raise CancelContended(run_id)
@@ -142,6 +145,8 @@ async def close_paused_graph(session: Any, actor_id: str, now: datetime) -> dict
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: The cancel commit records the person, the channel, the time and
+#   the cancel in the same write as the cancelled state. (#BO-4600g-2)
 # - 2026-10-01 14:00 [python-coder]: Risk 5 verified on LangGraph 1.2.12: `aupdate_state(...,
 #   as_node="finalize")` on a thread paused at `await_interaction` drops the interrupt (no next
 #   node, no pending task), applies the reducers, and a later `Command(resume=...)` returns the

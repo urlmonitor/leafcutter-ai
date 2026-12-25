@@ -21,6 +21,7 @@ GOAL: Prove fast-lane-ship.js CONSUMES the INF-700a-5 durability step in its
 
 from __future__ import annotations
 
+import re
 import sys
 import tempfile
 import unittest
@@ -104,8 +105,11 @@ class TestStageRunsInTheWorktreeBeforeTheCommit(_FastLaneCase):
         stage = self.calls(result, "knowledge-routing-step")[0]
         commit = self.calls(result, "fastlane-commit")[0]
         self.assertLess(stage.call_index, commit.call_index)
-        self.assertIn("completion_routing_cli.py stage", self.prompt(stage))
-        self.assertIn(f"--working-dir {self.worktree}", self.prompt(stage))
+        self.assertRegex(self.prompt(stage), r'completion_routing_cli\.py"? stage ')
+        self.assertRegex(
+            self.prompt(stage).replace("\\", "/"),
+            rf'--working-dir "?{re.escape(self.worktree.as_posix())}"?(?=\s)',
+        )
         self.assertNotIn("from the repository root", self.prompt(stage))
         for path in _MANIFEST:
             self.assertIn(path, self.prompt(commit), "manifest paths must be staged by name")

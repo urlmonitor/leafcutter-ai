@@ -19,7 +19,7 @@ from typing import Any
 
 from kernel.contracts.capability import Usage
 from kernel.standalone_agent.ba.records import Behavior, Proposal, render_proposals
-from kernel.standalone_agent.ba.claude_host import run_claude
+from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.parent_lookup import ParentMeta
@@ -99,7 +99,7 @@ def _drafts(raw: str, flow: FlowContext) -> dict[str, Behavior]:
     """Parse and self-check Claude's one criteria array against the selected node set."""
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         fail_output_rejected("Claude BA returned invalid JSON")
     if not isinstance(data, dict) or set(data) != {"criteria"} or not isinstance(data["criteria"], list):
         fail_output_rejected("Expected one Claude BA criteria array")
@@ -114,6 +114,15 @@ def _drafts(raw: str, flow: FlowContext) -> dict[str, Behavior]:
     if result.keys() != flow.nodes.keys():
         fail_output_rejected("Claude BA missed a selected node")
     return result
+
+
+def prompt(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple[str, str]:
+    """Return the protocol frame and the evidence a live call of this assignment sends.
+
+    Raises:
+        AdmissionError: If the admitted material needed to ask Claude is missing or invalid.
+    """
+    return _FRAME, _evidence(context, flow, parent)
 
 
 def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple[list[Proposal], Usage]:
@@ -135,13 +144,9 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the response is malformed, incomplete, or over budget.
     """
-    evidence = _evidence(context, flow, parent)
-    instructions = context.role.split("\n---\n", 1)[-1].strip()
-    if not instructions:
-        fail_admission("Installed business analyst instructions are empty")
-    response, usage = run_claude(
-        _FRAME + "\nInstalled role instructions:\n" + instructions + "\n" + _FRAME,
-        evidence, seconds=context.seconds, tokens=context.tokens,
+    frame, evidence = prompt(context, flow, parent)
+    response, usage = run_installed_role(
+        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
     )
     drafts = _drafts(response, flow)
     return render_proposals(list(flow.nodes), flow, parent, context.catalog["id"], drafts), usage
@@ -156,4 +161,6 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
 #   (#DK-700a-2-ii)
 # - 2026-12-22 12:00 [python-coder]: Added the typed Correction input and sent it with the evidence, so a
 #   live corrective call receives the rejected draft and its diagnostics. (#DK-700f-5)
+# - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
+#   pre-call measurement. (#DK-900b-2-i)
 # ====================================================================

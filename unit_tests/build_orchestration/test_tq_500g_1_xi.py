@@ -189,7 +189,7 @@ def _pin_step_refuses_the_fix_undone(sb) -> None:
     assert sorted(f.pins(sb, f.WK3)) == [f.key_of(f.N1)], sorted(f.pins(sb, f.WK3))
 
 
-def test_list_without_work_key_is_unchanged_and_writes_nothing():
+def test_list_writes_nothing_without_work_key_and_only_its_plan_and_reply_file_with_one():
     # covers: TQ-500g-1-xi
     # angle: boundary
     with tempfile.TemporaryDirectory() as tmp:
@@ -207,7 +207,20 @@ def test_list_without_work_key_is_unchanged_and_writes_nothing():
         assert proc2.returncode == 0 and list(keyed) == ix.LIST_KEYS and keyed["owed"] == plain["owed"], keyed
         assert f.git_files(sb) - before_files == {f"leafcutter/work/{f.WK3}/plan.json"}, sorted(f.git_files(sb) - before_files)
         assert before_files - f.git_files(sb) == set(), "list removed a file"
-        assert x.snapshot(sb) == before_status, "list --work-key changed the working tree, index or status"
+        after = x.snapshot(sb)
+        assert (after["status"], after["index"], after["stash"]) == (
+            before_status["status"], before_status["index"], before_status["stash"]), "list --work-key changed the status, index or stash"
+        old_tree, new_tree = before_status["tree"], after["tree"]
+        assert {p: new_tree.get(p) for p in old_tree} == old_tree, "list --work-key changed or removed an existing file"
+        ignore = ".leafcutter/wrong-version/.gitignore"  # written by the first run's round, so existing here
+        assert ignore in old_tree and ignore in new_tree, sorted(new_tree)
+        reply = Path(keyed["reply_file"]).resolve()
+        rel = reply.relative_to(sb.work.resolve())
+        assert rel.as_posix().startswith(f".leafcutter/wrong-version/{f.WK3}/"), rel
+        added = set(new_tree) - set(old_tree)
+        assert {p for p in added if new_tree[p] != "<dir>"} == {rel.as_posix()}, sorted(added)
+        assert {p for p in added if new_tree[p] == "<dir>"} == {p.as_posix() for p in rel.parents} - set(old_tree) - {"."}, sorted(added)
+        assert reply.read_bytes() == b"", "the round's reply file is not empty"
         plan = json.loads((sb.git_dir / "leafcutter" / "work" / f.WK3 / "plan.json").read_text(encoding="utf-8"))
         assert list(plan) == ["work_key", "fingerprint", "decisions"] and plan["work_key"] == f.WK3, list(plan)
         assert isinstance(plan["fingerprint"], str) and plan["fingerprint"], plan["fingerprint"]

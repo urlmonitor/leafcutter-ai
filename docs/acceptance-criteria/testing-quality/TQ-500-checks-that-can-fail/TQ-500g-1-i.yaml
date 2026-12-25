@@ -40,8 +40,11 @@ criteria: |
       under it and passed on the code as written,
     And each run is read the way TQ-500g-4 requires, so a test that failed in
       only one of its sub-cases has failed,
-    And after each run the altered files are byte-for-byte identical to the
-      code as written, and no other file has changed,
+    And every wrong version is applied and run only in a throwaway copy outside
+      the workspace: at every moment of the runs each file of the workspace is
+      byte-for-byte identical to the code as written, and after each run the
+      altered files in the copy are byte-for-byte identical to the code as
+      written too, and no other file has changed,
     And a statement from any agent that T2 catches "drop the retry_due
       condition" does not change this verdict: T2's survival is decided by
       running T2.
@@ -210,7 +213,7 @@ amended_by:
   date: '2026-10-23'
   by: it-po
   directed_by: orchestrator (wrong-version pinning IT-PO brief); not yet user-approved
-- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: a wrong version is then applied and run in a throwaway copy outside the workspace, so the workspace files are the code as written at every moment and not only after each run. The verdict rules are unchanged. Criteria are left as they are because they describe the code until then; the change that builds TQ-500g-1-xxvii rewords the put-back clause."
+- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built: a wrong version is then applied and run in a throwaway copy outside the workspace, so the workspace files are the code as written at every moment and not only after each run. The verdict rules are unchanged. Criteria are left as they are because they describe the code until then; the change that builds TQ-500g-1-xxvii rewords the put-back clause. Reworded on 2026-12-25 in that change: the put-back clause now describes the throwaway copy and the untouched workspace."
   date: '2026-12-22'
   by: business-analyst
   directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"

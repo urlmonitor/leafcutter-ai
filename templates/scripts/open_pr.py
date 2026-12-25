@@ -10,7 +10,7 @@ BUSINESS CONTEXT: BO-4500c. Six copies of this recipe hard-coded a personal acco
     own report for the repository's host, clears token variables from every child it
     starts and asserts "opened"/"reused" against observable state.
 ARCHITECTURE: Stdlib only, framework neutral: a plain command (--workspace, --title or
-    --title-file, --body-file, optional --base) whose answer and exit status (0 iff
+    --title-file, --body-file, optional --base and --expect-head) whose answer and exit status (0 iff
     opened or reused) are the whole interface. The vocabulary (answer keys, reason-code
     families, cleared variables, limits) lives in config/open_pr_step.json and is read by
     open_pr_config.py, which also resolves the install configuration. The per-call state
@@ -28,6 +28,8 @@ DECISION HISTORY:
     body file is judged by its bytes; the repository named by the install configuration is
     the REST target. An origin on a drive path (C:/...) is a local path, step_repo_unresolved,
     not an ssh host named "C".
+  - 2026-12-25 [python-coder/DK-900b-1]: --expect-head, so a commit somebody else makes
+    before the push is not sent with the caller's work.
 """
 
 from __future__ import annotations
@@ -69,6 +71,7 @@ def _parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--title")
     parser.add_argument("--title-file")
     parser.add_argument("--body-file")
+    parser.add_argument("--expect-head")
     parser.add_argument("--base")
     return parser.parse_args(argv)
 
@@ -212,8 +215,18 @@ def _has_nothing_to_deliver(session: Session) -> bool:
 
 
 def _push(session: Session) -> None:
-    """Send the branch to origin and confirm it is there, at the workspace's head commit."""
-    args = ["push", "--set-upstream", "origin", session.head]
+    """Send the branch to origin and confirm it is there, at the workspace's head commit.
+
+    With --expect-head only that commit is sent, and only while it is still the head.
+    """
+    what = session.head
+    if session.expect_head:
+        now = session.run("git", ["rev-parse", "HEAD"]).stdout.strip()
+        if now != session.expect_head:
+            raise StepError("refused", "policy_head_moved",
+                            f"HEAD is {now or 'unreadable'}, not the expected {session.expect_head}")
+        what = f"{session.expect_head}:refs/heads/{session.head}"
+    args = ["push", "--set-upstream", "origin", what]
     proc = session.run("git", args)
     if proc.returncode != 0:
         code = "step_push_rejected" if _REJECTED.search(proc.stderr) else "step_push_failed"
@@ -226,6 +239,7 @@ def _deliver(session: Session, args: argparse.Namespace) -> dict:
     if not args.workspace or not Path(args.workspace).is_dir():
         raise StepError("refused", "policy_workspace_invalid", f"--workspace is not a directory: {args.workspace}")
     session.workspace = Path(args.workspace).resolve()
+    session.expect_head = args.expect_head
     title = _title(args)
     body_file = _body_file(args.body_file)
     inside = session.run("git", ["rev-parse", "--is-inside-work-tree"])
