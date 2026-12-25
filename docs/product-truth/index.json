@@ -9070,7 +9070,7 @@
         "asof": "2026-07-20"
       }
     ],
-    "DK-1100a-1": [
+    "DK-1200a-1": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "read-what-is-possible",
@@ -9085,7 +9085,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-2": [
+    "DK-1200a-2": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "give-input",
@@ -9114,7 +9114,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-2-i": [
+    "DK-1200a-2-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-refused",
@@ -9130,7 +9130,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-2-ii": [
+    "DK-1200a-2-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-while-paused",
@@ -9146,7 +9146,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-2-iii": [
+    "DK-1200a-2-iii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-is-no-approval",
@@ -9162,7 +9162,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-2-iv": [
+    "DK-1200a-2-iv": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-from-agent",
@@ -9178,7 +9178,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-3": [
+    "DK-1200a-3": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "start-step-with-input",
@@ -9193,7 +9193,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-3-i": [
+    "DK-1200a-3-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-for-later-step",
@@ -9208,7 +9208,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-3-ii": [
+    "DK-1200a-3-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-too-large",
@@ -9224,7 +9224,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100a-3-iii": [
+    "DK-1200a-3-iii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "input-not-used",
@@ -9239,7 +9239,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-1": [
+    "DK-1200b-1": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "record-send-back",
@@ -9268,7 +9268,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-1-i": [
+    "DK-1200b-1-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "send-back-refused",
@@ -9284,7 +9284,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-1-ii": [
+    "DK-1200b-1-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "send-back-refused",
@@ -9300,7 +9300,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-2": [
+    "DK-1200b-2": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "redo-step",
@@ -9329,7 +9329,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-2-i": [
+    "DK-1200b-2-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "approval-asked-again",
@@ -9345,7 +9345,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-3": [
+    "DK-1200b-3": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "redo-later-steps",
@@ -9375,7 +9375,39 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-4": [
+    "DK-1200b-3-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-later-steps",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-3-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-later-steps",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "agent-sends-back",
@@ -9391,7 +9423,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-4-i": [
+    "DK-1200b-4-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "later-step-sends-back-again",
@@ -9406,7 +9438,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-4-ii": [
+    "DK-1200b-4-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "agent-sends-back",
@@ -9422,7 +9454,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100b-4-iii": [
+    "DK-1200b-4-iii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "send-back-limit",
@@ -9438,7 +9470,23 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100c-1": [
+    "DK-1200b-4-iv": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "agent-sends-back",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200c-1": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "write-new-tests",
@@ -9453,7 +9501,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100c-2": [
+    "DK-1200c-2": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "check-new-tests-fail",
@@ -9468,7 +9516,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100c-2-i": [
+    "DK-1200c-2-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "new-tests-already-pass",
@@ -9484,7 +9532,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-1": [
+    "DK-1200d-1": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "ask-agent",
@@ -9512,7 +9560,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-1-i": [
+    "DK-1200d-1-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "question-not-deliverable",
@@ -9528,7 +9576,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-2": [
+    "DK-1200d-2": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "answer-question",
@@ -9543,7 +9591,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-2-i": [
+    "DK-1200d-2-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "answer-interrupted",
@@ -9559,7 +9607,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-2-ii": [
+    "DK-1200d-2-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "answer-changes-work",
@@ -9575,7 +9623,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-3": [
+    "DK-1200d-3": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "continue-with-answer",
@@ -9590,7 +9638,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-3-i": [
+    "DK-1200d-3-i": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "ask-again",
@@ -9605,7 +9653,7 @@
         "asof": "2026-12-25"
       }
     ],
-    "DK-1100d-3-ii": [
+    "DK-1200d-3-ii": [
       {
         "flow": "leafcutter/give-feedback-in-a-run",
         "node": "question-limit",

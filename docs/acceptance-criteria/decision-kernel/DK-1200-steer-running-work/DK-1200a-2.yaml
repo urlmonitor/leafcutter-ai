@@ -1,0 +1,150 @@
+id: DK-1200a-2
+title: "Input given to a run that asks nothing is recorded word for word, and the running step goes on undisturbed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0330 is running its coder step and asks nothing,
+  When the person types in the terminal "The notice goes only to customers who asked for it.",
+  Then the input is accepted while the coder step is running, without the run having stopped or asked,
+  And the run's record holds the text word for word, that the person gave it, the channel terminal and
+    the time,
+  And the run's status lists the input as waiting,
+  And the coder step is neither stopped nor started again.
+depends_on:
+  - DK-1200a
+  - DK-1200a-1
+  - DK-900f-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes give-input, record-input."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.2 and 10.3."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1 and 8.2."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/records.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/commands.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/cli.py
+    state: existing
+  - path: kernel/interaction/channel_proof.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - The command is leafcutter tell (working name, ADR-085 Amendment 2, 8.1). It is one entry in the shared command
+    table, so that the terminal, a chat session and later Atlas use the same operation.
+  - An input is a file of its own in the folder of the run, written once and never changed; its state (waiting,
+    used, not used) is kept apart from it. Field names and states follow RunInput in the shared example data.
+  - The input is recorded before the command confirms it. Two callers at the same time and a crash between two
+    writes must neither lose an input nor create half of one.
+  - Recording waits for the short answer lock only, never for the lock that a drive holds during an agent call;
+    the command answers while an agent works.
+  - 'The person channel follows ADR-085 Amendment 2: a proof bound to this run, to the slot input:<id> and to
+    the hash of the content. A proof of an answer to a question is not valid here.'
+  - The text is stored and shown word for word, control characters are escaped only for display, and the text
+    is never written into a log line or a trace name.
+  - 'Answer: accepted with id and state, or refused with a reason code, a text and what to do instead; exit code
+    0 or 2 as the other commands.'
+  - New kernel code goes into the package kernel/graphs/feedback, because kernel/graphs, its planning and its
+    build_run folder have at most one free place each (15 files, __init__.py and Markdown not counted) once the
+    answer files are merged; every file stays under 400 lines.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+test_intent:
+  - clause: the input is accepted while the coder step is running, without the run having stopped or asked
+    needs_test: true
+    reason: The drive holds its lock during agent calls; a command that waits for it would block or fail here.
+  - clause: the run's record holds the text word for word, that the person gave it, the channel terminal and the
+      time
+    needs_test: true
+    reason: Text, sender, channel and time are the proof of who said what; any of them can be lost or changed
+      on the way.
+  - clause: the run's status lists the input as waiting
+    needs_test: true
+    reason: The person can only trust the input if the status shows it.
+  - clause: the coder step is neither stopped nor started again
+    needs_test: true
+    reason: An input that disturbs the running step would waste its work.
+change_target: code
+risk_surface: contract_boundary
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200a-3
+    contract: 'The recorded inputs of a run in a fixed order: RunInput {id, text, given_by person|agent, role_or_name|null,
+      channel, given_at, for_step_id|null, state waiting|used|not_used}.'
+  - agent: frontend-coder
+    ac_id: BO-4700f-1
+    contract: 'Answer to an input: accepted {id, state waiting} or refused {code, text with the way out}; later
+      per input state, used_by_step_id|null and used_at|null in the status.'
+expects_from:
+  - ac_id: DK-1200a-1
+    contract: 'The one decision whether an input is possible: enabled true or false, reason {code, text}|null,
+      and the agent steps still to come in run order.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200a-2-i
+  - DK-1200a-2-ii
+  - DK-1200a-2-iii
+  - DK-1200a-2-iv
+  - DK-1200a-2-v
+implemented_by: []
+notes: |
+  Lasting effect: the input is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: give-input
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: record-input
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

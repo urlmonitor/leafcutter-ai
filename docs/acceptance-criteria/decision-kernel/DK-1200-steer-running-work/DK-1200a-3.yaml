@@ -1,0 +1,123 @@
+id: DK-1200a-3
+title: "The next step with work of its own starts with every waiting input, in the order given"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0321 has two waiting inputs, given at 10:04:30 and at 10:05:10 while the coder worked,
+  And the test writer is started in between only to answer a question of the coder,
+  When the test writer answers, the coder finishes and the review starts,
+  Then the test writer gets neither input,
+  And the review starts with both inputs word for word, in the order given, each marked with whether a
+    person or an agent gave it,
+  And their size counts against the review's token allowance,
+  And the run shows for each input that the review used it, and when,
+  And no step after the review gets the two inputs as new ones again.
+depends_on:
+  - DK-1200a
+  - DK-1200a-2
+  - DK-900b-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node start-step-with-input."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/steps.py
+    state: to_be_created
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/graphs/planning/models.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/models.py
+    state: existing
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+it_requirements:
+  - The next agent step with work of its own gets the input. Code steps, person gates, a decision-only answer
+    to another agent and a step that is already running do not get it.
+  - Which inputs a step gets is fixed in the record of the run before the model is called, and they are marked
+    as used when this step has finished with them.
+  - Whole input texts are part of the context that is measured before the call (DK-900b-2); they are neither shortened
+    nor summarised.
+  - An input is given as its own part of the context with sender and order, not mixed into the goal or into the
+    instructions of the role.
+  - The role families under kernel/standalone_agent pass this part through unchanged; no role gets its own handling.
+  - planning/models.py calls the model step in an empty context; the input must be handed over explicitly and
+    never through global state.
+test_intent:
+  - clause: the test writer gets neither input
+    needs_test: true
+    reason: The running step must not be changed after the fact.
+  - clause: the review starts with both inputs word for word, in the order given, each marked with whether a person
+      or an agent gave it
+    needs_test: true
+    reason: Order, wording and sender can each be lost while the context is put together.
+  - clause: their size counts against the review's token allowance
+    needs_test: true
+    reason: Uncounted text would break the allowance without anybody noticing.
+  - clause: the run shows for each input that the review used it, and when
+    needs_test: true
+    reason: The person wants to know what became of the input.
+  - clause: no step after the review gets the two inputs as new ones again
+    needs_test: true
+    reason: Repeating it would make later steps follow an instruction that is already done.
+change_target: code
+risk_surface: cost
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200d-2
+    contract: The rule which steps take waiting inputs; a step that only answers another agent is not one of them.
+expects_from:
+  - ac_id: DK-1200a-2
+    contract: 'The recorded inputs of a run in a fixed order: RunInput {id, text, given_by person|agent, role_or_name|null,
+      channel, given_at, for_step_id|null, state waiting|used|not_used}.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200a-3-i
+  - DK-1200a-3-ii
+  - DK-1200a-3-iii
+  - DK-1200a-3-iv
+implemented_by: []
+notes: |
+  The code steps between the coder and the review take no input. The part about the test writer can only be shown once DK-1200d-1 exists; it is no build prerequisite.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: start-step-with-input
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunInput
+    source: real
+    asof: '2026-12-25'

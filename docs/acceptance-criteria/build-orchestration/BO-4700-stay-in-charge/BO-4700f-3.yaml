@@ -22,10 +22,12 @@ criteria: |
   And the second shows round 2 of 3 and that the requirement does not count as done at the moment.
 depends_on:
   - BO-4700f
-  - DK-1100b-3
-  - DK-1100b-4
-  - DK-1100b-4-i
-  - DK-1100c-2
+  - DK-1200b-3
+  - DK-1200b-3-i
+  - DK-1200b-3-ii
+  - DK-1200b-4
+  - DK-1200b-4-i
+  - DK-1200c-2
   - BO-4600g-3
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
@@ -39,11 +41,57 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/run-feedback.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+it_requirements:
+  - Order, round, limit, results and texts come from the run command. Atlas counts and sorts nothing itself.
+  - Reading works without pairing, as the other read views.
+  - Results that are missing are shown as still waiting only if the run command says so; otherwise as unavailable.
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: each send-back shows who sent it, whether that was a person or an agent, and its feedback
+    needs_test: true
+    reason: Person and agent must be told apart.
+  - clause: each shows every later step with its new result or that it is still waiting
+    needs_test: true
+    reason: The list comes from several passes.
+  - clause: the first shows each new test with its result before and after the fix, and that the requirement is
+      done again
+    needs_test: true
+    reason: The proof of the repair is the reason for the new tests.
+  - clause: the second shows round 2 of 3 and that the requirement does not count as done at the moment
+    needs_test: true
+    reason: An old "done" would mislead the person.
+change_target: ui
+risk_surface: internal
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: DK-1200b-3
+    contract: 'Per send-back in the status: sender, feedback, state, later_steps[] {step_id, again, result pending|passed|failed|sent_back|waiting_human},
+      done_mark, commit|null.'
+  - ac_id: DK-1200b-3-i
+    contract: 'For the test check of a send-back: result passed with the note "already satisfied by the present
+      code", or the result that its new tests failed first.'
+  - ac_id: DK-1200b-3-ii
+    contract: 'For a redo without changes: a note on the send-back that no file changed; commit keeps the existing
+      commit id.'
+  - ac_id: DK-1200b-4-i
+    contract: round int and round_limit int per send-back.
+  - ac_id: DK-1200c-2
+    contract: new_tests[] {path, name, before_fix passed|failed|null, after_fix passed|failed|null}.
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

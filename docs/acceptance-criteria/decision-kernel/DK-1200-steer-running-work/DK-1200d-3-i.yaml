@@ -1,0 +1,96 @@
+id: DK-1200d-3-i
+title: "A further question on the same matter is the next round, and the asked agent sees what was said before"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0321 has asked the coder about a rule, and the coder has answered,
+  When the review asks "Where is that rule written down?" and names its first question as the one it
+    continues,
+  Then this is round 2 of 3 on the same matter,
+  And the coder sees the first question and its answer,
+  And a later question to the coder that names neither an earlier item nor a spot or test is round 3,
+    because this is the latest matter with the coder,
+  And a question that names a different spot or test is round 1 of a new matter,
+  And a question that names nothing, to an agent with no earlier matter, is round 1 of the first matter,
+  And send-backs on this matter are not counted among these rounds.
+depends_on:
+  - DK-1200d-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node ask-again."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+it_requirements:
+  - The same rules for the same matter as for send-backs (DK-1200b-4-i), from the same place in the code, with
+    the asked agent in the place of the target step and a count of its own.
+  - Each question has its own answer; a later one never overwrites an earlier one.
+  - Several exchanges in one attempt of the asker are possible.
+test_intent:
+  - clause: this is round 2 of 3 on the same matter
+    needs_test: true
+    reason: The count decides when the person is asked.
+  - clause: the coder sees the first question and its answer
+    needs_test: true
+    reason: Without the first answer the agent asks in a circle.
+  - clause: a later question to the coder that names neither an earlier item nor a spot or test is round 3, because
+      this is the latest matter with the coder
+    needs_test: true
+    reason: Naming nothing must not be a way around the limit.
+  - clause: a question that names a different spot or test is round 1 of a new matter
+    needs_test: true
+    reason: A new matter has its own rounds.
+  - clause: a question that names nothing, to an agent with no earlier matter, is round 1 of the first matter
+    needs_test: true
+    reason: There is no earlier matter to count toward.
+  - clause: send-backs on this matter are not counted among these rounds
+    needs_test: true
+    reason: Questions and send-backs are counted separately by decision of the person.
+change_target: code
+risk_surface: cost
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200d-3
+    contract: The settled rounds of an exchange, each with question and answer.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: ask-again
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

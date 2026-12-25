@@ -1,0 +1,107 @@
+id: DK-1200b-1-ii
+title: "While earlier work is still being redone, a send-back is refused with its own reason and says when it is possible again"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The step that last got work back is still working on it
+    Given the work of gr-build-0324 was sent back to the test writer, which has started again and has not
+      finished,
+    When the person sends the work back once more,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the test writer has finished,
+    And when the test writer has finished, a send-back to it is accepted.
+
+  Scenario: The step that is meant still waits to be redone
+    Given the test writer of gr-build-0324 has finished again, and the coder, which comes after it, still
+      waits to be redone,
+    When the person sends the work back to the coder,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the coder has finished.
+
+  Scenario: A send-back to the same step is already waiting
+    Given gr-build-0329 is running its review, and a send-back to the coder waits for the review to finish,
+    When a second send-back to the coder is sent,
+    Then it is refused because earlier steps are still being redone, and the refusal says that it is
+      possible again once the coder has finished,
+    And the waiting send-back keeps its feedback, and the run's status no longer names the coder as a step
+      work can be sent back to.
+depends_on:
+  - DK-1200b-1
+  - DK-1200b-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-refused."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+it_requirements:
+  - A target is not possible as long as it waits to be redone itself, already has a waiting send-back, or the
+    step that last got work back has not finished. The status and the refusal give the same reason.
+  - Two callers at the same time cannot both get a send-back to the same target accepted.
+  - A refused send-back is not kept for later.
+test_intent:
+  - clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+      again once the test writer has finished
+    needs_test: true
+    reason: Two overlapping send-backs would redo the same steps against each other.
+  - clause: when the test writer has finished, a send-back to it is accepted
+    needs_test: true
+    reason: The block has to end again by itself.
+  - clause: it is refused because earlier steps are still being redone, and the refusal says that it is possible
+      again once the coder has finished
+    needs_test: true
+    reason: A second waiting send-back to the same step would overwrite the first feedback.
+  - clause: the waiting send-back keeps its feedback, and the run's status no longer names the coder as a step
+      work can be sent back to
+    needs_test: true
+    reason: The status must not offer what is refused.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. The three scenarios are the three cases of the one reason. A send-back to a
+  different step while an earlier one is only recorded is DK-1200b-1-iv.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

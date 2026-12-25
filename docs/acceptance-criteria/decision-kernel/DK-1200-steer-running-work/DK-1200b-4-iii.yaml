@@ -1,0 +1,155 @@
+id: DK-1200b-4-iii
+title: "After three rounds the person decides, and \"send it back once more\" allows exactly one more round"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The fourth round is held back
+    Given agents have sent the same matter in gr-build-0325 back to the coder three times,
+    When the review sends it back a fourth time,
+    Then the coder does not start,
+    And the person is asked, sees the feedback of the rounds, and can choose: send it back once more,
+      accept the work as it is, or cancel the run,
+    And an answer from a chat session is refused and the question stays open,
+    And if another question to the person was already open in the run, it stays open and is answered first.
+
+  Scenario Outline: Each choice
+    Given that question is open,
+    When the person chooses <choice>,
+    Then <result>.
+
+    Examples:
+      | choice                  | result                                                                     |
+      | send it back once more  | the coder starts once with the fourth feedback, and if an agent sends the matter back again after that, the coder does not start and the person is asked again |
+      | accept the work as it is | the coder does not start and the run goes on with the step after the review |
+      | cancel the run          | the run is cancelled                                                       |
+
+  Scenario: The limit does not bind the person
+    Given agents have used up the three rounds on this matter,
+    When the person sends the same matter back to the coder themselves,
+    Then the send-back is accepted without a round being counted,
+    And the agents get no new rounds: when an agent sends this matter back after that, the coder does not
+      start and the person is asked again.
+depends_on:
+  - DK-1200b-4
+  - DK-1200b-4-i
+  - DK-1200b-4-iv
+  - DK-900f-1
+  - DK-900f-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-limit."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.4."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/planning/graph.py
+    state: existing
+  - path: kernel/graphs/planning/gate_steps.py
+    state: existing
+  - path: kernel/contracts/payloads_human.py
+    state: existing
+  - path: kernel/contracts/schema_ids.py
+    state: existing
+  - path: kernel/contracts/schema_catalog.py
+    state: existing
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - The question is a normal question to the person with its own id and goes through the existing answer command;
+    there is no second way to answer.
+  - The held send-back stays recorded with its feedback. "Send it back once more" lets exactly this one through
+    and nothing beyond it.
+  - '"Accept the work as it is" goes on with the step after the sender and leaves gates and checks in force; a
+    red check stays red. After a review the open serious findings stay on record as accepted by the person.'
+  - If another question to the person is open, it comes first; the run asks the next one afterwards. No send-back
+    is lost in between.
+  - A send-back of the person counts no round and gives the agents no new ones (decision of the person, 2026-12-25).
+  - A new payload kind has to be entered in the catalog and in the published schemas; existing questions stay
+    readable.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+test_intent:
+  - clause: the coder does not start
+    needs_test: true
+    reason: The limit exists to stop exactly this call, also when a review with serious findings sends the work
+      back by itself.
+  - clause: 'the person is asked, sees the feedback of the rounds, and can choose: send it back once more, accept
+      the work as it is, or cancel the run'
+    needs_test: true
+    reason: The person needs the course of events and all three ways out.
+  - clause: an answer from a chat session is refused and the question stays open
+    needs_test: true
+    reason: Only the person may lift the limit.
+  - clause: if another question to the person was already open in the run, it stays open and is answered first
+    needs_test: true
+    reason: Two questions at the same time would hide one.
+  - clause: <result>
+    needs_test: true
+    reason: The three choices lead to three different ways on, and "once more" must not become "for ever".
+  - clause: the send-back is accepted without a round being counted
+    needs_test: true
+    reason: The person has no limit.
+  - clause: 'the agents get no new rounds: when an agent sends this matter back after that, the coder does not
+      start and the person is asked again'
+    needs_test: true
+    reason: A reset by the person would let the agents start over.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200b-4-i
+    contract: Per send-back its matter, round int and round_limit 3, and the items of the matter in order.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-limit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

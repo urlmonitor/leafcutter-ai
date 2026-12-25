@@ -36,11 +36,35 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/app/api/runs/input/route.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/send-back/route.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/feedback-commands.ts
+    state: to_be_created
+it_requirements:
+  - 'Both new addresses pass the same guard as the answer address (BO-4600b-3: lib/run-control/request-guard.ts,
+    pairing.ts) before anything of the request is used.'
+  - Neither the pairing secret nor the text of the person appears in a log or in the answer to a refused request.
+test_intent:
+  - clause: both are refused with the reason, as BO-4600b-3 defines for every other action
+    needs_test: true
+    reason: An address without the guard would be a hole for every web page.
+  - clause: neither reaches the run command, and the run lists no new input and no new send-back
+    needs_test: true
+    reason: A refusal after the call would come too late.
+change_target: ui
+risk_surface: auth
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

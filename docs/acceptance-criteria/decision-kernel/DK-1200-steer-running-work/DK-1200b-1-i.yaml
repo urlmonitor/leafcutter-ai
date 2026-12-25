@@ -1,0 +1,89 @@
+id: DK-1200b-1-i
+title: "A send-back without feedback, to a step that has not run or in an ended run is refused with its reason"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329, whose review is running and whose preparation of wrong versions has not run yet,
+    and the completed run gr-build-0321,
+  When the person sends the work of gr-build-0329 back to the coder without any feedback,
+  And sends the work of gr-build-0329 back to the preparation of wrong versions with the feedback "Also
+    try an empty name.",
+  And sends the work of gr-build-0321 back to the coder with the feedback "Also accept 1012ab.",
+  Then the first is refused because feedback is missing,
+  And the second is refused because that step has not run yet, and the refusal points to giving an input
+    for it instead,
+  And the third is refused because the run has ended, and the refusal points to starting a new run,
+  And no step runs again, and every done mark and approval stays as it was.
+depends_on:
+  - DK-1200b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-refused."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+it_requirements:
+  - All checks run before anything is written. Reasons come from the one decision of DK-1200a-1.
+  - Refusing also covers a target that is no agent step or that the run does not have; the answer names the possible
+    steps.
+test_intent:
+  - clause: the first is refused because feedback is missing
+    needs_test: true
+    reason: Without feedback the agent would repeat the same work.
+  - clause: the second is refused because that step has not run yet, and the refusal points to giving an input
+      for it instead
+    needs_test: true
+    reason: Input and send-back are easily confused; the refusal has to show the right one.
+  - clause: the third is refused because the run has ended, and the refusal points to starting a new run
+    needs_test: true
+    reason: An ended run must not wake up.
+  - clause: no step runs again, and every done mark and approval stays as it was
+    needs_test: true
+    reason: A refusal that already changed something would be the worst case.
+change_target: code
+risk_surface: contract_boundary
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

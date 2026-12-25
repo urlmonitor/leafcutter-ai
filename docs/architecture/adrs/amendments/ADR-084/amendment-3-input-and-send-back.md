@@ -18,7 +18,7 @@ related_docs:
   - docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
   - docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
   - docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
-  - docs/acceptance-criteria/decision-kernel/DK-1100-steer-running-work/DK-1100.yaml
+  - docs/acceptance-criteria/decision-kernel/DK-1200-steer-running-work/DK-1200.yaml
 related_code:
   - kernel/graphs/runtime.py
   - kernel/graphs/model_step.py
@@ -39,7 +39,7 @@ related_code:
 | Status | Accepted (BrainCandy, 2026-12-25), including the count of rounds (10.7) and the refusal while earlier work is still being redone (10.3). |
 | Date | 2026-12-25 |
 | Deciders | BrainCandy |
-| Driven by | [DK-1100](../../../../acceptance-criteria/decision-kernel/DK-1100-steer-running-work/DK-1100.yaml) "Steer work while it runs, not only when it asks you" |
+| Driven by | [DK-1200](../../../../acceptance-criteria/decision-kernel/DK-1200-steer-running-work/DK-1200.yaml) "Steer work while it runs, not only when it asks you" |
 | Supersedes this ADR? | No. ADR-084's decisions all stand, with the changes in A3.1. |
 
 Everything here is **planned**. It covers the graph routes only, not the JavaScript fast lane.

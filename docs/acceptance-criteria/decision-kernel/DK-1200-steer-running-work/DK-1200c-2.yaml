@@ -1,0 +1,115 @@
+id: DK-1200c-2
+title: "The coder starts only after a new test has failed on the code as it is, so the fault is shown before it is fixed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: One failing new test is enough
+    Given the test writer has added two new tests for the named spot in gr-build-0323:
+      test_note_shows_at_exactly_five_left and test_no_note_at_six_left,
+    When both run on the code before the fix, and the first fails and the second passes,
+    Then the send-back shows for each new test its result before the fix,
+    And the coder starts,
+    And one failing new test of this send-back is enough for that, whatever number of the others pass,
+    And after the fix the send-back also shows for each new test its result after the fix.
+
+  Scenario: No new test fails
+    Given none of the new tests of a send-back fails on the code before the fix, but an older test of the same
+      requirement does,
+    When the test check has run,
+    Then the coder does not start, because the older test does not count,
+    And the run goes on as DK-1200c-2-i defines.
+depends_on:
+  - DK-1200c
+  - DK-1200c-1
+  - DK-900b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node check-new-tests-fail."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.1."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/retest.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+it_requirements:
+  - At least one new test of this send-back must fail before the coder starts (decision of the person, 2026-12-25).
+    Today one red test of the requirement is enough, and an older one could satisfy it.
+  - The rule holds when a fault was reported and new tests were asked for; every other send-back follows DK-1200b-3-i.
+  - Before and after are results of real test runs by the shared scripts, never statements of the agent.
+  - A test that fails because it cannot be loaded, or that was not run, does not count as shown fault.
+  - The results are stored with the send-back as passed or failed per test, as new_tests in the shared example
+    data.
+test_intent:
+  - clause: the send-back shows for each new test its result before the fix
+    needs_test: true
+    reason: Without the result before the fix nobody knows whether the test sees the fault.
+  - clause: the coder starts
+    needs_test: true
+    reason: The coder may start only when the fault is shown.
+  - clause: one failing new test of this send-back is enough for that, whatever number of the others pass
+    needs_test: true
+    reason: A stricter check would hold back the fix although the fault is shown.
+  - clause: after the fix the send-back also shows for each new test its result after the fix
+    needs_test: true
+    reason: The result after the fix is the proof of the repair.
+  - clause: the coder does not start, because the older test does not count
+    needs_test: true
+    reason: An older red test says nothing about the reported fault, and today it is enough.
+  - clause: the run goes on as DK-1200c-2-i defines
+    needs_test: true
+    reason: The way on is another draft of the tests and not a failed run.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: new_tests[] {path, name, before_fix passed|failed|null, after_fix passed|failed|null}.
+expects_from:
+  - ac_id: DK-1200c-1
+    contract: new_tests[] {path, name} of the send-back.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200c-2-i
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: check-new-tests-fail
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

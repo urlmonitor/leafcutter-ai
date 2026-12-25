@@ -1,0 +1,89 @@
+id: DK-1200b-3-ii
+title: "A redo that changes no file goes on with the existing commit and pull request"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The redo changes no file
+    Given pull request 1704 already holds a commit of this run,
+    When the later steps have run again and no file differs from that commit,
+    Then the run goes on with the existing commit and pull request 1704 instead of ending,
+    And the send-back says that the redo changed no file.
+depends_on:
+  - DK-1200b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: Node redo-later-steps.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: Rules 10.4 and 10.5.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+it_requirements:
+  - A redo that changes no file is no error. For a first build nothing_to_commit ends the run without a push (DK-900b-3-i);
+    today the build route stops on it in every case.
+  - Compared is the state of the files with the last commit of this run, not the statement of an agent.
+  - No empty commit is made. If the existing commit was not pushed yet, it is pushed in the same way as a new
+    one.
+  - The requirement is marked done again and the checks and the merge question refer to the existing commit.
+test_intent:
+  - clause: the run goes on with the existing commit and pull request 1704 instead of ending
+    needs_test: true
+    reason: Ending here would leave the pull request without its merge question.
+  - clause: the send-back says that the redo changed no file
+    needs_test: true
+    reason: Otherwise the person looks for a new commit that does not exist.
+change_target: code
+risk_surface: internal
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: 'For a redo without changes: a note on the send-back that no file changed; commit keeps the existing
+      commit id.'
+expects_from:
+  - ac_id: DK-1200b-3
+    contract: The commit and the pull request of the earlier pass, still readable in the record of the run.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Governs a redo after a send-back; the nothing_to_commit clause of DK-900b-3-i governs a first build.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-later-steps
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

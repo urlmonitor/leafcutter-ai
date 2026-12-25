@@ -1,0 +1,162 @@
+id: DK-1200b-2
+title: "When a send-back takes effect, nothing after that step counts any more, and the step works again from the record with the feedback"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0323 waits for the merge answer and its requirement is marked done,
+  And the person has sent the work back to the test writer with feedback and a named spot,
+  When the send-back takes effect,
+  Then the requirement no longer counts as done,
+  And every step after the test writer that had run is shown as waiting to be redone, and its earlier
+    result no longer counts,
+  And the test writer starts from the run's recorded state with the feedback and the spot word for word,
+    and gets no part of its earlier conversation,
+  And all of this counts against the test writer's token allowance, as DK-900b-2 defines,
+  And the earlier results, commits and the pull request can still be read and are not undone.
+depends_on:
+  - DK-1200b
+  - DK-1200b-1
+  - DK-900b-2
+  - DK-900d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes reopen-later-work, redo-step."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/steps.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: existing
+  - path: kernel/graphs/record_fields.py
+    state: existing
+  - path: kernel/graphs/planning/graph.py
+    state: existing
+  - path: kernel/graphs/planning/state.py
+    state: existing
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - 'A send-back takes effect only between two steps and moves the run forward on the same thread: through one
+    declared node of each graph that leads to the target step (ADR-084 Amendment 3, 10.3). The saved state is
+    never edited from outside.'
+  - The run gets a new pass from the target step on. Finished steps are taken over by node, attempt and pass;
+    today build steps such as mark_done, commit and push always use attempt 1 and would be skipped.
+  - Results of an earlier pass stay readable under their own path and are never overwritten.
+  - A redone step starts from the files as they are now. Today an attempt above 1 first removes the earlier draft
+    (author_steps._take_back); this must not happen in a new pass.
+  - Counters that limit automatic new drafts after a red gate count per pass, not per run; such new drafts are
+    not rounds.
+  - The requirement is taken back from done through the same scripts that mark it done, and the run says so in
+    its record.
+  - The feedback is part of the starting context and is measured before the call; earlier conversations are not
+    passed on.
+  - The limit of steps per drive of LangGraph must not turn many redos into a crash.
+  - Changes to run.json go through the run store and must neither lose the change of a parallel writer nor overwrite
+    a cancellation. Today no route writer raises state_revision, so this needs the run.json write safety first
+    (see the IT PO report).
+test_intent:
+  - clause: the requirement no longer counts as done
+    needs_test: true
+    reason: Work that is in question must not count as done.
+  - clause: every step after the test writer that had run is shown as waiting to be redone, and its earlier result
+      no longer counts
+    needs_test: true
+    reason: Results that still count would let the run skip the redo.
+  - clause: the test writer starts from the run's recorded state with the feedback and the spot word for word,
+      and gets no part of its earlier conversation
+    needs_test: true
+    reason: Without the feedback the redo repeats the mistake.
+  - clause: all of this counts against the test writer's token allowance, as DK-900b-2 defines
+    needs_test: true
+    reason: Uncounted feedback would exceed the allowance.
+  - clause: the earlier results, commits and the pull request can still be read and are not undone
+    needs_test: true
+    reason: The history is the proof of what happened; ADR-084 forbids undoing it.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200b-3
+    contract: 'The new pass from the target step on: its number, the send-back it belongs to and the steps that
+      wait to be redone.'
+  - agent: python-coder
+    ac_id: DK-1200b-4
+    contract: The one way a recorded send-back takes effect between two steps, the same for a person and for an
+      agent.
+expects_from:
+  - ac_id: DK-1200b-1
+    contract: 'The recorded send-back: WorkHandback {id, sent_by, channel, from_step_id|null, to_step_id, feedback,
+      spot|null, write_new_tests bool, state waiting}.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-2-i
+  - DK-1200b-2-ii
+implemented_by: []
+notes: |
+  Feedback that would take the step over its allowance is handled like a too large input (DK-1200a-3-ii, DK-900b-2-i).
+  Lasting effect: the done mark of the requirement is withdrawn. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-step
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: reopen-later-work
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

@@ -1,0 +1,84 @@
+id: DK-1200d-1-i
+title: "A question to an agent that is not installed starts nobody and lets the person choose what happens"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0334 asks an agent that this project has not installed,
+  When the run takes over the question,
+  Then no agent starts,
+  And the person is asked, sees the question and the name of the missing agent, and can choose a new draft
+    of the coder's work or cancel the run.
+depends_on:
+  - DK-1200d-1
+  - BO-4600e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node question-not-deliverable."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/contracts/payloads_human.py
+    state: existing
+it_requirements:
+  - Whether an agent exists is checked against the roles of the route before a model is called.
+  - The person gets a normal question through the existing answer command. The choices reuse the failure answers
+    of BO-4600e-5, which exist only for the red and code gates of the build run today.
+  - This record waits for the failure question of BO-4600e-5. The condition DK-1100c named there belongs to other
+    requirements (typed runner status, retry limit) and not to this goal.
+test_intent:
+  - clause: no agent starts
+    needs_test: true
+    reason: A call with an unknown role would fail after it was paid for.
+  - clause: the person is asked, sees the question and the name of the missing agent, and can choose a new draft
+      of the coder's work or cancel the run
+    needs_test: true
+    reason: The person has to know who was meant.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: question-not-deliverable
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

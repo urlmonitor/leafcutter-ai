@@ -1,0 +1,85 @@
+id: DK-1200a-2-v
+title: "Inputs given at the same moment are all kept once, and none is accepted by a run that has just ended"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Two inputs at the same moment
+    Given gr-build-0330 is running its coder step,
+    When the person sends one input in Atlas and another in the terminal at the same moment, and Atlas
+      sends its request a second time because the first answer got lost,
+    Then the run lists exactly two inputs, each word for word and with its own channel,
+    And both have a fixed order, which every caller sees.
+
+  Scenario: An input while the run is ending
+    Given gr-build-0332 is just completing,
+    When an input reaches it at that same moment,
+    Then the input is either accepted and then marked as not used, or refused because the run has
+      ended,
+    And it is never shown as waiting on a completed run.
+depends_on:
+  - DK-1200a-2
+  - DK-1200a-3-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.2."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.2 (the same request sent twice)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+it_requirements:
+  - The order is fixed when an input is recorded and is the same for every reader; it does not depend on file
+    times or on the order of a folder listing.
+  - 'The end of a run and the recording of an input exclude each other: exactly one comes first.'
+  - Built together with DK-1200a-3-iii, which marks what is left at the end.
+test_intent:
+  - clause: the run lists exactly two inputs, each word for word and with its own channel
+    needs_test: true
+    reason: Two writers at the same moment are the case in which a file is overwritten.
+  - clause: both have a fixed order, which every caller sees
+    needs_test: true
+    reason: Equal times would otherwise give a different order per reader.
+  - clause: the input is either accepted and then marked as not used, or refused because the run has ended
+    needs_test: true
+    reason: The race with the end of the run has two allowed results and no third.
+  - clause: it is never shown as waiting on a completed run
+    needs_test: true
+    reason: Such an input would look alive for ever.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []

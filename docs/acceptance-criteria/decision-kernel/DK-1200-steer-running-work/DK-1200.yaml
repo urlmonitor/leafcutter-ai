@@ -1,0 +1,94 @@
+id: DK-1200
+title: "Steer work while it runs, not only when it asks you"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Add what you know, send work back or have it tested again, at any time.
+
+  You no longer have to wait until automated work asks you something or has finished. If you
+  know something it should know, you say so; if a finished step is not right, you hand it back
+  with your feedback, and everything that builds on it is done or checked again. The agents
+  do the same among themselves, and when they cannot settle a matter in three rounds, they
+  come to you. Nothing you or an agent says along the way is ever taken as your approval.
+depends_on:
+  - DK-900e
+  - DK-900f
+  - BO-4600e
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-25
+amended_by: []
+superseded_by: null
+covered_by:
+  - DK-1200a
+  - DK-1200b
+  - DK-1200c
+  - DK-1200d
+implemented_by: []
+change_target:
+  - code
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  SOURCE: user request and decisions of 2026-12-25; flow give-feedback-in-a-run and data set
+  run-feedback, both approved that day.
+
+  WHY ITS OWN L0. DK-900 is about model usage and BO-4600 about answering what waits; both hold
+  their full seven L1s. This goal is about speaking up when nothing was asked.
+
+  L1 MAP.
+    a  input at any time
+    b  send work back to an earlier step
+    c  test this spot again with new tests
+    d  agents ask and answer each other
+  Atlas offers a to d in BO-4700f (Stage 4 of the work dashboard).
+
+  SCOPE. LangGraph planning and build runs only. The old JavaScript fast lane is out (user
+  decision 2026-12-25).
+
+  RULES FOR ALL FOUR.
+    - A running step is never interrupted (ADR-085 Amendment 1, 6.1).
+    - Input and feedback are recorded, reach a step from that record and count against its
+      token allowance (DK-900b-2).
+    - Input and feedback never answer a gate; only a person does (ADR-085 2.3 and 3.1).
+    - Agents get three rounds per matter, then the person is asked. No limit for a person.
+    - Same matter: a follow-up names the earlier question or send-back it continues. The
+      same named spot or test is always the same matter. An agent's follow-up that names none of
+      these counts toward the latest matter with the same target step; only a different named spot
+      or test starts a new matter. (If that step has no earlier matter, it starts the first one.)
+
+  ALREADY THERE, NOT REPEATED. Answer or cancel a waiting run: DK-900a, DK-900f. Changes at a
+  planning gate: DK-900d-3. Redraft at the failed red gate: DK-900b-1-ii. Changes at the merge
+  question: BO-4600i-1-iii. An agent's question for a person: BO-4600e-3-i.
+
+  ID. This goal was first numbered DK-1100. That number is reserved for other requirements
+  (typed runner status, retry limit), which ACS-1900a, BO-4600e-2, BO-4600e-3 and BO-4600e-5
+  already name. DK-1200 is free on all known branches (2026-12-25). Re-verify at merge.

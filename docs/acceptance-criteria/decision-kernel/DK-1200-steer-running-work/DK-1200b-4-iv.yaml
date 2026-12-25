@@ -1,0 +1,115 @@
+id: DK-1200b-4-iv
+title: "A review with serious findings sends the work back to the coder by itself"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: A review with serious findings sends the work back by itself
+    Given the review of gr-build-0321 ends with a serious finding, and this matter has rounds left,
+    When the run takes over the result of the review,
+    Then the work goes back to the coder without the person being asked,
+    And the send-back holds the findings word for word as its feedback and names the review as its sender,
+    And it counts as one of the three rounds of its matter,
+    And the run is not ended as failed.
+
+  Scenario: A review without serious findings
+    Given the review of gr-build-0321 ends without a serious finding,
+    When the run takes over the result of the review,
+    Then the run goes on with the step after the review, and no work goes back.
+depends_on:
+  - DK-1200b-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: Node agent-sends-back.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: Rules 10.2 and 10.7.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+it_requirements:
+  - 'Decision of the person, 2026-12-25: a review with findings of high severity sends the work back to the coder
+    by itself. Serious means high_findings of the verdict is not empty; medium and suppressed findings never send
+    work back.'
+  - The run makes the send-back from the verdict by the same way as any other; the output schema of the review
+    stays unchanged. Today the run ends as failed here and cannot be resumed.
+  - Such a send-back is one of the three rounds of its matter and goes through the same limit; after that the
+    person is asked (DK-1200b-4-iii). The verdict names no spot, so it counts toward the latest matter with the
+    coder.
+  - A review that gave no verdict, or whose output was refused, is a failure of the review and no send-back.
+  - After a crash the same verdict does not lead to a second send-back.
+test_intent:
+  - clause: the work goes back to the coder without the person being asked
+    needs_test: true
+    reason: Today the run ends here instead.
+  - clause: the send-back holds the findings word for word as its feedback and names the review as its sender
+    needs_test: true
+    reason: The coder can only repair what it is told, and the sender decides about the count.
+  - clause: it counts as one of the three rounds of its matter
+    needs_test: true
+    reason: Uncounted reviews could go on for ever and cost a full pass each time.
+  - clause: the run is not ended as failed
+    needs_test: true
+    reason: A failed run cannot take the work back.
+  - clause: the run goes on with the step after the review, and no work goes back
+    needs_test: true
+    reason: A send-back without a reason would repeat the whole build for nothing.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200b-4-i
+    contract: 'The send-back the run makes from a review verdict: from_step_id review, to_step_id implement, sent_by
+      agent with role pr-reviewer, feedback with the findings word for word, no named earlier item and no spot.'
+expects_from:
+  - ac_id: DK-1200b-4
+    contract: 'The way an agent step sends work back: recorded with role, target step and feedback, taking effect
+      after the step.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. A finding is serious when the verdict of the review lists it under high_findings.
+  Lasting effect: the send-back with the findings of the review is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

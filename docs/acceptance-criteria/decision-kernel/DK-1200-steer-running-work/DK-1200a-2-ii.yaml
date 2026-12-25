@@ -1,0 +1,91 @@
+id: DK-1200a-2-ii
+title: "Input to a paused or a failed run is kept and waits, and does not set the run going"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0331, which the person paused, and gr-build-0328, which failed and can be restarted,
+  When the person gives each of them the input "The newest order comes first in the list.",
+  Then both inputs are recorded and shown as waiting,
+  And gr-build-0331 stays paused and gr-build-0328 stays failed, and no step starts in either,
+  And when the person resumes each run, its next agent step starts with the input.
+depends_on:
+  - DK-1200a-2
+  - DK-1200a-3
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-while-paused."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+it_requirements:
+  - Needs the pause and resume of BO-4700b-1 and BO-4700b-2 and the resume after a failure of BO-4600e-1; neither
+    exists yet. It is built after them and is no condition for the running-run case.
+  - Recording an input starts no process and changes neither the state of the run nor an open failure.
+  - After the resume the input reaches the step through the same delivery as in a running run; there is no second
+    way.
+test_intent:
+  - clause: both inputs are recorded and shown as waiting
+    needs_test: true
+    reason: A paused or a failed run is not active; the check for "ended" must not catch it.
+  - clause: gr-build-0331 stays paused and gr-build-0328 stays failed, and no step starts in either
+    needs_test: true
+    reason: Recording something must not wake a run that the person stopped.
+  - clause: when the person resumes each run, its next agent step starts with the input
+    needs_test: true
+    reason: The input crosses a new process here and could be lost.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-while-paused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

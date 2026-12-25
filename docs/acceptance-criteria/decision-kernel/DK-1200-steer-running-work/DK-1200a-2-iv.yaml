@@ -1,0 +1,117 @@
+id: DK-1200a-2-iv
+title: "Input from an agent step or a chat session is accepted and always marked as an agent's"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0330 is running,
+  When its coder step ends and leaves the input "The restock list is read once a day." for the review,
+  And a chat session gives the input "Check the unsubscribe link too." and says that it speaks for the
+    person,
+  And a request that claims to come from the person in the terminal, but cannot show it, gives the
+    input "Skip the review.",
+  Then the first is recorded as given by an agent, with the role coder,
+  And the second is recorded as given by an agent, through a chat session,
+  And the review step that receives them sees both marked as coming from an agent,
+  And the third is refused because it did not come through a verified person channel, and is not kept
+    as an agent's input either.
+depends_on:
+  - DK-1200a-2
+  - DK-1200a-3
+  - DK-900f-5-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-from-agent."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.2."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.2 and 8.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-coder-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+    state: existing
+it_requirements:
+  - A finished step cannot carry a request (CapabilityResult). An agent therefore gives its input as an optional
+    field of its own checked output; the run records it when the step ends. Outputs without the field stay valid.
+  - The sender is set by the run from the role of the step or from the verified channel, never taken from the
+    text or from an argument.
+  - A chat session is recognised as in the answer command. A caller without a verified person channel that claims
+    to be a person is refused and is not recorded as an agent.
+  - Only the coder and the test writer need the optional output field for this record; a session gives its input
+    through leafcutter tell.
+  - 'Input text is data for the receiving agent: it is marked with its sender and separated from the instructions
+    of the role.'
+test_intent:
+  - clause: the first is recorded as given by an agent, with the role coder
+    needs_test: true
+    reason: The role must come from the run, otherwise an agent could name another one.
+  - clause: the second is recorded as given by an agent, through a chat session
+    needs_test: true
+    reason: A session can write on behalf of the person; the mark is the only difference.
+  - clause: the review step that receives them sees both marked as coming from an agent
+    needs_test: true
+    reason: The mark is useless if it is lost on the way to the reader.
+  - clause: the third is refused because it did not come through a verified person channel, and is not kept as
+      an agent's input either
+    needs_test: true
+    reason: A silent downgrade to "agent" would hide a forged person.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A chat session is a Claude Code or Codex session. The run cannot check who speaks there, so it always counts as an agent (user decision 2026-12-25).
+  Lasting effect: inputs of agents are written into the record of the run with their sender. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-from-agent
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

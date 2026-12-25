@@ -1,0 +1,145 @@
+id: DK-1200b-3
+title: "Every later step runs again in order, and the send-back is settled only when all have passed, on the same pull request"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Every later step runs again
+    Given gr-build-0323 waited for the merge of pull request 1704 when its work was sent back to the test
+      writer,
+    And the test writer has finished again,
+    When the run goes on,
+    Then the test check, the code, the review, the check with wrong versions, the done mark, the commit and
+      the push run again in this order, and none is left out silently,
+    And the send-back shows the new result of each of them,
+    And while one of them is still open, the send-back is not settled and the requirement is not marked
+      done,
+    And after the last one has passed, the requirement is marked done again, pull request 1704 holds the
+      new commit, and no second branch or pull request exists,
+    And the person is asked again whether to merge, as a new question.
+depends_on:
+  - DK-1200b
+  - DK-1200b-2
+  - DK-900b-1
+  - DK-900b-3
+  - BO-4600i-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes redo-later-steps, settle-send-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/finish_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+it_requirements:
+  - Every later step runs again or says why there was nothing to do; no step is left out without a record.
+  - The copies that the finish keeps per run (mark_done.before.yaml, the changelog payload) must belong to the
+    pass; today a second pass would read the first ones.
+  - The check with wrong versions compares with the state before the run began, not with the last commit of the
+    run; otherwise a redo checks only the difference.
+  - The push goes to the same branch and the same pull request; no force push, and no commit is removed.
+  - What the test check does when all tests are green at once is DK-1200b-3-i; a redo without any change is DK-1200b-3-ii.
+  - The merge question is BO-4600i-1, which does not exist yet. Up to there the last clause cannot be proven.
+test_intent:
+  - clause: the test check, the code, the review, the check with wrong versions, the done mark, the commit and
+      the push run again in this order, and none is left out silently
+    needs_test: true
+    reason: Most of these steps would be skipped today.
+  - clause: the send-back shows the new result of each of them
+    needs_test: true
+    reason: The person follows the redo here.
+  - clause: while one of them is still open, the send-back is not settled and the requirement is not marked done
+    needs_test: true
+    reason: A too early "done" hides open work.
+  - clause: after the last one has passed, the requirement is marked done again, pull request 1704 holds the new
+      commit, and no second branch or pull request exists
+    needs_test: true
+    reason: A second pull request would split the work.
+  - clause: the person is asked again whether to merge, as a new question
+    needs_test: true
+    reason: The old answer must not merge the new commit.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: 'Per send-back in the status: sender, feedback, state, later_steps[] {step_id, again, result pending|passed|failed|sent_back|waiting_human},
+      done_mark, commit|null.'
+  - agent: python-coder
+    ac_id: DK-1200b-3-i
+    contract: The later steps that run again in the new pass, with one result per step on the send-back.
+  - agent: python-coder
+    ac_id: DK-1200b-3-ii
+    contract: The commit and the pull request of the earlier pass, still readable in the record of the run.
+expects_from:
+  - ac_id: DK-1200b-2
+    contract: 'The new pass from the target step on: its number, the send-back it belongs to and the steps that
+      wait to be redone.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-3-i
+  - DK-1200b-3-ii
+implemented_by: []
+notes: |
+  Request changes at the merge question stays BO-4600i-1-iii and is not replaced.
+  Lasting effect: the requirement is marked done again and the pull request holds the new commit. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-later-steps
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: settle-send-back
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

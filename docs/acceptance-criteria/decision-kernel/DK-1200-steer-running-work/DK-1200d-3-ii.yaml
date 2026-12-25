@@ -1,0 +1,103 @@
+id: DK-1200d-3-ii
+title: "After three rounds the question goes to the person, and only the person's answer lets the agent go on"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three rounds between the coder and the test writer of gr-build-0326 have not settled whether a
+    discount code may cover the delivery fee,
+  When the coder would ask a fourth time,
+  Then the test writer does not start,
+  And the person is asked the question and sees the three rounds,
+  And an input from the person and an answer from a chat session each leave the question open,
+  And when the person answers "No, only the plants.", the coder goes on with that answer in the same
+    attempt,
+  And if the coder asks about this matter again, the question goes to the person and not to the test
+    writer.
+depends_on:
+  - DK-1200d-3
+  - DK-1200d-3-i
+  - DK-900f-1
+  - DK-900f-1-i
+  - BO-4600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node question-limit."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: kernel/contracts/payloads_human.py
+    state: existing
+it_requirements:
+  - Builds on the question to the person in the middle of a step (BO-4600e-3-i), which does not exist yet.
+  - The person question shows all rounds and takes a free text; only a verified person can answer it.
+  - 'After the answer of the person the matter stays with the person: every further question on it goes there
+    directly.'
+  - The answer of the person is given to the asker like the answer of an agent, marked as given by the person.
+  - If another question to the person is open, it comes first.
+test_intent:
+  - clause: the test writer does not start
+    needs_test: true
+    reason: The fourth call must not happen.
+  - clause: the person is asked the question and sees the three rounds
+    needs_test: true
+    reason: The person decides on the basis of the rounds.
+  - clause: an input from the person and an answer from a chat session each leave the question open
+    needs_test: true
+    reason: An input is no answer, and a session is not the person.
+  - clause: when the person answers "No, only the plants.", the coder goes on with that answer in the same attempt
+    needs_test: true
+    reason: The attempt must survive the wait.
+  - clause: if the coder asks about this matter again, the question goes to the person and not to the test writer
+    needs_test: true
+    reason: The agents would otherwise turn in the same circle again.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: question-limit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

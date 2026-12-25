@@ -1,0 +1,100 @@
+id: DK-1200b-4-ii
+title: "A chat session can send work back and always counts as an agent, in the same count as the agent steps"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0325 has sent work back to the coder about send_due_reminders() once, and
+    it has been redone,
+  When a chat session sends the work back to the coder about the same spot and says that it speaks for the
+    person,
+  Then the send-back is accepted and recorded as an agent's, sent through a chat session,
+  And it is round 2 of 3 on this matter,
+  And the answer names the steps that run again and the approvals that will be asked again,
+  And an approval given after the coder step no longer counts, and only the person can give it again.
+depends_on:
+  - DK-1200b-4
+  - DK-1200b-4-i
+  - DK-1200b-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node agent-sends-back."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.4 and 8.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.5 and 10.7."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/commands.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+it_requirements:
+  - A chat session may send work back; it is always recorded as an agent, also when it speaks for the person (ADR-085
+    Amendment 2, 8.3).
+  - It needs no person proof and gets none. A session that claims to be the person is refused.
+  - The cost, meaning the steps that run again and the approvals that are asked again, is part of the answer as
+    fields and as text.
+  - The rounds of a session and of the agents of the run count together per matter.
+test_intent:
+  - clause: the send-back is accepted and recorded as an agent's, sent through a chat session
+    needs_test: true
+    reason: The session must not appear as the person.
+  - clause: it is round 2 of 3 on this matter
+    needs_test: true
+    reason: A session would otherwise be a way around the limit.
+  - clause: the answer names the steps that run again and the approvals that will be asked again
+    needs_test: true
+    reason: The session passes this on to the person.
+  - clause: an approval given after the coder step no longer counts, and only the person can give it again
+    needs_test: true
+    reason: A session must not be able to renew an approval.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. What else a session may not do (answer, approve, cancel, pause) is covered
+  by DK-900f-1-i, DK-900f-1-iv and BO-4700b-1-iii.
+  Lasting effect: the send-back of the chat session is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

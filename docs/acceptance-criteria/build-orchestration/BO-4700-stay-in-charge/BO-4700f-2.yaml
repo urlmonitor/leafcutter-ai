@@ -21,10 +21,10 @@ criteria: |
     command's answer, and the run holds exactly what the person wrote.
 depends_on:
   - BO-4700f
-  - DK-1100a-1
-  - DK-1100b-1
-  - DK-1100b-2-i
-  - DK-1100c-1
+  - DK-1200a-1
+  - DK-1200b-1
+  - DK-1200b-2-i
+  - DK-1200c-1
   - BO-4600g-3
   - BO-4600b-1
 doc_links:
@@ -43,19 +43,66 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/send-back-form.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-feedback.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/feedback-commands.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/send-back/route.ts
+    state: to_be_created
+it_requirements:
+  - Atlas writes no run file itself. It calls the installed run command on the server side with a fixed argument
+    list and without a shell (ADR-085); long texts go through standard input, never through the command line.
+  - The way to send comes from BO-4600b-1 and its protection from BO-4600b-3; both do not exist yet. Their channel
+    proof and guard are used, not copied.
+  - The steps to choose from and the preview come from the run command for the chosen step; Atlas computes neither.
+  - 'What the person confirmed is what is sent: if the preview has changed by then, the person sees the new one
+    first.'
+  - A double click or a repeated request creates one send-back only.
+  - The run holds no fixed list of steps in Atlas; a route with other steps works without a change.
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: only the finished agent steps can be chosen
+    needs_test: true
+    reason: The choice depends on the state of the run.
+  - clause: after choosing the test writer, the person sees which steps will run again and that the merge question
+      will be asked again, before anything is sent
+    needs_test: true
+    reason: The person must know the cost before sending.
+  - clause: when the person describes the spot, asks for new tests and sends it, Atlas confirms it with the run
+      command's answer, and the run holds exactly what the person wrote
+    needs_test: true
+    reason: Spot and wish for tests can be lost between form and run.
+change_target: ui
+risk_surface: contract_boundary
 delivers_to: null
 expects_from:
-  - ac_id: DK-1100a-1
-    contract: "The steps work can be sent back to."
-  - ac_id: DK-1100b-1
-    contract: "What runs again and which approvals are asked again; the answer to a send-back."
+  - ac_id: DK-1200a-1
+    contract: 'Field feedback of the status: offers.send_back {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}.'
+  - ac_id: DK-1200b-1
+    contract: 'Preview for a chosen step without sending: later_steps[] {step_id, again redone|checked|asked};
+      after sending accepted {id} or refused {code, text with the way out}.'
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4700f-2-i
 implemented_by: []
+notes: |
+  Lasting effect: the send-back from Atlas is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
 product_truth:
   - flow: leafcutter/work-dashboard
     node: send-run-work-back

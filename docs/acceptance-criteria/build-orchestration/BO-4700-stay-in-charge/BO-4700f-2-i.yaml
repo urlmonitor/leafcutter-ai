@@ -23,9 +23,9 @@ criteria: |
 depends_on:
   - BO-4700f-2
   - BO-4700f-1
-  - DK-1100a-2-i
-  - DK-1100b-1-i
-  - DK-1100b-1-ii
+  - DK-1200a-2-i
+  - DK-1200b-1-i
+  - DK-1200b-1-ii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -42,11 +42,43 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/runs/run-input-form.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/send-back-form.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/feedback-commands.ts
+    state: to_be_created
+it_requirements:
+  - The answer of a refusal keeps reason code, text and way out; an error of the connection is told apart from
+    a refusal.
+  - After a refusal the state is read anew, so that the form does not offer what is no longer possible.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: 'Atlas shows the run command''s refusal word for word: the step has already finished, and the work
+      can be sent back instead'
+    needs_test: true
+    reason: The way out is part of the refusal.
+  - clause: the text the person wrote is still there
+    needs_test: true
+    reason: Losing a written text is the most annoying mistake here.
+  - clause: nothing in the run has changed
+    needs_test: true
+    reason: The page must not pretend that something was recorded.
+  - clause: a refused send-back is shown in the same way
+    needs_test: true
+    reason: Both forms need the same behaviour.
+change_target: ui
+risk_surface: internal
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

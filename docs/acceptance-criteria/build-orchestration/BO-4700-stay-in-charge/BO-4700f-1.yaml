@@ -22,11 +22,11 @@ criteria: |
   And an input that came too late is shown as not used.
 depends_on:
   - BO-4700f
-  - DK-1100a-1
-  - DK-1100a-2
-  - DK-1100a-3
-  - DK-1100a-3-i
-  - DK-1100a-3-iii
+  - DK-1200a-1
+  - DK-1200a-2
+  - DK-1200a-3
+  - DK-1200a-3-i
+  - DK-1200a-3-iii
   - BO-4600g-3
   - BO-4600b-1
 doc_links:
@@ -45,15 +45,68 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: L
+declared_files:
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-input-form.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-feedback.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/run-control/feedback-commands.ts
+    state: to_be_created
+  - path: leafcutter-web/app/api/runs/input/route.ts
+    state: to_be_created
+  - path: leafcutter-web/lib/data/runs.ts
+    state: existing
+  - path: leafcutter-web/app/runs/[...path]/page.tsx
+    state: existing
+it_requirements:
+  - Atlas writes no run file itself. It calls the installed run command on the server side with a fixed argument
+    list and without a shell (ADR-085); long texts go through standard input, never through the command line.
+  - The way to send comes from BO-4600b-1 and its protection from BO-4600b-3; both do not exist yet. Their channel
+    proof and guard are used, not copied.
+  - What is offered and why something is not offered comes from the field feedback of the status; Atlas decides
+    nothing about it itself.
+  - Reading of the feedback fields goes to lib/run-control, because lib/data is over the limit of 15 files. Missing
+    or malformed fields are shown as unavailable, never as "nothing there".
+  - 'Status fields of the step list differ today: the run command gives node_id, node_kind and outcome, Atlas
+    reads id, label, actor_kind and status. Up to the correction (IT PO report) the step list of graph runs is
+    unavailable in Atlas and the choice of a step cannot be shown.'
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: Atlas confirms it with the run command's answer and lists the input as waiting
+    needs_test: true
+    reason: The confirmation must come from the run and not from the form.
+  - clause: before sending, the person could also choose a later agent step, and could read that the running step
+      is not interrupted and that input is no approval
+    needs_test: true
+    reason: The person decides here about the target and must not take the input for an approval.
+  - clause: once a step has used the input, Atlas shows which one and when
+    needs_test: true
+    reason: The use is what the person waits for.
+  - clause: an input that came too late is shown as not used
+    needs_test: true
+    reason: A late input must not look as if it had been followed.
+change_target: ui
+risk_surface: contract_boundary
 delivers_to: null
 expects_from:
-  - ac_id: DK-1100a-1
-    contract: "What is possible in the run now, with reasons."
-  - ac_id: DK-1100a-2
-    contract: "The answer to an input and its later state."
+  - ac_id: DK-1200a-1
+    contract: 'Field feedback of the status: offers.give_input {enabled bool, disabled_reason {code, text}|null},
+      steps[{id, label, actor_kind, role|null, status, passes}].'
+  - ac_id: DK-1200a-2
+    contract: 'Answer to an input: accepted {id, state waiting} or refused {code, text with the way out}; later
+      per input state, used_by_step_id|null and used_at|null in the status.'
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4700f-1-i

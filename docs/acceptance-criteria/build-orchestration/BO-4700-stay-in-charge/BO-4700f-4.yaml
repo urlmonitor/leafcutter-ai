@@ -21,9 +21,9 @@ criteria: |
     with an input.
 depends_on:
   - BO-4700f
-  - DK-1100d-3
-  - DK-1100d-3-i
-  - DK-1100d-3-ii
+  - DK-1200d-3
+  - DK-1200d-3-i
+  - DK-1200d-3-ii
   - BO-4600g-3
   - BO-4600b-1
 doc_links:
@@ -38,11 +38,44 @@ doc_links:
     relationship: describes
     status: exists
 assigned_agent: frontend-coder
+estimated_complexity: M
+declared_files:
+  - path: leafcutter-web/components/runs/agent-exchanges.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-detail.tsx
+    state: existing
+  - path: leafcutter-web/lib/run-control/run-feedback.ts
+    state: to_be_created
+it_requirements:
+  - The exchanges are for reading only and offer no field and no button.
+  - The question to the person uses the question card of BO-4600b-1 (components/runs/question-card.tsx), which
+    does not exist yet; no second one is built.
+  - 'The same field mismatch as in BO-4700f-1 holds for the open question: the run command gives addressee and
+    text, Atlas reads party and question.'
+  - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
+  - Texts from the run are shown as text, never as markup.
+test_intent:
+  - clause: the three rounds are shown in order, each with its question and its answer, and cannot be edited or
+      answered
+    needs_test: true
+    reason: Order and pairs of question and answer can be mixed up.
+  - clause: the question to the person is shown as open and is answered like every other question of a run, not
+      with an input
+    needs_test: true
+    reason: An input would look like an answer and leave the run waiting.
+change_target: ui
+risk_surface: internal
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: DK-1200d-3
+    contract: 'Exchanges in the status: AgentExchange with rounds[] {round, question, asked_at, answer|null, answered_at|null},
+      round_limit, state and person_question|null.'
 origin_agent: business-analyst
 created: 2026-12-25
-amended_by: []
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

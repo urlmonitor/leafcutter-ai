@@ -1,0 +1,126 @@
+id: DK-1200b-4-i
+title: "Rounds count per matter: a follow-up, the same spot or no reference at all is the next round, and only a different spot starts at round 1"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0325 has sent work back to the coder about send_due_reminders(), as round 1,
+  And the coder has redone it,
+  When the review still finds a fault and sends the work back again, naming the first send-back as the one
+    it continues,
+  Then the first send-back is closed with the result that the redone work was still not right,
+  And the second one is round 2 of 3 with its own feedback, and both stay readable,
+  And a later send-back that names no earlier one but names the same spot send_due_reminders() is round 3,
+  And a send-back to the coder after that, which names neither an earlier item nor a spot or test, counts
+    toward this matter too, because it is the latest one with the coder, and is held back as the fourth,
+  And a send-back that names a different spot or test starts a new matter at round 1, although the same two
+    steps are involved,
+  And a send-back that names nothing, to a step with no earlier matter, starts the first matter at round 1,
+  And questions the two agents asked each other about this spot are not counted among these rounds.
+depends_on:
+  - DK-1200b-4
+  - DK-1200b-4-iv
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node later-step-sends-back-again."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/records.py
+    state: to_be_created
+it_requirements:
+  - 'Order of the rules: a named earlier item decides; otherwise the same named spot or test; otherwise the latest
+    matter with the same target step. Only a different named spot or test starts a new matter (decision of the
+    person, 2026-12-25).'
+  - A send-back that the run makes from a review with serious findings (DK-1200b-4-iv) is counted by the same
+    rules; the verdict names no spot today, so it counts toward the latest matter with the coder.
+  - The number of rounds is computed from the recorded send-backs and is not kept as a second counter that can
+    drift.
+  - Spots are compared by path and place in a normalised form; a different spelling of the same path is no new
+    matter.
+  - The limit of 3 is stated in one place that questions between agents use too; the two counts stay separate.
+  - The status gives round, limit and the items of a matter as fields.
+test_intent:
+  - clause: the first send-back is closed with the result that the redone work was still not right
+    needs_test: true
+    reason: A round without a result cannot be judged.
+  - clause: the second one is round 2 of 3 with its own feedback, and both stay readable
+    needs_test: true
+    reason: The count is computed from separate records, and a send-back made from a review verdict must not start
+      at round 1 again.
+  - clause: a later send-back that names no earlier one but names the same spot send_due_reminders() is round
+      3
+    needs_test: true
+    reason: The spot is the only link here.
+  - clause: a send-back to the coder after that, which names neither an earlier item nor a spot or test, counts
+      toward this matter too, because it is the latest one with the coder, and is held back as the fourth
+    needs_test: true
+    reason: Without this rule an agent could go on for ever by naming nothing.
+  - clause: a send-back that names a different spot or test starts a new matter at round 1, although the same
+      two steps are involved
+    needs_test: true
+    reason: A too wide rule would ask the person about new matters.
+  - clause: a send-back that names nothing, to a step with no earlier matter, starts the first matter at round
+      1
+    needs_test: true
+    reason: The first matter has no earlier one to lean on.
+  - clause: questions the two agents asked each other about this spot are not counted among these rounds
+    needs_test: true
+    reason: Mixed counts would ask the person too early.
+change_target: code
+risk_surface: cost
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200b-4-iii
+    contract: Per send-back its matter, round int and round_limit 3, and the items of the matter in order.
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: round int and round_limit int per send-back.
+expects_from:
+  - ac_id: DK-1200b-4
+    contract: The recorded send-backs of agents with role, target step, named earlier item|null and spot or test|null.
+  - ac_id: DK-1200b-4-iv
+    contract: 'The send-back the run makes from a review verdict: from_step_id review, to_step_id implement, sent_by
+      agent with role pr-reviewer, feedback with the findings word for word, no named earlier item and no spot.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decisions 2026-12-25: per matter, not per pair of steps; questions and send-backs are counted separately, three each. Naming
+  nothing counts toward the latest matter with the same target step, whether an agent step or a chat session sends it.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: later-step-sends-back-again
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

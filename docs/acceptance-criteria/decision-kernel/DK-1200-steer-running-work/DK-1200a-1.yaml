@@ -1,0 +1,130 @@
+id: DK-1200a-1
+title: "A run's status says whether input and sending back are possible now, for which steps, and if not, why and from when"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three build runs: gr-build-0321, whose test writer and coder steps have finished, whose review
+    is running and to which nothing has been sent back; gr-build-0324, whose test writer is working again on work sent back to it;
+    and gr-build-0332, which is completed,
+  When the terminal, Atlas and an agent session each ask the run command for the status of the three
+    runs,
+  Then gr-build-0321 says that input is possible and that work can be sent back to exactly two steps:
+    the test writer and the coder,
+  And gr-build-0324 says that input is possible, that sending back is not, because the test writer
+    has not finished the work it got back, and that it is possible again once the test writer has
+    finished,
+  And gr-build-0332 says that neither is possible, because the run has ended,
+  And all three callers get the same answer.
+depends_on:
+  - DK-1200a
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-what-is-possible."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3 (when a send-back is refused)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/steps.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - One place decides what is possible in a run, why something is not possible and when it is possible again.
+    The status, the refusals of both commands and Atlas read this one decision.
+  - 'The status gains a field feedback with the shape of RunFeedbackView (docs/product-truth/mock-data/leafcutter/run-feedback.mock.json,
+    version 4): offers.give_input {enabled, disabled_reason} and offers.send_back {enabled, target_step_ids, disabled_reason}.
+    A reason has a code and a text. Existing status fields keep their names and meaning.'
+  - Which steps of a route are agent steps with work of their own, and in which order the steps come, is declared
+    once per route. A code step or a person gate is never a target.
+  - The run records steps only when they end. Which step is running must become readable without guessing from
+    the log; a step is never called finished because it was started.
+  - The state "the test writer has not finished the work it got back" can be proven with a stored record in the
+    shared format. This record must not wait for DK-1200b-2.
+  - Reading a status changes nothing in the run and works without LangGraph being importable, as today.
+  - New kernel code goes into the package kernel/graphs/feedback, because kernel/graphs, its planning and its
+    build_run folder have at most one free place each (15 files, __init__.py and Markdown not counted) once the
+    answer files are merged; every file stays under 400 lines.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+test_intent:
+  - clause: 'gr-build-0321 says that input is possible and that work can be sent back to exactly two steps: the
+      test writer and the coder'
+    needs_test: true
+    reason: The list of steps is computed from the route and the run; one step too many would offer an action
+      that fails.
+  - clause: gr-build-0324 says that input is possible, that sending back is not, because the test writer has not
+      finished the work it got back, and that it is possible again once the test writer has finished
+    needs_test: true
+    reason: The reason and the moment it is possible again come from the state of the earlier send-back.
+  - clause: gr-build-0332 says that neither is possible, because the run has ended
+    needs_test: true
+    reason: An ended run that still offers an action would lead the person into a refusal.
+  - clause: all three callers get the same answer
+    needs_test: true
+    reason: Three separate decisions would drift apart; the callers must share one.
+change_target: code
+risk_surface: contract_boundary
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200a-2
+    contract: 'The one decision whether an input is possible: enabled true or false, reason {code, text}|null,
+      and the agent steps still to come in run order.'
+  - agent: python-coder
+    ac_id: DK-1200b-1
+    contract: 'The one decision whether work can be sent back: enabled, target_step_ids[], reason {code, text}|null
+      with the moment it is possible again, and the declared order of the steps of the route.'
+  - agent: frontend-coder
+    ac_id: BO-4700f-1
+    contract: 'Field feedback of the status: offers.give_input {enabled bool, disabled_reason {code, text}|null},
+      steps[{id, label, actor_kind, role|null, status, passes}].'
+  - agent: frontend-coder
+    ac_id: BO-4700f-2
+    contract: 'Field feedback of the status: offers.send_back {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}.'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Only finished agent steps are ever named as targets; code steps and person gates are not.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: read-what-is-possible
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

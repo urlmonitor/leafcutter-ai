@@ -1,0 +1,89 @@
+id: DK-1200b-1-iii
+title: "A send-back to a paused or failed run waits until the run is resumed, and lapses if the run ends first"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0331 is paused before its review and gr-build-0328 has failed and can be restarted,
+    and the test writer step has finished in both,
+  When the person sends the work of each back to the test writer with feedback,
+  Then both send-backs are recorded and shown as waiting, and no step starts in either run,
+  And when the person resumes gr-build-0331, the test writer is the next step to start,
+  And when the person cancels gr-build-0328 instead, its send-back is marked as lapsed, and the run's
+    report names it with its feedback.
+depends_on:
+  - DK-1200b-1
+  - BO-4700b-1
+  - BO-4700b-2
+  - BO-4600e-1
+  - DK-900f-1
+  - DK-900e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+  - path: kernel/graphs/worker.py
+    state: existing
+it_requirements:
+  - Needs pause and resume (BO-4700b-1, BO-4700b-2), the resume after a failure (BO-4600e-1) and the report of
+    a run (DK-900e-5), which do not exist yet.
+  - Today cancel takes only waiting runs. It has to take a failed run that can be resumed as well; every other
+    refusal of cancel stays as it is.
+  - A cancelled run closes all its waiting send-backs and inputs, each with its reason; the texts stay readable.
+  - Changes to run.json go through the run store and must neither lose the change of a parallel writer nor overwrite
+    a cancellation. Today no route writer raises state_revision, so this needs the run.json write safety first
+    (see the IT PO report).
+test_intent:
+  - clause: both send-backs are recorded and shown as waiting, and no step starts in either run
+    needs_test: true
+    reason: Recording must not start a run that is stopped.
+  - clause: when the person resumes gr-build-0331, the test writer is the next step to start
+    needs_test: true
+    reason: The resume must take the send-back before the step it would go on with.
+  - clause: when the person cancels gr-build-0328 instead, its send-back is marked as lapsed, and the run's report
+      names it with its feedback
+    needs_test: true
+    reason: A forgotten open send-back would look as if work were still to come.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []

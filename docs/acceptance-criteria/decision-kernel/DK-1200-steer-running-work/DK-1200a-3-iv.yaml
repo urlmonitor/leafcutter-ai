@@ -1,0 +1,72 @@
+id: DK-1200a-3-iv
+title: "After a stop in the middle, the step gets the same inputs again and none is lost or used twice"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0321 started with two inputs,
+  And case A: the run's process stopped before the review had finished,
+  And case B: the run's process stopped after the review had finished, before the next step started,
+  When the run is resumed in each case,
+  Then in case A the review runs again and starts with the same two inputs in the same order,
+  And in case B the review does not run again, both inputs stay marked as used by it, and the next step
+    does not get them again.
+depends_on:
+  - DK-1200a-3
+  - BO-4600e-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: existing
+it_requirements:
+  - 'The finished result of the step decides whether an input was used: a mark that is missing after a crash is
+    repaired from the recorded step, and never the other way round.'
+  - Steps are taken over by node and attempt (runtime.completed_step). The inputs an attempt was given must be
+    recorded with this attempt, so that the repeated attempt gets the same ones.
+  - An input that arrives between the crash and the resume does not change the set of the repeated attempt.
+test_intent:
+  - clause: in case A the review runs again and starts with the same two inputs in the same order
+    needs_test: true
+    reason: A repeated step with other inputs would give a different result without a reason.
+  - clause: in case B the review does not run again, both inputs stay marked as used by it, and the next step
+      does not get them again
+    needs_test: true
+    reason: The crash lies between two writes; both a loss and a repetition are possible.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []

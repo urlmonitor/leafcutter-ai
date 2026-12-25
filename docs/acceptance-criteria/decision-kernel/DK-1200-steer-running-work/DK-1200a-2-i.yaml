@@ -1,0 +1,95 @@
+id: DK-1200a-2-i
+title: "An input without text, for an ended run or for a finished step is refused with its reason, and nothing changes"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329, whose coder step has finished and whose review is running, and the completed
+    run gr-build-0321,
+  When the person gives gr-build-0329 an input of three spaces,
+  And gives gr-build-0321 the input "Also check Belgian postcodes.",
+  And gives gr-build-0329 the input "Name the delivery address in the e-mail." for the coder step,
+  Then the first is refused because an input needs text,
+  And the second is refused because the run has ended,
+  And the third is refused because the coder step has already finished, and the refusal says that the
+    work can be sent back to the coder instead,
+  And no run lists any of the three as waiting, and no later step starts with one of them.
+depends_on:
+  - DK-1200a-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-refused."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.1."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.3 and 10.9."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+it_requirements:
+  - All checks run before anything is written; a refused input leaves no file behind.
+  - A text of blanks only counts as empty.
+  - The refusals use the reasons of the one decision of DK-1200a-1; a chosen step that the run does not have,
+    or that is not an agent step, is refused in the same way with the possible steps.
+  - 'A step that finishes between the check and the write must not leave an input that no step will ever get:
+    it is either refused or marked as not used.'
+test_intent:
+  - clause: the first is refused because an input needs text
+    needs_test: true
+    reason: The check on the text is easy to skip for blanks.
+  - clause: the second is refused because the run has ended
+    needs_test: true
+    reason: An input for an ended run would never be read.
+  - clause: the third is refused because the coder step has already finished, and the refusal says that the work
+      can be sent back to the coder instead
+    needs_test: true
+    reason: The refusal has to name the right way on, which depends on the state of the step.
+  - clause: no run lists any of the three as waiting, and no later step starts with one of them
+    needs_test: true
+    reason: A half-refused input that a later step still reads would be worse than none.
+change_target: code
+risk_surface: contract_boundary
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-refused
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

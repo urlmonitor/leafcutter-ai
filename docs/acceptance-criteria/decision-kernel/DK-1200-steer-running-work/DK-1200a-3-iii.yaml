@@ -1,0 +1,82 @@
+id: DK-1200a-3-iii
+title: "Input that no step could use before the run ended is marked as not used and named in the run's report"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0332 only waits for its merge and no agent step is left,
+  And the person has given it the input "Keep the descriptions under 120 characters.",
+  When the run completes,
+  Then the input is marked as not used, with the reason that the run ended first,
+  And the run's report names the input with its text.
+depends_on:
+  - DK-1200a-3
+  - DK-900e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-not-used."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+it_requirements:
+  - 'Every end of a run closes the waiting inputs: completed, cancelled and failed for good. A failure that can
+    be resumed does not.'
+  - Needs the report of a run (DK-900e-5), which does not exist yet. The mark on the input does not need it and
+    is readable in the status.
+  - Closing twice changes nothing.
+test_intent:
+  - clause: the input is marked as not used, with the reason that the run ended first
+    needs_test: true
+    reason: Without the mark the person believes that the input was followed.
+  - clause: the run's report names the input with its text
+    needs_test: true
+    reason: The report is what the person reads after the end.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-not-used
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunInput
+    source: real
+    asof: '2026-12-25'

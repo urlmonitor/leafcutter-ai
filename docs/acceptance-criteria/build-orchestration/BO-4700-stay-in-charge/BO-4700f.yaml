@@ -24,10 +24,10 @@ depends_on:
   - BO-4700
   - BO-4600b
   - BO-4600g
-  - DK-1100a
-  - DK-1100b
-  - DK-1100c
-  - DK-1100d
+  - DK-1200a
+  - DK-1200b
+  - DK-1200c
+  - DK-1200d
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: specifies
@@ -74,8 +74,8 @@ notes: |
   give-run-input and send-run-work-back, branches follow-send-back, read-agent-questions,
   feedback-not-offered and feedback-refused.
 
-  BOUNDARY. DK-1100a to d own the behaviour and its rules. Atlas only offers it, shows what the
+  BOUNDARY. DK-1200a to d own the behaviour and its rules. Atlas only offers it, shows what the
   run command says and decides nothing itself. Every action needs the paired browser (BO-4600b).
 
-  HOW-TO. It extends the Atlas guide of BO-4600b-4 and links to the terminal guides of DK-1100a
-  and DK-1100c instead of repeating them.
+  HOW-TO. It extends the Atlas guide of BO-4600b-4 and links to the terminal guides of DK-1200a
+  and DK-1200c instead of repeating them.

@@ -1,0 +1,102 @@
+id: DK-1200d-3
+title: "The asking agent goes on with the answer, and asking has cost it none of its attempts"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0330 is on its first attempt and the test writer has answered its question,
+  When the coder goes on,
+  Then it has its question and the answer word for word,
+  And it is still on its first attempt,
+  And anyone can read the question, the answer and that the coder went on with it.
+depends_on:
+  - DK-1200d
+  - DK-1200d-2
+  - BO-4600e-3-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node continue-with-answer."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8 (section 9.3)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/runtime.py
+    state: existing
+it_requirements:
+  - 'The asker goes on in the same attempt: the attempt that waited is continued with question and answer, and
+    no attempt of the step is used up. The record must tell a continued attempt from a finished one, because finished
+    attempts are taken over by name.'
+  - It starts with a fresh context from the record of the run plus question and answer; no earlier conversation
+    is needed.
+  - Question, answer and use are readable in the status as one exchange.
+  - BO-4600e-3-i is about a question to the person and does not exist yet; nothing of it is needed for an answer
+    by an agent.
+test_intent:
+  - clause: it has its question and the answer word for word
+    needs_test: true
+    reason: Without both the coder would ask again.
+  - clause: it is still on its first attempt
+    needs_test: true
+    reason: A new attempt would count as a failure.
+  - clause: anyone can read the question, the answer and that the coder went on with it
+    needs_test: true
+    reason: People and other agents must be able to follow the decision.
+change_target: code
+risk_surface: internal
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200d-3-i
+    contract: The settled rounds of an exchange, each with question and answer.
+  - agent: frontend-coder
+    ac_id: BO-4700f-4
+    contract: 'Exchanges in the status: AgentExchange with rounds[] {round, question, asked_at, answer|null, answered_at|null},
+      round_limit, state and person_question|null.'
+expects_from:
+  - ac_id: DK-1200d-2
+    contract: 'The answer word for word in the round of the exchange: answer string, answered_at time.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200d-3-i
+  - DK-1200d-3-ii
+implemented_by: []
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: continue-with-answer
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

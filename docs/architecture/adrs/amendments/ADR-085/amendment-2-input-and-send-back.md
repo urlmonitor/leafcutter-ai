@@ -18,7 +18,7 @@ related_docs:
   - docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
   - docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
   - docs/product-truth/flows/leafcutter/work-dashboard.flow.json
-  - docs/acceptance-criteria/decision-kernel/DK-1100-steer-running-work/DK-1100.yaml
+  - docs/acceptance-criteria/decision-kernel/DK-1200-steer-running-work/DK-1200.yaml
   - docs/acceptance-criteria/build-orchestration/BO-4700-stay-in-charge/BO-4700f.yaml
 related_code:
   - kernel/graphs/run_control.py
@@ -37,7 +37,7 @@ related_code:
 | Status | Accepted (BrainCandy, 2026-12-25), including that a chat session may send work back and always counts as an agent (8.4). |
 | Date | 2026-12-25 |
 | Deciders | BrainCandy |
-| Driven by | [BO-4700f](../../../../acceptance-criteria/build-orchestration/BO-4700-stay-in-charge/BO-4700f.yaml) and [DK-1100](../../../../acceptance-criteria/decision-kernel/DK-1100-steer-running-work/DK-1100.yaml) |
+| Driven by | [BO-4700f](../../../../acceptance-criteria/build-orchestration/BO-4700-stay-in-charge/BO-4700f.yaml) and [DK-1200](../../../../acceptance-criteria/decision-kernel/DK-1200-steer-running-work/DK-1200.yaml) |
 | Supersedes this ADR? | No. ADR-085's decisions all stand, with the widenings in A2.1. |
 
 Everything here is **planned**. It covers the graph routes only.

@@ -65,7 +65,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100a-1"
+        "DK-1200a-1"
       ],
       "io_contracts": {
         "consumes": [],
@@ -201,7 +201,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100a-2"
+        "DK-1200a-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -362,7 +362,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-2"
+        "DK-1200a-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -584,7 +584,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-3"
+        "DK-1200a-3"
       ],
       "io_contracts": {
         "consumes": [
@@ -864,7 +864,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-1"
+        "DK-1200b-1"
       ],
       "io_contracts": {
         "consumes": [
@@ -1094,7 +1094,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100b-1"
+        "DK-1200b-1"
       ],
       "io_contracts": {
         "consumes": [
@@ -1420,7 +1420,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-2"
+        "DK-1200b-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -1750,7 +1750,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100b-2"
+        "DK-1200b-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -1945,7 +1945,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100c-1"
+        "DK-1200c-1"
       ],
       "io_contracts": {
         "consumes": [
@@ -2128,7 +2128,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100c-2"
+        "DK-1200c-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -2301,7 +2301,9 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-3"
+        "DK-1200b-3",
+        "DK-1200b-3-i",
+        "DK-1200b-3-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -2586,7 +2588,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-3"
+        "DK-1200b-3"
       ],
       "io_contracts": {
         "consumes": [
@@ -2907,7 +2909,7 @@
         "AgentExchange"
       ],
       "implements": [
-        "DK-1100d-1"
+        "DK-1200d-1"
       ],
       "io_contracts": {
         "consumes": [],
@@ -3037,7 +3039,7 @@
         "AgentExchange"
       ],
       "implements": [
-        "DK-1100d-1"
+        "DK-1200d-1"
       ],
       "io_contracts": {
         "consumes": [
@@ -3236,7 +3238,7 @@
         "AgentExchange"
       ],
       "implements": [
-        "DK-1100d-2"
+        "DK-1200d-2"
       ],
       "io_contracts": {
         "consumes": [
@@ -3464,7 +3466,7 @@
         "AgentExchange"
       ],
       "implements": [
-        "DK-1100d-3"
+        "DK-1200d-3"
       ],
       "io_contracts": {
         "consumes": [
@@ -3659,7 +3661,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-3-i"
+        "DK-1200a-3-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -3858,7 +3860,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-2-iv"
+        "DK-1200a-2-iv"
       ],
       "io_contracts": {
         "consumes": [
@@ -4086,7 +4088,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-2-iii"
+        "DK-1200a-2-iii"
       ],
       "io_contracts": {
         "consumes": [
@@ -4380,7 +4382,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-2-ii"
+        "DK-1200a-2-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -4601,7 +4603,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100a-3-ii"
+        "DK-1200a-3-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -4893,7 +4895,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-3-iii"
+        "DK-1200a-3-iii"
       ],
       "io_contracts": {
         "consumes": [
@@ -5113,7 +5115,7 @@
         "RunInput"
       ],
       "implements": [
-        "DK-1100a-2-i"
+        "DK-1200a-2-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -5342,8 +5344,9 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100b-4",
-        "DK-1100b-4-ii"
+        "DK-1200b-4",
+        "DK-1200b-4-ii",
+        "DK-1200b-4-iv"
       ],
       "io_contracts": {
         "consumes": [
@@ -5640,7 +5643,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-4-iii"
+        "DK-1200b-4-iii"
       ],
       "io_contracts": {
         "consumes": [
@@ -5887,7 +5890,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100b-2-i"
+        "DK-1200b-2-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -6121,7 +6124,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100c-2-i"
+        "DK-1200c-2-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -6378,7 +6381,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100b-4-i"
+        "DK-1200b-4-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -6621,8 +6624,8 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100b-1-i",
-        "DK-1100b-1-ii"
+        "DK-1200b-1-i",
+        "DK-1200b-1-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -6901,7 +6904,7 @@
         "AgentExchange"
       ],
       "implements": [
-        "DK-1100d-3-i"
+        "DK-1200d-3-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -7119,7 +7122,7 @@
         "WorkHandback"
       ],
       "implements": [
-        "DK-1100d-2-ii"
+        "DK-1200d-2-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -7405,7 +7408,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100d-3-ii"
+        "DK-1200d-3-ii"
       ],
       "io_contracts": {
         "consumes": [
@@ -7689,7 +7692,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100d-1-i"
+        "DK-1200d-1-i"
       ],
       "io_contracts": {
         "consumes": [
@@ -7925,7 +7928,7 @@
         "RunFeedbackView"
       ],
       "implements": [
-        "DK-1100d-2-i"
+        "DK-1200d-2-i"
       ],
       "io_contracts": {
         "consumes": [

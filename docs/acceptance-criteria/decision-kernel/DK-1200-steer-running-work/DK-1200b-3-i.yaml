@@ -1,0 +1,98 @@
+id: DK-1200b-3-i
+title: "Tests that are green at once let the run go on, unless new tests were asked for to show a fault"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The tests are green at once after a send-back that did not ask for proof of a fault
+    Given work was sent back to the test writer, and the send-back did not both report a fault and ask for
+      new tests,
+    When all tests pass on the present code as soon as the test writer has finished,
+    Then the run goes on instead of stopping at the test check,
+    And the send-back shows "already satisfied by the present code" as the result of the test check,
+    And the review and the check with wrong versions still run.
+depends_on:
+  - DK-1200b-3
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: Node redo-later-steps.
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: Rules 10.4 and 10.5.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+it_requirements:
+  - 'Decision of the person, 2026-12-25: if a fault was reported and new tests were asked for, at least one new
+    test must fail first (DK-1200c-2). After any other send-back, tests that are green at once are fine.'
+  - This exception holds only in a pass that a send-back started. In a first build green new tests still stop
+    at the red gate (DK-900b-1-ii).
+  - Tests that were not run, cannot be loaded or could not be judged never count as green.
+  - The verdict of the shared red check stays unchanged in the record; the route decides what follows from it.
+  - The green tests do not use up the automatic new draft of the test writer.
+  - Whatever the test check says, the review and the check with wrong versions run in the new pass.
+test_intent:
+  - clause: the run goes on instead of stopping at the test check
+    needs_test: true
+    reason: Today the run stops here, although nothing is wrong.
+  - clause: the send-back shows "already satisfied by the present code" as the result of the test check
+    needs_test: true
+    reason: The person has to tell this result apart from tests that failed first.
+  - clause: the review and the check with wrong versions still run
+    needs_test: true
+    reason: Tests that never failed prove little, so the other checks must not be skipped.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: 'For the test check of a send-back: result passed with the note "already satisfied by the present
+      code", or the result that its new tests failed first.'
+expects_from:
+  - ac_id: DK-1200b-3
+    contract: The later steps that run again in the new pass, with one result per step on the send-back.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  User decision 2026-12-25. Governs a redo after a send-back; DK-900b-1-ii (new tests green at once) governs a first build.
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-later-steps
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

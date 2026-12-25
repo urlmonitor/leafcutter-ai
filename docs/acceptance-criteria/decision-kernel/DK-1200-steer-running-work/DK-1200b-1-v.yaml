@@ -1,0 +1,79 @@
+id: DK-1200b-1-v
+title: "When an answer and a send-back arrive at the same moment, one is taken first and an approval never slips past the send-back"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given pf-20261224-3b7e waits at the approval of its requirements,
+  When the person's approval from Atlas and a send-back to the step that wrote the requirements arrive at
+    the same moment,
+  Then exactly one of these two things happens:
+    the send-back is taken first, the question closes, and the approval is refused because the question
+    is no longer open;
+    or the approval is taken first and recorded, and the send-back takes effect before the technical step
+    starts, so that the approval no longer counts,
+  And in both cases the technical step does not start, and the person is asked again for the changed
+    requirements.
+depends_on:
+  - DK-1200b-1
+  - DK-1200b-2-i
+  - DK-900f-5-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.2, 10.3 and 10.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: existing
+it_requirements:
+  - Answer and send-back use the same short lock of the run, so that one of them is first.
+  - 'A question that is closed by a send-back must be recognised as closed wherever questions are read: answering/waiting.py,
+    answering/operations.py and run_control.py know only one closing event today.'
+  - A closed question needs no answer record; it keeps its text and says why it closed.
+test_intent:
+  - clause: 'exactly one of these two things happens: the send-back is taken first, the question closes, and the
+      approval is refused because the question is no longer open; or the approval is taken first and recorded,
+      and the send-back takes effect before the technical step starts, so that the approval no longer counts'
+    needs_test: true
+    reason: The race has two allowed orders; a mixture would let old work through.
+  - clause: in both cases the technical step does not start, and the person is asked again for the changed requirements
+    needs_test: true
+    reason: An approval for requirements that are about to change must not count.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
