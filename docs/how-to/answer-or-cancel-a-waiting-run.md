@@ -66,7 +66,7 @@ Only a run that waits can be cancelled. Cancelling deletes and commits no file.
 The key is `leafcutter/answer.key` in your user configuration folder (Windows:
 `AppData\Roaming` of your profile; macOS: `~/Library/Application Support`; Linux: `~/.config`).
 It is created on first use, readable by you alone, and refused if that folder lies in the
-project, a workspace or the run location. `HOME`, `APPDATA` and `XDG_CONFIG_HOME` do not move it.
+project, a workspace or the run folder. `HOME`, `APPDATA` and `XDG_CONFIG_HOME` do not move it.
 
 ## What this does not protect against
 
