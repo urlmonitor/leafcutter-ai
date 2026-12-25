@@ -85,6 +85,7 @@ class EndReason(BaseModel):
 
 
 Channel = Literal["atlas", "terminal"]
+StartChannel = Literal["session", "atlas", "terminal"]
 
 
 class StatusChange(BaseModel):
@@ -143,6 +144,20 @@ class RunRecord(KernelModel):
     run_kind: str | None = None
     end_reason: EndReason | None = None
     last_status_change: StatusChange | None = None
+    route: str | None = None
+    subject_ids: list[str] | None = None
+    started_at: datetime | None = None
+    started_via: StartChannel | None = None
+    """What the caller's environment and arguments said; it proves nothing about who called."""
+
+    @model_serializer(mode="wrap")
+    def _omit_unstarted(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave the start fields out of a run no `run` command started, for older readers."""
+        data = handler(self)
+        for name in ("route", "subject_ids", "started_at", "started_via"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
 
 class SubmissionRecord(KernelModel):
@@ -303,6 +318,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: A started run records its route, subjects, start time and
+#   starting channel. (#DK-900e-1)
 # - 2026-12-24 23:00 [python-coder]: A failure may carry the allowance and measured size;
 #   RunRecordContended moved here from the graph runtime. (#DK-900b-2-i)
 # - 2026-12-24 [python-coder]: The record holds its last status change, so it is written in the

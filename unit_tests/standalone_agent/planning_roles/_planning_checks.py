@@ -22,8 +22,9 @@ _SCRIPTS = str(st.ROOT / "docs" / "product-truth" / "scripts")
 FLOW_PATH = "flows/plant-shop/notify.flow.json"
 NEW_SCREEN = "plant-notify"
 DECISION_FILE = "decision.json"
-#: Records of the business-analyst fixture as published before this change ('created' removed).
+#: Records of the business-analyst fixture as published before this change (every date set to one day).
 BA_FILES = ["UXP-920a-1-i.yaml", "UXP-920a-1.yaml"]
+BA_DIGEST_DAY = "2026-12-24"
 BA_DIGEST = "4488c160ea599991f7eef542b03aa3754cfc21a4bd0bb0d13d6160cfb7bcc731"
 
 
@@ -250,7 +251,10 @@ def _check_ba(out: Path, workspace: Path) -> None:
     records = {}
     for name in BA_FILES:
         records[name] = yaml.safe_load((out / name).read_text(encoding="utf-8"))
-        records[name].pop("created")
+        day = records[name].pop("created")
+        for entry in records[name]["product_truth"]:
+            assert entry["asof"] == day
+            entry["asof"] = BA_DIGEST_DAY
     text = json.dumps(records, sort_keys=True, default=str)
     assert hashlib.sha256(text.encode()).hexdigest() == BA_DIGEST, "the BA's records changed"
 

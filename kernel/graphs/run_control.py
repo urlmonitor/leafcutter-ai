@@ -1,7 +1,7 @@
 """
 MODULE: kernel.graphs.run_control
 GOAL: The run command's operations: the one command table, the run list, the status of one run
-    and the where-to-answer block.
+    and the where-to-answer block. Starting a run is kernel.graphs.worker's.
 BUSINESS CONTEXT: DK-900e-2. An agent session, Atlas and a terminal must receive the same runs in
     the same state, read from the runs' own records without starting a step or calling a model.
 ARCHITECTURE: Reads run-store files only (never checkpoints.sqlite, never LangGraph). The run root
@@ -34,7 +34,17 @@ _QUERY_TIMEOUT_SECONDS = 60
 COMMANDS: dict[str, dict[str, Any]] = {
     "list": {"help": "List every run of this project.", "arguments": []},
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
+    "run": {"help": "Start a run in its own process.", "arguments": [
+        "<route>", "[<subject-id>...]", "[--request FILE]", "[--workspace DIR]",
+        "[--started-via atlas]"]},
 }
+
+# Set by the host CLI in the processes it starts. CLAUDECODE: code.claude.com/docs/en/env-vars.
+# CODEX_THREAD_ID: openai/codex, codex-rs/protocol/src/shell_environment.rs.
+HOST_CLI_MARKERS = ("CLAUDECODE", "CODEX_THREAD_ID")
+ATLAS_START_ARGUMENTS = ("--started-via", "atlas")
+# Run ids of routes (gr-), of workflow runs (wf_) and of decision runs (run-); use fullmatch.
+RUN_ID_PATTERN = r"gr-[a-z]+(?:-[a-z]+)*-[0-9]+|wf_[0-9a-f]+-[0-9]+|run-[0-9a-f]+"
 
 _CLOSING_EVENT = "interaction.repair_exhausted"
 _NOT_WAITING = ("completed", "cancelled")
@@ -43,11 +53,12 @@ _NOT_WAITING = ("completed", "cancelled")
 class Refusal(Exception):
     """A command that cannot be served: a stable reason code and words for it."""
 
-    def __init__(self, code: str, text: str) -> None:
-        """Keep the code and text of the refusal."""
+    def __init__(self, code: str, text: str, **details: Any) -> None:
+        """Keep the code and text of the refusal and what else its reason names."""
         super().__init__(text)
         self.code = code
         self.text = text
+        self.details = details
 
 
 def atlas_can_answer(install_root: Path, run_id: str) -> bool:
@@ -291,6 +302,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
+# - 2026-12-25 [python-coder]: The `run` entry, the host-CLI markers, the Atlas arguments and
+#   the run-id pattern. (#DK-900e-1)
 # - 2026-12-24 [python-coder]: status gives the recorded last status change. (#BO-4600g-2)
 # - 2026-12-24 [python-coder]: Decision runs give name, waiting party, times, reason and
 #   history; every run directory is listed, a broken one as unreadable. (#DK-900e-2-iv)

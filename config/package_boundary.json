@@ -180,6 +180,8 @@
                 "graphs/__init__.py": "portable",
                 "graphs/cli.py": "portable",
                 "graphs/record_fields.py": "portable",
+                "graphs/routes.py": "portable",
+                "graphs/worker.py": "portable",
                 "graphs/model_step.py": "portable",
                 "graphs/model_step_settings.py": "portable",
                 "graphs/model_steps.json": "portable",
