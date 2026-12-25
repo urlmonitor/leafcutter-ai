@@ -337,7 +337,9 @@ def main(
             _drive(registry, job, install_root, run_id)
     except Exception as exc:
         logger.exception("run %s failed in its worker", run_id)
-        remedy = f"{type(exc).__name__}; read {_LOG_FILE} in the run's folder."
+        # A ValueError is a refusal whose own text tells the person what to change.
+        remedy = str(exc) if isinstance(exc, ValueError) else (
+            f"{type(exc).__name__}; read {_LOG_FILE} in the run's folder.")
         _fail(store, run_id, "worker_failed", remedy)
         return 1
     return 0

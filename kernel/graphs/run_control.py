@@ -125,9 +125,9 @@ def _state_of(record: RunRecord) -> str:
 
 
 def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
-    """Return why a run is failed, or None for every other state."""
+    """Return why a run is failed, or else how it says it ended, if it says so."""
     if state != "failed":
-        return None
+        return record.end_reason.model_dump(include={"code", "text"}) if record.end_reason else None
     failure = record.failure
     if failure is None:
         raw = record.status.value
@@ -176,7 +176,7 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
     fields: dict[str, Any] = {
         "name": record.name or record.run_id, "run_kind": record.run_kind,
         "started_at": run_facts.iso(record.created_at),
-        "branch": first_branch(workspaces), "workspaces": workspaces}
+        "branch": first_branch(workspaces) or record.branch, "workspaces": workspaces}
     if not facts.is_decision:
         state = _state_of(record)
         return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
@@ -239,7 +239,8 @@ def _step(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return {"node_id": data["node_id"], "node_kind": data.get("node_kind"),
-                "attempt": path.parent.name, "outcome": data["outcome"]}
+                "attempt": path.parent.name, "outcome": data["outcome"],
+                "seq": data.get("seq", 0)}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("cannot read step record %s: %s", path, exc)
         return {"node_id": node_id, "node_kind": None, "attempt": path.parent.name,
@@ -250,7 +251,8 @@ def _steps(run_dir: Path) -> list[dict[str, Any]]:
     """Return the step-run records of a run in the order they were written."""
     paths = sorted(run_dir.glob("*/attempt-*/result.json"),
                    key=lambda p: (p.stat().st_mtime_ns, p.as_posix()))
-    return [_step(path) for path in paths]
+    steps = sorted((_step(path) for path in paths), key=lambda step: step.get("seq", 0))
+    return [{key: value for key, value in step.items() if key != "seq"} for step in steps]
 
 
 def _pending(store: FileRunStore, run_id: str) -> list[dict[str, Any]]:

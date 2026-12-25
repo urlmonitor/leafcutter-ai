@@ -24,6 +24,7 @@ from pydantic import (
 )
 
 from kernel.contracts.base import KernelModel, utc_now
+from kernel.contracts.capability import Usage
 from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion, InteractionSubmission
 from kernel.contracts.run import MAX_EXAMPLE_RUNS, CapabilityGap, RunEvent
@@ -159,12 +160,14 @@ class RunRecord(KernelModel):
     started_at: datetime | None = None
     started_via: StartChannel | None = None
     """What the caller's environment and arguments said; it proves nothing about who called."""
+    branch: str | None = None
+    """The branch a run without a recorded workspace works on."""
 
     @model_serializer(mode="wrap")
     def _omit_unstarted(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """Leave the start fields out of a run no `run` command started, for older readers."""
         data = handler(self)
-        for name in ("route", "subject_ids", "started_at", "started_via"):
+        for name in ("route", "subject_ids", "started_at", "started_via", "branch"):
             if data.get(name) is None:
                 data.pop(name, None)
         return data
@@ -189,6 +192,39 @@ class StoredInteraction(NamedTuple):
 
     packet: HostWorkRequest | HumanQuestion
     answered: bool
+
+
+class StepRun(BaseModel):
+    """One step a route graph ran (DK-900b-1): contents of <node>/attempt-<n>/result.json."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    node_id: str
+    node_kind: Literal["model", "code", "gate"]
+    model_called: bool
+    context_tokens: int = Field(ge=0)
+    state_keys_read: list[str]
+    outcome: str
+    attempt: int = 1
+    """Which run of this node it is; the store assigns it."""
+    seq: int = 0
+    """Position in the run's step order; the store assigns it."""
+    usage: list[Usage] = Field(default_factory=list)
+    output: Any = None
+    """A model step's typed answer, so a repeated node reads it instead of calling again; a
+    code step's parsed script answer."""
+    requested_attempt: int | None = Field(default=None, ge=1)
+    """The attempt the route asked for. Unlike `attempt`, a failed run does not shift it."""
+
+    @model_serializer(mode="wrap")
+    def _omit_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave an unset output and attempt request out of the record."""
+        data = handler(self)
+        for name in ("output", "requested_attempt"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
 
 class ArtifactRef(KernelModel):
@@ -227,6 +263,12 @@ class RunStorePort(Protocol):
 
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if the run record carries a cancellation."""
+
+    def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
+        """Store a step run; return it with its attempt and position (RunNotFound if no run)."""
+
+    def read_step_runs(self, run_id: str) -> list[StepRun]:
+        """Return the step runs in the order they were appended (none for an older run)."""
 
     def append_event(self, event: RunEvent) -> None:
         """Append an event to the run's log."""
@@ -331,6 +373,7 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # - 2026-12-25 [python-coder]: A cancel records its channel. (#DK-900f-1-iv)
 # - 2026-12-25 [python-coder]: A started run records its route, subjects, start time and
 #   starting channel. (#DK-900e-1)
+# - 2026-12-25 [python-coder]: Step-run records of route graphs. (#DK-900d-1)
 # - 2026-12-24 23:00 [python-coder]: A failure may carry the allowance and measured size;
 #   RunRecordContended moved here from the graph runtime. (#DK-900b-2-i)
 # - 2026-12-24 [python-coder]: The record holds its last status change, so it is written in the

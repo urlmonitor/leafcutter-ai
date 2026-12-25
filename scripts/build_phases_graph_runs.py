@@ -59,6 +59,28 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/model_step.py",
     "kernel/graphs/model_step_settings.py",
     "kernel/graphs/model_steps.json",
+    "kernel/graphs/plan_feature.py",
+    "kernel/graphs/planning/__init__.py",
+    "kernel/graphs/planning/assignments.py",
+    "kernel/graphs/planning/author_steps.py",
+    "kernel/graphs/planning/checks/__init__.py",
+    "kernel/graphs/planning/checks/derived.py",
+    "kernel/graphs/planning/checks/index.py",
+    "kernel/graphs/planning/checks/scripts.py",
+    "kernel/graphs/planning/checks/step.py",
+    "kernel/graphs/planning/checks/tree_limits.py",
+    "kernel/graphs/planning/checks/trial_copy.py",
+    "kernel/graphs/planning/drive.py",
+    "kernel/graphs/planning/gate_steps.py",
+    "kernel/graphs/planning/graph.py",
+    "kernel/graphs/planning/models.py",
+    "kernel/graphs/planning/preflight.py",
+    "kernel/graphs/planning/request.py",
+    "kernel/graphs/planning/routing.py",
+    "kernel/graphs/planning/save_steps.py",
+    "kernel/graphs/planning/start_steps.py",
+    "kernel/graphs/planning/state.py",
+    "kernel/graphs/planning/workspace.py",
     "kernel/graphs/record_fields.py",
     "kernel/graphs/routes.py",
     "kernel/graphs/run_control.py",
@@ -302,3 +324,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-25 [DK-900g-1] Carry the graph runs in their own phase and guard the carried set and
 # the two graph pins before anything is written. The list is explicit so that a new module is a
 # visible one-line change. (#DK-900g-1)
+# 2026-12-25 [DK-900d-1] Carry the planning route. (#DK-900d-1)

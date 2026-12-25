@@ -26,11 +26,16 @@ def test_ac_triage_over_stored_features(deployed, ws, monkeypatch, capsys):
     # angle: criterion
     answer = {"route": "behavioral", "existing_acs": ["DK-700a"], "parent_l1_id": "DK-700a",
               "rationale": "Extends the standalone run.", "anomalies": []}
-    code, receipt, _, _ = real.call(
+    code, receipt, calls, _ = real.call(
         deployed, ws, st.TRIAGE,
         {"request": real.KERNEL_REQUEST, "component": "decision-kernel"},
         decision(answer), monkeypatch, capsys)
     assert_completed(code, receipt)
+    # Whole records several times the size of what the role compares are not sent.
+    records = json.loads(calls[0]["input"])["records"]
+    assert any(item["id"] == "DK-700a" and item["criteria"] for item in records)
+    assert {name for item in records for name in item} == {
+        "id", "title", "component", "level", "status", "criteria", "readiness"}
 
 
 def test_pt_classifier_accepts_a_new_entity_named_in_anomalies(deployed, ws, monkeypatch, capsys):
@@ -43,10 +48,13 @@ def test_pt_classifier_accepts_a_new_entity_named_in_anomalies(deployed, ws, mon
         "component": real.UX, "entities": ["Wishlist"], "decision": "create", "extends": None,
         "dispatch": [st.MOCK_DATA], "anomalies": ["Wishlist is not in the entity registry."],
     }
-    code, receipt, _, _ = real.call(
+    code, receipt, calls, _ = real.call(
         deployed, ws, st.CLASSIFIER, {"request": real.SHOP_REQUEST}, decision(answer),
         monkeypatch, capsys)
     assert_completed(code, receipt)
+    index = json.loads(calls[0]["input"])["index"]
+    assert index["artifacts"], "the stored artifacts did not reach the role"
+    assert set(index) <= {"entity_registry", "by_component", "by_entity", "artifacts"}
 
 
 def test_mock_data_author_grows_the_stored_catalog(deployed, ws, monkeypatch, capsys):
