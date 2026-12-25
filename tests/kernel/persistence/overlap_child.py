@@ -19,6 +19,7 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from unittest import mock
 
 from kernel.graphs import cli, runtime
 from kernel.persistence.base import RunRecord
@@ -33,8 +34,7 @@ def wait_for_file(path: Path, process: subprocess.Popen[str] | None = None) -> N
     """Return once the file exists; fail if its writer has ended or nothing happens."""
     deadline = time.monotonic() + HANG_SECONDS
     while not path.exists():
-        ended = process is not None and process.poll() is not None
-        if ended and not path.exists():
+        if process is not None and process.poll() is not None and not path.exists():
             _, err = process.communicate()
             raise AssertionError(f"the process ended before {path.name}: {err}")
         if time.monotonic() > deadline:
@@ -61,7 +61,8 @@ def install_gate(gate: Path, label: str, run_id: str,
         wait_for_file(gate / f"{label}.go")
         return written
 
-    FileRunStore.compare_and_update = gated
+    # Never stopped: the gate holds for the rest of this child process.
+    mock.patch.object(FileRunStore, "compare_and_update", gated).start()
 
 
 def spawn(gate: Path, label: str, run_id: str, *args: str) -> subprocess.Popen[str]:
