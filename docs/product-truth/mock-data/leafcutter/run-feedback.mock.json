@@ -1,0 +1,3561 @@
+{
+  "id": "leafcutter/run-feedback",
+  "component": "decision-kernel",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 3,
+  "shape_version": 2,
+  "reusable": true,
+  "realization": "spec",
+  "tags": [
+    "langgraph",
+    "run-feedback",
+    "run-input",
+    "send-back",
+    "redo",
+    "retest",
+    "agent-questions",
+    "round-limit",
+    "atlas",
+    "terminal",
+    "dk-900",
+    "bo-4600"
+  ],
+  "used_by": {
+    "mockups": [],
+    "tests": [],
+    "flows": []
+  },
+  "invariants": [
+    "Every run_id resolves to a RunFeedbackView.id; its input_ids, handback_ids and exchange_ids list exactly the records of that run that were not refused; every step id is a step of that run",
+    "counts_as_approval is false on every RunInput, WorkHandback and AgentExchange: approvals and gate answers come only from a person through the answer path (ADR-085 3.1)",
+    "RunInput.state == used iff used_by_step_id, used_at and order_in_step are set; used_at is later than given_at, because no running step is interrupted",
+    "RunInput.for_step_id set and state used implies used_by_step_id == for_step_id; inputs that reach one step together keep the order given",
+    "step_start_tokens <= allowance_tokens, except on a waiting RunInput with reason_code context_over_allowance: there no model was called and the run is failed and restartable",
+    "A refused RunInput or WorkHandback has a reason_code and a detail, changes nothing and is not listed on the run",
+    "WorkHandback.to_step_id is an agent step before the furthest step reached; feedback is empty only on a refusal with reason_code feedback_missing",
+    "WorkHandback.later_steps is, unless refused, every step after to_step_id up to furthest_step_before, in the route's order: none is skipped silently",
+    "WorkHandback.sent_by == agent implies round and round_limit are set; round > round_limit implies state person_asked and takes_effect_at null; both are null for a person or on a refusal",
+    "WorkHandback.state == finished implies no later step is pending; write_new_tests is true iff new_tests is non-empty",
+    "WorkHandback.write_new_tests with every new test passing before the fix implies state person_asked and the coder step still pending",
+    "AgentExchange.rounds has at most round_limit entries, asked_by_role != answered_by_role; person_question is set iff the rounds were used up; state person_asked iff that question is still open",
+    "RunFeedbackView.offers.give_input is disabled iff the run is completed or cancelled; offers.send_back is disabled iff the run is completed or cancelled or no agent step has status done; send_back.target_step_ids are the agent steps with status done, and empty when send_back is disabled",
+    "RunFeedbackView.steps[].status == to_be_redone implies passes >= 1 and an accepted WorkHandback of the run"
+  ],
+  "entities": {
+    "RunFeedbackView": {
+      "fields": {
+        "id": "string: run id, as in the run list",
+        "route": "enum: build_run | plan_feature",
+        "subject": "string: what the run works on",
+        "status": "enum: running | waiting_human | waiting_host | completed | failed | cancelled: the six run states of DK-900e-2; feedback adds no seventh state",
+        "markers": "[enum: pausing | paused]: as in ADR-085 6.1",
+        "as_of": "ISO-8601 UTC: the moment this record shows",
+        "current_step_id": "string | null: null once the run has ended",
+        "waiting_for": "string | null: in plain words",
+        "failure": "{node, code, restartable, detail} | null: short form of the run's open failure",
+        "steps": "[{id, label, actor_kind: human|llm|deterministic, role, status: done|running|waiting_human|failed|pending|to_be_redone, passes}]: passes counts how often the step has started; to_be_redone = ran before and must run again after a send-back",
+        "branch": "string",
+        "pr_number": "integer | null",
+        "offers": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal and Atlas may offer now; the targets are the finished agent steps",
+        "input_ids": "[RunInput.id]: accepted inputs only",
+        "handback_ids": "[WorkHandback.id]: accepted send-backs only",
+        "exchange_ids": "[AgentExchange.id]"
+      },
+      "records": [
+        {
+          "id": "gr-build-0321",
+          "route": "build_run",
+          "subject": "Postcode check at checkout",
+          "status": "completed",
+          "markers": [],
+          "as_of": "2026-12-24T11:20:00Z",
+          "current_step_id": null,
+          "waiting_for": null,
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            }
+          ],
+          "branch": "ac/postcode-check",
+          "pr_number": 1702,
+          "offers": {
+            "give_input": {
+              "enabled": false,
+              "disabled_reason": "The run has ended. Start a new run instead."
+            },
+            "send_back": {
+              "enabled": false,
+              "target_step_ids": [],
+              "disabled_reason": "The run has ended. Start a new run instead."
+            }
+          },
+          "input_ids": [
+            "ri-01",
+            "ri-02",
+            "ri-03"
+          ],
+          "handback_ids": [
+            "wh-02"
+          ],
+          "exchange_ids": [
+            "ax-01"
+          ]
+        },
+        {
+          "id": "gr-build-0323",
+          "route": "build_run",
+          "subject": "Low-stock note in the basket",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T13:05:00Z",
+          "current_step_id": "watch_merge",
+          "waiting_for": "you: merge pull request 1704?",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "waiting_human",
+              "passes": 2
+            }
+          ],
+          "branch": "ac/basket-low-stock-note",
+          "pr_number": 1704,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests",
+                "implement",
+                "review",
+                "prepare_wrong_versions"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [
+            "wh-01"
+          ],
+          "exchange_ids": [
+            "ax-05"
+          ]
+        },
+        {
+          "id": "gr-build-0324",
+          "route": "build_run",
+          "subject": "Delivery fee on small orders",
+          "status": "running",
+          "markers": [],
+          "as_of": "2026-12-24T14:12:00Z",
+          "current_step_id": "write_failing_tests",
+          "waiting_for": "the test writer to correct one test",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "running",
+              "passes": 2
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/delivery-fee",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": false,
+              "target_step_ids": [],
+              "disabled_reason": "The earlier agent steps are already being redone."
+            }
+          },
+          "input_ids": [
+            "ri-11"
+          ],
+          "handback_ids": [
+            "wh-03"
+          ],
+          "exchange_ids": [
+            "ax-03"
+          ]
+        },
+        {
+          "id": "gr-build-0325",
+          "route": "build_run",
+          "subject": "Plant care reminder by e-mail",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T15:17:00Z",
+          "current_step_id": "review",
+          "waiting_for": "you: the review and the coder do not agree after 3 rounds",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 4
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 4
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "waiting_human",
+              "passes": 4
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/care-reminder-mail",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests",
+                "implement"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [
+            "wh-04",
+            "wh-05",
+            "wh-13",
+            "wh-06"
+          ],
+          "exchange_ids": []
+        },
+        {
+          "id": "gr-build-0326",
+          "route": "build_run",
+          "subject": "Discount code at checkout",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T15:31:00Z",
+          "current_step_id": "implement",
+          "waiting_for": "you: may a discount code cover the delivery fee?",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "waiting_human",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/discount-code",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [],
+          "exchange_ids": [
+            "ax-04"
+          ]
+        },
+        {
+          "id": "gr-build-0327",
+          "route": "build_run",
+          "subject": "Basket keeps its items after sign-in",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T16:10:00Z",
+          "current_step_id": "red_gate",
+          "waiting_for": "you: the new tests already pass, so the spot could not be shown to be broken",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 3
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "waiting_human",
+              "passes": 3
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/basket-after-sign-in",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [
+            "wh-07"
+          ],
+          "exchange_ids": []
+        },
+        {
+          "id": "gr-build-0328",
+          "route": "build_run",
+          "subject": "Gift message on the order",
+          "status": "failed",
+          "markers": [],
+          "as_of": "2026-12-24T16:25:00Z",
+          "current_step_id": "implement",
+          "waiting_for": "you: raise the allowance or shorten the input, then resume",
+          "failure": {
+            "node": "implement",
+            "code": "context_over_allowance",
+            "restartable": true,
+            "detail": "The step may start with 40000 tokens and would have started with 46200, of which 9100 are your input. No model was called."
+          },
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "failed",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/gift-message",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [
+            "ri-08"
+          ],
+          "handback_ids": [],
+          "exchange_ids": []
+        },
+        {
+          "id": "gr-build-0329",
+          "route": "build_run",
+          "subject": "Order confirmation by e-mail",
+          "status": "running",
+          "markers": [],
+          "as_of": "2026-12-24T16:41:00Z",
+          "current_step_id": "review",
+          "waiting_for": "the running review to finish, then the work goes back to the coder",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "running",
+              "passes": 1
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/order-confirmation-mail",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests",
+                "implement"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [
+            "wh-08"
+          ],
+          "exchange_ids": []
+        },
+        {
+          "id": "gr-build-0330",
+          "route": "build_run",
+          "subject": "Restock notice",
+          "status": "running",
+          "markers": [],
+          "as_of": "2026-12-24T16:52:00Z",
+          "current_step_id": "implement",
+          "waiting_for": "the test writer to answer the coder's question",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "running",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/restock-notice",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [
+            "ri-04"
+          ],
+          "handback_ids": [],
+          "exchange_ids": [
+            "ax-06"
+          ]
+        },
+        {
+          "id": "gr-build-0331",
+          "route": "build_run",
+          "subject": "Order history page",
+          "status": "waiting_human",
+          "markers": [
+            "paused"
+          ],
+          "as_of": "2026-12-24T17:03:00Z",
+          "current_step_id": "review",
+          "waiting_for": "you: paused by you; resume with leafcutter resume gr-build-0331",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/order-history",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests",
+                "implement"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [
+            "ri-09"
+          ],
+          "handback_ids": [],
+          "exchange_ids": []
+        },
+        {
+          "id": "gr-build-0332",
+          "route": "build_run",
+          "subject": "Description text on plant photos",
+          "status": "completed",
+          "markers": [],
+          "as_of": "2026-12-24T12:44:00Z",
+          "current_step_id": null,
+          "waiting_for": null,
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            }
+          ],
+          "branch": "ac/plant-photo-text",
+          "pr_number": 1703,
+          "offers": {
+            "give_input": {
+              "enabled": false,
+              "disabled_reason": "The run has ended. Start a new run instead."
+            },
+            "send_back": {
+              "enabled": false,
+              "target_step_ids": [],
+              "disabled_reason": "The run has ended. Start a new run instead."
+            }
+          },
+          "input_ids": [
+            "ri-10"
+          ],
+          "handback_ids": [],
+          "exchange_ids": [
+            "ax-02"
+          ]
+        },
+        {
+          "id": "gr-build-0333",
+          "route": "build_run",
+          "subject": "Invoice number format",
+          "status": "failed",
+          "markers": [],
+          "as_of": "2026-12-24T17:20:00Z",
+          "current_step_id": "implement",
+          "waiting_for": "you: make the provider available, then resume",
+          "failure": {
+            "node": "implement",
+            "code": "provider_unavailable",
+            "restartable": true,
+            "detail": "The test writer could not be started to answer the coder's question. The question is kept."
+          },
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "failed",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/invoice-number",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [],
+          "exchange_ids": [
+            "ax-07"
+          ]
+        },
+        {
+          "id": "gr-build-0334",
+          "route": "build_run",
+          "subject": "Returns form",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T17:32:00Z",
+          "current_step_id": "implement",
+          "waiting_for": "you: redraft or cancel; the coder asked a role this install does not have",
+          "failure": null,
+          "steps": [
+            {
+              "id": "assemble_context",
+              "label": "Collect what the step needs",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "write_failing_tests",
+              "label": "Write failing tests",
+              "actor_kind": "llm",
+              "role": "test-writer",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "red_gate",
+              "label": "Check that the new tests fail first",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "implement",
+              "label": "Write the code",
+              "actor_kind": "llm",
+              "role": "python-coder",
+              "status": "waiting_human",
+              "passes": 1
+            },
+            {
+              "id": "green_gate",
+              "label": "Check that all tests pass",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "review",
+              "label": "Review the change",
+              "actor_kind": "llm",
+              "role": "pr-reviewer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "changelog_entry",
+              "label": "Write the changelog entry",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "stage_knowledge",
+              "label": "Keep what was learned",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "prepare_wrong_versions",
+              "label": "Prepare wrong versions",
+              "actor_kind": "llm",
+              "role": "test-breaker",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "wrong_version_check",
+              "label": "Check that the tests catch the wrong versions",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "mark_done",
+              "label": "Mark the requirement done",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "commit",
+              "label": "Commit",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "catch_up_with_main",
+              "label": "Catch up with main",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "push",
+              "label": "Push and open the pull request",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "watch_merge",
+              "label": "Watch checks and merge",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/returns-form",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "write_failing_tests"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [],
+          "handback_ids": [],
+          "exchange_ids": [
+            "ax-08"
+          ]
+        },
+        {
+          "id": "pf-20261224-3b7e",
+          "route": "plan_feature",
+          "subject": "Customers can change the delivery date",
+          "status": "waiting_human",
+          "markers": [],
+          "as_of": "2026-12-24T17:45:00Z",
+          "current_step_id": "gate-ba",
+          "waiting_for": "you: approve, edit or cancel the requirements",
+          "failure": null,
+          "steps": [
+            {
+              "id": "ensure-workspace",
+              "label": "Get the workspace",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "triage-request",
+              "label": "Sort the request",
+              "actor_kind": "llm",
+              "role": "ac-triage",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "classify-product-truth",
+              "label": "Decide which product truth is needed",
+              "actor_kind": "llm",
+              "role": "pt-classifier",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "author-po",
+              "label": "Write the goals",
+              "actor_kind": "llm",
+              "role": "product-owner",
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "gate-po",
+              "label": "You approve the goals",
+              "actor_kind": "human",
+              "role": null,
+              "status": "done",
+              "passes": 1
+            },
+            {
+              "id": "author-ba",
+              "label": "Write the requirements",
+              "actor_kind": "llm",
+              "role": "business-analyst",
+              "status": "done",
+              "passes": 2
+            },
+            {
+              "id": "gate-ba",
+              "label": "You approve the requirements",
+              "actor_kind": "human",
+              "role": null,
+              "status": "waiting_human",
+              "passes": 2
+            },
+            {
+              "id": "author-itpo",
+              "label": "Add the technical part",
+              "actor_kind": "llm",
+              "role": "it-po",
+              "status": "to_be_redone",
+              "passes": 1
+            },
+            {
+              "id": "rule-check-itpo",
+              "label": "Check the record rules",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "design-tests",
+              "label": "Design the tests",
+              "actor_kind": "llm",
+              "role": "test-designer",
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "final-gate",
+              "label": "You approve everything",
+              "actor_kind": "human",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "approve-acs",
+              "label": "Record the approval",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            },
+            {
+              "id": "deliver-branch",
+              "label": "Deliver the branch",
+              "actor_kind": "deterministic",
+              "role": null,
+              "status": "pending",
+              "passes": 0
+            }
+          ],
+          "branch": "ac/change-delivery-date",
+          "pr_number": null,
+          "offers": {
+            "give_input": {
+              "enabled": true,
+              "disabled_reason": null
+            },
+            "send_back": {
+              "enabled": true,
+              "target_step_ids": [
+                "triage-request",
+                "classify-product-truth",
+                "author-po",
+                "author-ba"
+              ],
+              "disabled_reason": null
+            }
+          },
+          "input_ids": [
+            "ri-05",
+            "ri-06",
+            "ri-07"
+          ],
+          "handback_ids": [
+            "wh-09"
+          ],
+          "exchange_ids": []
+        }
+      ]
+    },
+    "RunInput": {
+      "fields": {
+        "id": "string: ri-NN",
+        "run_id": "RunFeedbackView.id",
+        "text": "string: word for word as given",
+        "given_by": "enum: person | agent",
+        "role_or_name": "string: display name, never proof of a person",
+        "channel": "enum: atlas | terminal | session | host_node: as verified by the runner (ADR-085 3.2)",
+        "given_at": "ISO-8601 UTC",
+        "during_step_id": "string | null: where the run was; null after its end",
+        "for_step_id": "string | null: a chosen later step; null = the next agent step",
+        "state": "enum: waiting | used | not_used (the run ended first) | refused",
+        "used_by_step_id": "string | null: the step that started with it",
+        "used_at": "ISO-8601 UTC | null: start of that step",
+        "order_in_step": "integer | null: 1..n when several inputs reach one step, in the order given",
+        "tokens": "integer: size of the text; 0 when refused",
+        "step_start_tokens": "integer | null: everything the step started with, or would have started with",
+        "allowance_tokens": "integer: the step's allowance (DK-900b-2)",
+        "counts_as_approval": "boolean: always false; an input never answers a question",
+        "reason_code": "string | null: PROPOSED codes, except where an AC names one",
+        "detail": "string | null: plain words"
+      },
+      "records": [
+        {
+          "id": "ri-01",
+          "run_id": "gr-build-0321",
+          "text": "Please also accept postcodes with a space at the end. Customers often copy them from an e-mail.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "given_at": "2026-12-24T10:04:30Z",
+          "during_step_id": "implement",
+          "for_step_id": null,
+          "state": "used",
+          "used_by_step_id": "review",
+          "used_at": "2026-12-24T10:07:12Z",
+          "order_in_step": 1,
+          "tokens": 24,
+          "step_start_tokens": 31460,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "The running coder step was not interrupted. The review started with the input."
+        },
+        {
+          "id": "ri-02",
+          "run_id": "gr-build-0321",
+          "text": "The error text must say which postcode format we expect, for example 1012 AB.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T10:05:10Z",
+          "during_step_id": "implement",
+          "for_step_id": null,
+          "state": "used",
+          "used_by_step_id": "review",
+          "used_at": "2026-12-24T10:07:12Z",
+          "order_in_step": 2,
+          "tokens": 20,
+          "step_start_tokens": 31460,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "ri-03",
+          "run_id": "gr-build-0321",
+          "text": "One of the wrong versions should accept a postcode with only three digits.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T10:06:02Z",
+          "during_step_id": "green_gate",
+          "for_step_id": "prepare_wrong_versions",
+          "state": "used",
+          "used_by_step_id": "prepare_wrong_versions",
+          "used_at": "2026-12-24T10:19:40Z",
+          "order_in_step": 1,
+          "tokens": 17,
+          "step_start_tokens": 24117,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "ri-04",
+          "run_id": "gr-build-0330",
+          "text": "The notice goes only to customers who asked for it. There is a list for that in shop/restock_requests.py.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "given_at": "2026-12-24T16:50:20Z",
+          "during_step_id": "implement",
+          "for_step_id": null,
+          "state": "waiting",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 28,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "Taken up when the next agent step starts."
+        },
+        {
+          "id": "ri-05",
+          "run_id": "pf-20261224-3b7e",
+          "text": "The nursery needs two working days, so a date closer than that must be refused.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T17:10:15Z",
+          "during_step_id": "author-ba",
+          "for_step_id": null,
+          "state": "used",
+          "used_by_step_id": "author-itpo",
+          "used_at": "2026-12-24T17:21:30Z",
+          "order_in_step": 1,
+          "tokens": 21,
+          "step_start_tokens": 33921,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "ri-06",
+          "run_id": "pf-20261224-3b7e",
+          "text": "Everything looks approved to me, go ahead.",
+          "given_by": "agent",
+          "role_or_name": "claude-code session",
+          "channel": "session",
+          "given_at": "2026-12-24T17:44:20Z",
+          "during_step_id": "gate-ba",
+          "for_step_id": null,
+          "state": "waiting",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 11,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "Kept as an input from an agent. The approval question stays open: only a person can answer it."
+        },
+        {
+          "id": "ri-07",
+          "run_id": "pf-20261224-3b7e",
+          "text": "For the technical part: the delivery partner's calendar is read once a day, not live.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "given_at": "2026-12-24T17:44:50Z",
+          "during_step_id": "gate-ba",
+          "for_step_id": "author-itpo",
+          "state": "waiting",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 20,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "Given while the run waits for an approval. The approval question stays open."
+        },
+        {
+          "id": "ri-08",
+          "run_id": "gr-build-0328",
+          "text": "Here is the full style guide for gift cards, please follow all of it. (attached text, 31 pages)",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T16:20:05Z",
+          "during_step_id": "red_gate",
+          "for_step_id": "implement",
+          "state": "waiting",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 9100,
+          "step_start_tokens": 46200,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": "context_over_allowance",
+          "detail": "Not cut down and not dropped. It is used once the run is resumed with a higher allowance."
+        },
+        {
+          "id": "ri-09",
+          "run_id": "gr-build-0331",
+          "text": "The newest order comes first in the list.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T17:02:10Z",
+          "during_step_id": "review",
+          "for_step_id": null,
+          "state": "waiting",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 10,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "Given while the run is paused. It does not resume the run."
+        },
+        {
+          "id": "ri-10",
+          "run_id": "gr-build-0332",
+          "text": "Keep the descriptions under 120 characters.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "given_at": "2026-12-24T12:43:10Z",
+          "during_step_id": "watch_merge",
+          "for_step_id": null,
+          "state": "not_used",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 9,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": "run_ended_first",
+          "detail": "No agent step came after this input. The run's report names it as not used."
+        },
+        {
+          "id": "ri-11",
+          "run_id": "gr-build-0324",
+          "text": "The free delivery limit of 50 euros counts the plants only, not the gift wrap.",
+          "given_by": "agent",
+          "role_or_name": "python-coder",
+          "channel": "host_node",
+          "given_at": "2026-12-24T14:09:40Z",
+          "during_step_id": "implement",
+          "for_step_id": "write_failing_tests",
+          "state": "used",
+          "used_by_step_id": "write_failing_tests",
+          "used_at": "2026-12-24T14:10:05Z",
+          "order_in_step": 1,
+          "tokens": 19,
+          "step_start_tokens": 24310,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "ri-12",
+          "run_id": "gr-build-0321",
+          "text": "Also check Belgian postcodes.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T11:32:00Z",
+          "during_step_id": null,
+          "for_step_id": null,
+          "state": "refused",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 0,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": "run_ended",
+          "detail": "The run has ended. Start a new run for this."
+        },
+        {
+          "id": "ri-13",
+          "run_id": "gr-build-0329",
+          "text": "   ",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "given_at": "2026-12-24T16:39:00Z",
+          "during_step_id": "review",
+          "for_step_id": null,
+          "state": "refused",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 0,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": "empty_input",
+          "detail": "An input needs text."
+        },
+        {
+          "id": "ri-14",
+          "run_id": "gr-build-0329",
+          "text": "Name the delivery address in the e-mail.",
+          "given_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "given_at": "2026-12-24T16:39:30Z",
+          "during_step_id": "review",
+          "for_step_id": "implement",
+          "state": "refused",
+          "used_by_step_id": null,
+          "used_at": null,
+          "order_in_step": null,
+          "tokens": 0,
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "counts_as_approval": false,
+          "reason_code": "step_already_finished",
+          "detail": "The coder step has already finished. Send the work back to it with this text instead."
+        }
+      ]
+    },
+    "WorkHandback": {
+      "fields": {
+        "id": "string: wh-NN",
+        "run_id": "RunFeedbackView.id",
+        "sent_by": "enum: person | agent",
+        "role_or_name": "string: display name or agent role",
+        "channel": "enum: atlas | terminal | host_node",
+        "from_step_id": "string | null: where the run was; null after its end",
+        "to_step_id": "string: the earlier step that gets the work",
+        "feedback": "string: word for word",
+        "spot": "{path, place, seen, expected} | null: the exact spot that does not work",
+        "write_new_tests": "boolean: new tests are asked for",
+        "new_tests": "[{path, name, before_fix: failed|passed, after_fix: passed|failed|null}]",
+        "sent_at": "ISO-8601 UTC",
+        "state": "enum: waiting (a running step finishes first) | running | finished | person_asked | refused",
+        "takes_effect_at": "ISO-8601 UTC | null: start of the step that gets the work",
+        "settled_at": "ISO-8601 UTC | null",
+        "round": "integer | null: agents only, counted per pair of steps in one run",
+        "round_limit": "integer | null: agents only; 3 (decided by the user, 2026-12-25), then the person is asked; a person has no limit",
+        "furthest_step_before": "string | null: how far the run had come",
+        "later_steps": "[{step_id, again: redone|checked|asked, result: pending|passed|failed|sent_back|waiting_human, note}]: every step after the target that had already been reached, in order",
+        "step_start_tokens": "integer | null: start of the step that gets the work",
+        "allowance_tokens": "integer",
+        "done_mark": "{before, while_redoing, after} | null: null when the requirement was not marked done yet",
+        "commit": "string | null: new commit",
+        "pr_effect": "string | null",
+        "exchange_id": "AgentExchange.id | null: the question that led to it",
+        "counts_as_approval": "boolean: always false",
+        "reason_code": "string | null: PROPOSED codes, except all_new_tests_green_at_baseline (DK-900b-1-ii)",
+        "detail": "string | null: plain words"
+      },
+      "records": [
+        {
+          "id": "wh-01",
+          "run_id": "gr-build-0323",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "from_step_id": "watch_merge",
+          "to_step_id": "write_failing_tests",
+          "feedback": "This spot does not work: with exactly 5 plants left the basket shows no low-stock note. Please test it again and write new tests.",
+          "spot": {
+            "path": "shop/basket_note.py",
+            "place": "low_stock_note(), the comparison with 5",
+            "seen": "5 plants left: no note",
+            "expected": "5 plants left: 'Only 5 left'"
+          },
+          "write_new_tests": true,
+          "new_tests": [
+            {
+              "path": "unit_tests/test_basket_note.py",
+              "name": "test_note_shows_at_exactly_five_left",
+              "before_fix": "failed",
+              "after_fix": "passed"
+            },
+            {
+              "path": "unit_tests/test_basket_note.py",
+              "name": "test_no_note_at_six_left",
+              "before_fix": "passed",
+              "after_fix": "passed"
+            }
+          ],
+          "sent_at": "2026-12-24T12:10:00Z",
+          "state": "finished",
+          "takes_effect_at": "2026-12-24T12:10:02Z",
+          "settled_at": "2026-12-24T13:05:00Z",
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": "watch_merge",
+          "later_steps": [
+            {
+              "step_id": "red_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": "One of the 2 new tests fails on the present code, so the spot is really broken."
+            },
+            {
+              "step_id": "implement",
+              "again": "redone",
+              "result": "passed",
+              "note": "The comparison now includes 5."
+            },
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "changelog_entry",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "stage_knowledge",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "prepare_wrong_versions",
+              "again": "redone",
+              "result": "passed",
+              "note": "A wrong version that leaves out 5 was added."
+            },
+            {
+              "step_id": "wrong_version_check",
+              "again": "checked",
+              "result": "passed",
+              "note": "The new tests catch it."
+            },
+            {
+              "step_id": "mark_done",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "commit",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "catch_up_with_main",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "push",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "watch_merge",
+              "again": "redone",
+              "result": "waiting_human",
+              "note": "The merge question is asked again for the new commit. The earlier question can no longer be answered."
+            }
+          ],
+          "step_start_tokens": 26800,
+          "allowance_tokens": 40000,
+          "done_mark": {
+            "before": "done",
+            "while_redoing": "withdrawn",
+            "after": "done"
+          },
+          "commit": "b83e5d1",
+          "pr_effect": "New commit on pull request 1704. No second pull request.",
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "wh-02",
+          "run_id": "gr-build-0321",
+          "sent_by": "agent",
+          "role_or_name": "pr-reviewer",
+          "channel": "host_node",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "A postcode with a space at the end is still refused. Strip the spaces before the check in shop/postcode_check.py.",
+          "spot": {
+            "path": "shop/postcode_check.py",
+            "place": "is_valid_postcode()",
+            "seen": "'1012 AB ' is refused",
+            "expected": "'1012 AB ' is accepted"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T10:09:30Z",
+          "state": "finished",
+          "takes_effect_at": "2026-12-24T10:09:31Z",
+          "settled_at": "2026-12-24T10:16:50Z",
+          "round": 1,
+          "round_limit": 3,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "passed",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 34150,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "The reviewer passed on the person's input ri-01. The second review approved the change."
+        },
+        {
+          "id": "wh-03",
+          "run_id": "gr-build-0324",
+          "sent_by": "agent",
+          "role_or_name": "python-coder",
+          "channel": "host_node",
+          "from_step_id": "implement",
+          "to_step_id": "write_failing_tests",
+          "feedback": "test_fee_is_charged_below_limit expects no fee at 49 euros. The requirement says free delivery starts at 50 euros. Please correct this test.",
+          "spot": {
+            "path": "unit_tests/test_delivery_fee.py",
+            "place": "test_fee_is_charged_below_limit",
+            "seen": "expects 0 euros at 49 euros",
+            "expected": "expects 4.95 euros at 49 euros"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T14:10:00Z",
+          "state": "running",
+          "takes_effect_at": "2026-12-24T14:10:05Z",
+          "settled_at": null,
+          "round": 1,
+          "round_limit": 3,
+          "furthest_step_before": "implement",
+          "later_steps": [
+            {
+              "step_id": "red_gate",
+              "again": "checked",
+              "result": "pending",
+              "note": null
+            },
+            {
+              "step_id": "implement",
+              "again": "redone",
+              "result": "pending",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 24310,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": "ax-03",
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "The coder never changes the test itself."
+        },
+        {
+          "id": "wh-04",
+          "run_id": "gr-build-0325",
+          "sent_by": "agent",
+          "role_or_name": "pr-reviewer",
+          "channel": "host_node",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The reminder is sent again when the job runs twice on one day. Remember what was sent.",
+          "spot": {
+            "path": "shop/care_reminder.py",
+            "place": "send_due_reminders()",
+            "seen": "two mails on one day",
+            "expected": "one mail on one day"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T14:31:00Z",
+          "state": "finished",
+          "takes_effect_at": "2026-12-24T14:31:01Z",
+          "settled_at": "2026-12-24T14:43:00Z",
+          "round": 1,
+          "round_limit": 3,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "sent_back",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 35200,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "wh-05",
+          "run_id": "gr-build-0325",
+          "sent_by": "agent",
+          "role_or_name": "pr-reviewer",
+          "channel": "host_node",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The date is now kept, but in the web server's memory. After a restart the reminder is sent twice.",
+          "spot": {
+            "path": "shop/care_reminder.py",
+            "place": "send_due_reminders()",
+            "seen": "two mails on one day",
+            "expected": "one mail on one day"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T14:46:00Z",
+          "state": "finished",
+          "takes_effect_at": "2026-12-24T14:46:01Z",
+          "settled_at": "2026-12-24T14:58:00Z",
+          "round": 2,
+          "round_limit": 3,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "sent_back",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 36900,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "wh-13",
+          "run_id": "gr-build-0325",
+          "sent_by": "agent",
+          "role_or_name": "pr-reviewer",
+          "channel": "host_node",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The date is now in a temporary file that is deleted with every update of the shop. After an update the reminder is sent twice.",
+          "spot": {
+            "path": "shop/care_reminder.py",
+            "place": "send_due_reminders()",
+            "seen": "two mails on one day",
+            "expected": "one mail on one day"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T15:01:40Z",
+          "state": "finished",
+          "takes_effect_at": "2026-12-24T15:01:41Z",
+          "settled_at": "2026-12-24T15:13:40Z",
+          "round": 3,
+          "round_limit": 3,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "passed",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "sent_back",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 38500,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": null
+        },
+        {
+          "id": "wh-06",
+          "run_id": "gr-build-0325",
+          "sent_by": "agent",
+          "role_or_name": "pr-reviewer",
+          "channel": "host_node",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The date is now in a file that two servers do not share, so two mails are still possible.",
+          "spot": {
+            "path": "shop/care_reminder.py",
+            "place": "send_due_reminders()",
+            "seen": "two mails with two servers",
+            "expected": "one mail on one day"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T15:16:40Z",
+          "state": "person_asked",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": 4,
+          "round_limit": 3,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "pending",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "pending",
+              "note": null
+            }
+          ],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": "round_limit_reached",
+          "detail": "Three rounds between review and coder are used up. Nothing is redone until you decide: send it back once more, accept the change as it is, or cancel the run."
+        },
+        {
+          "id": "wh-07",
+          "run_id": "gr-build-0327",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "from_step_id": "review",
+          "to_step_id": "write_failing_tests",
+          "feedback": "After signing in, my basket was empty. Please test this again and write new tests.",
+          "spot": {
+            "path": "shop/basket.py",
+            "place": "merge_after_sign_in()",
+            "seen": "empty basket after sign-in",
+            "expected": "the plants from before sign-in are still there"
+          },
+          "write_new_tests": true,
+          "new_tests": [
+            {
+              "path": "unit_tests/test_basket.py",
+              "name": "test_basket_is_kept_after_sign_in",
+              "before_fix": "passed",
+              "after_fix": null
+            },
+            {
+              "path": "unit_tests/test_basket.py",
+              "name": "test_basket_is_kept_when_account_basket_is_empty",
+              "before_fix": "passed",
+              "after_fix": null
+            }
+          ],
+          "sent_at": "2026-12-24T15:50:00Z",
+          "state": "person_asked",
+          "takes_effect_at": "2026-12-24T15:52:30Z",
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "red_gate",
+              "again": "checked",
+              "result": "failed",
+              "note": null
+            },
+            {
+              "step_id": "implement",
+              "again": "redone",
+              "result": "pending",
+              "note": null
+            },
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "pending",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "pending",
+              "note": null
+            }
+          ],
+          "step_start_tokens": 27350,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": "all_new_tests_green_at_baseline",
+          "detail": "The new tests already pass, also after the one automatic redraft (DK-900b-1-ii), so they do not show the fault. The coder is not started. You are asked for more detail."
+        },
+        {
+          "id": "wh-08",
+          "run_id": "gr-build-0329",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "The e-mail shows the price without the delivery fee. Please show both.",
+          "spot": {
+            "path": "shop/order_mail.py",
+            "place": "price table",
+            "seen": "34 euros",
+            "expected": "34 euros and 4.95 euros delivery"
+          },
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T16:40:10Z",
+          "state": "waiting",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": "review",
+          "later_steps": [
+            {
+              "step_id": "green_gate",
+              "again": "checked",
+              "result": "pending",
+              "note": null
+            },
+            {
+              "step_id": "review",
+              "again": "redone",
+              "result": "pending",
+              "note": null
+            }
+          ],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "The running review finishes first. Then the coder starts with this feedback."
+        },
+        {
+          "id": "wh-09",
+          "run_id": "pf-20261224-3b7e",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "from_step_id": "author-itpo",
+          "to_step_id": "author-ba",
+          "feedback": "It is missing what happens when the parcel has already left. Please add that case.",
+          "spot": null,
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T17:24:00Z",
+          "state": "running",
+          "takes_effect_at": "2026-12-24T17:27:10Z",
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": "author-itpo",
+          "later_steps": [
+            {
+              "step_id": "gate-ba",
+              "again": "asked",
+              "result": "waiting_human",
+              "note": "The earlier approval no longer counts, because the requirements changed. You are asked again."
+            },
+            {
+              "step_id": "author-itpo",
+              "again": "redone",
+              "result": "pending",
+              "note": "Runs again after your approval."
+            }
+          ],
+          "step_start_tokens": 38200,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": null,
+          "detail": "No code step or commit existed yet."
+        },
+        {
+          "id": "wh-10",
+          "run_id": "gr-build-0330",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "from_step_id": "implement",
+          "to_step_id": "review",
+          "feedback": "Look at the e-mail text again.",
+          "spot": null,
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T16:51:00Z",
+          "state": "refused",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": null,
+          "later_steps": [],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": "step_not_reached",
+          "detail": "The review has not run yet. Give this as an input for the review instead."
+        },
+        {
+          "id": "wh-11",
+          "run_id": "gr-build-0329",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "terminal",
+          "from_step_id": "review",
+          "to_step_id": "implement",
+          "feedback": "",
+          "spot": null,
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T16:38:20Z",
+          "state": "refused",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": null,
+          "later_steps": [],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": "feedback_missing",
+          "detail": "Sending work back needs feedback."
+        },
+        {
+          "id": "wh-12",
+          "run_id": "gr-build-0321",
+          "sent_by": "person",
+          "role_or_name": "BrainCandy",
+          "channel": "atlas",
+          "from_step_id": null,
+          "to_step_id": "write_failing_tests",
+          "feedback": "Belgian postcodes are refused. Test this again.",
+          "spot": null,
+          "write_new_tests": false,
+          "new_tests": [],
+          "sent_at": "2026-12-24T11:33:00Z",
+          "state": "refused",
+          "takes_effect_at": null,
+          "settled_at": null,
+          "round": null,
+          "round_limit": null,
+          "furthest_step_before": null,
+          "later_steps": [],
+          "step_start_tokens": null,
+          "allowance_tokens": 40000,
+          "done_mark": null,
+          "commit": null,
+          "pr_effect": null,
+          "exchange_id": null,
+          "counts_as_approval": false,
+          "reason_code": "run_ended",
+          "detail": "Pull request 1702 is already merged. Start a new run for this."
+        }
+      ]
+    },
+    "AgentExchange": {
+      "fields": {
+        "id": "string: ax-NN",
+        "run_id": "RunFeedbackView.id",
+        "asked_at_step_id": "string: the step that asks",
+        "asked_by_role": "string: agent role",
+        "answered_by_role": "string: agent role asked",
+        "about": "string: file, test or place",
+        "rounds": "[{round, question, asked_at, answer | null, answered_at | null, answer_start_tokens | null}]: one question and its answer; each answer is its own step with a fresh start from recorded state",
+        "round_limit": "integer: 3 (decided by the user, 2026-12-25), then the person is asked",
+        "state": "enum: waiting_for_answer | settled | person_asked | stopped | not_deliverable",
+        "asker_attempt": "integer: unchanged by asking (ADR-084 9.3)",
+        "outcome": "string | null: plain words",
+        "person_question": "{text, asked_at, answer, channel, answered_at} | null: set once the rounds are used up",
+        "handback_id": "WorkHandback.id | null: when the answer means that finished work must change",
+        "counts_as_approval": "boolean: always false",
+        "reason_code": "string | null: PROPOSED codes, except provider_unavailable"
+      },
+      "records": [
+        {
+          "id": "ax-01",
+          "run_id": "gr-build-0321",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_postcode_check.py::test_lower_case_letters",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Your test accepts '1012 ab'. Should the stored postcode become '1012 AB', or stay as typed?",
+              "asked_at": "2026-12-24T10:02:10Z",
+              "answer": "It should be stored as '1012 AB'. The test only checks that it is accepted; the requirement says stored in capitals.",
+              "answered_at": "2026-12-24T10:02:48Z",
+              "answer_start_tokens": 8200
+            }
+          ],
+          "round_limit": 3,
+          "state": "settled",
+          "asker_attempt": 1,
+          "outcome": "The coder went on in the same attempt and stores the postcode in capitals.",
+          "person_question": null,
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": null
+        },
+        {
+          "id": "ax-02",
+          "run_id": "gr-build-0332",
+          "asked_at_step_id": "review",
+          "asked_by_role": "pr-reviewer",
+          "answered_by_role": "python-coder",
+          "about": "shop/plant_photo.py: fallback text",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Why is the plant name used when a photo has no description?",
+              "asked_at": "2026-12-24T12:21:00Z",
+              "answer": "A reader would otherwise hear only the file name.",
+              "answered_at": "2026-12-24T12:21:35Z",
+              "answer_start_tokens": 9100
+            },
+            {
+              "round": 2,
+              "question": "Is that rule written down somewhere?",
+              "asked_at": "2026-12-24T12:22:05Z",
+              "answer": "Yes, in the requirement's second case: 'no description: use the plant name'.",
+              "answered_at": "2026-12-24T12:22:31Z",
+              "answer_start_tokens": 9600
+            }
+          ],
+          "round_limit": 3,
+          "state": "settled",
+          "asker_attempt": 1,
+          "outcome": "The reviewer approved the change.",
+          "person_question": null,
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": null
+        },
+        {
+          "id": "ax-03",
+          "run_id": "gr-build-0324",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_delivery_fee.py::test_fee_is_charged_below_limit",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Your test expects no fee at 49 euros. The requirement says free from 50 euros. Which one is right?",
+              "asked_at": "2026-12-24T14:08:20Z",
+              "answer": "The requirement is right. The test is wrong and must be corrected.",
+              "answered_at": "2026-12-24T14:08:58Z",
+              "answer_start_tokens": 8700
+            }
+          ],
+          "round_limit": 3,
+          "state": "settled",
+          "asker_attempt": 1,
+          "outcome": "The answer changes a test, so the coder sent the work back to the test writer.",
+          "person_question": null,
+          "handback_id": "wh-03",
+          "counts_as_approval": false,
+          "reason_code": null
+        },
+        {
+          "id": "ax-04",
+          "run_id": "gr-build-0326",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_discount.py::test_code_covers_total",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Your test takes 10 euros off a total of 8 euros plus 4.95 delivery. May the code also cover the delivery fee?",
+              "asked_at": "2026-12-24T15:24:10Z",
+              "answer": "The requirement only says 'off the order'. I read it as with delivery.",
+              "answered_at": "2026-12-24T15:24:52Z",
+              "answer_start_tokens": 8900
+            },
+            {
+              "round": 2,
+              "question": "The order total in the shop is without delivery. Does the requirement mean that total?",
+              "asked_at": "2026-12-24T15:27:30Z",
+              "answer": "The requirement does not say which total it means.",
+              "answered_at": "2026-12-24T15:28:05Z",
+              "answer_start_tokens": 9400
+            },
+            {
+              "round": 3,
+              "question": "Is there another requirement or an older test that shows which total is meant?",
+              "asked_at": "2026-12-24T15:29:20Z",
+              "answer": "No, I found none. I cannot settle this.",
+              "answered_at": "2026-12-24T15:29:58Z",
+              "answer_start_tokens": 9900
+            }
+          ],
+          "round_limit": 3,
+          "state": "person_asked",
+          "asker_attempt": 1,
+          "outcome": "Three rounds did not settle it, so a person is asked.",
+          "person_question": {
+            "text": "May a discount code also cover the delivery fee?",
+            "asked_at": "2026-12-24T15:29:59Z",
+            "answer": null,
+            "channel": null,
+            "answered_at": null
+          },
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": "round_limit_reached"
+        },
+        {
+          "id": "ax-05",
+          "run_id": "gr-build-0323",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_basket_note.py: wording of the note",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Should the note read 'Only 1 left' or 'Last one' for a single plant?",
+              "asked_at": "2026-12-24T11:20:00Z",
+              "answer": "The requirement does not name this case.",
+              "answered_at": "2026-12-24T11:20:41Z",
+              "answer_start_tokens": 8300
+            },
+            {
+              "round": 2,
+              "question": "Then may I use 'Only 1 left' as for the other numbers?",
+              "asked_at": "2026-12-24T11:21:10Z",
+              "answer": "My tests do not check the wording for a single plant.",
+              "answered_at": "2026-12-24T11:21:39Z",
+              "answer_start_tokens": 8600
+            },
+            {
+              "round": 3,
+              "question": "Does the requirement have an example that shows the wording for one plant?",
+              "asked_at": "2026-12-24T11:22:05Z",
+              "answer": "No. I cannot decide wording. Please ask a person.",
+              "answered_at": "2026-12-24T11:22:33Z",
+              "answer_start_tokens": 8900
+            }
+          ],
+          "round_limit": 3,
+          "state": "settled",
+          "asker_attempt": 1,
+          "outcome": "The coder went on with the person's answer in the same attempt.",
+          "person_question": {
+            "text": "What should the note say when one plant is left?",
+            "asked_at": "2026-12-24T11:22:34Z",
+            "answer": "'Only 1 left', the same as the others.",
+            "channel": "terminal",
+            "answered_at": "2026-12-24T11:26:12Z"
+          },
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": "round_limit_reached"
+        },
+        {
+          "id": "ax-06",
+          "run_id": "gr-build-0330",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_restock_notice.py::test_notice_is_sent_once",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Does 'once' mean once per customer, or once each time the plant is back?",
+              "asked_at": "2026-12-24T16:51:40Z",
+              "answer": null,
+              "answered_at": null,
+              "answer_start_tokens": null
+            }
+          ],
+          "round_limit": 3,
+          "state": "waiting_for_answer",
+          "asker_attempt": 1,
+          "outcome": null,
+          "person_question": null,
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": null
+        },
+        {
+          "id": "ax-07",
+          "run_id": "gr-build-0333",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "test-writer",
+          "about": "unit_tests/test_invoice_number.py::test_number_restarts_each_year",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "Should the first invoice of a year end in 0001 or in 0000?",
+              "asked_at": "2026-12-24T17:19:20Z",
+              "answer": null,
+              "answered_at": null,
+              "answer_start_tokens": null
+            }
+          ],
+          "round_limit": 3,
+          "state": "stopped",
+          "asker_attempt": 1,
+          "outcome": "The run stopped and can be resumed. The question is then put again; the person does not repeat anything.",
+          "person_question": null,
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": "provider_unavailable"
+        },
+        {
+          "id": "ax-08",
+          "run_id": "gr-build-0334",
+          "asked_at_step_id": "implement",
+          "asked_by_role": "python-coder",
+          "answered_by_role": "legal-reviewer",
+          "about": "shop/returns_form.py: 14 day limit",
+          "rounds": [
+            {
+              "round": 1,
+              "question": "May the form refuse a return after 14 days?",
+              "asked_at": "2026-12-24T17:31:10Z",
+              "answer": null,
+              "answered_at": null,
+              "answer_start_tokens": null
+            }
+          ],
+          "round_limit": 3,
+          "state": "not_deliverable",
+          "asker_attempt": 1,
+          "outcome": "No agent was started. The run waits at the failure gate with the answers redraft and cancel.",
+          "person_question": null,
+          "handback_id": null,
+          "counts_as_approval": false,
+          "reason_code": "addressee_not_installed"
+        }
+      ]
+    }
+  },
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "mock-data-author (plan-feature, agent feedback loops)",
+      "date": "2026-12-25",
+      "note": "v1: planned behaviour, nothing here is built. All runs are illustrative and set in the Fern & Fig shop. New dataset because no dataset models giving input, sending work back or agents asking each other. RunFeedbackView is a short view of a run at one moment, not a second GraphRun (leafcutter/standalone-agent-runner) or WorkflowRun (leafcutter/work-hub); those stay canonical. Existing answers are not repeated here: gate edit (DK-900d-3), the failed red gate (DK-900b-1-ii), request changes at the merge question (BO-4600i-1-iii), a step's question to a person (BO-4600e-3-i) and planning handbacks (ACD-2500). Proposed here and decided in v2: the round limit, no limit for a person, that input goes to the next agent step or a chosen later one, and that sending back past an approval asks for that approval again. The new reason codes are still PROPOSED. Sending back to a chosen step and Atlas writing input need an ADR amendment (ADR-084 9.4, ADR-085 4.2). The old JS fast lane is out of scope."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature, agent feedback loops)",
+      "date": "2026-12-25",
+      "note": "v2: the user approved the dataset with one change: agents get 3 rounds on the same matter instead of 2, then the person is asked; a person has no limit. Also decided: input goes to the next agent step or a chosen later one, sending back past an approval asks for it again, and the old JS fast lane is out of scope. round_limit is 3 on every agent record; wh-13 is the new third round before wh-06 (now the fourth, held for the person); ax-04 and ax-05 got a third round."
+    },
+    {
+      "action": "extended",
+      "by": "mock-data-author (plan-feature, agent feedback loops)",
+      "date": "2026-12-25",
+      "note": "v3: no record changed. The rule about offers now matches the records: sending back is also not offered while no agent step is finished, for example while the earlier agent steps are being redone (gr-build-0324)."
+    }
+  ]
+}

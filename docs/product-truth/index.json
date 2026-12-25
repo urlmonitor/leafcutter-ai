@@ -68,7 +68,11 @@
     "ModelPrice",
     "RunControlEvent",
     "PriorityChange",
-    "RunIndexStatus"
+    "RunIndexStatus",
+    "RunFeedbackView",
+    "RunInput",
+    "WorkHandback",
+    "AgentExchange"
   ],
   "artifacts": [
     {
@@ -2141,6 +2145,37 @@
         "total": 42,
         "asof": "2026-12-24"
       }
+    },
+    {
+      "id": "leafcutter/run-feedback",
+      "type": "mock_data",
+      "title": "Input, send-backs and agent questions in a run",
+      "summary": "The canonical dataset for feedback in LangGraph runs: input given at any time, work sent back to an earlier step with everything after it redone or checked again, and agents asking each other with a limit on rounds. Each run also says what the terminal and Atlas may offer at that moment.",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/run-feedback.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "tags": [
+        "langgraph",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "redo",
+        "retest",
+        "agent-questions",
+        "round-limit",
+        "atlas",
+        "terminal",
+        "dk-900",
+        "bo-4600"
+      ]
     }
   ],
   "by_component": {
@@ -2188,6 +2223,7 @@
       ],
       "mock_data": [
         "leafcutter/ba-lint-subgraph",
+        "leafcutter/run-feedback",
         "leafcutter/standalone-agent-runner"
       ],
       "mockups": []
@@ -2306,6 +2342,12 @@
     "AcStoreSnapshot": {
       "canonical_mock_data": {
         "decision-kernel": "leafcutter/ba-lint-subgraph"
+      },
+      "flows": {}
+    },
+    "AgentExchange": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
       },
       "flows": {}
     },
@@ -2753,6 +2795,12 @@
         ]
       }
     },
+    "RunFeedbackView": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {}
+    },
     "RunGraphLevel": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
@@ -2772,6 +2820,12 @@
           "leafcutter/work-dashboard"
         ]
       }
+    },
+    "RunInput": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {}
     },
     "RunnerEvalCase": {
       "canonical_mock_data": {
@@ -2837,6 +2891,12 @@
           "leafcutter/how-acs-are-built"
         ]
       }
+    },
+    "WorkHandback": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {}
     },
     "WorkflowBlueprint": {
       "canonical_mock_data": {
