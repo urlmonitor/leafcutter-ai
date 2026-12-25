@@ -58,6 +58,9 @@ _REQUIRED = {
     "kernel/graphs/__init__.py",
     "kernel/graphs/cli.py",
     "kernel/graphs/record_fields.py",
+    # Starting a run in its own process (DK-900e-1).
+    "kernel/graphs/routes.py",
+    "kernel/graphs/worker.py",
     # Model steps of a route graph and their shipped defaults (DK-900b-2).
     "kernel/graphs/model_step.py",
     "kernel/graphs/model_step_settings.py",
@@ -143,6 +146,7 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)
 # 2026-12-24 [DK-700a-5-x] Ship the planning roles, their schemas and the product-truth
 # validators they run. (#DK-700a-5-x)
 # 2026-12-24 [DK-700a-5-x] Ship the modules the model contracts import and the deny rules;
