@@ -139,6 +139,27 @@ def _hunk_lines(text: str, status: str) -> frozenset[int]:
     return frozenset(lines)
 
 
+def _is_text(path: Path, fail: Refusal) -> bool:
+    """True for an existing file that is UTF-8 text without a NUL byte."""
+    if not path.is_file():
+        return False
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        fail(f"Cannot read the changed file '{path.name}': {type(exc).__name__}")
+    return b"\0" not in data and data.decode("utf-8", "replace").encode("utf-8") == data
+
+
+def _patch(workspace: Path, start: str, path: str, fail: Refusal) -> str:
+    """The diff of one tracked path, as text whenever the file is text."""
+    arguments = (*_DIFF, *_PATCH)
+    text = _git(workspace, (*arguments, start, "--", path), fail)
+    # An attribute such as -diff or binary hides a text file's lines from git, and from us.
+    if "\nBinary files " in text and _is_text(workspace / path, fail):
+        return _git(workspace, (*arguments, "--text", start, "--", path), fail)
+    return text
+
+
 def file_diffs(
     workspace: Path, start: str, paths: dict[str, str], fail: Refusal = fail_admission,
 ) -> dict[str, FileDiff]:
@@ -158,7 +179,7 @@ def file_diffs(
         if status == UNTRACKED:
             found[path] = _new_file(workspace, path, fail)
             continue
-        text = _git(workspace, (*_DIFF, *_PATCH, start, "--", path), fail)
+        text = _patch(workspace, start, path, fail)
         found[path] = FileDiff(status, text, _hunk_lines(text, status))
     return found
 
@@ -167,4 +188,6 @@ def file_diffs(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: New module. (#DK-700a-5)
+# - 2026-12-25 [python-coder]: A text file git would call binary is diffed as text: an added
+#   one marked -diff was neither sent nor named. (#DK-900b-2)
 # ====================================================================

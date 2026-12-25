@@ -1,16 +1,17 @@
 """
 MODULE: kernel.graphs.model_step
 GOAL: The one way a model step of a LangGraph route starts: build its starting context from
-    named keys of the recorded run state, check it against the step's allowance, then run one
-    fresh specialist through kernel.standalone_agent.graph_node.
+    named keys of the recorded run state, then run one fresh specialist through
+    kernel.standalone_agent.graph_node under the step's allowance.
 BUSINESS CONTEXT: DK-900b-2 / DK-900b-2-i and ADR-084 sections 2.1-2.3 and 9. No earlier step's
     conversation reaches a later step, and a step over its allowance stops the run restartably
     instead of being trimmed to fit.
 ARCHITECTURE: The context becomes the assignment's goal; nothing else of the state is sent.
-    The check before the call uses kernel.standalone_agent.providers.count_context; its
-    docstring says what an estimate does not cover (above all the role instructions and the
-    files the role reads itself). The size recorded afterwards is the provider's own input
-    total. The model tier is recorded, not applied. The returned ModelStepResult is the step
+    The allowance is checked where the prompt is complete (kernel.standalone_agent.providers),
+    so role instructions and gathered evidence are counted; a refusal there becomes this
+    module's restartable stop. The size recorded afterwards is the provider's own input
+    total. The model tier is recorded, not applied. The specialist runs detached from the
+    caller's graph, so no caller's checkpoint can answer for the model. The returned ModelStepResult is the step
     record; it is not persisted here. graph_node is imported inside the call, so importing this
     module or kernel.graphs.runtime loads no LangGraph.
 """
@@ -18,6 +19,7 @@ ARCHITECTURE: The context becomes the assignment's goal; nothing else of the sta
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextvars import copy_context
 from dataclasses import dataclass
 import json
 import logging
@@ -37,7 +39,8 @@ from kernel.persistence.base import (
     RunStorePort,
     StatusChange,
 )
-from kernel.standalone_agent.providers import count_context
+from kernel.standalone_agent.errors import ContextAllowanceExceeded
+from kernel.standalone_agent.providers import Allowance
 
 __all__ = [
     "MissingStateKey", "ModelStep", "ModelStepResult", "ModelStepRunCancelled",
@@ -48,7 +51,8 @@ logger = logging.getLogger(__name__)
 
 _ATTEMPTS = 5
 _REMEDY = (
-    "step {step}: the starting context measures {measured} tokens, over the step's allowance "
+    "step {step}: the starting context (role instructions and evidence included) "
+    "measures {measured} tokens, over the step's allowance "
     "of {allowance}; raise allowance_tokens of step {step} to at least {measured} in the model "
     "step configuration, then resume the run"
 )
@@ -190,6 +194,24 @@ def _sizes(result: CapabilityResult) -> dict[str, int | None]:
             "cache_write_tokens": written, "cache_read_tokens": read}
 
 
+def _run_detached(assignment: dict[str, Any], **parameters: Any) -> tuple[Any, Any]:
+    """Run the specialist's one-node graph outside the caller's graph, if there is one.
+
+    Called from a route graph, the specialist graph would otherwise join the route's
+    checkpoint and answer a step run again from there, without calling the model. Only
+    LangGraph's own context is cleared; every other context variable is kept.
+    """
+    from langchain_core.runnables.config import var_child_runnable_config  # noqa: PLC0415
+
+    from kernel.standalone_agent.graph_node import run_via_graph_node  # noqa: PLC0415  (lazy)
+
+    def run() -> tuple[Any, Any]:
+        var_child_runnable_config.set(None)
+        return run_via_graph_node(assignment, **parameters)
+
+    return copy_context().run(run)
+
+
 def run_model_step(
     step: ModelStep, state: Mapping[str, Any], *, settings: StepSettings,
     run_store: RunStorePort, run_id: str, workspace: Path, install_root: Path,
@@ -215,7 +237,8 @@ def run_model_step(
 
     Raises:
         MissingStateKey: If a named key is not recorded; nothing is written or started.
-        ModelStepStopped: If the context is over the allowance; the model is not called.
+        ModelStepStopped: If the complete prompt is over the allowance; the model is not
+            called and no usage is recorded.
         ModelStepRunCancelled: If the run is cancelled.
         ProviderUnavailableError: If the configured provider cannot run.
         AdmissionError: If the assignment is refused.
@@ -226,21 +249,21 @@ def run_model_step(
     if failure is not None and failure.node != step.step_id:
         failure = None
     attempt = failure.attempt + 1 if failure else 1
-    precall, provenance = count_context(
-        settings.provider, context, overhead_tokens=settings.overhead_tokens)
-    if precall > settings.allowance_tokens:
-        raise _stop(step, settings, run_store, run_id, context, precall, attempt)
     if failure is not None:
         why = tables()["change_texts"]["running"]
         _write(run_store, run_id, lambda: {
             "status": RunStatus.RUNNING, "failure": None,
             "last_status_change": _changed(why)})
 
-    from kernel.standalone_agent.graph_node import run_via_graph_node  # noqa: PLC0415  (lazy)
-
-    invocation, result = run_via_graph_node(
-        {**step.assignment, "goal": context}, workspace=workspace, install_root=install_root,
-        output_dir=output_dir, provider=settings.provider)
+    try:
+        invocation, result = _run_detached(
+            {**step.assignment, "goal": context}, workspace=workspace,
+            install_root=install_root, output_dir=output_dir, provider=settings.provider,
+            allowance=Allowance(settings.allowance_tokens, settings.overhead_tokens))
+    except ContextAllowanceExceeded as exc:
+        logger.warning("Run %s step %s: %s", run_id, step.step_id, exc)
+        raise _stop(
+            step, settings, run_store, run_id, context, exc.measured_tokens, attempt) from exc
     sizes = _sizes(result)
     total = sizes["context_tokens"]
     over = total is not None and total > settings.allowance_tokens
@@ -252,7 +275,8 @@ def run_model_step(
         step_id=step.step_id, role=str(step.assignment.get("role", "")), attempt=attempt,
         provider=settings.provider, model_tier=settings.model_tier, context=context,
         state_keys_read=step.state_keys, context_budget_tokens=settings.allowance_tokens,
-        precall_tokens=precall, precall_provenance=provenance, over_allowance=over,
+        precall_tokens=result.diagnostics["precall_tokens"],
+        precall_provenance=result.diagnostics["precall_provenance"], over_allowance=over,
         invocation=invocation, result=result, **sizes,
     )
 
@@ -262,4 +286,9 @@ def run_model_step(
 # ====================================================================
 # - 2026-12-24 23:00 [python-coder]: New module. An over-allowance stop is handling M3 with
 #   code context_allowance_exceeded; a cancelled run starts no step. (#DK-900b-2, #DK-900b-2-i)
+# - 2026-12-25 [python-coder]: The allowance is checked on the complete prompt inside the
+#   specialist run, not on the assembled context here: real steps started at 102,540 and
+#   134,222 tokens against 40,000. (#DK-900b-2-i)
+# - 2026-12-25 [python-coder]: The specialist runs detached from the caller's graph context: under
+#   a checkpointed route a step run again replayed the old answer. (#DK-900b-2)
 # ====================================================================

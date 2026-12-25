@@ -52,12 +52,16 @@ def _supplied_dataset(gathering: Gathering) -> dict[str, Any]:
 
 
 def gather_dataset(gathering: Gathering) -> PlanningCase:
-    """The classification and every stored dataset."""
+    """The classification, the datasets to grow in full and the others by name."""
     upstream = _upstream(gathering)
     stored = store.all_datasets(gathering.sources)
     registry = store.truth_index(gathering.sources).get("entity_registry") or []
-    evidence = {"classification": upstream, "datasets": stored, "entity_registry": registry}
-    return _case(gathering, evidence, upstream=upstream, datasets=stored, registry=registry)
+    full = existing.to_extend(stored, upstream)
+    evidence = {"classification": upstream,
+                "datasets": {name: data for name, data in stored.items() if name in full},
+                "other_datasets": existing.named_datasets(stored, full), "entity_registry": registry}
+    return _case(gathering, evidence, upstream=upstream, datasets=stored, registry=registry,
+                 shown_datasets=full)
 
 
 def gather_mockup(gathering: Gathering) -> PlanningCase:
@@ -90,8 +94,11 @@ def gather_flow(gathering: Gathering) -> PlanningCase:
     ids = [path.stem for path in store.record_files(gathering.sources.workspace)]
     index = store.truth_index(gathering.sources)
     stored = existing.extended_flows(gathering, upstream)
+    wanted = [*upstream["entities"], *(
+        name for known in (*stored.values(), *screens.values())
+        for name in known.get("entities", []))]
     evidence = {
-        "classification": upstream, "dataset": data, "mockups": screens,
+        "classification": upstream, "dataset": existing.wired_dataset(data, wanted), "mockups": screens,
         "stored_flows": stored,
         "component_flows": existing.component_flows(index, upstream["component"]),
     }
@@ -173,4 +180,8 @@ def stand_in_flow(case: PlanningCase) -> dict[str, str]:
 #   design sources are sent; mock_data and mockups follow the classification. (#DK-700a-5-x)
 # - 2026-12-24 23:45 [python-coder]: The flows shown to the author are kept for the check.
 #   (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: Authors are sent the datasets and records they work on; the rest
+#   is named. (#DK-900b-2)
+# - 2026-12-25 [python-coder]: The flow author keeps the records of entities the handed screens
+#   show. (#DK-900b-2)
 # ====================================================================

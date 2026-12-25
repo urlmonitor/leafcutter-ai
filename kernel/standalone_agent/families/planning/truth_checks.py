@@ -122,6 +122,10 @@ def check_dataset(admitted: Any, files: dict[str, str]) -> list[str]:
         fail_output_rejected("; ".join(errors))
     for name, data in proposed.items():
         if name in stored:
+            if name not in facts["shown_datasets"]:
+                fail_output_rejected(
+                    f"mock-data/{name}.mock.json: only a stored dataset that was shown to the "
+                    "author in full may be replaced")
             _kept(name, stored[name], data)
         _no_self_approval(f"mock-data/{name}.mock.json", stored.get(name), data)
     entities = {entity for data in proposed.values() for entity in data["entities"]}
@@ -327,4 +331,6 @@ def check_flow(admitted: Any, files: dict[str, str]) -> None:
 # - 2026-12-24 23:45 [python-coder]: A stored screen may be proposed under any
 #   classification; only a shown flow is replaced, and its steps keep their claims.
 #   (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: A stored dataset not shown in full may not be replaced, like a
+#   flow that was not shown. (#DK-900b-2)
 # ====================================================================

@@ -12,6 +12,7 @@ ARCHITECTURE: Called only by kernel.standalone_agent.runner. The whole answer is
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 import json
 from pathlib import Path
 from time import monotonic
@@ -117,8 +118,8 @@ def admit(
     gathered = STAGES[profile.stage].gather(Gathering(
         request["role"], inputs, sources, install_root, profile.handoff_from))
     shown = json.loads(json.dumps(gathered.evidence, default=str))
-    case = PlanningCase(
-        gathered.evidence, {**gathered.facts, "guard": (sources, listed)}, "sha256:" + sha256_hex(canonical_json(shown)))
+    case = replace(gathered, facts={**gathered.facts, "guard": (sources, listed)},
+                   source_hash="sha256:" + sha256_hex(canonical_json(shown)))
     invocation = new_invocation(
         profile.capability_id, profile.schema_id(profile.input_schema), payload)
     return case, invocation, {}

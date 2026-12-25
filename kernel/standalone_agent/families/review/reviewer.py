@@ -5,12 +5,15 @@ BUSINESS CONTEXT: DK-700a-5. The reviewer judges one requirement against the who
     A changed file it may not see refuses the run instead of being left out, every finding
     points to a line of the diff, and an offline run claims no verdict.
 ARCHITECTURE: One gather / check / stand-in / recheck set, listed in family.STAGES. It sends
-    the requirement record, the diff and the full text of the changed files. A binary or
-    non-UTF-8 file appears in the diff only and is named as not supplied.
+    the requirement record, the diff and the full text of the modified files. A new file's
+    whole text is its diff, so it is not sent twice. A binary or non-UTF-8 file appears in the
+    diff only and is named as not supplied. Over the caller's allowance, the full texts are
+    left out one at a time, largest first, and named; the diff is never cut.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 import logging
 import re
 from typing import Any
@@ -23,7 +26,9 @@ logger = logging.getLogger(__name__)
 
 NOTE = """
 This is a standalone review: no sub-reviewer, research agent or second opinion is available,
-and you see the requirement, the diff and the changed files only. Write every finding as one
+and you see the requirement, the diff and the changed files only. "files" holds the full text
+of modified files; a new file's full text is its part of the diff. A file listed in
+"files_diff_only" was too large to send whole: judge it from the diff. Write every finding as one
 string that starts with <path>:<line> and then says what is wrong. The path is a changed file
 and the line lies inside one of its diff hunks (new side; old side for a deleted file). If you
 cannot judge the change, set verdict_obtained to false, give the reason in message and list no
@@ -32,6 +37,8 @@ findings.
 _LEAD = re.compile(r"^\s*(?:[-*]\s+)?(?:\[[A-Za-z]+-\d+\]\s*)?[`*]*")
 _LINE = re.compile(r":(\d+)(?:-\d+)?[`*]*")
 _FINDING_KEYS = ("high_findings", "medium_findings")
+#: Statuses whose diff already holds the whole file.
+_NEW = frozenset({change.UNTRACKED, "A"})
 
 
 def gather_review(gathering: Gathering) -> PlanningCase:
@@ -47,25 +54,51 @@ def gather_review(gathering: Gathering) -> PlanningCase:
     diffs = change.file_diffs(sources.workspace, start, paths)
     files, withheld = _contents(gathering, paths)
     diff = "".join(item.text for item in diffs.values())
-    if len(diff) + sum(map(len, files.values())) > common.SENT_CHARS:
-        fail_admission(f"The change is larger than {common.SENT_CHARS} characters; not reviewed")
+    size = len(diff) + sum(map(len, files.values()))
+    if size > common.SENT_CHARS:
+        fail_admission(f"The change is larger than {common.SENT_CHARS} characters "
+                       f"({size}); not reviewed")
     if withheld:
         logger.warning("Shown to the reviewer in the diff only: %s", ", ".join(withheld))
     evidence = {"requirement": record, "base": inputs["base"], "merge_base": start,
                 "changed_files": paths, "diff": diff, "files": files,
-                "files_not_supplied": withheld}
+                "files_not_supplied": withheld, "files_diff_only": []}
     facts = {"base": inputs["base"], "start": start, "diffs": diffs,
              "workspace": sources.workspace}
-    return PlanningCase(evidence, facts)
+    return PlanningCase(evidence, facts, shrink=shrink_review)
+
+
+def shrink_review(case: PlanningCase) -> PlanningCase | None:
+    """Leave out the full text of the largest file still sent whole and name it.
+
+    Args:
+        case: The case whose prompt is over the allowance.
+
+    Returns:
+        PlanningCase | None: The smaller case (of equal sizes, the first path is left out),
+            or None when only the diff is left.
+    """
+    files = case.evidence["files"]
+    if not files:
+        return None
+    largest = max(sorted(files), key=lambda path: len(files[path].encode("utf-8")))
+    logger.warning("Over the allowance, so shown to the reviewer in the diff only: %s", largest)
+    evidence = {
+        **case.evidence,
+        "files": {path: text for path, text in files.items() if path != largest},
+        "files_diff_only": sorted([*case.evidence["files_diff_only"], largest]),
+    }
+    return replace(case, evidence=evidence)
 
 
 def _contents(gathering: Gathering, paths: dict[str, str]) -> tuple[dict[str, str], list[str]]:
-    """The text of each changed file that still exists, and the ones that are not text."""
+    """The text of each modified file, and the changed files that are not text."""
     files: dict[str, str] = {}
     withheld = []
     for path, status in paths.items():
         if common.is_text(gathering, path):
-            files[path] = gathering.sources.read(path, "changed file")
+            if status not in _NEW:
+                files[path] = gathering.sources.read(path, "changed file")
         elif status != change.DELETED:
             withheld.append(path)
     return files, withheld
@@ -128,4 +161,7 @@ def stand_in_review(case: PlanningCase) -> dict[str, Any]:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: New module. (#DK-700a-5)
+# - 2026-12-25 [python-coder]: A new file's text is sent once, in the diff. (#DK-900b-2)
+# - 2026-12-25 [python-coder]: A change over the allowance is sent with the largest files as
+#   diff only, instead of not being reviewed. (#DK-900b-2)
 # ====================================================================

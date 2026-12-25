@@ -8,6 +8,7 @@ ARCHITECTURE: Data only. ``evidence`` goes to the provider; ``facts`` are what t
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -19,6 +20,9 @@ class PlanningCase:
     evidence: dict[str, Any]
     facts: dict[str, Any] = field(default_factory=dict)
     source_hash: str = ""
+    shrink: Callable[[PlanningCase], PlanningCase | None] | None = None
+    """For a prompt over its allowance: answers a case that names what it no longer sends, or
+    None when nothing more may be left out."""
 
 
 @dataclass(frozen=True)
@@ -36,4 +40,6 @@ class Gathering:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: A role may say how its oversized case is made smaller.
+#   (#DK-900b-2)
 # ====================================================================

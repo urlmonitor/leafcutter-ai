@@ -71,6 +71,15 @@ def _reply(raw: str) -> tuple[dict[str, Any], dict[str, Any]]:
     return data["output"], data["contents"]
 
 
+def prompt(
+    profile: RoleProfile, case: PlanningCase, context: LiveContext, output_schema: dict[str, Any],
+) -> tuple[str, str]:
+    """Return the protocol frame and the evidence a live call of this assignment sends."""
+    frame = f"{_FRAME}{STAGES[profile.stage].note}\nOutput schema:\n{json.dumps(output_schema)}\n"
+    evidence = json.dumps({"goal": context.goal, **case.evidence}, ensure_ascii=False, default=str)
+    return frame, evidence
+
+
 def live(
     profile: RoleProfile, case: PlanningCase, context: LiveContext, output_schema: dict[str, Any],
 ) -> tuple[dict[str, Any], list[ProposedFile], Usage]:
@@ -89,8 +98,7 @@ def live(
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the reply is malformed or over budget.
     """
-    frame = f"{_FRAME}{STAGES[profile.stage].note}\nOutput schema:\n{json.dumps(output_schema)}\n"
-    evidence = json.dumps({"goal": context.goal, **case.evidence}, ensure_ascii=False, default=str)
+    frame, evidence = prompt(profile, case, context, output_schema)
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
     payload, contents = _reply(response)
@@ -108,4 +116,6 @@ def live(
 # ====================================================================
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: A stage's note is added to the live frame. (#DK-700a-5)
+# - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
+#   pre-call measurement. (#DK-900b-2-i)
 # ====================================================================

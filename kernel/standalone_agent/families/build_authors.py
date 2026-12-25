@@ -129,6 +129,13 @@ def _local_evidence(
             **evidence, **_unobserved(list(case.supplied_tests) or files)}
 
 
+def prompt(case: BuildCase, context: LiveContext, output_schema: dict[str, Any]) -> tuple[str, str]:
+    """Return the protocol frame and the evidence a live call of this assignment sends."""
+    frame = f"{_FRAME}\nOutput schema:\n{json.dumps(output_schema)}\n"
+    evidence = json.dumps({"goal": context.goal, **asdict(case)}, ensure_ascii=False, default=str)
+    return frame, evidence
+
+
 def live(
     profile: RoleProfile, case: BuildCase, context: LiveContext, output_schema: dict[str, Any],
 ) -> tuple[dict[str, Any], list[ProposedFile], Usage]:
@@ -147,8 +154,7 @@ def live(
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the reply is malformed or over budget.
     """
-    frame = f"{_FRAME}\nOutput schema:\n{json.dumps(output_schema)}\n"
-    evidence = json.dumps({"goal": context.goal, **asdict(case)}, ensure_ascii=False, default=str)
+    frame, evidence = prompt(case, context, output_schema)
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
     payload, files = _reply(response, profile.files_key)
@@ -160,4 +166,6 @@ def live(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
+# - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
+#   pre-call measurement. (#DK-900b-2-i)
 # ====================================================================
