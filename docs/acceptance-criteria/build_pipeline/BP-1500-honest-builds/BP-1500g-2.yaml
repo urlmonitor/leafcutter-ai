@@ -9,7 +9,7 @@ req_status: draft
 readiness: approved
 priority: high
 roadmap_phase: phase_1
-work_status: in_progress
+work_status: done
 declares_side_effect: false
 criteria: |
   Given the project and the single ordinary build of BP-1500g-1, in which the
@@ -143,6 +143,10 @@ amended_by:
     agent: plan-feature
     date: '2026-12-24'
     reason: "work_status done -> in_progress, criteria unchanged. The new child BP-1500g-2-iii is not built yet, and a parent is only done when all its children are. Evidence: measured 2026-12-23 at 354e2558e, a rebuild in the copy layout overwrites the adopter's edited skills, agents, commands, hooks and workflows without a report. Returns to done when BP-1500g-2-iii is done."
+  - action: completed
+    agent: fast-lane-ship
+    date: '2026-12-24'
+    reason: "work_status in_progress -> done, criteria unchanged. BP-1500g-2-iii is built and all three children are done."
 superseded_by: null
 covered_by:
   - BP-1500g-2-i
