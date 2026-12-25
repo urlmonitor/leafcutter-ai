@@ -13,19 +13,25 @@ ARCHITECTURE: The graph lies in kernel.graphs.planning. State and checkpoint liv
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from datetime import date
 import logging
 from pathlib import Path
 import secrets
-from typing import Any, cast
+from typing import Any
 
 from langgraph.types import Command
 
 from kernel.contracts.enums import RunStatus
-from kernel.graphs import run_control, runtime
-from kernel.graphs.planning.drive import drive, redraft_if_refused, snapshot
+from kernel.graphs import runtime
+from kernel.graphs.planning.answer import apply, waiting_gate
+from kernel.graphs.planning.drive import (
+    drive,
+    driving,
+    redraft_if_refused,
+    run_env,
+    snapshot,
+)
 from kernel.graphs.planning.gate_steps import record_decision
 from kernel.graphs.planning.request import (
     DecisionRefused,
@@ -33,15 +39,12 @@ from kernel.graphs.planning.request import (
     PlanningOutcome,
     PlanningRefused,
     PlanningRequest,
-    StageStop,
 )
 from kernel.graphs.planning.routing import planning_stages
-from kernel.graphs.planning.save_steps import unchanged
-from kernel.graphs.planning.state import PlanningState, RunEnv
+from kernel.graphs.planning.save_steps import require_unchanged
 from kernel.graphs.planning.workspace import authoring_branch
 from kernel.graphs.record_fields import run_name
-from kernel.persistence.base import RunNotFound
-from kernel.persistence.fsutil import file_lock
+from kernel.persistence.base import RunNotFound, RunRecord
 
 __all__ = [
     "DecisionRefused", "PendingGate", "PlanningOutcome", "PlanningRefused", "PlanningRequest",
@@ -51,27 +54,6 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 _RUN_KIND = "planning"
-_LOCK_SECONDS = 5
-
-
-def _env(install_root: Path, run_id: str) -> RunEnv:
-    """Bind one drive to the project's shared run location."""
-    install = Path(install_root).resolve()
-    store = run_control.open_store(install)
-    return RunEnv(run_id, install, store, store.run_dir(run_id))
-
-
-@contextmanager
-def _driving(env: RunEnv, refusal: type[ValueError]) -> Iterator[None]:
-    """Hold the run for this process; refuse while another one drives it."""
-    env.run_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        with file_lock(env.run_dir / "drive.lock", timeout=_LOCK_SECONDS):
-            yield
-    except TimeoutError as exc:
-        logger.warning("run %s is being driven: %s", env.run_id, exc)
-        message = f"run {env.run_id} is being driven by another process"
-        raise refusal(message) from exc
 
 
 def start_planning_run(
@@ -97,8 +79,8 @@ def start_planning_run(
     """
     root = Path(workspace).resolve()
     branch = authoring_branch(root)
-    env = _env(install_root, run_id or f"pf-{date.today():%Y%m%d}-{secrets.token_hex(4)}")
-    with _driving(env, PlanningRefused):
+    env = run_env(install_root, run_id or f"pf-{date.today():%Y%m%d}-{secrets.token_hex(4)}")
+    with driving(env, PlanningRefused):
         if snapshot(env)[0]:
             message = f"run {env.run_id} was already started; it has a checkpoint"
             raise PlanningRefused(message)
@@ -131,79 +113,90 @@ def resume_planning_run(
         DecisionRefused: If the run does not wait at that gate or the gate does not offer the
             action. Nothing is changed.
     """
-    env = _env(install_root, run_id)
+    env = run_env(install_root, run_id)
     try:
         record = env.store.get_run(run_id)
     except RunNotFound as exc:
         raise DecisionRefused(str(exc)) from exc
-    with _driving(env, DecisionRefused):
+    with driving(env, DecisionRefused):
         record = env.store.get_run(run_id)
         values, waiting = snapshot(env)
-        gate = waiting[0] if waiting and waiting[0].startswith("gate_") else None
+        gate = waiting_gate(waiting)
         unfinished = record.status in (RunStatus.WAITING_HUMAN, RunStatus.RUNNING)
         if record.run_kind != _RUN_KIND or gate is None or not unfinished:
             message = f"run {run_id} does not wait at a planning gate ({record.status.value})"
             raise DecisionRefused(message)
-        _check_workspace(env, values, gate, decision)
+        if decision.get("action") == "approve":
+            require_unchanged(env, values, gate)
         answer = record_decision(env, gate, values["interaction_id"], decision)
         runtime.set_run_status(env.store, run_id, RunStatus.RUNNING,
                                f"{gate} answered {answer['action']} (sender not verified)")
         return drive(env, Command(resume=answer))
 
 
-def _check_workspace(
-    env: RunEnv, values: Mapping[str, Any], gate: str, decision: Mapping[str, Any],
-) -> None:
-    """Refuse an approval the workspace cannot take, while the decision is still open."""
-    if decision.get("action") != "approve":
-        return
-    try:
-        unchanged(env, cast("PlanningState", values), gate)
-    except StageStop as stop:
-        logger.warning("run %s: %s", env.run_id, stop)
-        raise DecisionRefused(stop.remedy) from stop
-
-
 def continue_planning_run(run_id: str, *, install_root: Path) -> PlanningOutcome:
     """Continue a run that stopped by a failure or a crash, repeating only the unfinished step.
+
+    A run at a gate whose answer is already recorded takes that answer. A run that stopped
+    before its status was written is settled: at a gate it waits there again.
 
     After a draft failed its content check, the step repeated is its author: one new attempt per
     call, with the findings in its goal and a usage record of its own.
 
     Args:
-        run_id: A run with a checkpoint and no pending gate, failed and restartable, or still
-            "running" while no process drives it.
+        run_id: A run with a checkpoint, failed and restartable, or still "running" while no
+            process drives it; or one that waits although its answer is recorded.
         install_root: The deployed .leafcutter install root.
 
     Returns:
-        PlanningOutcome: Waiting at a gate, completed, or failed with the failure recorded.
+        PlanningOutcome: Waiting at a gate, completed, cancelled or failed with the failure
+            recorded.
 
     Raises:
-        PlanningRefused: If there is no such run, another process drives it, it waits at a gate
-            or it has ended. Nothing is changed.
+        PlanningRefused: If there is no such run, another process drives it, it waits for an
+            answer that is not recorded or it has ended. Nothing is changed.
     """
-    env = _env(install_root, run_id)
+    env = run_env(install_root, run_id)
     try:
         env.store.get_run(run_id)
     except RunNotFound as exc:
         raise PlanningRefused(str(exc)) from exc
-    with _driving(env, PlanningRefused):
+    with driving(env, PlanningRefused):
         record = env.store.get_run(run_id)
         values, waiting = snapshot(env)
-        if record.run_kind != _RUN_KIND or not values or not waiting:
-            message = f"run {run_id} has no unfinished planning step ({record.status.value})"
-            raise PlanningRefused(message)
-        if waiting[0].startswith("gate_"):
-            message = f"run {run_id} waits at {waiting[0]}; answer it instead"
-            raise PlanningRefused(message)
-        stopped = record.status is RunStatus.FAILED and record.failure is not None \
-            and record.failure.restartable
-        if not (stopped or record.status is RunStatus.RUNNING):
-            message = f"run {run_id} cannot be continued ({record.status.value})"
-            raise PlanningRefused(message)
+        gate = waiting_gate(waiting)
+        entry = env.store.get_submission(run_id, values["interaction_id"]) \
+            if gate and values else None
+        _require_continuable(record, values, waiting, answered=entry is not None)
         redraft_if_refused(env, record.failure)
         runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
+        if gate and entry is not None:
+            return apply(env, gate, entry.submission.model_dump(mode="json"))
         return drive(env, None)
+
+
+def _require_continuable(
+    record: RunRecord, values: Mapping[str, Any], waiting: tuple[str, ...], *, answered: bool,
+) -> None:
+    """Refuse to continue a run that has nothing to go on with.
+
+    Raises:
+        PlanningRefused: Saying why.
+    """
+    unsettled = record.status is RunStatus.RUNNING or (
+        record.status is RunStatus.FAILED and record.failure is not None
+        and record.failure.restartable)
+    if record.run_kind != _RUN_KIND or not values or not (waiting or unsettled):
+        message = f"run {record.run_id} has no unfinished planning step ({record.status.value})"
+        raise PlanningRefused(message)
+    gate = waiting_gate(waiting)
+    asked = record.status is RunStatus.WAITING_HUMAN
+    if gate and asked and not answered:
+        message = f"run {record.run_id} waits at {gate}; answer it instead"
+        raise PlanningRefused(message)
+    if record.cancel is not None or not (unsettled or (asked and answered)):
+        message = f"run {record.run_id} cannot be continued ({record.status.value})"
+        raise PlanningRefused(message)
 
 
 def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
@@ -215,7 +208,7 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
     Raises:
         RunNotFound: If there is no such planning run.
     """
-    values, _ = snapshot(_env(install_root, run_id))
+    values, _ = snapshot(run_env(install_root, run_id))
     if not values:
         raise RunNotFound(run_id)
     return {"route": None, "pt_outcome": None, "ac_ids": [], "branch": None, **values}
@@ -225,4 +218,8 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Public entry of the planning route. (#DK-900d-1)
+# - 2026-12-25 [python-coder]: A recorded gate answer is applied when the run is continued.
+#   (#DK-900d-2)
+# - 2026-12-25 [python-coder]: A run stopped before its status was written is settled by
+#   continuing it, also at a gate and after the last step. (#DK-900d-2)
 # ====================================================================

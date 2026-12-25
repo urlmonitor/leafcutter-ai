@@ -6,7 +6,7 @@ BUSINESS CONTEXT: DK-900f-1 / DK-900a-2. The same run goes on with the recorded 
 ARCHITECTURE: A route's answer entry is (check, resume). check(run_id, response, *,
     install_root) refuses with ValueError before anything is recorded; resume(run_id, answer, *,
     install_root) gets the recorded submission, finds the run already `running` and never writes
-    the ledger. The route's module is imported by load_answer() alone.
+    the ledger; it raises RunHeld when another process drives the run. The route's module is imported by load_answer() alone.
 """
 
 from __future__ import annotations
@@ -36,6 +36,10 @@ class AnswerNotRecorded(LookupError):
     def __init__(self, run_id: str, interaction_id: str) -> None:
         """Name the run and the interaction."""
         super().__init__(f"run {run_id} has no recorded answer for {interaction_id}")
+
+
+class RunHeld(ValueError):
+    """Another process drives the run: nothing failed, and this one has nothing to do."""
 
 
 def answer_entry(
@@ -77,4 +81,5 @@ def resume_run(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Answer entry of a route and the worker's continuation. (#DK-900f-1)
+# - 2026-12-25 [python-coder]: A held run is its own refusal, not a failure. (#DK-900d-2)
 # ====================================================================

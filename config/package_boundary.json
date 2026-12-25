@@ -119,6 +119,7 @@
             "items": {
                 "graphs/plan_feature.py": "portable",
                 "graphs/planning/__init__.py": "portable",
+                "graphs/planning/answer.py": "portable",
                 "graphs/planning/assignments.py": "portable",
                 "graphs/planning/author_steps.py": "portable",
                 "graphs/planning/checks/__init__.py": "portable",

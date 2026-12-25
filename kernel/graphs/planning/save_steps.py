@@ -16,14 +16,18 @@ ARCHITECTURE: approve_acs.py and commit_changes.py are run as processes with arg
 from __future__ import annotations
 
 import json
+import logging
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from kernel.graphs import runtime
 from kernel.graphs.planning import routing, workspace
 from kernel.graphs.planning.checks import derived
-from kernel.graphs.planning.request import PlanningRefused, StageStop
+from kernel.graphs.planning.request import DecisionRefused, PlanningRefused, StageStop
 from kernel.graphs.planning.state import PlanningState, RunEnv
+
+logger = logging.getLogger(__name__)
 
 _APPROVE = "scripts/ac_store/approve_acs.py"
 _COMMIT = "scripts/commit_changes.py"
@@ -82,14 +86,28 @@ def unchanged(
             raise _differs(node, path, new=changes[path] == "??")
 
 
+def require_unchanged(env: RunEnv, values: Mapping[str, Any], gate: str) -> None:
+    """Refuse an approval the workspace cannot take, while the decision is still open.
+
+    Raises:
+        DecisionRefused: Naming the run's branch or the changed file.
+    """
+    try:
+        unchanged(env, cast("PlanningState", values), gate)
+    except StageStop as stop:
+        logger.warning("run %s: %s", env.run_id, stop)
+        raise DecisionRefused(stop.remedy) from stop
+
+
 def _differs(node: str, path: str, *, new: bool) -> StageStop:
     """A file is not what was approved: say how the run goes on."""
     back = "delete it" if new else f"put it back with 'git checkout -- {path}'"
+    then = ("answer the gate again" if node.startswith("gate_")
+            else "continue the run (continue_planning_run)")
     return StageStop(node, kind="workspace", code="changed_since_approval", remedy=(
         f"{path} differs from what the gate showed (a commit hook may have rewritten it); "
-        f"nothing of this stage was committed. To go on, {back}, then continue the run "
-        "(continue_planning_run) or answer the gate again. A hook that would rewrite it again "
-        "has to be changed first."))
+        f"nothing of this stage was committed. To go on, {back}, then {then}. A hook that "
+        "would rewrite it again has to be changed first."))
 
 
 def _noted(path: Path) -> dict[str, str | None]:
@@ -177,4 +195,6 @@ def save(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Approval and stage save. (#DK-900d-1)
+# - 2026-12-25 [python-coder]: The gate's workspace check, shared with the answer entry.
+#   (#DK-900d-2)
 # ====================================================================
