@@ -48,6 +48,11 @@ from test_enforcement import verify_done_eligible
 _ROLLUP_LEVELS = ("L0", "L1")
 
 
+def _unread(path: Path, run: ProofRun) -> str:
+    """Name an unreadable record: its path under the AC root and the error."""
+    return f"{path.relative_to(run.ac_root).as_posix()} ({run.error_of(path)})"
+
+
 def _find_children(
     parent_id: str, listed: list[str], run: ProofRun
 ) -> tuple[dict[str, dict], list[str]]:
@@ -59,12 +64,12 @@ def _find_children(
         run: What this run has read.
 
     Returns:
-        ``(records, unreadable)``: ``{child_id: parsed mapping}`` and the file
-        names of children whose record is missing or cannot be read.
+        ``(records, unreadable)``: ``{child_id: parsed mapping}`` and, for each
+        child whose record is missing or cannot be read, its name and why.
     """
     pattern = re.compile(rf"^parent:.*\b{re.escape(parent_id)}(?![\w-])", re.MULTILINE)
     records: dict[str, dict] = {}
-    unreadable = [f"{child}.yaml" for child in listed if child not in run.paths]
+    unreadable = [f"{child}.yaml (no record)" for child in listed if child not in run.paths]
     for child_id, path in sorted(run.paths.items()):
         if child_id == parent_id:
             continue
@@ -73,7 +78,7 @@ def _find_children(
             continue
         data = run.data(path)
         if data is None:
-            unreadable.append(path.name)
+            unreadable.append(_unread(path, run))
         elif by_id or str(data.get("parent")) == parent_id:
             records[child_id] = data
     return records, unreadable
@@ -329,7 +334,7 @@ def judge_parent(
     entry["path"] = path.relative_to(proof_run.ac_root).as_posix()
     data = proof_run.data(path)
     if data is None:
-        return entry | _refusal("record_unreadable", f"cannot read: {path.name}")
+        return entry | _refusal("record_unreadable", f"cannot read: {_unread(path, proof_run)}")
     entry["status"] = data.get("work_status")
     if data.get("status") != "active":
         return entry | _refusal("not_active", f"status is {data.get('status')!r}, not active")
@@ -503,6 +508,31 @@ def _climb_order(
     return order, edges, list(dict.fromkeys(loops))
 
 
+def open_parents(run: ProofRun) -> list[str]:
+    """List the open parents of the store, deepest level first (ACD-600c-5).
+
+    A child is one by the rule of ACD-600c-1-i: listed, derived from the id, or
+    naming its parent. A parent whose record cannot be read is listed too, since
+    nothing shows it is finished.
+
+    Args:
+        run: What this run has read.
+
+    Returns:
+        The ids of active records that do not read done and have a child, each
+        after the parents beneath it.
+    """
+    parents = _parents_of(run)
+    with_child = {parent for found in parents.values() for parent in found}
+
+    def is_open(ac_id: str) -> bool:
+        data = run.child_data(ac_id)
+        return data is None or (data.get("status") == "active" and data.get("work_status") != "done")
+
+    order = _climb_order(sorted(run.paths), parents, run)[0]
+    return [i for i in order if i in with_child and i in run.paths and is_open(i)]
+
+
 def _consider(
     parent_id: str,
     run: ProofRun,
@@ -636,3 +666,4 @@ def roll_up(
 # - 2026-12-24 16:00 [python-coder]: Added roll_up, a climb ordered beneath-before-above, and moved all reading into ProofRun (ACD-600c-2, -2-i). (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
 # - 2026-12-24 18:00 [python-coder]: Review fix: judge_parent asks the writer's proof of the parent itself, so report-only and closing agree. (#TICKETLESS reason=acd-600c-2-review-fix)
 # - 2026-12-24 20:00 [python-coder]: Judges writability, keeps the partial answer on an exception, and roll_up takes proof_run. (#TICKETLESS reason=acd-600c-2-second-review-fix)
+# - 2026-12-24 23:00 [python-coder]: Added open_parents for find_closable_parents.py; record_unreadable names path and error (ACD-600c-5, -5-i). (#TICKETLESS reason=acd-600c-5-ac-driven-no-ticket-file)

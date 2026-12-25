@@ -148,7 +148,7 @@ class ProofRun:
             raise ValueError(f"no AC record in the store: {self.ac_root}")
         self.paths: dict[str, Path] = {}
         self._records: dict[Path, tuple[str, dict | None]] = {}
-        self._undecodable: dict[Path, UnicodeDecodeError] = {}
+        self._errors: dict[Path, str] = {}  # why a record could not be read
         self._ids: dict[str, Path] = {}
         for path in files:
             self.paths.setdefault(path.stem, path)
@@ -183,7 +183,8 @@ class ProofRun:
         """Read one record file from disk and hold what it says now.
 
         A file that cannot be decoded keeps its text, undecodable bytes replaced,
-        so the parent it names still finds it. A file that cannot be opened keeps
+        so the parent it names still finds it. Why a record could not be read is
+        held for :meth:`error_of`. A file that cannot be opened keeps
         the text held before, if any.
 
         Args:
@@ -193,19 +194,31 @@ class ProofRun:
             The parsed mapping, or ``None`` (logged) when it cannot be read.
         """
         text, data = self._records.get(path, ("", None))[0], None
-        self._undecodable.pop(path, None)
+        self._errors.pop(path, None)
+        error: Exception | str = "not a mapping"
         try:
             raw = path.read_bytes()
             text = _lf(raw.decode("utf-8", errors="replace"))
             data = yaml.safe_load(_lf(raw.decode("utf-8")))
         except UnicodeDecodeError as exc:
-            self._undecodable[path] = exc
+            error = exc
             print(f"WARNING: proof_run: cannot decode {path}: {exc}", file=sys.stderr)
-        except (OSError, yaml.YAMLError) as exc:
+        except (OSError, ValueError, yaml.YAMLError) as exc:  # ValueError: impossible date
+            error = exc
             print(f"WARNING: proof_run: cannot read {path}: {exc}", file=sys.stderr)
         data = data if isinstance(data, dict) else None
+        if data is None:
+            self._errors[path] = " ".join(str(error).split())
         self._records[path] = (text, data)
         return data
+
+    def error_of(self, path: Path) -> str | None:
+        """Return why a record file could not be read, on one line, else ``None``."""
+        return self._errors.get(path)
+
+    def unreadable(self) -> list[Path]:
+        """Return the record files that could not be read, sorted."""
+        return sorted(self._errors)
 
     def links(self, path: Path) -> dict:
         """Return what a record says about its family, also when it cannot be read.
@@ -223,7 +236,7 @@ class ProofRun:
             return data
         try:
             loose = yaml.safe_load(text)
-        except yaml.YAMLError as exc:
+        except (ValueError, yaml.YAMLError) as exc:
             print(f"WARNING: proof_run: cannot parse {path}: {exc}", file=sys.stderr)
             loose = None
         if isinstance(loose, dict):
@@ -277,12 +290,9 @@ class ProofRun:
     def status_map(self) -> dict[str, dict]:
         """Return the status map of the held records, as the done proof builds it.
 
-        Raises:
-            UnicodeDecodeError: A record is not UTF-8; a proof without a run
-                fails on it the same way.
+        An unreadable record has no entry, so it proves nothing and does not stop
+        the judgement of parents it does not belong to (ACD-600c-5-i).
         """
-        for error in self._undecodable.values():
-            raise error
         entries = (_status_entry(data) for _text, data in self._records.values())
         return {entry["id"]: entry for entry in entries if entry is not None}
 
@@ -302,6 +312,9 @@ class ProofRun:
         for name in self._tag_report[2]:
             try:
                 Path(name).read_text(encoding="utf-8")
+            except UnicodeDecodeError as exc:
+                exc.reason = f"{exc.reason} (test file {name})"
+                raise
             except OSError as exc:
                 print(f"WARNING: proof_run: cannot read {name}: {exc}", file=sys.stderr)
         return set(self._covered)
@@ -439,3 +452,4 @@ class ProofRun:
 # - 2026-12-24 18:00 [python-coder]: Review fixes: results per file and function from one pytest run per request, covered ids by the commit hook's rule, finished vitest failures kept. (#TICKETLESS reason=acd-600c-2-review-fix)
 # - 2026-12-24 20:00 [python-coder]: Undecodable records keep their text and family; runs are narrowed to names of the request only, and kept results claim no more than what ran. (#TICKETLESS reason=acd-600c-2-second-review-fix)
 # - 2026-12-24 22:00 [python-coder]: Default and manual-opted-in results are kept apart, and held record text has LF line ends. (#TICKETLESS reason=acd-600c-2-third-review-fix)
+# - 2026-12-24 23:00 [python-coder]: Holds why a record was unreadable; an undecodable record no longer makes status_map raise (ACD-600c-5-i). (#TICKETLESS reason=acd-600c-5-ac-driven-no-ticket-file)
