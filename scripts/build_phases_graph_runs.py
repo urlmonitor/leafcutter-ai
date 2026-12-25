@@ -75,6 +75,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/model_steps.json",
     "kernel/graphs/plan_feature.py",
     "kernel/graphs/planning/__init__.py",
+    "kernel/graphs/planning/answer.py",
     "kernel/graphs/planning/assignments.py",
     "kernel/graphs/planning/author_steps.py",
     "kernel/graphs/planning/checks/__init__.py",

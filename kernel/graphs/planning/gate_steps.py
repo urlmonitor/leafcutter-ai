@@ -49,6 +49,7 @@ def _question(state: PlanningState, stage: str) -> str:
     if stage == routing.FINAL_STAGE:
         lines.append(f"Approving sets readiness 'approved' and the priority you give "
                      f"({', '.join(routing.PRIORITIES)}) on: {', '.join(state['ac_ids'])}")
+        lines.append("To approve, answer 'approve -- priority: high' (or another level).")
     return "\n".join(lines)
 
 
@@ -83,8 +84,12 @@ def gate(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 _SENDER = "library-caller"
 
 
-def _checked(decision: Mapping[str, Any], gate: str) -> tuple[str, str | None]:
-    """Return the offered action and, at the final gate, the priority."""
+def checked(decision: Mapping[str, Any], gate: str) -> tuple[str, str | None]:
+    """Return the offered action and, at the final gate, the priority.
+
+    Raises:
+        DecisionRefused: If the decision is not one the gate can take.
+    """
     if not isinstance(decision, Mapping) or decision.get("gate_id") != gate:
         message = f"the run waits at {gate}; the decision must name that gate"
         raise DecisionRefused(message)
@@ -97,7 +102,8 @@ def _checked(decision: Mapping[str, Any], gate: str) -> tuple[str, str | None]:
     if stage != routing.FINAL_STAGE or action != "approve":
         return str(action), None
     if priority not in routing.PRIORITIES:
-        message = f"approving {gate} needs a priority: {', '.join(routing.PRIORITIES)}"
+        message = (f"approving {gate} needs a priority: {', '.join(routing.PRIORITIES)}; "
+                   "answer 'approve -- priority: high' or with another level")
         raise DecisionRefused(message)
     return str(action), str(priority)
 
@@ -111,7 +117,7 @@ def record_decision(
         DecisionRefused: If it does not answer the pending gate, or the gate was already
             answered differently; nothing is changed then.
     """
-    action, priority = _checked(decision, gate)
+    action, priority = checked(decision, gate)
     packet = env.store.load_interaction(env.run_id, interaction_id)
     if not isinstance(packet, HumanQuestion):
         message = f"the question of {gate} is not stored; nothing was recorded"
@@ -136,4 +142,5 @@ def record_decision(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Gates as question packets and interrupts. (#DK-900d-1)
+# - 2026-12-25 [python-coder]: The final question says what to type. (#DK-900d-2)
 # ====================================================================
