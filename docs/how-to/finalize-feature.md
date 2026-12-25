@@ -2,7 +2,7 @@
 title: How to use /finalize-feature
 description: Step-by-step guide for running /finalize-feature to merge a feature branch,
   run post-merge tests, and close tracking tickets.
-last_updated: 2026-07-15
+last_updated: 2026-12-25
 audience: developers
 created: '2026-07-15'
 type: tutorial
@@ -38,10 +38,38 @@ incomplete step.
 | 1 | Open PR | If no open PR exists for the branch, the `pull-request` agent opens one. |
 | 2 | Merge main into worktree | `origin/main` is merged into the feature worktree with `--no-commit --no-ff`. This gives step 3 a realistic view of the post-merge state. On conflict the merge is aborted and the workflow halts. |
 | 3 | Post-merge tests + triage | The full test suite runs against the post-merge worktree. If all tests pass, the triage sub-steps are skipped and the workflow proceeds to step 4. When failures exist, the `test-failure-triage` agent classifies each failing test as `regression` (caused by this branch), `pre_existing` (already failing on main), or `flaky`. If `blocks_finalization == true` (regressions found), finalization halts here — **the PR is not merged**. If `false` (all failures are pre-existing), the workflow continues to step 4. |
+| 3.5 | Close records | You are shown the tickets and acceptance criteria this branch may close, [finished parents included](#finished-parents-close-with-their-last-child), and asked to `confirm` or `decline`. On `confirm` they are closed and committed on the feature branch, so the PR carries them. Without a `confirm` from a person, finalization halts and the PR is not merged. |
 | 4 | Merge PR | This step is only reached when `blocks_finalization === false`. You are prompted: `Merge PR #N (<branch> → main)?`. On `yes`, the PR is merged via `gh pr merge`. On `no`, finalization halts with no changes made to main. |
 | 5 | Sync local main | `git checkout main && git pull`. The new HEAD SHA is reported. |
 | 6 | Create tracking tickets + close | A `create-ticket` call is dispatched for each `pre_existing` or `flaky` triage entry, producing inbox tracking tickets. Then `status-checker` closes the branch's tracking tickets and archives the epic (if applicable). |
 | 7 | Remove worktree | If the feature worktree still exists, `worktree-agent remove` is dispatched (with its own confirmation gate); clearing is done by the workspace maker (see [get-a-workspace](get-a-workspace.md)). |
+
+---
+
+## Finished parents close with their last child
+
+The list at step 3.5 also holds each parent requirement that becomes
+[finished and proven](done-proof-enforcement.md#closing-finished-parents)
+once the listed criteria are closed. Its line reads `parent, closes with <ids>`.
+
+- Each parent is judged again at closing time. If it no longer qualifies (for
+  example, closing its child's ticket was refused), it stays open.
+- A parent that is not on the list you approved is never changed.
+- The result's `closure_report` names each parent left open and why.
+
+**When the list holds no parents although you expected some.** A last line starting
+`parents could not be judged:` gives the cause. The two usual ones:
+
+- **Time limit.** Judging runs the children's tests, and the whole list command has
+  540 seconds (9 minutes). Finalize goes on without the parents.
+- **Uncommitted work.** A requirement record or a `.py`, `.ts`, `.tsx`, `.js` or
+  `.jsx` file is not committed. Commit it, then re-run. (An
+  uncommitted record that is itself on the list halts finalization instead.)
+
+The same 540 seconds apply when the parents are closed; one that cannot be closed in
+time is reported as `left_open`. To close what stayed open,
+[run the command by hand](done-proof-enforcement.md#closing-finished-parents)
+on a new branch and open a pull request.
 
 ---
 
@@ -183,6 +211,7 @@ the normal backlog process.
 
 ## See also
 
+- [Close a finished parent](done-proof-enforcement.md#closing-finished-parents)
 - Workflow doc: `templates/workflows/finalize-feature.md`
 - JS implementation: `templates/workflows-js/finalize-feature.js`
 - Triage agent: `templates/agents/test-failure-triage.md`

@@ -6,8 +6,8 @@ diagram_type: sequence
 flight_level: L3-Component
 status: active
 created: 2026-07-21
-last_updated: 2026-09-01
-parent: docs/architecture/components/build-orchestration.md
+last_updated: 2026-12-25
+parent: docs/architecture/diagrams/c2-001-ac-driven-pipeline.md
 source_ticket: null
 components:
   - build_orchestration
@@ -18,6 +18,8 @@ related_docs:
 related_code:
   - templates/workflows-js/fast-lane-ship.js
   - scripts/build_orchestration/fast_lane.py
+  - scripts/build_orchestration/_fl_parent_rollup.py
+  - scripts/ac_store/parent_rollup.py
   - scripts/injection_builders.py
 tags:
   - fast-lane
@@ -100,15 +102,17 @@ sequenceDiagram
     end
 
     Workflow->>Commit: Phase 5 — mark_done, git add -A, COMMIT_AGENT_MODE=1 git commit
-    Commit-->>Workflow: {status, branch}
+    Commit->>Gates: mark_done --ac-ids ... (600000 ms limit), which also closes finished parents
+    Gates-->>Commit: {marked_done, all_done, stale, parents: {closed, not_closed, error}}
+    Commit-->>Workflow: {status, branch, parents}
     Workflow->>PR: Phase 6 — push, then gh pr create (gh api REST fallback for EMU)
     PR-->>Workflow: {status, pr_url}
     Workflow-->>Operator: {status: "ok", pr_url, target_ac, ac_ids, branch, files_modified}
 
-    Note over Workflow,Coder: HALT PATHS. Nine post-claim halt sites (context bundle unusable, test-writer<br/>failed, red baseline failed, coder failed, green+coverage failed, no review verdict,<br/>high-confidence review finding, changelog entry unverified, commit failed) each<br/>dispatch python-coder to run the release subcommand over this run's own claims,<br/>returning them to todo, then return status blocked with classification halt.<br/>Refusals BEFORE the claim (unproducible set, unreadable producibility verdict)<br/>release nothing, because nothing was claimed.
+    Note over Workflow,Coder: HALT PATHS. Nine post-claim halt sites (context bundle unusable, test-writer<br/>failed, red baseline failed, coder failed, green+coverage failed, no review verdict,<br/>high-confidence review finding, changelog entry unverified, commit failed) each<br/>dispatch python-coder to run the release subcommand over this run's own claims,<br/>returning them to todo, then return status blocked with classification halt.<br/>Refusals BEFORE the claim (unproducible set, unreadable producibility verdict)<br/>release nothing, because nothing was claimed.<br/>release also puts back the parents that mark_done closed.
 ```
 
-Parent: [Build Orchestration — Epic & Ticket Dispatch Sequencing](../components/build-orchestration.md)
+Parent: [AC-Driven Pipeline — Component Diagram](c2-001-ac-driven-pipeline.md)
 
 See also: [Interactive Pause/Resume — Pause, Ask, Answer, Resume Sequence](c3-002-interactive-pause-resume-sequence.md) — the companion sequence diagram for the pause/resume substrate in the same build orchestration component.
 
@@ -126,6 +130,7 @@ See also: [Interactive Pause/Resume — Pause, Ask, Answer, Resume Sequence](c3-
 | `pr-reviewer` (LLM, not a script) | Phase 4.5 — after the green gate, **before** commit | `verdict_obtained: true` with an empty `high_findings` list | Any high-confidence finding halts the run. Fail-closed: `verdict_obtained` is the only positive signal, so a missing key, a null, or an unparseable reply halts too — an unread review is never a clean pass. A generic `passed: true` is deliberately **not** accepted |
 | `changelog` (conditional) | Phase 4.6 — only when `files_modified` contains a path outside `changelogs/`, `tickets/`, `docs/acceptance-criteria/`, `docs/known-issues/` | `status: "ok"` **and** `entry_added: true`, where `entry_added` comes from an independent re-read of the working tree rather than the emitter's own report | `changelog_emit_failed` (the emit errored) or `changelog_entry_absent_from_change` (reported ok, but no entry on disk). Either halts before the PR — a PR without an entry cannot pass the required "Changelog entry present" CI check |
 | `mark_done` | Phase 5, first step of the commit agent | `all_done: true` | A stale id aborts the commit; the run then releases every claim, including ACs `mark_done` had already flipped to done |
+| parent roll-up (part of `mark_done`) | After the stale-todo check passes, before anything is staged | Never gates: each finished and proven parent above the marked ACs is closed; the others are listed in `not_closed` with a reason | None of its own; an error goes into `parents.error` and stderr, and the lane's result does not copy it. Its time counts against the `mark_done` limit. `release` restores a closed parent while HEAD and the record are unchanged since the roll-up, else names it in `unrestored_parents` |
 
 ## Actors
 
@@ -165,11 +170,14 @@ by the lane itself.
 - [Build Orchestration — Epic & Ticket Dispatch Sequencing](../components/build-orchestration.md) — the component that owns `fast-lane-ship.js` and `scripts/build_orchestration/fast_lane.py`.
 - [Interactive Pause/Resume — Pause, Ask, Answer, Resume Sequence](c3-002-interactive-pause-resume-sequence.md) — companion sequence diagram for the pause/resume substrate in the same component.
 - [Interactive Pause/Resume — Run Lifecycle State Diagram](c3-001-interactive-pause-resume-run-lifecycle.md) — run lifecycle states for the pause/resume mechanism.
+- [How to run the fast-lane build loop](../../how-to/fast-lane-build.md#finished-parents-close-in-the-same-commit) — what an operator sees when parents close or stay open.
 
 <!--
 ====================================================================
 DECISION HISTORY
 ====================================================================
+- 2026-12-25 [documentation-expert]: Added the parent roll-up inside mark_done and
+  its restore on release (ACD-600c-3, -3-i).
 - 2026-09-01 [architecture-diagram-author]: Re-pointed from the orphaned second
   fast-lane runner (deleted under AC BO-2400c-1-v) to
   `templates/workflows-js/fast-lane-ship.js`.

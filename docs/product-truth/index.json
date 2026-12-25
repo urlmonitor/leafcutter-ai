@@ -458,7 +458,7 @@
       "path": "flows/leafcutter/finalize-feature.flow.json",
       "status": "active",
       "readiness": "draft",
-      "version": 3,
+      "version": 4,
       "entities": [
         "FinalizeRun",
         "Workspace",

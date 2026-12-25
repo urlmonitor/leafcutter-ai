@@ -11,7 +11,7 @@
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 3,
+  "version": 4,
   "shape_version": 2,
   "tags": [
     "build-pipeline",
@@ -728,7 +728,7 @@
       "order": 9,
       "actor_kind": "deterministic",
       "agent": "finalize workflow: one GitHub checks read and the closable-set script, each run by shell-runner as one exact command",
-      "description": "Code reads the pull request's checks once and works out exactly which tickets and criteria the merge would close, so that one question can name both.",
+      "description": "Code reads the pull request's checks once and works out exactly which tickets, criteria and finished parents the merge would close, so that one question can name them all.",
       "reads": [
         "PR"
       ],
@@ -794,6 +794,13 @@
                   "array"
                 ],
                 "required": true
+              },
+              {
+                "path": "/records/*/closes_with",
+                "types": [
+                  "array"
+                ],
+                "required": false
               },
               {
                 "path": "/set_digest",
@@ -863,6 +870,44 @@
               "set_file": "/home/dev/projects/shop-worktrees/epic/checkout-retry/.git/finalize-closable-set.json",
               "listing_text": "1 ticket(s), 1 acceptance criteria\nTICKET-20261216-RetryDeclinedCard.md  tickets/00_inbox/epics/EPIC-CheckoutRetry/TICKET-20261216-RetryDeclinedCard.md  in_progress\nPAY-120  docs/acceptance-criteria/payments/PAY-120.yaml  todo"
             }
+          },
+          {
+            "contract": "closable_set",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the case of ACD-600c-4; the set also holds a parent that closes with its last open child",
+            "value": {
+              "outcome": "closable",
+              "reason_code": null,
+              "branch": "EPIC-Alpha",
+              "branch_kind": "epic",
+              "records": [
+                {
+                  "kind": "ticket",
+                  "id": "alpha-02.md",
+                  "path": "tickets/00_inbox/epics/EPIC-Alpha/alpha-02.md",
+                  "status": "in_progress"
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a-2",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a-2.yaml",
+                  "status": "todo"
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a.yaml",
+                  "status": "todo",
+                  "closes_with": [
+                    "BO-9100a-2"
+                  ]
+                }
+              ],
+              "set_digest": "0387037682bcc1a69ad8bc428db7cadd06cba2dd1eb91c99692a718b5b727daa",
+              "set_file": "/home/dev/projects/alpha/.git/finalize-closable-set.json",
+              "listing_text": "1 ticket(s), 2 acceptance criteria\nalpha-02.md  tickets/00_inbox/epics/EPIC-Alpha/alpha-02.md  in_progress\nBO-9100a-2  docs/acceptance-criteria/build-orchestration/BO-9100a-2.yaml  todo\nBO-9100a  docs/acceptance-criteria/build-orchestration/BO-9100a.yaml  todo  parent, closes with BO-9100a-2"
+            }
           }
         ]
       },
@@ -876,6 +921,7 @@
         "closable_set/branch: string (required)",
         "closable_set/branch_kind: string (required)",
         "closable_set/records: array (required)",
+        "closable_set/records/*/closes_with: array (optional)",
         "closable_set/set_digest: string (required)",
         "closable_set/set_file: null|string (required)",
         "closable_set/listing_text: string (required)"
@@ -889,7 +935,7 @@
       "order": 10,
       "actor_kind": "human",
       "agent": "human (asked by finalize; the answer arrives only from the person's own resume of the run)",
-      "description": "A person answers the one merge question, which names the pull request, its checks and the records the merge would close, and only a person's answer counts.",
+      "description": "A person answers the one merge question, which names the pull request, its checks and every record the merge would close, parents included, and only a person's answer counts.",
       "reads": [
         "PR",
         "PersonGate"
@@ -1121,7 +1167,7 @@
       "order": 11,
       "actor_kind": "deterministic",
       "agent": "finalize workflow: the closable-set script and the shared commit step, each run by shell-runner as one exact command",
-      "description": "After the person agrees, code closes exactly the records the question listed, archives an epic's folder once all its tickets are done, commits on the work's branch and sends it to GitHub.",
+      "description": "After the person agrees, code closes the listed records, a parent only if it proves finished again, archives a finished epic's folder, commits on the work's branch and sends it to GitHub.",
       "reads": [
         "Workspace"
       ],
@@ -1223,6 +1269,14 @@
                 "required": true
               },
               {
+                "path": "/results/*/reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
                 "path": "/outside_set_changes",
                 "types": [
                   "array"
@@ -1235,6 +1289,34 @@
                   "array"
                 ],
                 "required": true
+              },
+              {
+                "path": "/open_parents",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/open_parents/*/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/open_parents/*/reason",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/rollup_error",
+                "types": [
+                  "string"
+                ],
+                "required": false
               }
             ]
           },
@@ -1339,6 +1421,106 @@
             }
           },
           {
+            "contract": "closed_set",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the case of ACD-600c-4; the listed parent closed with its last child, and the next parent up stays open with its reason",
+            "value": {
+              "set_digest": "0387037682bcc1a69ad8bc428db7cadd06cba2dd1eb91c99692a718b5b727daa",
+              "results": [
+                {
+                  "kind": "ticket",
+                  "id": "alpha-02.md",
+                  "path": "tickets/00_inbox/epics/EPIC-Alpha/alpha-02.md",
+                  "before": "in_progress",
+                  "after": "done",
+                  "result": "closed",
+                  "reason": null
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a-2",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a-2.yaml",
+                  "before": "todo",
+                  "after": "done",
+                  "result": "closed",
+                  "reason": null
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a.yaml",
+                  "before": "todo",
+                  "after": "done",
+                  "result": "closed",
+                  "reason": null
+                }
+              ],
+              "outside_set_changes": [],
+              "commit_paths": [
+                "docs/acceptance-criteria/build-orchestration/BO-9100a-2.yaml",
+                "docs/acceptance-criteria/build-orchestration/BO-9100a.yaml",
+                "tickets/00_inbox/epics/EPIC-Alpha/alpha-02.md"
+              ],
+              "open_parents": [
+                {
+                  "id": "BO-9100",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100.yaml",
+                  "reason_code": "open_child",
+                  "reason": "open child: BO-9100b",
+                  "children": [
+                    {
+                      "id": "BO-9100b",
+                      "work_status": "todo",
+                      "listed": true
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "contract": "closed_set",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the case of ACD-600c-4-i; the ticket was refused, so its criterion and the approved parent stay open and nothing is committed",
+            "value": {
+              "set_digest": "0387037682bcc1a69ad8bc428db7cadd06cba2dd1eb91c99692a718b5b727daa",
+              "results": [
+                {
+                  "kind": "ticket",
+                  "id": "alpha-02.md",
+                  "path": "tickets/00_inbox/epics/EPIC-Alpha/alpha-02.md",
+                  "before": "in_progress",
+                  "after": "in_progress",
+                  "result": "refused",
+                  "reason": "exit 1"
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a-2",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a-2.yaml",
+                  "before": "todo",
+                  "after": "todo",
+                  "result": "left_open",
+                  "reason": "ticket not closed"
+                },
+                {
+                  "kind": "ac",
+                  "id": "BO-9100a",
+                  "path": "docs/acceptance-criteria/build-orchestration/BO-9100a.yaml",
+                  "before": "todo",
+                  "after": "todo",
+                  "result": "left_open",
+                  "reason": "open child: BO-9100a-2"
+                }
+              ],
+              "outside_set_changes": [],
+              "commit_paths": [],
+              "open_parents": []
+            }
+          },
+          {
             "contract": "commit_answer",
             "mode": "projection",
             "origin": "illustrative",
@@ -1375,8 +1557,13 @@
         "closed_set/set_digest: string (optional)",
         "closed_set/results: array (required)",
         "closed_set/results/*/result: string (required)",
+        "closed_set/results/*/reason: null|string (required)",
         "closed_set/outside_set_changes: array (required)",
         "closed_set/commit_paths: array (required)",
+        "closed_set/open_parents: array (optional)",
+        "closed_set/open_parents/*/id: string (required)",
+        "closed_set/open_parents/*/reason: string (required)",
+        "closed_set/rollup_error: string (optional)",
         "commit_answer/status: string (required)",
         "commit_answer/sha: null|string (required)",
         "commit_answer/paths: array (required)"
@@ -6200,7 +6387,7 @@
       "for": "prepare-merge",
       "given": "pull request 482 has checks pending and no failing check, and branch epic/checkout-retry changed ticket TICKET-20261216-RetryDeclinedCard.md and its source criterion PAY-120, both still open",
       "when": "the merge is prepared",
-      "then": "code reads the checks once with one GitHub command, the closable-set script answers closable with exactly those two records and one set digest, and the merge question names pull request 482, its pending checks and both records; no record is closed and nothing is merged yet"
+      "then": "code reads the checks once with one GitHub command, the closable-set script answers closable with exactly those two records and one set digest, and the merge question names pull request 482, its pending checks and both records; no record is closed and nothing is merged yet; a parent whose children would then all be done and proven is listed after them with its path and status, marked as a parent and with the records it closes with; when parents cannot be judged none is listed, the list says why, and the run goes on"
     },
     {
       "for": "answer-gates",
@@ -6212,7 +6399,7 @@
       "for": "close-records",
       "given": "human:dana approved the merge question that listed TICKET-20261216-RetryDeclinedCard.md and PAY-120 under one set digest, and the re-derived set has the same digest",
       "when": "the records are closed",
-      "then": "code closes exactly those two records through the closable-set script, then scans the folder of EPIC-CheckoutRetry by each ticket's frontmatter status, never by folder position, and archives that folder only when the scan is all clear; it commits the closed records and any archive move on epic/checkout-retry in the workspace through the shared commit step and pushes that commit to GitHub before the merge is requested; no record outside the set changes and no other file is committed, and when the scan names a ticket still open the folder is not archived and the run's report names that ticket"
+      "then": "code closes exactly those two records through the closable-set script, then scans the folder of EPIC-CheckoutRetry by each ticket's frontmatter status, never by folder position, and archives that folder only when the scan is all clear; it commits the closed records and any archive move on epic/checkout-retry in the workspace through the shared commit step and pushes that commit to GitHub before the merge is requested; no record outside the set changes and no other file is committed, and when the scan names a ticket still open the folder is not archived and the run's report names that ticket; a listed parent is judged again after the tickets and criteria and closes in that same commit only if it still proves finished, otherwise its file stays unchanged; the run's report names every parent left open with its reason, such as the open child, and when parents cannot be judged it says why while the closed tickets and criteria stay closed"
     },
     {
       "for": "request-merge",
@@ -6467,6 +6654,12 @@
       "by": "flow-author (review-gate decisions on the workspace product truth)",
       "date": "2026-12-22",
       "note": "Same uncommitted version 3, amended in place to the review-gate decisions. D1: the scratch copy stays; baseline and report-run now cite the dataset's scratch ensure ma-53 and scratch remove ma-54 of run fz-20261221-4c1a; a pause keeps the copy and the final ending removes it; find-workspace says finalize never asks the maker to make the built workspace. D2: check-workspace and proven-safe accept the second proof form (the workspace's own head on main after a pruned fetch); github-unreachable cites head_on_main and proven_by. D4: github-unreachable says unproven means ask and the GitHub branch is kept. D5: run-clean-up-pass never clears a workspace a paused run waits on; check-workspace notes the paused-run keep. D6: workspace-not-found halts with no-workspace-not-merged when the pull request is not merged (illustrative example); pr-closed and merge-declined end halted with nothing changed. D7: the epic archive is back inside close-records, after the closure and before the merge request, with the existing BO-400c-2 link moved onto that node and a new source_reviewed schema finalize-epic-archive-scan; the archive move itself is a missing binding. D8: the merge question names the records it closes and carries closure_set (pg-01, pg-02). No AC id invented."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author (finished parents close with their last child)",
+      "date": "2026-12-25",
+      "note": "Version 3 -> 4, topology unchanged. prepare-merge, answer-gates and close-records now cover finished parent requirements as built for ACD-600c-4 and ACD-600c-4-i (pull request 1632): listed with closes_with before the question, judged again at closing, left open with a reason. No new AC link authored."
     }
   ],
   "contract_definitions": {
