@@ -76,6 +76,9 @@ Every answer carries every key below, in this order, at its empty value unless t
 | `skip_request_ignored` | list of strings | `[]` | Environment requests to skip checks that the step dropped. |
 | `run` | string | `null` | The `--run` value, echoed. |
 | `ac_id` | string | `null` | The `--ac-id` value, echoed. |
+| `operation` | string | `null` | `merge`, `cherry-pick` or `revert`: the operation in progress when the call started. Filled on every answer given after the step has looked for one, `committed` included. |
+| `missing_paths` | list of strings | `[]` | Files the operation brought in that the call did not cover: sorted repo-relative paths, complete. Filled only on `refused`. |
+| `unresolved_paths` | list of strings | `[]` | Every file git records as unresolved during the operation, sorted. Filled only on `refused`. |
 | `answer_version` | integer | `null` | Contract version; `1` at present. |
 
 A refusal made before the request was understood (for example `step_config_unreadable`) cannot read the key list and then carries only `status`, `reason_code`, `reason`, `sha`, `paths`, `hook_name` and `failing_files`.
@@ -115,6 +118,8 @@ Caller rule: stop; do not retry unchanged; fix the request.
 | `policy_detached_head` | The workspace is on no branch. |
 | `policy_unattributed_supervised_call` | `--supervised` without `--run` or `--ac-id`. |
 | `policy_unknown_option` | An option the step does not accept. |
+| `policy_operation_paths_missing` | A merge, cherry-pick or revert is in progress and files it brought in are not named; `missing_paths` lists them. |
+| `policy_operation_unresolved` | A file is still unresolved in the operation, named or not; `unresolved_paths` lists them and `missing_paths` is filled too. |
 
 ### step (status `refused`)
 
@@ -128,6 +133,7 @@ Caller rule: the step could not finish. The caller may retry the identical call 
 | `step_parent_resolver_unavailable` | AC records were named but the resolver that finds their parents is not deployed beside the script. |
 | `step_timed_out` | A supervised commit was still running after `commit_time_limit_seconds` and was ended; nothing was committed. |
 | `step_serialisation_unavailable` | The workspace's git-write guard, which keeps two overlapping calls in one workspace from recording each other's files, could not be taken; nothing was staged or committed. |
+| `step_operation_unreadable` | An operation is in progress but what it brought in cannot be determined; the reason quotes git. Never treated as no operation. |
 
 ### check (status `hook_failed`)
 
@@ -164,6 +170,7 @@ The vocabulary is config-driven. Adding a code or an answer key is a config edit
 | Only named files are committed | The commit is `HEAD` plus the named files, built in a private index; other callers' staged work in the shared index is neither read nor reset. |
 | Structural parents | When a named record is an AC record whose parent was edited, that parent is added and listed in `added_parents`. |
 | Unlisted files are dropped | A file a check stages that was not named (or added as a parent) is removed from the new commit and reported in `unlisted_changes`. |
+| Operations are concluded whole | During a merge, cherry-pick or revert, in the workspace committed in, the call must cover every file the operation brought in (deleted files and both halves of a rename included), with the parents the step adds. The step names what is missing and adds nothing. Such a file may be named even when it is in neither `HEAD` nor the work tree. A named file with no unstaged change keeps the content and mode the operation staged. A refusal or failed check leaves the operation in progress; a recorded commit has the parents git would record. In a series, only the current commit is concluded. |
 | Message lands verbatim | The message file's text is committed unchanged (`--cleanup=verbatim`). |
 | Checks always run | The repository's commit checks run on every call. `SKIP` and `PRE_COMMIT_ALLOW_NO_CONFIG` are dropped from the environment and a `core.hooksPath` injected through the environment is dropped; each is named in `skip_request_ignored`. A `core.hooksPath` in the repository's own config is honoured. |
 | Fixing checks | A check that rewrites a carried file has the rewrite taken into the commit and the checks re-run, up to `max_automated_fix_retries` (config, default `3`) times; each is recorded in `autofixed`. A still-rewriting check ends as `check_unsettled`. |
@@ -173,6 +180,19 @@ The vocabulary is config-driven. Adding a code or an answer key is a config edit
 | Index lock | A held shared index lock is `refused` / `step_index_locked`. |
 | Supervised | Checks receive no terminal input. Silence never ends a commit. One still running after `commit_time_limit_seconds` is ended with its process group, nothing is committed, and the answer is `refused` / `step_timed_out`. |
 | Refusals are answers | Every refusal, and any unexpected failure, is one JSON answer with exit `1`; no traceback or partial JSON reaches standard output. |
+
+### Limits During an Operation
+
+In these cases nothing is recorded and the operation stays open, so a person concludes it with git.
+
+| Case | Answer |
+|---|---|
+| None of the named files differs from `HEAD`, for example when a merge was resolved entirely to the branch's own version. | `nothing_to_commit` / `nothing_changed`, with `operation` filled. Given even when files the operation brought in are not named. |
+| The operation moved a submodule pointer. | `missing_paths` lists the submodule, but naming a directory is refused. |
+| Several incoming commits (octopus merge), or a cherry-pick or revert of a merge commit. | `step_operation_unreadable` |
+| Git older than 2.38 (merge) or 2.40 (cherry-pick, revert). | `step_operation_unreadable` |
+
+What an operation brought in is worked out with git's default merge strategy. After a merge started with another strategy or a strategy option (for example `-X subtree`), that list can differ from what git staged. The step does not notice this; compare with `git diff --cached --name-only --no-renames HEAD` first.
 
 ---
 
@@ -235,7 +255,8 @@ Call: `... notes.txt`
  "sha": "12549f64887f53a183c517af7a5a2df01f3c7de8",
  "paths": ["notes.txt"], "added_parents": [], "unlisted_changes": [], "autofixed": [],
  "hook_name": null, "failing_files": [], "hook_output": null, "remedy": null, "handoff": null,
- "skip_request_ignored": [], "run": null, "ac_id": null, "answer_version": 1}
+ "skip_request_ignored": [], "run": null, "ac_id": null, "operation": null, "missing_paths": [], "unresolved_paths": [],
+ "answer_version": 1}
 ```
 
 ### nothing_to_commit
@@ -247,7 +268,8 @@ Call: `... notes.txt` again, exit `0`.
  "reason": "named paths have no changes", "sha": null,
  "paths": [], "added_parents": [], "unlisted_changes": [], "autofixed": [],
  "hook_name": null, "failing_files": [], "hook_output": null, "remedy": null, "handoff": null,
- "skip_request_ignored": [], "run": null, "ac_id": null, "answer_version": 1}
+ "skip_request_ignored": [], "run": null, "ac_id": null, "operation": null, "missing_paths": [], "unresolved_paths": [],
+ "answer_version": 1}
 ```
 
 ### refused
@@ -259,7 +281,8 @@ Call: `... .`, exit `1`.
  "reason": "cannot commit these entries: . (policy_path_not_a_file)", "sha": null,
  "paths": [], "added_parents": [], "unlisted_changes": [], "autofixed": [],
  "hook_name": null, "failing_files": [], "hook_output": null, "remedy": null, "handoff": null,
- "skip_request_ignored": [], "run": null, "ac_id": null, "answer_version": 1}
+ "skip_request_ignored": [], "run": null, "ac_id": null, "operation": null, "missing_paths": [], "unresolved_paths": [],
+ "answer_version": 1}
 ```
 
 ### hook_failed
@@ -273,7 +296,8 @@ Call: `... notes.txt` against the failing hook, exit `1`. The hook's output does
  "hook_name": null, "failing_files": ["notes.txt"],
  "hook_output": "demo-check: notes.txt must not contain the word first\n",
  "remedy": null, "handoff": null,
- "skip_request_ignored": [], "run": null, "ac_id": null, "answer_version": 1}
+ "skip_request_ignored": [], "run": null, "ac_id": null, "operation": null, "missing_paths": [], "unresolved_paths": [],
+ "answer_version": 1}
 ```
 
 ---

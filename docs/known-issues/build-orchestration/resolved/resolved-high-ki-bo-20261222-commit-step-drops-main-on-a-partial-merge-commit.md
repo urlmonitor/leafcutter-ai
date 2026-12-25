@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-22'
-last_updated: '2026-12-22'
+last_updated: '2026-12-25'
 components:
   - build_orchestration
   - git_vcs_operations
@@ -18,12 +18,16 @@ related_docs:
 
 # KI-BO-20261222-commit-step-drops-main-on-a-partial-merge-commit — a merge committed through the commit step keeps only the listed paths
 
-> Filed 2026-12-22. Index: [build-orchestration.md](../build-orchestration.md).
+> Filed 2026-12-22. Index: [build-orchestration.md](../../build-orchestration.md).
 
 - **Severity:** high. Main's content is lost silently and the loss is made permanent by the
   merge parents: git now believes main is merged, so the next catch-up brings nothing back.
   The step answers `committed`, and nothing in the answer says a merge was recorded.
-- **Status:** open, no AC.
+- **Status:** **RESOLVED 2026-12-25** by `BO-4500a-6` and `BO-4500a-6-i` to `-v`: while a merge,
+  cherry-pick or revert is in progress, the step refuses a call that leaves out a file the operation
+  brought in and names the missing files. Covered by `unit_tests/scripts/commit_during_operation/`.
+  Limits: `docs/reference/shared-commit-step.md`, "Limits During an Operation".
+  Original line, preserved: open, no AC.
 - **Occurrences:** 1, 2026-12-21, `fastlane/bo-4500d`, commit `55a64b67a` (merge of origin/main
   `d857edf7c`). Found before push by `git diff origin/main --numstat`; the user rewound the
   branch and the merge was redone listing every staged path (`6888f5d89`).

@@ -213,6 +213,8 @@ The retry ceiling and the reason-code families are not typed in the block. The i
 - `policy_detached_head`
 - `policy_unattributed_supervised_call`
 - `policy_unknown_option`
+- `policy_operation_paths_missing`
+- `policy_operation_unresolved`
 
 ##### step
 
@@ -222,6 +224,7 @@ The retry ceiling and the reason-code families are not typed in the block. The i
 - `step_parent_resolver_unavailable`
 - `step_timed_out`
 - `step_serialisation_unavailable`
+- `step_operation_unreadable`
 
 ##### check
 
