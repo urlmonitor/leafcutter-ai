@@ -147,14 +147,15 @@ class RestoreResult:
 class RunGate:
     """One run's directory of copies and its journal."""
 
-    def __init__(self, root: Path, run_dir: Path) -> None:
+    def __init__(self, root: Path, run_dir: Path, *, disposable: bool = False) -> None:
         self.root = root
+        self.disposable = disposable  # the root is a throwaway copy: removed, never put back
         self.run_dir = run_dir
         self.entries: list[dict] = []
 
     def _write_journal(self) -> None:
         self.run_dir.mkdir(parents=True, exist_ok=True)
-        payload = {"root": str(self.root), "entries": self.entries}
+        payload = {"root": str(self.root), "entries": self.entries, "disposable": self.disposable}
         atomic_write_bytes(self.run_dir / JOURNAL_NAME, json.dumps(payload).encode("utf-8"))
 
     def _missing_dirs(self, target: Path) -> list[str]:
@@ -374,6 +375,10 @@ def recover_all(gate_dir: Path) -> RestoreResult:
             data = json.loads(journal.read_text(encoding="utf-8"))
             root = Path(data["root"])
             entries = list(data["entries"])
+            if data.get("disposable"):  # a throwaway copy (TQ-500g-1-xxvii)
+                if not root.is_dir():
+                    clear_run_dir(run_dir)
+                continue
         except (OSError, ValueError, KeyError, TypeError) as exc:
             total.failures.append(f"the code may still be altered: journal {journal} is unreadable ({exc}); copies kept in {run_dir}")
             total.copy_dir = str(run_dir)
@@ -392,3 +397,9 @@ def recover_all(gate_dir: Path) -> RestoreResult:
             continue
         clear_run_dir(run_dir)
     return total
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-24 [python-coder]: A journal of a throwaway copy is never put back. (#fast-lane/TQ-500g-1-xxvii)

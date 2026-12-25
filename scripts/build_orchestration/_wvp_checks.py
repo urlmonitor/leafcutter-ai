@@ -30,6 +30,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import _fl_common  # noqa: F401  (puts scripts/ac_store on sys.path)
+import _wvr_copy as copy_mod
 import _wvr_gate as gate_mod
 from _wvp_store import CHANGES_NOTHING, DID_NOT_LOAD, NO_LINE, PinError
 from _wvr_effect import NOT_REACHED, NOT_TRACEABLE, REACHED, changed_lines, reached
@@ -137,13 +138,13 @@ def _run_child(files: list[str], root: Path) -> int | None:
 
 
 def _executes_badly(altered: list[Altered], root: Path, git_directory: Path) -> bool:
-    """Apply *altered* through the journalled gate, execute each .py file, ALWAYS put the files back.
+    """Apply *altered* in the throwaway copy *root*, execute each .py file, ALWAYS put the files back.
 
     Raises:
         CheckError: When the check could not be made or the files could not be put back.
     """
     run_dir = git_directory / "leafcutter" / "wrong-version-runs" / f"load-{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}-{next(_RUN_IDS)}"
-    gate = gate_mod.RunGate(root, run_dir)
+    gate = gate_mod.RunGate(root, run_dir, disposable=True)
     code, problem = None, ""
     try:
         gate.apply("load check", {a.rel: a.data for a in altered})
@@ -159,7 +160,7 @@ def _executes_badly(altered: list[Altered], root: Path, git_directory: Path) -> 
     return code == _LOAD_EXIT
 
 
-def load_check(altered: list[Altered], root: Path, git_directory: Path) -> str | None:
+def load_check(altered: list[Altered], root: Path, git_directory: Path, copy: copy_mod.Lazy) -> str | None:
     """Check (b): ``DID_NOT_LOAD`` when an altered .py file does not compile or does not execute as a module.
 
     A file of any other language has no pre-run load check; the run judges it.
@@ -170,7 +171,13 @@ def load_check(altered: list[Altered], root: Path, git_directory: Path) -> str |
             compile(a.data, a.rel, "exec")
         except (SyntaxError, ValueError):
             return DID_NOT_LOAD
-    return DID_NOT_LOAD if python and _executes_badly(python, root, git_directory) else None
+    if not python:
+        return None
+    try:
+        tree = copy.get().tree
+    except copy_mod.CopyError as exc:
+        raise CheckError(str(exc)) from exc
+    return DID_NOT_LOAD if _executes_badly(python, tree, git_directory) else None
 
 
 def _holders(name: str, tests: list[ScopedTest], root: Path) -> list[NodeSpec]:
@@ -230,16 +237,17 @@ def check_candidates(items: list[Item], root: Path, git_directory: Path, tests: 
     """
     verdicts = [static_check(i, root, test_root_rel) for i in items]
     live: list[tuple[Item, Verdict]] = []
-    for item, verdict in zip(items, verdicts, strict=True):
-        if verdict.reason:
-            continue
-        if item.known_failure:
-            verdict.reason = verdict.detail = item.known_failure
-            continue
-        verdict.reason = load_check(verdict.altered, root, git_directory)
-        verdict.detail = verdict.reason or ""
-        if not verdict.reason:
-            live.append((item, verdict))
+    with copy_mod.lazy(root, git_directory / "leafcutter" / "wrong-version-runs") as copy:
+        for item, verdict in zip(items, verdicts, strict=True):
+            if verdict.reason:
+                continue
+            if item.known_failure:
+                verdict.reason = verdict.detail = item.known_failure
+                continue
+            verdict.reason = load_check(verdict.altered, root, git_directory, copy)
+            verdict.detail = verdict.reason or ""
+            if not verdict.reason:
+                live.append((item, verdict))
     if live:
         _effect_check(live, root, tests)
     return verdicts
@@ -254,3 +262,4 @@ def check_candidates(items: list[Item], root: Path, git_directory: Path, tests: 
 # - 2026-10-29 [coordinator]: The load check's child registers the module in sys.modules before executing it.
 #   Without that, any module with a dataclass under postponed annotations raised AttributeError and every pin
 #   on it read "did not load" (all of _wvp_plan.py's pins, seen on ticket 03's gate). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05)
+# - 2026-12-24 [python-coder]: The load check alters and executes the file in a throwaway copy. (#fast-lane/TQ-500g-1-xxvii)

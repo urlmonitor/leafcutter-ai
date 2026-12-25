@@ -22,7 +22,8 @@ ARCHITECTURE: Public module with its own CLI (flags only; the runner's CLI is un
     (TQ-500g-1-xvi) prints ``{work_key, cleared, not_pinned, error}``, leaves a reset marker for each cleared pin and
     exits 1 only when the step could not run. Logging goes to stderr only. Never uses git stash.
     Test runs of ``write`` and ``list --work-key`` report progress on stderr as the preparation step
-    (``_wvg_progress``, TQ-500g-1-xxv); ``write`` leaves its start and end lines to the gate.
+    (``_wvg_progress``, TQ-500g-1-xxv); ``write`` leaves its start and end lines to the gate. A throwaway copy
+    that could not be removed adds ``copy_not_removed`` (its paths) to any answer and changes nothing else.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import _wvg_progress as progress
+import _wvr_copy as copy_mod
 from _wvg_rounds import new_reply_file
 from _wvp_store import PinError, run_pin, run_reset
 from _wvw_list import Derived, derive_owed, keyed_decisions, list_payload
@@ -143,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
             payload, code = _guarded(lambda: run_reset(args.work_key, args.name, Path(args.test_root)), "reset", args.work_key)
         else:
             payload, code = _guarded(lambda: _run_write(args), "write")
+    if copy_mod.stuck_copies():
+        payload["copy_not_removed"] = copy_mod.stuck_copies()
     print(json.dumps(payload))
     return code
 
@@ -158,3 +162,4 @@ if __name__ == "__main__":
 # - 2026-12-24 00:55 [python-coder]: The internal-error answer of the write step carries preparer_notice too, so every answer has the same keys. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxi)
 # - 2026-12-24 [python-coder]: write and list --work-key run their tests inside the preparation step. (#fast-lane/TQ-500g-1-xxv)
 # - 2026-12-24 14:25 [python-coder]: list --work-key names a new, empty reply file for each round. (#fast-lane/TQ-500g-1-xxii)
+# - 2026-12-25 [python-coder]: Every answer names a throwaway copy that could not be removed. (#fast-lane/TQ-500g-1-xxvii)
