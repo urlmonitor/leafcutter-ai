@@ -37,6 +37,12 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "run": {"help": "Start a run in its own process.", "arguments": [
         "<route>", "[<subject-id>...]", "[--request FILE]", "[--workspace DIR]",
         "[--started-via atlas]"]},
+    "answer": {"help": "Answer a waiting run at your terminal.", "arguments": []},
+    "submit": {"help": "Submit a proven answer (JSON on stdin).", "arguments": [
+        "<run-id>", "<interaction-id>", "<state-revision>", "[--channel atlas|terminal]",
+        "[--proof HEX]"]},
+    "cancel": {"help": "Cancel a waiting run.", "arguments": [
+        "<run-id>", "[--channel atlas|terminal]", "[--proof HEX]"]},
 }
 
 # Set by the host CLI in the processes it starts. CLAUDECODE: code.claude.com/docs/en/env-vars.
@@ -66,9 +72,14 @@ def atlas_can_answer(install_root: Path, run_id: str) -> bool:
     return False
 
 
-def where_to_answer(install_root: Path, run_id: str) -> dict[str, Any]:
-    """Build the one where-to-answer block for a run that waits for a person."""
-    if "answer" not in COMMANDS:
+def where_to_answer(
+    install_root: Path, run_id: str, *, decision: bool = False
+) -> dict[str, Any]:
+    """Build the one where-to-answer block for a run that waits for a person.
+
+    A decision run names no place: `answer` cannot take its answer yet (DK-1000c-1).
+    """
+    if "answer" not in COMMANDS or decision:
         return {"terminal": None, "atlas": None, "reason": {
             "code": "no_terminal_answer_command",
             "text": "This install has no terminal answer command."}}
@@ -294,7 +305,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
         for item in detail["pending_interactions"])
     return {**answer, **detail, "failure": _failure_block(facts.record),
             "last_status_change": _last_change(facts.record),
-            "where_to_answer": where_to_answer(install_root, run_id) if waits else None}
+            "where_to_answer": where_to_answer(
+                install_root, run_id, decision=facts.is_decision) if waits else None}
 
 
 # ====================================================================
@@ -302,6 +314,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
+# - 2026-12-25 [python-coder]: answer, submit and cancel entries; a decision run names no
+#   answer place. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: The `run` entry, the host-CLI markers, the Atlas arguments and
 #   the run-id pattern. (#DK-900e-1)
 # - 2026-12-24 [python-coder]: status gives the recorded last status change. (#BO-4600g-2)

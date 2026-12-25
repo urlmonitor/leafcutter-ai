@@ -58,6 +58,17 @@ _REQUIRED = {
     "kernel/standalone_agent/output.py",
     # The run list and status (DK-900e-2): the command and what the run store loads.
     "kernel/graphs/__init__.py",
+    # answer, submit and cancel, and the interaction core they record through (DK-900f-1).
+    "kernel/graphs/answering/__init__.py",
+    "kernel/graphs/answering/commands.py",
+    "kernel/graphs/answering/continuation.py",
+    "kernel/graphs/answering/dialogue.py",
+    "kernel/graphs/answering/operations.py",
+    "kernel/graphs/answering/waiting.py",
+    "kernel/interaction/__init__.py",
+    "kernel/interaction/channel_proof.py",
+    "kernel/interaction/core.py",
+    "kernel/interaction/os_user.py",
     "kernel/graphs/cli.py",
     "kernel/graphs/record_fields.py",
     # Starting a run in its own process (DK-900e-1).
@@ -170,6 +181,7 @@ def deploy_files(
 
 
 # DECISION HISTORY
+# 2026-12-25 [DK-900f-1] Ship the answering commands. (#DK-900f-1)
 # 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)
 # 2026-12-25 [DK-900g-1] The copy rule moved into deploy_files, shared with the graph-run
 # phase. What this phase installs is unchanged. (#DK-900g-1)

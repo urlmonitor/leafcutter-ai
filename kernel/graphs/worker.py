@@ -27,6 +27,7 @@ from typing import Any
 from kernel.contracts.base import sha256_hex, utc_now
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control
+from kernel.graphs.answering.continuation import resume_run
 from kernel.graphs.record_fields import started_change
 from kernel.graphs.routes import ROUTES, Route
 from kernel.graphs.run_control import Refusal
@@ -38,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 _REQUEST_FILE = "request.json"
 _LOG_FILE = "worker.log"
+_RESUME = "--resume"
 _OPTIONS = ("--request", "--workspace", "--started-via")
 _USAGE = "'run' takes: " + " ".join(run_control.COMMANDS["run"]["arguments"])
 _ATTEMPTS = 5
@@ -238,9 +240,7 @@ def start_run(
     store = run_control.open_store(install_root)
     run_id = _create_record(store, name, subjects, _channel(options))
     run_dir = store.run_dir(run_id)
-    command = list(worker_command or (
-        sys.executable, "-I", "-B", "-u", "-X", "utf8", "-c", _BOOTSTRAP, str(_KERNEL_ROOT),
-        str(install_root)))
+    command = _worker_line(install_root, worker_command)
     job = {"route": name, "subject_ids": subjects, "fields": fields,
            "workspace": str(workspace)}
     try:
@@ -252,6 +252,47 @@ def start_run(
         _fail(store, run_id, "worker_start_failed", text)
         raise Refusal("worker_start_failed", text) from exc
     return {"run_id": run_id, "status": "running", "route": name, "run_dir": str(run_dir)}
+
+
+def _worker_line(install_root: Path, worker_command: Sequence[str] | None) -> list[str]:
+    """Return the program and arguments that a run id is appended to."""
+    return list(worker_command or (
+        sys.executable, "-I", "-B", "-u", "-X", "utf8", "-c", _BOOTSTRAP, str(_KERNEL_ROOT),
+        str(install_root)))
+
+
+def requested_workspace(store: FileRunStore, run_id: str) -> Path | None:
+    """Return the workspace a run was started in, or None for a run without a request.
+
+    Raises:
+        OSError: If the request cannot be read.
+        ValueError: If it is no JSON.
+    """
+    path = store.run_dir(run_id) / _REQUEST_FILE
+    if not path.is_file():
+        return None
+    named = json.loads(path.read_text(encoding="utf-8")).get("workspace")
+    return Path(named) if named else None
+
+
+def start_continuation(
+    store: FileRunStore, run_id: str, interaction_id: str, install_root: Path,
+    worker_command: Sequence[str] | None = None,
+) -> None:
+    """Start the process that continues an answered run.
+
+    Raises:
+        Refusal: If the process cannot be started; the run is then recorded as failed.
+    """
+    run_dir = store.run_dir(run_id)
+    line = [*_worker_line(install_root, worker_command), run_id, _RESUME, interaction_id]
+    try:
+        _spawn(line, run_dir / _LOG_FILE, run_dir)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        logger.warning("cannot continue run %s: %s", run_id, exc)
+        text = f"The answer is recorded, but the run's process could not be started: {exc}"
+        _fail(store, run_id, "worker_start_failed", text)
+        raise Refusal("worker_start_failed", text) from exc
 
 
 def _drive(
@@ -272,7 +313,7 @@ def main(
     """Be the process of one run.
 
     Args:
-        args: The run id.
+        args: The run id, and for an answered run `--resume <interaction-id>`.
         install_root: The deployed .leafcutter install root.
         routes: The route registry; the installed one when None.
 
@@ -282,13 +323,18 @@ def main(
     run_id = args[0]
     try:
         store = run_control.open_store(install_root)
-        job = json.loads((store.run_dir(run_id) / _REQUEST_FILE).read_text(encoding="utf-8"))
+        resumed = args[1:2] == [_RESUME]
+        request = store.run_dir(run_id) / _REQUEST_FILE
+        job = {} if resumed else json.loads(request.read_text(encoding="utf-8"))
     except (Refusal, OSError, ValueError):
         logger.exception("the worker of run %s cannot read its request", run_id)
         return 1
     registry = ROUTES if routes is None else routes
     try:
-        _drive(registry, job, install_root, run_id)
+        if resumed:
+            resume_run(registry, store, run_id, args[2], install_root)
+        else:
+            _drive(registry, job, install_root, run_id)
     except Exception as exc:
         logger.exception("run %s failed in its worker", run_id)
         remedy = f"{type(exc).__name__}; read {_LOG_FILE} in the run's folder."
@@ -300,6 +346,7 @@ def main(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: The process also continues an answered run. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: One run, one detached process. The start and the worker share
 #   this module: run_control.py was full and kernel/graphs is near its folder limit. (#DK-900e-1)
 # ====================================================================
