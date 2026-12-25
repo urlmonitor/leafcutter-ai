@@ -2012,20 +2012,24 @@
       "id": "leafcutter/work-run-detail",
       "type": "mockup",
       "title": "Atlas work dashboard: run detail modal",
-      "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path.",
+      "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path. Extended for feedback in LangGraph runs (dataset leafcutter/run-feedback): from the run detail a person gives input at any time for the next or a chosen later agent step, and sends work back to a finished step with feedback, the exact spot and a request for new tests; the later steps to be redone or checked again, refusals, approvals asked again and the disabled reasons are shown. Agent-to-agent questions and their 3-round limit are shown read-only. Sample actions change this page only.",
       "screen": "work-run-detail",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-run-detail.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 3,
       "entities": [
         "WorkflowRun",
         "RunGraphLevel",
         "RunControlEvent",
         "HumanItem",
-        "WorkflowBlueprint"
+        "WorkflowBlueprint",
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
@@ -2037,7 +2041,12 @@
         "failure-restart",
         "workspaces",
         "tokens-incomplete",
-        "stage-1"
+        "stage-1",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "agent-questions",
+        "bo-4600"
       ]
     },
     {
