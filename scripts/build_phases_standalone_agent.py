@@ -18,7 +18,21 @@ _REQUIRED = {
     "kernel/standalone_agent/effective_rights.py",
     *(f"kernel/standalone_agent/families/{name}.py" for name in (
         "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
-        "build_authors", "build_case", "build_paths")),
+        "build_authors", "build_case", "build_paths", "sources")),
+    *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
+        "__init__", "authors", "case", "decisions", "design", "existing", "family", "guard",
+        "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
+        "validators")),
+    # What the product-truth model contracts import, so none is resolved outside the install.
+    *(f"kernel/memory/{name}.py" for name in (
+        "__init__", "index", "models", "port", "record_sections")),
+    *(f"kernel/providers/{name}.py" for name in ("__init__", "base", "fakes")),
+    *(f"knowledge/{name}.py" for name in (
+        "__init__", "answer_models", "contracts", "errors", "query_models")),
+    "kernel/observability/deny_globs.py",
+    # The product-truth validators the planning checks run (DK-700a-5-x).
+    "docs/product-truth/scripts/product_truth_checks.py",
+    "docs/product-truth/scripts/product_truth_contracts.py",
     "kernel/__init__.py",
     "kernel/contracts/__init__.py",
     "kernel/contracts/work.py",
@@ -59,7 +73,12 @@ _REQUIRED = {
     "kernel/observability/tracer.py",
 }
 _SCHEMAS = ("cli-assignment", "cli-result", "ba-input", "ba-output",
-            "build-assignment", "build-input", "testwriter-output", "coder-output")
+            "build-assignment", "build-input", "testwriter-output", "coder-output",
+            "planning-assignment", "planning-input", "planning-output", "planning-handoff")
+_TRUTH = "docs/product-truth"
+#: Repository schemas the planning checks validate against, shipped beside the validators.
+_TRUTH_SCHEMAS = ("ac-triage-output", "pt-classifier-output", "design-prepass-report", "flow",
+                  "mock-data", "mockup")
 
 
 def _runtime_files(root: Path) -> dict[str, str]:
@@ -70,11 +89,18 @@ def _runtime_files(root: Path) -> dict[str, str]:
             path.relative_to(root).as_posix()
             for path in (root / "kernel" / package).glob("*.py")
         )
+    required.update(
+        path.relative_to(root).as_posix() for path in (root / _TRUTH / "scripts").glob("*.py"))
+    # The product-truth scripts keep their place below docs/: they derive their package root
+    # from it, which must be the install and never the workspace.
     files = {path: path for path in sorted(required)}
+    for schema in _TRUTH_SCHEMAS:
+        files[f"{_TRUTH}/schemas/{schema}.schema.json"] = f"{_TRUTH}/schemas/{schema}.schema.json"
     for schema in _SCHEMAS:
         name = f"standalone-{schema}.schema.json"
-        files[f"docs/product-truth/schemas/{name}"] = f"schemas/{name}"
+        files[f"{_TRUTH}/schemas/{name}"] = f"schemas/{name}"
     files["config/ac_store_schema.json"] = "schemas/ac_store_schema.json"
+    files["config/kernel_config.default.json"] = "config/kernel_config.default.json"
     files["templates/bin/requirements-standalone-agent.txt"] = "requirements-standalone-agent.txt"
     files["templates/bin/requirements-standalone-graph.txt"] = "requirements-standalone-graph.txt"
     files["templates/bin/leafcutter"] = "bin/leafcutter"
@@ -113,6 +139,10 @@ def build_standalone_agent_runtime(
 
 
 # DECISION HISTORY
+# 2026-12-24 [DK-700a-5-x] Ship the planning roles, their schemas and the product-truth
+# validators they run. (#DK-700a-5-x)
+# 2026-12-24 [DK-700a-5-x] Ship the modules the model contracts import and the deny rules;
+# install the validators below docs/ so their package root is the install. (#DK-700a-5-x)
 # 2026-12-24 [DK-900e-2-iv] Ship the decision run readers of the run list. (#DK-900e-2-iv)
 # 2026-12-24 [DK-900e-2] Ship the run command (kernel/graphs) and the run store with it. (#DK-900e-2)
 # 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
