@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a paired browser and gr-build-0330 open in Atlas, running and asking nothing,
@@ -63,6 +63,8 @@ declared_files:
     state: existing
   - path: leafcutter-web/app/runs/[...path]/page.tsx
     state: existing
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: existing
 it_requirements:
   - Atlas writes no run file itself. It calls the installed run command on the server side with a fixed argument
     list and without a shell (ADR-085); long texts go through standard input, never through the command line.
@@ -72,11 +74,21 @@ it_requirements:
     nothing about it itself.
   - Reading of the feedback fields goes to lib/run-control, because lib/data is over the limit of 15 files. Missing
     or malformed fields are shown as unavailable, never as "nothing there".
-  - 'Status fields of the step list differ today: the run command gives node_id, node_kind and outcome, Atlas
-    reads id, label, actor_kind and status. Up to the correction (IT PO report) the step list of graph runs is
-    unavailable in Atlas and the choice of a step cannot be shown.'
+  - The later steps to choose from are offers.give_input.target_step_ids, with their labels from feedback.steps
+    (DK-1200a-1). The older step list of the status, whose field names Atlas does not read yet, is not needed
+    for this; that mismatch blocks only the open question of BO-4700f-4.
   - Usable with the keyboard alone and with a screen reader, and no state is told by colour alone.
   - Texts from the run are shown as text, never as markup.
+  - leafcutter-web/lib/run-control/run-command.ts has to let tell and send-back through with data on standard
+    input and has to hand on code and full text of a refusal, without a prefix and without cutting it. Today it
+    allows only list and status, ignores standard input, drops the code and cuts at 300 characters. The read calls
+    keep their behaviour.
+  - Atlas makes the id of the input and sends it with --channel atlas and the proof. The proof comes from the
+    helper of BO-4600b-1 (kernel/interaction/channel_proof_cli.py) with the slot input:<id> and revision 0 (ADR-085
+    Amendment 2, 8.2); Atlas computes none itself.
+  - What Atlas sends is compared in the test with the recorded call in tests/kernel/integration/run_feedback/atlas_calls.json,
+    which the test of DK-1200a-2 feeds to the real command.
+  - The form of the call and of the answer is defined in DK-1200a-2, the reason codes in DK-1200a-1.
 test_intent:
   - clause: Atlas confirms it with the run command's answer and lists the input as waiting
     needs_test: true
@@ -96,22 +108,149 @@ risk_surface: contract_boundary
 delivers_to: null
 expects_from:
   - ac_id: DK-1200a-1
-    contract: 'Field feedback of the status: offers.give_input {enabled bool, disabled_reason {code, text}|null},
-      steps[{id, label, actor_kind, role|null, status, passes}].'
+    contract: 'Field feedback of the status: offers.give_input {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}], inputs[] RunInput.'
   - ac_id: DK-1200a-2
-    contract: 'Answer to an input: accepted {id, state waiting} or refused {code, text with the way out}; later
-      per input state, used_by_step_id|null and used_at|null in the status.'
+    contract: 'Answer to an input: {run_id, accepted {id, state waiting}} with exit code 0 or {reason {code, text
+      with the way out}} with exit code 2; later per input state, used_by_step_id|null and used_at|null in feedback.inputs
+      of the status.'
 origin_agent: business-analyst
 created: 2026-12-25
 amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by:
   - BO-4700f-1-i
   - BO-4700f-1-ii
 implemented_by: []
+test_spec:
+- name: test_input_sent_from_the_run_page_is_confirmed_by_the_command_answer_and_listed_as_waiting
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: reachability
+  description: 'File __tests__/bo-4700f-1/bo-4700f-1.test.tsx. SHARED HARNESS, new, used by all BO-4700f tests:
+    (a) helpers/stub-run-command.ts gains replyCommand(argv0, reply, {stdin: ''empty''|''any''}) matching on the
+    first argument only (the forms of tell and send-back are defined in DK-1200a-2 and DK-1200b-1) and stdins()
+    returning the stdin of each call; calls() keeps its shape so existing tests stay; reading stdin must not fail
+    for the read calls that ignore stdin. (b) helpers/feedback-run.tsx: feedbackStatus(runId) builds a status
+    from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json with run_kind build, top-level steps null,
+    field feedback = the RunFeedbackView record with offers reasons as {code,text} (the mock holds plain strings)
+    and the records of the run in feedback.inputs, feedback.handbacks, feedback.exchanges (names defined in DK-1200a-1);
+    openRun from bo-4600g-3/support.tsx; pairedFetch(): vi.stubGlobal(''fetch'') that hands /api/runs/input and
+    /api/runs/send-back to the real exported route handlers with the pairing cookie, Origin and Host taken from
+    the pairing module of BO-4600b-3, and records every request. The channel proof comes from the same wrapper
+    set-up as the BO-4600b-1 tests. TEST: serve gr-build-0330; open it through the real page; type ''The notice
+    goes only to customers who asked for it.'' into the field named ''Input for the run'', leave the select ''For''
+    at ''the next agent step'', press ''Give input''. The stub answers tell as DK-1200a-2
+    defines, {run_id, accepted:{id,state:''waiting''}}, with the id Atlas sent with --id (replyCommand fills it
+    in from the argument list). Expect a role=status confirmation naming that id and router.refresh to be called,
+    and no confirmation before the stub has answered. Then serve the status with that id waiting, open again,
+    expect the text listed with ''waiting''. Control: with a refusing stub no confirmation appears.'
+  proves_clause: Atlas confirms it with the run command's answer and lists the input as waiting
+  code_file: leafcutter-web/app/runs/[...path]/page.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_input_form_offers_later_agent_steps_and_says_no_interruption_and_no_approval
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'Same file. gr-build-0330 (coder running). The select ''For'' holds exactly ''the next agent step''
+    (selected), ''Review the change'' and ''Prepare wrong versions'', taken from offers.give_input.target_step_ids
+    with the labels of feedback.steps: not the finished test writer, not the running coder, no code step (green
+    check). Before any request is made the form also says that a running step is not interrupted and that input
+    is never an approval. Choosing ''Prepare wrong versions'' and sending puts that step id into the call to the
+    run command (argv or stdin).'
+  proves_clause: before sending, the person could also choose a later agent step, and could read that the running
+    step is not interrupted and that input is no approval
+  code_file: leafcutter-web/components/runs/run-detail.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_input_typed_in_atlas_reaches_the_run_command_word_for_word_and_is_stored_by_it
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: real_artifact
+  description: 'Same file. Text with two lines, double quotes, ''&'', ''<b>'' and an umlaut. The stand-in run
+    command (a separate process) appends argv and stdin of the tell call to debugging/runs/gr-build-0330/inputs.jsonl;
+    the test reads that file fresh: exactly one line, a stdin value equal to the text character for character,
+    channel atlas and a proof in the call, the text nowhere in argv. No file under debugging/runs is created or
+    changed by the Atlas process (fs write spies, as test_opening_a_run_calls_only_read_commands does). The argument
+    list and the stdin object equal the recorded tell call in tests/kernel/integration/run_feedback/atlas_calls.json,
+    placeholders filled in.'
+  proves_clause: Atlas confirms it with the run command's answer and lists the input as waiting
+  code_file: leafcutter-web/lib/run-control/feedback-commands.ts
+  to_be_created: true
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_used_input_names_the_step_that_used_it_and_when
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'Same file. gr-build-0321 with ri-01 (used by review at 2026-12-24T10:07:12Z): the list item with
+    its text shows ''Review the change'' and a time element with that dateTime (not given_at 10:04:30). Control:
+    waiting ri-04 of gr-build-0330 shows neither a using step nor a use time.'
+  proves_clause: once a step has used the input, Atlas shows which one and when
+  code_file: leafcutter-web/components/runs/run-detail.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_input_that_came_too_late_is_shown_as_not_used
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'Same file. gr-build-0332 with ri-10 (not_used): its item says ''not used'' in text (not only colour)
+    and shows the detail of the command; it says neither ''waiting'' nor ''used by''.'
+  proves_clause: an input that came too late is shown as not used
+  code_file: leafcutter-web/components/runs/run-detail.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings:
+- file: leafcutter-web/components/runs/run-detail.tsx
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It renders the page of one run and is where the feedback forms and lists the criteria describe are shown
+  decision: null
+- file: leafcutter-web/lib/data/runs.ts
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the status of a run and must pass the new feedback field on to the page
+  decision: null
+- file: leafcutter-web/app/runs/[...path]/page.tsx
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the address at which the run is opened and hands the loaded run to the detail view
+  decision: null
+- file: leafcutter-web/lib/run-control/run-command.ts
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It allows only list and status, gives the command no standard input, drops the reason code and cuts
+    a refusal at 300 characters.
+  decision: null
+file_findings_opened_files:
+- leafcutter-web/components/runs/run-detail.tsx
+- leafcutter-web/lib/data/runs.ts
+- leafcutter-web/app/runs/[...path]/page.tsx
+- leafcutter-web/lib/run-control/run-command.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: give-run-input

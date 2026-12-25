@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: An approval given earlier
@@ -65,19 +65,36 @@ declared_files:
     state: existing
   - path: kernel/graphs/worker.py
     state: existing
+  - path: kernel/graphs/plan_feature.py
+    state: existing
+  - path: kernel/graphs/routes.py
+    state: existing
+  - path: kernel/graphs/planning/assignments.py
+    state: existing
+  - path: kernel/standalone_agent/parent_lookup.py
+    state: existing
+  - path: kernel/standalone_agent/families/ba_family.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-cli-assignment.schema.json
+    state: existing
 it_requirements:
   - A question asked again is a new question with its own id. Today the id is built from run and gate only (planning/gate_steps.open_gate),
     so the new question would meet its old answer.
   - An approval belongs to the pass in which it was given; it stays readable, but no gate reads it in a later
     pass.
-  - A closed question refuses every later answer with the reason that it was closed by a send-back.
-  - A run that waits for the person must go on after a send-back without an answer. The process of the run knows
-    only start and resume by an answer today.
+  - 'A closed question refuses every later answer with cancelled_or_superseded. This record alone defines the
+    closing event: interaction.superseded_by_send_back, with the ids of the question and of the send-back; it
+    is read wherever interaction.repair_exhausted is read today.'
+  - A run that waits for the person goes on after a send-back by the way DK-1200b-2 defines; this record adds
+    the entry of the planning route and closes the open question in the same step.
   - In a second pass the business analyst writes its own requirements again. Its records are numbered after the
-    ones already stored (parent_lookup.last_child), so today a redo would add a second set instead of replacing
-    the first.
-  - The merge question of the second case is BO-4600i-1, which does not exist yet; the first case can be proven
-    without it.
+    highest stored child (parent_lookup._last_child), so today a redo would add a second set. The run therefore
+    names the ids it saved for this stage in the earlier pass as an optional field replaces of the assignment;
+    _last_child leaves them out, so the numbers are given again. A saved record of the earlier pass that the new
+    set no longer holds is removed by the save of the stage. Stored children of other origin keep their numbers
+    and files.
+  - The merge question of the second case is BO-4600i-1, which does not exist yet; its two tests are written once
+    it is built. The first case and the red gate case can be proven without it.
 test_intent:
   - clause: after the technical step has finished, the requirements are written again and the person is asked
       again to approve them, as a new question
@@ -105,9 +122,233 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_after_the_technical_step_the_requirements_are_rewritten_and_asked_as_a_new_question
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Planning run: approve up to gate_ba, then send back to author_ba from inside the provider call
+    of the technical step (it-po), with the proven command. The technical step finishes, business-analyst is called
+    a second time, the run waits at gate_ba with an interaction id different from the first and without an answer.
+    With as many requirements as before, the ids in the store are the same set as after the first approval (no
+    second set). Second case: the second set of the business analyst holds one requirement fewer, and the store
+    holds a child of the same parent that this run did not write. After the save the file of the record the new
+    set no longer holds is gone, the others are there once under their old ids, and the child of other origin
+    is byte-identical under its own id.'
+  proves_clause: after the technical step has finished, the requirements are written again and the person is asked
+    again to approve them, as a new question
+  code_file: kernel/graphs/planning/gate_steps.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - revert the fix
+  - build the question id from run and gate only (open_gate)
+  - adopt the completed save_ba or author_ba of the earlier pass
+  - number the rewritten requirements after the ones already stored
+  - leave a record of the earlier pass in the store that the new set no longer holds
+  - remove every stored child of the parent before the save, also those of other origin
+- name: test_the_earlier_approval_stays_readable_but_no_longer_counts
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Planning run: approve up to gate_ba, then send back to author_ba from inside the provider call
+    of the technical step (it-po), with the proven command. store.get_submission of the first interaction id is
+    unchanged; the new gate_ba is unanswered and the run does not leave it on its own.'
+  proves_clause: the earlier approval stays readable but no longer counts
+  code_file: kernel/graphs/planning/gate_steps.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - delete or overwrite the earlier ledger entry
+  - let the new gate read the earlier answer
+- name: test_the_technical_step_runs_again_only_after_the_new_approval
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Planning run: approve up to gate_ba, then send back to author_ba from inside the provider call
+    of the technical step (it-po), with the proven command. Installed command and worker: while waiting at the
+    new gate_ba the it-po call count is 1; after `submit` approve of the new id it becomes 2.'
+  proves_clause: the technical step runs again only after the new approval
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - revert the fix
+  - go from the rewritten stage straight to the technical step
+- name: test_a_send_back_closes_an_open_question_without_an_answer_at_the_red_gate
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same rule without the merge question (buildable in the first round): gr-build-0301 waiting at
+    the red failure gate (tests=''green''), send back to write_failing_tests: the run goes on without any answer
+    command, the old interaction has no submission and is no longer pending.'
+  proves_clause: the merge question closes without an answer being recorded
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - revert the fix
+  - leave the run waiting until somebody answers
+  - record an answer for the closed question
+- name: test_the_merge_question_closes_without_a_recorded_answer
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Needs BO-4600i-1: gr-build-0301 waiting on ''Merge pull request ...?'' with a merge stand-in that
+    logs its calls; send back to write_failing_tests. No submission file for the merge question, `status` no longer
+    lists it, and the run is redoing the test writer.'
+  proves_clause: the merge question closes without an answer being recorded
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- name: test_answering_merge_to_the_closed_question_is_refused_and_merges_nothing
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Needs BO-4600i-1: gr-build-0301 waiting on ''Merge pull request ...?'' with a merge stand-in that
+    logs its calls; send back to write_failing_tests. `submit` with a valid terminal proof and choice merge for
+    the old id: exit 2 cancelled_or_superseded, the merge stand-in log is empty.'
+  proves_clause: an answer "merge" to that closed question is refused and merges nothing
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - revert the fix
+  - drop the superseded condition from the answer check
+  - accept the old answer and merge
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/planning/gate_steps.py
+- tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- kernel/graphs/cli.py
+- kernel/graphs/build_run/gate_steps.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/answering/operations.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+- tests/kernel/integration/planning_run/_support.py
+- tests/kernel/integration/planning_run/_answers.py
+- tests/kernel/integration/planning_run/_driver.py
+- tests/kernel/integration/planning_run/_commit_stand_in.py
+file_findings:
+- file: kernel/graphs/planning/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: open_gate builds the question id from run and gate only, which is what makes a question asked again
+    meet its old answer.
+  decision: null
+- file: kernel/graphs/planning/save_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It adopts a completed save by stage name, so a redone stage would not be saved again.
+  decision: null
+- file: kernel/graphs/planning/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the edges a redone stage walks.
+  decision: null
+- file: kernel/graphs/planning/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It settles a planning run at a gate and offers no way on without an answer.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the build route's questions and their answer handling.
+  decision: null
+- file: kernel/graphs/answering/waiting.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides which questions are open and knows one closing event.
+  decision: null
+- file: kernel/graphs/answering/operations.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It admits answers and passes no superseded question ids to the check.
+  decision: null
+- file: kernel/graphs/worker.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts the process of a run and can continue it only with a recorded answer.
+  decision: null
+- file: kernel/graphs/plan_feature.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the public calls of the planning route, which take the drive lock of planning/drive.py, and
+    none of them goes on from a recorded send-back today.
+  decision: null
+- file: kernel/graphs/routes.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: A route registers how it starts and how an answer continues it (on main also whether a failed continuation
+    can be repeated), and has no entry for a send-back today.
+  decision: null
+- file: kernel/graphs/planning/assignments.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the assignment of the business analyst (parent, flow, nodes, mock_data) and names no earlier
+    records.
+  decision: null
+- file: kernel/standalone_agent/parent_lookup.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _last_child counts every stored child of the parent, those of the earlier pass included.
+  decision: null
+- file: kernel/standalone_agent/families/ba_family.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the assignment of the business analyst and looks up the parent with its last child.
+  decision: null
+- file: docs/product-truth/schemas/standalone-cli-assignment.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the assignment of the business analyst and refuses any further field today.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/planning/gate_steps.py
+- kernel/graphs/planning/save_steps.py
+- kernel/graphs/planning/graph.py
+- kernel/graphs/planning/drive.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/answering/waiting.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/worker.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/routes.py
+- kernel/graphs/planning/assignments.py
+- kernel/standalone_agent/parent_lookup.py
+- kernel/standalone_agent/families/ba_family.py
+- docs/product-truth/schemas/standalone-cli-assignment.schema.json
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: approval-asked-again

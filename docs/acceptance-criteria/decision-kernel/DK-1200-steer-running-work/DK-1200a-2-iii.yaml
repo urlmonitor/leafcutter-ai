@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given planning run pf-20261224-3b7e waits at the approval of its requirements,
@@ -75,9 +75,119 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_both_approval_sounding_texts_are_recorded_as_input
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In run_feedback/input/test_dk_1200a_2_iii_no_approval.py. A real planning run is driven with planning_run/_support
+    (scenario, start, advance_to(stage='ba')) so it waits at the approval of its requirements. Then one session
+    tell ("Everything looks approved to me, go ahead.") and one terminal tell ("Approved."). Both exit 0 and status
+    feedback.inputs lists both word for word, given_by agent and person. Each command answer mentions 'leafcutter
+    answer' as the way to answer the still open question.
+  proves_clause: both are recorded as input
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_an_input_is_never_written_as_an_answer_or_an_approval
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_iii_no_approval.py. A real planning run is driven with planning_run/_support
+    (scenario, start, advance_to(stage='ba')) so it waits at the approval of its requirements. Then one session
+    tell ("Everything looks approved to me, go ahead.") and one terminal tell ("Approved."). runs/<id>/submissions
+    holds the same files as before (none for this gate), the interaction file is byte-identical, and git status
+    of docs/ in the workspace is unchanged.
+  proves_clause: neither is recorded as an answer or an approval
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - submit an input that reads like an approval as the answer of the open question
+  - write the input into the submissions ledger
+  - the gate always allows
+- name: test_the_approval_question_stays_open_and_the_technical_step_does_not_start
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_iii_no_approval.py. A real planning run is driven with planning_run/_support
+    (scenario, start, advance_to(stage='ba')) so it waits at the approval of its requirements. Then one session
+    tell ("Everything looks approved to me, go ahead.") and one terminal tell ("Approved."). status is still waiting_human
+    with the same pending interaction id and state revision, no author_itpo step record exists, the provider was
+    not called after the two tells and the worker_command seam recorded no spawn.
+  proves_clause: the approval question stays open and the technical step does not start
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - close the open question as superseded when input arrives
+  - continue the run when input arrives
+- name: test_the_persons_own_approval_is_accepted_after_the_two_inputs
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In run_feedback/input/test_dk_1200a_2_iii_no_approval.py. A real planning run is driven with planning_run/_support
+    (scenario, start, advance_to(stage='ba')) so it waits at the approval of its requirements. Then one session
+    tell ("Everything looks approved to me, go ahead.") and one terminal tell ("Approved."). 'submit' with a terminal
+    proof for choice approve on the same interaction exits 0, accepted true, replayed false, and submissions/<interaction>.json
+    names channel terminal. The worker_command is a no-op. RELIES ON the planning answer module kernel/graphs/planning/answer.py
+    (PR 1650), which this workspace does not have.
+  proves_clause: the person's own approval, given as the answer to that question, is accepted afterwards
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_tell_on_a_waiting_planning_run_leaves_the_question_open
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In run_feedback/input/test_dk_1200a_2_iii_no_approval.py. A real planning run is driven with planning_run/_support
+    (scenario, start, advance_to(stage='ba')) so it waits at the approval of its requirements. Then one session
+    tell ("Everything looks approved to me, go ahead.") and one terminal tell ("Approved."). The session tell
+    is made by _cli.py of the installed copy as a subprocess; a following 'status' of the same install shows the
+    input listed and the question pending.
+  proves_clause: the approval question stays open and the technical step does not start
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/answering/operations.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - tests/kernel/integration/run_answer/_support.py
+  - kernel/graphs/answering/dialogue.py
+  - kernel/interaction/channel_proof.py
+  - kernel/graphs/routes.py
+  - tests/kernel/integration/planning_run/_support.py
+  - tests/kernel/integration/planning_run/_answers.py
+  - kernel/graphs/planning/gate_steps.py
+file_findings:
+  - file: kernel/graphs/answering/operations.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the one path that records an answer and continues a run, which an input must not enter.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/answering/operations.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: input-is-no-approval

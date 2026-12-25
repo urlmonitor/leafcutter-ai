@@ -8,11 +8,12 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the person opened the input form of gr-build-0330 while the coder step was running,
+  Given the person opened the input form of gr-build-0330 while the coder step was still
+    to come,
   And the coder step has finished since,
   When the person sends an input for the coder step,
   Then Atlas shows the run command's refusal word for word: the step has already finished, and the work can
@@ -50,11 +51,17 @@ declared_files:
     state: to_be_created
   - path: leafcutter-web/lib/run-control/feedback-commands.ts
     state: to_be_created
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: existing
 it_requirements:
   - The answer of a refusal keeps reason code, text and way out; an error of the connection is told apart from
     a refusal.
   - After a refusal the state is read anew, so that the form does not offer what is no longer possible.
   - Texts from the run are shown as text, never as markup.
+  - leafcutter-web/lib/run-control/run-command.ts has to let tell and send-back through with data on standard
+    input and has to hand on code and full text of a refusal, without a prefix and without cutting it. Today it
+    allows only list and status, ignores standard input, drops the code and cuts at 300 characters. The read calls
+    keep their behaviour.
 test_intent:
   - clause: 'Atlas shows the run command''s refusal word for word: the step has already finished, and the work
       can be sent back instead'
@@ -79,9 +86,93 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - reason: 'User decision, 2026-12-25: wording of the criteria corrected, approved word for word; the outcome
+      clauses are unchanged. A running step can never be chosen, so the form is opened while the coder step is
+      still to come.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_late_input_shows_the_refusal_of_the_run_command_word_for_word
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: reachability
+  description: 'File __tests__/bo-4700f-2-i/bo-4700f-2-i.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+    in the first entry of BO-4700f-1. A form can only offer the coder step while that step is still to come, so
+    the form is opened from a status of gr-build-0330 with the coder pending. Choose ''Write the code'' in ''For'',
+    type a text, then serve the status with the coder finished and make the stand-in refuse tell with exit code
+    2 and {reason:{code:''step_already_finished'', text:<more than 300 characters ending in ''the work can be
+    sent back instead''>}}; press ''Give input''. The page shows that text complete and unchanged in a role=alert,
+    without the prefix ''The run command exited with code'' and without an ellipsis (run-command.ts today prefixes
+    and cuts at 300). router.refresh is called. Control: a command that does not start shows a connection error,
+    not a refusal.'
+  proves_clause: 'Atlas shows the run command''s refusal word for word: the step has already finished, and the
+    work can be sent back instead'
+  code_file: leafcutter-web/app/runs/[...path]/page.tsx
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_text_is_still_in_the_form_after_a_refusal
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: Same file. After the refusal, also after serving the finished coder step and re-rendering the same
+    mounted tree with the new status, the field still holds the typed text exactly.
+  proves_clause: the text the person wrote is still there
+  code_file: leafcutter-web/components/runs/run-input-form.tsx
+  to_be_created: true
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_refused_input_leaves_the_run_and_the_page_without_a_new_entry
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: real_artifact
+  description: 'Same file. The run folder is byte-identical before and after: Atlas writes no file (fs write spies)
+    and the refusing stand-in stores none; a fresh status read and a fresh page open list no input with that text,
+    and no confirmation was shown.'
+  proves_clause: nothing in the run has changed
+  code_file: leafcutter-web/lib/run-control/feedback-commands.ts
+  to_be_created: true
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+- name: test_refused_send_back_is_shown_the_same_way_and_keeps_the_text
+  target_dir: leafcutter-web/__tests__/
+  framework: vitest
+  type: integration
+  angle: criterion
+  description: 'Same file. send-back refused with code and long text: same alert with the complete text, feedback,
+    spot fields and the new-tests box unchanged, router.refresh called, no confirmation.'
+  proves_clause: a refused send-back is shown in the same way
+  code_file: leafcutter-web/components/runs/send-back-form.tsx
+  to_be_created: true
+  convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings:
+- file: leafcutter-web/lib/run-control/run-command.ts
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It allows only list and status, gives the command no standard input, drops the reason code and cuts
+    a refusal at 300 characters.
+  decision: null
+file_findings_opened_files:
+- leafcutter-web/lib/run-control/run-command.ts
 product_truth:
   - flow: leafcutter/work-dashboard
     node: feedback-refused

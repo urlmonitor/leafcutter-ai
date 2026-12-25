@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0323 waits for the merge answer,
@@ -57,13 +57,15 @@ declared_files:
 it_requirements:
   - Spot (path, place, seen, expected) and the wish for new tests are fields of the send-back and reach the test
     writer as such. The path is checked to lie in the workspace.
-  - 'The answer of the test writer names the new tests by file and name. The run checks them against the files:
-    a test that existed before is not a new one.'
-  - Existing tests stay. The removal of an earlier draft in author_steps must not run here.
+  - 'The answer of the test writer names the new tests by file and name in an optional output field, defined here:
+    new_tests [{path, name}]. The run checks them against the files: a test that existed before is not a new one.'
+  - Existing tests stay. The removal of an earlier draft must not run here, and the test writer may add to its
+    own earlier test file; both are defined in DK-1200b-2.
   - The example gr-build-0323 waits at the merge question of BO-4600i-1; the behaviour can be proven at any other
     finished step.
   - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
     copy can do the same as the source.
+  - A spot outside the workspace is refused as spot_outside_workspace (DK-1200a-1).
 test_intent:
   - clause: the test writer adds at least one new test for exactly that spot
     needs_test: true
@@ -90,9 +92,164 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_retest_adds_new_tests_for_the_named_spot
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File run_feedback/retest/test_dk_1200c_1_new_tests.py on the shared harness (DK-1200a-1). Fixture
+    fault: the first coder call writes `stock > 1` (the first tests pass, one plant wrongly shows out-of-stock).
+    At the review meeting point the person sends to write_failing_tests with spot {path ''scripts/x.py'', place
+    ''availability(), the comparison'', seen ''one plant: out-of-stock'', expected ''in-stock''} and write_new_tests
+    true. The second test-writer call proposes the new file unit_tests/test_x_one_left.py and payload new_tests
+    [{path, name}] (field name fixed here). Assert the goal of that call holds all four spot values and the wish
+    for new tests, the file exists, the first test file keeps its bytes. Proven at the finished review step, not
+    at the merge question.'
+  proves_clause: the test writer adds at least one new test for exactly that spot
+  code_file: kernel/graphs/feedback/retest.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - spot fields are dropped before the test writer
+  - the redo takes back the earlier draft (author_steps._take_back) and removes the old tests
+  - write_new_tests is not passed on
+- name: test_retest_adds_new_tests_for_the_named_spot
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: the handback''s new_tests lists exactly every proposed new test by path and name (two
+    tests in the fixture).'
+  proves_clause: the send-back names every new test
+  code_file: kernel/graphs/feedback/records.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - new_tests is left empty
+  - only the first new test is listed
+- name: test_a_test_that_existed_before_is_not_accepted_as_new
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. The second test-writer reply names unit_tests/test_x.py::test_stocked_plant_shows_in_stock_badge
+    as new (parametrized also: a name that is in no file). The coder is not called again, the handback does not
+    list that name, the run is not completed.'
+  proves_clause: the test writer adds at least one new test for exactly that spot
+  code_file: kernel/graphs/feedback/retest.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the run takes the test writer's new_tests list unchecked
+  - drop the existed-before condition
+  - drop the test-is-in-the-file condition
+  - the gate always allows
+- name: test_a_spot_outside_the_workspace_is_refused
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: Same file. send-back with spot path '../outside.py' exits 2 with a reason; nothing recorded.
+  proves_clause: the test writer adds at least one new test for exactly that spot
+  code_file: kernel/graphs/feedback/retest.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the spot path is not checked against the workspace
+- name: test_agent_and_session_retest_requests_work_like_the_persons
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file, parametrized: (a) a session at the review meeting point, (b) the first coder call returns
+    send_back with spot and write_new_tests. Same assertions as the person''s case: spot in the test writer goal,
+    new file present, handback new_tests named, sent_by agent.'
+  proves_clause: the same happens when an agent step or a chat session asks for new tests in this way
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - only the person's command carries spot and write_new_tests; an agent's are dropped
+  - the new_tests check runs only for sent_by person
+- name: test_retest_request_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: The person scenario through run_feedback/_driver.py from the installed copy, the send-back as its
+    own process; `status` in a further process names the new tests.
+  proves_clause: the test writer adds at least one new test for exactly that spot
+  code_file: kernel/graphs/build_run/author_steps.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/standalone_agent/families/build_authors.py
+- kernel/standalone_agent/families/build_checks.py
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- scripts/build_phases_graph_runs.py
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its test-writer step builds the assignment and takes back the earlier draft on a second attempt.
+  decision: null
+- file: kernel/standalone_agent/families/build_checks.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides which test files a test writer may propose.
+  decision: null
+- file: kernel/standalone_agent/families/build_authors.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It authors the test writer's proposal and its frame.
+  decision: null
+- file: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It names only test files today and no new tests by name.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the list of installed kernel files.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/standalone_agent/families/build_checks.py
+- kernel/standalone_agent/families/build_authors.py
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- scripts/build_phases_graph_runs.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: write-new-tests

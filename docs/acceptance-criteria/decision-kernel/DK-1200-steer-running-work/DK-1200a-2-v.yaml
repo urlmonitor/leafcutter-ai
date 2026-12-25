@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: Two inputs at the same moment
@@ -80,6 +80,106 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_two_inputs_at_one_moment_and_a_resent_request_give_exactly_two
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'SHARED HARNESS H6: run_feedback/_meet.py <install> <config_dir> <marks dir> <park|none> <argv...>,
+    a child that patches kernel.persistence.fsutil before the feedback code is imported: file_lock of a file named
+    answer.lock first touches wants-lock-<pid>; with ''park'', create_exclusive of a path under feedback/inputs
+    touches parked-<pid> and waits for the file go. It fixes that input files are written with fsutil.create_exclusive.
+    In run_feedback/input/test_dk_1200a_2_v_same_moment.py. On a seeded running run: child A (atlas) parks; start
+    child B (terminal proof) and child C (A''s id and body again); wait until each has touched wants-lock or exited;
+    write go. Exactly two input files, each text byte-equal with its own channel; all three exit 0 and A and C
+    answer the same id. No sleep serves as proof.'
+  proves_clause: the run lists exactly two inputs, each word for word and with its own channel
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - record an input without the short answer lock
+  - record a resent request as a second input
+  - overwrite the input file of another writer
+- name: test_the_order_of_two_inputs_is_fixed_and_the_same_for_every_caller
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_v_same_moment.py. After the race, and after two tells with
+    one injected clock instant and ids in reverse alphabetical order: every file''s mtime is scrambled (as run_list/_runs.scramble_mtimes);
+    terminal, session and a subprocess status list the same order, which is the order of recording and the order
+    in the next step''s run_input.'
+  proves_clause: both have a fixed order, which every caller sees
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - order inputs by their given_at time
+  - order inputs by file time or folder listing
+  - number an input by counting files outside the lock
+- name: test_an_input_racing_the_end_is_accepted_and_not_used_or_refused_as_ended
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_v_same_moment.py. A build run at waiting_host. Order 1:
+    a teller child parks holding the lock; start the merged notification in a child that announces wants-lock
+    the same way; wait until it has done so or the run reads completed; write go. Order 2: tell after completion.
+    Each tell is either exit 0 with state finally ''not_used'', or exit 2 with code run_ended.'
+  proves_clause: the input is either accepted and then marked as not used, or refused because the run has ended
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - write the run's end without the short answer lock
+  - check that the run has ended before taking the lock and not again inside it
+- name: test_no_input_is_shown_waiting_on_a_completed_run
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_v_same_moment.py. After both orders, status of the completed
+    run has no input in state 'waiting' and each accepted input file is listed.
+  proves_clause: it is never shown as waiting on a completed run
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - close the waiting inputs before the end is written and outside the lock
+- name: test_installed_tells_at_one_moment_are_both_kept
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In run_feedback/input/test_dk_1200a_2_v_same_moment.py. Two _cli.py subprocesses of the installed
+    copy, started behind one go file without parking, both exit 0 and status lists both.
+  proves_clause: the run lists exactly two inputs, each word for word and with its own channel
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/persistence/fsutil.py
+  - kernel/graphs/answering/operations.py
+  - tests/kernel/integration/run_list/_runs.py
+  - kernel/interaction/channel_proof.py

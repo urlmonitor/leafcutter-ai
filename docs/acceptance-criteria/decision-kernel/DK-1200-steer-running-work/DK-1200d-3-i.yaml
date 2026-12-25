@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the review of gr-build-0321 has asked the coder about a rule, and the coder has answered,
@@ -43,11 +43,22 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/feedback/questions.py
     state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-review-verdict.schema.json
+    state: existing
+  - path: kernel/standalone_agent/families/review/reviewer.py
+    state: existing
 it_requirements:
-  - The same rules for the same matter as for send-backs (DK-1200b-4-i), from the same place in the code, with
-    the asked agent in the place of the target step and a count of its own.
+  - The same rules for the same matter as for send-backs, through the counting interface that DK-1200b-4-i defines
+    (kernel/graphs/feedback/rounds.py), with the asked role as the target and a count of its own. If this record
+    is built first, it creates the file exactly as defined there.
   - Each question has its own answer; a later one never overwrites an earlier one.
   - Several exchanges in one attempt of the asker are possible.
+  - 'The review can ask too. Its output, the review verdict, gets the same optional field question (DK-1200d-1).
+    A review reply with a question is neither a missing verdict nor a used attempt: today author_steps.review
+    stops the run on it with review_no_verdict. It carries no findings, and the fixed text for the reviewer says
+    when it may ask.'
 test_intent:
   - clause: this is round 2 of 3 on the same matter
     needs_test: true
@@ -80,9 +91,139 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_review_questions_are_counted_by_matter
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_3_i_question_rounds.py: Run from the installed copy through a new run_feedback/_driver.py
+    tests kind. One run shared by the function''s asserts. The coder first asks the test writer a question naming
+    nothing. Then the pr-reviewer stand-in of _answers (answered at the run_assignment boundary) replies, instead
+    of a verdict, {verdict_obtained: false, high_findings: [], medium_findings: [], low_suppressed_count: 0, message:
+    ''asks'', question: {answered_by_role: ''python-coder'', question, about, continues}} five times, then its
+    normal verdict: Q1 about X; Q2 continues=<exchange id read from status>, about null; Q3 about null, continues
+    null; Q4 about Y; Q5 about null, continues null. A separate status process shows in status[''feedback''][''exchanges'']:
+    Q2 is rounds[1] with round 2 of the exchange of Q1, round_limit 3; rounds[0].answer is still the first answer;
+    the completed review record has requested_attempt 1. The boundary stand-in skips the real verdict check, so
+    the same function also takes that asking reply, without a run, through the installed schema standalone-review-verdict
+    and reviewer.check_review: both accept it, check_review still refuses it when it also lists a finding, and the
+    fixed text of the reviewer (reviewer.NOTE) names question.'
+  proves_clause: this is round 2 of 3 on the same matter
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_answering_coder_sees_the_first_question_and_its_answer
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_3_i_question_rounds.py: The goal of the second answering assignment to python-coder
+    holds Q1''s text and A1''s text besides Q2; A1 and A2 differ, and A1 is not overwritten.'
+  proves_clause: the coder sees the first question and its answer
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_review_questions_are_counted_by_matter
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_i_question_rounds.py: Q3 lands as round 3 of Q1''s exchange although it names
+    nothing.'
+  proves_clause: a later question to the coder that names neither an earlier item nor a spot or test is round
+    3, because this is the latest matter with the coder
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - a question that names nothing starts a new matter
+  - drop the latest-matter-with-the-asked-role condition
+  - the gate always allows
+- name: test_review_questions_are_counted_by_matter
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_i_question_rounds.py: Q4 (about Y, same two roles) opens a second exchange
+    at round 1; Q5 then lands as round 2 of that exchange, not of the first.'
+  proves_clause: a question that names a different spot or test is round 1 of a new matter
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - count per pair of roles and ignore a different spot or test
+  - drop the different-spot condition
+  - take the first instead of the latest matter for a question that names nothing
+- name: test_review_questions_are_counted_by_matter
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_3_i_question_rounds.py: The coder''s question to the test writer (no earlier
+    matter with that role) and Q1 (first to the coder, after a question was already asked to another role) are
+    each round 1 of their own exchange.'
+  proves_clause: a question that names nothing, to an agent with no earlier matter, is round 1 of the first matter
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - count all questions of the run in one matter regardless of the asked role
+- name: test_send_backs_on_the_same_spot_are_not_counted_among_question_rounds
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'In test_dk_1200d_3_i_question_rounds.py: Send-backs do not exist when this record is built (group
+    3), so this one is a pure unit test of the shared counting rule. Interface as DK-1200b-4-i defines it: rounds.Item(id,
+    kind ''question''|''send_back'', target, spot, continues, matter) and rounds.place(earlier: Sequence[Item],
+    new: Item) -> (matter id, round int), rounds.LIMIT == 3. Given two send_back items to target ''python-coder''
+    about spot X, a new question to ''python-coder'' about X is round 1; given two questions and a new send_back
+    about X, it is round 1 as well. DK-1200b-4-i tests the same function.'
+  proves_clause: send-backs on this matter are not counted among these rounds
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - count send-backs and questions of one spot in one total
+  - drop the same-kind condition when the matter is looked up
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/models.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: review stops the run when a reply holds no verdict, also when the reply asks a question.
+  decision: null
+- file: docs/product-truth/schemas/standalone-review-verdict.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the reply of the reviewer and refuses any further field today.
+  decision: null
+- file: kernel/standalone_agent/families/review/reviewer.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the fixed text for the reviewer and the check of a verdict, neither of which knows a question.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- docs/product-truth/schemas/standalone-review-verdict.schema.json
+- kernel/standalone_agent/families/review/reviewer.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: ask-again

@@ -8,14 +8,13 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given the review of gr-build-0325 has sent work back to the coder about send_due_reminders() once, and
-    it has been redone,
-  When a chat session sends the work back to the coder about the same spot and says that it speaks for the
-    person,
+  Given the review of gr-build-0325 has sent work back to the coder once, and it has been redone,
+  When a chat session sends the work back to the coder, naming that send-back as the one it continues, and
+    says that it speaks for the person,
   Then the send-back is accepted and recorded as an agent's, sent through a chat session,
   And it is round 2 of 3 on this matter,
   And the answer names the steps that run again and the approvals that will be asked again,
@@ -52,10 +51,15 @@ declared_files:
 it_requirements:
   - A chat session may send work back; it is always recorded as an agent, also when it speaks for the person (ADR-085
     Amendment 2, 8.3).
-  - It needs no person proof and gets none. A session that claims to be the person is refused.
+  - 'It needs no person proof and gets none. Words in the text or in the object that claim to speak for the person
+    change nothing: the send-back is accepted and recorded as an agent''s. Only a call that names a person channel
+    (--channel atlas or terminal) without a valid proof is refused with channel_unverified and not kept, as in
+    DK-1200a-2-iv.'
   - The cost, meaning the steps that run again and the approvals that are asked again, is part of the answer as
     fields and as text.
   - The rounds of a session and of the agents of the run count together per matter.
+  - The clause about the approval is proven on a planning run (DK-1200b-2-i); in a build run the only approval
+    after the coder step is the merge question of BO-4600i-1, which does not exist yet.
 test_intent:
   - clause: the send-back is accepted and recorded as an agent's, sent through a chat session
     needs_test: true
@@ -79,6 +83,14 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - reason: 'User decision, 2026-12-25: wording of the criteria corrected, approved word for word; the outcome
+      clauses are unchanged. The verdict of a review names no spot, so the session names the earlier send-back
+      instead.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -86,6 +98,116 @@ notes: |
   User decision 2026-12-25. What else a session may not do (answer, approve, cancel, pause) is covered
   by DK-900f-1-i, DK-900f-1-iv and BO-4700b-1-iii.
   Lasting effect: the send-back of the chat session is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+test_spec:
+- name: test_session_send_back_is_accepted_as_an_agents_round_two
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File run_feedback/rounds/test_dk_1200b_4_ii_session.py, shared harness of DK-1200b-4. Review call
+    1 returns a high finding (round 1). At the meeting point of review call 2 run `send-back <run> --to implement
+    --id <id>` without --channel or --proof (syntax of DK-1200b-1) in a subprocess with CLAUDECODE=1, stdin JSON
+    with to_step_id, feedback ''I speak for the person: ...'', continues = id of round 1 and spot send_due_reminders().
+    Exit 0; the handback has sent_by ''agent'', channel ''session''. Second case: the same command claiming --channel
+    terminal without a proof exits 2 with channel_unverified and records nothing.'
+  proves_clause: the send-back is accepted and recorded as an agent's, sent through a chat session
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the session is recorded as sent_by person because it says so
+  - drop the person-proof condition (a claimed terminal channel is believed)
+  - an unproven person claim is kept as an agent's instead of refused
+- name: test_session_send_back_is_accepted_as_an_agents_round_two
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test: round 2, round_limit 3.'
+  proves_clause: it is round 2 of 3 on this matter
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - a session send-back carries round null like a person's
+  - session send-backs are counted apart from the agent steps'
+- name: test_answer_to_a_session_names_the_redone_steps_and_asked_approvals
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same file, planning run (planning_run/_support.py: install, scenario, advance_to): approve mockdata
+    and po, the run waits at gate_ba; the session sends work back to author_po. The stdout JSON holds accepted
+    {id} and later_steps[] {step_id, again} listing in route order every reached step after author_po, with ''asked''
+    exactly for the approval gate gate_po; gate_mockdata is not listed; the printed text names the same. Relies
+    on DK-1200b-2-i.'
+  proves_clause: the answer names the steps that run again and the approvals that will be asked again
+  code_file: kernel/graphs/feedback/offers.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - the answer holds only the id
+  - approval gates are left out of later_steps
+  - steps before the target are listed
+- name: test_approval_after_the_target_is_void_and_only_the_person_renews_it
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Same file and planning scenario, then the run is driven the way the DK-1200b-2-i design continues
+    a waiting run. gate_po is asked again under a NEW interaction id, the old ledger entry still exists; `submit`
+    for the old id is refused cancelled_or_superseded; `submit` for the new id from a session without proof is
+    refused and the question stays open; with a terminal proof it is accepted.
+  proves_clause: an approval given after the coder step no longer counts, and only the person can give it again
+  code_file: kernel/graphs/feedback/commands.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - drop the new-interaction-id condition (the old approval answers the new question)
+  - drop the person-proof condition for the renewed gate
+  - the gate always allows
+- name: test_session_send_back_through_the_installed_command
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed copy: the build waits at the review meeting point while the installed send-back command
+    runs as its own process with CLAUDECODE=1; `status` in a further process shows channel session, round 2.'
+  proves_clause: the send-back is accepted and recorded as an agent's, sent through a chat session
+  code_file: kernel/graphs/feedback/commands.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- tests/kernel/integration/planning_run/_support.py
+- tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- tests/kernel/integration/run_answer/_support.py
+- kernel/graphs/cli.py
+- kernel/interaction/channel_proof.py
+- kernel/graphs/planning/gate_steps.py
+- kernel/graphs/planning/graph.py
+file_findings: []
+file_findings_opened_files: []
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: agent-sends-back

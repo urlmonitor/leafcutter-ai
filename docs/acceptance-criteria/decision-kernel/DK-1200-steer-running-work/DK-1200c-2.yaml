@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: One failing new test is enough
@@ -64,6 +64,11 @@ it_requirements:
   - A test that fails because it cannot be loaded, or that was not run, does not count as shown fault.
   - The results are stored with the send-back as passed or failed per test, as new_tests in the shared example
     data.
+  - The shared scripts need no change. verify_red_baseline already lists the red, green and unclear tests by name,
+    and a test that cannot be loaded is among the unclear ones; the route looks there for the new tests of this
+    send-back instead of taking the overall verdict. After the fix a new test counts as passed when the green
+    check judged the requirement and does not name it among failing_tests, as failed when it is named there, and
+    as null when the check could not judge.
 test_intent:
   - clause: the send-back shows for each new test its result before the fix
     needs_test: true
@@ -98,10 +103,154 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by:
   - DK-1200c-2-i
 implemented_by: []
+notes: |
+  scripts/build_orchestration is not declared on purpose: another session changes that folder, and nothing there has to change for this record.
+test_spec:
+- name: test_one_failing_new_test_is_enough_and_results_are_stored
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File run_feedback/retest/test_dk_1200c_2_fault_shown.py, fixture of DK-1200c-1 (first coder writes
+    `stock > 1`). The retest reply holds test_one_left_shows_in_stock (fails) and test_none_left_shows_out_of_stock
+    (passes), both tagged covers. At the second coder call''s meeting point read `status` in a separate process:
+    new_tests[] before_fix ''failed'' and ''passed''.'
+  proves_clause: the send-back shows for each new test its result before the fix
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - before_fix is copied from the agent's reply instead of a real run
+  - one result for the whole run is stored for every new test
+- name: test_one_failing_new_test_is_enough_and_results_are_stored
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: the coder is called a second time.'
+  proves_clause: the coder starts
+  code_file: kernel/graphs/build_run/gate_steps.py
+  must_catch:
+  - the retest requires every new test to fail
+- name: test_one_failing_new_test_is_enough_and_results_are_stored
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Same test, parametrized with one failing and one or two passing new tests.
+  proves_clause: one failing new test of this send-back is enough for that, whatever number of the others pass
+  code_file: kernel/graphs/build_run/gate_steps.py
+  must_catch:
+  - all new tests must fail before the coder starts
+  - most of the new tests must fail
+- name: test_one_failing_new_test_is_enough_and_results_are_stored
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: the second coder writes _answers.AFTER; at waiting_host both entries have after_fix
+    ''passed'' and before_fix is unchanged. A parametrized coder that leaves the fault: after_fix of the first
+    is ''failed'' when the green gate asks.'
+  proves_clause: after the fix the send-back also shows for each new test its result after the fix
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - after_fix overwrites before_fix
+  - after_fix is set to passed for every test without a run
+  - after_fix is never filled
+- name: test_an_older_red_test_does_not_show_the_new_fault
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. The first test file also holds a tagged test that fails once a flag file outside the
+    workspace exists; the helper creates the flag at the review meeting point. Both new tests pass on the present
+    code. verify_red_baseline would pass (the older test still counts as newly added against origin/main): assert
+    the coder is NOT called again. Parametrized: the only new failure is a test module that raises ImportError
+    on load; the coder is not called either.'
+  proves_clause: the coder does not start, because the older test does not count
+  code_file: kernel/graphs/build_run/gate_steps.py
+  must_catch:
+  - revert the fix
+  - drop the new-test-of-this-send-back condition (any newly added red test passes)
+  - drop the loaded-and-run condition (a load error counts as shown fault)
+  - the gate always allows
+- name: test_an_older_red_test_does_not_show_the_new_fault
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: the next model call is the test writer again (third call) and the run status is not
+    failed at that moment.'
+  proves_clause: the run goes on as DK-1200c-2-i defines
+  code_file: kernel/graphs/build_run/graph.py
+  must_catch:
+  - the run stops failed
+  - the red-gate question retry/redraft/cancel is opened at once
+- name: test_shown_fault_check_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/retest/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: The first scenario through run_feedback/_driver.py from the installed copy, which runs the installed
+    red check and scripts in fresh processes.
+  proves_clause: the coder starts
+  code_file: kernel/graphs/build_run/gate_steps.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/graphs/build_run/scripts.py
+- scripts/build_orchestration/fast_lane.py
+file_findings:
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its red gate takes the script's verdict, which any one red test of the requirement satisfies.
+  decision: null
+- file: kernel/graphs/build_run/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the shared red and green checks whose per-test answers the rule needs.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its edge after the red gate decides whether the coder starts.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/build_run/graph.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: check-new-tests-fail

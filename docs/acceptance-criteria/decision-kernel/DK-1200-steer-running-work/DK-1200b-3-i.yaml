@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: The tests are green at once after a send-back that did not ask for proof of a fault
@@ -79,11 +79,104 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   User decision 2026-12-25. Governs a redo after a send-back; DK-900b-1-ii (new tests green at once) governs a first build.
+test_spec:
+- name: test_green_tests_after_an_ordinary_send_back_let_the_run_go_on
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Send-back to write_failing_tests after the coder''s work exists; the second pass test writer returns
+    tests that all pass. Parametrised over the send-back: spot only, write_new_tests only, neither. The run reaches
+    push; the test writer was called once in the new pass; the recorded red_gate answer still says all_new_tests_green_at_baseline.
+    Counter cases in the same function: spot AND write_new_tests with green tests does not reach implement; green
+    tests that cannot be loaded (import of a missing module) do not reach implement. A first build with green
+    tests stays covered by test_dk_900b_1_ii_red_gate_failure.py.'
+  proves_clause: the run goes on instead of stopping at the test check
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - revert the fix
+  - drop the send-back-pass condition
+  - drop the 'fault reported and new tests asked' condition
+  - drop the 'tests were run and judged' condition
+  - the gate always allows
+- name: test_the_send_back_says_already_satisfied_by_the_present_code
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed command and worker: `status` shows for red_gate on the entry in feedback.handbacks result
+    passed with the note ''already satisfied by the present code''; the red_gate step record''s output keeps reason
+    all_new_tests_green_at_baseline.'
+  proves_clause: the send-back shows "already satisfied by the present code" as the result of the test check
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - show the test check as passed without the note
+  - rewrite the gate answer to say it was red
+- name: test_review_and_wrong_version_check_still_run_after_green_tests
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Send-back to write_failing_tests after the coder''s work exists; the second pass test writer returns
+    tests that all pass. Parametrised over the send-back: spot only, write_new_tests only, neither. Code unchanged
+    by the coder: pr-reviewer is called again and the second wrong_version_check output has verdict.applicable
+    true with the requirement''s wrong versions judged.'
+  proves_clause: the review and the check with wrong versions still run
+  code_file: kernel/graphs/build_run/finish_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+  must_catch:
+  - skip review when the tests were green at once
+  - skip the wrong-version check when the tests were green at once
+  - keep --base-ref HEAD, so nothing differs and no wrong version applies
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- kernel/graphs/cli.py
+- kernel/graphs/build_run/finish_steps.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: red_gate and the gate results decide what happens when new tests are green at once.
+  decision: null
+- file: kernel/graphs/build_run/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is how the route calls the shared red check, whose verdict stays as it is.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _after_red decides what follows the test check.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/build_run/graph.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: redo-later-steps

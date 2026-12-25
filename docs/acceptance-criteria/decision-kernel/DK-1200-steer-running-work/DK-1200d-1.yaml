@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the coder of gr-build-0330 does not know what "once" means in a test,
@@ -45,17 +45,9 @@ declared_files:
     state: to_be_created
   - path: kernel/graphs/build_run/author_steps.py
     state: existing
-  - path: kernel/graphs/build_run/gate_steps.py
-    state: existing
   - path: kernel/graphs/build_run/graph.py
     state: existing
   - path: kernel/graphs/build_run/state.py
-    state: existing
-  - path: kernel/graphs/planning/author_steps.py
-    state: existing
-  - path: kernel/graphs/planning/graph.py
-    state: existing
-  - path: kernel/graphs/planning/state.py
     state: existing
   - path: kernel/standalone_agent/families/answers.py
     state: to_be_created
@@ -63,19 +55,28 @@ declared_files:
     state: existing
   - path: kernel/standalone_agent/families/build_checks.py
     state: existing
-  - path: kernel/standalone_agent/schemas.py
-    state: existing
   - path: scripts/build_phases_graph_runs.py
     state: existing
   - path: docs/product-truth/schemas/standalone-coder-output.schema.json
     state: existing
   - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
     state: existing
+  - path: kernel/graphs/build_run/models.py
+    state: existing
+  - path: kernel/standalone_agent/runner.py
+    state: existing
+  - path: kernel/graphs/runtime.py
+    state: existing
 it_requirements:
-  - 'A question is a result of its own beside finished work: a checked field in the output of the role with the
-    asked role and the question. The step then ends as waiting with a typed request and a continuation (CapabilityResult),
-    not as completed.'
-  - An output with a question names no files; if it does, it is refused, and nothing is put into the workspace.
+  - 'A question is a result of its own beside finished work. This record alone defines its form: the optional,
+    checked output field question {answered_by_role, question, about, continues} and the step answer_question,
+    which the asked role runs. The specialist runner takes only completed replies (runner.validate_candidate),
+    so the reply itself arrives as completed; the route turns it into the waiting result of ADR-084 9.3 and 10.8
+    and records the asking step with the outcome waiting. A waiting record is never taken over as finished work.'
+  - 'An output with a question names no files; if it does, it is refused, and nothing is put into the workspace.
+    Today a reply without files is refused too: runner.proposal_files requires a nonempty list, and the output
+    schemas of coder and test writer require at least one file. The rule, defined here and used by DK-1200b-4:
+    an empty list is accepted only when the reply carries a checked question or send_back.'
   - Only a role that has already worked in this run and is known to the route can be asked. No agent calls another;
     the graph starts the asked role as a step of its own.
   - The fixed instructions must allow this question and stay otherwise unchanged.
@@ -110,12 +111,207 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by:
   - DK-1200d-1-i
 implemented_by: []
 notes: |
   Lasting effect: the question is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Only the build route is covered. No clause and no test asks for questions between planning agents, so the planning files were taken out. Planning agents get this later in a requirement of its own (user decision 2026-12-25).
+test_spec:
+- name: test_asking_step_ends_unfinished_with_the_question_and_changes_nothing
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_1_ask.py: Harness (new, shared: run_feedback/_feedback.py, built on _support.scenario
+    and _answers.install): every model call stays scripted. Coder turns are set by replacing kernel.standalone_agent.families.build_authors.scripted
+    (as _answers.install does); an asking turn returns the payload {files: [], consumed_tests: <supplied tests>,
+    evidence: <unobserved>, question: {answered_by_role: ''test-writer'', question: <text>, about: <test id or
+    null>, continues: null}} and no proposed file; a later turn returns _answers'' normal code. The answering
+    turn is the new function kernel.standalone_agent.families.answers.scripted(profile, case) -> ({''answer'':
+    text}, [], usage), replaced the same way. Start run gr-build-00000301 once. Inside the replaced answer author
+    (the deterministic meeting point) re-read the run with a new FileRunStore: exactly one step record of node
+    implement exists, its outcome is not ''completed'', its output holds the question, the workspace file scripts/x.py
+    still equals _answers.BEFORE, and green_gate has no record yet.'
+  proves_clause: the coder's step ends with the question as its result, and the coder changes nothing on a guess
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_reply_that_asks_and_also_proposes_a_file_is_refused_and_writes_nothing
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_1_ask.py: The scripted coder returns a question AND proposes a changed scripts/x.py.
+    The run does not reach green_gate, scripts/x.py still equals _answers.BEFORE, the answer author is never called,
+    the status holds no exchange, and the failure of step implement names the refusal.'
+  proves_clause: the coder's step ends with the question as its result, and the coder changes nothing on a guess
+  code_file: kernel/standalone_agent/families/build_checks.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - apply the files of a reply that also carries a question
+  - drop the no-files-with-a-question condition
+  - the gate always allows
+  - record the asking coder step as completed and go on to the green gate
+- name: test_question_is_recorded_word_for_word_as_round_1_of_3
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'In test_dk_1200d_1_ask.py: The question text holds double quotes, a line break and a non-ASCII
+    letter. In the answer author, and again after the run from a separate process (`status <run-id>` through kernel.graphs.cli.main
+    of the install, run with sys.executable -I; add this as command ''status'' to run_feedback/_driver.py), status[''feedback''][''exchanges'']
+    holds exactly one exchange with asked_by_role ''python-coder'', answered_by_role ''test-writer'', asker_attempt
+    1, round_limit 3 and rounds[0] with round 1, the exact question and asked_at. status[''feedback''] is the
+    field DK-1200a-1 adds; exchanges, inputs and handbacks are listed below it (names shared with the BO-4700f
+    designs).'
+  proves_clause: the question is recorded word for word with who asks whom, as round 1 of 3 on this matter
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_the_asked_role_runs_as_its_own_recorded_model_step
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_1_ask.py: The run has one model step record whose usage equals the distinct usage
+    of the answering call (harness usage list), with model_called true, a node_id that is neither implement nor
+    write_failing_tests, and a seq between the two implement records; the status command''s steps list shows it.
+    The fixed node id of that step is ''answer_question'' (DK-1200d-2 sets its allowance). Fails if the answer
+    is obtained inside the coder''s step (no record of its own).'
+  proves_clause: the test writer starts as a step of its own that everyone can see in the run
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_a_question_between_agents_asks_the_person_nothing
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_1_ask.py: In the answer author and after the run: kernel.graphs.answering.waiting.waiting_questions(store,
+    routes.ROUTES) is empty, store.list_interactions holds no HumanQuestion, and the run ends at the merge watch
+    (waiting_host) without any gate step record. Fails if the question is saved as a person question.'
+  proves_clause: nothing is asked of the person
+  code_file: kernel/graphs/feedback/questions.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_copy_carries_a_question_to_the_test_writer_and_back
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_1_ask.py: Extend run_feedback/_driver.py and run_feedback/_feedback.py with a
+    kind ''ask'' (coder asks, test-writer answers, coder writes code). sup.drive(project, ''ask'', ''start'',
+    ...) runs from the installed copy alone in a fresh process; roles are test-writer, python-coder, test-writer,
+    python-coder, then the two review roles; a second process reads the status and finds the exchange with the
+    question. Fails when a new module or the changed output schema is not carried by the install (GRAPH_RUN_FILES).'
+  proves_clause: the test writer starts as a step of its own that everyone can see in the run
+  code_file: scripts/build_phases_graph_runs.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/standalone_agent/families/build_checks.py
+- kernel/graphs/build_run/graph.py
+- scripts/build_phases_graph_runs.py
+- kernel/graphs/build_run/models.py
+- kernel/standalone_agent/runner.py
+- kernel/standalone_agent/families/build_authors.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs the coder step and turns its payload into state, which is where a reply that asks must end the
+    step.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares the nodes and edges, so the answering step and the way back to the asker belong here.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares the checkpointed keys a model step may read, which the question and answer must join.
+  decision: null
+- file: kernel/standalone_agent/families/build_authors.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It authors the coder and test-writer payloads and states what a live reply may hold.
+  decision: null
+- file: kernel/standalone_agent/families/build_checks.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It checks the whole proposed batch of a build role before anything is written.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the explicit list of files the graph runs install.
+  decision: null
+- file: docs/product-truth/schemas/standalone-coder-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the coder payload, which today forbids a question field and requires at least one file.
+  decision: null
+- file: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the test writer payload, which today forbids a question field and requires at least one test
+    file.
+  decision: null
+- file: kernel/graphs/build_run/models.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: run calls the model step, turns refusals into stops and returns the payload of a completed attempt;
+    a reply that asks needs a third way here.
+  decision: null
+- file: kernel/standalone_agent/runner.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: proposal_files refuses a reply that lists no file, also when the reply only asks a question.
+  decision: null
+- file: kernel/graphs/runtime.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: run_model_step_once records every model step as completed, so an asking step would be taken over as
+    finished.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/planning/author_steps.py
+- kernel/graphs/planning/graph.py
+- kernel/graphs/planning/state.py
+- kernel/standalone_agent/families/build_authors.py
+- kernel/standalone_agent/families/build_checks.py
+- kernel/standalone_agent/schemas.py
+- scripts/build_phases_graph_runs.py
+- docs/product-truth/schemas/standalone-coder-output.schema.json
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- kernel/graphs/build_run/models.py
+- kernel/standalone_agent/runner.py
+- kernel/graphs/runtime.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: ask-agent

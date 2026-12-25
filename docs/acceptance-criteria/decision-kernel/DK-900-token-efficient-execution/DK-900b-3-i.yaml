@@ -27,8 +27,9 @@ criteria: |
     with no specialist engaged,
   And for the answer "refused" the run stops restartably instead, its record
     carrying that answer unchanged,
-  And for the answer "nothing_to_commit" the push and merge-watch steps are skipped
-    and the run completes, its record stating that the stage produced nothing.
+  And for the answer "nothing_to_commit" in a first build, not in a redo after a send-back
+    (DK-1200b-3), the push and merge-watch steps are skipped and the run completes, its
+    record stating that the stage produced nothing.
 depends_on:
   - DK-900b-3
 doc_links:
@@ -86,7 +87,7 @@ test_intent:
   - clause: for the answer "refused" the run stops restartably instead, its record carrying that answer unchanged
     needs_test: true
     reason: A refused commit is a restartable stop, not a gate, and a wrong mode is visible in the run status and failure field.
-  - clause: for the answer "nothing_to_commit" the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing
+  - clause: 'for the answer "nothing_to_commit" in a first build, not in a redo after a send-back (DK-1200b-3), the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing'
     needs_test: true
     reason: Pushing or watching a merge with nothing new to deliver, or failing a run that has nothing left to do, is visible in the step records and the run status.
 delivers_to: null
@@ -113,6 +114,9 @@ amended_by:
   - reason: 'User decision (BrainCandy, 2026-12-23): on nothing_to_commit push and merge watch are skipped and the run completes, recording that the stage produced nothing. ADR-086 §1.3 / BO-4500a-5-i reconciled with ADR-084 Amendment 1 §9.3: the "no repair model step" clause is replaced by one engagement of the specialist a hook_failed handoff names, with the identical re-offer, then the M2 failure gate; a hook_failed with no handoff opens M2 at once. Title, criteria, test_intent, test_spec, two it_requirements, doc_links and notes updated.'
     date: '2026-12-23'
     by: business-analyst
+  - reason: 'User decision, 2026-12-25: criteria limited to a first build, approved word for word, because a redo after a send-back follows DK-1200b-3. Last clause, its test_intent clause, its proves_clause and two test descriptions changed.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -135,7 +139,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_900b_3_i_commit_failure.py: for each non-committed answer (hook_failed with and without handoff, refused, nothing_to_commit) assert push and merge-watch never start; a 'committed' answer, including one returned by the re-offer after the specialist, still proceeds to push."
+    description: "In test_dk_900b_3_i_commit_failure.py: for each non-committed answer (hook_failed with and without handoff, refused, nothing_to_commit in a first build) assert push and merge-watch never start; a 'committed' answer, including one returned by the re-offer after the specialist, still proceeds to push."
     proves_clause: "the push and merge-watch steps do not run before a commit step answers \"committed\""
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
@@ -191,8 +195,8 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: for a 'nothing_to_commit' answer the run record has no failure, run.json status is 'completed', push and merge-watch have no step record, and the commit step's record holds the nothing_to_commit answer."
-    proves_clause: "for the answer \"nothing_to_commit\" the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing"
+    description: "Same file: for a 'nothing_to_commit' answer of a run in its first build, without any send-back, the run record has no failure, run.json status is 'completed', push and merge-watch have no step record, and the commit step's record holds the nothing_to_commit answer."
+    proves_clause: "for the answer \"nothing_to_commit\" in a first build, not in a redo after a send-back (DK-1200b-3), the push and merge-watch steps are skipped and the run completes, its record stating that the stage produced nothing"
     code_file: kernel/graphs/shared_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py

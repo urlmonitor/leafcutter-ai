@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0321 has two waiting inputs, given at 10:04:30 and at 10:05:10 while the coder worked,
@@ -63,11 +63,13 @@ it_requirements:
     as used when this step has finished with them.
   - Whole input texts are part of the context that is measured before the call (DK-900b-2); they are neither shortened
     nor summarised.
-  - An input is given as its own part of the context with sender and order, not mixed into the goal or into the
-    instructions of the role.
+  - 'An input is given as its own part of the context, named run_input: a list of {order, given_by, role_or_name,
+    text}, not mixed into the goal or into the instructions of the role.'
   - The role families under kernel/standalone_agent pass this part through unchanged; no role gets its own handling.
   - planning/models.py calls the model step in an empty context; the input must be handed over explicitly and
     never through global state.
+  - An attempt that goes on after an answer of another agent (DK-1200d-3) keeps the inputs it started with and
+    gets no new ones. What was given meanwhile waits for the next agent step with work of its own.
 test_intent:
   - clause: the test writer gets neither input
     needs_test: true
@@ -101,6 +103,9 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by:
   - DK-1200a-3-i
@@ -110,6 +115,168 @@ covered_by:
 implemented_by: []
 notes: |
   The code steps between the coder and the review take no input. The part about the test writer can only be shown once DK-1200d-1 exists; it is no build prerequisite.
+  That an answering test writer really gets no input is shown end to end by DK-1200d-2; here only the rule itself is tested.
+test_spec:
+- name: test_neither_a_running_step_nor_an_answering_test_writer_takes_the_waiting_inputs
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_delivery.py. During the python-coder call two inputs are
+    given: tell_terminal, then tell_atlas with an id that sorts before the first one, both with the same injected
+    clock. No test-writer or python-coder goal in project.sent contains either text. No build can make an answering
+    call before DK-1200d-1, so the test fixes the delivery entry: delivery.claim(store, run_id, node_id, attempt,
+    *, answers_question=False) returns the inputs fixed for that attempt; with node_id=''write_failing_tests''
+    and answers_question=True it returns [] and both stay waiting; with a code node it returns []. DK-1200d-2
+    must add the end-to-end proof.'
+  proves_clause: the test writer gets neither input
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - give waiting inputs to a step that only answers another agent
+  - give waiting inputs to the step that is already running
+  - let a code step take the waiting inputs
+- name: test_the_review_starts_with_both_inputs_word_for_word_in_the_order_given
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'SHARED HARNESS H3: the context carries inputs as its own section ''## run_input'' holding a JSON
+    list [{order, given_by, role_or_name, text}]; helper inputs_in(goal) returns it ([] without a section). In
+    run_feedback/input/test_dk_1200a_3_delivery.py. During the python-coder call two inputs are given: tell_terminal,
+    then tell_atlas with an id that sorts before the first one, both with the same injected clock. inputs_in(goal
+    of pr-reviewer) has exactly the two texts byte-equal, order 1 and 2 in the order given, given_by ''person''
+    twice; the other sections of the goal (requirement, changed_files) are as in a run without input, and neither
+    text is in any other section.'
+  proves_clause: the review starts with both inputs word for word, in the order given, each marked with whether
+    a person or an agent gave it
+  code_file: kernel/graphs/model_step.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - order the inputs by id or file name instead of the order recorded
+  - drop the sender mark from the step context
+  - summarise or shorten the input text
+- name: test_input_size_counts_against_the_reviews_allowance_before_the_call
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_delivery.py. During the python-coder call two inputs are
+    given: tell_terminal, then tell_atlas with an id that sorts before the first one, both with the same injected
+    clock. Variant: settings give review 10,000 tokens and the coder-time input is 80,000 characters (20,000 tokens).
+    The run stops with failure node review, kind limit_exceeded, measured_tokens over 20,000; without the input
+    the same settings pass the review.'
+  proves_clause: their size counts against the review's token allowance
+  code_file: kernel/graphs/model_step.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - add the inputs after the allowance check
+  - hand the inputs to the specialist outside the measured context
+- name: test_status_shows_each_input_used_by_the_review_and_when
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In run_feedback/input/test_dk_1200a_3_delivery.py. During the python-coder call two inputs are
+    given: tell_terminal, then tell_atlas with an id that sorts before the first one, both with the same injected
+    clock. After the run reaches waiting_host, both status inputs have state ''used'', used_by_step_id ''review'',
+    used_at not null and not before given_at, order_in_step 1 and 2; while the coder ran they were ''waiting''.'
+  proves_clause: the run shows for each input that the review used it, and when
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_no_step_after_the_review_gets_the_two_inputs_as_new_ones
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_delivery.py. During the python-coder call two inputs are
+    given: tell_terminal, then tell_atlas with an id that sorts before the first one, both with the same injected
+    clock. The goal of the test-breaker call (the record''s test_spec makes it run) has no ''## run_input'' section
+    and neither text.'
+  proves_clause: no step after the review gets the two inputs as new ones again
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - leave the inputs waiting after the step has finished with them
+- name: test_installed_build_run_hands_inputs_given_during_the_coder_to_the_review
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'SHARED HARNESS H4: run_feedback/_driver.py, as build_run/_driver.py (python -I, kernel from the
+    install only) but with a JSON plan {tells: {role: [{text, for_step_id}]}, run_inputs: {role: [...]}, hang:
+    null|point}: it tells as a chat session through the installed cli inside the named role''s call and prints
+    status, gate and each call''s role and goal. In run_feedback/input/test_dk_1200a_3_delivery.py. During the
+    python-coder call two inputs are given: tell_terminal, then tell_atlas with an id that sorts before the first
+    one, both with the same injected clock. Run it with two tells during python-coder; the pr-reviewer goal holds
+    both.'
+  proves_clause: the review starts with both inputs word for word, in the order given, each marked with whether
+    a person or an agent gave it
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/model_step.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/providers.py
+  - tests/kernel/model_step_support.py
+  - kernel/graphs/planning/models.py
+  - kernel/graphs/planning/author_steps.py
+file_findings:
+  - file: kernel/graphs/model_step.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It assembles and measures a model step's starting context.
+    decision: null
+  - file: kernel/graphs/planning/models.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the planning route's model steps in an empty context, where the inputs must be handed
+      over.
+    decision: null
+  - file: kernel/graphs/planning/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds what a planning author starts from.
+    decision: null
+  - file: kernel/graphs/build_run/models.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It runs the build route's model steps and reads back completed ones.
+    decision: null
+  - file: kernel/graphs/build_run/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the four agent steps of the build, including the review.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/model_step.py
+  - kernel/graphs/planning/models.py
+  - kernel/graphs/planning/author_steps.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/author_steps.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: start-step-with-input

@@ -8,8 +8,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Agents settle questions among themselves; you get only the ones left open.
@@ -38,7 +38,10 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner
 created: 2026-12-25
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-25'
 superseded_by: null
 covered_by:
   - DK-1200d-1
@@ -64,3 +67,7 @@ notes: |
 
   NO EDGE TO DK-1200b ON PURPOSE. Only the child about an answer that means finished work must
   change (answer-changes-work) needs the send-back; put the edge there.
+
+  KNOWN LIMIT (user decision 2026-12-25): build runs come first. That planning agents, such as the
+  Business Analyst and the IT PO, ask each other follows later in a requirement of its own.
+  A person and a chat session can already give input and send work back in planning runs.

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Scenario: A review with serious findings sends the work back by itself
@@ -51,6 +51,8 @@ declared_files:
     state: existing
   - path: kernel/graphs/build_run/graph.py
     state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+    state: existing
 it_requirements:
   - 'Decision of the person, 2026-12-25: a review with findings of high severity sends the work back to the coder
     by itself. Serious means high_findings of the verdict is not empty; medium and suppressed findings never send
@@ -62,6 +64,9 @@ it_requirements:
     coder.
   - A review that gave no verdict, or whose output was refused, is a failure of the review and no send-back.
   - After a crash the same verdict does not lead to a second send-back.
+  - The case review_findings in tests/kernel/integration/build_run/test_dk_900b_1_safety.py asserts the behaviour
+    this record replaces. The test writer removes this case and nothing else in that file; the file is declared
+    so that it may change it.
 test_intent:
   - clause: the work goes back to the coder without the person being asked
     needs_test: true
@@ -95,12 +100,174 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   User decision 2026-12-25. A finding is serious when the verdict of the review lists it under high_findings.
   Lasting effect: the send-back with the findings of the review is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+test_spec:
+- name: test_high_findings_send_the_work_back_to_the_coder
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: File run_feedback/rounds/test_dk_1200b_4_iv_review.py under tests/kernel/integration/, shared harness
+    of DK-1200b-4. The first pr-reviewer call returns high_findings ['the stock check is inverted', 'zero stock
+    is not handled'], the second is clean. Assert outcome waiting_host with no gate, implement runs again after
+    review (test writer called once, coder twice, reviewer twice), no question stored. Today the run ends failed
+    with review_findings. The test-writer must also remove the 'review_findings' case of test_a_review_without_a_clean_verdict_halts_the_run
+    in build_run/test_dk_900b_1_safety.py, which asserts the old behaviour.
+  proves_clause: the work goes back to the coder without the person being asked
+  code_file: kernel/graphs/build_run/author_steps.py
+  must_catch:
+  - revert the fix
+  - the run asks the person instead of sending back by itself
+  - the work goes back to the test writer instead of the coder
+- name: test_review_send_back_holds_findings_and_names_the_review
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same scenario (may share the run). The one handback: from_step_id ''review'', to_step_id ''implement'',
+    sent_by ''agent'', role_or_name ''pr-reviewer'', spot null, both findings word for word in feedback; the goal
+    of the second coder call holds both.'
+  proves_clause: the send-back holds the findings word for word as its feedback and names the review as its sender
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - only the first finding is kept as feedback
+  - the findings are summarised instead of copied
+  - medium findings are mixed into the feedback
+  - the sender is recorded as the coder or a person
+- name: test_each_review_send_back_counts_one_round
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same file. Reviewer finds twice, then clean: the handbacks have round 1 and 2, round_limit 3.'
+  proves_clause: it counts as one of the three rounds of its matter
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - a send-back made from a verdict carries round null
+  - each review send-back starts at round 1
+- name: test_high_findings_send_the_work_back_to_the_coder
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test as the first: the run status is never failed and its failure block is empty at the end.'
+  proves_clause: the run is not ended as failed
+  code_file: kernel/graphs/build_run/author_steps.py
+  must_catch:
+  - revert the fix
+  - StageStop review_findings is still raised after the send-back is recorded
+- name: test_review_without_serious_findings_goes_on
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. Reviewer returns medium_findings [''name could be clearer''] and low_suppressed_count
+    2, no high: four model calls in ROLES order, step runs equal _support.ORDER, no handback.'
+  proves_clause: the run goes on with the step after the review, and no work goes back
+  code_file: kernel/graphs/build_run/author_steps.py
+  must_catch:
+  - drop the high_findings condition (every verdict sends work back)
+  - medium findings send work back
+  - the gate always allows
+- name: test_review_without_a_verdict_is_a_failure_and_no_send_back
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Same file. verdict_obtained false with high_findings present: run failed with review_no_verdict,
+    no handback, coder called once.'
+  proves_clause: the work goes back to the coder without the person being asked
+  code_file: kernel/graphs/build_run/author_steps.py
+  must_catch:
+  - drop the verdict_obtained condition
+- name: test_a_crash_after_the_verdict_sends_the_work_back_once
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Same file. Deterministic crash: patch langgraph.checkpoint.sqlite.aio.AsyncSqliteSaver.aput to
+    raise once at the first checkpoint write after handbacks(project) is non-empty; start raises; then continue_build_run.
+    Exactly one handback, one redone coder call, the reviewer is not called again for the first verdict.'
+  proves_clause: the send-back holds the findings word for word as its feedback and names the review as its sender
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the continued review step records a second send-back for the same verdict
+  - the send-back is lost because it is only kept in graph state
+- name: test_review_send_back_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Same file. Installed copy in a fresh process with the find-then-clean reviewer spec: status waiting_host,
+    coder role twice; a fresh status process shows the handback.'
+  proves_clause: the work goes back to the coder without the person being asked
+  code_file: kernel/graphs/build_run/author_steps.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its review step is where high findings end the run today.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds how a failed check sends work back to the coder and asks a person.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It has no edge from the review back to the coder today.
+  decision: null
+- file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its case review_findings asserts that serious findings end the run as failed, which this record replaces.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: agent-sends-back

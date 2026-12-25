@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0330 is running, and Atlas is paired with the person's browser,
@@ -65,9 +65,78 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+  - name: test_unpaired_input_and_send_back_are_refused_with_the_same_reason_as_an_answer
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: 'File __tests__/bo-4700f-1-ii/bo-4700f-1-ii.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+      in the first entry of BO-4700f-1. For the exported POST of app/api/runs/input/route.ts and of app/api/runs/send-back/route.ts:
+      (B) no cookie, (C) paired cookie with Origin https://evil.example, (D) paired cookie with Host rebind.example:<port>.
+      Each answers 4xx with a reason code naming what was missing, equal to the code the answer route of BO-4600b-3
+      gives the same request. A request without cookie whose body is not JSON gets the same pairing refusal (guard
+      before the body is read). Positive control: the paired request on both routes reaches the stand-in. Both routes
+      are loaded by computed path so a missing one fails on its own.'
+    proves_clause: both are refused with the reason, as BO-4600b-3 defines for every other action
+    code_file: leafcutter-web/app/api/runs/input/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+    must_catch:
+      - drop the pairing cookie condition
+      - drop the Origin condition
+      - drop the Host condition
+      - the gate always allows
+  - name: test_refused_requests_reach_no_run_command_and_record_nothing
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: Same file. After the six refused requests stub.calls() is empty, the run folder of gr-build-0330
+      (with the stand-in's inputs.jsonl and handbacks.jsonl) is byte-identical, a fresh status read lists no new
+      input and no send-back, and neither the response body nor console output holds the sent text or the pairing
+      secret. The paired control afterwards adds exactly one of each.
+    proves_clause: neither reaches the run command, and the run lists no new input and no new send-back
+    code_file: leafcutter-web/app/api/runs/send-back/route.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+    must_catch:
+      - drop the pairing cookie condition
+      - drop the Origin condition
+      - drop the Host condition
+      - the gate always allows
+      - the guard runs after the run command was called
+  - name: test_unpaired_browser_on_the_run_page_gets_the_refusal_and_sends_nothing
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: 'Same file. Real page and forms, pairedFetch without the cookie: sending an input and a send-back
+      shows the refusal reason on the page, no confirmation, and no tell or send call in stub.calls().'
+    proves_clause: both are refused with the reason, as BO-4600b-3 defines for every other action
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings: []
+file_findings_opened_files: []
 product_truth:
   - flow: leafcutter/work-dashboard
     node: give-run-input

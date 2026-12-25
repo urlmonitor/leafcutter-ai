@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0331 is paused before its review and gr-build-0328 has failed and can be restarted,
@@ -84,6 +84,90 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+notes: |
+  Its three tests can only be written once pause and resume (BO-4700b-1, BO-4700b-2), the resume after a failure (BO-4600e-1) and the report of a run (DK-900e-5) are built.
+test_spec:
+- name: test_send_backs_to_stopped_runs_are_recorded_and_start_nothing
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Two build runs with the test writer finished: one paused before review (BO-4700b-1), one failed
+    restartably at review (reviewer raises once). Proven send-back to write_failing_tests for both: both listed
+    waiting in feedback.handbacks by `status`; step records, status, pause marker and failure unchanged; no worker
+    started.'
+  proves_clause: both send-backs are recorded and shown as waiting, and no step starts in either run
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - apply the send-back at once to a paused or failed run
+  - refuse a send-back to a failed run as ended
+  - the gate always allows
+- name: test_resuming_the_paused_run_starts_the_test_writer_next
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Two build runs with the test writer finished: one paused before review (BO-4700b-1), one failed
+    restartably at review (reviewer raises once). Resume through the BO-4700b-2 command in a fresh process: the
+    first provider call is test-writer with the feedback; review does not start first.'
+  proves_clause: when the person resumes gr-build-0331, the test writer is the next step to start
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - go on with the step the run stopped before and apply the send-back afterwards
+- name: test_cancelling_the_failed_run_lapses_the_send_back_and_the_report_names_it
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Two build runs with the test writer finished: one paused before review (BO-4700b-1), one failed
+    restartably at review (reviewer raises once). `cancel` with a terminal proof on the failed run succeeds; the
+    send-back state is lapsed with a reason; the run result command of DK-900e-5, in a fresh process, names it
+    with its feedback word for word. A completed run still refuses cancel (run_not_cancellable).'
+  proves_clause: when the person cancels gr-build-0328 instead, its send-back is marked as lapsed, and the run's
+    report names it with its feedback
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - revert the fix
+  - drop the restartable condition from what cancel accepts
+  - leave the send-back waiting after cancel
+  - delete the feedback when it lapses
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/answering/operations.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/answering/operations.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: cancel takes only waiting runs, so a failed restartable run cannot be cancelled.
+  decision: null
+- file: kernel/graphs/worker.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It starts run processes, which recording for a stopped run must not do.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/answering/operations.py
+- kernel/graphs/worker.py

@@ -9,8 +9,8 @@ level: L1
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Speak up on the same screen, and see what your feedback set in motion.
@@ -48,7 +48,10 @@ delivers_to: null
 expects_from: null
 origin_agent: product-owner
 created: 2026-12-25
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-25'
 superseded_by: null
 covered_by:
   - BO-4700f-1

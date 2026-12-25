@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the ended run gr-build-0332, and gr-build-0324, in which the test writer is redoing its work,
@@ -71,9 +71,74 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+  - name: test_ended_run_shows_no_feedback_form_and_the_reason_for_both_actions
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: 'File __tests__/bo-4700f-1-i/bo-4700f-1-i.test.tsx. Harness: see __tests__/helpers/feedback-run.tsx
+      in the first entry of BO-4700f-1. gr-build-0332, opened through the real page. No textbox ''Input for the
+      run'', no select ''To which finished step'', no checkbox ''Write new tests for this spot'', no button ''Give
+      input'' or ''Send back''. A block for input and one for sending back each show the reason that the run has
+      ended. Positive control in the same test: gr-build-0330 shows both forms. Variant: a disabled offer with disabled_reason
+      null shows the action as unavailable and says the run command gave no reason.'
+    proves_clause: gr-build-0332 shows no form for either action, and for both the reason that the run has ended
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+    must_catch:
+      - drop the offers.give_input.enabled condition
+      - drop the offers.send_back.enabled condition
+      - the gate always allows
+  - name: test_run_being_redone_offers_input_and_shows_why_and_when_send_back_is_possible
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: discrimination
+    description: Same file. gr-build-0324 (status running, send_back disabled). The input form is there and usable;
+      in place of the send-back form the reason text of the offer is shown, including 'possible again once the test
+      writer has finished'.
+    proves_clause: gr-build-0324 offers input, and in place of the form for sending back shows the reason and when
+      it is possible again
+    code_file: leafcutter-web/components/runs/run-detail.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+    must_catch:
+      - drop the offers.send_back.enabled condition
+      - one enabled flag decides both forms
+      - the gate always allows
+  - name: test_each_shown_reason_is_the_text_the_run_command_gave
+    target_dir: leafcutter-web/__tests__/
+    framework: vitest
+    type: integration
+    angle: reachability
+    description: Same file. Real page over the stand-in run command. Both offers disabled with two different sentinel
+      texts that occur nowhere in Atlas; each appears word for word in the block of its own action and not in the
+      other. A run whose status is running but whose offer is disabled shows no form, so Atlas does not decide from
+      the run status.
+    proves_clause: each reason is the one the run command gives
+    code_file: leafcutter-web/app/runs/[...path]/page.tsx
+    convention_test_file: leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - leafcutter-web/components/runs/run-detail.tsx
+  - leafcutter-web/app/runs/[...path]/page.tsx
+  - leafcutter-web/lib/data/runs.ts
+  - leafcutter-web/lib/run-control/run-command.ts
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/bo-4600g-3/bo-4600g-3.test.tsx
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  - docs/product-truth/mockups/leafcutter/work-hub.html
+file_findings: []
+file_findings_opened_files: []
 product_truth:
   - flow: leafcutter/work-dashboard
     node: feedback-not-offered

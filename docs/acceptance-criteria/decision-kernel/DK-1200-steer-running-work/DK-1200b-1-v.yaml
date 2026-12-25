@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given pf-20261224-3b7e waits at the approval of its requirements,
@@ -53,7 +53,8 @@ declared_files:
 it_requirements:
   - Answer and send-back use the same short lock of the run, so that one of them is first.
   - 'A question that is closed by a send-back must be recognised as closed wherever questions are read: answering/waiting.py,
-    answering/operations.py and run_control.py know only one closing event today.'
+    answering/operations.py and run_control.py know only one closing event today. The new closing event is defined
+    in DK-1200b-2-i. A later answer is refused with cancelled_or_superseded.'
   - A closed question needs no answer record; it keeps its text and says why it closed.
 test_intent:
   - clause: 'exactly one of these two things happens: the send-back is taken first, the question closes, and the
@@ -74,6 +75,117 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_send_back_first_then_the_approval_is_refused_as_closed
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Planning run advanced to the approval of the requirements (gate_ba, sup.advance_to), with a send-back
+    to author_ba. Relies on the planning answer entry (leafcutter answer for planning runs, PR 1650) and on DK-1200b-2-i.
+    Order 1: send-back, then `submit` with an Atlas proof for the old interaction id: refused cancelled_or_superseded
+    or not_pending, no ledger entry.'
+  proves_clause: 'exactly one of these two things happens: the send-back is taken first, the question closes,
+    and the approval is refused because the question is no longer open; or the approval is taken first and recorded,
+    and the send-back takes effect before the technical step starts, so that the approval no longer counts'
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - revert the fix
+  - drop the closed-by-send-back event from answering/operations.py
+  - offer the superseded question in waiting.open_questions
+- name: test_approval_first_then_the_send_back_still_stops_the_technical_step
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Order 2: `submit` approve with the continuation worker held before it drives (worker_command seam
+    of run_answer with a HOLD file), send the send-back, release: the approval is in the ledger and author_itpo
+    has no step record and no provider call.'
+  proves_clause: 'exactly one of these two things happens: the send-back is taken first, the question closes,
+    and the approval is refused because the question is no longer open; or the approval is taken first and recorded,
+    and the send-back takes effect before the technical step starts, so that the approval no longer counts'
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - apply send-backs only at model steps after the gate has been passed
+  - let a recorded approval win over a waiting send-back
+- name: test_answer_and_send_back_take_the_same_run_lock
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Meeting point without a race: the test holds file_lock(<run>/answer.lock) for the whole call of
+    `send-back` in a subprocess. The command must end refused (run busy) with no send-back file written; after
+    release the same command is accepted. The wait equals the lock timeout and decides nothing.'
+  proves_clause: 'exactly one of these two things happens: the send-back is taken first, the question closes,
+    and the approval is refused because the question is no longer open; or the approval is taken first and recorded,
+    and the send-back takes effect before the technical step starts, so that the approval no longer counts'
+  code_file: kernel/graphs/answering/operations.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - record the send-back under its own lock or without a lock
+- name: test_in_both_orders_the_technical_step_waits_and_the_person_is_asked_again
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Parametrised over the two orders, installed command in subprocesses: final state waiting_human
+    at a gate_ba question whose id differs from the first, no it-po provider call, `status` lists exactly that
+    question.'
+  proves_clause: in both cases the technical step does not start, and the person is asked again for the changed
+    requirements
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+  must_catch:
+  - reuse the question id of the first approval
+  - go on to the technical step after rewriting the requirements
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/answering/operations.py
+- tests/kernel/integration/planning_run/test_dk_900d_1_gates_saves.py
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+- tests/kernel/integration/planning_run/_support.py
+- tests/kernel/integration/planning_run/_answers.py
+- tests/kernel/integration/planning_run/_driver.py
+- tests/kernel/integration/planning_run/_commit_stand_in.py
+file_findings:
+- file: kernel/graphs/answering/operations.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the one answer operation, its per-run answer.lock and the check that must recognise a closed
+    question.
+  decision: null
+- file: kernel/graphs/answering/waiting.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It decides which questions are open and today knows only the repair-exhausted closing event.
+  decision: null
+- file: kernel/graphs/run_control.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its pending list closes questions on the same single event.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/graphs/run_control.py

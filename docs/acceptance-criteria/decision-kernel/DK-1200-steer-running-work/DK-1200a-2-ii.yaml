@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0331, which the person paused, and gr-build-0328, which failed and can be restarted,
@@ -74,9 +74,79 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+notes: |
+  Its three tests can only be written once pause and resume (BO-4700b-1, BO-4700b-2) and the resume after a failure (BO-4600e-1) are built.
+test_spec:
+- name: test_input_to_a_paused_and_a_failed_run_is_recorded_and_waits
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Two runs in one run root: a build run paused before its next agent step with the pause of BO-4700b-1,
+    and a build run failed restartably at implement (python-coder raises once). Relies on group 1 (`tell`, DK-1200a-2/a-3).
+    Until BO-4600e-1 the failed run is resumed with continue_build_run. `tell` as a subprocess for each: accepted,
+    `status` lists the input as waiting in feedback.inputs in both.'
+  proves_clause: both inputs are recorded and shown as waiting
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - refuse input for any run that is not running or waiting
+- name: test_recording_input_wakes_neither_run_and_starts_no_step
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Two runs in one run root: a build run paused before its next agent step with the pause of BO-4700b-1,
+    and a build run failed restartably at implement (python-coder raises once). Relies on group 1 (`tell`, DK-1200a-2/a-3).
+    Until BO-4600e-1 the failed run is resumed with continue_build_run. Afterwards run status, pause marker and
+    failure block are unchanged, step records unchanged, no worker process was started (the harness worker_command
+    writes a marker on start; none exists).'
+  proves_clause: gr-build-0331 stays paused and gr-build-0328 stays failed, and no step starts in either
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - start a continuation when an input is recorded
+  - clear the failure or the pause marker when input is recorded
+  - the gate always allows
+- name: test_after_resume_the_next_agent_step_starts_with_the_input
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Two runs in one run root: a build run paused before its next agent step with the pause of BO-4700b-1,
+    and a build run failed restartably at implement (python-coder raises once). Relies on group 1 (`tell`, DK-1200a-2/a-3).
+    Until BO-4600e-1 the failed run is resumed with continue_build_run. Resume each in a fresh process: the first
+    provider call after it holds the text word for word, marked as from a person, and the input is then used.'
+  proves_clause: when the person resumes each run, its next agent step starts with the input
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - keep waiting inputs only in the process that recorded them
+  - deliver input only to runs that never stopped
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/author_steps.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings: []
+file_findings_opened_files: []
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: input-while-paused

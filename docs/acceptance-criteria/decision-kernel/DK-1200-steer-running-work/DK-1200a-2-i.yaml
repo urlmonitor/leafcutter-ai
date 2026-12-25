@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0329, whose coder step has finished and whose review is running, and the completed
@@ -50,8 +50,8 @@ declared_files:
 it_requirements:
   - All checks run before anything is written; a refused input leaves no file behind.
   - A text of blanks only counts as empty.
-  - The refusals use the reasons of the one decision of DK-1200a-1; a chosen step that the run does not have,
-    or that is not an agent step, is refused in the same way with the possible steps.
+  - The refusals use the codes and texts of DK-1200a-1. A chosen step that the run does not have, or that is not
+    an agent step, is refused as step_unknown with the possible steps.
   - 'A step that finishes between the check and the write must not leave an input that no step will ever get:
     it is either refused or marked as not used.'
 test_intent:
@@ -78,9 +78,110 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
+test_spec:
+- name: test_input_of_three_blanks_is_refused_because_it_needs_text
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_i_refusals.py, on harness H1/H2; the tells are made during
+    the pr-reviewer call. tell_terminal and tell_atlas of '   ' exit 2 with code 'empty_input' and a text saying
+    an input needs text. A one-letter text on the same run is accepted (in a second run, so the no-leftover test
+    stays clean).
+  proves_clause: the first is refused because an input needs text
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the empty text condition
+  - compare the text without stripping blanks
+  - the gate always allows
+- name: test_input_for_a_completed_run_is_refused_because_the_run_has_ended
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_i_refusals.py, on harness H1/H2; the tells are made during
+    the pr-reviewer call. seed_completed_build_run; tell of "Also check Belgian postcodes." exits 2 with code
+    'run_ended' and a text saying the run has ended.
+  proves_clause: the second is refused because the run has ended
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the run ended condition
+  - the gate always allows
+- name: test_input_for_the_finished_coder_step_is_refused_naming_send_back_to_the_coder
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_i_refusals.py, on harness H1/H2; the tells are made during
+    the pr-reviewer call. tell --for implement of "Name the delivery address in the e-mail." during the review
+    exits 2 with code 'step_already_finished'; the text says the coder step has finished and that the work can
+    be sent back to the coder. --for red_gate (no agent step) and --for nonsense are refused with code step_unknown
+    and the possible steps named; --for prepare_wrong_versions is accepted (in a separate run).
+  proves_clause: the third is refused because the coder step has already finished, and the refusal says that the
+    work can be sent back to the coder instead
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the finished step condition
+  - fall back to the next step when the named step has finished
+  - the gate always allows
+- name: test_a_refused_input_leaves_no_file_no_listing_and_reaches_no_later_step
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In run_feedback/input/test_dk_1200a_2_i_refusals.py, on harness H1/H2; the tells are made during
+    the pr-reviewer call. snapshot of runs/<id>/feedback (and of the completed run's folder) is unchanged by each
+    refusal, status lists no input, and the goal of the later prepare_wrong_versions call contains none of the
+    three texts and no '## run_input' section.
+  proves_clause: no run lists any of the three as waiting, and no later step starts with one of them
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - write the input file before the checks run
+  - record a refused input with state refused and still deliver it
+- name: test_installed_tell_refuses_an_ended_run_with_exit_code_2
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In run_feedback/input/test_dk_1200a_2_i_refusals.py, on harness H1/H2; the tells are made during
+    the pr-reviewer call. _cli.py of the installed copy, as a chat session, runs ''tell'' against the seeded completed
+    run: exit 2, one JSON object with reason code and text, no file written.'
+  proves_clause: the second is refused because the run has ended
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - tests/kernel/integration/run_answer/_support.py
+  - kernel/graphs/answering/dialogue.py
+  - kernel/interaction/channel_proof.py
+  - tests/kernel/run_list_support.py
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: input-refused

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: draft
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0329 is running its review,
@@ -70,8 +70,107 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-25'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
 notes: |
   Neither has started yet, so the refusal of DK-1200b-1-ii does not apply. A second one to the SAME step is refused there.
+test_spec:
+- name: test_two_waiting_send_backs_run_earliest_step_first_each_once
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File run_feedback/rounds/test_dk_1200b_1_iv_two_waiting.py, shared harness of DK-1200b-4. At the
+    meeting point of the first review call: first the person (terminal proof) sends to implement ''Send the mail
+    only once.'', then a session sends to write_failing_tests ''The test for guests is missing.''. Both handbacks
+    exist with their own sent_by (person, agent), channel and feedback, state waiting, while the review is still
+    running.'
+  proves_clause: both are recorded with their own sender and feedback
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the second send-back overwrites the first
+  - a send-back to another step is refused while one waits
+- name: test_two_waiting_send_backs_run_earliest_step_first_each_once
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test: the first step run after review is write_failing_tests; the goal of the second test-writer
+    call holds the guests text and not the mail text.'
+  proves_clause: after the review the test writer starts first, with the feedback "The test for guests is missing."
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - send-backs are applied in the order they were sent (coder first)
+  - only the newest send-back is applied
+  - all waiting feedback is given to the earliest step
+- name: test_two_waiting_send_backs_run_earliest_step_first_each_once
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test: coder calls == 2 and test-writer calls == 2 in total; the second coder goal holds the
+    mail text.'
+  proves_clause: the coder runs once after it, with the feedback "Send the mail only once."
+  code_file: kernel/graphs/feedback/passes.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the coder runs once for the redo and once more for its own send-back
+  - the redo of the coder drops its own waiting feedback
+- name: test_two_waiting_send_backs_run_earliest_step_first_each_once
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: both end state ''finished'', there are still 2 handbacks, and neither is applied again
+    when the run is woken with a checks notification.'
+  proves_clause: neither send-back is lost or carried out twice
+  code_file: kernel/graphs/feedback/passes.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the second send-back stays waiting for ever
+  - an applied id is not kept, so it is applied twice
+- name: test_two_waiting_send_backs_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Same scenario through run_feedback/_driver.py from the installed copy: both send-back commands
+    run as their own processes while the installed build is at the review call.'
+  proves_clause: both are recorded with their own sender and feedback
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+file_findings: []
+file_findings_opened_files: []
