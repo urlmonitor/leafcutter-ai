@@ -117,6 +117,7 @@
     "proposal": "run finished: {count} proposal",
     "proposals": "run finished: {count} proposals",
     "in_report": " in report.md",
+    "step_over_allowance": "step {step} stopped over its context allowance",
     "cancelled_by_person": "cancelled by the person",
     "cancelled_by_session": "cancelled by the agent session",
     "running": "run continued",

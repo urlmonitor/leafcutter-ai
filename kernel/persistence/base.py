@@ -13,9 +13,15 @@ ARCHITECTURE: Ports are synchronous Protocols (writes are small atomic file oper
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, NamedTuple, Protocol, runtime_checkable
+from typing import Any, Literal, NamedTuple, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 from kernel.contracts.base import KernelModel, utc_now
 from kernel.contracts.enums import RunStatus
@@ -41,6 +47,14 @@ class RunAlreadyExists(ValueError):
         """Build the message from the run id."""
         super().__init__(f"run already exists: {run_id}")
         self.run_id = run_id
+
+
+class RunRecordContended(RuntimeError):
+    """The run record kept changing while something was being written to it."""
+
+    def __init__(self, run_id: str) -> None:
+        """Build the message from the run id."""
+        super().__init__(f"run {run_id} changed while its record was being written")
 
 
 class CancelInfo(KernelModel):
@@ -98,6 +112,17 @@ class NodeFailure(KernelModel):
     artifact_paths: list[str] = Field(default_factory=list)
     step_answer: str | None = None
     provider: str | None = None
+    allowance_tokens: int | None = None
+    measured_tokens: int | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_unmeasured(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave the sizes out of a failure that measured none, so older readers accept it."""
+        data = handler(self)
+        for name in ("allowance_tokens", "measured_tokens"):
+            if data.get(name) is None:
+                data.pop(name, None)
+        return data
 
 
 class RunRecord(KernelModel):
@@ -278,6 +303,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 23:00 [python-coder]: A failure may carry the allowance and measured size;
+#   RunRecordContended moved here from the graph runtime. (#DK-900b-2-i)
 # - 2026-12-24 [python-coder]: The record holds its last status change, so it is written in the
 #   same update as the state. (#BO-4600g-2)
 # - 2026-12-24 [python-coder]: A run records its name, run kind and end reason; the port lists

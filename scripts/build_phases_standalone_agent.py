@@ -58,6 +58,10 @@ _REQUIRED = {
     "kernel/graphs/__init__.py",
     "kernel/graphs/cli.py",
     "kernel/graphs/record_fields.py",
+    # Model steps of a route graph and their shipped defaults (DK-900b-2).
+    "kernel/graphs/model_step.py",
+    "kernel/graphs/model_step_settings.py",
+    "kernel/graphs/model_steps.json",
     "kernel/graphs/run_facts.py",
     "kernel/graphs/run_history.py",
     "kernel/graphs/run_control.py",
@@ -160,3 +164,5 @@ def build_standalone_agent_runtime(
 #   modules so a missing one fails the build. (#DK-700f-5)
 # - 2026-12-24 12:04 [python-coder]: Ship the build roles' schemas and require the role-family and
 #   rights modules. (#DK-700a-5-xi)
+# - 2026-12-24 23:00 [python-coder]: Ship the model-step modules and their defaults.
+#   (#DK-900b-2)
