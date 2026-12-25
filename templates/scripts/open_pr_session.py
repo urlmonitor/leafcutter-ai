@@ -17,6 +17,7 @@ DECISION HISTORY:
     are killed with it at the step's one deadline (step_timed_out); gh prompting is disabled and a
     failed child whose output holds an awaited_input_marker is step_awaited_input; json_out can
     check the shape it asked for (step_gh_output_unreadable).
+  - 2026-12-25 [python-coder/DK-900b-1]: Session keeps the commit --expect-head named.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ class Session:
         self.env["GH_PROMPT_DISABLED"] = "1"
         self.deadline = time.monotonic() + float(contract["step_time_limit_seconds"])
         self.workspace = Path.cwd()
-        self.head = self.base = self.account = None
+        self.head = self.base = self.account = self.expect_head = None
         self.host = self.slug = None
 
     def run(self, tool: str, args: list[str]) -> subprocess.CompletedProcess:

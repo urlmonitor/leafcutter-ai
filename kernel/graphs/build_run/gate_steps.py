@@ -1,0 +1,224 @@
+"""
+MODULE: kernel.graphs.build_run.gate_steps
+GOAL: The red and green gates, the questions after a second failed gate and cancelling.
+BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, redrafts the
+    tests once with the gate's own answer and then asks a person: retry, redraft or cancel.
+    A failed green gate, or a wrong version no test catches, does the same with the coder
+    (ADR-084 amendment 1, rules 9.1 and 9.3).
+ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
+    unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
+    run is continued. A library call proves nothing about who decided.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+import json
+from pathlib import Path
+from typing import Any
+
+from langgraph.types import interrupt
+
+from kernel.contracts import ActorKind, Choice, HumanQuestion, schema_ids
+from kernel.contracts.base import sha256_hex
+from kernel.contracts.enums import RunStatus
+from kernel.graphs import runtime
+from kernel.graphs.build_run import scripts
+from kernel.graphs.build_run.request import DecisionRefused
+from kernel.graphs.build_run.state import (
+    AC_ROOT,
+    GREEN_GATE,
+    RED_CHOICES,
+    RED_GATE,
+    WRONG_CHECK,
+    BuildState,
+    RunEnv,
+)
+from kernel.graphs.build_run.tree import Ledger
+from kernel.interaction.core import RunFacts, WaitingPoint, admit, check_answer
+from kernel.persistence.base import NodeFailure
+
+def gate_id(stage: str) -> str:
+    """The id a decision names to answer the gate of a stage."""
+    return f"gate_{stage}"
+
+
+GATE_ID = gate_id(RED_GATE)
+RED_ASKING, CODE_ASKING = "red_decision", "code_decision"
+_SENDER = "library-caller"
+_CONSEQUENCES = {
+    "retry": "The same test files are checked again; no model is called.",
+    "redraft": "The test writer drafts the tests again with the gate's answer.",
+    "cancel": "The run ends, its own files are removed and the claim is released.",
+}
+_CODE_CONSEQUENCES = {
+    "retry": "The gate runs again on the same files.",
+    "redraft": "The coder drafts the code again with the gate's answer.",
+    "cancel": _CONSEQUENCES["cancel"],
+}
+_CODE_GATES = {
+    GREEN_GATE: ("green_gate", "green_gate_failed", "the tests are not green"),
+    WRONG_CHECK: ("wrong_version_check", "wrong_version_gate_failed",
+                  "no test catches a wrong version"),
+}
+
+
+def _gate(env: RunEnv, state: BuildState, node: str, command: str) -> dict[str, Any]:
+    """Run one of the fast lane's gates on the workspace and return its answer."""
+    root = Path(state["workspace"])
+    done = scripts.call(env, node, scripts.FAST_LANE, [
+        command, "--ac-ids", state["ac_id"], "--test-root", str(root),
+        "--ac-root", str(root / AC_ROOT)], cwd=root)
+    return scripts.answer_of(node, scripts.FAST_LANE, done)
+
+
+def red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Code step: the new tests must be red on the unchanged code."""
+    Ledger(env.run_dir, Path(state["workspace"])).verify(RED_GATE)
+    number = state.get("red_runs", 0) + 1
+    answer = _gate(env, state, RED_GATE, "verify_red_baseline")
+    passed = answer.get("gate_passed") is True
+    runtime.record_step(env.store, env.run_id, RED_GATE, "code", attempt=number,
+                        outcome="completed" if passed else "failed", output=answer)
+    return {"red_runs": number, "red_passed": passed, "red_gate_answer": answer}
+
+
+def gate_result(
+    state: BuildState, stage: str, passed: bool, answer: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The state update of a gate that can send the code back: once on its own, then ask."""
+    redrafted = state.get("redrafted", [])
+    redraft = not passed and stage not in redrafted
+    return {"gate_stage": stage, "gate_passed": passed, "gate_redraft": redraft,
+            "redrafted": [*redrafted, stage] if redraft else redrafted,
+            "code_gate_answer": None if passed else dict(answer)}
+
+
+def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Code step: every covering test passes and the requirement is covered."""
+    Ledger(env.run_dir, Path(state["workspace"])).verify(GREEN_GATE)
+    number = state.get("green_runs", 0) + 1
+    answer = _gate(env, state, GREEN_GATE, "verify_green_and_coverage")
+    passed = answer.get("green") is True and answer.get("coverage_ok") is True
+    runtime.record_step(env.store, env.run_id, GREEN_GATE, "code", attempt=number,
+                        outcome="completed" if passed else "failed", output=answer)
+    return {"green_runs": number, **gate_result(state, GREEN_GATE, passed, answer)}
+
+
+def pending_stage(values: Mapping[str, Any], waiting: tuple[str, ...]) -> str | None:
+    """The gate whose question the run waits at, or None."""
+    if waiting == (RED_ASKING,):
+        return RED_GATE
+    return str(values["gate_stage"]) if waiting == (CODE_ASKING,) else None
+
+
+def _ask(
+    env: RunEnv, state: BuildState, *, stage: str, node: str, number: int, code: str,
+    question: str, consequences: Mapping[str, str], answer: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Record the failure and write the question the run is about to wait at."""
+    asked = gate_id(stage)
+    key = sha256_hex(f"{env.run_id}:{asked}:{number}")[:16]
+    packet = HumanQuestion(
+        id=f"int-{key}", work_item_id=f"work-{key}", question=question, state_revision=0,
+        choices=[Choice(id=name, label=name, consequences=consequences[name])
+                 for name in RED_CHOICES], free_text_allowed=False)
+    env.store.save_interaction(env.run_id, packet)
+    failure = NodeFailure(
+        node=node, kind="output_rejected", code=code, attempt=number, handling="M2",
+        restartable=False, step_answer=json.dumps(answer),
+        input_fingerprint=f"sha256:{sha256_hex(f'{env.run_id}:{stage}:{number}')}",
+        remedy=(f"the {node} failed: {code}; answer the gate {asked}. The requirement "
+                "stays claimed until the run is finished or cancelled."))
+    runtime.set_run_status(env.store, env.run_id, RunStatus.WAITING_HUMAN,
+                           f"the {node} failed", failure=failure)
+    runtime.record_step(env.store, env.run_id, f"open_{asked}", "gate", attempt=number)
+    return {"interaction_id": packet.id, "decision": None}
+
+
+def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Gate step: ask after the coder's redraft did not get past the gate either."""
+    stage = state["gate_stage"]
+    node, code, what = _CODE_GATES[stage]
+    return _ask(
+        env, state, stage=stage, node=node, code=code,
+        number=state.get("green_runs", 0) + state.get("check_runs", 0),
+        answer=state["code_gate_answer"] or {}, consequences=_CODE_CONSEQUENCES,
+        question=(f"The {node} failed again for {state['ac_id']}: {what}. "
+                  f"{json.dumps(state['code_gate_answer'])[:1500]} "
+                  "Retry the gate, redraft the code or cancel?"))
+
+
+def open_red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Gate step: ask after the redrafted tests were not red either."""
+    answer = state["red_gate_answer"] or {}
+    reason = str(answer.get("reason") or "red_gate_failed")
+    return _ask(
+        env, state, stage=RED_GATE, node="red-gate", code=reason, number=state["red_runs"],
+        answer=answer, consequences=_CONSEQUENCES,
+        question=(f"The red gate failed again for {state['ac_id']}: {reason}. Test files of the "
+                  f"run: {', '.join(state['test_files'])}. Retry the gate, redraft the tests or "
+                  "cancel?"))
+
+
+def red_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Gate step: wait for the decision."""
+    decision = interrupt({"gate_id": GATE_ID})
+    runtime.record_step(env.store, env.run_id, GATE_ID, "gate", attempt=state["red_runs"])
+    return {"decision": decision["action"]}
+
+
+def code_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Gate step: wait for the decision after a green gate or wrong-version failure."""
+    asked = gate_id(state["gate_stage"])
+    decision = interrupt({"gate_id": asked})
+    runtime.record_step(env.store, env.run_id, asked, "gate",
+                        attempt=state.get("green_runs", 0) + state.get("check_runs", 0))
+    return {"decision": decision["action"]}
+
+
+def cancel_run(env: RunEnv, state: BuildState) -> dict[str, Any]:
+    """Code step: take the run's own files back, the claim among them."""
+    ledger = Ledger(env.run_dir, Path(state["workspace"]))
+    left = ledger.take_back("cancel_run", ledger.owned())
+    runtime.record_step(env.store, env.run_id, "cancel_run", "code", output={"left": left})
+    return {}
+
+
+def record_decision(
+    env: RunEnv, asked: str, interaction_id: str, decision: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Record the decision of the pending gate and return what the graph is resumed with.
+
+    Raises:
+        DecisionRefused: If it does not answer the pending gate, or the gate was already
+            answered differently; nothing is changed then.
+    """
+    action = decision.get("action")
+    if decision.get("gate_id") != asked or action not in RED_CHOICES:
+        message = f"the run waits at {asked}, which offers {', '.join(RED_CHOICES)}"
+        raise DecisionRefused(message)
+    packet = env.store.load_interaction(env.run_id, interaction_id)
+    if not isinstance(packet, HumanQuestion):
+        message = f"the question of {asked} is not stored; nothing was recorded"
+        raise DecisionRefused(message)
+    waiting = WaitingPoint(
+        interaction_id=interaction_id, gate_id=asked, choices=tuple(packet.choices),
+        free_text_allowed=False)
+    raw = {"run_id": env.run_id, "interaction_id": interaction_id,
+           "expected_state_revision": 0, "actor": {"id": _SENDER, "kind": ActorKind.HUMAN.value},
+           "response_schema_id": schema_ids.HUMAN_ANSWER, "response": {"choice_id": action}}
+    facts = RunFacts(env.run_id, issued=frozenset({interaction_id}))
+    admission = admit(env.store, env.run_id, raw, lambda: check_answer(raw, waiting, facts))
+    if admission.entry is None:
+        raise DecisionRefused(admission.verdict.message)
+    return {"action": action}
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-25 12:00 [python-coder]: Gates and the red-gate failure question. (#DK-900b-1-ii)
+# - 2026-12-25 18:00 [python-coder]: A failed green gate had no way out: one coder redraft,
+#   then a question. (#DK-900b-1)
+# ====================================================================

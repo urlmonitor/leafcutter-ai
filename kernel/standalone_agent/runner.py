@@ -37,6 +37,7 @@ from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.effective_rights import role_rights
 from kernel.standalone_agent.errors import (
     AdmissionError, fail_admission, fail_output_rejected,
+    usage_kept,
 )
 from kernel.standalone_agent.paths import resolve_output_target
 from kernel.standalone_agent.families.profiles import PROFILES
@@ -189,22 +190,23 @@ def validate_candidate(admitted: AdmittedRun, candidate: Candidate, provider: st
         OutputRejectedError: If the time limit passed or the result, manifest, receipt or a
             proposed file is invalid.
     """
-    result = candidate.result
-    if monotonic() - admitted.started >= admitted.request["limits"]["seconds"]:
-        fail_output_rejected("Assignment time limit exceeded")
-    if result.invocation_id != admitted.invocation.id or result.status.value != "completed":
-        fail_output_rejected("Expected a completed result for this invocation")
-    try:
-        jsonschema.validate(result.output_payload, admitted.schemas[admitted.profile.output_schema])
-        result_files = proposal_files(result, admitted.request["role"])
-        jsonschema.validate({"status": "completed", "provider": provider,
-                             "files": result_files, "error": None}, admitted.schemas["cli-result"])
-    except jsonschema.ValidationError as exc:
-        fail_output_rejected(f"Invalid output manifest or receipt: {exc.message}")
-    except RecursionError:
-        fail_output_rejected("The output is nested too deeply to check")
-    _FAMILIES[admitted.profile.family].check(admitted, candidate, result_files)
-    return result_files
+    with usage_kept(candidate.result.usage):
+        result = candidate.result
+        if monotonic() - admitted.started >= admitted.request["limits"]["seconds"]:
+            fail_output_rejected("Assignment time limit exceeded")
+        if result.invocation_id != admitted.invocation.id or result.status.value != "completed":
+            fail_output_rejected("Expected a completed result for this invocation")
+        try:
+            jsonschema.validate(result.output_payload, admitted.schemas[admitted.profile.output_schema])
+            result_files = proposal_files(result, admitted.request["role"])
+            jsonschema.validate({"status": "completed", "provider": provider,
+                                 "files": result_files, "error": None}, admitted.schemas["cli-result"])
+        except jsonschema.ValidationError as exc:
+            fail_output_rejected(f"Invalid output manifest or receipt: {exc.message}")
+        except RecursionError:
+            fail_output_rejected("The output is nested too deeply to check")
+        _FAMILIES[admitted.profile.family].check(admitted, candidate, result_files)
+        return result_files
 
 
 def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
@@ -220,7 +222,8 @@ def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files:
         logger.warning("Rights changed during the run: %s", exc)
         fail_output_rejected(
             "The role's rights were revoked during the run; the proposal was not published")
-    _FAMILIES[admitted.profile.family].publish(admitted, candidate, result_files)
+    with usage_kept(candidate.result.usage):
+        _FAMILIES[admitted.profile.family].publish(admitted, candidate, result_files)
 
 
 def run_assignment(
@@ -286,4 +289,5 @@ def run_assignment(
 # - 2026-12-24 21:00 [python-coder]: A revocation found at publication is a rejected output,
 #   because the provider had already run. (#DK-700a-5-vii)
 # - 2026-12-25 [python-coder]: A caller's allowance is passed to the provider call. (#DK-900b-2-i)
+# - 2026-12-25 18:00 [python-coder]: A refused candidate keeps its usage. (#DK-900b-1)
 # ====================================================================
