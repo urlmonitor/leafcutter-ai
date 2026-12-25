@@ -46,6 +46,9 @@ from build_phases import (
     AGENT_SUPPORT_SCRIPT_FILES,
 )
 
+# build.py takes the graph-run guard from here, beside the other closure guard helpers.
+from build_phases_graph_runs import check_graph_run_closure  # noqa: F401
+
 _AC_STORE_DEST_TO_SOURCE: dict[str, str] = {
     dest_name: src_rel for src_rel, dest_name in AC_STORE_DEPLOY_MAP
 }
@@ -271,3 +274,4 @@ def _source_file_for_deploy_path(
 #   `build._source_file_for_deploy_path` test access is unaffected.
 #   (#GE-127b-1/build-py-ratchet)
 # ===========================================================================
+# - 2026-12-25 [DK-900g-1]: Re-exports check_graph_run_closure for build.py. (#DK-900g-1)

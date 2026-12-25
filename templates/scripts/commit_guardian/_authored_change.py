@@ -80,6 +80,11 @@ DOC_LINKS:
   - docs/architecture/components/commit-guardian.md
 
 DECISION HISTORY:
+  - 2026-12-24 15:08 [python-coder/GE-120e-1-v]: All git reads go through
+    ``_operation_record.read_git`` (UTF-8, GE-120e-1-iv). A non-zero exit or
+    missing output from either diff read is now could-not-check instead of an
+    empty diff, and ``error`` names the command and cause.
+    (#TICKET-20261007-ContractShrinkingHookDecodesUtf8)
   - 2026-09-07 [python-coder/GE-120e-4]: Extended the operation-record probe
     from ``MERGE_HEAD``-only to a general "which of MERGE_HEAD / REVERT_HEAD
     / CHERRY_PICK_HEAD is present" predicate (moved into the new sibling
@@ -114,16 +119,10 @@ DECISION HISTORY:
 
 from __future__ import annotations
 
-import logging
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from _operation_record import detect_operation_record, resolve_git_dir, scope_ref
-
-logger = logging.getLogger(__name__)
-
-_GIT_TIMEOUT = 30
+from _operation_record import detect_operation_record, read_git, resolve_git_dir, scope_ref
 
 # One derivation per resolved cwd per process (latency budget: do not issue
 # one git invocation per consuming check). Keyed by the string form of the
@@ -185,36 +184,7 @@ class AuthoredChange:
     _cwd: Path = field(repr=False)
 
 
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
-    """Run a git subcommand with ``cwd`` as the working directory.
-
-    Never raises: an ``OSError`` or timeout is logged at WARNING and reported
-    to the caller as ``None`` so a git failure degrades to a could-not-check
-    outcome, never to a wider scan.
-
-    Args:
-        args: Arguments to append to ``git`` (e.g. ``["diff", "--cached"]``).
-        cwd: Working directory the command is run in.
-
-    Returns:
-        The completed process, or ``None`` when the invocation could not be
-        run or timed out.
-    """
-    try:
-        return subprocess.run(
-            ["git", *args],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            timeout=_GIT_TIMEOUT,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        logger.warning("git %s failed in %s: %s", args, cwd, exc)
-        return None
-
-
-def _name_only(extra: list[str], cwd: Path) -> list[str] | None:
+def _name_only(extra: list[str], cwd: Path) -> tuple[list[str] | None, str]:
     """Return staged path names via ``git diff --cached -z --name-only``.
 
     ``-z`` is required, not cosmetic: without it git C-quotes any path
@@ -226,13 +196,12 @@ def _name_only(extra: list[str], cwd: Path) -> list[str] | None:
         cwd: Working directory the command is run in.
 
     Returns:
-        Repo-relative path strings, or ``None`` when the git call failed or
-        exited non-zero.
+        ``(paths, "")``, or ``(None, message)`` when the read failed.
     """
-    result = _run_git(["diff", "--cached", "-z", "--name-only", *extra], cwd)
-    if result is None or result.returncode != 0:
-        return None
-    return [p for p in result.stdout.split("\0") if p]
+    output, problem = read_git(["diff", "--cached", "-z", "--name-only", *extra], cwd)
+    if output is None:
+        return None, problem
+    return [p for p in output.split("\0") if p], ""
 
 
 def _parse_name_status(raw: str) -> list[tuple[str, str]]:
@@ -295,19 +264,17 @@ def _build_authored_change(
         The assembled ``AuthoredChange``, or a could-not-check result if
         either diff invocation failed.
     """
-    diff_result = _run_git(["diff", "--cached", *extra_args], cwd)
-    if diff_result is None:
-        return _could_not_check(cwd, "git diff --cached failed while building the text diff")
+    diff_text, problem = read_git(["diff", "--cached", *extra_args], cwd)
+    if diff_text is None:
+        return _could_not_check(cwd, problem)
 
-    name_status_result = _run_git(["diff", "--cached", "--name-status", *extra_args], cwd)
-    if name_status_result is None:
-        return _could_not_check(
-            cwd, "git diff --cached --name-status failed while building name-status",
-        )
+    name_status, problem = read_git(["diff", "--cached", "--name-status", *extra_args], cwd)
+    if name_status is None:
+        return _could_not_check(cwd, problem)
 
     return AuthoredChange(
-        diff_text=diff_result.stdout,
-        name_status=_parse_name_status(name_status_result.stdout),
+        diff_text=diff_text,
+        name_status=_parse_name_status(name_status),
         paths=paths,
         states=states,
         could_not_check=False,
@@ -335,16 +302,16 @@ def _derive_authored_change(cwd: Path) -> AuthoredChange:
         treat this as a could-not-check outcome, never as license to use an
         unscoped diff.
     """
-    git_dir = resolve_git_dir(cwd)
+    git_dir, problem = resolve_git_dir(cwd)
     if git_dir is None:
-        return _could_not_check(cwd, "git rev-parse --git-dir failed or timed out")
+        return _could_not_check(cwd, problem)
 
     operation_record = detect_operation_record(git_dir)
 
     if operation_record is None:
-        paths = _name_only([], cwd)
+        paths, problem = _name_only([], cwd)
         if paths is None:
-            return _could_not_check(cwd, "git diff --cached --name-only failed")
+            return _could_not_check(cwd, problem)
         return _build_authored_change(paths, ["HEAD"], [], cwd)
 
     # Paths differing from the operation record's OWN INCOMING STATE (see
@@ -359,11 +326,9 @@ def _derive_authored_change(cwd: Path) -> AuthoredChange:
     # forbids over-applying to the author's own work ("its verdict on the
     # same commit's own content is unchanged").
     ref_expr = scope_ref(operation_record)
-    scoped_paths = _name_only([ref_expr], cwd)
+    scoped_paths, problem = _name_only([ref_expr], cwd)
     if scoped_paths is None:
-        return _could_not_check(
-            cwd, f"git diff --cached --name-only {ref_expr} failed",
-        )
+        return _could_not_check(cwd, problem)
     return _build_authored_change(
         scoped_paths, ["HEAD", operation_record], [ref_expr], cwd,
     )

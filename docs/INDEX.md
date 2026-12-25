@@ -163,6 +163,7 @@ task, then pull only those files.
 | ac driven development | [docs/how-to/ac-driven-development.md](how-to/ac-driven-development.md) | How to use the AC-driven development system |
 | ac traceability store | [docs/how-to/ac-traceability-store.md](how-to/ac-traceability-store.md) | How-to guide for delivering approved ACs via the reviewed-PR path, and for creating, amending, deprecating, and tracing acceptance criteria through the AC Traceability Store and knowledge map. |
 | add a shared workflow block | [docs/how-to/add-a-shared-workflow-block.md](how-to/add-a-shared-workflow-block.md) | Add a new shared block under templates/workflows-js/_shared/ and mark it in one route, then make another route start consuming an existing block such as COMMIT-ANSWER, installing and running the identity check each time. |
+| answer or cancel a waiting run | [docs/how-to/answer-or-cancel-a-waiting-run.md](how-to/answer-or-cancel-a-waiting-run.md) | Answer a run's question or cancel a waiting run from your own terminal with leafcutter answer, the way in for Atlas, what each refusal means and what this protection does not cover. |
 | answer the decision kernel questions | [docs/how-to/answer-the-decision-kernel-questions.md](how-to/answer-the-decision-kernel-questions.md) | Answer the two questions a decision asks you, the approval question and the ranked-choice question, with answers the kernel accepts as written, and know what each answer does. |
 | approval gate | [docs/how-to/approval-gate.md](how-to/approval-gate.md) | Task-oriented guide: read the readiness report, choose a gate option (yes / review-all / cancel), and manage the IT PO review-all path. |
 | ask the project graph | [docs/how-to/ask-the-project-graph.md](how-to/ask-the-project-graph.md) | Find out with one command which tests cover a requirement, which ADRs a component has, what depends on a requirement and what sits below it, and read how current the answer is. |
@@ -312,7 +313,7 @@ task, then pull only those files.
 
 | Name | Path | Description |
 |------|------|-------------|
-| consolidated output root | [docs/explanation/consolidated-output-root.md](explanation/consolidated-output-root.md) | The Consolidated Output Root |
+| consolidated output root | [docs/explanation/consolidated-output-root.md](explanation/consolidated-output-root.md) | Overview of The Consolidated Output Root. |
 | documentation coverage flow | [docs/explanation/documentation-coverage-flow.md](explanation/documentation-coverage-flow.md) | End-to-end trace of the documentation-coverage mechanism — which agent writes which field, which component reads it, and the four places where the writing side and the reading side disagree. |
 | kernel feature planning and knowledge resolution | [docs/explanation/kernel-feature-planning-and-knowledge-resolution.md](explanation/kernel-feature-planning-and-knowledge-resolution.md) | Draft design discussion: persona prerequisites, context selection at scale, and uncertainty resolution for kernel-native feature planning. |
 | tdd workflow | [docs/explanation/tdd-workflow.md](explanation/tdd-workflow.md) | This explanation describes how Test-Driven Development works inside leafcutter's |

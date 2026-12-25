@@ -54,6 +54,7 @@ function entry(run_id: string, name: string, status: string, n: number, extra: R
     started_at: `2026-12-0${n}T08:1${n}:00Z`,
     last_change_at: `2026-12-1${n}T17:4${n}:00Z`,
     reason: null as { code: string | null; text: string } | null,
+    markers: [] as string[],
     ...extra,
   };
 }

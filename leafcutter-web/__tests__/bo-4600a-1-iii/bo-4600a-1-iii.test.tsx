@@ -179,7 +179,7 @@ describe("run list screen when the list cannot be read", () => {
 describe("run list screen when status calls hang", () => {
   /** `list` answers at once; every `status` call records its pid and hangs. */
   function hangStatus(ids: string[]) {
-    const runs = ids.map((run_id) => ({ run_id, route: "plan_feature", status: "waiting_human" }));
+    const runs = ids.map((run_id) => ({ run_id, route: "plan_feature", status: "waiting_human", markers: [] }));
     const list = JSON.stringify(JSON.stringify({ runs }) + "\n");
     fs.writeFileSync(
       path.join(stub.root, ".leafcutter", "bin", "stub.cjs"),

@@ -98,7 +98,7 @@ describe("run list screen", () => {
     const runs = [
       ...FOUR_RUNS,
       // a seventh label the screen has no reason to know
-      { run_id: "pf-20261025-5e7a", route: "plan_feature", status: "paused_for_audit", reason: null },
+      { run_id: "pf-20261025-5e7a", route: "plan_feature", status: "paused_for_audit", markers: [], reason: null },
     ];
     serve(stub, runs as any);
     const direct = spawnSync(process.execPath, [path.join(stub.root, ".leafcutter", "bin", "stub.cjs"), "list"], {
@@ -177,10 +177,17 @@ describe("run list screen when a waiting run's status gives nothing to show", ()
     ["another run", { ...waitingStatus(FOUR_RUNS[1]), run_id: "pf-20261025-ffff" }, /another run/i],
     [
       "unreadable",
-      { run_id: WAITING_ID, unreadable: true, reason: "events.jsonl ends half-way." },
+      {
+        run_id: WAITING_ID,
+        status: null,
+        markers: ["unreadable"],
+        reason: { code: "unreadable", text: "events.jsonl ends half-way." },
+        steps: [],
+        pending_interactions: [],
+      },
       /events\.jsonl ends half-way\./,
     ],
-    ["no step, party or question", { run_id: WAITING_ID, status: "waiting_human" }, /names no step/i],
+    ["no step, party or question", { run_id: WAITING_ID, status: "waiting_human", markers: [] }, /names no step/i],
   ];
 
   it.each(USELESS)("test_status_answer_with_%s_is_reported_as_a_problem", async (_label, stdout, cause) => {
@@ -210,8 +217,8 @@ describe("run list screen when a waiting run's status gives nothing to show", ()
     // covers: BO-4600a-1
     // angle: failure
     const bad = "pf 1 & x";
-    serve(stub, [{ run_id: bad, route: "plan_feature", status: "waiting_human" }]);
-    stub.reply(["list"], { stdout: { runs: [{ run_id: bad, route: "plan_feature", status: "waiting_human" }] } });
+    serve(stub, [{ run_id: bad, route: "plan_feature", status: "waiting_human", markers: [] }]);
+    stub.reply(["list"], { stdout: { runs: [{ run_id: bad, route: "plan_feature", status: "waiting_human", markers: [] }] } });
     const { container } = await renderRunsPage();
     expect(textOf(rowOf(container, bad))).toMatch(/could not be read.*id/i);
     expect(stub.calls().filter((c) => c[0] === "status")).toEqual([]);

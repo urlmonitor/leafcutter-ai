@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -42,7 +42,7 @@ doc_links:
     relationship: describes
     status: exists
     relevance: "Decision 6: a git failure is could-not-check and never widens the change set."
-  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
+  - path: docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
     relationship: related
     status: exists
 assigned_agent: python-coder
@@ -88,7 +88,10 @@ amended_by:
   date: '2026-12-23'
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - templates/scripts/commit_guardian/check_contract_shrinking.py
+  - templates/scripts/commit_guardian/_authored_change.py
+  - templates/scripts/commit_guardian/_operation_record.py
 change_target: code
 risk_surface: internal
 notes: |

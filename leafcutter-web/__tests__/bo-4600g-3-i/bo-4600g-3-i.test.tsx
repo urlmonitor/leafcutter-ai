@@ -60,6 +60,7 @@ function expectNotFound() {
 
 describe("BO-4600g-3-i: an unknown run, and a run without a workspace", () => {
   it("test_run_without_workspace_says_it_has_none", async () => {
+    // covers: BO-4600g-3-i
     const history = [WAITING_HISTORY[0], WAITING_HISTORY[3]];
     serve(stub, [{ ...waitingRun({ history }), workspaces: [], branch: null }, stepRun(FINALIZE)]);
     await openRun(WAITING);
@@ -79,6 +80,7 @@ describe("BO-4600g-3-i: an unknown run, and a run without a workspace", () => {
   });
 
   it("test_unknown_run_address_is_named_with_a_link_to_the_run_screen", async () => {
+    // covers: BO-4600g-3-i
     serveGone();
     await openRun(GONE);
     expectNotFound();
@@ -86,6 +88,7 @@ describe("BO-4600g-3-i: an unknown run, and a run without a workspace", () => {
   });
 
   it("test_unreadable_list_is_never_reported_as_run_not_found", async () => {
+    // covers: BO-4600g-3-i
     // read, without the id
     serveGone();
     await openRun(GONE);
@@ -119,7 +122,28 @@ describe("BO-4600g-3-i: an unknown run, and a run without a workspace", () => {
     }
   });
 
+  it("test_unreadable_run_is_reported_unavailable_with_its_reason", async () => {
+    // covers: BO-4600g-3-i
+    const reason = "The run's records cannot be read: runs/" + FINALIZE + "/run.json";
+    const broken = {
+      run_id: FINALIZE,
+      name: FINALIZE,
+      status: null,
+      markers: ["unreadable"],
+      reason: { code: "unreadable", text: reason },
+    };
+    stub.reply(["list"], { stdout: { runs: [broken] } });
+    stub.reply(["status", FINALIZE], { stdout: { ...broken, steps: [], history: null, pending_interactions: [] } });
+    await openRun(FINALIZE);
+    expect(pageText()).toMatch(/unavailable/i);
+    expect(pageText()).toContain(reason);
+    expect(pageText()).not.toContain("No run ");
+    const { getRun } = await import("../../lib/data/runs");
+    expect(await getRun(FINALIZE)).toEqual({ state: "run-unavailable", cause: reason });
+  });
+
   it("test_address_page_answers_an_unknown_id_through_the_loader", async () => {
+    // covers: BO-4600g-3-i
     serveGone();
     await openRun(GONE);
     expectNotFound();

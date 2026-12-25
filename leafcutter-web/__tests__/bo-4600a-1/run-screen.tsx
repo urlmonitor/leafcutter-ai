@@ -84,17 +84,19 @@ export interface PlanningRun {
   run_id: string;
   route: string;
   status: string;
+  markers: string[];
   reason: { code: string | null; text: string } | null;
 }
 
 export const FOUR_RUNS: PlanningRun[] = [
-  { run_id: "pf-20261025-7c1e", route: "plan_feature", status: "completed", reason: null },
-  { run_id: "pf-20261025-b402", route: "plan_feature", status: "waiting_human", reason: null },
-  { run_id: "pf-20261025-e9a3", route: "plan_feature", status: "cancelled", reason: null },
+  { run_id: "pf-20261025-7c1e", route: "plan_feature", status: "completed", markers: [], reason: null },
+  { run_id: "pf-20261025-b402", route: "plan_feature", status: "waiting_human", markers: [], reason: null },
+  { run_id: "pf-20261025-e9a3", route: "plan_feature", status: "cancelled", markers: [], reason: null },
   {
     run_id: "gr-build-0311",
     route: "build",
     status: "failed",
+    markers: [],
     reason: { code: "red_gate", text: "The red gate failed twice." },
   },
 ];
@@ -138,7 +140,7 @@ export function waitingStatus(entry: PlanningRun, step = "gate-ba", pending = tr
 export function serve(stub: StubInstall, runs: Array<Record<string, any>>) {
   stub.reply(["list"], { stdout: { runs } });
   for (const r of runs) {
-    if (r.unreadable) continue;
+    if (r.markers?.includes("unreadable")) continue;
     stub.reply(["status", r.run_id], {
       stdout: r.run_id === WAITING_ID ? waitingStatus(r as PlanningRun) : statusOf(r),
     });

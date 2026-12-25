@@ -9,7 +9,7 @@ req_status: draft
 readiness: approved
 priority: high
 roadmap_phase: phase_1
-work_status: todo
+work_status: done
 declares_side_effect: false
 criteria: |
   Given a project into which an ordinary build installed the package's skills,
@@ -75,6 +75,12 @@ declared_files:
     state: existing
   - path: scripts/build_phases_local_change.py
     state: existing
+  - path: scripts/build_main_helpers.py
+    state: existing
+  - path: scripts/build_install_guard.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/check_output_drift.py
+    state: existing
 it_requirements:
   - "USE THE RECORD THE BUILD ALREADY KEEPS. `.build_manifest.json` in the project root holds, under `output_mappings`, one expected content hash per installed file. Measured 2026-12-24 in a copy-layout project: every file in the five families had an entry whose hash matched the installed copy. An item is edited when its installed copy differs from what the previous build recorded for it, not when it differs from the package's current version. Do not add a second record of the same facts unless this one is shown to be insufficient."
   - "READ THE PREVIOUS RECORD, NOT THIS RUN'S. The build rewrites the manifest before it installs the copies, so at that moment the file on disk already describes the new package version. The comparison must use the record as it stood before the run; the build already captures it at the start."
@@ -120,7 +126,13 @@ amended_by:
     date: '2026-12-24'
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - scripts/build_install_guard.py
+  - scripts/build_ownership.py
+  - scripts/build_capability_merge.py
+  - scripts/build_phases_local_change.py
+  - scripts/build_main_helpers.py
+  - templates/scripts/commit_guardian/check_output_drift.py
 change_target: pipeline
 risk_surface: safety
 notes: |
@@ -181,8 +193,7 @@ test_spec:
       Real builds: 1 shared plus 2 for this whole file.
     must_catch:
       - revert the fix
-      - drop the installed-copy-matches-the-previous-record condition
-      - the gate always allows
+      - the copy step overwrites every installed copy without asking the record
       - compare the output root instead of the installed copy
       - record the kept content as what the package installed
       - protect the skills family only
@@ -282,6 +293,7 @@ test_spec:
       code by design: it guards against the cheap repairs. Real builds: 0 extra.
     must_catch:
       - never overwrite an installed copy that already exists
+      - keep every differing copy, even one the previous record shows as unedited
       - compare with this run's record instead of the previous one
       - treat a newly shipped file with no record entry as an edit
       - count a Python cache file as an edit
@@ -304,7 +316,7 @@ test_spec:
       - revert the fix
       - drop the usable-record condition
       - answer not changed when there is no record
-      - the gate always allows
+      - the copy step overwrites every installed copy without asking the record
   - name: test_bp_1500g_2_iii_without_a_manifest_each_kept_item_is_named_once_and_identical_items_are_silent
     target_dir: unit_tests/portability/
     framework: pytest
@@ -400,6 +412,63 @@ test_spec:
       repair against reading a record that describes copies which were never installed. Real builds: 3.
     must_catch:
       - let a run that installs no copies record the new version as installed
+  - name: test_bp_1500g_2_iii_a_run_that_drops_entries_does_not_freeze_unedited_items
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_dropped_entries.py. One build with workflows and
+      the antigravity platform turned off, so their record entries are dropped while the copies stay;
+      then an ordinary build. No collision line, and every changed item and mirror is current. Real
+      builds: 2.
+    must_catch:
+      - forget what was installed when a run drops the entry
+  - name: test_bp_1500g_2_iii_an_interrupted_install_does_not_freeze_what_it_installed
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: failure
+    proves_clause: after the first run every item the adopter did not edit matches the package's current version, and neither run names it as a collision
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_interrupted_install.py. An installed workflow is
+      read-only, so the install of v2 dies after agents and hooks were copied. A build of a v3 package
+      updates them and names nothing. Real builds: 2.
+    must_catch:
+      - count only the last completed install as package content
+  - name: test_bp_1500g_2_iii_the_commit_gate_accepts_only_what_the_build_kept
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: seam
+    proves_clause: after each of the two runs every edited item is byte for byte what the adopter left there
+    code_file: templates/scripts/commit_guardian/check_output_drift.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_commit_gate.py. After a build that kept an edited
+      skill and command, and a later --no-shims run, the deployed output-drift gate exits 0 with one
+      KEPT line per item. An edit made since (the kept file, its mirror, an unedited agent) is blocked.
+      Real builds: 2.
+    must_catch:
+      - the gate still blocks a kept item
+      - the commit gate always allows
+      - accept any later edit of a kept file
+      - drop the kept mark on a run that installs nothing
+  - name: test_bp_1500g_2_iii_a_mirror_edited_differently_is_named_on_its_own
+    target_dir: unit_tests/portability/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    proves_clause: each of the two runs names every edited item exactly once as a collision and states that the adopter's version is the one the project will run
+    code_file: scripts/build_install_guard.py
+    description: |
+      File unit_tests/portability/test_bp_1500g_2_iii_commit_gate.py. The same agent is edited in .claude
+      and, differently, in .gemini. The build keeps both and names each path once; the output-drift gate
+      also names both. Real builds: 1.
+    must_catch:
+      - name only the .claude copy when the mirror holds a different edit
 test_design_authorship:
   step: test-designer
   date: "2026-12-24"

@@ -12,6 +12,7 @@ ARCHITECTURE: Validate the serialized batch in private staging. Exclusive creati
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,6 +24,8 @@ import yaml
 from kernel.standalone_agent.ba.records import Proposal
 from kernel.standalone_agent.errors import fail_output_rejected
 from kernel.standalone_agent.flow_resolution import FlowContext
+
+logger = logging.getLogger(__name__)
 
 
 def _source_map(records: dict[str, dict], flow: FlowContext, catalog: str) -> dict[str, str]:
@@ -118,6 +121,59 @@ def write_batch(
         fail_output_rejected(f"Proposal validation or publication failed: {exc}")
 
 
+def _make_folders(folder: Path, made: list[Path]) -> None:
+    """Create ``folder`` and its missing parents, recording each one this call made."""
+    missing = [path for path in (folder, *folder.parents) if not path.exists()]
+    for path in reversed(missing):
+        path.mkdir()
+        made.append(path)
+
+
+def _undo(files: list[Path], folders: list[Path]) -> None:
+    """Remove what a refused publication created, newest folder first."""
+    try:
+        for path in files:
+            path.unlink(missing_ok=True)
+        for path in reversed(folders):
+            path.rmdir()
+    except OSError as exc:
+        logger.warning("Could not remove a refused publication's leftover: %s", exc)
+
+
+def write_tree(output_dir: Path, files: dict[str, str]) -> None:
+    """Publish proposed files at their relative paths below ``output_dir``, all or nothing.
+
+    Creation is exclusive; a path that would leave the output directory (for example through
+    a symlinked folder) is refused, and a failure removes the files and folders this call
+    created.
+
+    Args:
+        output_dir: The resolved output directory.
+        files: Relative POSIX path to full text; the caller has already validated both.
+
+    Raises:
+        OutputRejectedError: If any file cannot be published.
+    """
+    created: list[Path] = []
+    folders: list[Path] = []
+    try:
+        root = output_dir.resolve()
+        if any(not (root / name).resolve().is_relative_to(root) for name in files):
+            fail_output_rejected("A proposed path leaves the output directory")
+        _make_folders(root, folders)
+        with TemporaryDirectory(dir=root, prefix=".proposals-") as directory:
+            for index, (name, text) in enumerate(files.items()):
+                staged = Path(directory) / str(index)
+                staged.write_text(text, encoding="utf-8", newline="")
+                destination = root / name
+                _make_folders(destination.parent, folders)
+                os.link(staged, destination)
+                created.append(destination)
+    except (OSError, ValueError) as exc:
+        _undo(created, folders)
+        fail_output_rejected(f"Proposal publication failed: {exc}")
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
@@ -128,4 +184,8 @@ def write_batch(
 #   (#DK-700a-2-ii)
 # - 2026-12-22 12:00 [python-coder]: write_batch(resume=True) keeps identical existing
 #   files for replay; added write_manifest for the repair manifest. (#DK-700f-5)
+# - 2026-12-24 12:04 [python-coder]: Added write_tree for the build roles' nested proposals.
+#   (#DK-700a-5-xi)
+# - 2026-12-24 18:00 [python-coder]: A refused publication removes the folders it made.
+#   (#DK-700a-5-xi)
 # ====================================================================

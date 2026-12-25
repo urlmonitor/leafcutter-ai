@@ -25,7 +25,7 @@ Lets the author of a route, or of a graph node on any orchestration framework, l
 ## Invocation
 
 ```bash
-python <install>/scripts/open_pr.py --workspace DIR (--title TEXT | --title-file FILE) --body-file FILE [--base BRANCH]
+python <install>/scripts/open_pr.py --workspace DIR (--title TEXT | --title-file FILE) --body-file FILE [--base BRANCH] [--expect-head SHA]
 ```
 
 | Property | Value |
@@ -47,6 +47,7 @@ python <install>/scripts/open_pr.py --workspace DIR (--title TEXT | --title-file
 | `--title TEXT` | string | One of `--title` / `--title-file` | The review's title, written by the caller. |
 | `--title-file FILE` | file path | One of `--title` / `--title-file` | File holding the review's title. A caller that goes through a shell uses `--title-file` and quotes every path, so the title text never passes through shell quoting. Giving neither or both, an unreadable file or an empty title is refused (`policy_title_missing`). |
 | `--body-file FILE` | file path | Yes | File holding the review's description, written by the caller. Its text becomes the description unchanged. Missing option, missing file, unreadable file and empty file are each refused (`policy_body_file_missing`, `policy_body_file_not_found`, `policy_body_file_unreadable`, `policy_body_file_empty`). |
+| `--expect-head SHA` | full commit id | No | The only commit the step may send. It is pushed as that commit, and the step is refused (`policy_head_moved`) when the workspace head is another one. |
 | `--base BRANCH` | branch name | No | The branch the review targets. Without it the base is the repository's default branch. |
 
 No other option exists and abbreviations are off. An unknown or malformed option is not a usage error: it is answered `refused` with `policy_unknown_option`.
@@ -102,6 +103,7 @@ Caller rule: stop; fix the request; do not repeat the unchanged call.
 |---|---|
 | `policy_protected_branch` | The workspace's branch is `main`, `master`, the default branch the remote reports, or the default branch the hosting service reports. |
 | `policy_detached_head` | The workspace is on no branch. |
+| `policy_head_moved` | The workspace head is not the commit named by `--expect-head`. Nothing is sent. |
 | `policy_no_remote` | The workspace has no remote named `origin`. |
 | `policy_base_is_head` | The review's base is the branch itself. |
 | `policy_nothing_to_deliver` | The branch holds nothing its base lacks, and no open review exists to reuse. Known gap: the branch has already been pushed when this is answered. |

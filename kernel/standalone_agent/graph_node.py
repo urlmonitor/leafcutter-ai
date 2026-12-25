@@ -27,6 +27,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from kernel.contracts.capability import CapabilityResult
 from kernel.contracts.work import CapabilityInvocation
+from kernel.standalone_agent.providers import Allowance
 from kernel.standalone_agent.runner import run_assignment
 
 
@@ -38,6 +39,7 @@ class _GraphState(TypedDict):
     install_root: str
     output_dir: str
     provider: str
+    allowance: NotRequired[Allowance | None]
     invocation: NotRequired[CapabilityInvocation]
     result: NotRequired[CapabilityResult]
 
@@ -55,7 +57,7 @@ def _run_specialist_node(state: _GraphState) -> dict[str, Any]:
     invocation, result = run_assignment(
         state["assignment"], workspace=Path(state["workspace"]),
         install_root=Path(state["install_root"]), output_dir=Path(state["output_dir"]),
-        provider=state["provider"],
+        provider=state["provider"], allowance=state.get("allowance"),
     )
     return {"invocation": invocation, "result": result}
 
@@ -78,7 +80,7 @@ def build_agent_graph() -> CompiledStateGraph:
 
 def run_via_graph_node(
     assignment: dict[str, object], *, workspace: Path, install_root: Path,
-    output_dir: Path, provider: str = "scripted",
+    output_dir: Path, provider: str = "scripted", allowance: Allowance | None = None,
 ) -> tuple[CapabilityInvocation, CapabilityResult]:
     """Run one specialist through the thin one-node graph instead of directly.
 
@@ -88,6 +90,7 @@ def run_via_graph_node(
         install_root: The deployed .leafcutter install root (schemas, agent definitions).
         output_dir: The directory the run is permitted to write validated proposals into.
         provider: The selected backend ('scripted' is the only one this build runs).
+        allowance: The caller's limit on the complete prompt; None checks nothing.
 
     Returns:
         tuple[CapabilityInvocation, CapabilityResult]: The same validated invocation and
@@ -97,11 +100,12 @@ def run_via_graph_node(
         AdmissionError: If the assignment, role or a required prerequisite is invalid.
         ProviderUnavailableError: If the selected provider cannot run.
         OutputRejectedError: If the output destination or a proposed file is invalid.
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`.
     """
     final_state = build_agent_graph().invoke({
         "assignment": assignment, "workspace": str(workspace),
         "install_root": str(install_root), "output_dir": str(output_dir),
-        "provider": provider,
+        "provider": provider, "allowance": allowance,
     })
     return final_state["invocation"], final_state["result"]
 
@@ -114,3 +118,4 @@ def run_via_graph_node(
 #   LangGraph dependency is opt-in via requirements-standalone-graph.txt, so the base
 #   installed CLI stays free of any scheduler/graph-service dependency.
 #   (#DK-700f-1/graph-node-parity)
+# - 2026-12-25 [python-coder]: A caller's allowance is passed to run_assignment. (#DK-900b-2-i)

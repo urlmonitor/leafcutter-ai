@@ -3,7 +3,8 @@
  * name as unreadable, and the other runs are still shown.
  * covers: BO-4600a-1-i
  *
- * The unreadable entry is {run_id, unreadable: true, reason: "<text>"}.
+ * The unreadable entry is {run_id, name: run_id, status: null,
+ * markers: ["unreadable"], reason: {code, text}} (BO-4600f-1-iii, DK-900e-2-ii).
  */
 import fs from "node:fs";
 import { cleanup } from "@testing-library/react";
@@ -73,7 +74,13 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 const BROKEN = "pf-20261025-x0c9";
 const REASON = "Run record ends half-way through (run.json, line 1, column 212).";
-const BROKEN_ENTRY = { run_id: BROKEN, unreadable: true, reason: REASON };
+const BROKEN_ENTRY = {
+  run_id: BROKEN,
+  name: BROKEN,
+  status: null,
+  markers: ["unreadable"],
+  reason: { code: "unreadable", text: REASON },
+};
 /** The broken entry sits in the middle of the list. */
 const FIVE = [FOUR_RUNS[0], FOUR_RUNS[1], BROKEN_ENTRY, FOUR_RUNS[2], FOUR_RUNS[3]] as any[];
 
