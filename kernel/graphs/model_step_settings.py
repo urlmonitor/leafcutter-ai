@@ -115,4 +115,8 @@ def load_step_settings(step_id: str, override: Path | None = None) -> StepSettin
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 23:00 [python-coder]: New module. (#DK-900b-2)
+# - 2026-12-25 [python-coder]: model_steps.json now sets per-step allowances from the measured
+#   prompts of this repository. (#DK-900b-2)
+# - 2026-12-25 [python-coder]: implement, write_failing_tests, author_po and triage were raised
+#   from measured real prompts. (#DK-900b-2)
 # ====================================================================

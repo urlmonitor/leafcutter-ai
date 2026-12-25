@@ -64,7 +64,7 @@ TESTS_PY = (
 )
 EXPECTED_KEYS = ["written", "manifest_path", "error", "entries", "ignored_reply_names", "preparer_anomalies",
                  "preparer_notice"]  # TQ-500g-1-xxi: additive key, last
-LIST_KEYS = ["owed", "to_prepare", "decisions", "error"]  # TQ-500g-1-xi: the list step's fixed key order
+LIST_KEYS = ["owed", "to_prepare", "decisions", "error", "reply_file"]  # TQ-500g-1-xi, -xxii: the list step's fixed key order
 
 
 @dataclass

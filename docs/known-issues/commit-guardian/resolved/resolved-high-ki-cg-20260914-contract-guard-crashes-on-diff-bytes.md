@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-12-22'
+last_updated: '2026-12-24'
 components:
   - commit_guardian
 related_docs:
@@ -19,12 +19,15 @@ related_docs:
 # KI-CG-20260914-contract-guard-crashes-on-diff-bytes — the contract-shrinking guard decodes the staged diff in the console code page, crashes on the first non-cp1252 byte, and blocks the commit instead of failing open
 
 > One known issue, split out of `docs/known-issues/commit-guardian.md` on
-> 2026-09-14. Index: [commit-guardian.md](../commit-guardian.md).
+> 2026-09-14. Index: [commit-guardian.md](../../commit-guardian.md).
 > Filename severity is the three-level index bucket (`high`); the
 > original grading is the `**Severity:**` line below, unchanged.
 
 - **Severity:** high on Windows. Any commit whose staged diff contains a byte that cp1252 cannot decode is refused, and no content change fixes it. In practice that means most large merges, and any diff touching UTF-8 text such as `…`, `—` or `✓`. The failure also contradicts the guard's own documented disposition: a could-not-check outcome should fail open and announce itself (GE-120a-1).
-- **Status:** open
+- **Status:** RESOLVED 2026-12-24 by `GE-120e-1-iv` and `GE-120e-1-v`. All git output is read as
+  UTF-8, with invalid bytes replaced, on ordinary commits and merges. A diff that cannot be read is
+  announced as could-not-check, with the git command and the cause, and the commit goes ahead.
+  Tests: `unit_tests/commit_guardian/test_ge_120e_1_iv.py` and `test_ge_120e_1_v.py`.
 - **Occurrences:** 3 (2026-09-14: concluding a merge of `origin/main` into `feature/uxp-700-tranche-2`, 104 staged paths; 2026-10-10: concluding a merge of `origin/main` into `ki/bo4300-drive-findings`, 6.4 MB staged diff; 2026-12-22: concluding a merge of `origin/main` into `fix/retrieval-query-eligibility` (PR #1135), about 13 MB staged diff; see "Observed again" below)
 - **First seen:** 2026-09-14 · **Last seen:** 2026-12-22
 - **Where:** `templates/scripts/commit_guardian/check_contract_shrinking.py`. Its `subprocess.run(..., capture_output=True, text=True, ...)` calls (around lines 274, 311 and 352) set no `encoding`. `main()` (around line 528) then calls `diff.strip()` on the result without a guard.

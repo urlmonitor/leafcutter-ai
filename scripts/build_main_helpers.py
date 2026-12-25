@@ -55,12 +55,11 @@ from build_colors import (
     dry_run as _dry_run_msg,
     heading as _heading,
 )
+from build_install_guard import install_shims as _install_shims, write_build_manifest
 from build_helpers import (
     seed_docs as _seed_docs,
     update_diagrams as _update_diagrams,
-    install_shims as _install_shims,
     install_hooks as _install_hooks,
-    write_build_manifest,
     shim_map,
     file_shims,
 )
@@ -670,5 +669,8 @@ DECISION HISTORY
   expected skills set, so ``--clean`` never reaps a project's own ability as a stale
   artifact (KI-BP-009). Wired here, not in build.py's _build_source_manifests, which the
   file-size ratchet forbids from growing. (#AR-400d-2-ii)
+- 2026-12-24 12:00 [python-coder/BP-1500g-2-iii]: The manifest write and shim install
+  come from build_install_guard, which records what is really installed.
+  (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 ====================================================================
 """

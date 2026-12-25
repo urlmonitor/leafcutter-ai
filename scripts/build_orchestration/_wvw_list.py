@@ -9,11 +9,12 @@ BUSINESS CONTEXT: TQ-500g-1-ix, -x. The set of wrong versions owed must be exact
     non-test files the work changed relative to ``--base-ref`` (HEAD when empty).
 ARCHITECTURE: Thin wrapper over ``_wvr_scope.resolve_scope`` and ``_wvr_scope.owed_names``
     (never a second parser of the AC store). Reads the AC store and the test files only. The
-    ``list`` step prints ``{owed: [{name, files, scope}], to_prepare, decisions, error}`` with
-    scope ``"declared"`` or ``"derived"``. Without a work key ``to_prepare`` equals ``owed``,
+    ``list`` step prints ``{owed: [{name, files, scope}], to_prepare, decisions, error, reply_file}``
+    with scope ``"declared"`` or ``"derived"``. Without a work key ``to_prepare`` equals ``owed``,
     ``decisions`` is ``[]`` and nothing is written; with one (TQ-500g-1-xi, ``keyed_decisions``)
     the owed names are planned against the work's pins (``_wvp_plan``) and the plan record
-    ``<git-dir>/leafcutter/work/<work-key>/plan.json`` is the only file written;
+    ``<git-dir>/leafcutter/work/<work-key>/plan.json`` is written, and the writer then makes this
+    round's reply file (``_wvg_rounds``, TQ-500g-1-xxii);
     a to-run-later extra (TQ-500g-2-ii, read by ``_wvr_extras`` inside ``resolve_scope``) is an item with
     scope ``"derived"`` plus ``blocking: false`` and ``origin: "to_run_later"``.
     The changed files are worked out only when a name needs them, with one ``git diff``.
@@ -84,25 +85,27 @@ def derive_owed(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str
     return Derived(owed, root, test_root_rel, tests=scope.tests)
 
 
-def list_payload(derived: Derived, decisions: list[Decision] | None = None) -> dict:
+def list_payload(derived: Derived, decisions: list[Decision] | None = None, reply_file: str | None = None) -> dict:
     """Return the ``list`` step's JSON object (fixed key order).
 
     Args:
         derived: The owed names (or the error).
         decisions: One ``_wvp_plan.Decision`` per owed name, or ``None`` without a work key: then
             every owed name is to be prepared and no decision is listed.
+        reply_file: This round's reply file, or ``None`` without a work key.
 
     Returns:
-        ``{owed, to_prepare, decisions, error}``; ``to_prepare`` holds the owed items needing
+        ``{owed, to_prepare, decisions, error, reply_file}``; ``to_prepare`` holds the owed items needing
         preparation, each byte-identical to its owed item, in owed order.
     """
     if derived.error:
-        return {"owed": [], "to_prepare": [], "decisions": [], "error": derived.error}
+        return {"owed": [], "to_prepare": [], "decisions": [], "error": derived.error, "reply_file": None}
     owed = [_item(o) for o in derived.owed]
     if decisions is None:
-        return {"owed": owed, "to_prepare": list(owed), "decisions": [], "error": None}
+        return {"owed": owed, "to_prepare": list(owed), "decisions": [], "error": None, "reply_file": reply_file}
     prepare = [item for item, d in zip(owed, decisions, strict=True) if d.to_prepare]
-    return {"owed": owed, "to_prepare": prepare, "decisions": [d.shown() for d in decisions], "error": None}
+    return {"owed": owed, "to_prepare": prepare, "decisions": [d.shown() for d in decisions], "error": None,
+            "reply_file": reply_file}
 
 
 def _item(owed: OwedName) -> dict:
@@ -138,3 +141,4 @@ def keyed_decisions(derived: Derived, test_root: Path, work_key: str) -> list[De
 # ================================================================================
 # - 2026-10-25 15:50 [python-coder]: Pins keep applied replacements per work key and are replayed on the current code; a pin-write failure fails the gate. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/02) (ADR-081)
 # - 2026-10-25 22:00 [python-coder]: Derived carries the in-scope tests so the plan's effect check knows which tests name a wrong version. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
+# - 2026-12-24 14:25 [python-coder]: The list answer carries reply_file as its last key. (#fast-lane/TQ-500g-1-xxii)

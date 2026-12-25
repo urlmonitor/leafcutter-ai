@@ -40,6 +40,8 @@ class ParentMeta:
     """The parent L1's own title. A live provider is grounded in this, never guesses it."""
     criteria: str = ""
     """The parent L1's own criteria prose. Supplied to a live provider as context."""
+    last_child: int = 0
+    """The highest number a stored child of the parent carries; new children follow it."""
 
 
 def _store_root(workspace: Path, read_roots: list[str]) -> Path:
@@ -85,6 +87,13 @@ def _check_registration(store_root: Path, parent_id: str, component: str, ledger
         fail_admission(f"AC index.yaml does not register the component for '{parent_id}'")
 
 
+def _last_child(store_root: Path, parent_id: str) -> int:
+    """Return the highest number among the stored children of a parent, 0 without any."""
+    named = re.compile(rf"{re.escape(parent_id)}-(\d+)(?:-[a-z]+)?")
+    found = (named.fullmatch(path.stem) for path in store_root.rglob(f"{parent_id}-*.yaml"))
+    return max((int(match.group(1)) for match in found if match), default=0)
+
+
 def load_parent_meta(
     workspace: Path, parent_id: str, read_roots: list[str], ledger: ReadLedger,
 ) -> ParentMeta:
@@ -127,6 +136,7 @@ def load_parent_meta(
         example_product=data.get("example_product"),
         title=data.get("title", ""),
         criteria=data.get("criteria", ""),
+        last_child=_last_child(store_root, parent_id),
     )
 
 
@@ -136,4 +146,6 @@ def load_parent_meta(
 # - 2026-12-21 [python-coder]: ParentMeta now also carries the parent L1's
 #   own title and criteria, so a live provider can be grounded in the real
 #   parent instead of guessing it. (#DK-700a-2-ii)
+# - 2026-12-25 [python-coder]: ParentMeta carries the highest stored child number, so a
+#   proposal never takes a stored child's id. (#DK-900d-1)
 # ====================================================================

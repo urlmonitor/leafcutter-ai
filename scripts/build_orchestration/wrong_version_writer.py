@@ -13,9 +13,10 @@ ARCHITECTURE: Public module with its own CLI (flags only; the runner's CLI is un
     ``_wvw_reply``, ``_wvw_prepare`` and ``_wvw_write``. ``list`` exits 0 when printed and
     1 when the AC store or test root cannot be read or the base ref is missing while a name
     needs it; both steps take ``--base-ref`` (default HEAD, empty means HEAD). ``list`` prints
-    ``{owed: [{name, files, scope}], to_prepare, decisions, error}``, scope ``declared`` or ``derived``; ``list
+    ``{owed: [{name, files, scope}], to_prepare, decisions, error, reply_file}``, scope ``declared`` or ``derived``; ``list
     --work-key <key>`` (TQ-500g-1-xi) plans against the work's pins so ``to_prepare`` holds only the names still
-    to be prepared. ``write`` exits 0 when the manifest was written and 1 when the step stopped. ``pin
+    to be prepared and ``reply_file``
+    names a new, empty reply file for this round (``_wvg_rounds``; ``null`` otherwise). ``write`` exits 0 when the manifest was written and 1 when the step stopped. ``pin
     --work-key <key> --manifest <path> --test-root <path>`` (runner JSON on stdin) prints ``{pinned, kept,
     error}`` and exits 1 when the pins could not be saved. ``reset --work-key <key> [--name <n>] --test-root <path>``
     (TQ-500g-1-xvi) prints ``{work_key, cleared, not_pinned, error}``, leaves a reset marker for each cleared pin and
@@ -35,6 +36,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import _wvg_progress as progress
+from _wvg_rounds import new_reply_file
 from _wvp_store import PinError, run_pin, run_reset
 from _wvw_list import Derived, derive_owed, keyed_decisions, list_payload
 from _wvw_write import run_write
@@ -72,18 +74,19 @@ def _parser() -> argparse.ArgumentParser:
 def _run_list(args: argparse.Namespace) -> tuple[dict, int]:
     """Run the ``list`` step; an internal error still prints the shape."""
     ids = [i.strip() for i in args.ac_ids.split(",") if i.strip()]
-    decisions = None
+    decisions = reply_file = None
     try:
         derived = derive_owed(ids, Path(args.test_root), Path(args.ac_root), args.base_ref or "HEAD")
         if args.work_key is not None and not derived.error:
             with progress.step("preparation"):  # the plan's effect check runs tests
                 decisions = keyed_decisions(derived, Path(args.test_root), args.work_key)
+            reply_file = new_reply_file(derived.root, args.work_key).as_posix()
     except PinError as exc:
         derived = Derived(error=str(exc))
     except (OSError, ValueError) as exc:
         _LOG.warning("the list step failed: %s", exc)
         derived = Derived(error=f"internal error: {exc}")
-    return list_payload(derived, decisions), 1 if derived.error else 0
+    return list_payload(derived, decisions, reply_file), 1 if derived.error else 0
 
 
 def _run_write(args: argparse.Namespace) -> tuple[dict, int]:
@@ -111,7 +114,7 @@ def _guarded(step: Callable[[], tuple[dict, int]], command: str, work_key: str =
         _LOG.warning("the %s step failed: %r", command, exc)
         message = f"internal error: {exc!r}"
         if command == "list":
-            return {"owed": [], "to_prepare": [], "decisions": [], "error": message}, 1
+            return {"owed": [], "to_prepare": [], "decisions": [], "error": message, "reply_file": None}, 1
         if command == "pin":
             return {"pinned": [], "kept": [], "error": message}, 1
         if command == "reset":
@@ -154,3 +157,4 @@ if __name__ == "__main__":
 # - 2026-10-26 09:00 [python-coder]: Added the reset step (argument parsing only; clearing lives in _wvp_store). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/07) (ADR-081)
 # - 2026-12-24 00:55 [python-coder]: The internal-error answer of the write step carries preparer_notice too, so every answer has the same keys. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxi)
 # - 2026-12-24 [python-coder]: write and list --work-key run their tests inside the preparation step. (#fast-lane/TQ-500g-1-xxv)
+# - 2026-12-24 14:25 [python-coder]: list --work-key names a new, empty reply file for each round. (#fast-lane/TQ-500g-1-xxii)

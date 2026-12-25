@@ -30,6 +30,8 @@ DECISION HISTORY:
   - 2026-12-23 12:00 [python-coder/BO-4500a-4-x]: Windows has no os.killpg, so the time
     limit there ends the whole process tree with taskkill /F /T (as
     open_pr_session.py does), with proc.kill() when taskkill does not succeed. (#TICKETLESS reason=quick-fix-BO-4500a-4-x)
+  - 2026-12-24 12:00 [python-coder/BO-4500a-6]: StepRefusal carries further answer keys, so a
+    refusal can name the operation and the files it concerns. (#TICKETLESS reason=fast-lane-BO-4500a-6)
 """
 
 from __future__ import annotations
@@ -50,12 +52,13 @@ _LOCK_PATTERN = re.compile(r"Unable to create '[^']*\.lock': File exists")
 
 
 class StepRefusal(Exception):
-    """A request the step declines; carries the answer's reason_code and reason."""
+    """A request the step declines; carries reason_code, reason and further answer keys."""
 
-    def __init__(self, code: str, reason: str) -> None:
+    def __init__(self, code: str, reason: str, **fields: object) -> None:
         super().__init__(reason)
         self.code = code
         self.reason = reason
+        self.fields = fields
 
 
 def load_contract() -> dict:

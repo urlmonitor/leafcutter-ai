@@ -22,6 +22,7 @@ kernel/graphs/model_step.py
     MissingStateKey(LookupError)
 
 kernel/standalone_agent/providers.py
+    Allowance, check_allowance(provider, text, allowance) -> (tokens, provenance)
     count_context(provider, context, *, overhead_tokens) -> (tokens, provenance)
     recorded_context_count(tokens)  -- context manager: the scripted provider's recorded count
 
@@ -41,7 +42,7 @@ from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import ResultStatus
 from kernel.persistence.base import RunRecord
 from kernel.persistence.run_store import FileRunStore
-from kernel.standalone_agent import graph_node
+from kernel.standalone_agent import graph_node, providers
 from kernel.standalone_agent.invocation import new_invocation
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,7 +98,11 @@ class ProviderSpy:
         self.invocations: list[str] = []
 
     def __call__(self, sent: dict[str, Any], **parameters: Any) -> tuple[Any, CapabilityResult]:
-        """Record the assignment and return a validated invocation and completed result."""
+        """Check the allowance as the real run does, then record the assignment and return a
+        validated invocation and completed result. A refused call is not recorded.
+        """
+        tokens, provenance = providers.check_allowance(
+            parameters["provider"], sent["goal"], parameters["allowance"])
         self.calls.append({"assignment": json.loads(json.dumps(sent)), **parameters})
         invocation = new_invocation(
             "build.propose-code", "standalone-build-input@1", {"ac": sent["ac"]})
@@ -112,6 +117,7 @@ class ProviderSpy:
             invocation_id=invocation.id, work_item_id=invocation.work_item_id,
             status=ResultStatus.COMPLETED, output_schema_id="standalone-coder-output@1",
             output_payload={"files": ["scripts/x.py"]}, usage=[usage],
+            diagnostics={"precall_tokens": tokens, "precall_provenance": provenance},
         )
         return invocation, result
 
@@ -128,9 +134,13 @@ def recorded_count(tokens: int) -> AbstractContextManager[None]:
     return providers.recorded_context_count(tokens)
 
 
-def config_file(folder: Path, allowance: int | None = None, provider: str = "scripted",
+def config_file(folder: Path, allowance: int | None = 40_000, provider: str = "scripted",
                 overhead: int | None = None) -> Path:
-    """Write a configuration override naming the provider and, if given, the other settings."""
+    """Write a configuration override naming the provider and, if given, the other settings.
+
+    The allowance is the AC's 40,000 unless a test says otherwise; the shipped per-step values
+    are pinned in test_dk_900b_2_counting_and_trims.
+    """
     default: dict[str, Any] = {"provider": provider, "model_tier": "tier-under-test"}
     if allowance is not None:
         default["allowance_tokens"] = allowance

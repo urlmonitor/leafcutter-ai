@@ -72,7 +72,7 @@ def test_implement_context_measures_37800_tokens_equal_to_provider_counts(
     # covers: DK-900b-2
     # angle: criterion
     model_step = importlib.import_module("kernel.graphs.model_step")
-    assert model_step.load_step_settings("implement").allowance_tokens == 40_000
+    assert model_step.load_step_settings("a_step_without_an_entry").allowance_tokens == 40_000
     ProviderSpy(7_100, 18_300, 12_400).install(monkeypatch)
     (tmp_path / "a").mkdir()
 
@@ -107,7 +107,7 @@ def test_implement_context_measures_37800_tokens_equal_to_provider_counts(
             patch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail("process started"))
             with recorded_count(1):
                 estimated = run_step(folder, config=config)
-        assert estimated.precall_provenance == "estimated"
+        assert estimated.precall_provenance == f"estimated (bytes/2 + {overhead} overhead)"
         estimates[overhead] = estimated.precall_tokens
     assert estimates[0] > 1
     assert estimates[1_000] - estimates[0] == 1_000

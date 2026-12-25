@@ -16,14 +16,18 @@ BUSINESS CONTEXT: Split out of ``_authored_change.py`` (GE-120e-4, ticket 35)
     (Implementation Notes: "EXTEND GE-120e-1'S SHARED SOURCE, DO NOT ADD A
     SECOND DERIVATION").
 ARCHITECTURE: A leaf module with no imports beyond the standard library,
-    consumed only by ``_authored_change.py``. Deliberately does not import
+    consumed by ``_authored_change.py`` and, for ``read_git``, by
+    ``check_contract_shrinking.py``. Deliberately does not import
     anything from ``_authored_change.py`` (that would be circular, since
-    ``_authored_change.py`` imports from here) — ``_run_git`` is duplicated
-    at leaf-module scope rather than shared, the same "small, focused leaf"
-    shape as ``_resolve_root.py``.
+    ``_authored_change.py`` imports from here), so the shared git reader lives
+    in this leaf, the same "small, focused leaf" shape as ``_resolve_root.py``.
 DOC_LINKS:
   - docs/architecture/components/commit-guardian.md
 DECISION HISTORY:
+  - 2026-12-24 15:08 [python-coder/GE-120e-1-v]: ``_run_git`` became the public
+    ``read_git``: UTF-8 with replacement (GE-120e-1-iv), and every failed
+    read returns a message naming the command and cause (GE-120e-1-v).
+    (#TICKET-20261007-ContractShrinkingHookDecodesUtf8)
   - 2026-09-07 [python-coder/GE-120e-4]: Created by splitting
     ``_resolve_git_dir`` / ``_detect_operation_record`` / their
     ``_OPERATION_RECORDS`` constant out of ``_authored_change.py``, which had
@@ -51,36 +55,44 @@ _GIT_TIMEOUT = 30
 _OPERATION_RECORDS: tuple[str, ...] = ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD")
 
 
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
-    """Run a git subcommand with ``cwd`` as the working directory.
+def read_git(args: list[str], cwd: Path | None = None) -> tuple[str | None, str]:
+    """Run ``git <args>`` and return its output, decoded as UTF-8.
 
-    Never raises: an ``OSError`` or timeout is logged at WARNING and reported
-    to the caller as ``None`` so a git failure degrades to a could-not-check
-    outcome, never to a wider scan.
+    The one reader for the contract-shrinking check and the shared change-set
+    derivation. Output is UTF-8 whatever the locale says, and an invalid byte
+    is replaced (GE-120e-1-iv). Never raises: every failed read is logged at
+    WARNING and handed back as one line naming the command and the cause, so
+    a caller reports could-not-check and never widens its scan (GE-120e-1-v).
 
     Args:
-        args: Arguments to append to ``git`` (e.g. ``["rev-parse", "--git-dir"]``).
-        cwd: Working directory the command is run in.
+        args: Arguments to append to ``git`` (e.g. ``["diff", "--cached"]``).
+        cwd: Working directory the command is run in; the current one if None.
 
     Returns:
-        The completed process, or ``None`` when the invocation could not be
-        run or timed out.
+        ``(stdout, "")`` on success, ``(None, message)`` on a failed read.
     """
     try:
-        return subprocess.run(
-            ["git", *args],
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            timeout=_GIT_TIMEOUT,
-            check=False,
+        done = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, encoding="utf-8",
+            errors="replace", timeout=_GIT_TIMEOUT, check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        logger.warning("git %s failed in %s: %s", args, cwd, exc)
-        return None
+    except subprocess.TimeoutExpired:
+        cause = f"timed out after {_GIT_TIMEOUT} seconds"
+    except (OSError, UnicodeDecodeError) as exc:
+        cause = str(exc)
+    else:
+        if done.returncode != 0:
+            cause = f"exit status {done.returncode}: {' '.join((done.stderr or '').split())}"
+        elif done.stdout is None:
+            cause = "git returned no text"
+        else:
+            return done.stdout, ""
+    message = f"`git {' '.join(args)}` failed: {cause}"
+    logger.warning("%s", message)
+    return None, message
 
 
-def resolve_git_dir(cwd: Path) -> Path | None:
+def resolve_git_dir(cwd: Path) -> tuple[Path | None, str]:
     """Resolve the git directory for *cwd* with plumbing, never a hard-coded path.
 
     Uses ``git rev-parse --git-dir`` rather than assuming ``<cwd>/.git`` is a
@@ -95,19 +107,17 @@ def resolve_git_dir(cwd: Path) -> Path | None:
         cwd: Working directory to resolve the git directory for.
 
     Returns:
-        The resolved, absolute git directory, or ``None`` when the
-        invocation failed, timed out, or exited non-zero.
+        ``(git_dir, "")`` with the resolved, absolute git directory, or
+        ``(None, message)`` when it could not be read.
     """
-    result = _run_git(["rev-parse", "--git-dir"], cwd)
-    if result is None or result.returncode != 0:
-        return None
-    git_dir = result.stdout.strip()
+    output, problem = read_git(["rev-parse", "--git-dir"], cwd)
+    git_dir = (output or "").strip()
     if not git_dir:
-        return None
+        return None, problem or "`git rev-parse --git-dir` failed: it returned no path"
     resolved = Path(git_dir)
     if not resolved.is_absolute():
         resolved = (cwd / resolved).resolve()
-    return resolved
+    return resolved, ""
 
 
 def detect_operation_record(git_dir: Path) -> str | None:

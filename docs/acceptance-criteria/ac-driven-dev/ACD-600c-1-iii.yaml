@@ -1,0 +1,163 @@
+id: ACD-600c-1-iii
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "A parent that is built itself stays open until it has proof of its own"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L2 parent BO-9500a-1 is todo, has no test of its own and no test-free
+    declaration, and its only children BO-9500a-1-i and BO-9500a-1-ii are done and proven,
+  When the roll-up considers BO-9500a-1,
+  Then the file of BO-9500a-1 is byte-identical to before,
+  And the answer lists BO-9500a-1 as not closed with the reason "no test of its own".
+
+  Given the same store with a passing test tagged for BO-9500a-1,
+  When the roll-up considers BO-9500a-1,
+  Then BO-9500a-1 is closed.
+depends_on: [ACD-600c-1]
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: constrains
+    status: exists
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/reference/test-free-declarations.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Only a parent at level L0 or L1 is closed from its children alone. A parent at any other
+    level, or without a level, is treated as built itself and needs its own proof.
+  - >-
+    Own proof means a test tagged for the parent's own id, found by the shared tag scan, or
+    a complete test-free declaration (is_covers_tag_waived). Neither the number of children
+    nor assigned_agent is a sign.
+  - >-
+    Without own proof the reason_code is no_own_test and the reason reads exactly: no test
+    of its own.
+  - >-
+    An own test that does not pass is the writer's refusal, with the writer's reason, not a
+    missing test.
+  - >-
+    The shared proof and the writer are not made stricter by this rule.
+test_intent:
+  - clause: "the file of BO-9500a-1 is byte-identical to before"
+    needs_test: true
+    reason: "The shared proof would accept this parent, so only the roll-up's own rule keeps the file unchanged."
+  - clause: "the answer lists BO-9500a-1 as not closed with the reason \"no test of its own\""
+    needs_test: true
+    reason: "The exact reason tells the reader what is missing and differs from the reasons about children."
+  - clause: "BO-9500a-1 is closed"
+    needs_test: true
+    reason: "It shows that the rule asks for proof and does not simply refuse every L2 parent."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Keeps ACD-400a-5: an L2 or L3 record describes work of its own and is finished by being
+  built; an L0 or L1 rolls up from its children. ACD-400a-5 rejects "has children" and
+  "nobody is assigned" as signs of a pure roll-up record, so the level decides.
+
+  STRICTER THAN THE SHARED PROOF, ON PURPOSE. The proof accepts an L2 without its own test
+  once its children are proven (ACS-1800e-4, third scenario). The roll-up asks for one
+  thing more before it asks the writer; it changes nothing in the proof or the writer.
+  A complete test-free declaration counts as the parent's own proof.
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-1, which creates the declared file.
+test_spec:
+  - name: test_a_parent_built_itself_without_own_proof_stays_unchanged
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'test_acd_600c_1_iii.py: parametrised over level L2, L3 and no level, with and without assigned_agent, both children done and proven: the parent file is byte-identical and reason_code is no_own_test.'
+    proves_clause: the file of BO-9500a-1 is byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the no_own_test condition
+      - drop the level condition
+      - treat only L2 as built itself
+      - treat a parent without a level as L1
+      - the gate always allows
+  - name: test_command_answers_no_test_of_its_own
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: The command as a subprocess lists BO-9500a-1 in not_closed with reason exactly 'no test of its own' and reason_code no_own_test.
+    proves_clause: the answer lists BO-9500a-1 as not closed with the reason "no test of its own"
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_a_failing_own_test_is_the_writers_refusal_not_a_missing_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: With a failing test tagged for BO-9500a-1 the reason_code is writer_refused, the reason is the writer's text and the file is byte-identical.
+    proves_clause: the answer lists BO-9500a-1 as not closed with the reason "no test of its own"
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_a_passing_own_test_closes_the_built_parent_on_disk
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'The same store plus a passing test tagged for BO-9500a-1: the command closes it and the file read back says done.'
+    proves_clause: BO-9500a-1 is closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+  - name: test_own_proof_or_a_top_level_decides_who_closes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: An L2 parent with a complete test-free declaration (test_required false plus test_rationale) closes, one with only test_required false does not, and L0 and L1 parents without own proof close from their children.
+    proves_clause: BO-9500a-1 is closed
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
+    must_catch:
+      - drop the is_covers_tag_waived condition
+      - requires own proof at every level
+      - accepts test_required false without a test_rationale
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - scripts/ac_store/parent_rollup.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/ac_retirement.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/ac_parent_id.py
+  - unit_tests/ac_store/test_done_proof_composite.py
+  - unit_tests/ac_store/_done_proof_test_helpers.py

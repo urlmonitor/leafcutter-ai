@@ -9,6 +9,8 @@ ARCHITECTURE: Data only, importable without LangGraph. A route's graph module is
     factory(*subject_ids, **request_file_fields) builds the request and refuses it with
     ValueError or TypeError; start(request, *, install_root, workspace, run_id) runs in the
     worker and adopts the run record that already exists.
+    load_answer() returns (check, resume), how an answered run goes on
+    (kernel.graphs.answering.continuation); a route without it takes no answer.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ class Route:
 
     name: str
     load: Callable[[], Entry]
+    load_answer: Callable[[], Entry] | None = None
 
 
 def _plan_feature() -> Entry:
@@ -42,15 +45,34 @@ def _build_feature() -> Entry:
     return BuildRequest, start_build_run
 
 
+def _plan_feature_answer() -> Entry:
+    """Load how a planning run takes an answer (not shipped yet)."""
+    from kernel.graphs.planning.answer import check, resume  # noqa: PLC0415
+
+    return check, resume
+
+
+def _build_feature_answer() -> Entry:
+    """Load how a build run takes an answer (not shipped yet)."""
+    from kernel.graphs.build_run.answer import check, resume  # noqa: PLC0415
+
+    return check, resume
+
+
 ROUTES: dict[str, Route] = {
     route.name: route
-    for route in (Route("plan-feature", _plan_feature), Route("build-feature", _build_feature))
+    for route in (
+        Route("plan-feature", _plan_feature, _plan_feature_answer),
+        Route("build-feature", _build_feature, _build_feature_answer),
+    )
 }
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: A route declares how an answer continues its run; neither
+#   installed route ships that module yet, so answering is refused. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: Both routes are registered before their graph modules exist;
 #   starting one is refused as route_unavailable until then. (#DK-900e-1)
 # ====================================================================

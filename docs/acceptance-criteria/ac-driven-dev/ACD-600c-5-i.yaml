@@ -1,0 +1,161 @@
+id: ACD-600c-5-i
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "A parent the check could not judge is named, never passed off as not closable"
+component: ac-driven-dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given a store where the record of BO-9500a-2, a listed child of the open parent BO-9500a,
+    cannot be read, and BO-9600a is closable,
+  When a person runs the check for closable parents,
+  Then it still names BO-9600a as closable,
+  And it names BO-9500a as not judged, with the unreadable record as the reason.
+
+  Given the test tree cannot be found,
+  When a person runs the check,
+  Then it says that it could not judge any parent and why,
+  And it does not say that no parent is closable,
+  And it reports a failed run, which is different from a run that found nothing.
+depends_on: [ACD-600c-5]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/find_closable_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    A parent whose judgement gives reason_code record_unreadable is listed as not judged,
+    with the path of the record and the error. It is not part of the number judged and is
+    counted separately.
+  - >-
+    One unreadable record never stops the judgement of the other parents. The exit code
+    stays 0 as long as at least one parent could be judged.
+  - >-
+    A record that cannot be read and belongs to no known parent is named as well.
+  - >-
+    A missing store, a missing test tree or an empty store is a failed run: exit 1, the
+    cause on stderr and stdout, and no sentence about closable parents. Wrong arguments give
+    exit 2.
+test_intent:
+  - clause: "it still names BO-9600a as closable"
+    needs_test: true
+    reason: "One broken record must not hide the parents that can be closed."
+  - clause: "it names BO-9500a as not judged, with the unreadable record as the reason"
+    needs_test: true
+    reason: "Leaving the parent out would make a problem look like a parent that is simply not finished."
+  - clause: "it says that it could not judge any parent and why"
+    needs_test: true
+    reason: "Without the reason the person cannot repair the call."
+  - clause: "it does not say that no parent is closable"
+    needs_test: true
+    reason: "That sentence would be a false all-clear."
+  - clause: "it reports a failed run, which is different from a run that found nothing"
+    needs_test: true
+    reason: "Scripts and people tell the two cases apart by the exit code."
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  "Nothing is closable" and "nothing could be judged" must not look alike. The failed run
+  only tells the person who ran the command; no commit or CI job waits on it (ACD-600c-5).
+
+  IT PO, 2026-12-23. Built in the same run as ACD-600c-5, which creates the declared file.
+test_spec:
+- name: test_one_unreadable_record_does_not_hide_another_closable_parent
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
+    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
+    in process and as a subprocess. BO-9600a is named as closable and the exit code is 0. A broken record
+    belonging to no known parent is named too. Wrong version: the first load error aborts the run.'
+  proves_clause: it still names BO-9600a as closable
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_parent_with_an_unreadable_child_is_named_as_not_judged_with_the_record
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
+    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
+    in process and as a subprocess. stdout names BO-9500a as not judged with the path of BO-9500a-2''s
+    file and the error, never as closable; the judged count excludes it and it is counted separately.
+    Wrong version: it is silently treated as not closable.'
+  proves_clause: it names BO-9500a as not judged, with the unreadable record as the reason
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_missing_test_tree_says_nothing_could_be_judged_and_why
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
+    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
+    in process and as a subprocess. --test-root points at a directory that does not exist: the cause is
+    on stdout and stderr and says no parent could be judged. Wrong version: a traceback, or progress text
+    only.'
+  proves_clause: it says that it could not judge any parent and why
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+- name: test_no_all_clear_is_printed_when_nothing_could_be_judged
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
+    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
+    in process and as a subprocess. Missing test tree, missing store and empty store: stdout holds no
+    sentence about closable parents. The pattern for that sentence is first proven to match the output
+    of a control run on a store without a closable parent.'
+  proves_clause: it does not say that no parent is closable
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+  must_catch:
+  - drop the test tree exists condition
+  - drop the store exists condition
+  - drop the store is not empty condition
+  - the gate always allows
+- name: test_failed_run_has_its_own_exit_code
+  target_dir: unit_tests/ac_store/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/ac_store/test_acd_600c_5_i.py. Temp store and test tree; the unreadable
+    record is real YAML broken by truncating yaml.safe_dump output inside a quoted value. Run main(argv)
+    in process and as a subprocess. Exit 1 for the three failed cases, 0 for the control that found nothing,
+    2 for wrong arguments. Wrong version: a failed run exits 0.'
+  proves_clause: it reports a failed run, which is different from a run that found nothing
+  code_file: scripts/ac_store/find_closable_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+- scripts/ac_store/find_closable_parents.py
+- unit_tests/ac_store/test_km_adm_005_1_untagged_done_count.py

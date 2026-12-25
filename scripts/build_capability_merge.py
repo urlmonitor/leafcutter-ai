@@ -57,6 +57,13 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+from build_install_guard import (
+    MIRRORS,
+    family_of,
+    guarded_copytree,
+    install_mirrors,
+    note_reported,
+)
 from build_ownership import (
     detect_capability_collisions,
     owns_installed_path,
@@ -147,6 +154,7 @@ def report_capability_collision(name: str, winner: str) -> None:
             ``"adopter"`` or ``"package"`` -- matching
             `_bp1500g2_harness._COLLISION_LINE_RE`'s ``winner`` group.
     """
+    note_reported(name)
     print(f"collision: {name} -- resolves to {winner}")
 
 
@@ -222,6 +230,34 @@ def _propagate_winner_to_siblings(
     _copy_item(canonical_path / name, sibling_dir / name)
 
 
+def _merge_by_ownership(
+    canonical_path: Path,
+    source_path: Path,
+    shipped_names: set[str],
+    output_root: Path | None,
+    output_rel: str,
+    dry_run: bool,
+) -> tuple[list[str], set[str]]:
+    """Copy in every shipped name no other owner holds; report the rest.
+
+    Returns:
+        ``(installed names, contested names)``.
+    """
+    adopter_names = _adopter_owned_item_names(canonical_path)
+    collisions = detect_capability_collisions(shipped_names, adopter_names)
+
+    installed: list[str] = []
+    for name in sorted(shipped_names - collisions):
+        if not dry_run:
+            _copy_item(source_path / name, canonical_path / name)
+        installed.append(name)
+
+    for name in sorted(collisions):
+        report_capability_collision(name, "adopter")
+        _propagate_winner_to_siblings(canonical_path, name, output_root, output_rel, dry_run)
+    return installed, collisions
+
+
 def merge_capability_items(
     canonical_path: Path,
     source_path: Path,
@@ -277,18 +313,23 @@ def merge_capability_items(
         BP-1500g-1-ii governs.
     """
     shipped_names = _item_names(source_path)
-    adopter_names = _adopter_owned_item_names(canonical_path)
-    collisions = detect_capability_collisions(shipped_names, adopter_names)
-
-    installed: list[str] = []
-    for name in sorted(shipped_names - collisions):
-        if not dry_run:
-            _copy_item(source_path / name, canonical_path / name)
-        installed.append(name)
-
-    for name in sorted(collisions):
-        report_capability_collision(name, "adopter")
-        _propagate_winner_to_siblings(canonical_path, name, output_root, output_rel, dry_run)
+    if family_of(canonical_path) is not None:
+        # BP-1500g-2-iii: a family folder is decided per item against the
+        # previous install's record, on this route as on the copy route.
+        collisions = guarded_copytree(source_path, canonical_path, dry_run)
+        installed = sorted(shipped_names - collisions)
+        # A real .gemini is filled by the mirror step, never through the output root.
+        mirror = canonical_path.parents[1] / ".gemini"
+        if mirror.is_symlink() or not mirror.is_dir():
+            for name in sorted(collisions):
+                _propagate_winner_to_siblings(canonical_path, name, output_root, output_rel, dry_run)
+    else:
+        mirrored = set(MIRRORS) if canonical_path.name == ".gemini" else set()
+        installed, collisions = _merge_by_ownership(
+            canonical_path, source_path, shipped_names - mirrored, output_root, output_rel, dry_run
+        )
+        if mirrored:
+            install_mirrors(source_path, canonical_path, dry_run)
 
     if installed or collisions:
         label = "would merge" if dry_run else "merged"
@@ -533,4 +574,8 @@ def propagate_capability_winner(
 #   shipped name colliding, or a canonical directory that cannot be
 #   enumerated at all), never resolved by weakening this AC's own tests.
 #   (#BP-1500g-2)
+# - 2026-12-24 12:00 [python-coder/BP-1500g-2-iii]: A real family folder (the route
+#   where a link is refused only at creation) is merged through
+#   build_install_guard, so unedited package copies are updated instead of all
+#   being named as collisions. (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 # ====================================================================

@@ -1,0 +1,336 @@
+id: ACD-600c-2
+components:
+  - ac_driven_dev
+readiness: approved
+priority: medium
+title: "The roll-up climbs one parent at a time to the overall goal and stops at the first one that cannot be closed"
+component: ac-driven-dev
+level: L2
+status: active
+req_status: draft
+work_status: todo
+criteria: |
+  Given the L0 BO-9500 has the live children BO-9500a (todo) and BO-9500b (done and proven),
+  And BO-9500a has the live children BO-9500a-1 and BO-9500a-2, both done and proven,
+  When the roll-up starts from the finished record BO-9500a-2,
+  Then BO-9500a is closed first and BO-9500 second, each by its own request by name,
+  And the answer lists both in that order.
+
+  Given the same store, but BO-9500a-1 is todo,
+  When the roll-up starts from BO-9500a-2,
+  Then the answer names BO-9500a as not closed because BO-9500a-1 is open,
+  And BO-9500 is not considered, and both files are byte-identical to before.
+
+  Given a roll-up from BO-9500a-2 has closed BO-9500a and BO-9500,
+  When the same roll-up runs again,
+  Then no file in the store changes and the answer lists nothing as closed.
+
+  Given BO-9500a is already done and proven and BO-9500 is still todo,
+  When the roll-up starts from BO-9500a-2,
+  Then BO-9500a is left unchanged and BO-9500 is closed.
+
+  Given BO-9500a-2 is still todo and has a passing test,
+  When the roll-up is asked only to report which parents would close if BO-9500a-2 were done,
+  Then the answer names BO-9500a and BO-9500 in that order,
+  And no file in the store changes.
+depends_on: [ACD-600c, ACD-600c-1]
+doc_links:
+  - path: docs/how-to/done-proof-enforcement.md
+    relationship: constrains
+    status: exists
+  - path: docs/reference/ac-id-hierarchy.md
+    relationship: constrains
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: scripts/ac_store/parent_rollup.py
+    state: to_be_created
+  - path: scripts/ac_store/close_finished_parents.py
+    state: to_be_created
+it_requirements:
+  - >-
+    Every parent is closed by its own call of the writer with that parent's id. The closing
+    form and the report-only form use the same judgement (judge_parent of ACD-600c-1).
+  - >-
+    Parents are considered deepest level first, each at most once per run, and only after
+    every finished record and every closed parent beneath it. The climb from a parent stops
+    when that parent is not closed; another branch of the climb goes on.
+  - >-
+    A parent that already reads done is passed through without being written or judged
+    again. A parent that is not active, or has no record, ends the climb with a reason.
+  - >-
+    The parent of a record is the one ACD-600c-1-i uses. A parent chain that forms a loop
+    ends the climb with a reason and never runs forever.
+  - >-
+    Report-only writes no file, also when it is stopped halfway. It asks the shared proof
+    (verify_done_eligible) and never the writer.
+  - >-
+    A second run over the same finished records changes no byte in the store.
+  - >-
+    The JSON answer and the exit codes are the contract in delivers_to. Progress goes to
+    stderr.
+test_intent:
+  - clause: "BO-9500a is closed first and BO-9500 second, each by its own request by name"
+    needs_test: true
+    reason: "The order matters because the upper parent is only closable once the lower one reads done."
+  - clause: "the answer lists both in that order"
+    needs_test: true
+    reason: "The build routes and finalize read the order from the answer."
+  - clause: "the answer names BO-9500a as not closed because BO-9500a-1 is open"
+    needs_test: true
+    reason: "The climb must stop with a reason, and the child it names is computed."
+  - clause: "BO-9500 is not considered, and both files are byte-identical to before"
+    needs_test: true
+    reason: "Going on after a parent that stays open would judge or change a record that cannot be finished."
+  - clause: "no file in the store changes and the answer lists nothing as closed"
+    needs_test: true
+    reason: "A repeated run must be harmless, and only comparing the files shows it."
+  - clause: "BO-9500a is left unchanged and BO-9500 is closed"
+    needs_test: true
+    reason: "A run that stopped halfway would leave the goal open for good if a done parent ended the climb."
+  - clause: "the answer names BO-9500a and BO-9500 in that order"
+    needs_test: true
+    reason: "The forecast must count parents as done that are still open, which the closing form never has to do."
+  - clause: "no file in the store changes"
+    needs_test: true
+    reason: "A forecast that writes would change records before a person has agreed."
+delivers_to:
+  agent: python-coder
+  contract: >-
+    Command: python <scripts>/ac_store/close_finished_parents.py --ac-root DIR --test-root
+    DIR --from ID[,ID...] [--report-only] [--only ID[,ID...]]. Without --report-only it
+    closes; with it, it writes nothing, counts the --from records and every parent that
+    would close as done, and fills would_close instead of closed. --only limits closing: a
+    parent outside the list is judged, is never written, and is returned in not_closed with
+    reason_code not_requested when it could have closed. --only with an empty value
+    closes no parent; only a missing --only means no limit. A --from record that is not done is
+    no error: its parent is returned with that child as open_child. One JSON object with the
+    keys closed, would_close, already_done, not_closed and error. closed, would_close and
+    not_closed are lists of objects with id (str), path (str, relative to the AC root,
+    forward slashes) and status (str or null, work_status before the run). would_close and
+    closed entries add closes_with (list[str], the direct children that are finished records of
+    this run, by being named or by closing in it).
+    not_closed entries add reason_code (str), reason (str) and children (list of {id: str,
+    work_status: str or null, listed: bool}, the children that hold it open, else []).
+    already_done is a list[str]. error is null, or a str when the run could not judge
+    anything. Lists are in the order of the climb. Exit 0 when the climb ran, whatever it
+    closed; 1 when nothing could be judged; 2 wrong arguments. In process, same answer:
+    parent_rollup.roll_up(finished_ids: list[str], *, ac_root: Path, test_root: Path,
+    report_only: bool = False, only: frozenset[str] | None = None) -> dict, and
+    parent_rollup.judge_parent(parent_id, *, ac_root, test_root, assumed_done=frozenset())
+    -> dict.
+expects_from:
+  - ac_id: ACD-600c-1
+    contract: >-
+      parent_rollup.judge_parent(parent_id, *, ac_root, test_root, assumed_done=frozenset())
+      and parent_rollup.close_parent(parent_id, *, ac_root, test_root), each returning one
+      entry with outcome (closed, would_close, already_done, not_closed), id, path, status,
+      closes_with, reason_code, reason and children; and the command
+      scripts/ac_store/close_finished_parents.py with --parent, which this record extends by
+      --from, --report-only and --only.
+origin_agent: business-analyst
+created: 2026-12-23
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-24'
+superseded_by: null
+covered_by: [ACD-600c-2-i]
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  The fourth scenario covers a run that stopped halfway: a parent that is already done is
+  passed through, not taken as the end of the climb.
+
+  The report-only form exists because finalize must name the parents in its question before
+  the children are closed (ACD-600c-4), and because the check changes no record
+  (ACD-600c-5). It uses the same judgement as the closing form.
+
+  When several finished records share a parent, that parent is considered once, after all
+  of them.
+
+  IT PO, 2026-12-23. Build it together with ACD-600c-2-i, and before ACD-600c-3, -4 and -5: without -2-i
+  each parent costs minutes. --only exists for ACD-600c-4: finalize may write nothing outside the approved list.
+test_spec:
+  - name: test_each_parent_is_closed_by_its_own_writer_call_lower_parent_first
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'File unit_tests/ac_store/test_acd_600c_2.py. Fixture for every test in it: a
+      temp project holding pytest.ini, an AC store (docs/acceptance-criteria) and a test tree;
+      BO-9500 (L0, todo, covered_by BO-9500a and BO-9500b), BO-9500a (todo, covered_by BO-9500a-1
+      and -2), leaves done with one trivial passing covers-tagged test each and no project-local
+      imports. In a fresh subprocess, wrap mark_ac_done.mark_ac_done with a recorder BEFORE importing
+      parent_rollup, then call roll_up([''BO-9500a-2''], ac_root=..., test_root=...). Assert the
+      recorded ids are exactly [''BO-9500a'', ''BO-9500''], each call got the test root, BO-9500a
+      already read done on disk when BO-9500 was asked, and both read done afterwards. Wrong versions:
+      the upper parent is asked first; a parent is written directly without the writer; one call
+      names several parents.'
+    proves_clause: BO-9500a is closed first and BO-9500 second, each by its own request by name
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_the_command_climbs_from_the_finished_record_and_lists_both_parents_in_order
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Runs close_finished_parents.py --ac-root --test-root --from BO-9500a-2 as a
+      subprocess over the same store. Assert exit 0, stdout is exactly one JSON object, error
+      is null, the ids of closed are [''BO-9500a'', ''BO-9500''] with status ''todo'', relative
+      forward-slash path and closes_with naming BO-9500a-2 and BO-9500a, would_close and not_closed
+      are empty, and both files read done. Wrong versions: the command judges only the direct
+      parent; closed is sorted by id instead of by the climb.'
+    proves_clause: the answer lists both in that order
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_closing_changes_only_the_work_status_line_of_the_two_parent_files
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Snapshot the bytes of every store file, run the command with --from BO-9500a-2,
+      read the real files back: only BO-9500.yaml and BO-9500a.yaml differ, each only in its work_status
+      line.'
+    proves_clause: BO-9500a is closed first and BO-9500 second, each by its own request by name
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_only_limits_closing_to_the_named_parent_and_reports_the_other_as_not_requested
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same store, --from BO-9500a-2 --only BO-9500a. closed is [''BO-9500a'']; not_closed
+      holds BO-9500 with reason_code not_requested; BO-9500.yaml is byte-identical. Then the same
+      with an empty --only value on a fresh copy: closed is [] and both parents are byte-identical.
+      Wrong versions: --only is ignored; an empty --only is read as no limit; a parent outside the list is not judged at all.'
+    proves_clause: BO-9500a is closed first and BO-9500 second, each by its own request by name
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_an_open_sibling_keeps_the_parent_open_and_is_named
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'BO-9500a-1 is todo. Run the command from BO-9500a-2. closed is empty; not_closed
+      has the entry BO-9500a with reason_code open_child and children [BO-9500a-1, work_status
+      todo]. Wrong versions: the named child is the finished record; the parent is closed because
+      the finished record is done.'
+    proves_clause: the answer names BO-9500a as not closed because BO-9500a-1 is open
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_the_climb_stops_at_the_parent_that_stays_open
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500a-1 is todo and BO-9500b is done and proven. Run from BO-9500a-2. BO-9500
+      appears in none of closed, would_close, already_done and not_closed, and every store file
+      is byte-identical. Wrong version: the climb goes on to the grandparent after a parent was
+      not closed, which would list BO-9500 as not closed.'
+    proves_clause: BO-9500 is not considered, and both files are byte-identical to before
+    code_file: scripts/ac_store/parent_rollup.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+    must_catch:
+      - drop the parent-was-closed condition on climbing further
+      - the gate always allows
+  - name: test_a_parent_without_a_record_or_not_active_ends_the_climb_and_a_parent_loop_terminates
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Three subcases, each run as a subprocess with a timeout: the parent of the finished
+      record has no record; the parent is not active (reason_code not_active, its file and the
+      grandparent untouched); two records already done that list each other in covered_by. Each
+      exits 0 with one JSON object, gives a reason where the climb ended on a fault, and the loop
+      returns before the timeout. Wrong versions: a traceback for a missing parent; climbing past
+      an inactive parent; no visited set, so the loop never ends.'
+    proves_clause: BO-9500 is not considered, and both files are byte-identical to before
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_a_second_run_changes_no_byte_and_lists_nothing_as_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Run the command from BO-9500a-2, snapshot all store bytes, run it again. Bytes
+      are identical, closed and would_close are empty, already_done is [''BO-9500a'', ''BO-9500''],
+      exit 0. Wrong version: a parent that already reads done is sent to the writer again and,
+      because the writer answers with a successful no-op, is listed as closed.'
+    proves_clause: no file in the store changes and the answer lists nothing as closed
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_an_already_done_parent_is_passed_through_and_the_goal_above_it_is_closed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'BO-9500a is done with proven children and BO-9500 is todo. Run from BO-9500a-2.
+      closed is exactly [''BO-9500''], already_done is [''BO-9500a''], BO-9500a.yaml is byte-identical
+      and BO-9500 reads done. Wrong versions: an already-done parent ends the climb; it is written
+      or judged again.'
+    proves_clause: BO-9500a is left unchanged and BO-9500 is closed
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+    must_catch:
+      - drop the already-done pass-through condition
+  - name: test_report_only_names_both_parents_counting_the_still_todo_record_as_done
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'BO-9500a-2 is todo with a passing test. Run with --from BO-9500a-2 --report-only.
+      would_close ids are [''BO-9500a'', ''BO-9500''] in that order with closes_with, closed and
+      not_closed are empty. Wrong versions: the --from record is not counted as done; the parent
+      that would close is not counted as done for the level above.'
+    proves_clause: the answer names BO-9500a and BO-9500 in that order
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - name: test_report_only_leaves_every_store_file_byte_identical
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same store as the report-only case. Snapshot the bytes and names of all files
+      under the AC root, run with --report-only, compare: identical, with no new or temporary
+      file left. would_close is non-empty, so the run really reached both parents.'
+    proves_clause: no file in the store changes
+    code_file: scripts/ac_store/close_finished_parents.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
+    must_catch:
+      - drop the report_only condition
+      - the gate always allows
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-24'
+test_design_opened_files:
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-2.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-2-i.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-1.yaml
+  - docs/acceptance-criteria/ac-driven-dev/ACD-600c-1-i.yaml
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/_done_proof_composite.py
+  - scripts/ac_store/_done_proof_phase_helpers.py
+  - scripts/ac_store/mark_ac_done.py
+  - scripts/ac_store/_done_proof_tag_scan.py
+  - scripts/ac_store/test_enforcement.py
+  - scripts/ac_store/_done_proof_reachability_gate.py
+  - scripts/ac_store/_done_proof_entry_point_gate.py
+  - scripts/build_phases_ac_store.py
+  - config/ac_store_schema.json
+  - unit_tests/ac_store/test_bp_1100g_3_ii.py
+  - scripts/ac_store/close_finished_parents.py
+  - scripts/ac_store/parent_rollup.py
