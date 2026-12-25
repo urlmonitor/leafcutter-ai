@@ -20,6 +20,7 @@ from kernel.persistence.base import (
     RunAlreadyExists,
     RunNotFound,
     RunRecord,
+    StepRun,
     SubmissionRecord,
     aggregate_gaps,
 )
@@ -45,6 +46,21 @@ class MemoryRunStore:
         self._events: dict[str, list[RunEvent]] = {}
         self._interactions: dict[tuple[str, str], HostWorkRequest | HumanQuestion] = {}
         self._ledger: dict[tuple[str, str], SubmissionRecord] = {}
+        self._steps: dict[str, list[StepRun]] = {}
+
+    def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
+        """Store a step run with its attempt and position."""
+        self.get_run(run_id)
+        found = self._steps.setdefault(run_id, [])
+        stored = step.model_copy(update={
+            "seq": len(found) + 1,
+            "attempt": 1 + sum(s.node_id == step.node_id for s in found)})
+        found.append(stored)
+        return stored
+
+    def read_step_runs(self, run_id: str) -> list[StepRun]:
+        """Return the step runs in appended order."""
+        return list(self._steps.get(run_id, []))
 
     def list_interactions(self, run_id: str) -> list[StoredInteraction]:
         """Return every saved packet of the run with whether it is answered."""
@@ -173,6 +189,7 @@ class MemoryArtifactStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: Step-run records, as the file store keeps them. (#DK-900d-1)
 # - 2026-12-24 [python-coder]: list_run_dirs for the run list. (#DK-900e-2-ii)
 # - 2026-10-01 20:00 [python-coder]: record_submission reports whether it created the entry and
 #   gap observations dedupe by id, so the double behaves like the file stores.

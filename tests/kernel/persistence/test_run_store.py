@@ -35,6 +35,7 @@ from kernel.persistence import (
     RunStorePort,
     SubmissionRecord,
 )
+from kernel.persistence.base import StepRun
 from kernel.persistence.fsutil import UnsafePathComponent
 from kernel.persistence.run_store import FileRunStore, RunStoreCorrupt
 from tests.kernel.helpers import narrow
@@ -64,6 +65,18 @@ class RunStoreContract(_Base):
 
     def test_satisfies_the_port(self) -> None:
         self.assertIsInstance(self.make_store(), RunStorePort)
+
+    def test_step_runs_are_kept_in_order_with_every_attempt(self) -> None:
+        store = self.make_store()
+        store.create_run(_record())
+        self.assertEqual(list(store.read_step_runs(RUN)), [])
+        for node in ("check_po", "author_po", "check_po"):
+            store.append_step_run(RUN, StepRun(
+                id=new_id("inv"), node_id=node, node_kind="code", model_called=False,
+                context_tokens=0, state_keys_read=[], outcome="completed"))
+        found = store.read_step_runs(RUN)
+        self.assertEqual([(step.node_id, step.attempt) for step in found],
+                         [("check_po", 1), ("author_po", 1), ("check_po", 2)])
 
     def test_create_get_update_and_errors(self) -> None:
         store = self.make_store()

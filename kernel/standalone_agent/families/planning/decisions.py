@@ -20,6 +20,10 @@ from kernel.standalone_agent.families.planning.case import Gathering, PlanningCa
 #: The classifier's needs and the author each one dispatches.
 NEEDS = (("needs_flow", "flow-author"), ("needs_mock_data", "mock-data-author"),
          ("needs_mockup", "mockup-author"))
+#: What each role's instructions tell it to read. The rest of a record or of the index (test
+#: notes, history, the per-requirement table) is several times larger and is not sent.
+_RECORD_FIELDS = ("id", "title", "component", "level", "status", "criteria", "readiness")
+_INDEX_FIELDS = ("entity_registry", "by_component", "by_entity", "artifacts")
 
 
 def dispatched(expected: dict[str, bool]) -> set[str]:
@@ -33,7 +37,8 @@ def gather_triage(gathering: Gathering) -> PlanningCase:
     _, stored = store.features(sources, inputs["component"])
     levels = {data["id"]: data.get("level") for data in stored}
     ids = {path.stem for path in store.record_files(sources.workspace)}
-    return PlanningCase({**inputs, "records": stored}, {"ids": ids, "levels": levels})
+    records = [{name: data.get(name) for name in _RECORD_FIELDS} for data in stored]
+    return PlanningCase({**inputs, "records": records}, {"ids": ids, "levels": levels})
 
 
 def check_triage(admitted: Any, answer: dict[str, Any]) -> None:
@@ -72,7 +77,8 @@ def gather_classify(gathering: Gathering) -> PlanningCase:
                       if isinstance(item, dict)],
         "request": gathering.inputs["request"], "install_root": gathering.install_root,
     }
-    return PlanningCase({**gathering.inputs, "index": index, "components": names}, facts)
+    sent = {name: index[name] for name in _INDEX_FIELDS if name in index}
+    return PlanningCase({**gathering.inputs, "index": sent, "components": names}, facts)
 
 
 def _named_in(name: str, anomalies: list[str]) -> bool:
@@ -131,4 +137,6 @@ def stand_in_classify(case: PlanningCase) -> dict[str, Any]:
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: A new entity is accepted when the anomalies name it.
 #   (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: Both roles are sent only what their instructions read; whole
+#   records made the first real triage start with 102,540 tokens. (#DK-900d-1)
 # ====================================================================

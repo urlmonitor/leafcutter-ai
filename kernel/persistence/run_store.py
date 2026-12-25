@@ -31,6 +31,7 @@ from kernel.persistence.base import (
     RunAlreadyExists,
     RunNotFound,
     RunRecord,
+    StepRun,
     StoredInteraction,
     SubmissionRecord,
 )
@@ -162,6 +163,32 @@ class FileRunStore:
         """Return True if run.json carries a cancellation."""
         return self.get_run(run_id).cancel is not None
 
+    # ---- step runs ---------------------------------------------------
+    def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
+        """Write <run>/<node>/attempt-<n>/result.json atomically under the run lock."""
+        with self._run_locked(run_id):
+            found = self.read_step_runs(run_id)
+            stored = step.model_copy(update={
+                "seq": 1 + max((s.seq for s in found), default=0),
+                "attempt": 1 + max((s.attempt for s in found if s.node_id == step.node_id),
+                                   default=0)})
+            folder = self.run_dir(run_id) / safe_component(stored.node_id)
+            atomic_write_bytes(folder / f"attempt-{stored.attempt}" / "result.json", _dump(stored))
+        return stored
+
+    def read_step_runs(self, run_id: str) -> list[StepRun]:
+        """Return the step runs in appended order (RunStoreCorrupt if one is unreadable)."""
+        found = []
+        for path in self.run_dir(run_id).glob("*/attempt-*/result.json"):
+            text = _read(path)
+            if text is None:
+                continue
+            try:
+                found.append(StepRun.model_validate_json(text))
+            except ValidationError as exc:
+                raise RunStoreCorrupt(path, str(exc)) from exc
+        return sorted(found, key=lambda s: s.seq)
+
     # ---- events ------------------------------------------------------
     def append_event(self, event: RunEvent) -> None:
         """Append the event; a seq that is already logged is ignored (first write wins)."""
@@ -282,6 +309,7 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: Step-run records, one atomic file each. (#DK-900d-1)
 # - 2026-12-24 [python-coder]: Run directory listing, a strict event read and the recorded
 #   outcome, so a run with a broken record is named instead of left out. (#DK-900e-2-ii)
 #   (#DK-900e-2-iv)
