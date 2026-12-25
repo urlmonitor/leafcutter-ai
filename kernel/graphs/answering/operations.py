@@ -26,7 +26,7 @@ from kernel.contracts.enums import RunStatus
 from kernel.contracts.run import RunEvent
 from kernel.graphs import run_facts, worker
 from kernel.graphs.answering.continuation import RouteCannotContinue, answer_entry
-from kernel.graphs.answering.waiting import open_questions
+from kernel.graphs.answering.waiting import newest_question, open_questions
 from kernel.graphs.routes import Route
 from kernel.graphs.run_control import HOST_CLI_MARKERS, Refusal
 from kernel.interaction import channel_proof, os_user
@@ -279,11 +279,16 @@ def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, respon
         entry = admission.entry
         if entry is None:
             raise _refusal(admission.verdict)
-        if admission.created and _change(
+        # The same answer again starts a run that died between the ledger and its status; an
+        # answer to an earlier question must not.
+        unstarted = admission.created or interaction_id == newest_question(
+            load_run(ctx.store, run_id))
+        if unstarted and _change(
                 ctx, run_id, (RunStatus.WAITING_HUMAN,), _person_channel(channel),
                 "the person answered", {"status": RunStatus.RUNNING, "failure": None}):
             worker.start_continuation(
-                ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command)
+                ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command,
+                ctx.routes)
     return {"run_id": run_id, "interaction_id": interaction_id, "accepted": True,
             "replayed": not admission.created, "channel": entry.channel,
             "recorded_at": entry.accepted_at.isoformat()}
@@ -321,4 +326,6 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-25 [python-coder]: One answer and one cancel operation over the interaction core.
 #   The channel is verified before the answer is parsed. (#DK-900f-1) (#DK-900f-1-iv)
+# - 2026-12-25 [python-coder]: A repeated answer starts a run that still waits on it.
+#   (#DK-900d-2)
 # ====================================================================

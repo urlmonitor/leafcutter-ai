@@ -14,6 +14,7 @@ related_code:
   - kernel/graphs/answering/commands.py
   - kernel/graphs/answering/operations.py
   - kernel/interaction/channel_proof.py
+  - kernel/graphs/planning/answer.py
 ---
 
 # How to answer or cancel a waiting run
@@ -40,8 +41,41 @@ own window on Windows the input is a pipe: use Windows Terminal, PowerShell or `
 Control characters in a question, except newline and tab, are shown as escapes. The recorded
 text and the JSON are unchanged.
 
-A decision run is listed but cannot be answered here yet. A run of `plan-feature` or
-`build-feature` answers `route_unavailable` until its graph ships; nothing is recorded.
+A decision run is listed but cannot be answered here yet. A run of `build-feature` answers
+`route_unavailable` until its graph ships; nothing is recorded.
+
+## Answer a planning run
+
+An accepted answer continues the same `plan-feature` run by itself. What a gate takes:
+
+| Gate | Type |
+|---|---|
+| a stage (mock data, mockup, flow, PO, BA, IT PO) | `approve` or `cancel` |
+| the last stage (test design) | `approve -- priority: high` (`critical`, `high`, `medium` or `low`), or `cancel` |
+| a request triage found covered | `force` or `cancel` |
+
+An answer the run cannot take is refused and nothing is recorded. Correct it and answer again.
+
+- `semantic_invalid`: a choice the gate does not offer, or a note where the gate takes none.
+- `answer_refused`: a last approval without a priority, or an approval while the files or the
+  branch differ from what the gate showed. The refusal names what to type, the run's branch or the
+  changed file.
+
+## If a planning run stops after your answer
+
+| The run shows | What happened | What to do |
+|---|---|---|
+| failed, restartable | a step or the run's process failed | continue the run |
+| running, but no process works on it | the process was killed | continue the run |
+| waiting, but your question is gone | the command died right after recording the answer | continue the run |
+
+To continue a run, call `continue_planning_run` in `kernel/graphs/plan_feature.py`; there is no
+command for that yet. It applies a recorded answer, repeats only the unfinished step, and puts a
+run that had already reached its next gate back to waiting there. A run that a process still works
+on is refused.
+
+At a terminal this library call is the only way: `leafcutter answer` no longer lists an answered
+question, and `leafcutter submit` needs a proof.
 
 ## The way in for Atlas
 
@@ -57,7 +91,9 @@ attempt is noted in the run's events. Exit code 0 means served, 2 refused with
 `{"reason": {"code", "text"}}`.
 
 The first recorded answer wins. A different second answer is refused as `not_pending` and names
-the channel and time of the first; the identical answer again reports `replayed` and does nothing.
+the channel and time of the first. The identical answer again reports `replayed`. It does nothing,
+except when the run still waits on exactly that answer, because the command died right after
+recording it: then it starts the run.
 
 Only a run that waits can be cancelled. Cancelling deletes and commits no file.
 

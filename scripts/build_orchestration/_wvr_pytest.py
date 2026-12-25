@@ -164,7 +164,7 @@ def _child_env(kind_path: str, extra: Extra | list[Extra] | None = None,
     extras = _as_extras(extra)
     inherited = {k: v for k, v in os.environ.items() if k != progress.PROGRESS_ENV}  # nested runs stay out of it
     plugin_dir = os.pathsep.join([*(str(p) for p in import_roots), str(Path(kind_support.__file__).resolve().parent)])
-    if extras:
+    if any(module != "_wvr_origin_plugin" for module, _env in extras):
         plugin_dir += os.pathsep + str(Path(__file__).resolve().parent)
     if watched:
         plugin_dir += os.pathsep + watched.folder
@@ -315,3 +315,4 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
 # - 2026-12-24 07:00 [python-coder]: Each run is watched for progress lines; the progress file is kept from the test child. (#fast-lane/TQ-500g-1-xxv)
 # - 2026-12-24 [python-coder]: The progress plugin no longer puts this folder on the test child's import path. (#fast-lane/TQ-500g-1-xxv)
 # ====================================================================
+# - 2026-12-24 [python-coder]: The origin plugin alone does not put this folder on the test child's import path. (#fast-lane/TQ-500g-1-xxvii)
