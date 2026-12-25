@@ -35,6 +35,28 @@ class OutputRejectedError(StandaloneAgentError):
     """
 
 
+class ContextAllowanceExceeded(StandaloneAgentError):
+    """The complete prompt is over the caller's allowance; no provider was called.
+
+    Only a caller that passes an allowance can meet it; the CLI passes none.
+    """
+
+    def __init__(self, measured_tokens: int, allowance_tokens: int, provenance: str) -> None:
+        """Keep the sizes and name them in the message.
+
+        Args:
+            measured_tokens: The size of the complete prompt.
+            allowance_tokens: The caller's limit.
+            provenance: How the size was counted, 'recorded' or 'estimated'.
+        """
+        super().__init__(
+            f"the prompt measures {measured_tokens} tokens ({provenance}), over the allowance "
+            f"of {allowance_tokens}; no provider was called")
+        self.measured_tokens = measured_tokens
+        self.allowance_tokens = allowance_tokens
+        self.provenance = provenance
+
+
 def fail_admission(message: str) -> NoReturn:
     """Raise AdmissionError (single raise site, so TRY003 stays satisfied at call sites).
 

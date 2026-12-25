@@ -40,7 +40,7 @@ from kernel.standalone_agent.errors import (
 )
 from kernel.standalone_agent.paths import resolve_output_target
 from kernel.standalone_agent.families.profiles import PROFILES
-from kernel.standalone_agent.providers import run_provider
+from kernel.standalone_agent.providers import Allowance, run_provider
 
 __all__ = [
     "SUPPORTED_ROLES", "AdmittedRun", "Candidate", "admit_assignment", "produce_candidate",
@@ -159,11 +159,18 @@ def _check_rights(admitted: AdmittedRun, provider: str) -> None:
     role_rights(entry, admitted.request["role_policy"], provider, admitted.profile.rights)
 
 
-def produce_candidate(admitted: AdmittedRun, provider: str) -> Candidate:
-    """Run the one provider call and return its private candidate (nothing is published)."""
+def produce_candidate(
+    admitted: AdmittedRun, provider: str, allowance: Allowance | None = None,
+) -> Candidate:
+    """Run the one provider call and return its private candidate (nothing is published).
+
+    Raises:
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`; nothing is called.
+    """
     _check_rights(admitted, provider)
     inputs = _FAMILIES[admitted.profile.family].provider_inputs(admitted)
-    result, proposals = run_provider(provider, admitted.invocation, *inputs)
+    result, proposals = run_provider(
+        provider, admitted.invocation, *inputs, allowance=allowance)
     return Candidate(result, proposals)
 
 
@@ -218,7 +225,7 @@ def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files:
 
 def run_assignment(
     assignment: dict[str, object], *, workspace: Path, install_root: Path,
-    output_dir: Path, provider: str = "scripted",
+    output_dir: Path, provider: str = "scripted", allowance: Allowance | None = None,
 ) -> tuple[CapabilityInvocation, CapabilityResult]:
     """Admit, run and publish exactly one specialist invocation.
 
@@ -230,6 +237,7 @@ def run_assignment(
         install_root: The deployed .leafcutter install root (schemas, agent definitions).
         output_dir: The directory the run is permitted to write validated proposals into.
         provider: The selected backend ('scripted' or 'claude').
+        allowance: The caller's limit on the complete prompt; None checks nothing.
 
     Returns:
         tuple[CapabilityInvocation, CapabilityResult]: The one validated invocation and its
@@ -239,10 +247,11 @@ def run_assignment(
         AdmissionError: If the assignment, role or a required prerequisite is invalid.
         ProviderUnavailableError: If the selected provider cannot run.
         OutputRejectedError: If the output destination or a proposed file is invalid.
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`.
     """
     admitted = admit_assignment(assignment, workspace=workspace, install_root=install_root,
                                 output_dir=output_dir, provider=provider)
-    candidate = produce_candidate(admitted, provider)
+    candidate = produce_candidate(admitted, provider, allowance)
     publish_candidate(admitted, candidate, validate_candidate(admitted, candidate, provider))
     return admitted.invocation, candidate.result
 
@@ -276,4 +285,5 @@ def run_assignment(
 #   profile. (#DK-700a-5-x)
 # - 2026-12-24 21:00 [python-coder]: A revocation found at publication is a rejected output,
 #   because the provider had already run. (#DK-700a-5-vii)
+# - 2026-12-25 [python-coder]: A caller's allowance is passed to the provider call. (#DK-900b-2-i)
 # ====================================================================

@@ -30,6 +30,11 @@ _CLAUSE = re.compile(r"^\s*(Then|And|But)\s+(.*)$")
 _FROZEN_WHEN_SET = frozenset({"implements_pattern", "pattern_bindings"})
 _REGISTRY = "config/agent_registry.json"
 _STRATEGY = {"vision": "docs/vision.md", "roadmap": "docs/roadmap.json"}
+#: What the product-owner is shown of each stored record; test notes and history are not sent,
+#: nor the criteria below the goals: a large component's feature texts alone exceed the rest.
+_FEATURE_FIELDS = (
+    "id", "title", "component", "level", "status", "criteria", "readiness", "depends_on",
+)
 #: What a new L0/L1 draft may set.
 _DRAFT_FIELDS = frozenset({
     "id", "title", "component", "components", "level", "status", "readiness", "priority",
@@ -68,6 +73,12 @@ def _strategy(gathering: Gathering) -> dict[str, str]:
     }
 
 
+def _shown(data: dict[str, Any]) -> dict[str, Any]:
+    """The fields of one stored record the product-owner is sent."""
+    return {key: data[key] for key in _FEATURE_FIELDS
+            if key in data and (key != "criteria" or data.get("level") == "L0")}
+
+
 def gather_features(gathering: Gathering) -> PlanningCase:
     """The request, the component's stored L0/L1 records and the product's direction."""
     sources, inputs = gathering.sources, gathering.inputs
@@ -75,7 +86,11 @@ def gather_features(gathering: Gathering) -> PlanningCase:
     ids = {path.stem for path in store.record_files(sources.workspace)}
     facts = {"prefix": prefix, "ids": ids, "component": inputs["component"],
              "levels": {data["id"]: data.get("level") for data in stored}}
-    return PlanningCase({**inputs, "id_prefix": prefix, "records": stored,
+    unsent = sorted({key for data in stored for key in data} - set(_FEATURE_FIELDS))
+    return PlanningCase({**inputs, "id_prefix": prefix,
+                         "records": [_shown(data) for data in stored],
+                         "records_fields": sorted(_FEATURE_FIELDS),
+                         "records_left_out": ["criteria of L1 records", *unsent],
                          **_strategy(gathering), "today": date.today().isoformat()}, facts)
 
 
@@ -295,4 +310,8 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-24 23:00 [python-coder]: it-po updates its own fields; a new draft sets only draft
 #   fields; a feature hangs under the goal of its id; the designer moved to design.
 #   (#DK-700a-5-x)
+# - 2026-12-25 [python-coder]: The product-owner is sent the fields it reads of each record.
+#   (#DK-900b-2)
+# - 2026-12-25 [python-coder]: Criteria are sent for L0 records only and what is left out is
+#   named: one component's prompt measured 134,072 tokens. (#DK-900b-2)
 # ====================================================================

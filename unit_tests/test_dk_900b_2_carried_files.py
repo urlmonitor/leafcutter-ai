@@ -46,4 +46,4 @@ def test_the_installed_copy_imports_the_model_step_and_its_defaults(tmp_path):
     )
 
     assert done.returncode == 0, done.stderr[-3000:]
-    assert done.stdout.split() == ["40000"]
+    assert done.stdout.split() == ["110000"]

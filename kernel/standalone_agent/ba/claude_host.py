@@ -136,6 +136,25 @@ def _result(stdout: str) -> dict[str, Any]:
     return payload
 
 
+def compose_instructions(frame: str, role_text: str) -> str:
+    """Write the system prompt: the installed role between the caller's protocol frame.
+
+    Args:
+        frame: The caller's protocol, repeated before and after the role instructions.
+        role_text: The installed role's raw text; its frontmatter is stripped here.
+
+    Returns:
+        str: The instructions exactly as run_claude receives them.
+
+    Raises:
+        AdmissionError: If the installed instructions are empty.
+    """
+    instructions = role_text.split("\n---\n", 1)[-1].strip()
+    if not instructions:
+        fail_admission("Installed role instructions are empty")
+    return frame + "\nInstalled role instructions:\n" + instructions + "\n" + frame
+
+
 def run_installed_role(
     frame: str, role_text: str, evidence: str, *, seconds: float, tokens: int,
 ) -> tuple[str, Usage]:
@@ -154,13 +173,8 @@ def run_installed_role(
     Raises:
         AdmissionError: If the installed instructions are empty.
     """
-    instructions = role_text.split("\n---\n", 1)[-1].strip()
-    if not instructions:
-        fail_admission("Installed role instructions are empty")
     return run_claude(
-        frame + "\nInstalled role instructions:\n" + instructions + "\n" + frame,
-        evidence, seconds=seconds, tokens=tokens,
-    )
+        compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens)
 
 
 def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int) -> tuple[str, Usage]:
@@ -225,4 +239,6 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
 #   input total. (#DK-900b-2)
 # - 2026-12-24 12:04 [python-coder]: Added run_installed_role() so every role family shares the
 #   frontmatter strip and framing. (#DK-700a-5-xi)
+# - 2026-12-25 [python-coder]: compose_instructions() is the one composition of the system
+#   prompt, so it can be measured before the call. (#DK-900b-2-i)
 # ====================================================================
