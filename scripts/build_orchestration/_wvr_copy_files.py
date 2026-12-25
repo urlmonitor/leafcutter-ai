@@ -174,11 +174,13 @@ def _make_link(target: Path, dst: Path, directory: bool) -> None:
     """Create a symbolic link, or on Windows a junction for a folder when links are not allowed."""
     try:
         os.symlink(target, dst, target_is_directory=directory)
-    except OSError:
+    except OSError as exc:
         if sys.platform != "win32" or not directory:
             raise
-        import _winapi  # noqa: PLC0415 -- Windows only
-
+        try:
+            import _winapi  # noqa: PLC0415 -- Windows only
+        except ImportError:  # guarded, so the install check does not take it for a file of this package
+            raise exc from None
         _winapi.CreateJunction(os.path.normpath(os.path.join(dst.parent, target)), str(dst))
 
 
