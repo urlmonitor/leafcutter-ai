@@ -84,6 +84,7 @@ function expectNoStepView() {
 
 describe("BO-4600g-3-iii: an opened decision run", () => {
   it("test_waiting_decision_run_shows_its_four_entries_with_times_in_status_order", async () => {
+    // covers: BO-4600g-3-iii
     await open(waitingRun());
     expectHistory(WAITING_HISTORY);
 
@@ -98,6 +99,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_decision_history_that_is_missing_or_unreadable_is_reported_unavailable", async () => {
+    // covers: BO-4600g-3-iii
     const { history: _gone, ...absent } = waitingRun();
     for (const run of [absent, waitingRun({ history: [] }), waitingRun({ history: "Started" })]) {
       await open(run as Json);
@@ -109,6 +111,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_waiting_decision_run_shows_its_full_question_as_where_it_is_now", async () => {
+    // covers: BO-4600g-3-iii
     await open(waitingRun());
     const region = screen.getByRole("region", { name: "Open question" });
     expect(region.getAttribute("aria-current")).toBeTruthy();
@@ -131,6 +134,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_decision_question_offers_no_way_and_names_no_place_to_answer", async () => {
+    // covers: BO-4600g-3-iii
     await open(waitingRun());
     screen.getByRole("region", { name: "Open question" }); // precondition
     for (const role of ["textbox", "radio", "checkbox", "combobox", "form"]) {
@@ -145,6 +149,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_completed_decision_run_shows_history_to_its_end_and_no_open_question", async () => {
+    // covers: BO-4600g-3-iii
     await open(completedRun());
     expectHistory(COMPLETED_HISTORY);
     expect(textOf(historyList()).match(/Completed/g)).toHaveLength(1);
@@ -158,6 +163,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_failed_decision_run_shows_history_failed_state_and_reason", async () => {
+    // covers: BO-4600g-3-iii
     for (const code of ["unsupported", null]) {
       await open(failedRun({ reason: { code, text: FAILED_REASON } }));
       expectHistory(FAILED_HISTORY);
@@ -169,6 +175,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_opened_decision_runs_show_no_step_count_or_step_list", async () => {
+    // covers: BO-4600g-3-iii
     const runs = [waitingRun(), completedRun(), failedRun(), waitingRun({ steps: [], progress: null })];
     for (const run of runs) {
       await open(run);
@@ -178,6 +185,7 @@ describe("BO-4600g-3-iii: an opened decision run", () => {
   });
 
   it("test_decision_run_address_renders_its_history_through_the_real_page", async () => {
+    // covers: BO-4600g-3-iii
     const runs = [waitingRun(), completedRun(), failedRun()];
     serve(stub, runs);
     for (const run of runs) {
