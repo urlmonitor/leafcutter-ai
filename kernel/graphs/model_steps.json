@@ -1,0 +1,27 @@
+{
+  "_comment": "Defaults of the route graphs' model steps (DK-900b-2). 'steps' overrides 'default' per step id. For claude the pre-call count is ceil(UTF-8 bytes of the whole prompt / 2) plus the overhead. The overhead is an assumption for what the CLI itself adds; it was not measured. Why bytes/2: two real calls used 102,540 and 134,222 input tokens, their rebuilt prompts were 260,551 and 277,285 bytes (2.5 and 2.1 bytes per token), so bytes/4 put them at 65,138 and 69,322. Allowances are about 25 percent above the largest normal case measured on this repository, at most 120,000.",
+  "default": {
+    "allowance_tokens": 40000,
+    "provider": "claude",
+    "model_tier": "standard"
+  },
+  "steps": {
+    "triage": {"allowance_tokens": 120000},
+    "classify": {"allowance_tokens": 60000},
+    "author_mockdata": {"allowance_tokens": 120000},
+    "author_mockup": {"allowance_tokens": 95000},
+    "author_flow": {"allowance_tokens": 115000},
+    "author_po": {"allowance_tokens": 110000},
+    "author_ba": {"allowance_tokens": 100000},
+    "author_itpo": {"allowance_tokens": 65000},
+    "author_test_design": {"allowance_tokens": 120000},
+    "write_failing_tests": {"allowance_tokens": 120000},
+    "implement": {"allowance_tokens": 110000},
+    "review": {"allowance_tokens": 120000},
+    "prepare_wrong_versions": {"allowance_tokens": 120000}
+  },
+  "provider_overhead_tokens": {
+    "scripted": 0,
+    "claude": 3000
+  }
+}

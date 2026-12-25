@@ -23,7 +23,7 @@ from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.families.build_case import BuildCase, ProposedFile, designed_folders
 from kernel.standalone_agent.families.build_paths import is_test_path
-from kernel.standalone_agent.errors import fail_output_rejected
+from kernel.standalone_agent.errors import fail_output_rejected, usage_kept
 from kernel.standalone_agent.families.profiles import RoleProfile
 
 _FRAME = """
@@ -129,6 +129,13 @@ def _local_evidence(
             **evidence, **_unobserved(list(case.supplied_tests) or files)}
 
 
+def prompt(case: BuildCase, context: LiveContext, output_schema: dict[str, Any]) -> tuple[str, str]:
+    """Return the protocol frame and the evidence a live call of this assignment sends."""
+    frame = f"{_FRAME}\nOutput schema:\n{json.dumps(output_schema)}\n"
+    evidence = json.dumps({"goal": context.goal, **asdict(case)}, ensure_ascii=False, default=str)
+    return frame, evidence
+
+
 def live(
     profile: RoleProfile, case: BuildCase, context: LiveContext, output_schema: dict[str, Any],
 ) -> tuple[dict[str, Any], list[ProposedFile], Usage]:
@@ -147,11 +154,11 @@ def live(
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the reply is malformed or over budget.
     """
-    frame = f"{_FRAME}\nOutput schema:\n{json.dumps(output_schema)}\n"
-    evidence = json.dumps({"goal": context.goal, **asdict(case)}, ensure_ascii=False, default=str)
+    frame, evidence = prompt(case, context, output_schema)
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
-    payload, files = _reply(response, profile.files_key)
+    with usage_kept([usage]):
+        payload, files = _reply(response, profile.files_key)
     _local_evidence(profile, case, payload, [item.filename for item in files])
     return payload, files, usage
 
@@ -160,4 +167,7 @@ def live(
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
+# - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
+#   pre-call measurement. (#DK-900b-2-i)
+# - 2026-12-25 18:00 [python-coder]: A refused reply keeps its usage. (#DK-900b-1)
 # ====================================================================

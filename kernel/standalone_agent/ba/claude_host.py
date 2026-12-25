@@ -101,11 +101,9 @@ def _usage(reply: dict[str, Any], limit: int, elapsed: int) -> Usage:
     raw = reply.get("usage")
     if not isinstance(raw, dict):
         fail_provider_unavailable("Claude did not report token usage")
-    inputs = (
-        _tokens(raw, "input_tokens")
-        + _tokens(raw, "cache_read_input_tokens", optional=True)
-        + _tokens(raw, "cache_creation_input_tokens", optional=True)
-    )
+    cache_read = _tokens(raw, "cache_read_input_tokens", optional=True)
+    cache_write = _tokens(raw, "cache_creation_input_tokens", optional=True)
+    inputs = _tokens(raw, "input_tokens") + cache_read + cache_write
     outputs = _tokens(raw, "output_tokens")
     if inputs + outputs > limit:
         fail_output_rejected("Claude exceeded the assignment token budget")
@@ -117,6 +115,7 @@ def _usage(reply: dict[str, Any], limit: int, elapsed: int) -> Usage:
     return Usage(
         provider="host", model_id=model, calls=1, input_tokens=inputs, output_tokens=outputs,
         duration_ms=elapsed, cost_usd=cost, cost_provenance="reported" if cost is not None else "unavailable",
+        cache_write_tokens=cache_write, cache_read_tokens=cache_read,
     )
 
 
@@ -137,6 +136,25 @@ def _result(stdout: str) -> dict[str, Any]:
     return payload
 
 
+def compose_instructions(frame: str, role_text: str) -> str:
+    """Write the system prompt: the installed role between the caller's protocol frame.
+
+    Args:
+        frame: The caller's protocol, repeated before and after the role instructions.
+        role_text: The installed role's raw text; its frontmatter is stripped here.
+
+    Returns:
+        str: The instructions exactly as run_claude receives them.
+
+    Raises:
+        AdmissionError: If the installed instructions are empty.
+    """
+    instructions = role_text.split("\n---\n", 1)[-1].strip()
+    if not instructions:
+        fail_admission("Installed role instructions are empty")
+    return frame + "\nInstalled role instructions:\n" + instructions + "\n" + frame
+
+
 def run_installed_role(
     frame: str, role_text: str, evidence: str, *, seconds: float, tokens: int,
 ) -> tuple[str, Usage]:
@@ -155,13 +173,8 @@ def run_installed_role(
     Raises:
         AdmissionError: If the installed instructions are empty.
     """
-    instructions = role_text.split("\n---\n", 1)[-1].strip()
-    if not instructions:
-        fail_admission("Installed role instructions are empty")
     return run_claude(
-        frame + "\nInstalled role instructions:\n" + instructions + "\n" + frame,
-        evidence, seconds=seconds, tokens=tokens,
-    )
+        compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens)
 
 
 def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int) -> tuple[str, Usage]:
@@ -222,6 +235,10 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
 #   on failure. (#DK-700a-2-ii)
 # - 2026-12-23 11:51 [python-coder]: Added recorded_transport() and evidence_label()
 #   so a declared recording is never reported as a live run. (#DK-700d-3-ii)
+# - 2026-12-24 23:00 [python-coder]: Usage keeps the cache-write and cache-read parts of the
+#   input total. (#DK-900b-2)
 # - 2026-12-24 12:04 [python-coder]: Added run_installed_role() so every role family shares the
 #   frontmatter strip and framing. (#DK-700a-5-xi)
+# - 2026-12-25 [python-coder]: compose_instructions() is the one composition of the system
+#   prompt, so it can be measured before the call. (#DK-900b-2-i)
 # ====================================================================

@@ -11,7 +11,7 @@ components:
 related_docs:
   - docs/known-issues/commit-guardian.md
   - docs/known-issues/commit-guardian/open-low-ki-cg-20260923-contract-shrinking-guard-rename-blind.md
-  - docs/known-issues/commit-guardian/open-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md
+  - docs/known-issues/commit-guardian/resolved/resolved-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md
 ---
 
 # KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals — check-contract-shrinking refuses every catch-up merge of main once the branch has removed tests, even in its own test-only commit that already passed the check

@@ -77,11 +77,12 @@ def _tool_names(tools: object) -> list[str]:
 
 
 def _names_a_surface(mutates: object) -> bool:
-    """True when at least one ``mutates`` entry names the surface it changes."""
+    """True when at least one ``mutates`` entry names a surface other than 'none'."""
     if not isinstance(mutates, list):
         return False
     surfaces = (entry.get("surface") for entry in mutates if isinstance(entry, dict))
-    return any(isinstance(surface, str) and surface.strip() for surface in surfaces)
+    return any(isinstance(surface, str) and surface.strip().lower() not in ("", "none")
+               for surface in surfaces)
 
 
 def template_rights(entry: Mapping[str, Any]) -> frozenset[str]:
@@ -99,19 +100,22 @@ def template_rights(entry: Mapping[str, Any]) -> frozenset[str]:
 
 def role_rights(
     entry: Mapping[str, Any], role_policy: Mapping[str, Any], provider: str,
+    required: frozenset[str] = REQUIRED,
 ) -> frozenset[str]:
-    """Compute one proposal run's effective rights and require read and proposal write.
+    """Compute one proposal run's effective rights and require those the run needs.
 
     Args:
         entry: The role's installed catalog entry.
         role_policy: The caller's validated ``role_policy``.
         provider: The selected backend; an unknown name has no rights.
+        required: What the role's profile needs: read and proposal write, or read alone
+            for a role that only returns a decision.
 
     Returns:
         frozenset[str]: The effective rights.
 
     Raises:
-        AdmissionError: If read or write is not effective.
+        AdmissionError: If a required right is not effective.
     """
     caller = set()
     if role_policy.get("read_roots"):
@@ -119,9 +123,9 @@ def role_rights(
     if role_policy.get("write_mode") == "proposal-only":
         caller.add("write")
     return compute_effective_rights(
-        template=template_rights(entry), caller=frozenset(caller), scope=REQUIRED,
+        template=template_rights(entry), caller=frozenset(caller), scope=required,
         policy=REPOSITORY_POLICY, provider=_PROVIDER_RIGHTS.get(provider, frozenset()),
-        required=REQUIRED,
+        required=required,
     )
 
 
@@ -132,6 +136,8 @@ def role_rights(
 #   declarations and intersected with caller, scope, policy and provider. (#DK-700a-5-vii)
 # - 2026-12-24 18:00 [python-coder]: Only a string or list of strings declares tools; no
 #   ``mutates`` means no write; an unknown provider has no rights. (#DK-700a-5-vii)
+# - 2026-12-24 21:00 [python-coder]: The required rights come from the role profile; a surface
+#   named 'none' is no surface. (#DK-700a-5-x)
 # - 2026-12-24 21:00 [python-coder]: A ``mutates`` entry counts only when it names a
 #   surface. (#DK-700a-5-vii)
 # ====================================================================

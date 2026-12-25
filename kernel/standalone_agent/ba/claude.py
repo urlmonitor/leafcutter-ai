@@ -116,6 +116,15 @@ def _drafts(raw: str, flow: FlowContext) -> dict[str, Behavior]:
     return result
 
 
+def prompt(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple[str, str]:
+    """Return the protocol frame and the evidence a live call of this assignment sends.
+
+    Raises:
+        AdmissionError: If the admitted material needed to ask Claude is missing or invalid.
+    """
+    return _FRAME, _evidence(context, flow, parent)
+
+
 def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple[list[Proposal], Usage]:
     """Run one live Claude Code turn and publish the identical shape of proposals.
 
@@ -135,9 +144,9 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
         ProviderUnavailableError: If the CLI is unavailable or the call fails.
         OutputRejectedError: If the response is malformed, incomplete, or over budget.
     """
-    evidence = _evidence(context, flow, parent)
+    frame, evidence = prompt(context, flow, parent)
     response, usage = run_installed_role(
-        _FRAME, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
+        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
     )
     drafts = _drafts(response, flow)
     return render_proposals(list(flow.nodes), flow, parent, context.catalog["id"], drafts), usage
@@ -152,4 +161,6 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
 #   (#DK-700a-2-ii)
 # - 2026-12-22 12:00 [python-coder]: Added the typed Correction input and sent it with the evidence, so a
 #   live corrective call receives the rejected draft and its diagnostics. (#DK-700f-5)
+# - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
+#   pre-call measurement. (#DK-900b-2-i)
 # ====================================================================

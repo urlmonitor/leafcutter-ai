@@ -3,14 +3,12 @@ title: 'Agent Reference: pr-reviewer'
 type: reference
 status: active
 created: 2026-05-07
-last_updated: 2026-05-07
+last_updated: 2026-12-25
 components:
 - infrastructure
 related_docs:
 - docs/agents/conventions.md
 - docs/architecture/adrs/ADR-033-agent-model-tiers.md
-- tickets/09_done/EPIC-CodingAgents/28_pr_reviewer_agent.md
-- tickets/09_done/EPIC-CodingAgents/12_pull_request_agent.md
 related_code:
 - .claude/agents/pr-reviewer.md
 - .claude/commands/pr-review.md
@@ -173,6 +171,18 @@ specialist sub-skills:
 | `type-design-analyzer` | Type annotation and signature smells |
 
 `pr-reviewer` invokes the parent skill only — it does not call sub-skills directly. The fan-out is the skill's responsibility.
+
+---
+
+## Standalone Run
+
+`leafcutter agent run pr-reviewer` takes `ac` and `base`. The runner takes the diff itself, from
+the merge base of `base` and HEAD to the working tree, and writes the verdict to `decision.json`.
+
+A standalone review has no sub-reviewers, no research agent and no second opinion, and it sees
+the requirement and the changed files only. A changed file outside `read_roots`, or one the deny
+rules protect, refuses the run; so does an untracked file git does not ignore, such as the
+assignment file or an earlier output folder. A binary file is seen in the diff only.
 
 ---
 

@@ -31,6 +31,17 @@ SCHEMA_NAMES = {
     "testwriter-output": "schemas/standalone-testwriter-output.schema.json",
     "coder-output": "schemas/standalone-coder-output.schema.json",
     "ac-store": "schemas/ac_store_schema.json",
+    "planning-assignment": "schemas/standalone-planning-assignment.schema.json",
+    "planning-input": "schemas/standalone-planning-input.schema.json",
+    "planning-output": "schemas/standalone-planning-output.schema.json",
+    "planning-handoff": "schemas/standalone-planning-handoff.schema.json",
+    "review-assignment": "schemas/standalone-review-assignment.schema.json",
+    "review-input": "schemas/standalone-review-input.schema.json",
+    "review-verdict": "schemas/standalone-review-verdict.schema.json",
+    "wrong-version-reply": "schemas/standalone-wrong-version-reply.schema.json",
+    **{name: f"docs/product-truth/schemas/{name}.schema.json" for name in (
+        "ac-triage-output", "pt-classifier-output", "design-prepass-report", "flow",
+        "mock-data", "mockup")},
 }
 
 #: install_root-relative path to a role's shipped role definition.
@@ -133,6 +144,8 @@ def load_role_definition(install_root: Path, role: str, *, relative: str | None 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: Added the review roles' schemas. (#DK-700a-5)
+# - 2026-12-24 21:00 [python-coder]: Added the planning roles' schemas. (#DK-700a-5-x)
 # - 2026-12-21 [python-coder]: Renamed require_role_definition to
 #   load_role_definition and changed its return to the role's own raw
 #   text instead of a Path — a live Claude Code run needs the actual

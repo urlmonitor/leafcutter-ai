@@ -15,11 +15,18 @@ ARCHITECTURE: The scripted provider calls kernel.standalone_agent.ba.scripted de
     other provider name raises ProviderUnavailableError naming itself. Each role family has one
     author function (business analyst above; build roles in
     kernel.standalone_agent.families.build_authors), selected by the invocation's capability.
+    A caller's allowance is checked here, on the complete prompt a live call would send
+    (frame, role instructions, evidence), for every provider and before any author runs. A
+    planning stage may say what to leave out of an oversized prompt; it names what it left.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+import math
 from time import perf_counter
 from typing import Any
 
@@ -27,11 +34,14 @@ from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext, author
+from kernel.standalone_agent.ba.claude import prompt as ba_prompt
 from kernel.standalone_agent.families import build_authors
-from kernel.standalone_agent.ba.claude_host import evidence_label
+from kernel.standalone_agent.families.planning import authors as planning_authors
+from kernel.standalone_agent.ba.claude_host import compose_instructions, evidence_label
 from kernel.standalone_agent.ba.scripted import build_proposals
 from kernel.standalone_agent.families.build_case import BuildCase
-from kernel.standalone_agent.errors import fail_provider_unavailable
+from kernel.standalone_agent.families.planning.case import PlanningCase
+from kernel.standalone_agent.errors import ContextAllowanceExceeded, fail_provider_unavailable
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.parent_lookup import ParentMeta
 from kernel.standalone_agent.families.profiles import RoleProfile, by_capability
@@ -48,6 +58,124 @@ def _unavailable(provider: str) -> None:
             f"Provider '{provider}' is unavailable: no authorized host session could be "
             "started. No adapter is installed for this provider in this build."
         )
+
+
+_RECORDED_COUNT: ContextVar[int | None] = ContextVar("recorded_context_count", default=None)
+
+
+@contextmanager
+def recorded_context_count(tokens: int) -> Iterator[None]:
+    """Give the scripted provider a recorded pre-call count for the duration of a block.
+
+    Args:
+        tokens: What count_context answers for 'scripted' inside the block.
+
+    Yields:
+        None: Other providers are not affected.
+    """
+    token = _RECORDED_COUNT.set(tokens)
+    try:
+        yield
+    finally:
+        _RECORDED_COUNT.reset(token)
+
+
+@dataclass(frozen=True)
+class Allowance:
+    """A caller's limit on the starting context of one provider call."""
+
+    allowance_tokens: int
+    overhead_tokens: int
+    """What the provider's host adds to the prompt, which cannot be measured here."""
+
+
+def count_context(provider: str, context: str, *, overhead_tokens: int) -> tuple[int, str]:
+    """Count a starting context before the provider is called.
+
+    No adapter has an exact count before the call. The answer is the scripted provider's
+    recorded count, else an estimate from the UTF-8 bytes of `context` plus
+    `overhead_tokens`: bytes / 2 for 'claude', which must not undercount, and bytes / 4 for
+    'scripted'.
+
+    Args:
+        provider: The --provider selection.
+        context: Every text the caller puts into the call.
+        overhead_tokens: The configured per-provider overhead added to the estimate.
+
+    Returns:
+        tuple[int, str]: The token count and its provenance: 'recorded', 'estimated'
+            (bytes / 4) or, for 'claude', 'estimated' with its rule.
+
+    Raises:
+        ProviderUnavailableError: If `provider` is not one this build actually runs.
+    """
+    _unavailable(provider)
+    recorded = _RECORDED_COUNT.get()
+    if provider == "scripted" and recorded is not None:
+        return recorded, "recorded"
+    size = len(context.encode("utf-8"))
+    if provider == "claude":
+        rule = f"estimated (bytes/2 + {overhead_tokens} overhead)"
+        return math.ceil(size / 2) + overhead_tokens, rule
+    return math.ceil(size / 4) + overhead_tokens, "estimated"
+
+
+def check_allowance(provider: str, text: str, allowance: Allowance) -> tuple[int, str]:
+    """Count `text` and refuse it when it is over the allowance.
+
+    Args:
+        provider: The --provider selection.
+        text: The complete prompt.
+        allowance: The caller's limit and the provider host's overhead.
+
+    Returns:
+        tuple[int, str]: The token count and its provenance.
+
+    Raises:
+        ContextAllowanceExceeded: If the count is over the allowance.
+        ProviderUnavailableError: If `provider` is not one this build actually runs.
+    """
+    measured, provenance = count_context(provider, text, overhead_tokens=allowance.overhead_tokens)
+    if measured > allowance.allowance_tokens:
+        raise ContextAllowanceExceeded(measured, allowance.allowance_tokens, provenance)
+    return measured, provenance
+
+
+def _prompt_text(profile: RoleProfile, inputs: tuple[Any, ...]) -> str:
+    """The system prompt and evidence a live call with these inputs would send."""
+    if profile.family == "ba":
+        _, flow_ctx, parent, _, context = inputs
+        frame, evidence = ba_prompt(context, flow_ctx, parent)
+    elif profile.family == "build":
+        case, context, output_schema = inputs
+        frame, evidence = build_authors.prompt(case, context, output_schema)
+    else:
+        case, context, output_schema = inputs
+        frame, evidence = planning_authors.prompt(profile, case, context, output_schema)
+    return compose_instructions(frame, context.role) + evidence
+
+
+def _fitted(
+    provider: str, profile: RoleProfile, inputs: tuple[Any, ...], allowance: Allowance,
+) -> tuple[tuple[Any, ...], dict[str, Any]]:
+    """Return inputs whose prompt fits the allowance, and what that prompt measures.
+
+    Raises:
+        ContextAllowanceExceeded: If the stage has nothing more it may leave out.
+    """
+    while True:
+        try:
+            tokens, provenance = check_allowance(
+                provider, _prompt_text(profile, inputs), allowance)
+        except ContextAllowanceExceeded:
+            case = inputs[0]
+            smaller = (case.shrink(case)
+                       if isinstance(case, PlanningCase) and case.shrink else None)
+            if smaller is None:
+                raise
+            inputs = (smaller, *inputs[1:])
+            continue
+        return inputs, {"precall_tokens": tokens, "precall_provenance": provenance}
 
 
 def _ba(
@@ -85,12 +213,27 @@ def _build(
     return payload, files, usage, {"source_ac": case.ac, "source_hash": case.source_hash}
 
 
+def _planning(
+    profile: RoleProfile, provider: str, case: PlanningCase, context: LiveContext,
+    output_schema: dict[str, Any],
+) -> Authored:
+    """Run a planning specialist's author."""
+    if provider == "claude":
+        payload, files, usage = planning_authors.live(profile, case, context, output_schema)
+    else:
+        payload, files, usage = planning_authors.scripted(profile, case)
+    return payload, files, usage, {"source_hash": case.source_hash}
+
+
 #: One author per role family. A new family is one function and one entry.
-_FAMILIES: dict[str, Callable[..., Authored]] = {"ba": _ba, "build": _build}
+_FAMILIES: dict[str, Callable[..., Authored]] = {
+    "ba": _ba, "build": _build, "planning": _planning,
+}
 
 
 def run_provider(
     provider: str, invocation: CapabilityInvocation, *inputs: Any,
+    allowance: Allowance | None = None,
 ) -> tuple[CapabilityResult, list[Any]]:
     """Run the named provider and return its typed result plus the proposals it produced.
 
@@ -99,7 +242,8 @@ def run_provider(
         invocation: The validated CapabilityInvocation this result answers; its capability
             selects the role family.
         inputs: That family's admitted inputs. Business analyst: nodes, flow_ctx, parent,
-            mock_data, context. Build roles: case, context, output_schema.
+            mock_data, context. Build and planning roles: case, context, output_schema.
+        allowance: The caller's limit on the complete prompt; None checks nothing.
 
     Returns:
         tuple[CapabilityResult, list[Any]]: The completed result and the actual proposed
@@ -108,9 +252,13 @@ def run_provider(
     Raises:
         ProviderUnavailableError: If `provider` is not one this build actually runs, or the
             selected live host is unavailable or fails.
+        ContextAllowanceExceeded: If the complete prompt is over `allowance`; no author ran.
     """
     _unavailable(provider)
     profile = by_capability(invocation.capability_id)
+    measured: dict[str, Any] = {}
+    if allowance is not None:
+        inputs, measured = _fitted(provider, profile, inputs, allowance)
     payload, proposals, usage, source = _FAMILIES[profile.family](profile, provider, *inputs)
     result = CapabilityResult(
         invocation_id=invocation.id,
@@ -122,6 +270,7 @@ def run_provider(
         diagnostics={
             "provider": provider,
             **source,
+            **measured,
             "attempt": invocation.attempt,
             "input_fingerprint": invocation.input_fingerprint,
             "capability_version": invocation.capability_version,
@@ -134,6 +283,14 @@ def run_provider(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: An allowance is checked on the complete prompt before any author
+#   runs; before, only the caller's own context was measured. (#DK-900b-2-i)
+# - 2026-12-25 [python-coder]: A stage may shrink an oversized case before the call is
+#   refused; the review leaves out full texts. (#DK-900b-2)
+# - 2026-12-25 [python-coder]: claude counts bytes / 2: bytes / 4 put two real calls of 102,540
+#   and 134,222 tokens at 65,138 and 69,322. (#DK-900b-2-i)
+# - 2026-12-24 23:00 [python-coder]: count_context, the pre-call count of a model step's
+#   starting context. (#DK-900b-2)
 # - 2026-12-21 [python-coder]: Added the 'claude' dispatch branch
 #   (kernel.standalone_agent.ba.claude.author) alongside the existing
 #   scripted branch; every other provider name — including 'codex' —
@@ -142,6 +299,7 @@ def run_provider(
 # - 2026-12-23 11:51 [python-coder]: The claude note comes from
 #   claude_host.evidence_label(), so a declared recorded transport is labelled
 #   recorded-boundary evidence, not live. (#DK-700d-3-ii)
+# - 2026-12-24 21:00 [python-coder]: The planning family's author. (#DK-700a-5-x)
 # - 2026-12-24 12:04 [python-coder]: Authors are selected by role family from the invocation's
 #   capability; test-writer and python-coder run here too. (#DK-700a-5-xi)
 # ====================================================================

@@ -112,6 +112,53 @@
                 "write-c4-diagram":    "portable"
             }
         },
+        "graph-run-runtime": {
+            "_comment": "DK-900g-1: what the graph-run phase carries beyond the standalone and run-list files.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "graphs/plan_feature.py": "portable",
+                "graphs/planning/__init__.py": "portable",
+                "graphs/planning/answer.py": "portable",
+                "graphs/planning/assignments.py": "portable",
+                "graphs/planning/author_steps.py": "portable",
+                "graphs/planning/checks/__init__.py": "portable",
+                "graphs/planning/checks/derived.py": "portable",
+                "graphs/planning/checks/index.py": "portable",
+                "graphs/planning/checks/scripts.py": "portable",
+                "graphs/planning/checks/step.py": "portable",
+                "graphs/planning/checks/tree_limits.py": "portable",
+                "graphs/planning/checks/trial_copy.py": "portable",
+                "graphs/planning/drive.py": "portable",
+                "graphs/planning/gate_steps.py": "portable",
+                "graphs/planning/graph.py": "portable",
+                "graphs/planning/models.py": "portable",
+                "graphs/planning/preflight.py": "portable",
+                "graphs/planning/request.py": "portable",
+                "graphs/planning/routing.py": "portable",
+                "graphs/planning/save_steps.py": "portable",
+                "graphs/planning/start_steps.py": "portable",
+                "graphs/planning/state.py": "portable",
+                "graphs/planning/workspace.py": "portable",
+                "persistence/checkpointer.py": "portable",
+                "graphs/build_run/__init__.py": "portable",
+                "graphs/build_run/api.py": "portable",
+                "graphs/build_run/author_steps.py": "portable",
+                "graphs/build_run/delivery_steps.py": "portable",
+                "graphs/build_run/drive.py": "portable",
+                "graphs/build_run/finish_steps.py": "portable",
+                "graphs/build_run/gate_steps.py": "portable",
+                "graphs/build_run/graph.py": "portable",
+                "graphs/build_run/models.py": "portable",
+                "graphs/build_run/preflight.py": "portable",
+                "graphs/build_run/request.py": "portable",
+                "graphs/build_run/scripts.py": "portable",
+                "graphs/build_run/state.py": "portable",
+                "graphs/build_run/tree.py": "portable",
+                "interaction/__init__.py": "portable",
+                "interaction/core.py": "portable"
+            }
+        },
         "standalone-agent-launchers": {
             "live_dir": "templates/bin",
             "template_dir": "templates/bin",
@@ -132,6 +179,57 @@
                 "standalone_agent":  "portable"
             }
         },
+        "standalone-planning-validators": {
+            "_comment": "DK-700a-5-x ships the product-truth validators and the schemas the planning roles are checked against.",
+            "live_dir": "docs/product-truth",
+            "template_dir": "docs/product-truth",
+            "items": {
+                "scripts/apply_flow_backlinks.py": "portable",
+                "scripts/generate_product_truth.py": "portable",
+                "scripts/product_ownership.py": "portable",
+                "scripts/product_truth_bounds.py": "portable",
+                "scripts/product_truth_checks.py": "portable",
+                "scripts/product_truth_contract_policy.py": "portable",
+                "scripts/product_truth_contract_render.py": "portable",
+                "scripts/product_truth_contract_sources.py": "portable",
+                "scripts/product_truth_contracts.py": "portable",
+                "scripts/product_truth_dependencies.py": "portable",
+                "scripts/product_truth_derivations.py": "portable",
+                "scripts/product_truth_descriptions.py": "portable",
+                "scripts/product_truth_drift_checks.py": "portable",
+                "scripts/product_truth_example_checks.py": "portable",
+                "scripts/product_truth_flow_fields.py": "portable",
+                "scripts/product_truth_index_checks.py": "portable",
+                "scripts/product_truth_label_checks.py": "portable",
+                "scripts/product_truth_outcome.py": "portable",
+                "scripts/product_truth_shapes.py": "portable",
+                "scripts/product_truth_text.py": "portable",
+                "scripts/product_truth_trigger_scope.py": "portable",
+                "scripts/universal_rule_check.py": "portable",
+                "scripts/validate_product_truth.py": "portable",
+                "schemas/ac-triage-output.schema.json": "portable",
+                "schemas/pt-classifier-output.schema.json": "portable",
+                "schemas/design-prepass-report.schema.json": "portable",
+                "schemas/flow.schema.json": "portable",
+                "schemas/mock-data.schema.json": "portable",
+                "schemas/mockup.schema.json": "portable",
+                "schemas/standalone-planning-assignment.schema.json": "portable",
+                "schemas/standalone-planning-input.schema.json": "portable",
+                "schemas/standalone-planning-output.schema.json": "portable",
+                "schemas/standalone-planning-handoff.schema.json": "portable"
+            }
+        },
+        "standalone-review-contracts": {
+            "_comment": "DK-700a-5: the schemas of pr-reviewer and test-breaker.",
+            "live_dir": "docs/product-truth",
+            "template_dir": "docs/product-truth",
+            "items": {
+                "schemas/standalone-review-assignment.schema.json": "portable",
+                "schemas/standalone-review-input.schema.json": "portable",
+                "schemas/standalone-review-verdict.schema.json": "portable",
+                "schemas/standalone-wrong-version-reply.schema.json": "portable"
+            }
+        },
         "standalone-run-list": {
             "_comment": "DK-900e-2 ships the run list and status, file by file, through the same standalone phase.",
             "live_dir": "kernel",
@@ -140,12 +238,25 @@
                 "graphs/__init__.py": "portable",
                 "graphs/cli.py": "portable",
                 "graphs/record_fields.py": "portable",
+                "graphs/routes.py": "portable",
+                "graphs/worker.py": "portable",
+                "graphs/model_step.py": "portable",
+                "graphs/model_step_settings.py": "portable",
+                "graphs/model_steps.json": "portable",
                 "graphs/run_facts.py": "portable",
                 "graphs/run_history.py": "portable",
                 "graphs/run_control.py": "portable",
                 "graphs/run_states.json": "portable",
                 "graphs/run_workspaces.py": "portable",
                 "graphs/runtime.py": "portable",
+                "graphs/answering/__init__.py": "portable",
+                "graphs/answering/commands.py": "portable",
+                "graphs/answering/continuation.py": "portable",
+                "graphs/answering/dialogue.py": "portable",
+                "graphs/answering/operations.py": "portable",
+                "graphs/answering/waiting.py": "portable",
+                "interaction/channel_proof.py": "portable",
+                "interaction/os_user.py": "portable",
                 "persistence/__init__.py": "portable",
                 "persistence/base.py": "portable",
                 "persistence/fsutil.py": "portable",
@@ -153,6 +264,34 @@
                 "observability/__init__.py": "portable",
                 "observability/correlation.py": "portable",
                 "observability/tracer.py": "portable"
+            }
+        },
+        "standalone-planning-contract-modules": {
+            "_comment": "DK-700a-5-x: what the product-truth model contracts import, and the deny rules' matcher.",
+            "live_dir": "kernel",
+            "template_dir": "kernel",
+            "items": {
+                "memory/__init__.py": "portable",
+                "memory/index.py": "portable",
+                "memory/models.py": "portable",
+                "memory/port.py": "portable",
+                "memory/record_sections.py": "portable",
+                "providers/__init__.py": "portable",
+                "providers/base.py": "portable",
+                "providers/fakes.py": "portable",
+                "observability/deny_globs.py": "portable"
+            }
+        },
+        "standalone-planning-knowledge-models": {
+            "_comment": "DK-700a-5-x: the knowledge models named by product-truth contracts.",
+            "live_dir": "knowledge",
+            "template_dir": "knowledge",
+            "items": {
+                "__init__.py": "portable",
+                "answer_models.py": "portable",
+                "contracts.py": "portable",
+                "errors.py": "portable",
+                "query_models.py": "portable"
             }
         }
     }

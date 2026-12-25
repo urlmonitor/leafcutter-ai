@@ -28,6 +28,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as gitfx
 
@@ -56,7 +57,8 @@ _FIX = _BASE.replace("if refresh_due:", "if refresh_due and retry_due:")
 _HEADER = '''\
 import hashlib, json, os, subprocess, sys, time
 from pathlib import Path
-WORK, GITDIR, RUNLOG, PROBE, MARKER = @CONSTS@
+GITDIR, RUNLOG, PROBE, MARKER = @CONSTS@
+WORK = str(Path(__file__).resolve().parents[1])  # the tree this test file lies in
 ASWRITTEN_SHA = @SHA@
 sys.path.insert(0, WORK)
 import refresh_config as _rc_mod
@@ -189,7 +191,7 @@ def build_sandbox(root: Path, *, tests=("T1", "T2", "T3", "T4"), t1_must_catch=(
     state.mkdir(parents=True, exist_ok=True)
     probe, runlog, marker = state / "probe.jsonl", state / "runlog.jsonl", state / "release.marker"
     digest = hashlib.sha256(final.encode("utf-8")).hexdigest()
-    consts = repr((str(work), str(work / ".git"), str(runlog), str(probe), str(marker)))
+    consts = repr((str(work / ".git"), str(runlog), str(probe), str(marker)))
     header = _HEADER.replace("@CONSTS@", consts).replace("@SHA@", repr(digest))
     fx = work / "fx_tests"
     body = [header]
@@ -260,8 +262,14 @@ def run_runner(sb: Sandbox, *, timeout_env: str | None = None, ac_ids: str = AC_
     return proc, parse_json(proc)
 
 
-def run_recover(sb: Sandbox):
-    proc = subprocess.run(runner_cmd(sb, "recover"), cwd=sb.work, capture_output=True, text=True,
+class HasWork(Protocol):
+    """Any sandbox with a work tree: all the recover step needs."""
+
+    work: Path
+
+
+def run_recover(sb: HasWork):
+    proc = subprocess.run([sys.executable, str(RUNNER), "recover"], cwd=sb.work, capture_output=True, text=True,
                           timeout=120, env=_env())
     return proc, parse_json(proc)
 
@@ -344,7 +352,8 @@ def kill_tree(proc: subprocess.Popen) -> None:
 
 
 def start_runner_until_altered(sb: Sandbox, limit: float = 150.0) -> subprocess.Popen:
-    """Start ``run`` in the background; return once refresh_config.py differs from as-written."""
+    """Start ``run`` in the background; return once a fixture test ran under the wrong version
+    (in the throwaway copy: the workspace file is never altered, TQ-500g-1-xxvii)."""
     log = (sb.root / "state" / "runner.log").open("w")
     proc = subprocess.Popen(runner_cmd(sb), cwd=sb.work, stdout=log, stderr=log, env=_env(),
                             start_new_session=sys.platform != "win32")
@@ -353,12 +362,9 @@ def start_runner_until_altered(sb: Sandbox, limit: float = 150.0) -> subprocess.
         if proc.poll() is not None:
             msg = f"runner exited ({proc.returncode}) before the file was ever altered"
             raise AssertionError(msg)
-        try:
-            if sb.target.read_bytes() != sb.as_written:
-                return proc
-        except OSError:
-            pass
+        if sb.runlog.exists() and '"altered": true' in sb.runlog.read_text(encoding="utf-8"):
+            return proc
         time.sleep(0.05)
     kill_tree(proc)
-    msg = "refresh_config.py was never altered while the runner ran"
+    msg = "no test ran under the wrong version while the runner ran"
     raise AssertionError(msg)

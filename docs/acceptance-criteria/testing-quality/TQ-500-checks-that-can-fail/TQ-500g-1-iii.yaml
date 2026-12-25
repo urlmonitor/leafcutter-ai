@@ -13,22 +13,31 @@ priority: high
 roadmap_phase: phase_1
 criteria: |
   Given a wrong-version run for requirement TQ-9101 has altered
-    refresh_config.py to "drop the retry_due condition", and a copy of the
-    code as written was taken before the alteration,
+    refresh_config.py to "drop the retry_due condition" in the throwaway copy
+    outside the workspace, and an as-written copy of that file was taken before
+    the alteration,
   When the run is cut short in one of three ways —
       X1: the tests exceed the run's time limit,
       X2: the test process crashes,
       X3: the drive is stopped between the alteration and the put-back, and
           is later resumed,
-  Then for X1 and X2 refresh_config.py is put back from the copy and compared
-      with it byte for byte before anything else happens,
-    And for X3 the resumed drive first compares refresh_config.py with the
-      copy, and puts it back when they differ, before any other step,
+  Then in all three ways refresh_config.py in the workspace is byte for byte
+      the code as written, without any put-back,
+    And for X1 and X2 refresh_config.py in the throwaway copy is put back from
+      the as-written copy and compared with it byte for byte before anything
+      else happens,
+    And for X3 the next run or the recovery step, whichever the resumed drive
+      makes first, removes the throwaway copy that was left behind, before any
+      other step,
+    And when a run of the older version, which altered the workspace itself,
+      left refresh_config.py altered there, that same first step compares it
+      with the as-written copy named in that run's journal, and puts it back
+      when they differ, before any other step,
     And the cut-short run's result is reported as not run, never as caught
       and never as survived,
-    And when the file still differs from the copy after the put-back, the
-      drive stops, says that the code may still be altered, and names where
-      the copy of the code as written is kept,
+    And when the file still differs from the as-written copy after a put-back,
+      in the throwaway copy or in the workspace, the drive stops, says that the
+      code may still be altered, and names where the as-written copy is kept,
     And no step of the alter-and-put-back cycle uses the repository's shared
       stash, and no file other than refresh_config.py changes.
 depends_on:
@@ -124,7 +133,7 @@ test_rationale: Being cut short is simulated with a pytest double at the runner'
 origin_agent: business-analyst
 created: 2026-09-28
 amended_by:
-- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built. The runner alters the workspace file in place today and puts it back, which is what these criteria describe. The user decided on 2026-12-22 that altered code runs only in a throwaway copy outside the workspace. X1, X2 and X3 then need no put-back of workspace files; a cut-short run is still reported as not run, and code left altered by an older run is still put back by the recovery step. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords them and their tests."
+- reason: "Superseded in part by TQ-500g-1-xxvii once that AC is built. The runner alters the workspace file in place today and puts it back, which is what these criteria describe. The user decided on 2026-12-22 that altered code runs only in a throwaway copy outside the workspace. X1, X2 and X3 then need no put-back of workspace files; a cut-short run is still reported as not run, and code left altered by an older run is still put back by the recovery step. Criteria are left as they are until then; the change that builds TQ-500g-1-xxvii rewords them and their tests. Reworded on 2026-12-25 in that change: X1, X2 and X3 now describe the throwaway copy, and the put-back of code left altered by the older version is a clause of its own."
   date: '2026-12-22'
   by: business-analyst
   directed_by: "/plan-feature request of 2026-12-22, user decision (b) as quoted there; confirmed by the user at the BA gate on 2026-12-22"

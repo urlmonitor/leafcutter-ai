@@ -4,7 +4,7 @@ description: "Set up credentials, start a run from the command line, answer the 
 type: how-to
 status: active
 created: 2026-10-01
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 components:
   - decision_kernel
 related_docs:
@@ -30,7 +30,7 @@ pauses whenever it needs host work or a human answer. You drive it with `python 
 - Python 3.13 or newer and the dev dependencies (`pip install -r requirements-dev.txt`).
 - A Jev API key. Langfuse keys are optional: without them runs still work and
   `trace_refs.observability` reports `degraded`.
-- You are in the leafcutter-ai checkout. The kernel is not shipped to adopter projects.
+- You are in the leafcutter-ai checkout. Adopter installs get the run packages (no scheduler); there, `pip install -r .leafcutter/requirements-standalone-graph.txt`.
 
 ## Steps
 
@@ -80,9 +80,9 @@ never the caller's cwd. A run started from one directory can be resumed from any
 
 #### See your runs in the run list and in Atlas
 
-`leafcutter list` and the Atlas page `/runs` read the project's log location. Set `LEAFCUTTER_KERNEL_RUN_ROOT`
-to what `python .leafcutter/scripts/knowledge/sink_resolution.py --print-location root` prints, and every new
-run appears in both. Older runs stay unlisted in the old run root; continue a waiting one with the old setting.
+`leafcutter list` and the Atlas page `/runs` read the project's log location. `leafcutter run <route> [<subject-id>...] [--request FILE] [--workspace DIR]` starts a run there in its own process and answers at once with its id; `build-feature` answers `route_unavailable` until its graph ships. A run that waits for you: [`leafcutter answer`](answer-or-cancel-a-waiting-run.md).
+A run whose process was killed keeps saying `running`, and the recorded starting channel proves nothing. To list `python -m kernel` runs too, set `LEAFCUTTER_KERNEL_RUN_ROOT` to what `python .leafcutter/scripts/knowledge/sink_resolution.py --print-location root` prints.
+Older runs stay unlisted in the old run root; continue a waiting one with the old setting.
 
 When you run the kernel from a host, put `-P` after the interpreter (`PYTHONPATH=<repo> python -P -m kernel ...`).
 Without it `python -m kernel` puts the current directory first on `sys.path`, so a shell sitting in

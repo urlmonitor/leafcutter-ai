@@ -163,7 +163,7 @@ def test_page_lists_every_input_the_real_parser_accepts():
     # catches: a page that omits an option the parser accepts, names one it does not, or gives no purpose.
     text = PAGE.read_text(encoding="utf-8")
     options = parser_options()
-    assert options == {"--workspace", "--title", "--title-file", "--body-file", "--base"}, options
+    assert options == {"--workspace", "--title", "--title-file", "--body-file", "--base", "--expect-head"}, options
     assert input_problems(text, options) == []
     renamed = text.replace("| `--base BRANCH` |", "| `--basis BRANCH` |")
     assert any("--base:" in p and "not listed" in p for p in input_problems(renamed, options))

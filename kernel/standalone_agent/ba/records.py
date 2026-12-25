@@ -156,7 +156,7 @@ def render_proposals(
     created = _today()
     step_ac_ids: dict[str, str] = {}
     proposals: list[Proposal] = []
-    counter = 0
+    counter = parent.last_child
 
     for node_id in nodes:
         node = flow_ctx.nodes[node_id]

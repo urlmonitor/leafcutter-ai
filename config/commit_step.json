@@ -18,6 +18,9 @@
     "skip_request_ignored": [],
     "run": null,
     "ac_id": null,
+    "operation": null,
+    "missing_paths": [],
+    "unresolved_paths": [],
     "answer_version": null
   },
   "reason_codes": {
@@ -33,7 +36,9 @@
       "policy_protected_branch",
       "policy_detached_head",
       "policy_unattributed_supervised_call",
-      "policy_unknown_option"
+      "policy_unknown_option",
+      "policy_operation_paths_missing",
+      "policy_operation_unresolved"
     ],
     "step": [
       "step_index_locked",
@@ -41,7 +46,8 @@
       "step_config_unreadable",
       "step_parent_resolver_unavailable",
       "step_serialisation_unavailable",
-      "step_timed_out"
+      "step_timed_out",
+      "step_operation_unreadable"
     ],
     "check": [
       "check_failed",

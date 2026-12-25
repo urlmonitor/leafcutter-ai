@@ -1,7 +1,7 @@
 """
 MODULE: kernel.graphs.run_control
 GOAL: The run command's operations: the one command table, the run list, the status of one run
-    and the where-to-answer block.
+    and the where-to-answer block. Starting a run is kernel.graphs.worker's.
 BUSINESS CONTEXT: DK-900e-2. An agent session, Atlas and a terminal must receive the same runs in
     the same state, read from the runs' own records without starting a step or calling a model.
 ARCHITECTURE: Reads run-store files only (never checkpoints.sqlite, never LangGraph). The run root
@@ -34,7 +34,23 @@ _QUERY_TIMEOUT_SECONDS = 60
 COMMANDS: dict[str, dict[str, Any]] = {
     "list": {"help": "List every run of this project.", "arguments": []},
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
+    "run": {"help": "Start a run in its own process.", "arguments": [
+        "<route>", "[<subject-id>...]", "[--request FILE]", "[--workspace DIR]",
+        "[--started-via atlas]"]},
+    "answer": {"help": "Answer a waiting run at your terminal.", "arguments": []},
+    "submit": {"help": "Submit a proven answer (JSON on stdin).", "arguments": [
+        "<run-id>", "<interaction-id>", "<state-revision>", "[--channel atlas|terminal]",
+        "[--proof HEX]"]},
+    "cancel": {"help": "Cancel a waiting run.", "arguments": [
+        "<run-id>", "[--channel atlas|terminal]", "[--proof HEX]"]},
 }
+
+# Set by the host CLI in the processes it starts. CLAUDECODE: code.claude.com/docs/en/env-vars.
+# CODEX_THREAD_ID: openai/codex, codex-rs/protocol/src/shell_environment.rs.
+HOST_CLI_MARKERS = ("CLAUDECODE", "CODEX_THREAD_ID")
+ATLAS_START_ARGUMENTS = ("--started-via", "atlas")
+# Run ids of routes (gr-), of workflow runs (wf_) and of decision runs (run-); use fullmatch.
+RUN_ID_PATTERN = r"gr-[a-z]+(?:-[a-z]+)*-[0-9]+|wf_[0-9a-f]+-[0-9]+|run-[0-9a-f]+"
 
 _CLOSING_EVENT = "interaction.repair_exhausted"
 _NOT_WAITING = ("completed", "cancelled")
@@ -43,11 +59,12 @@ _NOT_WAITING = ("completed", "cancelled")
 class Refusal(Exception):
     """A command that cannot be served: a stable reason code and words for it."""
 
-    def __init__(self, code: str, text: str) -> None:
-        """Keep the code and text of the refusal."""
+    def __init__(self, code: str, text: str, **details: Any) -> None:
+        """Keep the code and text of the refusal and what else its reason names."""
         super().__init__(text)
         self.code = code
         self.text = text
+        self.details = details
 
 
 def atlas_can_answer(install_root: Path, run_id: str) -> bool:
@@ -55,9 +72,14 @@ def atlas_can_answer(install_root: Path, run_id: str) -> bool:
     return False
 
 
-def where_to_answer(install_root: Path, run_id: str) -> dict[str, Any]:
-    """Build the one where-to-answer block for a run that waits for a person."""
-    if "answer" not in COMMANDS:
+def where_to_answer(
+    install_root: Path, run_id: str, *, decision: bool = False
+) -> dict[str, Any]:
+    """Build the one where-to-answer block for a run that waits for a person.
+
+    A decision run names no place: `answer` cannot take its answer yet (DK-1000c-1).
+    """
+    if "answer" not in COMMANDS or decision:
         return {"terminal": None, "atlas": None, "reason": {
             "code": "no_terminal_answer_command",
             "text": "This install has no terminal answer command."}}
@@ -103,9 +125,9 @@ def _state_of(record: RunRecord) -> str:
 
 
 def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
-    """Return why a run is failed, or None for every other state."""
+    """Return why a run is failed, or else how it says it ended, if it says so."""
     if state != "failed":
-        return None
+        return record.end_reason.model_dump(include={"code", "text"}) if record.end_reason else None
     failure = record.failure
     if failure is None:
         raw = record.status.value
@@ -154,7 +176,7 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
     fields: dict[str, Any] = {
         "name": record.name or record.run_id, "run_kind": record.run_kind,
         "started_at": run_facts.iso(record.created_at),
-        "branch": first_branch(workspaces), "workspaces": workspaces}
+        "branch": first_branch(workspaces) or record.branch, "workspaces": workspaces}
     if not facts.is_decision:
         state = _state_of(record)
         return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
@@ -217,7 +239,8 @@ def _step(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return {"node_id": data["node_id"], "node_kind": data.get("node_kind"),
-                "attempt": path.parent.name, "outcome": data["outcome"]}
+                "attempt": path.parent.name, "outcome": data["outcome"],
+                "seq": data.get("seq", 0)}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         logger.warning("cannot read step record %s: %s", path, exc)
         return {"node_id": node_id, "node_kind": None, "attempt": path.parent.name,
@@ -228,7 +251,8 @@ def _steps(run_dir: Path) -> list[dict[str, Any]]:
     """Return the step-run records of a run in the order they were written."""
     paths = sorted(run_dir.glob("*/attempt-*/result.json"),
                    key=lambda p: (p.stat().st_mtime_ns, p.as_posix()))
-    return [_step(path) for path in paths]
+    steps = sorted((_step(path) for path in paths), key=lambda step: step.get("seq", 0))
+    return [{key: value for key, value in step.items() if key != "seq"} for step in steps]
 
 
 def _pending(store: FileRunStore, run_id: str) -> list[dict[str, Any]]:
@@ -283,7 +307,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
         for item in detail["pending_interactions"])
     return {**answer, **detail, "failure": _failure_block(facts.record),
             "last_status_change": _last_change(facts.record),
-            "where_to_answer": where_to_answer(install_root, run_id) if waits else None}
+            "where_to_answer": where_to_answer(
+                install_root, run_id, decision=facts.is_decision) if waits else None}
 
 
 # ====================================================================
@@ -291,6 +316,10 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
+# - 2026-12-25 [python-coder]: answer, submit and cancel entries; a decision run names no
+#   answer place. (#DK-900f-1)
+# - 2026-12-25 [python-coder]: The `run` entry, the host-CLI markers, the Atlas arguments and
+#   the run-id pattern. (#DK-900e-1)
 # - 2026-12-24 [python-coder]: status gives the recorded last status change. (#BO-4600g-2)
 # - 2026-12-24 [python-coder]: Decision runs give name, waiting party, times, reason and
 #   history; every run directory is listed, a broken one as unreadable. (#DK-900e-2-iv)
