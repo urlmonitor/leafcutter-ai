@@ -977,14 +977,20 @@ jobs:
     # — with a clean index they validate NOTHING and exit 0. In a CI checkout
     # the PR's files are committed, not staged, so `git add` is a no-op and
     # invoking the hooks with file arguments silently checks nothing. Moving
-    # HEAD back to the base ref makes exactly the PR's added/modified files
+    # HEAD back to the base makes exactly the PR's added/modified files
     # appear staged; the working tree is untouched. Verified both ways: with
     # the reset a deliberately malformed record fails the job, without it the
     # same record passes.
+    #
+    # THE BASE IS HEAD^1, NOT origin/<base> (ACS-100a-6). The checkout is the
+    # pull request's merge commit, made when the event fired. Its first parent
+    # is the base it was merged into. origin/<base> is the base at run time:
+    # on a queued or re-run job it may already hold a repair the merge commit
+    # lacks, and the gap would be charged to this pull request.
     steps:
       - uses: actions/checkout@v4
         with:
-          # Full history required so the base ref is reachable for the reset.
+          # Full history, so the merge commit's parents are present for the reset.
           fetch-depth: 0
 
       - name: Set up Python
@@ -1003,8 +1009,8 @@ jobs:
 
       - name: Stage the PR's changes so the guardians can see them
         run: |
-          git fetch --no-tags origin "${{ github.base_ref }}"
-          git reset --soft "origin/${{ github.base_ref }}"
+          git rev-parse -q --verify HEAD^2 >/dev/null || { echo "FATAL: HEAD is not the pull request's merge commit" >&2; exit 1; }
+          git reset --soft HEAD^1
 
       - name: Check AC store (PR — changed records only)
         # Run through pre-commit rather than calling the scripts directly, so
@@ -1018,6 +1024,7 @@ jobs:
           pre-commit run check-ac-parent-covered-by
           pre-commit run check-ac-circular-deps
           pre-commit run check-ac-pattern-refs
+          pre-commit run check-ac-dangling-refs
 
   ac-store-valid-whole-store:
     name: AC store valid (whole store, push to main)
@@ -1121,6 +1128,7 @@ jobs:
           pre-commit run check-ac-parent-covered-by >> /tmp/ac-whole-store.txt 2>&1 || true
           pre-commit run check-ac-circular-deps    >> /tmp/ac-whole-store.txt 2>&1 || true
           pre-commit run check-ac-pattern-refs     >> /tmp/ac-whole-store.txt 2>&1 || true
+          pre-commit run check-ac-dangling-refs    >> /tmp/ac-whole-store.txt 2>&1 || true
 
       # Groups findings by the component that owns them and states one
       # finishable ask, because a 512-line dump is scrolled past rather than

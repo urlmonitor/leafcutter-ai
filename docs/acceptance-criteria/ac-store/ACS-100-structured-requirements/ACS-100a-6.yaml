@@ -8,7 +8,7 @@ component: ac-store
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   A reference is an AC ID in depends_on or in expects_from.ac_id. It is missing
   when no record in the AC store has that ID once the change is applied.
@@ -63,7 +63,7 @@ estimated_complexity: L
 package_surface: true
 declared_files:
   - path: templates/scripts/commit_guardian/check_ac_dangling_refs.py
-    state: to_be_created
+    state: existing
   - path: templates/scripts/commit_guardian/commit_guardian.json
     state: existing
   - path: templates/scripts/commit_guardian/README.md
@@ -75,6 +75,10 @@ declared_files:
   - path: unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py
     state: existing
   - path: docs/explanation/traceability-guardrails.md
+    state: existing
+  - path: scripts/ac_store/whole_store_report.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_ac_reference_fields.py
     state: existing
 it_requirements:
   config_schema_fragment:
@@ -110,7 +114,7 @@ it_requirements:
     - "MERGES WITHOUT CONFLICT: git merge does not run the pre-commit hook when it creates the merge commit itself, and no pre-merge-commit hook is installed. There the pull request job is the only check that blocks."
     - "CHANGE SET: take it from the shared derivation in _authored_change.py (ADR-038), not from a private diff."
     - "TIME: at most 15 seconds of its own run time for about 6,600 records on a loaded Windows machine, and at most 5 seconds when no record changed. Measured 2026-12-25 for index plus HEAD, read as git objects: 3.5 to 3.9 seconds when only id, depends_on and expects_from are parsed, 56 seconds when every record is parsed completely with the strict YAML loader."
-    - "NO FALSE PASS: if git fails, or a record's id or reference fields cannot be read, the check reports could_not_check in the check_outcome.py vocabulary, names the cause and exits non-zero. A project without an AC store passes at once. docs/acceptance-criteria/index.yaml is the component registry and has no id; it is not a record and must not cause could_not_check."
+    - "NO FALSE PASS: if git fails, or a record's id or reference fields cannot be read, the check reports could_not_check in the check_outcome.py vocabulary, names the cause and exits non-zero. A project without an AC store passes at once. docs/acceptance-criteria/index.yaml is the component registry and has no id; it is not a record and must not cause could_not_check. Only the staged store has to be readable: an unreadable record in a parent excuses no gap that may name it, and does not block its own repair. A staged record whose content is in no parent is loaded whole with the YAML loader, so broken YAML anywhere in it ends in could_not_check; only when no parent holds any record (the whole-store job's empty base commit) are all records read by their three fields."
     - "MESSAGE: one line per missing reference, starting with two spaces and the repo-relative path of the referencing record, then a colon, the field and the missing ID. scripts/ac_store/whole_store_report.py counts only lines of this form. Commit, pull request and push runs print the same text."
     - "PULL REQUEST: add the hook to the required job AC store valid (ac-store-valid in ci.yml), which stages the pull request's result against its base."
     - "PUSH TO MAIN: add it to ac-store-valid-whole-store as well; test_acs200h requires both jobs to run the same hooks. This job reports two pull requests that break each other only after both are merged, and it does not block."
@@ -152,6 +156,8 @@ test_spec:
   convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
   must_catch:
   - the gate always allows
+  - an unreadable parent record's id is not counted as having existed, so deleting that record while another
+    record holding an old reference to it stays passes as an old gap
   - drop the refuse-when-the-referencing-record-was-added-or-edited condition
   - drop the refuse-when-the-reference-was-not-missing-before condition
 - name: test_added_or_edited_reference_to_a_missing_record_names_id_field_and_file
@@ -181,9 +187,9 @@ test_spec:
   framework: pytest
   type: integration
   angle: boundary
-  description: 'Record X has two untouched referencing records (one depends_on, one expects_from). Subtests:
+  description: 'Record X has two untouched referencing records (one depends_on, one expects_from) and a third inherits its depends_on through a top-level merge key. Subtests:
     X''s file only deleted; X''s id changed inside the unmoved file; X''s file moved with git mv and its
-    id changed. Each exits non-zero and names X and both referencing paths.'
+    id changed. Each exits non-zero and names X and all three referencing paths.'
   proves_clause: the message names X and every record that still references it
   code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
   to_be_created: true
@@ -194,6 +200,8 @@ test_spec:
   - a record is identified by its file name instead of its id field
   - reporting stops after the first referencing record
   - only records changed by the commit are scanned for references
+  - a record with a top-level merge key is judged from its own depends_on and expects_from lines only, so
+    an inherited reference is missed
 - name: test_allowed_changes_pass
   target_dir: unit_tests/commit_guardian/
   framework: pytest
@@ -216,6 +224,7 @@ test_spec:
   - a file moved with identical content counts as an edited record
   - a repository without an AC store ends in could_not_check
   - docs/acceptance-criteria/index.yaml is treated as a record with an unreadable id and ends in could_not_check
+  - an unreadable record in a parent commit ends in could_not_check, so the commit that repairs it is blocked
 - name: test_merge_is_judged_on_the_combined_store_against_every_parent
   target_dir: unit_tests/commit_guardian/
   framework: pytest
@@ -274,6 +283,10 @@ test_spec:
   - a record whose YAML cannot be read is skipped and the check passes
   - a record without a readable id is skipped and the check passes
   - a failing git command is treated as an empty store and the check passes
+  - the reader for plain field shapes accepts a quoted contract that is never closed, so an unreadable
+    unchanged record passes
+  - the whole-store report says the store passes although a hook ended in could_not_check
+  - an added or edited record is read only from its cut-out fields, so broken YAML elsewhere in it passes
 - name: test_deletion_only_commit_is_refused_through_pre_commit
   target_dir: unit_tests/commit_guardian/
   framework: pytest
@@ -308,6 +321,8 @@ test_spec:
   must_catch:
   - the check inspects the last commit instead of the index against HEAD
   - when HEAD is an empty commit, existing gaps count as missing before and nothing is reported
+  - the pull request job stages against origin/<base> as it is at run time instead of HEAD^1, so a gap repaired
+    on the base after the merge commit was made refuses the pull request
 - name: test_dangling_refs_hook_runs_in_both_ac_store_jobs
   target_dir: unit_tests/build_guards/
   framework: pytest
@@ -401,6 +416,20 @@ file_findings:
     of the commit being made, merges included, which this check must also do (its fall-back to HEAD on
     error must not be copied, since this check reports could_not_check)
   decision: null
+- file: scripts/ac_store/whole_store_report.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It turns the push job's hook output into the verdict a reader sees, so it must not call the store
+    passed when a hook ended in could_not_check
+  decision: null
+- file: templates/scripts/commit_guardian/_ac_reference_fields.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the plain shapes of the three fields without a YAML parser, and must give the YAML
+    loader's answer or none, so that the check stays inside its time budget without changing a verdict
+  decision: null
 file_findings_opened_files:
 - .github/workflows/ci.yml
 - templates/scripts/commit_guardian/commit_guardian.json
@@ -409,6 +438,8 @@ file_findings_opened_files:
 - templates/scripts/commit_guardian/README.md
 - docs/explanation/traceability-guardrails.md
 - templates/scripts/commit_guardian/_ac_governance_baseline.py
+- scripts/ac_store/whole_store_report.py
+- templates/scripts/commit_guardian/_ac_reference_fields.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst-v3
@@ -428,10 +459,14 @@ amended_by:
   - reason: "approved by the user with priority high, including the additional report on pushes to main. Criteria as amended on 2026-12-25."
     date: '2026-12-26'
     by: BrainCandy
+  - reason: "review findings: declared whole_store_report.py, added one must_catch per finding, and said in the constraints that only the staged store has to be readable. Criteria, title, readiness and priority unchanged."
+    date: '2026-12-26'
+    by: python-coder
 superseded_by: null
 covered_by: []
-implemented_by: []
-# NOTE: not implemented yet. check_ac_limits.py handles count limits only;
-# this rule gets its own hook, check_ac_dangling_refs.py (see it_requirements).
+implemented_by:
+  - templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  - templates/scripts/commit_guardian/_ac_reference_fields.py
+  - scripts/ac_store/whole_store_report.py
 change_target: code
 risk_surface: contract_boundary
