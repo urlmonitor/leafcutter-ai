@@ -126,12 +126,15 @@ def run(
                             model_called=called, usage=getattr(exc, "usage", ())) from exc
         finally:  # no draft stays where a gate or hook would scan it
             _collect(env, workspace, node, attempt)
+    else:  # its process may have died between saving the result and moving the drafts
+        _collect(env, workspace, node, attempt)
     return dict((done.output or {}).get("payload") or {})
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: An adopted step's drafts are moved too. (#DK-900f-2)
 # - 2026-12-25 12:00 [python-coder]: Model-step call of the build route; drafts leave the workspace
 #   at once. (#DK-900b-1)
 # - 2026-12-25 15:00 [python-coder]: A step asked again replayed the checkpointed answer.

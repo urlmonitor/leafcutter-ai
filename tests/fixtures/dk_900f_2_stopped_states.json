@@ -1,0 +1,8 @@
+[
+  {"status": "waiting_human", "code": "run_waits_for_answer", "names": "leafcutter answer"},
+  {"status": "waiting_host", "code": "run_waiting", "names": "leafcutter wait"},
+  {"status": "completed", "code": "run_completed", "names": "leafcutter result"},
+  {"status": "cancelled", "code": "run_cancelled", "names": "leafcutter result"},
+  {"status": "failed", "code": "run_not_restartable", "names": "leafcutter result"},
+  {"status": "blocked", "code": "run_not_restartable", "names": "leafcutter result"}
+]

@@ -73,6 +73,10 @@ _REQUIRED = {
     # wait and result, which the command surface imports (DK-900e-3, DK-900e-5).
     *(f"kernel/graphs/following/{name}.py" for name in ("__init__", "look", "result", "wait")),
     "kernel/graphs/record_fields.py",
+    # resume, and the run's locks that status and wait read (DK-900f-2).
+    *(f"kernel/graphs/resuming/{name}.py" for name in (
+        "__init__", "command", "continuation", "fingerprint", "handover", "launch", "liveness",
+        "workspace")),
     # Starting a run in its own process (DK-900e-1).
     "kernel/graphs/routes.py",
     "kernel/graphs/worker.py",

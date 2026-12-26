@@ -42,10 +42,14 @@ def _committed(root: Path, commit: str) -> set[str]:
 
 
 def _earlier_commit(env: RunEnv, ledger: Ledger, root: Path) -> str | None:
-    """The commit an interrupted attempt of this run already made, if HEAD is it."""
+    """The commit an interrupted attempt of this run already made, if HEAD is it.
+
+    The attempt may have ended before the ledger moved to that commit (HEAD's parent is the
+    ledger's head) or after it (HEAD is the ledger's head); either way the commit names this run.
+    """
     now = head(root)
     parent = git_result(root, "rev-parse", "--verify", "--quiet", f"{now}^").stdout.strip()
-    made = (parent == ledger.head()
+    made = (ledger.head() in (parent, now)
             and f"run-id: {env.run_id}" in git(root, "log", "-1", "--format=%B", now)
             and _committed(root, now) <= set(ledger.owned()))
     return now if made else None
@@ -265,4 +269,5 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   catch-up merge, reached the pull request. (#DK-900b-1)
 # - 2026-12-26 [python-coder]: A notification only wakes the run; GitHub decides whether the
 #   pull request is merged or closed. (#DK-900b-1-i)
+# - 2026-12-26 [python-coder]: A commit the ledger already moved to is taken over too. (#DK-900f-2)
 # ====================================================================

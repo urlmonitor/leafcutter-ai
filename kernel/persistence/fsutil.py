@@ -219,14 +219,22 @@ def append_line(path: Path, line: str) -> None:
 
 
 def read_text_or_none(path: Path) -> str | None:
-    """Return the UTF-8 text of path, or None if it does not exist."""
-    try:
-        return path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
-    except OSError:
-        logger.exception("read of %s failed", path)
-        raise
+    """Return the UTF-8 text of path, or None if it does not exist.
+
+    Retried like _replace_with_retry: Windows denies a read while the file is being replaced.
+    """
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            return path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            if not isinstance(exc, PermissionError) or attempt == _REPLACE_ATTEMPTS - 1:
+                logger.exception("read of %s failed", path)
+                raise
+            logger.debug("read of %s denied, trying again: %s", path, exc)
+            time.sleep(0.02 * (attempt + 1))
+    return None
 
 
 def read_lines(path: Path) -> list[str]:
@@ -238,6 +246,7 @@ def read_lines(path: Path) -> list[str]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A read denied by a replace in progress is retried. (#DK-900f-2)
 # - 2026-10-01 20:00 [python-coder]: `file_lock` uses the OS file lock (msvcrt / flock) rather
 #   than an O_EXCL lock file: the OS drops it when its holder dies, so there is no stale-lock
 #   breaking race, and the wait is bounded by polling a non-blocking lock.

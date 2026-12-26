@@ -19,9 +19,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import HumanQuestion
 from kernel.graphs import run_facts
 from kernel.graphs.record_fields import DECISION, tables
+from kernel.graphs.resuming import liveness
 from kernel.graphs.run_history import history
 from kernel.graphs.run_list import priority, view
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
@@ -37,6 +39,8 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
     "wait": {"help": "Wait until a run needs someone or stops.", "arguments": ["run_id"]},
     "result": {"help": "Show a run's outcome and steps.", "arguments": ["run_id"]},
+    "resume": {"help": "Continue a stopped run from its last saved step.",
+               "arguments": ["run_id"]},
     "run": {"help": "Start a run in its own process.", "arguments": [
         "<route>", "[<subject-id>...]", "[--request FILE]", "[--workspace DIR]",
         "[--started-via atlas]"]},
@@ -139,20 +143,24 @@ def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
             "text": f"Step {failure.node} failed ({failure.kind}): {failure.remedy}"}
 
 
-def _resume_command(record: RunRecord) -> str | None:
-    """Return the command that continues a restartable failed run, if the table holds one."""
-    if record.failure is None or not record.failure.restartable or "resume" not in COMMANDS:
+def _resume_command(store: FileRunStore, record: RunRecord, *, dead: bool = False) -> str | None:
+    """Return the command that continues a restartable failed run or a dead one, if the table
+    holds one and the run has what a continue needs."""
+    failed = record.status is not RunStatus.RUNNING and record.failure is not None \
+        and record.failure.restartable
+    if not (failed or dead) or "resume" not in COMMANDS \
+            or not liveness.continuable(store, record):
         return None
     return f"leafcutter resume {record.run_id}"
 
 
-def failure_block(record: RunRecord) -> dict[str, Any] | None:
+def failure_block(store: FileRunStore, record: RunRecord) -> dict[str, Any] | None:
     """Return the open failure as `wait` and `result` show it: what `status` shows of it,
     with the resume command inside."""
     block = view.failure_block(record)
     if block is None:
         return None
-    return {**block, "resume_command": _resume_command(record)}
+    return {**block, "resume_command": _resume_command(store, record)}
 
 
 def _last_change(record: RunRecord) -> dict[str, Any] | None:
@@ -170,7 +178,7 @@ def _entry(run_id: str, **fields: Any) -> dict[str, Any]:
         "run_id": run_id, "name": run_id, "run_kind": None, "status": None,
         "waiting_for": None, "waiting_on": None, "started_at": None, "last_change_at": None,
         "reason": None, "markers": [], "branch": None, "workspaces": [],
-        "progress": None, "failure": None, "failed_leaf_count": None}
+        "progress": None, "failure": None, "failed_leaf_count": None, "process_alive": None}
     entry.update(fields)
     return entry
 
@@ -187,7 +195,8 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
         "failure": view.failure_flag(record)}
     if not facts.is_decision:
         state = _state_of(record)
-        fields.update(view.route_fields(record, state))
+        fields.update(view.route_fields(record, state),
+                      process_alive=liveness.alive(store, record))
         return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
                       last_change_at=run_facts.iso(record.updated_at))
     stand = run_facts.standing(facts)
@@ -326,12 +335,14 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
         return {**_unreadable(store, run_id, exc), "failure": None, "steps": [],
                 "current_step_id": None, "step_list": None, "resume_command": None,
                 "pending_interactions": [], "where_to_answer": None, "history": None,
-                "last_status_change": None}
+                "last_status_change": None, "can_continue": None}
     waits = answer["status"] == "waiting_human" and any(
         item.get("addressee", item.get("party")) == "person"
         for item in detail["pending_interactions"])
+    dead = answer["process_alive"] is False
+    command = _resume_command(store, facts.record, dead=dead)
     return {**answer, **detail, "failure": view.failure_block(facts.record),
-            "resume_command": _resume_command(facts.record),
+            "resume_command": command, "can_continue": command is not None,
             "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(
                 install_root, run_id, decision=facts.is_decision) if waits else None}
@@ -340,6 +351,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: No resume_command for a run that resume refuses. (#DK-900f-2)
+# - 2026-12-26 [python-coder]: resume, process_alive and can_continue. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: Name, progress, waiting line, priority and order in the list;
 #   status gives the whole recorded failure, with resume_command beside it. (#BO-4600f-1)
 #   (#BO-4600f-2)
