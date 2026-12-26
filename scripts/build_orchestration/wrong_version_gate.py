@@ -12,6 +12,10 @@ ARCHITECTURE: Public module with its own CLI. Calls ``wrong_version_writer.py wr
     ``wrong_version_runner.py run`` through their CLIs (subprocess, one JSON object each on
     stdout, their stderr passed through) and prints exactly one object
     ``{gate_passed, stopped_at: null|"sweep"|"write"|"pin", sweep, writer, verdict, pins}``
+    TQ-500g-1-xxviii: the first stderr line and the answer's ``statement`` say that the step runs
+    deliberately weakened copies of the code (``--statement`` accepts that text only and changes nothing);
+    ``prepared_versions`` names them and ``kept`` ``{reply, versions, error}`` says where the reply and they can be read,
+    or why they could not be kept (the gate then does not pass).
     (``pins`` is the writer's pin-step JSON, null when the pin step did not run; TQ-500g-1-xi: a failed pin
     write fails the gate). Exit 0 if and only if
     ``gate_passed``. One overall time limit (``--limit-seconds``, TQ-500g-1-xxiv) covers all steps: each
@@ -32,14 +36,19 @@ import sys
 import tempfile
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-import _wvg_guard as guard
-import _wvg_limits as limits
-import _wvg_progress as progress
-import _wvg_tree as tree
-import gate_verdict_records as gvr
+STATEMENT = "runs deliberately weakened copies of the code, to test the tests"
+if __name__ == "__main__":  # before the sibling imports, whose compile warnings would else be the first line
+    print(f"wrong-version gate: {STATEMENT}", file=sys.stderr, flush=True)
+
+import _wvg_guard as guard  # noqa: E402
+import _wvg_limits as limits  # noqa: E402
+import _wvg_progress as progress  # noqa: E402
+import _wvg_rounds as rounds  # noqa: E402
+import _wvg_tree as tree  # noqa: E402
+import gate_verdict_records as gvr  # noqa: E402
 
 _LOG = logging.getLogger("wrong_version_gate")
 _HERE = Path(__file__).resolve().parent
@@ -62,6 +71,8 @@ class _Overall:
     writer: dict | None = None
     verdict: dict | None = None
     record: tuple[Path, str] | None = None  # (test root, ticket key) whose verdict record the run writes
+    kept: dict = field(default_factory=lambda: {"reply": None, "versions": None, "error": None})
+    prepared: list = field(default_factory=list)  # the prepared wrong versions, without their text
 
 
 _OVERALL: list[_Overall] = []
@@ -111,6 +122,8 @@ def _parser() -> argparse.ArgumentParser:
     step.add_argument("--record", default=None, help="Ticket key; passed to the runner, which writes the record.")
     step.add_argument("--limit-seconds", type=int, default=limits.DEFAULT_LIMIT_SECONDS,
                       help="overall time limit of this command; a caller that waits must wait longer")
+    step.add_argument("--statement", choices=[STATEMENT], default=None,
+                      help="says in the command line what this step does; only this text, and it changes nothing")
     return parser
 
 
@@ -139,9 +152,12 @@ def _call(script: str, args: list[str], stdin: bytes | None) -> tuple[dict | Non
 def _shape(gate_passed: bool, stopped_at: str | None, writer: dict | None, verdict: dict | None,
            sweep: dict | None = None, pins: dict | None = None, timed_out: dict | None = None) -> dict:
     """Return the one JSON object this command prints (fixed key order)."""
+    overall = _OVERALL[0] if _OVERALL else None
     return {"gate_passed": gate_passed, "stopped_at": stopped_at, "sweep": sweep, "writer": writer, "verdict": verdict,
             "pins": pins, "outcome": "timed_out" if timed_out else "passed" if gate_passed else "refused",
-            "limit_seconds": _OVERALL[0].seconds if _OVERALL else limits.DEFAULT_LIMIT_SECONDS, "timed_out": timed_out}
+            "limit_seconds": overall.seconds if overall else limits.DEFAULT_LIMIT_SECONDS, "timed_out": timed_out,
+            "statement": STATEMENT, "prepared_versions": overall.prepared if overall else [],
+            "kept": overall.kept if overall else {"reply": None, "versions": None, "error": None}}
 
 
 def _facts_now(overall: _Overall) -> dict:
@@ -222,6 +238,35 @@ def _read_reply(path: Path) -> bytes:
         raise ValueError(msg) from exc
 
 
+def _cannot_keep(what: str, exc: Exception) -> None:
+    """Say on stderr and in the answer (``kept.error``) why *what* could not be kept."""
+    reason = f"{what} could not be kept: {exc}"
+    _LOG.warning("%s", reason)
+    _OVERALL[0].kept["error"] = reason
+
+
+def _keep_reply(args: argparse.Namespace, reply: bytes) -> None:
+    """Keep the reply as received, before anything judges it; an unwritable place refuses the work."""
+    try:
+        _OVERALL[0].kept["reply"] = str(rounds.keep_reply(Path(args.test_root), args.work_key, reply))
+    except ValueError as exc:  # no place for it: the steps still judge the work, which cannot pass
+        _cannot_keep("the reply", exc)
+    except OSError as exc:
+        _cannot_keep("the reply", exc)
+        raise
+
+
+def _keep_versions(manifest: str) -> None:
+    """Name the prepared versions in the answer, then keep them beside the kept reply."""
+    overall = _OVERALL[0]
+    try:
+        overall.prepared = rounds.prepared_versions(manifest)  # named even when the copy fails
+        if overall.prepared and overall.kept["reply"]:
+            overall.kept["versions"] = str(rounds.keep_versions(Path(overall.kept["reply"]).parent, manifest))
+    except (OSError, ValueError, KeyError) as exc:
+        _cannot_keep("the prepared versions", exc)
+
+
 def finish(args: argparse.Namespace, reply: bytes | Path) -> dict:
     """Run the sweep check (TQ-500g-3-i), then the writer's write step on *reply*, then the runner's run step on its manifest.
 
@@ -246,14 +291,16 @@ def finish(args: argparse.Namespace, reply: bytes | Path) -> dict:
 
 def _steps(args: argparse.Namespace, reply: bytes | Path) -> dict:
     """The steps of :func:`finish`, under the clock already running or one started here."""
-    if args.record is not None and (
+    refused = args.record is not None and (
         not gvr.valid_key(args.record) or gvr.remove_record(Path(args.test_root), args.record, "wrong_version")
-    ):
-        return _shape(False, None, None, None)
+    )
     if isinstance(reply, Path):  # after the record removal: a refused path leaves no earlier record behind
         reply = _read_reply(reply)
     overall = _OVERALL[0] if _OVERALL else _overall(getattr(args, "limit_seconds", limits.DEFAULT_LIMIT_SECONDS))
     overall.record = _record_of(args)
+    _keep_reply(args, reply)
+    if refused:
+        return _shape(False, None, None, None)
     base_ref = args.base_ref or "HEAD"
     sweep, sweep_code = _call("consumer_sweep.py", ["check", "--test-root", args.test_root, "--base-ref", base_ref], None)
     overall.sweep = sweep
@@ -269,11 +316,15 @@ def _steps(args: argparse.Namespace, reply: bytes | Path) -> dict:
     with progress.step(overall.step, limit=overall.seconds):
         writer, code = _call("wrong_version_writer.py", ["write", "--work-key", args.work_key, "--reply", "-", *common], reply)
     overall.writer = writer
+    named = writer.get("manifest_path") if writer else None
+    manifest = named if isinstance(named, str) else ""
+    written = _ok(writer, code, "written") and bool(manifest)
+    if written:
+        _keep_versions(manifest)  # before the time check: a step cut later still leaves them to read
     cut = _timed_out(None)
     if cut:
         return _stop_answer("write", cut)
-    manifest = writer.get("manifest_path") if writer else None
-    if not _ok(writer, code, "written") or not isinstance(manifest, str) or not manifest:
+    if not written or overall.kept["error"]:  # versions nobody can read are not run
         return _shape(False, "write", writer, None, sweep)
     return _run_and_pin(args, common, manifest)
 
@@ -336,3 +387,5 @@ if __name__ == "__main__":
 # - 2026-12-24 14:25 [python-coder]: --reply takes a file path as well as -; an unreadable path is refused by name. (#fast-lane/TQ-500g-1-xxii)
 # - 2026-12-25 23:44 [python-coder]: One overall time limit for the finish step, with a timed-out answer and a watchdog. (#fast-lane/TQ-500g-1-xxiv)
 # - 2026-12-26 [python-coder]: A timed-out answer leaves no verdict record, lists all decided rows and is given once. (#fast-lane/TQ-500g-1-xxiv)
+# - 2026-12-26 [python-coder]: The step states that it runs weakened copies, and keeps the reply and the prepared versions for review. (#fast-lane/TQ-500g-1-xxviii)
+# - 2026-12-26 [python-coder]: A run whose reply or versions are not kept does not pass, and kept.error says why. (#fast-lane/TQ-500g-1-xxviii)
