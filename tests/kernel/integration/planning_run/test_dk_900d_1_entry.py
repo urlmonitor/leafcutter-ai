@@ -87,7 +87,7 @@ def test_list_and_status_show_the_planning_run_and_only_the_gate_it_waits_at(
         assert outcome.gate.stage == stage
         (entry,) = ok(["list"], project.install, capsys)["runs"]
         assert (entry["run_id"], entry["run_kind"], entry["name"], entry["status"]) == (
-            sup.RUN_ID, "planning", _answers.REQUEST, "waiting_human")
+            sup.RUN_ID, "planning", f"Plan: {_answers.REQUEST}", "waiting_human")
         shown = ok(["status", sup.RUN_ID], project.install, capsys)
         (pending,) = shown["pending_interactions"]
         assert pending["interaction_id"] == outcome.gate.interaction_id

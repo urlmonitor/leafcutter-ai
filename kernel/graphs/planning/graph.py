@@ -23,6 +23,7 @@ from kernel.graphs.planning import (
 )
 from kernel.graphs.planning.checks import step as check_step
 from kernel.graphs.planning.state import PlanningState, RunEnv
+from kernel.graphs.run_list.tracking import tracked
 
 _STAGE_STEPS: tuple[tuple[str, Callable[..., dict[str, Any]]], ...] = (
     ("author", author_steps.author), ("check", check_step.check),
@@ -39,7 +40,8 @@ class _Node(Protocol):
 def _bound(env: RunEnv, step: Callable[..., dict[str, Any]], *stage: str) -> _Node:
     """Return the node that runs a step for this drive."""
     def node(state: PlanningState) -> dict[str, Any]:
-        return step(env, state, *stage)
+        return tracked(env.store, env.run_id, step.__name__, state,
+                       lambda: step(env, state, *stage), *stage)
 
     return node
 
@@ -102,4 +104,5 @@ def build_planning_graph(env: RunEnv) -> StateGraph:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: The planning graph. (#DK-900d-1)
+# - 2026-12-25 [python-coder]: Every node records its step. (#BO-4600f-1)
 # ====================================================================

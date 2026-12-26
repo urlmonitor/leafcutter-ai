@@ -27,6 +27,7 @@ from kernel.contracts.capability import Usage
 from kernel.contracts.enums import RunStatus
 from kernel.graphs.model_step import ModelStep, StepSettings, run_model_step
 from kernel.graphs.record_fields import started_change
+from kernel.graphs.run_list import tracking
 from kernel.persistence.base import (
     EndReason,
     NodeFailure,
@@ -105,7 +106,7 @@ def _change_run(
 
 def open_run(
     run_store: RunStorePort, run_id: str, *, run_kind: str, name: str | None,
-    branch: str | None = None,
+    branch: str | None = None, ac_ids: list[str] | None = None,
 ) -> RunRecord:
     """Create the run record, or adopt the one that already exists.
 
@@ -118,6 +119,7 @@ def open_run(
         run_kind: The route's run kind.
         name: What the run is called in the run list.
         branch: The branch the run works on, for a run that records no workspace.
+        ac_ids: The criteria the run is started for; None while they are not known.
 
     Returns:
         RunRecord: The stored record.
@@ -126,13 +128,16 @@ def open_run(
     try:
         run_store.create_run(RunRecord(
             run_id=run_id, root_task_id=new_id("task"), run_kind=run_kind, name=name,
-            created_at=now, updated_at=now, last_status_change=started_change(now), branch=branch))
+            created_at=now, updated_at=now, last_status_change=started_change(now), branch=branch,
+            ac_ids=ac_ids))
     except RunAlreadyExists:
         logger.info("adopting the record of run %s", run_id)
         _change_run(run_store, run_id, lambda record: {
             "run_kind": record.run_kind or run_kind, "name": record.name or name,
             "branch": record.branch or branch,
             "last_status_change": record.last_status_change or started_change(now)})
+        if ac_ids:
+            tracking.seed_criteria(run_store, run_id, ac_ids)
     return run_store.get_run(run_id)
 
 
@@ -310,4 +315,5 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 #   model step once, run a code step and total the usage. (#DK-900d-1)
 # - 2026-12-24 23:00 [python-coder]: Re-exports run_model_step. (#DK-900b-2)
 # - 2026-12-24 [python-coder]: Workspaces are recorded from the maker's answer. (#BO-4600f-3)
+# - 2026-12-25 [python-coder]: Criteria ids and step statuses are recorded. (#BO-4600f-2)
 # ====================================================================
