@@ -59,6 +59,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -403,7 +404,9 @@ def _build_vitest_command(
     return cmd
 
 
-def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
+def _execute_vitest(
+    cmd: list[str], cwd: Path, timeout: float = 120, start: Callable | None = None
+) -> subprocess.CompletedProcess | None:
     """Launch the vitest subprocess and return its completed run.
 
     BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
@@ -412,10 +415,12 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
     Args:
         cmd: The argv list from :func:`_build_vitest_command`.
         cwd: Directory to run the subprocess in.
+        timeout: Time limit of the run in seconds.
+        start: Stand-in for ``subprocess.run`` that starts the process.
 
     Returns:
         The completed subprocess, or ``None`` when the run exceeded its
-        120s timeout (a genuine timeout is reported by the caller as a
+        timeout (a genuine timeout is reported by the caller as a
         fail-closed result, not raised).
 
     Raises:
@@ -427,11 +432,11 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
     from done_proof import JsRunnerUnavailable
 
     try:
-        return subprocess.run(
+        return (start or subprocess.run)(
             cmd,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=timeout,
             cwd=str(cwd),
         )
     except FileNotFoundError as exc:
@@ -444,7 +449,7 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
         ) from exc
     except subprocess.TimeoutExpired as exc:
         print(
-            f"WARNING: done_proof: vitest timed out after 120 s: {exc}",
+            f"WARNING: done_proof: vitest timed out after {timeout:g} s: {exc}",
             file=sys.stderr,
         )
         return None
@@ -875,6 +880,7 @@ def _build_failure_reason(
 # - 2026-10-21 [python-coder/ticket 19]: Added _manual_opt_in_args() (KI-ACS-20261013): done-proof ran an AC's
 #   linked tests under the default -m "not manual", so linked _MANUAL tests were refused as "not run". Now
 #   -m "manual or not manual" plus -k <linked names> runs only the linked ids. (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/19)
+# - 2026-12-25 23:44 [python-coder]: _execute_vitest takes a time limit and a process starter; the defaults are unchanged. (#fast-lane/TQ-500g-1-xxiv)
 # ================================================================================
 # - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
 # - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added VitestOutcomes, which tells a finished failure from an unfinished run. (#TICKETLESS reason=acd-600c-2-review-fix)

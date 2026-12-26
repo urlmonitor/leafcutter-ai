@@ -155,15 +155,15 @@ if any(n in " ".join(getattr(sys, "orig_argv", [])) for n in ("wrong_version_run
 
     boom = os.environ.get("TQ_XXVII_RAISE")
     if boom:
-        _run = subprocess.run
+        _start = subprocess.Popen.__init__  # test runs start by Popen, behind the guard (_wvg_tree)
 
-        def _raising(args, *a, **kw):
+        def _raising(self, args, *a, **kw):
             if isinstance(args, (list, tuple)) and "pytest" in args and "-v" in args:
                 _note(os.environ["TQ_XXVII_RAISED"], boom)
                 raise {"RuntimeError": RuntimeError, "KeyboardInterrupt": KeyboardInterrupt}[boom]("injected")
-            return _run(args, *a, **kw)
+            _start(self, args, *a, **kw)
 
-        subprocess.run = _raising
+        subprocess.Popen.__init__ = _raising
 
     fake = os.environ.get("TQ_XXVII_FAKE_SIZE")
     if fake:

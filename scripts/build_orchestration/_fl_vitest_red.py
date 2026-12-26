@@ -46,6 +46,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from collections.abc import Callable
 
 from _fl_common import _LOG
 from done_proof import (
@@ -182,11 +183,13 @@ def _item_path(item: object) -> str:
     return str(item.get("testFilePath") or item.get("file") or item.get("name") or "")
 
 
-def _launch(project: Path, group: list[Path], name_pattern: str | None = None) -> tuple[dict | None, str | None]:
+def _launch(project: Path, group: list[Path], name_pattern: str | None = None,
+            limit: float | None = None, start: Callable | None = None) -> tuple[dict | None, str | None]:
     """Run vitest on *group* in *project*; ``(parsed_report, None)`` or ``(None, refusal)``.
 
     *name_pattern* (the wrong-version runs, TQ-500g-1-xix) is passed as ``--testNamePattern`` so
     only the tests whose full name matches it run; ``None`` runs every test in the files.
+    *limit* and *start* (TQ-500g-1-xxiv) replace the launcher's time limit and process start.
     """
     names = ", ".join(str(f) for f in group)
     if not (project / "node_modules").is_dir():
@@ -200,12 +203,14 @@ def _launch(project: Path, group: list[Path], name_pattern: str | None = None) -
     try:
         _ensure_vitest_binary(vitest_bin)
         cmd = _build_vitest_command(vitest_bin, abs_by_original, group)
-        proc = _execute_vitest(cmd if name_pattern is None else [*cmd, "--testNamePattern", name_pattern], project)
+        chosen = {k: v for k, v in (("timeout", limit), ("start", start)) if v is not None}
+        proc = _execute_vitest(cmd if name_pattern is None else [*cmd, "--testNamePattern", name_pattern], project, **chosen)
     except JsRunnerUnavailable as exc:
         _LOG.warning("verify_red_baseline: vitest unavailable in %s: %s", project, exc)
         return None, f"vitest could not be launched for {names}: {exc}. The tests were not judged."
     if proc is None:
-        return None, f"vitest did not finish within its time budget for {names}. The tests were not judged."
+        budget = "" if limit is None else f" of {limit:.1f} s"
+        return None, f"vitest did not finish within its time budget{budget} for {names}. The tests were not judged."
     data = _parse_vitest_stdout(proc.stdout)
     if not isinstance(data, dict):
         tail = (proc.stderr or "").strip()[-400:]
@@ -280,4 +285,5 @@ def read_js_tags(newly_added: list[dict], preexisting: list[dict], declared_name
 #   name pattern (--testNamePattern) and the missing-name rule is exposed
 #   as message_kind, both for the wrong-version runs' vitest path
 #   (_wvr_vitest). The red-baseline reading is unchanged.
+# - 2026-12-25 23:44 [python-coder]: _launch takes a time limit and a process starter. (#fast-lane/TQ-500g-1-xxiv)
 # ====================================================================

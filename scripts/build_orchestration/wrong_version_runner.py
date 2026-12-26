@@ -36,6 +36,7 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
+import _wvg_limits as limits
 import _wvg_progress as progress
 import _wvr_copy as copy_mod
 import _wvr_db as db_mod
@@ -44,6 +45,7 @@ import _wvr_origin as origin
 import gate_verdict_records as gvr
 from done_proof import _discover_project_dir
 from _wvr_effect import changed_lines
+from _wvr_args import build_parser
 from _wvr_extras import demote, extra_rows
 from _wvr_pytest import PytestRun, run_selected
 from _wvr_scope import (
@@ -62,7 +64,7 @@ from _wvr_scope import (
     wrong_version_key,
 )
 from _wvr_trace import Traced, apply_reach, run_traced
-from _wvr_verdict import NO_SOURCE_OUTCOME, NOT_APPLIED, NOT_PREPARED, assemble, classify_run, identity, label_rows, row
+from _wvr_verdict import CUT_SHORT, NO_SOURCE_OUTCOME, NOT_APPLIED, NOT_PREPARED, assemble, classify_run, decided, identity, label_rows, row, timed_out_verdict
 from project_python import resolve_project_python
 
 _LOG = logging.getLogger("wrong_version_runner")
@@ -230,7 +232,8 @@ def _apply_run_restore(ctx: Context, wv: WrongVersion, files: dict[str, bytes], 
     try:
         db = db_mod.begin(ctx.root, files, tests, ctx.db_names)
         ctx.gate.apply(wv.name, files)
-        run = _run(ctx, files, tests, db)
+        with limits.database_run(db.child, db_mod.PUT_BACK_SECONDS):
+            run = _run(ctx, files, tests, db)
     except gate_mod.GateError as exc:
         run = PytestRun("crash", str(exc))
     except OSError as exc:
@@ -254,6 +257,7 @@ def _db_put_back(ctx: Context, db: db_mod.Session) -> list[str]:
         ctx.db_seen = (db, db_mod.finish(db))
     except db_mod.DbPutBackError as exc:
         return [str(exc)]
+    limits.note(database=False)
     return []
 
 
@@ -296,12 +300,12 @@ def _baseline(ctx: Context, versions: list[WrongVersion], tests: list[ScopedTest
 
     The one run also carries the trace plugin (TQ-500g-1-xiv), beside the database plugin when there is one.
     """
-    with db:
+    with db, limits.baseline():
         run, ctx.traced = run_traced([t.node for t in tests], _trace_scope(ctx, versions), ctx.root,
                                      None if db.child is None else [db.child], ctx.run_tests)
         unfinished = db_mod.baseline_rows(tests, db, ctx.db_names)
     if run.status != "ran":
-        return [row(t.label, "", "not_run", f"the run on the code as written was cut short ({run.status}): {run.detail}") for t in tests], False
+        return [row(t.label, "", "not_run", f"the run on the code as written {CUT_SHORT} ({run.status}): {run.detail}") for t in tests], False
     bad = [t for t in tests if run.outcome.get(t.node.identity) != "PASSED"]
     rows = [row(t.label, "", "not_run", f"failing on the code as written (outcome {run.outcome.get(t.node.identity, 'none')})") for t in bad]
     rows += [] if bad else unfinished
@@ -339,11 +343,14 @@ def _confirm_read(ctx: Context, wv: WrongVersion, files: dict[str, bytes], ran: 
 def _drive(ctx: Context, versions: list[WrongVersion], runnable: list[ScopedTest], rows: list[dict]) -> dict:
     """Run each wrong version in turn and return the verdict; a failed put-back stops the drive."""
     for wv in progress.each_version(versions):
+        if limits.note_cut():
+            break
         files, early = _files_for(wv, ctx)
         ran = runnable if wv.is_undone else wv.holders
         ident = identity(None if wv.is_undone else ctx.manifest.get(wv.key), _undone_files(ctx) if wv.is_undone else None)
         if early:
             rows += label_rows(early, wv.name, ident)
+            limits.note(rows=rows)
             continue
         try:
             run = _apply_run_restore(ctx, wv, files, ran)
@@ -354,14 +361,18 @@ def _drive(ctx: Context, versions: list[WrongVersion], runnable: list[ScopedTest
             rows += label_rows([row(t.label, wv.name, "not_run", str(exc)) for t in wv.holders]
                                or [row("", wv.name, "not_run", str(exc))], wv.name, ident)
             return _stopped(str(exc), rows)
-        rows += label_rows(demote(judged, wv.extra_labels), wv.name, ident)
-        if ctx.interrupted:
+        late = limits.note_cut()
+        rows += label_rows(decided(demote(judged, wv.extra_labels), late), wv.name, ident)
+        limits.note(rows=rows)
+        if late or ctx.interrupted:
             break
-    return assemble(rows)
+    cut = limits.note_cut()
+    return timed_out_verdict(rows, cut) if cut else assemble(rows)
 
 
 def _execute(ac_ids: list[str], test_root: Path, ac_root: Path, base_ref: str, alterations: str | None) -> dict:
     """Do the whole run and return the verdict dict."""
+    limits.reset()
     if not ac_ids:
         return assemble([], applicable=False, outcome=NO_SOURCE_OUTCOME)
     gate_dir = gate_mod.gate_root(test_root)
@@ -403,6 +414,7 @@ def _verdict_for(scope: Scope, out_rows: list[dict], test_root: Path, ac_root: P
     rows = [row(t.label, "", "invalid", t.issue) for t in unresolved] + out_rows
     runnable, blocked = db_mod.gate([t for t in tests if t.node is not None], scope.db_names, root)
     rows += blocked
+    limits.note(rows=rows)
     if not runnable:
         return assemble(rows)
     projects = {_rel_to(root, _discover_project_dir([Path(t.node.file).resolve()])) for t in runnable
@@ -441,6 +453,9 @@ def _in_copy(ctx: Context, runnable: list[ScopedTest], rows: list[dict], left_ou
     versions = _wrong_versions(runnable)
     with progress.step("run on the code as written"):
         base_rows, ok = _baseline(ctx, versions, runnable, _baseline_session(ctx, versions, runnable))
+    cut = limits.note_cut()
+    if cut:  # what the run on the code as written did finish deciding is listed too
+        return timed_out_verdict(rows + [r for r in base_rows if CUT_SHORT not in r["detail"]], cut)
     if not ok:
         reason = "failing on the code as written" if base_rows and "failing" in base_rows[0]["detail"] else "unfinished"
         if left_out:
@@ -516,23 +531,6 @@ def recover(cwd: Path) -> dict:
             "detail": ("; ".join(result.failures) + _stuck_note()).removeprefix("; ")}
 
 
-def _parser() -> argparse.ArgumentParser:
-    """Build the CLI parser."""
-    parser = argparse.ArgumentParser(description="Shared wrong-version runner (TQ-500g-1)")
-    sub = parser.add_subparsers(dest="command", required=True)
-    run = sub.add_parser("run", help="Apply, run and undo each wrong version; print one JSON verdict")
-    run.add_argument("--ac-ids", default="")
-    run.add_argument("--test-root", required=True)
-    run.add_argument("--ac-root", required=True)
-    run.add_argument("--base-ref", default="HEAD")
-    run.add_argument("--alterations", default="")
-    run.add_argument("--record", default=None, help="Ticket key the verdict record is written for.")
-    rec = sub.add_parser("recover", help="Put back any file a cut-short run left altered")
-    rec.add_argument("--test-root", default=None,
-                     help="The worktree to recover in. Route steps always pass it; without it the process cwd is used.")
-    return parser
-
-
 def _run_and_record(args: argparse.Namespace) -> dict:
     """Run the ``run`` step and, with ``--record``, leave its verdict as ``wrong_version.json``.
 
@@ -563,7 +561,7 @@ def main(argv: list[str] | None = None) -> int:
         The process exit code.
     """
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(message)s")
-    args = _parser().parse_args(argv)
+    args = build_parser().parse_args(argv)
     for name in ("SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), _interrupted)
@@ -592,3 +590,4 @@ if __name__ == "__main__":
 # - 2026-12-24 [python-coder]: Wrong versions are applied and run in a throwaway copy; a test that read the
 #   workspace's code is invalid. (#fast-lane/TQ-500g-1-xxvii)
 # - 2026-12-25 [python-coder]: Review findings: the extra run repeats all tests; a copy that stays is named in every ending. (#fast-lane/TQ-500g-1-xxvii)
+# - 2026-12-25 23:44 [python-coder]: Runs take their time from the gate's one deadline; a run cut there ends the drive as timed out. (#fast-lane/TQ-500g-1-xxiv)
