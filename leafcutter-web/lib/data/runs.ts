@@ -7,6 +7,25 @@
  */
 import "server-only";
 import { TIMEOUT_MS, isSafeRunId, runCommand } from "@/lib/run-control/run-command";
+import {
+  allOf,
+  isObject,
+  num,
+  str,
+  toCountLine,
+  toFailure,
+  toFigure,
+  toProgress,
+  toWorkspaces,
+  type Fields,
+  type Figure,
+  type RunCountLine,
+  type RunFailure,
+  type RunProgress,
+  type RunWorkspace,
+} from "@/lib/runs/fields";
+
+export type { RunCountLine, RunFailure, RunProgress, RunWorkspace };
 
 export interface RunWaiting {
   /** Whom and what, in the command's own words (decision runs). */
@@ -34,16 +53,26 @@ export interface Run {
   lastChangeAt: string | null;
   reason: string | null;
   waiting: RunWaiting | null;
+  progress: Figure<RunProgress>;
+  headlineSubgraph: Figure<RunCountLine>;
+  branch: string | null;
+  priority: string | null;
+  /** `set`, `none` or `unknown`; null when the answer does not say. */
+  priorityStatus: string | null;
+  /** Why the priority is low, unknown or the like, when the answer says. */
+  priorityReason: string | null;
+  queuePosition: number | null;
+  listSection: string | null;
+  failure: RunFailure | null;
+  failedLeafCount: number | null;
+  /** `undefined` when the answer does not say; null when unusable; `[]` when the run uses none. */
+  workspaces: RunWorkspace[] | null | undefined;
 }
 
 export type RunList = { ok: true; runs: Run[] } | { ok: false; cause: string };
 
 const STATUS_CALLS_AT_ONCE = 4;
 
-type Fields = Record<string, unknown>;
-
-const isObject = (v: unknown): v is Fields => v !== null && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 const reasonText = (v: unknown): string | null => str(v) ?? (isObject(v) ? str(v.text) : null);
 const isWaiting = (status: string | null) => status === "waiting_human" || status === "waiting_host";
 const isUnreadable = (f: Fields) => Array.isArray(f.markers) && f.markers.includes("unreadable");
@@ -87,21 +116,48 @@ function toRun(entry: unknown): Run {
     lastChangeAt: str(fields.last_change_at),
     reason: runId === "" ? "The run list gave an entry without a run id." : reasonText(fields.reason),
     waiting: !unreadable && isWaiting(status) ? waitingFromEntry(fields) : null,
+    progress: toFigure(fields.progress, toProgress),
+    headlineSubgraph: toFigure(fields.headline_subgraph, toCountLine),
+    branch: str(fields.branch),
+    priority: str(fields.priority),
+    priorityStatus: str(fields.priority_status),
+    priorityReason: reasonText(fields.priority_reason),
+    queuePosition: num(fields.queue_position),
+    listSection: str(fields.list_section),
+    failure: toFailure(fields.failure),
+    failedLeafCount: num(fields.failed_leaf_count),
+    workspaces: toWorkspaces(fields.workspaces),
   };
 }
 
 const unknownWaiting = (problem: string): RunWaiting => ({ ...NOT_WAITING, problem });
 
-function waitingFromAnswer(answer: Fields): RunWaiting {
-  const pending = Array.isArray(answer.pending_interactions)
-    ? answer.pending_interactions.find(isObject)
-    : undefined;
+/**
+ * The pending item to show for a run in this state. Only a run that waits for a
+ * person has a question, and only in the item put to that person: the text of an
+ * item for the agent session is its task. A decision run gives `question`, a
+ * planning or build run gives `text`.
+ */
+function pendingOf(answer: Fields, status: string | null) {
+  const items = Array.isArray(answer.pending_interactions) ? answer.pending_interactions.filter(isObject) : [];
+  const asked =
+    status === "waiting_human"
+      ? items.find((item) => {
+          const to = item.party ?? item.addressee;
+          return to === "person" || (to === undefined && str(item.question) !== null);
+        })
+      : undefined;
+  return { pending: asked ?? items[0], question: str(asked?.question) ?? str(asked?.text) };
+}
+
+function waitingFromAnswer(answer: Fields, status: string | null): RunWaiting {
+  const { pending, question } = pendingOf(answer, status);
   const waiting: RunWaiting = {
     ...NOT_WAITING,
     step: str(answer.waiting_step),
     partyText: str(pending?.party_text),
     workText: str(pending?.work_text),
-    question: str(pending?.question),
+    question,
   };
   return waiting.step || waiting.partyText || waiting.question
     ? waiting
@@ -109,7 +165,7 @@ function waitingFromAnswer(answer: Fields): RunWaiting {
 }
 
 /** Planning and build runs keep their waiting step and question in their status. */
-async function waitingFromStatus(runId: string, deadline: number): Promise<RunWaiting> {
+async function waitingFromStatus(runId: string, listed: string | null, deadline: number): Promise<RunWaiting> {
   const answer = await runCommand(["status", runId], deadline);
   if (!answer.ok) return unknownWaiting(answer.cause);
   const { data } = answer;
@@ -118,7 +174,7 @@ async function waitingFromStatus(runId: string, deadline: number): Promise<RunWa
     const fallback = otherRun ? "The status answer is for another run." : "Its status cannot be read.";
     return unknownWaiting(reasonText(data.reason) ?? fallback);
   }
-  return waitingFromAnswer(data);
+  return waitingFromAnswer(data, str(data.status) ?? listed);
 }
 
 async function addWaiting(runs: Run[]): Promise<void> {
@@ -131,7 +187,7 @@ async function addWaiting(runs: Run[]): Promise<void> {
   const deadline = Date.now() + TIMEOUT_MS;
   const next = async (): Promise<void> => {
     for (let run = open.shift(); run; run = open.shift()) {
-      run.waiting = await waitingFromStatus(run.runId, deadline);
+      run.waiting = await waitingFromStatus(run.runId, run.status, deadline);
     }
   };
   await Promise.all(Array.from({ length: STATUS_CALLS_AT_ONCE }, next));
@@ -158,14 +214,6 @@ export interface RunStep {
   current: boolean;
 }
 
-export interface RunWorkspace {
-  kind: string | null;
-  branch: string | null;
-  path: string | null;
-  state: string | null;
-  stateReason: string | null;
-}
-
 export interface StatusChange {
   by: string | null;
   channel: string | null;
@@ -184,8 +232,6 @@ export interface RunDetail extends Run {
   steps: RunStep[] | null;
   /** Null when the recorded entries are missing or cannot be read. */
   history: HistoryEntry[] | null;
-  /** `undefined` when the status does not say; null when unusable; `[]` when the run uses none. */
-  workspaces: RunWorkspace[] | null | undefined;
   /** `undefined` when the status does not say; null when it is unknown. */
   lastChange: StatusChange | null | undefined;
   /** The text of the question the run waits on, with its line breaks. */
@@ -202,33 +248,10 @@ export type RunLookup =
   | { state: "list-unavailable"; cause: string }
   | { state: "run-unavailable"; cause: string };
 
-/** All entries or nothing: a part of a list must not pass as the whole. */
-function allOf<T>(value: unknown, read: (entry: Fields) => T | null): T[] | null {
-  if (!Array.isArray(value)) return null;
-  const out: T[] = [];
-  for (const entry of value) {
-    const item = isObject(entry) ? read(entry) : null;
-    if (item === null) return null;
-    out.push(item);
-  }
-  return out;
-}
-
 function toStatusChange(value: unknown): StatusChange | null | undefined {
   if (value === undefined) return undefined;
   if (!isObject(value)) return null;
   return { by: str(value.by), channel: str(value.channel), at: str(value.at), why: str(value.why) };
-}
-
-function toWorkspaces(value: unknown): RunWorkspace[] | null | undefined {
-  if (value === undefined) return undefined;
-  return allOf<RunWorkspace>(value, (w) => ({
-    kind: str(w.kind),
-    branch: str(w.branch),
-    path: str(w.path),
-    state: str(w.state),
-    stateReason: str(w.state_reason),
-  }));
 }
 
 function answerNotes(value: unknown): string[] {
@@ -246,7 +269,9 @@ function toDetail(answer: Fields): RunDetail {
   const run = toRun(answer);
   const decision = run.runKind === "decision";
   const currentId = str(answer.current_step_id);
-  const steps = allOf<RunStep>(answer.steps, (s) => {
+  // `step_list` is what a person follows; where it exists, `steps` are raw records.
+  const listed = "step_list" in answer ? answer.step_list : answer.steps;
+  const steps = allOf<RunStep>(listed, (s) => {
     const id = str(s.id);
     const label = str(s.label) ?? id;
     if (!label) return null;
@@ -256,17 +281,13 @@ function toDetail(answer: Fields): RunDetail {
     const text = str(e.text);
     return text ? { at: str(e.at), text } : null;
   });
-  const pending = Array.isArray(answer.pending_interactions)
-    ? answer.pending_interactions.find(isObject)
-    : undefined;
-  const openQuestion = pending && pending.party !== "agent_session" ? str(pending.question) : null;
+  const openQuestion = pendingOf(answer, run.status).question;
   return {
     ...run,
-    waiting: isWaiting(run.status) ? (waitingFromEntry(answer) ?? waitingFromAnswer(answer)) : null,
+    waiting: isWaiting(run.status) ? (waitingFromEntry(answer) ?? waitingFromAnswer(answer, run.status)) : null,
     decision,
     steps: !decision && steps?.length ? steps : null,
     history: history?.length ? history : null,
-    workspaces: toWorkspaces(answer.workspaces),
     lastChange: toStatusChange(answer.last_status_change),
     openQuestion,
     questionMissing: decision && run.status === "waiting_human" && !openQuestion,
