@@ -137,9 +137,11 @@ export function RunDetail({ run }: { run: Detail }) {
           {kind && <Badge>{kind}</Badge>}
           {saysPriority && <PriorityBadge priority={run.priority} status={run.priorityStatus} />}
         </div>
-        <div className="mb-2">
-          <PriorityReason reason={run.priorityReason} />
-        </div>
+        {run.priorityReason && (
+          <div className="mb-2">
+            <PriorityReason reason={run.priorityReason} />
+          </div>
+        )}
         <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">
           {run.name ?? run.runId}
         </h1>

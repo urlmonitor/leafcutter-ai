@@ -43,10 +43,12 @@ export function RunList({ runs }: { runs: Run[] }) {
       {sections(runs).map((section, at) => {
         const heading = HEADINGS[section.key];
         const headingId = `runs-section-${at}`;
+        // Without a list section from the command a run may well be finished.
+        const unfinished = section.runs.every((run) => run.listSection === "queue");
         return (
           <section
             key={at}
-            aria-label={heading ? undefined : "Unfinished runs"}
+            aria-label={unfinished ? "Unfinished runs" : undefined}
             aria-labelledby={heading ? headingId : undefined}
           >
             {heading && (

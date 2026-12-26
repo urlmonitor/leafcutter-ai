@@ -168,3 +168,45 @@ describe("BO-4600f-4: review findings", () => {
     expect((config as { test?: { hookTimeout?: number } }).test?.hookTimeout ?? 10000).toBeGreaterThan(10000);
   });
 });
+
+describe("BO-4600f-4: section names", () => {
+  const unfinished = () => screen.queryAllByRole("region", { name: /unfinished/i });
+
+  it("test_runs_without_a_list_section_are_not_named_unfinished", async () => {
+    // covers: BO-4600f-4
+    // angle: failure
+    serveReal(stub, entries().map((run) => ({ ...run, list_section: undefined })));
+    const { container } = await openRunScreen();
+    expect(rowOf(container, BUILDING), "control: the rows are there").toBeTruthy();
+    expect(unfinished()).toHaveLength(0);
+  });
+
+  it("test_only_the_section_of_queued_runs_is_named_unfinished", async () => {
+    // covers: BO-4600f-4
+    // angle: boundary
+    serveReal(stub);
+    await openRunScreen();
+    expect(unfinished()).toHaveLength(1);
+    expect(textOf(unfinished()[0])).toContain(BUILDING);
+  });
+
+  it("test_a_section_with_one_run_of_unknown_section_is_not_named", async () => {
+    // covers: BO-4600f-4
+    // angle: boundary
+    serveReal(stub, change(BUILDING, { list_section: undefined }));
+    await openRunScreen();
+    expect(unfinished()).toHaveLength(0);
+  });
+});
+
+describe("BO-4600f-4: priority reason on the run page", () => {
+  it("test_a_run_without_a_priority_reason_gets_no_empty_wrapper", async () => {
+    // covers: BO-4600f-4
+    // angle: boundary
+    serveReal(stub);
+    await openRun(HOSTED);
+    const header = document.querySelector("header")!;
+    // The progress bar has empty boxes of its own; only the spaced wrapper counts.
+    expect(header.querySelectorAll("div.mb-2:empty")).toHaveLength(0);
+  });
+});

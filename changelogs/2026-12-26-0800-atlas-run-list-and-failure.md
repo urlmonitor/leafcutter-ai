@@ -17,6 +17,6 @@ On /runs you now see for each run how far it is, whom it waits for, how importan
 
 A run's page shows its steps with the one it is at. A failed run also shows the step, the cause, the provider where known, the remedy in full and whether it can be restarted. There is no restart button.
 
-The separate section for finished runs, the progress per run and the step list need the newer run command.
+The separate section for finished runs, the place in the list, the progress per run and the step list need the newer run command.
 
 A value the run command does not give is not made up: there is no step count or bar, and the priority reads unknown.
