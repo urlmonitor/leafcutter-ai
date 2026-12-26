@@ -56,6 +56,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/answering/operations.py",
     "kernel/graphs/answering/waiting.py",
     "kernel/graphs/build_run/__init__.py",
+    "kernel/graphs/build_run/answer.py",
     "kernel/graphs/build_run/api.py",
     "kernel/graphs/build_run/author_steps.py",
     "kernel/graphs/build_run/delivery_steps.py",

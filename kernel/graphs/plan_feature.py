@@ -24,10 +24,10 @@ from langgraph.types import Command
 
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import runtime
+from kernel.graphs.answering.continuation import driving
 from kernel.graphs.planning.answer import apply, waiting_gate
 from kernel.graphs.planning.drive import (
     drive,
-    driving,
     redraft_if_refused,
     run_env,
     snapshot,
@@ -222,4 +222,5 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 #   (#DK-900d-2)
 # - 2026-12-25 [python-coder]: A run stopped before its status was written is settled by
 #   continuing it, also at a gate and after the last step. (#DK-900d-2)
+# - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
 # ====================================================================

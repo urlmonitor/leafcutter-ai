@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterator
-from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -27,12 +25,10 @@ from kernel.graphs.planning.graph import build_planning_graph
 from kernel.graphs.planning.request import PendingGate, PlanningOutcome, StageStop
 from kernel.graphs.planning.state import RunEnv
 from kernel.persistence.base import EndReason, NodeFailure
-from kernel.persistence.fsutil import file_lock
 
 logger = logging.getLogger(__name__)
 
 _MODEL_NODES = ("triage", "classify")
-_LOCK_SECONDS = 5
 
 
 def run_env(install_root: Path, run_id: str) -> RunEnv:
@@ -40,20 +36,6 @@ def run_env(install_root: Path, run_id: str) -> RunEnv:
     install = Path(install_root).resolve()
     store = run_control.open_store(install)
     return RunEnv(run_id, install, store, store.run_dir(run_id))
-
-
-@contextmanager
-def driving(env: RunEnv, refusal: type[ValueError]) -> Iterator[None]:
-    """Hold the run for this process; refuse while another one drives it."""
-    env.run_dir.mkdir(parents=True, exist_ok=True)
-    with ExitStack() as held:
-        try:  # only the lock: a time-out inside the drive is a failure of the drive
-            held.enter_context(file_lock(env.run_dir / "drive.lock", timeout=_LOCK_SECONDS))
-        except TimeoutError as exc:
-            logger.warning("run %s is being driven: %s", env.run_id, exc)
-            message = f"run {env.run_id} is being driven by another process"
-            raise refusal(message) from exc
-        yield
 
 
 def _kind_of(node: str) -> str:
@@ -186,4 +168,5 @@ def drive(env: RunEnv, value: Any) -> PlanningOutcome:
 # - 2026-12-25 [python-coder]: Drive, failure record and run status. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: The run's binding and lock moved here, shared with the answer
 #   entry. (#DK-900d-2)
+# - 2026-12-25 [python-coder]: The run lock moved to the answering package. (#DK-900f-1)
 # ====================================================================
