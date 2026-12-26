@@ -20,6 +20,9 @@ does not adjudicate one. The CI job's own blocking posture is set in the
 workflow, not here.
 
 DECISION HISTORY
+- 2026-12-26 [python-coder]: A hook that ended in could_not_check, not_run or a
+  traceback is reported as
+  NOT VERIFIED and named; without it the report called the store clean. (#ACS-100a-6)
 - 2026-09-02 [python-coder]: Created for ACS-200h. Grouping is by component
   rather than by rule kind as the PRIMARY axis, deliberately: the rule kind
   tells you what is wrong, but the component tells you whether it is YOURS,
@@ -104,6 +107,45 @@ def parse_findings(lines: list[str]) -> list[tuple[str, str]]:
         if match is not None:
             findings.append((match.group("rel"), match.group("message").strip()))
     return findings
+
+
+#: The lines of a hook that reached no verdict, and the lines that can name it.
+_NO_VERDICT = ("RESULT: could_not_check", "RESULT: not_run", "Traceback (most recent call last):")
+_NOT_RUN_RE = re.compile(r"^RESULT: not_run checker=(?P<hook>\S+)")
+_HOOK_NAME_RE = re.compile(r"^(?:- hook id: |\[)(?P<hook>check-[\w-]+)")
+
+
+def parse_unverified(lines: list[str]) -> list[str]:
+    """Return the hooks that ended without a verdict, so verified nothing.
+
+    That is could_not_check, not_run, or a traceback.
+
+    Args:
+        lines: Raw output lines from one or more guardrail hooks.
+
+    Returns:
+        Each hook id once, in the order encountered; "(unnamed hook)" when the
+        output does not name it.
+    """
+    hooks: list[str] = []
+    current = "(unnamed hook)"
+    for line in lines:
+        named = _HOOK_NAME_RE.match(line)
+        if named is not None:
+            current = named.group("hook")
+        elif line.startswith(_NO_VERDICT):
+            not_run = _NOT_RUN_RE.match(line)
+            hooks.append(not_run.group("hook") if not_run else current)
+    return list(dict.fromkeys(hooks))
+
+
+def _unverified_notice(hooks: list[str]) -> str:
+    """Return the block saying which hooks verified nothing, or "" for none."""
+    return "".join(
+        f"NOT VERIFIED: {hook} reached no verdict, so nothing was verified by it.\n"
+        "Its rule is neither passed nor failed; its own output names the cause.\n\n"
+        for hook in hooks
+    )
 
 
 def _bar(count: int, largest: int, width: int = 28) -> str:
@@ -237,7 +279,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         lines = sys.stdin.read().splitlines()
 
-    print(build_report(parse_findings(lines), component=args.component))
+    unverified = parse_unverified(lines)
+    findings = parse_findings(lines)
+    if unverified and not findings:
+        # No finding is not a pass when a hook never looked.
+        print("AC store — whole-store check (ACS-200h)\n\n" + _unverified_notice(unverified))
+        return 0
+    print(_unverified_notice(unverified) + build_report(findings, component=args.component))
     return 0
 
 

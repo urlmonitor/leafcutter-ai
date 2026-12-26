@@ -4,7 +4,7 @@ description: "Which mechanical guardrails currently enforce the links between ac
 type: explanation
 status: active
 created: 2026-08-24
-last_updated: 2026-09-09
+last_updated: 2026-12-26
 components:
   - commit_guardian
   - precommit_hooks
@@ -78,7 +78,7 @@ Only layers 2 and 3 satisfy the "no workflow, no agent" bar.
 
 ### AC store internal integrity — strong, both layers
 
-Six hooks run at pre-commit **and** in the required CI job `AC store valid`
+Seven hooks run at pre-commit **and** in the required CI job `AC store valid`
 (PR-only, diff-scoped, using the same `pre-commit run <id>` invocations so the
 two rule sets cannot drift):
 
@@ -90,6 +90,7 @@ two rule sets cannot drift):
 | `check-ac-tree-limits` | depth / child-count caps |
 | `check-ac-governance` | write-lock on requirement-defining fields |
 | `check-ac-pattern-refs` | `implements_pattern` resolves |
+| `check-ac-dangling-refs` | no change leaves a `depends_on` or `expects_from.ac_id` reference without its record, including a change that only deletes records; reads the whole staged store |
 
 The `validate_test_contract` check inside `check-ac-schema` is the single most
 load-bearing AC ↔ Tests guardrail: an approved, not-yet-built **leaf code AC must
@@ -200,7 +201,7 @@ hook or CI job will ever ask for the doc. `check_doc_coverage.py` and
 `check_doc_links.py` (code ↔ doc back-links) are dormant *and* advisory-only.
 
 **6. Most guardrails have no merge-vector backstop.** 50 pre-commit hooks; 6 CI
-jobs. Anything not in that list of six is fully bypassed by `--no-verify`, by a
+jobs. Anything not in that list of seven is fully bypassed by `--no-verify`, by a
 worktree that lacks the hook config, or by a merge commit. Notably with **no CI
 equivalent**: the whole product-truth/flow validation, ticket ↔ AC status parity,
 structural-change → components.json, contract-shrinking, presence-only
@@ -212,7 +213,7 @@ orphans.
 fail-open: an unexpected exception exits 0 with a stderr note. Several read their
 file set from the git index and validate *nothing* when the index is clean —
 which is exactly why the `AC store valid` CI job has to `git reset --soft` to the
-base ref before invoking them. A green hook run is not proof a check ran. One
+merge commit's own base (`HEAD^1`) before invoking them. A green hook run is not proof a check ran. One
 validator has since narrowed this specific gap: `validate_product_truth.py`
 (`UXP-700b-1-i`) now names each unreadable journey file, states how many
 journeys it did examine, and prints a `degraded` outcome that is distinct from

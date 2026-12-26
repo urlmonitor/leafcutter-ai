@@ -230,6 +230,17 @@
       "skills": []
     },
     {
+      "hook_id": "check-ac-dangling-refs",
+      "category": "structural",
+      "model": "sonnet",
+      "subagent_type": "python-coder",
+      "description": "A staged change leaves a depends_on or expects_from reference in the AC store without its record (each referencing file, field and missing ID is named). Restore the record, or remove or repoint each listed reference. If the change does not show which is intended, return that question instead of dropping a reference. On RESULT: could_not_check, repair the record or git state the message names.",
+      "disposition": "engage-specialist",
+      "instruction": "A staged change leaves a depends_on or expects_from reference in the AC store without its record (each referencing file, field and missing ID is named). Restore the record, or remove or repoint each listed reference. If the change does not show which is intended, return that question instead of dropping a reference. On RESULT: could_not_check, repair the record or git state the message names.",
+      "agent": "python-coder",
+      "skills": []
+    },
+    {
       "hook_id": "check-lint-gate",
       "category": "structural",
       "model": "sonnet",
