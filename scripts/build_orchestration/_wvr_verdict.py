@@ -28,6 +28,7 @@ from _wvr_scope import ScopedTest
 DID_NOT_LOAD = "wrong version did not load: not a valid run"
 NOT_APPLIED = "wrong version not applied: it changes nothing"
 NOT_PREPARED = "wrong version could not be prepared"
+CUT_SHORT = "was cut short"  # in the detail of a row whose run did not finish
 NON_BLOCKING = frozenset({"caught", "not_in_scope", "not_applicable"})
 NOT_EXECUTED = "not executed: the test runs none of the changed lines"
 UNTRACED_NOTE = "run-or-not-run could not be traced for"
@@ -73,6 +74,30 @@ def identity(entry: dict | None, undone: dict[str, bytes] | None = None) -> dict
 def label_rows(rows: list[dict], wrong_version: str, ident: dict) -> list[dict]:
     """Return *rows* with the identity keys set on every row of *wrong_version*."""
     return [{**r, **ident} if r["wrong_version"] == wrong_version else r for r in rows]
+
+
+def decided(rows: list[dict], late: dict | None) -> list[dict]:
+    """The rows of one wrong version that stand: all of them, or its catches when the time limit came (*late*).
+
+    A catch was made by a finished run; the other results may still depend on the run that was cut.
+    """
+    return [r for r in rows if r["result"] == "caught"] if late else rows
+
+
+def timed_out_verdict(rows: list[dict], cut: dict) -> dict:
+    """The verdict of a drive the gate's overall time limit ended (TQ-500g-1-xxiv).
+
+    Args:
+        rows: The rows already decided.
+        cut: The ``timed_out`` facts of the place where the limit was reached.
+
+    Returns:
+        A stopped verdict: the decided rows, one ``not_run`` row for the cut place and a ``timed_out`` key.
+    """
+    reason = f"timed out: the gate's overall time limit was reached in the step '{cut['step']}'"
+    here = row("", cut["wrong_version"] or "", "not_run", reason)
+    verdict = assemble([*rows, here], reason_override=reason, outcome=reason)
+    return {**verdict, "timed_out": {**cut, "rows": rows}}
 
 
 def read_one(test: ScopedTest, run: PytestRun, wrong_version: str) -> tuple[str, str]:
@@ -191,3 +216,4 @@ def assemble(rows: list[dict], *, reason_override: str | None = None, applicable
 # - 2026-10-25 20:30 [python-coder]: not_executed is an unfinished result; its unfinished entry names the test.
 #   (#EPIC-OnceANamedWrongVersionIsPreparedAnd/04)
 # - 2026-10-30 12:00 [python-coder]: A declared wrong version's rows also carry declared_by [{ac_id, entry}], copied from its manifest entry; undeclared rows do not have the key. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)
+# - 2026-12-25 23:44 [python-coder]: A drive ended by the overall limit has its own verdict. (#fast-lane/TQ-500g-1-xxiv)

@@ -24,14 +24,18 @@ ARCHITECTURE: Tag detection is done_proof's own ``_scan_single_ts_file``; this m
 from __future__ import annotations
 
 import bisect
+import os
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
+import _wvg_limits as limits
+import _wvg_tree as tree
 from _fl_vitest_red import _item_path, _launch, message_kind
 from _wvg_progress import watching_whole_files
-from done_proof import _discover_project_dir, _scan_single_ts_file
+from done_proof import _discover_project_dir, _resolve_pytest_timeout_seconds, _scan_single_ts_file
 
 TS_SUFFIXES = frozenset({".ts", ".tsx"})
 _CALL = re.compile(r"(?<![\w$.])(?:it|test)(?:\s*\.\s*(?:only|skip|concurrent|sequential))*\s*\(\s*")
@@ -215,6 +219,20 @@ def _read(item: dict, node: VitestNode, reading: VitestReading) -> None:
         reading.kind[node.identity] = kind
 
 
+def _spent(limit: float | None) -> bool:
+    """True when the gate has no time left for a run; the place is then recorded."""
+    if limit is None or limit > 0:
+        return False
+    limits.note_cut()
+    return True
+
+
+def _start_without_gate(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+    """Start a test run through the guard, without the gate's deadline and state variables."""
+    env = {k: v for k, v in os.environ.items() if k not in limits.GATE_ENV}
+    return tree.run(cmd, env=env, **kwargs)
+
+
 def run_vitest_selected(nodes: list[VitestNode]) -> VitestReading:
     """Run vitest once per project directory over *nodes*' files, filtered to their titles.
 
@@ -229,9 +247,15 @@ def run_vitest_selected(nodes: list[VitestNode]) -> VitestReading:
     for project, group in groups.items():
         files = list(dict.fromkeys(Path(n.file).resolve() for n in group))
         names = [f.relative_to(project).as_posix() if f.is_relative_to(project) else f.as_posix() for f in files]
-        with watching_whole_files(names, _LAUNCH_LIMIT_SECONDS):
-            data, refusal = _launch(project, files, name_pattern([n.chain[-1] for n in group]))
+        # Without a gate deadline the launcher's own limit stays.
+        limit = None if limits.remaining() is None else limits.run_budget(_resolve_pytest_timeout_seconds(files))
+        if _spent(limit):
+            return VitestReading("timeout", "not started: the gate's overall time limit was reached")
+        with watching_whole_files(names, limit or _LAUNCH_LIMIT_SECONDS):
+            data, refusal = _launch(project, files, name_pattern([n.chain[-1] for n in group]),
+                                    limit=limit, start=_start_without_gate)
         if data is None:
+            limits.note_cut()
             return VitestReading("crash", refusal or f"vitest returned no report for {project}")
         items = {str(Path(_item_path(i)).resolve()): i for i in data.get("testResults") or [] if _item_path(i)}
         for node in group:
@@ -249,4 +273,5 @@ def run_vitest_selected(nodes: list[VitestNode]) -> VitestReading:
 #   match vitest tests; the selected titles run under vitest with
 #   --testNamePattern through the red-baseline launcher.
 # - 2026-12-24 07:00 [python-coder]: vitest runs name their files and get heartbeats; no per-test time is invented. (#fast-lane/TQ-500g-1-xxv)
+# - 2026-12-25 23:44 [python-coder]: A vitest run gets the gate's per-run limit and is started through the guard. (#fast-lane/TQ-500g-1-xxiv)
 # ====================================================================

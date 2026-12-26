@@ -30,6 +30,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import _fl_common  # noqa: F401  (puts scripts/ac_store on sys.path)
+import _wvg_limits as limits
+import _wvg_tree as tree
 import _wvr_copy as copy_mod
 import _wvr_gate as gate_mod
 from _wvp_store import CHANGES_NOTHING, DID_NOT_LOAD, NO_LINE, PinError
@@ -126,11 +128,11 @@ def static_check(item: Item, root: Path, test_root_rel: str | None) -> Verdict:
 
 def _run_child(files: list[str], root: Path) -> int | None:
     """Execute *files* as modules in a child interpreter; its exit code, or ``None`` when it was cut short."""
-    budget = _resolve_pytest_timeout_seconds([Path(f) for f in files])
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    budget = limits.cut(_resolve_pytest_timeout_seconds([Path(f) for f in files]))
+    env = {**{k: v for k, v in os.environ.items() if k not in limits.GATE_ENV}, "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        proc = subprocess.run([sys.executable, "-c", _CHILD, str(root), *files], cwd=root, env=env,
-                              capture_output=True, timeout=budget, check=False)
+        proc = tree.run([sys.executable, "-c", _CHILD, str(root), *files], cwd=root, env=env,
+                        capture_output=True, timeout=budget)
     except (OSError, subprocess.TimeoutExpired) as exc:
         _LOG.warning("the load check could not finish (%s); the run decides whether it loads", exc)
         return None
@@ -263,3 +265,4 @@ def check_candidates(items: list[Item], root: Path, git_directory: Path, tests: 
 #   Without that, any module with a dataclass under postponed annotations raised AttributeError and every pin
 #   on it read "did not load" (all of _wvp_plan.py's pins, seen on ticket 03's gate). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05)
 # - 2026-12-24 [python-coder]: The load check alters and executes the file in a throwaway copy. (#fast-lane/TQ-500g-1-xxvii)
+# - 2026-12-25 23:44 [python-coder]: The load check fits inside the gate's deadline and runs through the guard. (#fast-lane/TQ-500g-1-xxiv)

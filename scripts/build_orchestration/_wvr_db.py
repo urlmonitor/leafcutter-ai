@@ -39,6 +39,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import _wvg_limits as limits
+import _wvg_tree as tree
 import _wvr_db_plugin as plugin
 from _wvr_sql_objects import ObjectsError, parse_definitions
 from _wvr_scope import UNDONE_NAME, ScopedTest
@@ -120,7 +122,7 @@ def gate(tests: list[ScopedTest], db_names: set[str], root: Path) -> tuple[list[
 
 
 REDEPLOY = "the suite put the correct code back before the tests ran"
-_PUT_BACK_SECONDS = 120
+PUT_BACK_SECONDS = 120
 
 
 class DbPutBackError(Exception):
@@ -275,8 +277,8 @@ def begin_baseline(root: Path, rels: list[str], tests: list[ScopedTest], db_name
 def _put_back(session: Session) -> dict:
     """Run the plugin's own entry point with this interpreter; its one JSON object, or ``unreadable``."""
     try:
-        done = subprocess.run([sys.executable, plugin.__file__, "put-back", session.config], capture_output=True, text=True,
-                              timeout=_PUT_BACK_SECONDS, cwd=session.root, check=False)
+        done = tree.run([sys.executable, plugin.__file__, "put-back", session.config], capture_output=True, text=True,
+                        timeout=limits.cut(PUT_BACK_SECONDS, at_least=20), cwd=session.root)
         result = json.loads(done.stdout.strip().splitlines()[-1])
     except (OSError, subprocess.TimeoutExpired, ValueError, IndexError):
         return {"status": "unreadable", "names": session.objects}
@@ -367,3 +369,4 @@ def judge(rows: list[dict], session: Session, found: dict, tests: list[ScopedTes
     if len(out) != len(rows) or any(o is not r for o, r in zip(out, rows)):  # some test had no valid run
         out = [o for o in out if not (o["test"] == "" and o["result"] == "survived")]
     return out
+# - 2026-12-25 23:44 [python-coder]: The put-back fits inside the gate's overall limit. (#fast-lane/TQ-500g-1-xxiv)

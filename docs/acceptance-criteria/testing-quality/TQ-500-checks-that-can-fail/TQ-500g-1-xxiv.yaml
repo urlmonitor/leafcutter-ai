@@ -7,7 +7,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -393,6 +393,55 @@ test_spec:
       - scripts/build_orchestration/_wvr_vitest.py
       - scripts/build_orchestration/_fl_vitest_red.py
       - scripts/ac_store/_done_proof_phase_helpers.py
+  - name: test_watchdog_answer_leaves_no_record_of_a_runner_that_did_not_exit
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'finish''s main() with a stand-in process starter: the runner stand-in writes a passing verdict record and never returns. The watchdog''s answer is timed_out and no record file is left.'
+    proves_clause: 'in L2 and L4 the gate answers within 30 seconds after the limit: it does not pass, it says that it timed out, and it names the step (sweep, or the third wrong version) and the test file it was on'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - 'a timed-out answer does not remove the verdict record the runner wrote (wrong_version_gate._stop_answer)'
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_watchdog_answer_in_the_recording_step_says_pin_and_leaves_no_record
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'As above, but the runner stand-in returns and the recording step never does: stopped_at is ''pin'' and no record file is left.'
+    proves_clause: 'in L2 and L4 the gate answers within 30 seconds after the limit: it does not pass, it says that it timed out, and it names the step (sweep, or the third wrong version) and the test file it was on'
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - 'the recording step is missing from the steps that set stopped_at, so a cut there says null (wrong_version_gate._STOPPED_AT)'
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+  - name: test_guard_starts_the_command_despite_the_projects_own_modules
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'PYTHONPATH holds a project uuid.py, logging.py and a sitecustomize.py that exits inside the guard. _wvg_tree.run still starts the command, which gets its environment.'
+    proves_clause: 'after the gate has answered, no test process it started is still running'
+    code_file: scripts/build_orchestration/_wvg_tree.py
+    must_catch:
+      - 'the guard program is started without -I -S, so the project''s PYTHONPATH modules load into it (_wvg_tree.run)'
+    in_scope_files:
+      - scripts/build_orchestration/_wvg_tree.py
+      - scripts/build_orchestration/_wvg_guard.py
+  - name: test_timed_out_answer_reports_a_name_with_a_bracket_whole
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'timed_out_verdict for a wrong version whose name holds '' ('': the timed-out answer and its not_run row carry the whole name.'
+    proves_clause: 'in L2 and L4 the gate answers within 30 seconds after the limit: it does not pass, it says that it timed out, and it names the step (sweep, or the third wrong version) and the test file it was on'
+    code_file: scripts/build_orchestration/_wvr_verdict.py
+    must_catch:
+      - 'the timed-out verdict''s row cuts the wrong version''s name at '' ('' (_wvr_verdict.timed_out_verdict)'
+    in_scope_files:
+      - scripts/build_orchestration/_wvr_verdict.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-22'

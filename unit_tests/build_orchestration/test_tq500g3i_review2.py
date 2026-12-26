@@ -129,7 +129,7 @@ def test_m2_list_from_a_base_that_is_not_an_ancestor_is_ignored(tmp_path: Path):
 
 
 def _fake_run(calls: list):
-    """A subprocess.run stand-in that records (script, env) and answers each child with passing JSON."""
+    """A _wvg_tree.run stand-in that records (script, env) and answers each child with passing JSON."""
     answers = {"consumer_sweep.py": {"passed": True},
                "wrong_version_writer.py": {"written": True, "manifest_path": "m.json"},
                "wrong_version_runner.py": {"gate_passed": True}}
@@ -150,7 +150,7 @@ def test_l1_finish_does_not_inject_pythonutf8_into_writer_and_runner(tmp_path: P
     monkeypatch.delenv("PYTHONUTF8", raising=False)
     gate = importlib.import_module("wrong_version_gate")
     calls: list = []
-    monkeypatch.setattr(gate.subprocess, "run", _fake_run(calls))
+    monkeypatch.setattr(gate.tree, "run", _fake_run(calls))  # the gate starts its steps through _wvg_tree.run
     args = gate._parser().parse_args(["finish", "--work-key", "w", "--reply", "-", "--ac-root", str(tmp_path),  # noqa: SLF001
                                       "--test-root", str(tmp_path)])
     assert gate.finish(args, b"")["gate_passed"] is True
