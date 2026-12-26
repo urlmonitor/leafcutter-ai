@@ -176,8 +176,8 @@ def test_lane_result_names_the_error_when_closing_parents_failed(base: Path) -> 
     # angle: reachability
     repo = h.Repo(base)
     error = "closing parents failed: record is locked"
-    parents = {"closed": [], "not_closed": []}
-    replies = {
+    parents: dict[str, list[dict]] = {"closed": [], "not_closed": []}
+    replies: dict[str, dict] = {
         "failed": {"parents": {**parents, "error": error}},
         "no_error": {"parents": {**parents, "error": None}},
         "no_parents": {},
