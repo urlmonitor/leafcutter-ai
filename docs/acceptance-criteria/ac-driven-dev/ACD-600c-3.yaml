@@ -126,7 +126,7 @@ amended_by:
   agent: approve_acs
   date: '2026-12-24'
 superseded_by: null
-covered_by: [ACD-600c-3-i]
+covered_by: [ACD-600c-3-i, ACD-600c-3-ii]
 implemented_by: []
 change_target: code
 risk_surface: internal

@@ -93,6 +93,9 @@ DECISION HISTORY:
     are allowed by config/ac_store_schema.json. Changed in lockstep with
     ac_parent_id.py and scan_ac_store.py; a parity test asserts all three agree
     (KI-KM-007). (#TICKETLESS reason=acs-800d-5-ac-driven-no-ticket-file)
+  - 2026-12-26 [python-coder/ACS-100c-1-i]: Staged and record paths are compared
+    with forward slashes (no cap applied on Windows); a run matching no record
+    says so. (#TICKETLESS reason=acs-100c-1-i-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -733,21 +736,13 @@ def main() -> int:
     if not nodes:
         return 0  # Empty store -- nothing to check
 
-    # Resolve staged AC IDs from staged paths
-    staged_ids: set[str] = set()
-    for staged_path in staged_paths:
-        # Match staged relative path to loaded nodes
-        for node in nodes:
-            if node.source_path is not None:
-                # Compare by path suffix (staged path is relative to repo root)
-                try:
-                    if str(node.source_path).endswith(staged_path.lstrip("/")):
-                        staged_ids.add(node.ac_id)
-                except (AttributeError, TypeError):
-                    pass
+    # Match by path suffix, with forward slashes on both sides
+    suffixes = tuple(p.replace("\\", "/").lstrip("/") for p in staged_paths)
+    staged_ids = {n.ac_id for n in nodes if n.source_path and n.source_path.as_posix().endswith(suffixes)}
 
-    if not staged_ids:
-        # Staged files did not match any known AC nodes -- fail open
+    if not staged_ids:  # fail open, but never silently
+        print("[check-ac-limits] WARNING: checked none of the staged AC files "
+              "(none matches a loaded record).", file=sys.stderr)
         return 0
 
     children_map = _build_children_map(nodes)
