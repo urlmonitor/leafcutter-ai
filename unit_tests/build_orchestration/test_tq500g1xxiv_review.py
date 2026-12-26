@@ -41,7 +41,9 @@ def run(cmd, **_kw):
     script = Path(cmd[1]).name
     out = {"passed": True}
     if script == "wrong_version_writer.py" and cmd[2] == "write":
-        out = {"written": True, "manifest_path": "m.json"}
+        made = Path(marker).with_name("manifest.json")
+        made.write_text(json.dumps({"work_key": "w", "entries": []}), encoding="utf-8")
+        out = {"written": True, "manifest_path": str(made)}
     elif script == "wrong_version_runner.py":
         out = {"gate_passed": True, "results": []}
         assert gvr.write_record(Path(work), "@KEY@", "wrong_version", ["TQ-1"], out, "HEAD") is None
@@ -58,6 +60,13 @@ gate.tree.run = run
 sys.exit(gate.main(["finish", "--work-key", "w", "--reply", "-", "--ac-root", work, "--test-root", work,
                     "--record", "@KEY@", "--limit-seconds", "3"]))
 '''
+
+
+def _manifest(folder: Path) -> str:
+    """A real, minimal manifest in the writer's shape: the gate reads the file the writer stand-in names."""
+    path = folder / "manifest.json"
+    path.write_text(json.dumps({"work_key": "w", "entries": []}), encoding="utf-8")
+    return str(path)
 
 
 def _module(monkeypatch, name: str):
@@ -135,11 +144,12 @@ def test_cut_in_the_recording_step_lists_the_rows_already_decided(tmp_path: Path
     verdicts = _module(monkeypatch, "_wvr_verdict")
     verdict = verdicts.assemble([verdicts.row("t.py::test_a", "drop the guard", "caught", "caught")])
     monkeypatch.setattr(gate, "_OVERALL", [])
+    gitfx.run_git(["init", "-q"], cwd=tmp_path)  # the gate keeps the reply under the git directory
 
     def run(cmd, **_kw):
         script, out = Path(cmd[1]).name, {"passed": True}
         if script == "wrong_version_writer.py" and cmd[2] == "write":
-            out = {"written": True, "manifest_path": "m.json"}
+            out = {"written": True, "manifest_path": _manifest(tmp_path)}
         elif script == "wrong_version_runner.py":
             out = verdict
         elif script == "wrong_version_writer.py":
@@ -210,6 +220,7 @@ def test_second_finish_in_one_process_gets_its_own_clock_and_results(tmp_path: P
     # angle: failure
     gate = _module(monkeypatch, "wrong_version_gate")
     monkeypatch.setattr(gate, "_OVERALL", [])
+    gitfx.run_git(["init", "-q"], cwd=tmp_path)  # a passing finish needs a git directory to keep the reply in
     calls: list = []
 
     def run(cmd, **_kw):
@@ -218,7 +229,7 @@ def test_second_finish_in_one_process_gets_its_own_clock_and_results(tmp_path: P
         if len(calls) == 1:
             gate._OVERALL[0].deadline = time.time() - 1  # the first call runs out of time in its sweep
         elif script == "wrong_version_writer.py":
-            out = {"written": True, "manifest_path": "m.json"}
+            out = {"written": True, "manifest_path": _manifest(tmp_path)}
         elif script == "wrong_version_runner.py":
             out = {"gate_passed": True}
         return subprocess.CompletedProcess(cmd, 0, json.dumps(out).encode("utf-8"), b"")

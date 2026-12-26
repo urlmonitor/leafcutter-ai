@@ -22,7 +22,8 @@ import unit_tests.build_orchestration._tq500g1ix_fixtures as ix
 import unit_tests.build_orchestration._tq500g1x_fixtures as x
 
 GATE = ix.REPO_ROOT / "scripts" / "build_orchestration" / "wrong_version_gate.py"
-KEYS = {"gate_passed", "stopped_at", "writer", "verdict", "sweep", "pins", "outcome", "limit_seconds", "timed_out"}
+KEYS = {"gate_passed", "stopped_at", "writer", "verdict", "sweep", "pins", "outcome", "limit_seconds", "timed_out",
+        "statement", "prepared_versions", "kept"}
 NO_SOURCE_OUTCOME = "wrong-version runs not applicable: no source requirement"
 NO_FLAG = x.NO_FLAG
 
@@ -62,8 +63,9 @@ def run_finish(sb: x.XSandbox, stdin: str, *, timeout: int = 600, **kw):
 
 
 def assert_shape(proc, out: dict) -> None:
-    """The one-object contract: exactly the nine keys (TQ-500g-3-i adds sweep, TQ-500g-1-xi adds pins,
-    TQ-500g-1-xxiv adds outcome, limit_seconds and timed_out), and exit 0 if and only if gate_passed."""
+    """The one-object contract: exactly the twelve keys (TQ-500g-3-i adds sweep, TQ-500g-1-xi adds pins,
+    TQ-500g-1-xxiv adds outcome, limit_seconds and timed_out, TQ-500g-1-xxviii adds statement,
+    prepared_versions and kept), and exit 0 if and only if gate_passed."""
     assert set(out) == KEYS, f"keys are {sorted(out)}, expected {sorted(KEYS)}"
     assert isinstance(out["gate_passed"], bool), out["gate_passed"]
     assert (proc.returncode == 0) == out["gate_passed"], (proc.returncode, out["gate_passed"])

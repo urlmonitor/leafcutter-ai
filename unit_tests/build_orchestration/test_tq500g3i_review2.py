@@ -137,6 +137,10 @@ def _fake_run(calls: list):
     def run(cmd, *_a, **kw):
         script = Path(cmd[1]).name
         calls.append((script, kw.get("env")))
+        if answers[script].get("written"):  # the gate reads the manifest the writer stand-in names
+            made = Path(cmd[cmd.index("--test-root") + 1]) / "manifest.json"
+            made.write_text(json.dumps({"work_key": "w", "entries": []}), encoding="utf-8")
+            answers[script]["manifest_path"] = str(made)
         return subprocess.CompletedProcess(cmd, 0, json.dumps(answers[script]).encode("utf-8"), b"")
 
     return run
@@ -150,6 +154,7 @@ def test_l1_finish_does_not_inject_pythonutf8_into_writer_and_runner(tmp_path: P
     monkeypatch.delenv("PYTHONUTF8", raising=False)
     gate = importlib.import_module("wrong_version_gate")
     calls: list = []
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True, timeout=60)  # the gate keeps the reply there
     monkeypatch.setattr(gate.tree, "run", _fake_run(calls))  # the gate starts its steps through _wvg_tree.run
     args = gate._parser().parse_args(["finish", "--work-key", "w", "--reply", "-", "--ac-root", str(tmp_path),  # noqa: SLF001
                                       "--test-root", str(tmp_path)])
