@@ -8,23 +8,24 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
-  Given gr-build-0301 asked "Merge pull request 1602?" when the branch stood at commit 4f2a91c with
-    all required checks green,
+  Given gr-build-0301 asked "Merge pull request 1602?" when the branch stood at commit 4f2a91c,
   And case A: another commit 88d03be was pushed to the branch since,
-  And case B: a required check has turned red since,
+  And case B: a required check is red, whether it turned red since or was already red when the run
+    asked,
   And case C: the branch now conflicts with the main line,
   When the person answers merge in each case,
   Then nothing is merged,
-  And the run asks again, naming what changed: the new commit 88d03be, the red check by its name, or
-    the conflict,
+  And the run asks again, naming what stands in the way: the new commit 88d03be, the red check by its
+    name, or the conflict,
   And the person's first answer stays on record and is not used for the new question,
   And the run neither fixes the branch nor waits for the checks by itself.
 depends_on:
   - BO-4600i-1
+  - BO-4600i-1-vii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -40,29 +41,46 @@ assigned_agent: python-coder
 estimated_complexity: M
 package_surface: false
 declared_files:
-  - path: kernel/graphs/shared_steps.py
+  - path: kernel/graphs/build_run/merge_question/question.py
     state: to_be_created
+  - path: kernel/graphs/build_run/merge_question/merge.py
+    state: to_be_created
+  - path: kernel/graphs/pr_watch/pull_request.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
   - path: templates/scripts/merge_pr.py
     state: to_be_created
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
-  - The state of the pull request is checked again right before the merge, and the merge is bound to the commit
-    the person saw, so a push in between cannot slip in.
-  - A check whose state cannot be read counts as not green.
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- The state of the pull request is checked again right before the merge, and the merge is bound to the commit
+  the person saw, so a push in between cannot slip in.
+- A check whose state cannot be read counts as not green.
+- A required check that is red stops the merge also when it was already red in the question; the run then asks
+  again and names it.
+- The new question is a new question with its own id, bound to the commit it names.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
+- 'Everything read about the pull request (open, merged or closed, newest commit, conflict, required checks) comes from the one reading kernel/graphs/pr_watch/pull_request.py of DK-900e-1-iii; this record adds no second one. The reading is extended here by the names of the red checks and the conflict with the main line.'
+- 'The conditions for the merge are judged in kernel/graphs/build_run/merge_question/merge.py on that reading. merge_pr.py does not judge the checks a second time: it merges the named commit only and confirms the result.'
 test_intent:
   - clause: nothing is merged
     needs_test: true
     reason: A changed pull request that is merged ships something the person never saw.
-  - clause: 'the run asks again, naming what changed: the new commit 88d03be, the red check by its name, or the
-      conflict'
+  - clause: 'the run asks again, naming what stands in the way: the new commit 88d03be, the red check by its name,
+      or the conflict'
     needs_test: true
-    reason: The new question has to name what changed, or it looks like a repetition.
+    reason: The new question has to name what stands in the way, or it looks like a repetition.
   - clause: the person's first answer stays on record and is not used for the new question
     needs_test: true
     reason: An old answer used for the new question would merge without a decision.
@@ -73,7 +91,19 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-25: a required check that was already red when the run asked stops the merge too. Criteria, test need and test cases follow (case E added by the it-po from the existing cases).'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'The pull request is read through the shared file of DK-900e-1-iii; merge_question/merge.py holds only the decision and the merge call. Three test entries named files this record does not change; they now name its own files. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -84,6 +114,134 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - An approval counts for what the person saw. Own test: merging whatever the branch holds at the
     time of the answer passes BO-4600i-1 and fails case A.
+test_spec:
+- name: test_merge_on_a_changed_pull_request_merges_nothing_and_asks_again_naming_the_change
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Harness of BO-4600i-1 (tests/.../merge_question/_support.py). Parametrised, A to D change after the
+    question and before submit merge: A push commit to origin; B required check ''lint'' turns red; C fake reports
+    a conflict; D check state unreadable. E: ''lint'' is already red when the run asks, the first question names it,
+    and nothing changes before submit merge. Fake: no merge happened, origin/main unchanged. The fake''s `pr merge`
+    honours --match-head-commit and judges neither the checks nor a conflict, so a merge wrongly tried goes through;
+    in B to E the log also holds no `pr merge` call.'
+  proves_clause: nothing is merged
+  code_file: kernel/graphs/build_run/merge_question/merge.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - drop the 'head is the seen commit' condition
+  - drop the 'required checks are green' condition
+  - stop only when a check changed since the question, so a check that was already red is merged
+  - drop the 'no conflict with the main line' condition
+  - count an unreadable check state as green
+  - the gate always allows
+- name: test_a_push_between_the_last_look_and_the_merge_cannot_slip_in
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: The fake moves the head when it receives `pr merge`, before judging it (deterministic, no timing).
+    Nothing is merged, the run asks again naming the new commit.
+  proves_clause: nothing is merged
+  code_file: kernel/graphs/build_run/merge_question/merge.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - drop --match-head-commit from the merge call
+  - bind the merge to the head read right before merging instead of the commit the person saw
+- name: test_merge_on_a_changed_pull_request_merges_nothing_and_asks_again_naming_the_change
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function: the run is waiting_human on a question with a NEW interaction id and the same three
+    choices; its text names A the new short sha, B and E lint, C the conflict.'
+  proves_clause: 'the run asks again, naming what stands in the way: the new commit 88d03be, the red check by its
+    name, or the conflict'
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - repeat the first question text
+  - reuse the first question's interaction id
+  - fail the run instead of asking again
+- name: test_the_first_answer_stays_recorded_and_merges_nothing_for_the_new_question
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Case A. The first ledger file is byte-identical and the new question has none. Sending the first
+    answer again (replayed) and continue_build_run merge nothing. Then merge on the new question merges exactly
+    the new commit, once.
+  proves_clause: the person's first answer stays on record and is not used for the new question
+  code_file: kernel/graphs/build_run/merge_question/question.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - apply the first recorded merge answer to the new question
+  - overwrite the first ledger entry
+  - keep the first seen commit as the one the second merge is bound to
+- name: test_merge_on_a_changed_pull_request_merges_nothing_and_asks_again_naming_the_change
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function, all cases: the run is waiting_human again at once (never waiting_host), the origin
+    branch head is what the fake left it, commit, catch-up and open_pr stand-ins have no further call and no specialist
+    is called.'
+  proves_clause: the run neither fixes the branch nor waits for the checks by itself
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - catch up with main and push after a conflict
+  - start a rework on a red check
+  - go back to the merge watch and wait for the checks
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the steps and edges after the pull request is opened, where asking again after a
+    refused merge has to be added.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes how a run stands after a drive, so a run that asks again is settled here.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: submit-answer

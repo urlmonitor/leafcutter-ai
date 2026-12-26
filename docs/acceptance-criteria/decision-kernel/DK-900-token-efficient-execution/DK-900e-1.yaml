@@ -140,6 +140,8 @@ superseded_by: null
 covered_by:
 - DK-900e-1-i
 - DK-900e-1-ii
+- DK-900e-1-iii
+- DK-900e-1-iv
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

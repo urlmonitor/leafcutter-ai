@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 waits on "Merge pull request 1602?",
@@ -22,6 +22,7 @@ criteria: |
   And until the answer arrives the question stays open: no caller guesses its state from GitHub.
 depends_on:
   - BO-4600i-1
+  - BO-4600i-1-vii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -37,16 +38,29 @@ assigned_agent: python-coder
 estimated_complexity: S
 package_surface: false
 declared_files:
-  - path: kernel/graphs/shared_steps.py
+  - path: kernel/graphs/build_run/merge_question/merge.py
     state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- The pull request is read only once an answer is recorded. No list, no status and no notification closes the
+  open question.
+- Closed without a merge reads completed here, because the person has answered. The merge watch keeps its failure
+  pull_request_closed for a run that has not asked yet.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
+- 'Everything read about the pull request (open, merged or closed, newest commit, conflict, required checks) comes from the one reading kernel/graphs/pr_watch/pull_request.py of DK-900e-1-iii; this record adds no second one.'
 test_intent:
   - clause: no second merge is tried and the pull request is not opened again
     needs_test: true
@@ -62,7 +76,16 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'The pull request is read through the shared file of DK-900e-1-iii. Two test entries named files this record does not change (delivery_steps.py, api.py); they now name merge_question/merge.py, the only place that looks at the pull request for an answer. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -73,6 +96,97 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-22).
   - The question may outlive the pull request because nothing reads GitHub while the run waits
     (user decision 2026-12-22).
+test_spec:
+- name: test_merge_on_a_pull_request_finished_elsewhere_merges_nothing_and_says_what_it_found
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Harness of BO-4600i-1. Parametrised: fake merges 1602 ''elsewhere''; fake closes it. submit merge.
+    Log holds no `pr merge`, no reopen or create call; open_pr stand-in not called again; a closed one stays CLOSED.'
+  proves_clause: no second merge is tried and the pull request is not opened again
+  code_file: kernel/graphs/build_run/merge_question/merge.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - try the merge anyway and read the error as merged
+  - drop the 'pull request is open' condition
+  - reopen or recreate a closed pull request
+- name: test_merge_on_a_pull_request_finished_elsewhere_merges_nothing_and_says_what_it_found
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function: run completed; why says already merged in case A and closed without a merge in case
+    B, with 1602 in both.'
+  proves_clause: the run reads completed and names, in case A, that the pull request was already merged, and in
+    case B that it was closed without a merge
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - give both cases the same text
+  - read a closed pull request as merged
+  - fail the closed case as pull_request_closed, as the merge watch does today
+- name: test_the_question_stays_open_although_github_already_knows_the_answer
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Merged elsewhere, nothing submitted: `answer` and `status` still show the question, the fake log
+    gains no line from them, and resume_build_run with a {merged: true, pr_number: 1602} notification is refused
+    with the run still waiting_human.
+    No wrong version is listed: the refusal of the notification is built by BO-4600i-1-vii in build_run/api.py
+    and the listing of questions is existing code, neither of which this record changes.'
+  proves_clause: 'until the answer arrives the question stays open: no caller guesses its state from GitHub'
+  code_file: kernel/graphs/build_run/merge_question/merge.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes how a run ended, today merged or cancelled, which is where the completed run has to
+    say what it found.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the state of a build run, which today keeps only whether the pull request merged.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/state.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: submit-answer

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 waits on "Merge pull request 1602?",
@@ -39,16 +39,28 @@ assigned_agent: python-coder
 estimated_complexity: S
 package_surface: false
 declared_files:
-  - path: kernel/graphs/shared_steps.py
+  - path: kernel/graphs/build_run/merge_question/changes.py
     state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- The pull request is read after the answer is recorded and before the send-back to the coder is made, so no send-back
+  exists that nobody carries out.
+- The mark that the requirement is done is not taken back.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
+- 'Everything read about the pull request (open, merged or closed, newest commit, conflict, required checks) comes from the one reading kernel/graphs/pr_watch/pull_request.py of DK-900e-1-iii; this record adds no second one.'
 test_intent:
   - clause: the feedback is recorded, but no rework step starts and no model is called
     needs_test: true
@@ -64,7 +76,16 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'The pull request is read through the shared file of DK-900e-1-iii, so no reading file of its own is declared. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -75,6 +96,96 @@ notes: |
   FOR IT-PO (business-analyst, 2026-12-23).
   - BO-4600i-1-ii covers the same two cases for the answer merge. Own test: a check made only before a
     merge lets the run work on a branch whose pull request is already gone.
+test_spec:
+- name: test_request_changes_on_a_finished_pull_request_starts_no_rework
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Harness of BO-4600i-1. Parametrised: merged elsewhere; closed there. submit request_changes with
+    the feedback. Ledger holds the text; no specialist call and no new model or author step record.'
+  proves_clause: the feedback is recorded, but no rework step starts and no model is called
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - drop the 'pull request is open' condition before the rework
+  - check the pull request only when the answer is merge
+  - notice only at the push, after the rework ran
+- name: test_request_changes_on_a_finished_pull_request_starts_no_rework
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Same function: origin branch head and branch list unchanged, open_pr stand-in not called again,
+    the fake still holds one pull request in the state it was left.'
+  proves_clause: nothing is added to the branch and no pull request is opened or opened again
+  code_file: kernel/graphs/build_run/merge_question/changes.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - push a new commit to the branch
+  - open a new pull request for the finished one
+- name: test_request_changes_on_a_finished_pull_request_starts_no_rework
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function: run completed; why names 1602 as already merged (A) or closed without a merge (B)
+    and in both that the feedback was not worked in.'
+  proves_clause: the run reads completed and names, in case A, that the pull request was already merged, and in
+    case B that it was closed without a merge, and in both that the feedback was not worked in
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - omit that the feedback was not worked in
+  - give both cases the same text
+  - read a closed pull request as merged
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the edges of the route, where a finished pull request has to lead past the rework.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes the final status and reason of the run.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: submit-answer

@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 waits on "Merge pull request 1602?" with its branch ac/UXP-920a-1 at commit
@@ -27,8 +27,10 @@ criteria: |
   And a merge sent for the first question is refused, because that question is already answered.
 depends_on:
   - BO-4600i-1
-  - DK-900b-3
+  - BO-4600i-1-vii
   - DK-900f-5
+  - DK-1200b-2
+  - DK-1200b-3
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -44,23 +46,54 @@ assigned_agent: python-coder
 estimated_complexity: L
 package_surface: false
 declared_files:
-  - path: kernel/graphs/shared_steps.py
+  - path: kernel/graphs/build_run/merge_question/changes.py
     state: to_be_created
-  - path: kernel/graphs/build_run.py
+  - path: kernel/graphs/build_run/merge_question/question.py
     state: to_be_created
-  - path: kernel/graphs/plan_feature.py
+  - path: kernel/graphs/build_run/answer.py
     state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
-  - The rework uses the same commit and push steps, checks and gates as the first pass; none is skipped.
-  - There is no limit on the number of rounds; each round is a new question with its own id.
-  - The feedback is handed to the model step as data of the person and never run as a command.
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- 'Request changes is no second way of redoing work: the recorded answer makes one send-back to the coder (step
+  implement) with the feedback as its text, and DK-1200b-2 and DK-1200b-3 carry it out. This record adds only
+  the way from the answer to the send-back and the text of the new question.'
+- The send-back is stored through kernel/graphs/feedback/store.py in the form of DK-1200a-1, as sent by the person
+  through the channel of the recorded answer. Its id is derived from the id of the question, so a crash between
+  answer and send-back neither loses nor doubles it.
+- The question is closed by its recorded answer; the closing event of DK-1200b-2-i (a send-back without an answer)
+  is not written.
+- The rework uses the same commit and push steps, checks and gates as the first pass; none is skipped.
+- There is no limit on the number of rounds, because a person sends it (the limit of DK-1200b-4 counts agents
+  only); each round is a new question with its own id.
+- The feedback is handed to the model step as data of the person and never run as a command.
+- 'If the rework changes no file, the run goes on with the existing commit (DK-1200b-3-ii) and asks again at once,
+  saying that no file was changed. It must not wait for a notification then: without a push no new checks start.'
+- The consequence shown for request changes says that the feedback goes to the coder and that another step is
+  reached by sending work back.
+- The question takes text from here on. Which answer needs or refuses text is BO-4600i-1-iv; point the lane at
+  that id, so that both arrive in one pull request.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
+- kernel/graphs/build_run/answer.py arrives with the answer continuation of the build run (branch fastlane/build-run-answer);
+  it is extended here, not created. Set its state to existing once that branch is merged.
 test_intent:
   - clause: the feedback is recorded word for word with the person, the channel Atlas and the time
     needs_test: true
@@ -84,10 +117,25 @@ test_intent:
     needs_test: true
     reason: An old merge answer that still counts would approve work the person has not seen.
 delivers_to: null
-expects_from: null
+expects_from:
+  - ac_id: BO-4600i-1-vii
+    contract: 'The merge question as a saved question with its own id per round, the answers merge, request_changes and leave_open, and the commit and pull request it was asked about in the state of the run.'
+  - ac_id: DK-1200b-2
+    contract: 'The one way a recorded send-back takes effect between two steps, the same for a person and for an agent.'
+  - ac_id: DK-1200b-3
+    contract: 'The later steps run again on the same branch and pull request, with one result per step on the send-back.'
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-25: DK-900b-3 (commit repair) is no longer a prerequisite; the shared commit and push steps exist.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -103,6 +151,207 @@ notes: |
     as the first change before it reaches the pull request.
   - ASSUMPTION: there is no limit on rounds, because every round needs a person's answer. The automatic
     retry limit (BO-4600e-3) counts failures and not these rounds.
+  IT-PO (2026-12-25):
+  - Built as a send-back to the coder on DK-1200b-2 and DK-1200b-3 instead of a way of its own.
+  - Takes over one test of BO-4600i-1 (request changes merges nothing and reworks first).
+test_spec:
+- name: test_request_changes_records_the_feedback_word_for_word_with_person_channel_and_time
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Harness of BO-4600i-1, DEAD worker. Feedback parametrised: the criterion''s sentence, and one with
+    quotes, a newline and $(touch pwned). Ledger file: response.free_text equal byte for byte, choice_id request_changes,
+    channel atlas, answerer the person, accepted_at set. After carry-on the specialist gets it as text of the person
+    and no file pwned exists.'
+  proves_clause: the feedback is recorded word for word with the person, the channel Atlas and the time
+  code_file: kernel/graphs/build_run/merge_question/changes.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - strip or shorten the feedback
+  - record the choice without the text
+  - put the feedback into a shell command line
+- name: test_the_feedback_is_worked_in_under_the_same_run_on_the_same_branch_and_pull_request
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'submit (DEAD worker), then continue_build_run in process with a second-pass coder that writes a
+    different file. Inside that call: run record running, same run id, workspace branch ac/UXP-920a-1, the feedback
+    in the assignment, no merge call in the fake.'
+  proves_clause: the run reads running under the same run id and works the feedback in on branch ac/UXP-920a-1
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - start a new run for the rework
+  - drop the feedback from the step's context
+  - replay the completed first-pass coder step
+- name: test_the_feedback_is_worked_in_under_the_same_run_on_the_same_branch_and_pull_request
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Same function, after it: origin branch head is a new commit with the first as ancestor, origin has
+    the same branches as before, the fake holds one pull request (1602), and the wrong-version check, done mark,
+    commit, catch-up and push have a second-pass step record.'
+  proves_clause: the result is added to pull request 1602 as the new commit 7c91e5d; no second branch and no second
+    pull request is opened
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - adopt the first-pass commit or push step
+  - push to a new branch or open a second pull request
+  - force push
+  - skip the tests or gates of the first pass
+- name: test_after_the_rework_and_its_checks_a_new_question_names_feedback_commit_and_checks
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'After the rework the run waits for the checks of the new commit (waiting_host, no question). After
+    the 6-of-6 notification: waiting_human, new interaction id, text with the feedback, the new short sha and the
+    check state, choices merge, request_changes, leave_open. A second request_changes round works the same. The consequence
+    text of request_changes, in the first question and in the new one, names the coder and says that another step
+    is reached by sending the work back (case-folded: ''coder'', and ''send'' or ''sent back''). Case NO CHANGE: the
+    second-pass coder proposes the files byte for byte as they are already committed. With no checks notification
+    sent, the run is waiting_human at once with a new interaction id and the same three choices; the text says that
+    no file was changed and names the feedback, the existing short sha and the check state read from the fake; the
+    origin branch head is unchanged and no merge was called. The case with a change does not say that no file was
+    changed.'
+  proves_clause: the run then waits for a person again and asks a new question about pull request 1602, naming the
+    feedback it worked in, the new commit 7c91e5d and the state of the required checks at that moment, with the same
+    three answers
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - reuse the first question
+  - show the first commit or its check state
+  - ask before the checks of the new commit have finished
+  - allow only one round
+  - leave the coder out of the consequence of request changes
+  - leave out of that consequence that another step is reached by sending work back
+  - wait for a checks notification although nothing was pushed
+  - stop the run as nothing_to_commit when the rework changes no file
+  - ask again without saying that no file was changed
+  - say that no file was changed after a rework that changed files
+- name: test_nothing_merges_between_request_changes_and_the_new_merge_answer
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: Fake merge log is empty inside the second coder call, after the push, after the new notification
+    and with the new question open; merge on the new question gives exactly one merge of the new commit.
+  proves_clause: pull request 1602 is not merged at any time before the person answers merge to the new question
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - merge when the new checks turn green
+  - carry the first answer over to the new commit
+  - drop the 'answer is merge' condition
+  - the gate always allows
+- name: test_a_merge_for_the_first_question_is_refused_after_request_changes
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'submit merge with the FIRST interaction id, once while the run is running and once with the new
+    question open: refused not_pending (already answered), first ledger file unchanged, no merge call, the new question
+    still open.
+    The refusal of a second answer itself is existing behaviour of the interaction core.'
+  proves_clause: a merge sent for the first question is refused, because that question is already answered
+  code_file: kernel/graphs/build_run/answer.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - ask the new question under the id of the first one
+  - apply an answer for an old question to the newest one
+- name: test_request_changes_merges_nothing_and_reworks_before_the_next_question
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'submit request_changes with ''Name the refused criterion in the message.'' via atlas; the second-pass
+    coder stand-in adds that line. Fake: no merge call at any point; the first specialist call after the answer
+    carries the feedback; the branch head moved before any second merge question exists. (The detail is BO-4600i-1-iii''s.)'
+  proves_clause: pull request 1602 is not merged at any time before the person answers merge to the new question
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - ignore the feedback and ask again at once
+  - merge although changes were requested
+  - end the run after recording the feedback
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/finish_steps.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the edges of the route, where the way from the answer back to the coder has to be
+    added.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It settles the status of a drive, which is where the run waits for the checks or for the person
+    again.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the checkpointed state of the run, which the rework and the next question read.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: GRAPH_RUN_FILES names every installed kernel file, so a new file of the rework is added here.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the commit and push steps, which take a recorded first pass as done and which
+    the rework has to run again on the same branch and pull request.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/state.py
+- scripts/build_phases_graph_runs.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-hub-inbox

@@ -1,0 +1,527 @@
+id: BO-4600i-1-vii
+title: "Stage 2: Once the required checks have finished, the run asks whether to merge its pull request, and merges it or leaves it open only on the person's answer"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 has finished its work on branch ac/UXP-920a-1 and opened pull request
+    1602 for it,
+  When the run reaches its end,
+  Then it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the
+    address of the pull request and the state of its required checks at that moment,
+  And it offers exactly the answers merge, request changes and leave open, each with what it leads to,
+  And the question is in the one list of open questions like every other question,
+  And while it waits, pull request 1602 is not merged and no model is called,
+  And when the person answers merge, exactly pull request 1602 is merged once and the run reads
+    completed, naming the merge,
+  And when the person answers leave open, nothing is merged and the run reads completed, naming the
+    pull request as still open,
+  And an answer that does not come from a person merges nothing and the run keeps waiting.
+depends_on:
+  - BO-4600i-1
+  - DK-900b-1-i
+  - DK-900e-1-iii
+  - DK-900f-1
+  - DK-900f-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes open-hub-inbox, work-on-item, submit-answer."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/build_run/merge_question/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/merge_question/question.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/merge_question/merge.py
+    state: to_be_created
+  - path: kernel/graphs/pr_watch/pull_request.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/answer.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/api.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/build_run/request.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: templates/scripts/merge_pr.py
+    state: to_be_created
+  - path: config/merge_pr_step.json
+    state: to_be_created
+  - path: config/merge_pr_step.schema.json
+    state: to_be_created
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build.py
+    state: existing
+  - path: scripts/build_phases_ac_store.py
+    state: existing
+  - path: scripts/build_closure_guard.py
+    state: existing
+it_requirements:
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- 'The merge step answers like the shared review step (BO-4500c): one JSON object, a declared reason code, and
+  the account rule of BO-4500c-2. Its contract file is installed the way config/open_pr_step.json is.'
+- It merges only the pull request and the exact commit the person saw in the question; the merge method comes
+  from configuration.
+- 'Must be safe to repeat after a crash at any point: a pull request that is found merged counts as merged and
+  is never merged a second time.'
+- The question is asked after the required checks have finished, green or red; while they run, the run waits for
+  the outside event. The state of the checks in the question is read from the pull request at that moment and
+  never taken from the counts of the notification.
+- 'User decision 2026-12-25: a background process started by the run command, without a model, watches the pull
+  request and tells the waiting run that its checks have finished. That is DK-900e-1-iii, a prerequisite of this
+  record. This record only takes the notification (DK-900b-1-i) and brings no watcher of its own.'
+- 'A notification with checks_done equal to checks_total means finished, also 0 of 0: a repository without required
+  checks gets the question at the first look, and the question then says that no check is required (user decision
+  2026-12-25). A notification with fewer done keeps the run waiting.'
+- 'Everything read about the pull request (open, merged or closed, newest commit, conflict, required checks) comes from the one reading kernel/graphs/pr_watch/pull_request.py of DK-900e-1-iii; this record adds no second one. The names of the required checks come from there too, not from gh pr checks --required, which lists only reported checks. It is extended here by the state of each required check; merge_question/merge.py holds only the call of the shared merge step and the reading of its answer.'
+- Number, address, branch and head commit of the pull request come from the recorded answer of the push step,
+  which exists in kernel/graphs/build_run/delivery_steps.py. Repairing a failed commit (DK-900b-3-i) is not needed
+  here.
+- A pull request already found merged when the question would be asked ends the run as completed without a question.
+- Only an answer that the ledger holds with a person channel (PERSON_CHANNELS in kernel/interaction/core.py, the
+  only list) may start the merge or end the run as left open. The step that starts the merge checks this itself,
+  right before it merges, whatever way led there.
+- 'kernel/graphs/build_run/api.py is the hole to close: resume_build_run records a gate decision as "human" without
+  a channel and applies it. At the merge question it refuses every decision and records nothing; continue_build_run
+  applies a recorded answer to the merge question only if its entry names a person channel. The gates retry, redraft
+  and cancel keep their behaviour.'
+- 'The merge question is no failure: the run record carries no failure while it waits. A process that dies while
+  asking finishes the same question under the same id, as the failure gates do.'
+- Left open reads completed. Today a drive that ends without a merge is written as cancelled (drive.py).
+- The question takes no free text, so an answer merge or leave open with a comment is refused and nothing is recorded.
+- Until BO-4600i-1-iii is built, the answer request changes is offered but refused before anything is recorded,
+  with the reason that this install cannot work feedback in yet; the question stays open.
+- New kernel code goes into the sub-folder kernel/graphs/build_run/merge_question, because kernel/graphs/build_run
+  has at most one free place left (15 files) once answer.py is merged; every file stays under 400 lines.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
+- kernel/graphs/build_run/answer.py arrives with the answer continuation of the build run (branch fastlane/build-run-answer);
+  it is extended here, not created. Set its state to existing once that branch is merged.
+test_intent:
+  - clause: it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the address of
+      the pull request and the state of its required checks at that moment
+    needs_test: true
+    reason: The question names figures that exist only at that moment, and a wrong one makes the person decide on
+      false facts.
+  - clause: it offers exactly the answers merge, request changes and leave open, each with what it leads to
+    needs_test: true
+    reason: A missing or extra answer would take a decision from the person.
+  - clause: the question is in the one list of open questions like every other question
+    needs_test: true
+    reason: A question outside the list would never be seen in the hub.
+  - clause: while it waits, pull request 1602 is not merged and no model is called
+    needs_test: true
+    reason: Merging or calling a model before the answer would take the decision away from the person.
+  - clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+      naming the merge
+    needs_test: true
+    reason: Merging twice, or another pull request, cannot be undone.
+  - clause: when the person answers leave open, nothing is merged and the run reads completed, naming the pull request
+      as still open
+    needs_test: true
+    reason: Leave open has to end the run without a merge, or it waits forever.
+  - clause: an answer that does not come from a person merges nothing and the run keeps waiting
+    needs_test: true
+    reason: An answer from an agent session that merges would remove the last human check.
+delivers_to:
+  agent: python-coder
+  ac_id: BO-4600i-1-iii
+  contract: 'The merge question as a saved question with its own id per round, the answers merge, request_changes and leave_open, and the commit and pull request it was asked about in the state of the run.'
+expects_from:
+  - ac_id: DK-900f-5
+    contract: 'The one core that checks the channel and the offered answers and records the first valid answer of
+      the person: answer id, comment|null, channel, time.'
+  - ac_id: DK-900b-1-i
+    contract: 'The notification of the checks for the pull request of this run: {event: checks, checks_done int, checks_total int, merged bool, closed bool|absent, pr_number int|absent}.'
+  - ac_id: DK-900e-1-iii
+    contract: 'One notification per commit once every required check of the pull request has a result, and the one reading of the pull request in kernel/graphs/pr_watch/pull_request.py.'
+origin_agent: it-po
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-25'
+- reason: 'DK-900e-1-iii added as prerequisite: it tells the run that the checks have finished. Its reading of the pull request is used instead of a second one. A repository without required checks counts as finished (user decision 2026-12-25). Criteria unchanged.'
+  date: '2026-12-25'
+  by: it-po
+- reason: 'Findings of the DK-900e-1-iii test design: the GitHub stand-in answers its reading calls instead of pr checks --required, and a merged notification must not close the open question. Criteria unchanged.'
+  date: '2026-12-25'
+  by: it-po
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  IT-PO (2026-12-25).
+  - Takes the basic behaviour over from BO-4600i-1, word for word, without the clause on request
+    changes, which BO-4600i-1-iii holds in full. Why: a build run and the lanes build only records
+    without children, and BO-4600i-1 counts as done only when all its children are. Nothing would
+    ever have built the question itself.
+  - Build this record first, and point the lane at this id: pointed at BO-4600i-1 it would pull in
+    all children and with them DK-1200.
+  - DK-1200b, DK-1200b-2-i and DK-1200b-3 name BO-4600i-1 as prerequisite. They need this record
+    instead; otherwise they wait for BO-4600i-1-iii, which waits for them.
+  - User decision 2026-12-25: DK-900b-3 is no prerequisite, so that this record can be built earlier.
+  - Planning runs open no pull request today and ask nothing. If ACD-2600e-1 gives them one, they
+    use the same merge step.
+test_spec:
+- name: test_after_the_checks_finish_the_run_waits_and_asks_to_merge_naming_branch_address_and_checks
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'SHARED HARNESS (new, in this folder: _support.py, _worker.py, conftest.py; the GitHub stand-in is the shared run_feedback/_gh_stand_in.py), built on
+    build_run/answer/_support.py. Linux only (skip on os.name == ''nt'': the fake gh is a shebang script and Windows
+    would start the real one). GitHub stand-in seen from outside the run: a bare origin repository (remote.origin.url
+    https://github.invalid/shop/plants.git with url.<bare>.insteadOf), an executable fake `gh` first on PATH that
+    keeps one JSON state file and one log of every call beside the workspace, and GH_CONFIG_DIR at an empty folder.
+    The fake knows: auth status/switch, pr view --json, pr merge --match-head-commit and the reading calls of DK-900e-1-iii
+    (rules/branches and the branch endpoint for the names of the required checks, check runs and statuses of the newest
+    commit); any other call exits 1 and is logged, also pr checks --required, which lists only reported checks. It can push a commit, set a check red or unreadable, report a conflict,
+    merge or close the pull request ''elsewhere'', and on a merge call: move the head first, lose the reply after
+    merging, or report success without merging. A private copy of the install (never the cached shared one) keeps
+    the commit and catch-up stand-ins, gets an open_pr stand-in that pushes to the bare origin and registers pull
+    request 1602, and runs the REAL merge_pr.py. The run is started as `leafcutter run` leaves it (worker.start_run
+    with DEAD_WORKER, run id read from it), driven in process with the scripted provider, then told {event: checks,
+    checks_done: 6, checks_total: 6, merged: false} through resume_build_run. Answers go through cli.main submit
+    with a channel proof; the continuation runs in its own process. Choice ids fixed by this design: merge, request_changes,
+    leave_open. THIS TEST (parametrised: all green; one required check ''lint'' red). A 4-of-6 notification leaves
+    the run waiting_host with no question; after 6 of 6 the record is waiting_human and the one question holds ''Merge
+    pull request 1602?'', ac/UXP-920a-1, https://github.invalid/shop/plants/pull/1602 and the check state read from
+    the fake (red case: the word red or failed and the name lint). Today the run stays waiting_host for ever.'
+  proves_clause: it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the address
+    of the pull request and the state of its required checks at that moment
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - ask while required checks are still running
+  - take the check state from the notification counts instead of reading the pull request
+  - ask only when every check is green
+  - leave the address of the pull request out of the question
+- name: test_the_merge_question_is_listed_with_exactly_three_answers_and_what_each_leads_to
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: '`answer` with a Person that reads nothing: the one listed question of the run has answerable true,
+    choice ids exactly merge, request_changes, leave_open and a non-empty, distinct consequences text on each.'
+  proves_clause: it offers exactly the answers merge, request changes and leave open, each with what it leads to
+  code_file: kernel/graphs/build_run/gate_steps.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - offer the failed-gate choices retry, redraft, cancel
+  - leave the consequences of the choices empty
+  - add a fourth choice cancel
+- name: test_the_merge_question_is_listed_with_exactly_three_answers_and_what_each_leads_to
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Same function: the question comes out of `answer` (kernel.graphs.answering.waiting.open_questions)
+    of a fresh command, so it is a saved HumanQuestion of a waiting_human run, not only a status text.'
+  proves_clause: the question is in the one list of open questions like every other question
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - keep the question only in the run status and save no interaction
+  - set the run to waiting_host while the question is open
+- name: test_while_the_question_is_open_nothing_is_merged_and_no_model_is_called
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'After the question: run `status` and `answer` (reading nothing), call continue_build_run (refused),
+    send the 6-of-6 notification again (refused) and send {event: checks, checks_done: 6, checks_total: 6, merged: true,
+    pr_number: 1602} (refused; the run is still waiting_human on the same question). From outside: the fake log holds no `pr merge`, pull request
+    1602 is OPEN, origin/main is unchanged; no new ledger entry, no new specialist call, model_steps as before.'
+  proves_clause: while it waits, pull request 1602 is not merged and no model is called
+  code_file: kernel/graphs/build_run/api.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - merge right after asking when every check is green
+  - treat continue_build_run on a waiting run as the go-ahead
+  - let a repeated checks notification merge
+  - let a merged notification close the open question
+  - the gate always allows
+- name: test_merge_merges_exactly_this_pull_request_once_with_the_seen_commit_and_completes
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'The fake also holds open pull requests 1601 and 1603 of other branches; merge method in merge_pr_step.json
+    of the private install set to ''rebase''. submit merge via atlas. Run reads completed; last_status_change.why
+    names 1602 and merged. Fake state: exactly one merge, number 1602, bound to the head the question was asked
+    about, method rebase, and origin/main holds that commit; 1601 and 1603 still OPEN. The same answer sent again
+    and continue_build_run add no second merge call.'
+  proves_clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+    naming the merge
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - merge another open pull request than the run's
+  - merge without binding the merge to the seen commit
+  - hard-code the merge method
+  - call merge again when the answer is repeated
+  - report completed without merging
+- name: test_a_lost_reply_or_a_false_success_is_neither_merged_twice_nor_read_as_merged
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised over the fake''s merge behaviour and a pre-merge. Lost reply (merged, gh exits 1):
+    after continue_build_run the run reads completed and the log holds one merge call. False success (exit 0, nothing
+    merged): the run does not read completed and does not say merged. Pull request already merged when the 6-of-6
+    notification arrives: completed, no question, no merge call.'
+  proves_clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+    naming the merge
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - read gh exit 0 as merged without reading the pull request again
+  - call merge again without first reading whether it is already merged
+  - ask the question for a pull request that is already merged
+- name: test_leave_open_completes_the_run_and_leaves_the_pull_request_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'submit leave_open. Run reads completed (not cancelled, not waiting); why names 1602 as still open.
+    Fake: OPEN, no merge and no close call, origin branch head unchanged; `answer` lists nothing for the run.'
+  proves_clause: when the person answers leave open, nothing is merged and the run reads completed, naming the pull
+    request as still open
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - settle leave open as cancelled
+  - keep waiting after leave open
+  - close the pull request
+  - drop the 'answer is merge' condition
+- name: test_only_a_persons_answer_recorded_by_the_interaction_core_merges
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'All against one waiting run, each followed by: fake log without `pr merge`, run still waiting_human.
+    (a) submit merge inside an agent session without proof (channel session): channel_unverified, no ledger entry.
+    (b) --channel atlas with a wrong proof: refused. (c) library resume_build_run with {gate_id: <the pending gate>,
+    action: merge}: DecisionRefused and no ledger entry. (d) a ledger entry written without a person channel (core.admit
+    with channel None, as record_decision does today), then continue_build_run: nothing merged. Then a proven merge
+    through a second fresh run merges once, so the test cannot pass because merging never works.'
+  proves_clause: an answer that does not come from a person merges nothing and the run keeps waiting
+  code_file: kernel/graphs/build_run/api.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - drop the person-channel condition
+  - drop the proof condition
+  - let resume_build_run answer the merge question like a failed gate
+  - let continue_build_run apply a ledger entry that has no person channel
+  - the gate always allows
+- name: test_the_installed_route_asks_and_merges_on_the_persons_answer
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Kernel from the private install alone: _driver.py start and resume (checks) in fresh processes,
+    then submit merge through cli.main with a worker_command whose code root is the install. The run reads completed
+    and the fake holds one merge of 1602. Catches a merge_pr.py that exists in the source tree only.'
+  proves_clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+    naming the merge
+  code_file: kernel/graphs/build_run/answer.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - do not deploy merge_pr.py or its configuration into the install
+  - leave the route's answer check accepting only retry, redraft and cancel
+  - pass no answer on to the graph
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/api.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: resume_build_run and continue_build_run are the calls that apply a decision or continue a run,
+    with no person-channel rule yet.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the line from the push to the merge watch, where the merge question has to be added.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It settles a drive as waiting, completed or cancelled and reads the pending question.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It opens the pull request and watches it until merged, which is the behaviour the question follows.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It saves the questions of the build route and records their answers.
+  decision: null
+- file: kernel/graphs/build_run/state.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the checkpointed state of the run.
+  decision: null
+- file: kernel/graphs/build_run/request.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines what a run returns, including the pending question and its choices.
+  decision: null
+- file: kernel/graphs/build_run/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It names the shared step scripts the run calls, where the merge step has to be listed.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: GRAPH_RUN_FILES names every installed kernel file, so the new ones are added here.
+  decision: null
+- file: scripts/build.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares the deployed core config files in two lists, where the merge step configuration
+    belongs.
+  decision: null
+- file: scripts/build_phases_ac_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It copies the step configuration files such as open_pr_step.json into the install.
+  decision: null
+- file: scripts/build_closure_guard.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It maps each deployed config file to the phase that writes it, where the merge step configuration
+    is named.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/request.py
+- kernel/graphs/build_run/scripts.py
+- scripts/build_phases_graph_runs.py
+- scripts/build.py
+- scripts/build_phases_ac_store.py
+- scripts/build_closure_guard.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: submit-answer
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: work-on-item
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+    source: mock
+    asof: '2026-12-23'
