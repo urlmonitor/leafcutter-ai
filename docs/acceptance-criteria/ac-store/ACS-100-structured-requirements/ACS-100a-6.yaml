@@ -1,54 +1,437 @@
 id: ACS-100a-6
 components:
   - ac_store
-readiness: reviewed
-priority: medium
-title: "Dangling depends_on and expects_from references blocked at commit time"
+readiness: approved
+priority: high
+title: "No change may leave a depends_on or expects_from reference without its record"
 component: ac-store
 level: L2
 status: active
 req_status: active
 work_status: todo
 criteria: |
-  Given a staged AC YAML file contains a depends_on list with one or more AC IDs,
-  When any referenced AC ID does not correspond to an existing YAML file
-    under docs/acceptance-criteria/,
-  Then the commit is blocked with a diagnostic error,
-  And the error message names each dangling reference and the file that contains it.
+  A reference is an AC ID in depends_on or in expects_from.ac_id. It is missing
+  when no record in the AC store has that ID once the change is applied.
 
-  Given a staged AC YAML file contains an expects_from mapping whose ac_id field
-    references an AC ID,
-  When that AC ID does not correspond to an existing YAML file
-    under docs/acceptance-criteria/,
-  Then the commit is blocked with a diagnostic error,
-  And the error message names the dangling expects_from.ac_id and the file that contains it.
+  Scenario 1: a changed record names a missing record
+  Given a change adds or edits a record that references X,
+  And no record has the ID X once the change is applied,
+  When the change is checked,
+  Then it is refused,
+  And the message names X, the field, and the file that references it.
+
+  Scenario 2: a record disappears while others still reference it
+  Given a change deletes record X or gives it a new ID,
+  And records the change does not touch still reference X,
+  When the change is checked,
+  Then it is refused,
+  And the message names X and every record that still references it.
+
+  Scenario 3: changes that pass
+  Given a change does one of the following:
+    - deletes record X or gives it a new ID, and removes or repoints every
+      reference to X
+    - moves or renames the file of record X and keeps its ID
+    - touches neither side of a reference that was already missing before
+  When the change is checked,
+  Then this rule does not refuse it.
+
+  Scenario 4: a pull request follows the same rule
+  Given a pull request whose merge into main would break scenario 1 or 2,
+  When its checks run,
+  Then a check that must pass before merging fails with the same message,
+  And this holds even if the check was skipped for the local commits.
 depends_on: [ACS-100i]
 doc_links:
   - path: docs/reference/ac-schema.md
     relationship: specifies
     status: exists
-  - path: docs/reference/claude-code-hooks.md
+  - path: docs/architecture/components/commit-guardian.md
     relationship: describes
     status: exists
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
+    relationship: describes
+    status: exists
+  - path: docs/explanation/traceability-guardrails.md
+    relationship: modifies
+    status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: L
+package_surface: true
+declared_files:
+  - path: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+    state: to_be_created
+  - path: templates/scripts/commit_guardian/commit_guardian.json
+    state: existing
+  - path: templates/scripts/commit_guardian/README.md
+    state: existing
+  - path: templates/scripts/precommit-autofix.json
+    state: existing
+  - path: .github/workflows/ci.yml
+    state: existing
+  - path: unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py
+    state: existing
+  - path: docs/explanation/traceability-guardrails.md
+    state: existing
 it_requirements:
-  - "Must complete in <2 seconds for repositories with up to 500 AC YAML files"
-  - "Must only scan staged files, not the entire AC store, for commit-time performance"
-  - "Must handle errors gracefully per the project error handling policy"
-  - "Diagnostic error messages must name each dangling reference and the file that contains it"
-  - "Must be idempotent — re-running on the same staged set must produce the same result"
+  config_schema_fragment:
+    description: hooks_manifest.hooks entry in commit_guardian.json for check-ac-dangling-refs
+    type: object
+    required: [id, tier, name, entry, language, stages, pass_filenames, always_run, change_set_source]
+    not:
+      required: [files]
+    properties:
+      id:
+        const: check-ac-dangling-refs
+      stages:
+        const: [pre-commit]
+      pass_filenames:
+        const: false
+      always_run:
+        const: true
+      change_set_source:
+        const: self_derived
+  reference_file_path: templates/scripts/commit_guardian/_ac_governance_baseline.py
+  n_location_rule: "1"
+  required_skills:
+    - python-coder
+    - create-hook
+  post_write_commands:
+    - "python scripts/build.py --target-dir ."
+  constraints:
+    - "RUNS ON DELETIONS: pre-commit leaves deleted files out of its file list, so a hook without always_run is skipped when a change only deletes records. Register it with always_run and no files key (check-hook-trigger-reachability refuses the two together)."
+    - "READS THE WHOLE STORE AS STAGED: judge every record in the git index, not the working tree and not only the changed files. Unstaged and untracked files must not affect the result. The cached index in _ac_store_index.py reads the working tree, so it does not fit."
+    - "WHAT COUNTS AS A REFERENCE: each entry of depends_on, and ac_id in expects_from whether that field is one mapping or a list of mappings. A record is identified by its id field, never by its file name."
+    - "WHAT IS REFUSED: a missing reference whose own record the change adds or edits, or one that was not missing before the change. A file move with identical content is not an edit."
+    - "MERGES: a reference already missing in any parent of a merge commit was missing before. A reference that breaks only through the combination of both sides is refused, although neither side's files were edited in the merge. In a merge, a record counts as edited only if its content differs from every parent; the paths of _authored_change.py also contain the branch's own earlier commits."
+    - "MERGES WITHOUT CONFLICT: git merge does not run the pre-commit hook when it creates the merge commit itself, and no pre-merge-commit hook is installed. There the pull request job is the only check that blocks."
+    - "CHANGE SET: take it from the shared derivation in _authored_change.py (ADR-038), not from a private diff."
+    - "TIME: at most 15 seconds of its own run time for about 6,600 records on a loaded Windows machine, and at most 5 seconds when no record changed. Measured 2026-12-25 for index plus HEAD, read as git objects: 3.5 to 3.9 seconds when only id, depends_on and expects_from are parsed, 56 seconds when every record is parsed completely with the strict YAML loader."
+    - "NO FALSE PASS: if git fails, or a record's id or reference fields cannot be read, the check reports could_not_check in the check_outcome.py vocabulary, names the cause and exits non-zero. A project without an AC store passes at once. docs/acceptance-criteria/index.yaml is the component registry and has no id; it is not a record and must not cause could_not_check."
+    - "MESSAGE: one line per missing reference, starting with two spaces and the repo-relative path of the referencing record, then a colon, the field and the missing ID. scripts/ac_store/whole_store_report.py counts only lines of this form. Commit, pull request and push runs print the same text."
+    - "PULL REQUEST: add the hook to the required job AC store valid (ac-store-valid in ci.yml), which stages the pull request's result against its base."
+    - "PUSH TO MAIN: add it to ac-store-valid-whole-store as well; test_acs200h requires both jobs to run the same hooks. This job reports two pull requests that break each other only after both are merged, and it does not block."
+    - "RULE PARITY TEST: test_acs200i recognises AC hooks only by their files pattern and would reject this hook in the pull request job. Extend it so that AC hooks without a files key are recognised from manifest data, and keep both directions of the comparison."
+    - "REFUSAL REMEDY: add an entry for the hook to templates/scripts/precommit-autofix.json; check-hook-parity refuses a registered check without one (GE-132a-1)."
+    - "NOT SHARED WITH THE KNOWLEDGE PROJECTION: _required_references in knowledge/projection/validation.py covers only depends_on, takes completely loaded records, has no before and after, and belongs to a package that is not deployed with the hooks. Both must give the same answer about which depends_on references are missing in the same store."
+test_intent:
+  - clause: it is refused
+    needs_test: true
+    reason: Scenarios 1 and 2 share this outcome, and each can fail alone, most easily when a change only deletes records.
+  - clause: the message names X, the field, and the file that references it
+    needs_test: true
+    reason: The author repairs the reference from this message, and the field differs between depends_on and expects_from.
+  - clause: the message names X and every record that still references it
+    needs_test: true
+    reason: The referencing records are not part of the change, so an incomplete search would leave some of them out unnoticed.
+  - clause: this rule does not refuse it
+    needs_test: true
+    reason: Each of the three allowed changes could be refused by mistake, which would block correct work.
+  - clause: a check that must pass before merging fails with the same message
+    needs_test: true
+    reason: The pull request job names its hooks one by one, so a hook that is not listed there would never run.
+  - clause: this holds even if the check was skipped for the local commits
+    needs_test: true
+    reason: The pull request must be judged by its own result and not by whether the local check ran.
+test_spec:
+- name: test_editing_or_orphaning_is_refused_while_an_old_gap_elsewhere_is_not
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Temporary git repository, hook run as a subprocess, all in test_check_ac_dangling_refs.py.
+    HEAD already holds record A with a reference to a missing ID. Case 1: stage an edit of A''s title
+    only: exit non-zero, A''s gap listed. Case 2 (fresh repo): stage only the deletion of X, which untouched
+    record B references: exit non-zero, B listed, A not listed.'
+  proves_clause: it is refused
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - the gate always allows
+  - drop the refuse-when-the-referencing-record-was-added-or-edited condition
+  - drop the refuse-when-the-reference-was-not-missing-before condition
+- name: test_added_or_edited_reference_to_a_missing_record_names_id_field_and_file
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Subtests: an added record with depends_on; an edited record with expects_from as one mapping;
+    an edited record with a two-entry expects_from list whose second ac_id is missing. In the first, a
+    record with the missing ID lies untracked in the working tree and must not count. Assert exit non-zero
+    and that parse_findings of scripts/ac_store/whole_store_report.py returns the referencing path with
+    a message holding the field and the missing ID.'
+  proves_clause: the message names X, the field, and the file that references it
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - depends_on entries are not collected as references
+  - expects_from written as a single mapping is not collected
+  - expects_from written as a list is not collected
+  - only the first entry of an expects_from list is checked
+  - records are read from the working tree instead of the git index
+  - the missing-reference line has no leading two spaces
+  - the missing-reference line omits the field name
+- name: test_delete_or_id_change_names_every_untouched_referencing_record
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'Record X has two untouched referencing records (one depends_on, one expects_from). Subtests:
+    X''s file only deleted; X''s id changed inside the unmoved file; X''s file moved with git mv and its
+    id changed. Each exits non-zero and names X and both referencing paths.'
+  proves_clause: the message names X and every record that still references it
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - only deleted files are looked for, so an id changed inside an unmoved file is not noticed
+  - a file git reports as renamed is treated as keeping its id without comparing the ids
+  - a record is identified by its file name instead of its id field
+  - reporting stops after the first referencing record
+  - only records changed by the commit are scanned for references
+- name: test_allowed_changes_pass
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Each subtest exits 0 in a store that also holds one old, untouched gap: X deleted and
+    every reference removed or repointed in the same change; X given a new id with references repointed;
+    X''s file moved with its id unchanged; the record holding the old gap moved with identical content;
+    an unrelated record edited. Also a repository without an AC store exits 0. The store of every subtest
+    also holds docs/acceptance-criteria/index.yaml, the component registry without an id; only that file
+    is exempt, so a record without an id elsewhere stays could_not_check.'
+  proves_clause: this rule does not refuse it
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - every missing reference in the store is refused, including an old untouched one
+  - a deleted file path counts as a missing record although its id exists at another path
+  - references are read from HEAD, so references removed by the same change still count
+  - a file moved with identical content counts as an edited record
+  - a repository without an AC store ends in could_not_check
+  - docs/acceptance-criteria/index.yaml is treated as a record with an unreadable id and ends in could_not_check
+- name: test_merge_is_judged_on_the_combined_store_against_every_parent
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Real branches and git merge --no-commit, then the hook. (a) our branch deletes X, the
+    incoming branch adds a record referencing X: refused and the record named. (b) our branch adds the
+    referencing record, the incoming branch deletes X: refused. (c) the incoming branch already carries
+    a gap (committed there) that HEAD lacks: passes. (d) our branch has an earlier commit (made without
+    hooks) holding a record with a gap, the incoming branch is unrelated: passes. (e) the same merge,
+    with that record changed before the merge commit so that it differs from every parent: refused. Note
+    for the build: in (a) the referencing record is not in _authored_change''s paths, and a deletion made
+    by the incoming side is not either.'
+  proves_clause: it is refused
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - during a merge only records in the authored change set are checked for references
+  - a reference counts as missing before when its target ID is absent from any parent, even if that parent
+    does not hold the reference
+  - only HEAD is used as the before state, so a gap brought in by the merged branch is refused
+  - in a merge, a record counts as edited when it differs from the incoming side only, as in the _authored_change
+    paths, not from every parent
+  - during a merge no record counts as edited, so a record changed away from every parent keeps its gap
+    unnoticed
+- name: test_depends_on_verdict_matches_knowledge_projection
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'One temporary store, staged on an empty base commit so every record counts as added: depends_on
+    references to an active record, a superseded record, a record in a nested folder, a record whose file
+    name differs from its id, and missing IDs from two records; plus index.yaml. The set of (referencing
+    id, missing id) pairs in the hook''s lines equals the set from _required_references in knowledge/projection/validation.py
+    over the same files loaded by id (files without an id skipped, as validate_acs does).'
+  proves_clause: it is refused
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - a referenced record with status superseded is treated as missing
+- name: test_unreadable_record_or_failing_git_reports_could_not_check
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'Subtests: a staged record whose depends_on is an unterminated YAML flow list; a record
+    with no readable id; a corrupted .git/index so git fails. Each exits non-zero, prints RESULT: could_not_check
+    (check_outcome.py) and names the cause.'
+  proves_clause: it is refused
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - a record whose YAML cannot be read is skipped and the check passes
+  - a record without a readable id is skipped and the check passes
+  - a failing git command is treated as an empty store and the check passes
+- name: test_deletion_only_commit_is_refused_through_pre_commit
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: Write a .pre-commit-config.yaml into a temporary repository from the real manifest entry
+    in commit_guardian.json (same entry, stages, pass_filenames, always_run and files keys, with {{config.output_root}}/scripts
+    pointed at templates/scripts), stage only the deletion of a referenced record and run pre-commit run
+    check-ac-dangling-refs. It must fail and print the missing reference. No build.py run.
+  proves_clause: it is refused
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - the manifest entry has no always_run, so a change that only deletes records skips the hook
+  - the manifest entry limits the hook with a files pattern
+  - the script has no __main__ entry point and exits 0 without checking
+- name: test_pull_request_and_push_recipes_report_the_same_lines
+  target_dir: unit_tests/commit_guardian/
+  framework: pytest
+  type: integration
+  angle: deployed
+  description: 'Commit a breaking change on a branch with no hooks installed, merge it with --no-ff onto
+    base, then git reset --soft base as ac-store-valid does: exit non-zero with the same finding lines
+    the hook printed when the change was only staged. Then reproduce the whole-store job''s recipe (empty-base
+    commit-tree, reset --soft, reset, git add docs/acceptance-criteria/) on a tree holding a gap: it is
+    reported.'
+  proves_clause: this holds even if the check was skipped for the local commits
+  code_file: templates/scripts/commit_guardian/check_ac_dangling_refs.py
+  to_be_created: true
+  convention_test_file: unit_tests/commit_guardian/test_check_ac_circular_deps.py
+  must_catch:
+  - the check inspects the last commit instead of the index against HEAD
+  - when HEAD is an empty commit, existing gaps count as missing before and nothing is reported
+- name: test_dangling_refs_hook_runs_in_both_ac_store_jobs
+  target_dir: unit_tests/build_guards/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'Extend unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py: the manifest-derived
+    AC hook set also takes pre-commit hooks without a files key, recognised from manifest data (in today''s
+    manifest, id prefix check-ac- with stages pre-commit and no files key matches only this hook; check-ac-done-on-merge
+    is post-merge). Keep both directions of the comparison and assert check-ac-dangling-refs is in the
+    derived set and invoked by ac-store-valid and by ac-store-valid-whole-store. test_acs200h stays unchanged
+    and green.'
+  proves_clause: a check that must pass before merging fails with the same message
+  code_file: .github/workflows/ci.yml
+  must_catch:
+  - the hook is missing from the ac-store-valid job
+  - the hook is missing from the ac-store-valid-whole-store job
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-26'
+test_design_opened_files:
+- .github/workflows/ci.yml
+- templates/scripts/commit_guardian/commit_guardian.json
+- templates/scripts/commit_guardian/README.md
+- templates/scripts/precommit-autofix.json
+- docs/explanation/traceability-guardrails.md
+- unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py
+- unit_tests/build_guards/test_acs200h_whole_store_ci_check.py
+- unit_tests/commit_guardian/test_check_ac_circular_deps.py
+- templates/scripts/commit_guardian/_ac_governance_baseline.py
+- templates/scripts/commit_guardian/_authored_change.py
+- templates/scripts/commit_guardian/_ac_pattern_deletion_guard.py
+- templates/scripts/commit_guardian/_ac_store_index.py
+- templates/scripts/commit_guardian/_operation_record.py
+- templates/scripts/commit_guardian/_file_size_ratchet.py
+- templates/scripts/commit_guardian/check_build_epic_gate_verdicts.py
+- templates/scripts/commit_guardian/check_outcome.py
+- templates/scripts/commit_guardian/run_hook.py
+- scripts/ac_store/whole_store_report.py
+- templates/scripts/commit_guardian/check_ac_dangling_refs.py
+- knowledge/projection/validation.py
+- docs/acceptance-criteria/index.yaml
+file_findings:
+- file: .github/workflows/ci.yml
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: The two AC store jobs list by name the hooks that judge a pull request and a push to main
+  decision: null
+- file: templates/scripts/commit_guardian/commit_guardian.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its hooks_manifest registers each commit check and decides when the check runs
+  decision: null
+- file: templates/scripts/precommit-autofix.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the routing table that holds the refusal remedy for each hook id
+  decision: null
+- file: unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It implements the rule that decides which AC hooks the pull request job must run
+  decision: null
+- file: templates/scripts/commit_guardian/README.md
+  verdict: describes, does not implement
+  line_range: 25-56
+  found_in: null
+  reason: Its hook reference table only describes the registered checks and implements none
+  decision:
+    choice: assignment stands
+    reason: The table lists each hook, so the builder who registers the new hook adds its row in the same change
+    by: it-po
+- file: docs/explanation/traceability-guardrails.md
+  verdict: describes, does not implement
+  line_range: 77-97
+  found_in: null
+  reason: Its AC store integrity section only describes which hooks guard the store, in the pull request
+    job too
+  decision:
+    choice: assignment stands
+    reason: The section counts and lists the hooks of the pull request job, so the builder updates it in the same change
+    by: it-po
+- file: templates/scripts/commit_guardian/_ac_governance_baseline.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Reference file because it is the candidate that already judges AC records against every parent
+    of the commit being made, merges included, which this check must also do (its fall-back to HEAD on
+    error must not be copied, since this check reports could_not_check)
+  decision: null
+file_findings_opened_files:
+- .github/workflows/ci.yml
+- templates/scripts/commit_guardian/commit_guardian.json
+- templates/scripts/precommit-autofix.json
+- unit_tests/build_guards/test_acs200i_ac_gate_rule_parity.py
+- templates/scripts/commit_guardian/README.md
+- docs/explanation/traceability-guardrails.md
+- templates/scripts/commit_guardian/_ac_governance_baseline.py
 delivers_to: null
 expects_from: null
 origin_agent: business-analyst-v3
 created: 2026-06-05
 amended_by:
   - "split: ACS-100a -> ACS-100a + ACS-100i, 2026-06-05"
+  - reason: "amend: the rule now also covers a deleted record or a changed ID that untouched records still reference, names the changes that pass, and applies to pull requests as well as local commits. Title adjusted. Prompted by PR #1611, which reached main with four references to records that did not exist (repaired by PR #1655)."
+    date: '2026-12-25'
+    by: business-analyst
+    directed_by: user
+  - reason: "technical fields brought in line with the amended criteria: the check reads the whole staged store instead of only staged files, also runs on changes that only delete records, and runs in both AC store CI jobs. New time budget from a measurement. Added package_surface, declared_files and test_intent. Criteria and title unchanged."
+    date: '2026-12-25'
+    by: it-po
+  - reason: "decided the two open file findings (assignment stands). Constraints now say what counts as edited in a merge, that a merge without conflict skips the commit hook, and that index.yaml is not a record."
+    date: '2026-12-26'
+    by: it-po
+  - reason: "approved by the user with priority high, including the additional report on pushes to main. Criteria as amended on 2026-12-25."
+    date: '2026-12-26'
+    by: BrainCandy
 superseded_by: null
 covered_by: []
 implemented_by: []
-# NOTE: ACS-100a-6 is spec-only — no implementation yet. The dangling-reference
-# check is not part of check_ac_limits.py (which handles count limits only).
-# A separate hook (check_ac_dangling_refs.py) needs to be implemented.
+# NOTE: not implemented yet. check_ac_limits.py handles count limits only;
+# this rule gets its own hook, check_ac_dangling_refs.py (see it_requirements).
 change_target: code
-risk_surface: internal
+risk_surface: contract_boundary
