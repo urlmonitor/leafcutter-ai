@@ -70,6 +70,10 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/state.py",
     "kernel/graphs/build_run/tree.py",
     "kernel/graphs/cli.py",
+    "kernel/graphs/following/__init__.py",
+    "kernel/graphs/following/look.py",
+    "kernel/graphs/following/result.py",
+    "kernel/graphs/following/wait.py",
     "kernel/graphs/model_step.py",
     "kernel/graphs/model_step_settings.py",
     "kernel/graphs/model_steps.json",
@@ -341,3 +345,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # the two graph pins before anything is written. The list is explicit so that a new module is a
 # visible one-line change. (#DK-900g-1)
 # 2026-12-25 [DK-900d-1] Carry the planning route. (#DK-900d-1)
+# 2026-12-25 [DK-900e-3] Carry the wait and result package. (#DK-900e-3) (#DK-900e-5)
