@@ -8,8 +8,11 @@ The kernel comes from the install alone: no source checkout.
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
+
+_GH = Path(__file__).resolve().parents[1] / "run_feedback" / "_gh_stand_in.py"
 
 
 def main(argv: list[str]) -> None:
@@ -20,6 +23,13 @@ def main(argv: list[str]) -> None:
     assert spec is not None and spec.loader is not None, answers_file
     answers = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(answers)
+
+    if "GH_STAND_IN_STATE" in os.environ:  # -I ignores the PYTHONPATH that redirects `gh`
+        found = importlib.util.spec_from_file_location("gh_stand_in", _GH)
+        assert found is not None and found.loader is not None, _GH
+        stand_in = importlib.util.module_from_spec(found)
+        found.loader.exec_module(stand_in)
+        stand_in.redirect()
 
     from kernel.graphs import build_run
 

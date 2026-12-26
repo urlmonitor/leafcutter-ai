@@ -245,6 +245,7 @@ def _event(**fields) -> dict:
 
 
 def _resume(project: sup.Project, event: dict):
+    sup.tell_github(project, event)
     return sup.graph().resume_build_run(sup.RUN_ID, event, install_root=project.install)
 
 

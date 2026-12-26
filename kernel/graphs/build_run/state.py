@@ -62,6 +62,11 @@ class BuildState(TypedDict, total=False):
     review_attempt: int
     wrong_version_reply: dict[str, Any] | None
     wrong_version_attempt: int
+    #: The opened pull request (merge watch); pr_head is the run's commit in it, for the merge
+    #: question (BO-4600i-1-vii).
+    pr_number: int
+    pr_url: str
+    pr_head: str
     watches: int
     merged: bool
 
@@ -85,4 +90,5 @@ class RunEnv:
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: State of the build graph. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: State of the coder redraft after a failed gate. (#DK-900b-1)
+# - 2026-12-26 [python-coder]: The pull request the merge watch reads. (#DK-900b-1-i)
 # ====================================================================

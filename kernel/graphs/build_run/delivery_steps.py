@@ -4,8 +4,8 @@ GOAL: Deliver the built change: commit exactly the run's files, catch up with th
     branch, push and open the pull request, then watch it until it is merged.
 BUSINESS CONTEXT: DK-900b-1. A run never merges and never reports a success it did not have:
     each step reads the shared script's own answer.
-ARCHITECTURE: commit_changes.py, sync_with_main.py (read by sync_with_main_answer.py) and
-    open_pr.py. Branch and HEAD are checked before each. A commit or catch-up a killed
+ARCHITECTURE: commit_changes.py, sync_with_main.py (read by sync_with_main_answer.py),
+    open_pr.py and the reading of the pull request (pr_watch). Branch and HEAD are checked before each. A commit or catch-up a killed
     process made is recognised by the run id and the merge parent instead of made again.
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,9 @@ from kernel.graphs.build_run import scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, git, git_result, head, status, write_bytes
+from kernel.graphs.pr_watch import pull_request, settings
+
+logger = logging.getLogger(__name__)
 
 _OPENED = ("opened", "reused")
 
@@ -184,8 +188,10 @@ def _body(env: RunEnv, state: BuildState) -> str:
 def push(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Code step: push the branch and open its pull request; a run never merges it."""
     node = "push"
-    if runtime.completed_step(env.store, env.run_id, node) is not None:
-        return {}
+    done_before = runtime.completed_step(env.store, env.run_id, node)
+    if done_before is not None:
+        return {**_pull_request_of(done_before.output),
+                "pr_head": _ledger(env, state).head()}
     ledger = _ledger(env, state)
     ledger.on_branch(node)
     root = Path(state["workspace"])
@@ -203,20 +209,50 @@ def push(env: RunEnv, state: BuildState) -> dict[str, Any]:
                 f"no pull request ({answer.get('status') or 'no answer'}): "
                 f"{answer.get('reason') or scripts.said(done)}"))
     runtime.record_step(env.store, env.run_id, node, "code", output=answer)
-    return {}
+    return {**_pull_request_of(answer), "pr_head": ledger.head()}
+
+
+def _pull_request_of(answer: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The state keys of the pull request the review step answered."""
+    return {name: answer[name] for name in ("pr_number", "pr_url")
+            if answer and answer.get(name) is not None}
+
+
+def pushed_pull_request(env: RunEnv, state: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The run's pull request from its state.
+
+    A run checkpointed before the state held it is read once from the record of its push.
+    """
+    if "pr_url" in state:
+        return state
+    done = runtime.completed_step(env.store, env.run_id, "push")
+    return _pull_request_of(done.output if done else None)
 
 
 def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Code step: wait for one notification of the checks and record it."""
+    """Code step: wait for one notification, then ask GitHub how the pull request stands.
+
+    The notification only wakes the run. An unreadable GitHub or an unconfirmed claim leaves
+    the run waiting; only a merge GitHub confirms ends it, whatever the checks say.
+    """
     event: Mapping[str, Any] = interrupt({"stage": "watch_merge"})
     number = state.get("watches", 0) + 1
     runtime.record_step(env.store, env.run_id, "watch_merge", "code", attempt=number,
                         output=dict(event))
-    if event.get("closed") is True and event["merged"] is not True:
+    opened = pushed_pull_request(env, state)
+    update = {"watches": number, "merged": False,
+              **{name: opened[name] for name in ("pr_number", "pr_url") if name in opened}}
+    try:
+        reader = pull_request.Reader(account=settings.delivery_account(env.install_root))
+        found = reader.pull_request(pull_request.ref_of(opened.get("pr_url")))
+    except pull_request.PullRequestUnreadable as exc:
+        logger.warning("run %s keeps waiting, GitHub cannot be read: %s", env.run_id, exc)
+        return update
+    if found.state == "closed":
         raise StageStop("watch_merge", kind="step_answer", code="pull_request_closed",
                         restartable=False, remedy=(
-                            f"pull request {event.get('pr_number')} was closed without a merge"))
-    return {"watches": number, "merged": event["merged"] is True}
+                            f"pull request {found.number} was closed without a merge"))
+    return {**update, "merged": found.state == "merged"}
 
 
 # ====================================================================
@@ -227,4 +263,6 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   the pull request. (#DK-900b-1)
 # - 2026-12-26 09:00 [python-coder]: A commit made just before the run's own, or an amended
 #   catch-up merge, reached the pull request. (#DK-900b-1)
+# - 2026-12-26 [python-coder]: A notification only wakes the run; GitHub decides whether the
+#   pull request is merged or closed. (#DK-900b-1-i)
 # ====================================================================

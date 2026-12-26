@@ -24,6 +24,7 @@ from kernel.graphs import runtime
 from kernel.graphs.answering.continuation import driving
 from kernel.graphs.build_run import preflight
 from kernel.graphs.build_run.answer import apply, ask_again, is_asking
+from kernel.graphs.build_run.delivery_steps import pushed_pull_request
 from kernel.graphs.build_run.drive import (
     MERGE_WAIT,
     drive,
@@ -112,7 +113,9 @@ def _record(env: RunEnv, refusal: type[ValueError]) -> Any:
     return record
 
 
-def _checks_event(env: RunEnv, decision: Mapping[str, Any]) -> dict[str, Any]:
+def _checks_event(
+    env: RunEnv, values: Mapping[str, Any], decision: Mapping[str, Any],
+) -> dict[str, Any]:
     """Return a well-formed notification about this run's pull request, or refuse.
 
     The number is required once the event ends the watch (merged or closed); given earlier it
@@ -123,8 +126,7 @@ def _checks_event(env: RunEnv, decision: Mapping[str, Any]) -> dict[str, Any]:
             or not all(isinstance(value, int) for value in counts):
         message = "the run waits for {event: 'checks', checks_done, checks_total, merged}"
         raise DecisionRefused(message)
-    opened = runtime.completed_step(env.store, env.run_id, "push")
-    number = ((opened.output if opened else None) or {}).get("pr_number")
+    number = pushed_pull_request(env, values).get("pr_number")
     ends = decision["merged"] or decision.get("closed") is True
     if (ends or "pr_number" in decision) and decision.get("pr_number") != number:
         message = (f"this run watches pull request {number}; the notification names "
@@ -163,7 +165,7 @@ def resume_build_run(
             why = f"the {stage} was answered {answer['action']} (sender not verified)"
         elif record.status in (RunStatus.WAITING_HOST, RunStatus.RUNNING) \
                 and waiting == (MERGE_WAIT,):
-            answer, why = _checks_event(env, decision), "the checks reported"
+            answer, why = _checks_event(env, values, decision), "the checks reported"
         else:
             message = f"run {run_id} waits for no decision ({record.status.value})"
             raise DecisionRefused(message)
@@ -261,4 +263,6 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 # - 2026-12-25 18:00 [python-coder]: A notification of any pull request ended the run. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: Continuing applies a recorded answer, finishes a half-asked
 #   question and settles an ended graph; a cancelled run is refused. (#DK-900f-5)
+# - 2026-12-26 [python-coder]: The number of the run's pull request comes from the state.
+#   (#DK-900b-1-i)
 # ====================================================================
