@@ -101,6 +101,10 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/planning/start_steps.py",
     "kernel/graphs/planning/state.py",
     "kernel/graphs/planning/workspace.py",
+    "kernel/graphs/pr_watch/__init__.py",
+    "kernel/graphs/pr_watch/gh_call.py",
+    "kernel/graphs/pr_watch/pull_request.py",
+    "kernel/graphs/pr_watch/settings.py",
     "kernel/graphs/record_fields.py",
     "kernel/graphs/routes.py",
     "kernel/graphs/run_control.py",
@@ -354,3 +358,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # visible one-line change. (#DK-900g-1)
 # 2026-12-25 [DK-900d-1] Carry the planning route. (#DK-900d-1)
 # 2026-12-25 [DK-900e-3] Carry the wait and result package. (#DK-900e-3) (#DK-900e-5)
+# 2026-12-26 [DK-900b-1-i] Carry the reading of the pull request. (#DK-900b-1-i)

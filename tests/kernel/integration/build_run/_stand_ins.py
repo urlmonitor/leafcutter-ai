@@ -51,7 +51,7 @@ def main(argv: list[str]) -> int:
     else:
         answer = {
             "answer_version": 1, "status": "opened", "reason_code": None, "reason": None,
-            "pr_number": 301, "pr_url": "https://example.invalid/pr/301", "path_used": "stand-in",
+            "pr_number": 301, "pr_url": "https://github.com/shop/plants/pull/301", "path_used": "stand-in",
             "head": git("branch", "--show-current"), "base": "main", "account": None,
             "detail": None,
         }

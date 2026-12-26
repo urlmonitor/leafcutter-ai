@@ -42,11 +42,17 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-  - path: kernel/graphs/build_run.py
+  - path: kernel/graphs/build_run/api.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/graphs/pr_watch/pull_request.py
     state: to_be_created
 it_requirements:
-  - The merge-watch step is a code node that reads the pull request's required-check and merge state through the shared pull-request step being extracted from the JS routes (open_pr.py, ADR-086 sections 4.1 and 4.3, BO-4500's delivery slot) and decides waiting or completed from its JSON answer, with no model.
-  - The set of required checks must come from the repository's configuration, not a hard-coded count.
+  - The merge-watch step is a code node that reads the pull request's merge state (open, merged or closed) through the one reading in kernel/graphs/pr_watch/pull_request.py and decides waiting or completed from that answer, with no model. A merged pull request completes the run whatever its checks say; the step does not read the required checks.
+  - The set of required checks, read by the same module for DK-900e-1-iii and BO-4600i-1-vii, must come from the repository's configuration, not a hard-coded count.
   - 'A waiting run holds no process and no model session: between the pause and an accepted answer it exists only as its checkpoint and run-store files.'
   - A notification resumes the checkpointed run in whatever process receives it, without re-running or re-reading earlier steps; how a notification reaches the runner is DK-900e's surface.
   - A notification arriving after the run completed must not reopen or change it.
@@ -84,6 +90,12 @@ amended_by:
   - reason: 'User decision (BrainCandy, 2026-12-23: keep DK-900b-1''s sixteen-step stage A list and fix the ripple in the same change): the merge-watch step ids in the mock doc_link relevance re-indexed from nr-0301-9/10 to nr-0301-15/16. Criteria unchanged; they name no step count.'
     date: '2026-12-23'
     by: business-analyst
+  - reason: 'BO-4600i-1-vii (approved later: "A pull request already found merged when the question would be asked ends the run as completed"): a merged pull request completes the run whatever its required checks say. must_catch "drop the required checks condition" replaced and its test description adjusted; declared_files set to the build_run package and pr_watch/pull_request.py (DK-900e-1-iii). Criteria unchanged.'
+    date: '2026-12-26'
+    by: test-writer
+  - reason: 'it_requirements corrected to what is built: the merge state comes from kernel/graphs/pr_watch/pull_request.py, not from open_pr.py, and the merge-watch step reads no required checks. Criteria unchanged.'
+    date: '2026-12-26'
+    by: python-coder
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -100,7 +112,7 @@ test_spec:
     angle: criterion
     description: "In test_dk_900b_1_i_merge_watch.py: deliver the 4-of-6 and then the 6-of-6-merged notification; each starts exactly one merge-watch step with model_called false and no usage record, provider counter 0."
     proves_clause: "each notification starts one merge-watch step that calls no model and has no usage record"
-    code_file: kernel/graphs/build_run.py
+    code_file: kernel/graphs/build_run/delivery_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_run_stays_waiting_then_completes_and_a_late_notification_changes_nothing
@@ -108,13 +120,13 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "Same file: after notification 1 the run is waiting_host (read as 'waiting'), after notification 2 it is 'completed'; a third notification afterwards leaves run.json byte-identical; the required-check set comes from repository configuration (with 3 required checks the run completes at 3 of 3)."
+    description: "Same file: after notification 1 the run is waiting_host (read as 'waiting'), after notification 2 it is 'completed'; a third notification afterwards leaves run.json byte-identical; the required-check set comes from repository configuration (with 3 required checks the run completes at 3 of 3); a pull request GitHub reports as merged completes the run even with a red or unreported required check."
     proves_clause: "after the first notification the run is still \"waiting\", and after the second it is \"completed\""
-    code_file: kernel/graphs/build_run.py
+    code_file: kernel/graphs/pr_watch/pull_request.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
-      - "drop the required checks condition"
+      - "fail a merged run whose required check is not green"
       - "drop the merged condition"
       - "the gate always allows"
   - name: test_earlier_step_output_is_not_read_again_on_wake_up
@@ -124,7 +136,7 @@ test_spec:
     angle: criterion
     description: "Same file: spy on reads of earlier step outputs; assert none occur on either notification and that the step record lists only the keys the merge watch needs."
     proves_clause: "neither notification causes the output of any earlier step to be read again"
-    code_file: kernel/graphs/build_run.py
+    code_file: kernel/graphs/build_run/delivery_steps.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_notification_resumes_the_checkpointed_run_in_a_new_process

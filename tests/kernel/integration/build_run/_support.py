@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -42,6 +43,7 @@ import pytest
 import yaml
 
 from tests.kernel.integration.build_run import _answers
+from tests.kernel.integration.run_feedback import _gh_stand_in as gh
 
 HERE = Path(__file__).resolve().parent
 RUN_ID = "gr-build-00000301"
@@ -173,11 +175,32 @@ def make_project(install_root: Path, base: Path, **workspace: Any) -> Project:
 @pytest.fixture
 def project(install, tmp_path, monkeypatch) -> Project:
     monkeypatch.delenv("LEAFCUTTER_KERNEL_RUN_ROOT", raising=False)
-    return make_project(install, tmp_path)
+    made = make_project(install, tmp_path)
+    gh.install(monkeypatch, made.workspace.parent)
+    return made
+
+
+#: The required checks of the repository, as its rules on GitHub name them.
+REQUIRED = tuple(f"ci-{number}" for number in range(1, _answers.TOTAL_CHECKS + 1))
+
+
+def tell_github(project: Project, event: dict) -> None:
+    """Make the GitHub stand-in show what a truthful notification says."""
+    if gh.STATE not in os.environ:
+        return
+    if "origin" not in git(project.workspace, "remote").split():
+        git(project.workspace, "remote", "add", "origin", f"https://github.com/{gh.SLUG}.git")
+    state = "MERGED" if event.get("merged") else "CLOSED" if event.get("closed") else "OPEN"
+    done = event.get("checks_done", 0)
+    gh.GitHub(Path(os.environ[gh.STATE])).show(
+        pr_state=state, head=project.head(), branch=_answers.BRANCH, rules=REQUIRED,
+        checks={name: "success" if index < done else "pending"
+                for index, name in enumerate(REQUIRED)})
 
 
 def scenario(project: Project, patch: Any, **answers: Any) -> None:
     graph()
+    gh.install(patch, project.workspace.parent)
     _answers.install(patch.setattr, project.calls, project.usage, **answers)
 
 
@@ -198,6 +221,7 @@ def checks(done: int, *, total: int = _answers.TOTAL_CHECKS, merged: bool = Fals
 
 
 def notify(project: Project, done: int, *, merged: bool = False) -> Any:
+    tell_github(project, checks(done, merged=merged))
     outcome = graph().resume_build_run(
         RUN_ID, checks(done, merged=merged), install_root=project.install)
     project.outcomes.append(outcome)
@@ -206,6 +230,8 @@ def notify(project: Project, done: int, *, merged: bool = False) -> Any:
 
 def drive(project: Project, tests: str, *args: str) -> dict:
     """One command of the installed-copy driver in a fresh, isolated process."""
+    if args[0] == "resume":
+        tell_github(project, json.loads(args[2]))
     command = [sys.executable, "-I", "-B", "-X", "utf8", str(HERE / "_driver.py"),
                str(HERE / "_answers.py"), str(project.install), tests, *args]
     done = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
