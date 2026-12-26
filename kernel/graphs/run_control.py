@@ -34,6 +34,8 @@ _QUERY_TIMEOUT_SECONDS = 60
 COMMANDS: dict[str, dict[str, Any]] = {
     "list": {"help": "List every run of this project.", "arguments": []},
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
+    "wait": {"help": "Wait until a run needs someone or stops.", "arguments": ["run_id"]},
+    "result": {"help": "Show a run's outcome and steps.", "arguments": ["run_id"]},
     "run": {"help": "Start a run in its own process.", "arguments": [
         "<route>", "[<subject-id>...]", "[--request FILE]", "[--workspace DIR]",
         "[--started-via atlas]"]},
@@ -136,7 +138,7 @@ def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
             "text": f"Step {failure.node} failed ({failure.kind}): {failure.remedy}"}
 
 
-def _failure_block(record: RunRecord) -> dict[str, Any] | None:
+def failure_block(record: RunRecord) -> dict[str, Any] | None:
     """Return what status shows of the recorded failure, with the resume command if it exists."""
     failure = record.failure
     if failure is None:
@@ -247,7 +249,7 @@ def _step(path: Path) -> dict[str, Any]:
                 "outcome": None}
 
 
-def _steps(run_dir: Path) -> list[dict[str, Any]]:
+def recorded_steps(run_dir: Path) -> list[dict[str, Any]]:
     """Return the step-run records of a run in the order they were written."""
     paths = sorted(run_dir.glob("*/attempt-*/result.json"),
                    key=lambda p: (p.stat().st_mtime_ns, p.as_posix()))
@@ -281,8 +283,8 @@ def _decision_detail(facts: run_facts.RunFacts) -> dict[str, Any]:
             "history": history(facts, stand)}
 
 
-def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
-    """Return the status object of one run.
+def open_run_store(install_root: Path, run_id: str) -> FileRunStore:
+    """Return the store holding one run.
 
     Raises:
         Refusal: If there is no such run or the run root cannot be resolved.
@@ -290,6 +292,16 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
     store = open_store(install_root)
     if run_id not in _run_dirs(store):  # also refuses an id that was never issued
         raise Refusal("run_not_found", f"There is no run {run_id}.")
+    return store
+
+
+def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
+    """Return the status object of one run.
+
+    Raises:
+        Refusal: If there is no such run or the run root cannot be resolved.
+    """
+    store = open_run_store(install_root, run_id)
     try:
         facts = run_facts.load(store, run_id)
         answer = _summary(store, facts, MakerStates(install_root))
@@ -297,7 +309,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
             detail = _decision_detail(facts)
         else:
             pending = [] if answer["status"] in _NOT_WAITING else _pending(store, run_id)
-            detail = {"steps": _steps(store.run_dir(run_id)), "pending_interactions": pending}
+            detail = {"steps": recorded_steps(store.run_dir(run_id)), "pending_interactions": pending}
     except (OSError, ValueError, LookupError) as exc:
         return {**_unreadable(store, run_id, exc), "failure": None, "steps": [],
                 "pending_interactions": [], "where_to_answer": None, "history": None,
@@ -305,7 +317,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
     waits = answer["status"] == "waiting_human" and any(
         item.get("addressee", item.get("party")) == "person"
         for item in detail["pending_interactions"])
-    return {**answer, **detail, "failure": _failure_block(facts.record),
+    return {**answer, **detail, "failure": failure_block(facts.record),
             "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(
                 install_root, run_id, decision=facts.is_decision) if waits else None}
@@ -314,6 +326,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: The `wait` and `result` entries; failure block, step records and
+#   the one-run store shared with kernel.graphs.following. (#DK-900e-3) (#DK-900e-5)
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
 # - 2026-12-25 [python-coder]: answer, submit and cancel entries; a decision run names no
