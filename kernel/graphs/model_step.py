@@ -21,13 +21,14 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
 from dataclasses import dataclass
+from functools import partial
 import json
 import logging
 from pathlib import Path
 from typing import Any
 
 from kernel.contracts.base import sha256_hex, utc_now
-from kernel.contracts.capability import CapabilityResult
+from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import RunStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.graphs.model_step_settings import StepSettings, load_step_settings
@@ -39,6 +40,8 @@ from kernel.persistence.base import (
     RunStorePort,
     StatusChange,
 )
+from kernel.observability import call_record
+from kernel.standalone_agent.ba.claude_host import traced_call
 from kernel.standalone_agent.errors import ContextAllowanceExceeded
 from kernel.standalone_agent.providers import Allowance
 
@@ -118,6 +121,8 @@ class ModelStepResult:
     over_allowance: bool
     invocation: CapabilityInvocation
     result: CapabilityResult
+    unknown_reason: str | None = None
+    """Which usage figures the answer left out, when it left out only some."""
 
 
 def _assemble(step: ModelStep, state: Mapping[str, Any]) -> str:
@@ -184,11 +189,19 @@ def _total(values: list[int | None]) -> int | None:
     return sum(reported) if values and len(reported) == len(values) else None
 
 
+def _own(usage: Usage, name: str) -> int | None:
+    """One count of the model that did the step's work: further models are not its context."""
+    count = getattr(usage, name)
+    if count is None:
+        return None
+    return count - sum(getattr(other, name) or 0 for other in usage.other_models or [])
+
+
 def _sizes(result: CapabilityResult) -> dict[str, int | None]:
     """The provider-reported input total of the step and its three parts."""
-    total = _total([usage.input_tokens for usage in result.usage])
-    written = _total([usage.cache_write_tokens for usage in result.usage])
-    read = _total([usage.cache_read_tokens for usage in result.usage])
+    total, written, read = (
+        _total([_own(usage, name) for usage in result.usage])
+        for name in ("input_tokens", "cache_write_tokens", "cache_read_tokens"))
     new = None if total is None or written is None or read is None else total - written - read
     return {"context_tokens": total, "new_input_tokens": new,
             "cache_write_tokens": written, "cache_read_tokens": read}
@@ -215,7 +228,7 @@ def _run_detached(assignment: dict[str, Any], **parameters: Any) -> tuple[Any, A
 def run_model_step(
     step: ModelStep, state: Mapping[str, Any], *, settings: StepSettings,
     run_store: RunStorePort, run_id: str, workspace: Path, install_root: Path,
-    output_dir: Path,
+    output_dir: Path, call: call_record.CallRecord | None = None,
 ) -> ModelStepResult:
     """Run one model step of a route from the recorded run state.
 
@@ -231,6 +244,7 @@ def run_model_step(
         workspace: The consumer workspace the specialist is confined to.
         install_root: The deployed install root.
         output_dir: Where the specialist may write its proposals.
+        call: The record to open before a model call is launched; None records none.
 
     Returns:
         ModelStepResult: What was sent, its sizes and the validated specialist result.
@@ -255,15 +269,26 @@ def run_model_step(
             "status": RunStatus.RUNNING, "failure": None,
             "last_status_change": _changed(why)})
 
-    try:
-        invocation, result = _run_detached(
-            {**step.assignment, "goal": context}, workspace=workspace,
-            install_root=install_root, output_dir=output_dir, provider=settings.provider,
-            allowance=Allowance(settings.allowance_tokens, settings.overhead_tokens))
-    except ContextAllowanceExceeded as exc:
-        logger.warning("Run %s step %s: %s", run_id, step.step_id, exc)
-        raise _stop(
-            step, settings, run_store, run_id, context, exc.measured_tokens, attempt) from exc
+    role = str(step.assignment.get("role", ""))
+    call = call or call_record.CallRecord(run_store, run_id, step.step_id)
+    with traced_call(
+            partial(call.launching, role, settings.provider), call.never_started) as trace:
+        try:
+            invocation, result = _run_detached(
+                {**step.assignment, "goal": context}, workspace=workspace,
+                install_root=install_root, output_dir=output_dir, provider=settings.provider,
+                allowance=Allowance(settings.allowance_tokens, settings.overhead_tokens))
+        except ContextAllowanceExceeded as exc:
+            logger.warning("Run %s step %s: %s", run_id, step.step_id, exc)
+            raise _stop(
+                step, settings, run_store, run_id, context, exc.measured_tokens,
+                attempt) from exc
+        except Exception as exc:
+            logger.warning("Run %s step %s failed: %s", run_id, step.step_id, exc)
+            call_record.note_failed_call(
+                exc, agent=role, provider=settings.provider, started=trace.started,
+                reported=trace.usage)
+            raise
     sizes = _sizes(result)
     total = sizes["context_tokens"]
     over = total is not None and total > settings.allowance_tokens
@@ -272,18 +297,23 @@ def run_model_step(
             "Run %s step %s: the provider reports %s starting-context tokens, over the "
             "allowance of %s", run_id, step.step_id, total, settings.allowance_tokens)
     return ModelStepResult(
-        step_id=step.step_id, role=str(step.assignment.get("role", "")), attempt=attempt,
+        step_id=step.step_id, role=role, attempt=attempt,
         provider=settings.provider, model_tier=settings.model_tier, context=context,
         state_keys_read=step.state_keys, context_budget_tokens=settings.allowance_tokens,
         precall_tokens=result.diagnostics["precall_tokens"],
         precall_provenance=result.diagnostics["precall_provenance"], over_allowance=over,
-        invocation=invocation, result=result, **sizes,
+        invocation=invocation, result=result, unknown_reason=trace.unreported, **sizes,
     )
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: The call is recorded before it is launched; the context size is
+#   the working model's. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: A live reply without usage does not stop the step, and a step
+#   that fails after its call started keeps that on the exception for the run's record.
+#   (#DK-900c-1-i)
 # - 2026-12-24 23:00 [python-coder]: New module. An over-allowance stop is handling M3 with
 #   code context_allowance_exceeded; a cancelled run starts no step. (#DK-900b-2, #DK-900b-2-i)
 # - 2026-12-25 [python-coder]: The allowance is checked on the complete prompt inside the

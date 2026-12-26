@@ -32,6 +32,7 @@ from kernel.persistence.base import (
     RunNotFound,
     RunRecord,
     StepRun,
+    StepServed,
     StoredInteraction,
     SubmissionRecord,
     with_raised_revision,
@@ -176,9 +177,42 @@ class FileRunStore:
                 "seq": 1 + max((s.seq for s in found), default=0),
                 "attempt": 1 + max((s.attempt for s in found if s.node_id == step.node_id),
                                    default=0)})
-            folder = self.run_dir(run_id) / safe_component(stored.node_id)
-            atomic_write_bytes(folder / f"attempt-{stored.attempt}" / "result.json", _dump(stored))
+            atomic_write_bytes(self._step_file(run_id, stored), _dump(stored))
         return stored
+
+    def _step_file(self, run_id: str, step: StepRun) -> Path:
+        """Return <run>/<node>/attempt-<n>/result.json."""
+        folder = self.run_dir(run_id) / safe_component(step.node_id)
+        return folder / f"attempt-{step.attempt}" / "result.json"
+
+    def settle_step_run(self, run_id: str, step_id: str, step: StepRun | None) -> StepRun | None:
+        """Rewrite a step's result.json, or delete it for None (LookupError if unknown).
+
+        The rewrite is atomic: when it fails, the old record stays as it was."""
+        with self._run_locked(run_id):
+            old = next((s for s in self.read_step_runs(run_id) if s.id == step_id), None)
+            if old is None:
+                msg = f"run {run_id} has no step run {step_id}"
+                raise LookupError(msg)
+            if step is None:
+                self._step_file(run_id, old).unlink(missing_ok=True)
+                return None
+            stored = step.model_copy(update={"seq": old.seq, "attempt": old.attempt})
+            atomic_write_bytes(self._step_file(run_id, old), _dump(stored))
+        return stored
+
+    def annotate_step_run(self, run_id: str, step_id: str, served: StepServed) -> bool:
+        """Rewrite a step's result.json once with who served it (LookupError if unknown)."""
+        with self._run_locked(run_id):
+            step = next((s for s in self.read_step_runs(run_id) if s.id == step_id), None)
+            if step is None:
+                msg = f"run {run_id} has no step run {step_id}"
+                raise LookupError(msg)
+            if step.served is not None:
+                return False
+            atomic_write_bytes(
+                self._step_file(run_id, step), _dump(step.model_copy(update={"served": served})))
+        return True
 
     def read_step_runs(self, run_id: str) -> list[StepRun]:
         """Return the step runs in appended order (RunStoreCorrupt if one is unreadable)."""
@@ -313,6 +347,8 @@ class FileRunStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: settle_step_run replaces or removes a step run. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: A stored step run can be told once who served it. (#DK-900c-1)
 # - 2026-12-25 [python-coder]: An accepted compare_and_update raises state_revision inside the
 #   locked step. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Step-run records, one atomic file each. (#DK-900d-1)

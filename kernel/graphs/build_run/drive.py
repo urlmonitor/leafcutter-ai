@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 from typing import Any, Literal
 
-from kernel.contracts.base import new_id, sha256_hex
+from kernel.contracts.base import sha256_hex
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control, runtime
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage
@@ -23,7 +23,8 @@ from kernel.graphs.build_run.request import BuildOutcome, PendingGate, StageStop
 from kernel.graphs.build_run.state import AC_ROOT, RED_CHOICES, RunEnv
 from kernel.graphs.build_run.tree import Ledger, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
-from kernel.persistence.base import EndReason, NodeFailure, StepRun
+from kernel.observability import call_record
+from kernel.persistence.base import EndReason, NodeFailure
 
 logger = logging.getLogger(__name__)
 
@@ -41,16 +42,11 @@ def run_env(install_root: Path, run_id: str) -> RunEnv:
 
 def fail(env: RunEnv, stop: StageStop) -> None:
     """Record the failed step and the run's failure."""
-    if stop.node != "start":
+    if stop.node != "start" and not call_record.already_recorded(stop):
         kind: Literal["model", "code"] = (
             "model" if stop.node in _MODEL_NODES and stop.model_called else "code")
-        if stop.usage:  # a rejected call was paid for and counts in the total
-            env.store.append_step_run(env.run_id, StepRun(
-                id=new_id("inv"), node_id=stop.node, node_kind=kind, outcome="failed",
-                model_called=True, context_tokens=0, state_keys_read=[], usage=stop.usage))
-        else:
-            runtime.record_step(env.store, env.run_id, stop.node, kind, outcome="failed",
-                                model_called=stop.model_called, attempt=None)
+        runtime.record_step(env.store, env.run_id, stop.node, kind, outcome="failed",
+                            model_called=stop.model_called, attempt=None)
     failure = NodeFailure(
         node=stop.node, kind=stop.kind, code=stop.code, attempt=1, handling="M3",
         restartable=stop.restartable, remedy=stop.remedy, step_answer=stop.step_answer,
@@ -172,8 +168,10 @@ async def _invoke(env: RunEnv, value: Any) -> None:
         except Exception as exc:
             logger.exception("run %s crashed", env.run_id)
             node = next(iter((await graph.aget_state(config)).next), "start")
-            fail(env, StageStop(node, kind="crashed", code="step_crashed",
-                                remedy=f"{type(exc).__name__}: {str(exc)[:_REASON_CHARS]}"))
+            crashed = StageStop(node, kind="crashed", code="step_crashed",
+                                remedy=f"{type(exc).__name__}: {str(exc)[:_REASON_CHARS]}")
+            crashed.__cause__ = exc
+            fail(env, crashed)
             _account_claim(env, dict((await graph.aget_state(config)).values))
             raise
         else:
@@ -219,6 +217,8 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A failed call is recorded by the model step; fail() writes no
+#   second record for it. (#DK-900c-1-i)
 # - 2026-12-25 12:00 [python-coder]: Drive, failure record and run status. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: Gates after the red one; usage of a rejected call; a done
 #   requirement is not called claimed. (#DK-900b-1)

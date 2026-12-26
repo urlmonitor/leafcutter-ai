@@ -5,9 +5,10 @@
 
 It is the kernel's own worker (``kernel.graphs.worker.main``) with the installed routes. Only the
 model authors are the scripted stand-ins of the route's own tests. ``<control>/hang`` names where
-the process stops until ``<control>/release`` exists: ``before:<gate>`` (inside that gate step) or
-``saved:<node>`` (the step's result.json is written, its checkpoint is not). Every start and every
-specialist call is noted.
+the process stops until ``<control>/release`` exists: ``before:<gate>`` (inside that gate step),
+``saved:<node>`` (the step's result.json is written, its checkpoint is not) or ``calling:<role>``
+(that specialist's model call is launched and has not answered). Every start and every specialist
+call is noted.
 """
 
 import importlib.util
@@ -15,6 +16,7 @@ import json
 import os
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +115,20 @@ def _stops(control: Path) -> None:
             return stored
 
         setattr(FileRunStore, "append_step_run", append)
+    elif point == "calling":
+        from kernel.graphs import model_step
+
+        real_traced = model_step.traced_call
+
+        @contextmanager
+        def launched(on_launch, on_never_started):
+            with real_traced(on_launch, on_never_started) as trace:
+                if on_launch.args[0] == node:  # the role the call record is opened for
+                    trace.launching()  # what the live provider does; scripted launches nothing
+                    _hold(control)
+                yield trace
+
+        setattr(model_step, "traced_call", launched)
 
 
 def main(argv: list[str]) -> int:

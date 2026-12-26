@@ -28,6 +28,8 @@ from kernel.contracts.enums import RunStatus
 from kernel.graphs.model_step import ModelStep, StepSettings, run_model_step
 from kernel.graphs.record_fields import started_change
 from kernel.graphs.run_list import tracking
+from kernel.observability import call_record
+from kernel.observability import run_usage as usage_records
 from kernel.persistence.base import (
     EndReason,
     NodeFailure,
@@ -214,21 +216,32 @@ def run_model_step_once(
         StepRun: Its `output` holds the specialist's payload and the folder of its proposals.
 
     Raises:
-        Everything run_model_step raises; nothing is recorded then.
+        Everything run_model_step raises, and what the run store raises. A call that was
+        launched leaves exactly one record, whatever fails afterwards.
     """
     done = completed_step(run_store, run_id, step.step_id, attempt)
     if done is not None:
         return done
-    ran = run_model_step(
-        step, state, settings=settings, run_store=run_store, run_id=run_id,
-        workspace=workspace, install_root=install_root, output_dir=output_dir)
-    total = ran.context_tokens
-    return run_store.append_step_run(run_id, StepRun(
-        id=ran.invocation.id, node_id=step.step_id, node_kind="model", model_called=True,
-        context_tokens=ran.precall_tokens if total is None else total,
-        state_keys_read=list(ran.state_keys_read), outcome="completed", usage=ran.result.usage,
-        output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
-        requested_attempt=attempt))
+    call = call_record.CallRecord(run_store, run_id, step.step_id)
+    try:
+        ran = run_model_step(
+            step, state, settings=settings, run_store=run_store, run_id=run_id,
+            workspace=workspace, install_root=install_root, output_dir=output_dir, call=call)
+        total = ran.context_tokens
+        return call.settle(StepRun(
+            id=ran.invocation.id, node_id=step.step_id, node_kind="model", model_called=True,
+            context_tokens=ran.precall_tokens if total is None else total,
+            state_keys_read=list(ran.state_keys_read), outcome="completed",
+            usage=ran.result.usage,
+            served=usage_records.served_by(
+                run_id, ran.invocation.id, agent=ran.role, provider=ran.provider,
+                usage=ran.result.usage, reason=ran.unknown_reason) if ran.result.usage else None,
+            output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
+            requested_attempt=attempt))
+    except Exception as exc:
+        logger.warning("run %s: model step %s failed: %s", run_id, step.step_id, exc)
+        call_record.record_failed_call(call, exc)
+        raise
 
 
 def _total(usages: list[Usage], name: str) -> int:
@@ -237,9 +250,18 @@ def _total(usages: list[Usage], name: str) -> int:
 
 
 def run_usage(run_store: RunStorePort, run_id: str) -> dict[str, int]:
-    """Return the run's model usage: the sum of its step runs' usage records, field by field."""
-    usages = [usage for step in run_store.read_step_runs(run_id) for usage in step.usage]
-    return {name: _total(usages, name) for name in _USAGE_FIELDS}
+    """Return the run's model usage: the sum of its step runs' usage records, field by field.
+
+    A sum holds only what was reported. When a step's usage is unknown, the answer also carries
+    "unknown_usage_steps", their number, so the sums are not read as complete.
+    """
+    steps = run_store.read_step_runs(run_id)
+    usages = [usage for step in steps for usage in step.usage]
+    totals = {name: _total(usages, name) for name in _USAGE_FIELDS}
+    unknown = usage_records.unknown_steps(steps)
+    if unknown:
+        totals["unknown_usage_steps"] = len(unknown)
+    return totals
 
 
 @dataclass(frozen=True)
@@ -309,6 +331,10 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A launched model call keeps one record, also when the step or
+#   the store fails afterwards. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: A model step records who served it; the run total says how many
+#   steps have unknown usage. (#DK-900c-1) (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: Adopting a run computes what it fills in from the record of each
 #   attempt, so a cancel written meanwhile is not replaced. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Open a run with its checkpoint, record step runs once, run a

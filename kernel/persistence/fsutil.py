@@ -18,8 +18,10 @@ import re
 import sys
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
+from typing import TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,9 @@ _REPLACE_ATTEMPTS = 6
 #: Bounded wait for a cross-process lock, and how often it is retried.
 LOCK_TIMEOUT_S = 10.0
 _LOCK_POLL_S = 0.01
+
+
+_T = TypeVar("_T")
 
 
 class UnsafePathComponent(ValueError):
@@ -161,17 +166,20 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
         raise
 
 
+def _retry_denied(action: Callable[[], _T]) -> _T:
+    """Run a file action, again after a short wait while Windows denies it for a sharing clash."""
+    for attempt in range(_REPLACE_ATTEMPTS - 1):
+        try:
+            return action()
+        except PermissionError as exc:
+            logger.debug("file access denied, trying again: %s", exc)
+            time.sleep(0.02 * (attempt + 1))
+    return action()
+
+
 def _replace_with_retry(src: Path, dst: Path) -> None:
     """os.replace with short retries (Windows denies replacing a file another handle reads)."""
-    for attempt in range(_REPLACE_ATTEMPTS):
-        try:
-            os.replace(src, dst)
-        except PermissionError:
-            if attempt == _REPLACE_ATTEMPTS - 1:
-                raise
-            time.sleep(0.02 * (attempt + 1))
-        else:
-            return
+    _retry_denied(partial(os.replace, src, dst))
 
 
 def create_exclusive(path: Path, data: bytes) -> bool:
@@ -221,20 +229,15 @@ def append_line(path: Path, line: str) -> None:
 def read_text_or_none(path: Path) -> str | None:
     """Return the UTF-8 text of path, or None if it does not exist.
 
-    Retried like _replace_with_retry: Windows denies a read while the file is being replaced.
+    A read that meets the file being replaced is tried again (Windows).
     """
-    for attempt in range(_REPLACE_ATTEMPTS):
-        try:
-            return path.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            return None
-        except OSError as exc:
-            if not isinstance(exc, PermissionError) or attempt == _REPLACE_ATTEMPTS - 1:
-                logger.exception("read of %s failed", path)
-                raise
-            logger.debug("read of %s denied, trying again: %s", path, exc)
-            time.sleep(0.02 * (attempt + 1))
-    return None
+    try:
+        return _retry_denied(partial(path.read_text, encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except OSError:
+        logger.exception("read of %s failed", path)
+        raise
 
 
 def read_lines(path: Path) -> list[str]:
@@ -247,6 +250,8 @@ def read_lines(path: Path) -> list[str]:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-26 [python-coder]: A read denied by a replace in progress is retried. (#DK-900f-2)
+# - 2026-12-26 [python-coder]: A read denied while the file is replaced is tried again, as the
+#   replace already was. (#DK-900c-1-i)
 # - 2026-10-01 20:00 [python-coder]: `file_lock` uses the OS file lock (msvcrt / flock) rather
 #   than an O_EXCL lock file: the OS drops it when its holder dies, so there is no stale-lock
 #   breaking race, and the wait is bounded by polling a non-blocking lock.
