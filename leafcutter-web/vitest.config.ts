@@ -17,6 +17,8 @@ export default defineConfig({
     // The first render of the Flows view pulls in the whole explorer; a cold
     // transform exceeds the 5s default.
     testTimeout: 180000,
+    // Cleanup after a test has exceeded the 10s default on a loaded machine.
+    hookTimeout: 60000,
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.{ts,tsx}"],

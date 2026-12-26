@@ -1,12 +1,15 @@
 /**
  * The page of one run (BO-4600g-3): read-only. A step run shows its steps, a
  * decision run its recorded entries; states and reasons are shown as given.
+ * A failed run also says why (BO-4600g-3-ii).
  */
 import * as React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Badge, Panel } from "@/components/ui/kit";
 import { RunHistory } from "@/components/runs/run-history";
+import { PriorityBadge, PriorityReason, Progress } from "@/components/runs/run-cells";
+import { RunFailureBlock } from "@/components/runs/run-failure";
 import { LabelledTime, StateBadge, Timestamp, Waiting } from "@/components/runs/run-row";
 import { cn } from "@/lib/utils";
 import type { RunDetail as Detail, RunStep, RunWorkspace, StatusChange } from "@/lib/data/runs";
@@ -30,7 +33,7 @@ export function BackToRuns() {
   );
 }
 
-function Steps({ steps }: { steps: RunStep[] | null }) {
+function Steps({ steps, stopped }: { steps: RunStep[] | null; stopped: boolean }) {
   return (
     <Panel>
       <h2 className="eyebrow mb-3">Steps</h2>
@@ -42,12 +45,17 @@ function Steps({ steps }: { steps: RunStep[] | null }) {
               aria-current={step.current ? "step" : undefined}
               className={cn(
                 "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5",
-                step.current ? "border-primary/60 bg-primary/10" : "border-border/60",
+                !step.current && "border-border/60",
+                step.current && (stopped ? "border-destructive/60 bg-destructive/10" : "border-primary/60 bg-primary/10"),
               )}
             >
               <span className="min-w-0 break-words text-sm font-medium text-foreground">
                 {step.label}
-                {step.current && <span className="ml-2 text-xs font-semibold text-primary">Current step</span>}
+                {step.current && (
+                  <span className={cn("ml-2 text-xs font-semibold", stopped ? "text-destructive" : "text-primary")}>
+                    {stopped ? "Stopped here" : "Current step"}
+                  </span>
+                )}
               </span>
               <span className="flex items-center gap-2">
                 <Badge>{step.actorKind ? (ACTOR_WORD[step.actorKind] ?? step.actorKind) : "actor not given"}</Badge>
@@ -78,7 +86,7 @@ function Workspaces({ workspaces }: { workspaces: RunWorkspace[] | null }) {
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 {ws.kind && <Badge>{ws.kind}</Badge>}
                 <span className="font-medium text-foreground">{ws.state ?? "unknown"}</span>
-                {!ws.state && ws.stateReason && <span className="text-muted-foreground">{ws.stateReason}</span>}
+                {!ws.state && ws.stateReason && <span className="min-w-0 break-words text-muted-foreground">{ws.stateReason}</span>}
               </div>
               {ws.branch && <div className="break-all font-mono text-xs text-foreground/80">{ws.branch}</div>}
               {ws.path && <div className="break-all font-mono text-xs text-muted-foreground">{ws.path}</div>}
@@ -117,6 +125,9 @@ function LastChange({ change }: { change: StatusChange | null }) {
 
 export function RunDetail({ run }: { run: Detail }) {
   const kind = run.runKind ?? run.route;
+  // The failure block already holds a reason that only repeats its remedy.
+  const repeated = !!run.failure?.remedy && !!run.reason?.includes(run.failure.remedy);
+  const saysPriority = run.priority !== null || run.priorityStatus !== null;
   return (
     <div className="animate-fade-in">
       <BackToRuns />
@@ -124,7 +135,13 @@ export function RunDetail({ run }: { run: Detail }) {
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <StateBadge run={run} />
           {kind && <Badge>{kind}</Badge>}
+          {saysPriority && <PriorityBadge priority={run.priority} status={run.priorityStatus} />}
         </div>
+        {run.priorityReason && (
+          <div className="mb-2">
+            <PriorityReason reason={run.priorityReason} />
+          </div>
+        )}
         <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">
           {run.name ?? run.runId}
         </h1>
@@ -135,14 +152,20 @@ export function RunDetail({ run }: { run: Detail }) {
           <LabelledTime label="Started" at={run.startedAt} />
           <LabelledTime label="Last change" at={run.lastChangeAt} />
         </div>
+        {(run.progress || run.headlineSubgraph === "unavailable") && (
+          <div className="mt-3 max-w-xs">
+            <Progress progress={run.progress} status={run.status} countLine={run.headlineSubgraph} />
+          </div>
+        )}
         <div className="mt-3 space-y-1 break-words">
           {/* The full question has its own block below. */}
           {run.waiting && <Waiting waiting={run.waiting} withQuestion={!run.openQuestion} />}
-          {run.reason && <p className="text-sm text-foreground/80">{run.reason}</p>}
+          {run.reason && !repeated && <p className="text-sm text-foreground/80">{run.reason}</p>}
         </div>
       </header>
 
       <div className="space-y-5">
+        {run.failure && <RunFailureBlock failure={run.failure} steps={run.steps} />}
         {run.openQuestion && (
           <section
             aria-label="Open question"
@@ -161,7 +184,7 @@ export function RunDetail({ run }: { run: Detail }) {
         {run.questionMissing && (
           <p className="text-sm text-destructive">The open question of this run is unavailable.</p>
         )}
-        {run.decision ? <RunHistory history={run.history} /> : <Steps steps={run.steps} />}
+        {run.decision ? <RunHistory history={run.history} /> : <Steps steps={run.steps} stopped={run.status === "failed"} />}
         {run.workspaces !== undefined && <Workspaces workspaces={run.workspaces} />}
         {run.lastChange !== undefined && <LastChange change={run.lastChange} />}
       </div>

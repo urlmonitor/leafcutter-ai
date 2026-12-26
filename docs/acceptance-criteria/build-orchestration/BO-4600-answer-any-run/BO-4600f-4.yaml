@@ -53,11 +53,15 @@ estimated_complexity: L
 declared_files:
   - path: leafcutter-web/app/runs/page.tsx
     state: to_be_created
-  - path: leafcutter-web/components/runs/runs-overview.tsx
+  - path: leafcutter-web/components/runs/run-list.tsx
     state: to_be_created
   - path: leafcutter-web/components/runs/run-row.tsx
     state: to_be_created
   - path: leafcutter-web/lib/data/runs.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-cells.tsx
+    state: to_be_created
+  - path: leafcutter-web/lib/runs/fields.ts
     state: to_be_created
 it_requirements:
   - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
@@ -153,10 +157,10 @@ test_spec:
     description: 'Six runs, one per state, answered in an order that is neither alphabetical nor by priority or
       start: the screen keeps it, with completed, cancelled (list_section finished) in a section of their own; the
       restartable failed pf-20261222-7e20 is among the unfinished. Re-sorting or grouping by status goes red. Rests
-      on leafcutter-web/components/runs/runs-overview.tsx, which does not exist yet (not opened).'
+      on leafcutter-web/components/runs/run-list.tsx, which does not exist yet (not opened).'
     proves_clause: the unfinished runs come first, in the order the run list gives, and the finished ones follow
       in a section of their own
-    code_file: leafcutter-web/components/runs/runs-overview.tsx
+    code_file: leafcutter-web/components/runs/run-list.tsx
     to_be_created: true
     convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
   - name: test_each_row_shows_every_field_as_the_answer_gives_it
@@ -234,9 +238,9 @@ test_spec:
     type: component
     angle: criterion
     description: No button, select, input, draggable element or clickable column header that changes priority or
-      order. Rests on leafcutter-web/components/runs/runs-overview.tsx, which does not exist yet (not opened).
+      order. Rests on leafcutter-web/components/runs/run-list.tsx, which does not exist yet (not opened).
     proves_clause: the screen offers no way to change a priority or the order
-    code_file: leafcutter-web/components/runs/runs-overview.tsx
+    code_file: leafcutter-web/components/runs/run-list.tsx
     to_be_created: true
     convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
   - name: test_runs_page_renders_the_run_command_answer
