@@ -42,6 +42,7 @@ _REQUIRED = {
     "kernel/standalone_agent/ba/__init__.py",
     "kernel/standalone_agent/ba/claude.py",
     "kernel/standalone_agent/ba/claude_host.py",
+    "kernel/standalone_agent/ba/claude_usage.py",
     "kernel/standalone_agent/ba/records.py",
     "kernel/standalone_agent/ba/scripted.py",
     "kernel/standalone_agent/graph/__init__.py",
@@ -94,6 +95,9 @@ _REQUIRED = {
     "kernel/persistence/fsutil.py",
     "kernel/persistence/run_store.py",
     "kernel/persistence/run_view_fields.py",
+    "kernel/persistence/step_run.py",
+    "kernel/observability/run_usage.py",
+    "kernel/observability/call_record.py",
     "kernel/observability/__init__.py",
     "kernel/observability/correlation.py",
     "kernel/observability/tracer.py",
@@ -187,6 +191,8 @@ def deploy_files(
 
 
 # DECISION HISTORY
+# 2026-12-26 [DK-900c-1] Ship the step record and the usage records the run store and runtime
+# load. (#DK-900c-1)
 # 2026-12-25 [DK-900e-3] Ship wait and result with the command that imports them. (#DK-900e-3)
 # 2026-12-25 [DK-900f-1] Ship the answering commands. (#DK-900f-1)
 # 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)

@@ -1,0 +1,92 @@
+{
+  "stream_error": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "num_turns": 1,
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error",
+    "api_error_status": 500,
+    "permission_denials": [],
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 1000,
+      "cache_creation_input_tokens": 30,
+      "cache_read_input_tokens": 4,
+      "output_tokens": 1
+    },
+    "modelUsage": {},
+    "result": "API Error: 500 stand-in failure. This is a server-side issue, usually temporary"
+  },
+  "stream_dropped": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "num_turns": 1,
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error",
+    "api_error_status": 500,
+    "permission_denials": [],
+    "total_cost_usd": 0.0123016,
+    "usage": {
+      "input_tokens": 2000,
+      "cache_creation_input_tokens": 60,
+      "cache_read_input_tokens": 8,
+      "output_tokens": 2
+    },
+    "modelUsage": {
+      "claude-opus-5-5": {
+        "inputTokens": 2000,
+        "cacheCreationInputTokens": 60,
+        "cacheReadInputTokens": 8,
+        "outputTokens": 200
+      }
+    },
+    "result": "API Error: 500 stand-in failure. This is a server-side issue, usually temporary"
+  },
+  "refused_request": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "num_turns": 1,
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error",
+    "api_error_status": 400,
+    "permission_denials": [],
+    "total_cost_usd": 0,
+    "usage": {
+      "input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 0
+    },
+    "modelUsage": {},
+    "result": "API Error: 400 stand-in refusal"
+  },
+  "output_limit": {
+    "type": "result",
+    "subtype": "success",
+    "is_error": true,
+    "num_turns": 4,
+    "stop_reason": "stop_sequence",
+    "terminal_reason": "api_error",
+    "api_error_status": null,
+    "permission_denials": [],
+    "total_cost_usd": 0.0326032,
+    "usage": {
+      "input_tokens": 4000,
+      "cache_creation_input_tokens": 120,
+      "cache_read_input_tokens": 16,
+      "output_tokens": 800
+    },
+    "modelUsage": {
+      "claude-opus-5-5": {
+        "inputTokens": 4000,
+        "cacheCreationInputTokens": 120,
+        "cacheReadInputTokens": 16,
+        "outputTokens": 800
+      }
+    },
+    "result": "API Error: Claude's response exceeded the 128000 output token maximum."
+  }
+}

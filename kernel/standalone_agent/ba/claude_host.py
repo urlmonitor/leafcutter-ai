@@ -15,11 +15,13 @@ ARCHITECTURE: Launch the native 'claude' executable without a shell, in an empty
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
+import errno
 import json
-import math
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -29,10 +31,12 @@ from time import monotonic
 from typing import Any
 
 from kernel.contracts.capability import Usage
+from kernel.standalone_agent.ba import claude_usage
 from kernel.standalone_agent.errors import (
     fail_admission, fail_output_rejected, fail_provider_unavailable,
 )
 
+logger = logging.getLogger(__name__)
 
 _RECORDED: ContextVar[bool] = ContextVar("claude_recorded_transport", default=False)
 
@@ -49,6 +53,62 @@ def recorded_transport() -> Iterator[None]:
         yield
     finally:
         _RECORDED.reset(token)
+
+
+@dataclass
+class CallTrace:
+    """What the process call inside a traced block did."""
+
+    on_launch: Callable[[], None] | None = None
+    """Run right before the process is launched; an error there stops the launch."""
+    on_never_started: Callable[[], None] | None = None
+    """Run when the launch turns out to have failed before there was a process."""
+    started: bool = False
+    """The claude process was launched, so the request may have gone out."""
+    usage: Usage | None = None
+    """What the answer reported, kept when a check refuses the answer."""
+    unreported: str | None = None
+    """Which usage figures the answer left out; None when it left out none."""
+
+    def launching(self) -> None:
+        """Say that the process is about to be launched."""
+        if self.on_launch is not None:
+            self.on_launch()
+        self.started = True
+
+    def never_started(self) -> None:
+        """Take the launch back: the operating system never ran the process."""
+        self.started = False
+        if self.on_never_started is not None:
+            self.on_never_started()
+
+
+_TRACE: ContextVar[CallTrace | None] = ContextVar("claude_call_trace", default=None)
+
+
+@contextmanager
+def traced_call(
+    on_launch: Callable[[], None] | None = None,
+    on_never_started: Callable[[], None] | None = None,
+) -> Iterator[CallTrace]:
+    """Watch the call made inside the block, and accept unreported usage as unknown counts.
+
+    A route's model step does this and records what it cannot know as unknown; a direct run
+    does not and keeps its provider_unavailable outcome for a missing or invalid usage.
+
+    Args:
+        on_launch: Run right before the process is launched.
+        on_never_started: Run when the process was never started after all.
+
+    Yields:
+        CallTrace: Filled in while the call runs.
+    """
+    trace = CallTrace(on_launch, on_never_started)
+    token = _TRACE.set(trace)
+    try:
+        yield trace
+    finally:
+        _TRACE.reset(token)
 
 
 def evidence_label() -> str:
@@ -88,35 +148,47 @@ def find_claude() -> str:
     fail_provider_unavailable("Claude Code executable is unavailable on PATH")
 
 
-def _tokens(raw: dict[str, Any], key: str, *, optional: bool = False) -> int:
-    """Narrow one reported token count, or block the provider naming the missing field."""
-    count = raw.get(key, 0 if optional else None)
-    if type(count) is not int or count < 0:
-        fail_provider_unavailable(f"Claude did not report valid {key}")
-    return count
+def _measure(stdout: str, elapsed: int, exit_code: int) -> claude_usage.Reading | None:
+    """Read the usage of whatever the process printed; None when it is no JSON object."""
+    try:
+        reply = json.loads(stdout)
+    except (ValueError, RecursionError) as exc:
+        logger.warning("Claude's output holds no usage to read: %s", type(exc).__name__)
+        return None
+    if not isinstance(reply, dict):
+        return None
+    traced = _TRACE.get() is not None
+    return claude_usage.read(
+        reply, elapsed, absent_cache=None if traced else 0, exit_code=exit_code)
 
 
-def _usage(reply: dict[str, Any], limit: int, elapsed: int) -> Usage:
-    """Build the measured Usage record and reject a result that exceeds the token budget."""
-    raw = reply.get("usage")
-    if not isinstance(raw, dict):
-        fail_provider_unavailable("Claude did not report token usage")
-    cache_read = _tokens(raw, "cache_read_input_tokens", optional=True)
-    cache_write = _tokens(raw, "cache_creation_input_tokens", optional=True)
-    inputs = _tokens(raw, "input_tokens") + cache_read + cache_write
-    outputs = _tokens(raw, "output_tokens")
-    if inputs + outputs > limit:
+def _keep(trace: CallTrace, reading: claude_usage.Reading | None) -> None:
+    """Keep the reported usage on the trace before any check can refuse the answer."""
+    if reading is None:
+        return
+    usage = reading.usage
+    if all(count is None for count in (
+            usage.input_tokens, usage.output_tokens, usage.cache_write_tokens,
+            usage.cache_read_tokens)):
+        return
+    trace.usage = usage
+    if reading.missing:
+        trace.unreported = ("provider response usage is missing or invalid: "
+                            + ", ".join(reading.missing))
+
+
+def _checked(reading: claude_usage.Reading, limit: int, traced: bool) -> Usage:
+    """Refuse what a run must not accept and return the usage of an answer that passed."""
+    if not traced:
+        if not reading.block:
+            fail_provider_unavailable("Claude did not report token usage")
+        if reading.missing:
+            fail_provider_unavailable(f"Claude did not report valid {reading.missing[0]}")
+    if reading.main_tokens > limit:
         fail_output_rejected("Claude exceeded the assignment token budget")
-    cost = reply.get("total_cost_usd")
-    if cost is not None and (type(cost) not in (int, float) or not math.isfinite(cost) or cost < 0):
+    if reading.bad_cost:
         fail_provider_unavailable("Claude returned invalid cost data")
-    models = reply.get("modelUsage")
-    model = next(iter(models)) if isinstance(models, dict) and len(models) == 1 else None
-    return Usage(
-        provider="host", model_id=model, calls=1, input_tokens=inputs, output_tokens=outputs,
-        duration_ms=elapsed, cost_usd=cost, cost_provenance="reported" if cost is not None else "unavailable",
-        cache_write_tokens=cache_write, cache_read_tokens=cache_read,
-    )
+    return reading.usage
 
 
 def _result(stdout: str) -> dict[str, Any]:
@@ -177,7 +249,14 @@ def run_installed_role(
         compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens)
 
 
-def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int) -> tuple[str, Usage]:
+def _never_launched(exc: OSError) -> bool:
+    """Say whether the error proves the process was never started."""
+    return isinstance(exc, (FileNotFoundError, PermissionError)) or exc.errno == errno.ENOEXEC
+
+
+def run_claude(
+    instructions: str, evidence: str, *, seconds: float, tokens: int,
+) -> tuple[str, Usage]:
     """Run exactly one tool-free Claude Code turn. Only an explicit live selection reaches here.
 
     Args:
@@ -201,6 +280,8 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
     if seconds <= 0 or len(instructions.encode()) + len(evidence.encode()) > 4 * tokens:
         fail_output_rejected("Insufficient assignment budget for the Claude request")
     start = monotonic()
+    traced = _TRACE.get() is not None
+    trace = _TRACE.get() or CallTrace()
     try:
         with TemporaryDirectory(prefix="leafcutter-role-") as cwd:
             prompt = Path(cwd) / "role.md"
@@ -211,24 +292,39 @@ def run_claude(instructions: str, evidence: str, *, seconds: float, tokens: int)
                 "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "1",
                 "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
             ]
-            ran = subprocess.run(
-                cmd, input=evidence, capture_output=True, encoding="utf-8",
-                cwd=cwd, timeout=seconds, check=False,
-            )
+            trace.launching()
+            try:
+                ran = subprocess.run(
+                    cmd, input=evidence, capture_output=True, encoding="utf-8",
+                    cwd=cwd, timeout=seconds, check=False,
+                )
+            except OSError as exc:
+                logger.warning("Could not run Claude Code: %s", exc)
+                if _never_launched(exc):
+                    trace.never_started()
+                raise
     except subprocess.TimeoutExpired:
         fail_provider_unavailable("Claude exceeded the assignment time limit")
     except (OSError, UnicodeError) as exc:
         fail_provider_unavailable(f"Could not run Claude Code ({type(exc).__name__})")
+    reading = _measure(ran.stdout, round((monotonic() - start) * 1000), ran.returncode)
+    _keep(trace, reading)
     if ran.returncode:
         fail_provider_unavailable(f"Claude exited with code {ran.returncode}. Check CLI setup and authentication.")
     reply = _result(ran.stdout)
-    usage = _usage(reply, tokens, round((monotonic() - start) * 1000))
-    return reply["result"], usage
+    if reading is None:  # _result has already refused an output that is no JSON object
+        fail_provider_unavailable("Claude returned an unreadable CLI response")
+    return reply["result"], _checked(reading, tokens, traced)
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: The usage is read before any refusal, per model
+#   covering every model (claude_usage), and a traced call is told before the launch. (#DK-900c-1) (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: A route's model step traces its call: whether the process was
+#   started, what it reported, and missing or invalid counts as unknown. A direct run still
+#   refuses them. (#DK-900c-1-i)
 # - 2026-12-21 [python-coder] New module. Isolates the live Claude Code process
 #   boundary from the consumer workspace and from the offline scripted suite;
 #   the host runs tool-free in a throwaway temp directory and is never retried

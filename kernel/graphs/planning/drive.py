@@ -24,6 +24,7 @@ from kernel.graphs.planning import routing
 from kernel.graphs.planning.graph import build_planning_graph
 from kernel.graphs.planning.request import PendingGate, PlanningOutcome, StageStop
 from kernel.graphs.planning.state import RunEnv
+from kernel.observability import call_record
 from kernel.persistence.base import EndReason, NodeFailure
 
 logger = logging.getLogger(__name__)
@@ -47,8 +48,9 @@ def _kind_of(node: str) -> str:
 
 def _fail(env: RunEnv, stop: StageStop) -> None:
     """Record the failed step and the run's failure."""
-    runtime.record_step(env.store, env.run_id, stop.node, _kind_of(stop.node),
-                        outcome="failed", model_called=stop.model_called, attempt=None)
+    if not call_record.already_recorded(stop):
+        runtime.record_step(env.store, env.run_id, stop.node, _kind_of(stop.node),
+                            outcome="failed", model_called=stop.model_called, attempt=None)
     failure = NodeFailure(
         node=stop.node, kind=stop.kind, code=stop.code, attempt=1, handling="M3",
         restartable=True, remedy=stop.remedy, step_answer=stop.step_answer,
@@ -95,8 +97,10 @@ async def _invoke(env: RunEnv, value: Any) -> None:
         except Exception as exc:
             logger.exception("run %s crashed", env.run_id)
             node = next(iter((await graph.aget_state(config)).next), "start_run")
-            _fail(env, StageStop(node, kind="crashed", code="step_crashed",
-                                 remedy=f"{type(exc).__name__}: {str(exc)[:600]}"))
+            crashed = StageStop(node, kind="crashed", code="step_crashed",
+                                remedy=f"{type(exc).__name__}: {str(exc)[:600]}")
+            crashed.__cause__ = exc
+            _fail(env, crashed)
             raise
         else:
             snapshot = await graph.aget_state(config)
@@ -165,6 +169,8 @@ def drive(env: RunEnv, value: Any) -> PlanningOutcome:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A failed call is recorded by the model step; _fail writes no
+#   second record for it. (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: Drive, failure record and run status. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: The run's binding and lock moved here, shared with the answer
 #   entry. (#DK-900d-2)

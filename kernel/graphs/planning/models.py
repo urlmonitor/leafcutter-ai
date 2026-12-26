@@ -32,10 +32,10 @@ logger = logging.getLogger(__name__)
 #: files and runs nothing.
 _POLICY = {"read_roots": ["."], "write_mode": "proposal-only"}
 _LIMITS = {"reads": 20000, "tokens": 400000, "seconds": 900}
-_REFUSALS: dict[type[Exception], tuple[str, str, bool]] = {
-    AdmissionError: ("admission", "assignment_refused", False),
-    ProviderUnavailableError: ("provider_unavailable", "provider_unavailable", False),
-    OutputRejectedError: ("output_rejected", "output_rejected", True),
+_REFUSALS: dict[type[Exception], tuple[str, str]] = {
+    AdmissionError: ("admission", "assignment_refused"),
+    ProviderUnavailableError: ("provider_unavailable", "provider_unavailable"),
+    OutputRejectedError: ("output_rejected", "output_rejected"),
 }
 
 
@@ -85,9 +85,8 @@ def run(
             attempt=attempt)
     except (AdmissionError, ProviderUnavailableError, OutputRejectedError) as exc:
         logger.warning("run %s: %s of node %s: %s", env.run_id, type(exc).__name__, node_id, exc)
-        kind, code, called = _REFUSALS[type(exc)]
-        raise StageStop(node_id, kind=kind, code=code, remedy=f"{role}: {exc}",
-                        model_called=called) from exc
+        kind, code = _REFUSALS[type(exc)]
+        raise StageStop(node_id, kind=kind, code=code, remedy=f"{role}: {exc}") from exc
     else:
         return step.output or {}
 
@@ -95,6 +94,8 @@ def run(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A refusal that is not already recorded had no model call.
+#   (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: One model-step call for the route. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: A step run again replayed the checkpointed answer; the model
 #   step runs in an empty context. (#DK-900d-1)
