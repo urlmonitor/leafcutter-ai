@@ -169,3 +169,28 @@ def test_open_sibling_leaves_the_run_successful_and_is_named_in_the_result(base:
 
     assert result.result["status"] == "ok", result.result
     assert result.result.get("open_parents") == answer["parents"]["not_closed"], result.result
+
+
+def test_lane_result_names_the_error_when_closing_parents_failed(base: Path) -> None:
+    # covers: ACD-600c-3-ii
+    # angle: reachability
+    repo = h.Repo(base)
+    error = "closing parents failed: record is locked"
+    parents: dict[str, list[dict]] = {"closed": [], "not_closed": []}
+    replies: dict[str, dict] = {
+        "failed": {"parents": {**parents, "error": error}},
+        "no_error": {"parents": {**parents, "error": None}},
+        "no_parents": {},
+    }
+
+    results = {
+        name: h.run_lane(repo, {"status": "ok", "message": "committed", **extra}).result
+        for name, extra in replies.items()
+    }
+
+    assert results["failed"].get("parents_error") == error, results["failed"]
+    for name in ("no_error", "no_parents"):
+        assert "parents_error" in results[name], f"{name}: {results[name]}"
+        assert results[name]["parents_error"] is None, f"{name}: {results[name]}"
+    for name, payload in results.items():
+        assert payload["status"] == "ok", f"{name}: {payload}"
