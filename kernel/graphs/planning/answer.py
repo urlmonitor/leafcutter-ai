@@ -18,8 +18,8 @@ from typing import Any
 
 from langgraph.types import Command
 
-from kernel.graphs.answering.continuation import RunHeld
-from kernel.graphs.planning.drive import drive, driving, run_env, snapshot
+from kernel.graphs.answering.continuation import RunHeld, driving
+from kernel.graphs.planning.drive import drive, run_env, snapshot
 from kernel.graphs.planning.gate_steps import checked
 from kernel.graphs.planning.request import DecisionRefused, PlanningOutcome
 from kernel.graphs.planning.save_steps import require_unchanged
@@ -102,4 +102,5 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Answer entry of the planning route. (#DK-900d-2) (#DK-900f-1)
+# - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
 # ====================================================================

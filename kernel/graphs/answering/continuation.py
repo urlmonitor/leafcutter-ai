@@ -12,14 +12,18 @@ ARCHITECTURE: A route's answer entry is (check, resume). check(run_id, response,
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from kernel.graphs.routes import Route
+from kernel.persistence.fsutil import file_lock
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
+
+_LOCK_SECONDS = 5
 
 
 class RouteCannotContinue(LookupError):
@@ -40,6 +44,33 @@ class AnswerNotRecorded(LookupError):
 
 class RunHeld(ValueError):
     """Another process drives the run: nothing failed, and this one has nothing to do."""
+
+
+class _Driven(Protocol):
+    """What holding a run needs of a route's environment."""
+
+    @property
+    def run_id(self) -> str: ...
+
+    @property
+    def run_dir(self) -> Path: ...
+
+
+@contextmanager
+def driving(env: _Driven, refusal: type[ValueError]) -> Iterator[None]:
+    """Hold the run for this process; refuse while another one drives it.
+
+    One process drives a run at a time (<run>/drive.lock).
+    """
+    env.run_dir.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as held:
+        try:  # only the lock: a time-out inside the drive is a failure of the drive
+            held.enter_context(file_lock(env.run_dir / "drive.lock", timeout=_LOCK_SECONDS))
+        except TimeoutError as exc:
+            logger.warning("run %s is being driven: %s", env.run_id, exc)
+            message = f"run {env.run_id} is being driven by another process"
+            raise refusal(message) from exc
+        yield
 
 
 def answer_entry(
@@ -82,4 +113,5 @@ def resume_run(
 # ====================================================================
 # - 2026-12-25 [python-coder]: Answer entry of a route and the worker's continuation. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: A held run is its own refusal, not a failure. (#DK-900d-2)
+# - 2026-12-25 [python-coder]: The run lock moved here, shared by both routes. (#DK-900f-1)
 # ====================================================================

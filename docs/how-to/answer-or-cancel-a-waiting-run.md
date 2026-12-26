@@ -15,6 +15,7 @@ related_code:
   - kernel/graphs/answering/operations.py
   - kernel/interaction/channel_proof.py
   - kernel/graphs/planning/answer.py
+  - kernel/graphs/build_run/answer.py
 ---
 
 # How to answer or cancel a waiting run
@@ -41,8 +42,7 @@ own window on Windows the input is a pipe: use Windows Terminal, PowerShell or `
 Control characters in a question, except newline and tab, are shown as escapes. The recorded
 text and the JSON are unchanged.
 
-A decision run is listed but cannot be answered here yet. A run of `build-feature` answers
-`route_unavailable` until its graph ships; nothing is recorded.
+A decision run is listed but cannot be answered here yet.
 
 ## Answer a planning run
 
@@ -76,6 +76,44 @@ on is refused.
 
 At a terminal this library call is the only way: `leafcutter answer` no longer lists an answered
 question, and `leafcutter submit` needs a proof.
+
+## Answer a build run
+
+An accepted answer continues the same `build-feature` run by itself. A build run asks after a gate
+failed a second time; every one of these gates takes `retry`, `redraft` or `cancel`.
+
+| Gate | `retry` | `redraft` |
+|---|---|---|
+| red gate | the same test files are checked again, without a model call | the test writer drafts the tests again |
+| green gate | the gate runs again | the coder drafts the code again |
+| wrong-version check | the runs are repeated | the coder drafts the code again |
+
+`cancel` ends the run, removes its own files and releases the claim. A file of the run that you
+changed meanwhile is left in place; in the requirement record only the claim line is set back to
+`todo`. The run record names what was left, and says so if the claim could not be released. A retry or redraft that does
+not get past the gate asks a new question. There is no limit on how often.
+
+An answer the run cannot take is refused and nothing is recorded:
+
+- `semantic_invalid`: a choice the gate does not offer, or a note.
+- `answer_refused`: the workspace is on another branch, or somebody committed on the branch, or
+  (for `retry` and `redraft`) it holds changes the run did not make. The refusal names the branch or
+  the files and how to go back without losing work. Set files of your own aside with the
+  `git stash push -u -- <paths>` it names, and do not commit them on the run's branch. If you changed
+  a file the run wrote, the run's version is stored nowhere you can reach: `retry` and `redraft` work
+  only if your editor still has it, otherwise answer `cancel`, which keeps your version (run
+  `git stash pop` first if you stashed it). `cancel` is accepted despite changes and leaves them in
+  place. Also refused while another process still drives the run (try again).
+
+`leafcutter cancel` (or `:cancel`) is different from the gate's `cancel`: it only marks the run
+cancelled and keeps its files and the claim.
+
+## If a build run stops after your answer
+
+The table below for planning runs applies too. To continue a build run, call `continue_build_run`
+in `kernel/graphs/build_run/api.py`; there is no command for it yet. It applies a recorded answer,
+finishes a question the process died while asking, and repeats no finished commit, push, pull
+request, changelog entry or model call.
 
 ## The way in for Atlas
 

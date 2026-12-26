@@ -56,7 +56,7 @@ def _plan_feature_answer() -> Entry:
 
 
 def _build_feature_answer() -> Entry:
-    """Load how a build run takes an answer (not shipped yet)."""
+    """Load how a build run takes an answer (DK-900f-1)."""
     from kernel.graphs.build_run.answer import check, resume  # noqa: PLC0415
 
     return check, resume
@@ -66,7 +66,7 @@ ROUTES: dict[str, Route] = {
     route.name: route
     for route in (
         Route("plan-feature", _plan_feature, _plan_feature_answer, restartable_answer=True),
-        Route("build-feature", _build_feature, _build_feature_answer),
+        Route("build-feature", _build_feature, _build_feature_answer, restartable_answer=True),
     )
 }
 
@@ -74,6 +74,7 @@ ROUTES: dict[str, Route] = {
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: A build run takes an answer too. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: A planning run takes an answer; a failed continuation of it
 #   can be continued again. (#DK-900d-2)
 # - 2026-12-25 [python-coder]: A route declares how an answer continues its run; neither

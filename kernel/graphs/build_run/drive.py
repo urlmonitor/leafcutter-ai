@@ -16,20 +16,27 @@ from typing import Any, Literal
 
 from kernel.contracts.base import new_id, sha256_hex
 from kernel.contracts.enums import RunStatus
-from kernel.graphs import runtime
+from kernel.graphs import run_control, runtime
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage
 from kernel.graphs.build_run.graph import build_graph
 from kernel.graphs.build_run.request import BuildOutcome, PendingGate, StageStop
 from kernel.graphs.build_run.state import AC_ROOT, RED_CHOICES, RunEnv
 from kernel.graphs.build_run.tree import Ledger, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
-from kernel.persistence.base import NodeFailure, StepRun
+from kernel.persistence.base import EndReason, NodeFailure, StepRun
 
 logger = logging.getLogger(__name__)
 
 _MODEL_NODES = ("write_failing_tests", "implement", "review", "prepare_wrong_versions")
 _REASON_CHARS = 1500
 MERGE_WAIT = "watch_merge"
+
+
+def run_env(install_root: Path, run_id: str) -> RunEnv:
+    """Bind one drive to the project's shared run location."""
+    install = Path(install_root).resolve()
+    store = run_control.open_store(install)
+    return RunEnv(run_id, install, store, store.run_dir(run_id))
 
 
 def fail(env: RunEnv, stop: StageStop) -> None:
@@ -100,9 +107,36 @@ def _account_claim(env: RunEnv, values: dict[str, Any]) -> None:
             failure=failure.model_copy(update={"remedy": f"{failure.remedy} {note}"}))
 
 
+def _left_behind(env: RunEnv) -> EndReason | None:
+    """Say what the gate's cancel could not take back, or None when it took back everything."""
+    done = runtime.completed_step(env.store, env.run_id, "cancel_run")
+    output = (done.output if done else None) or {}
+    left = output.get("left")
+    if not left:
+        return None
+    record, gone = output.get("record"), output.get("gone") or []
+    said = [f"{what}: {', '.join(paths)}." for what, paths in (
+        ("Changed by someone else, so left in the workspace",
+         [path for path in left if path not in gone]),
+        ("Removed by someone else, so not restored", gone)) if paths]
+    released = output.get("claim_released") and not output.get("claim_staged")
+    if not output.get("claim_released"):
+        said.append(f"The claim was NOT released: set work_status back to todo in {record}.")
+    elif output.get("claim_staged"):
+        said.append(f"The claim was NOT released in the git index: your staged copy of {record} "
+                    "still holds it, so stage that file again or unstage it before committing.")
+    elif record in gone:
+        said.append(f"No claim is left; `git checkout HEAD -- {record}` brings the record back "
+                    "unclaimed.")
+    else:
+        said.append("The claim is released.")
+    return EndReason(code="cancel_left_files" if released else "claim_not_released",
+                     text=" ".join(said))
+
+
 def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> None:
     """Write the status of a drive that returned."""
-    failure = None
+    failure = held = None
     stage = pending_stage(values, waiting)
     if stage:
         status, why = RunStatus.WAITING_HUMAN, f"asked: {gate_id(stage)}"
@@ -113,7 +147,9 @@ def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> No
         status, why = RunStatus.COMPLETED, "the pull request is merged"
     else:
         status, why = RunStatus.CANCELLED, "cancelled at a gate"
-    runtime.set_run_status(env.store, env.run_id, status, why, failure=failure)
+        held = _left_behind(env)
+        why = f"{why}. {held.text}" if held else why
+    runtime.set_run_status(env.store, env.run_id, status, why, failure=failure, end_reason=held)
 
 
 async def _invoke(env: RunEnv, value: Any) -> None:
@@ -186,4 +222,5 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 # - 2026-12-25 12:00 [python-coder]: Drive, failure record and run status. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: Gates after the red one; usage of a rejected call; a done
 #   requirement is not called claimed. (#DK-900b-1)
+# - 2026-12-25 [python-coder]: The run's binding moved here, shared with the answer entry. (#DK-900f-1)
 # ====================================================================

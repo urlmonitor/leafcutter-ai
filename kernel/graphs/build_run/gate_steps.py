@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,9 @@ from kernel.graphs.build_run.tree import Ledger
 from kernel.interaction.core import RunFacts, WaitingPoint, admit, check_answer
 from kernel.persistence.base import NodeFailure
 
+logger = logging.getLogger(__name__)
+
+
 def gate_id(stage: str) -> str:
     """The id a decision names to answer the gate of a stage."""
     return f"gate_{stage}"
@@ -45,6 +49,8 @@ def gate_id(stage: str) -> str:
 
 GATE_ID = gate_id(RED_GATE)
 RED_ASKING, CODE_ASKING = "red_decision", "code_decision"
+#: The nodes that write a question; a run that died in one has not asked it to its end.
+ASKING_NODES = ("open_red_gate", "open_code_gate")
 _SENDER = "library-caller"
 _CONSEQUENCES = {
     "retry": "The same test files are checked again; no model is called.",
@@ -178,10 +184,23 @@ def code_decision(env: RunEnv, state: BuildState) -> dict[str, Any]:
 
 
 def cancel_run(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Code step: take the run's own files back, the claim among them."""
+    """Code step: take the run's own files back, the claim among them.
+
+    A file somebody changed since is left; a claim in such a record is still released.
+    """
     ledger = Ledger(env.run_dir, Path(state["workspace"]))
     left = ledger.take_back("cancel_run", ledger.owned())
-    runtime.record_step(env.store, env.run_id, "cancel_run", "code", output={"left": left})
+    record, released = state["record_path"], True
+    if record in left:
+        try:
+            released = ledger.release_claim(record)
+        except OSError as exc:
+            logger.warning("run %s: the claim is not released: %s", env.run_id, exc)
+            released = False
+    runtime.record_step(env.store, env.run_id, "cancel_run", "code", output={
+        "left": left, "gone": [path for path in left if ledger.current(path) is None],
+        "claim_released": released, "record": record,
+        "claim_staged": record in left and ledger.staged_claim(record)})
     return {}
 
 
@@ -221,4 +240,5 @@ def record_decision(
 # - 2026-12-25 12:00 [python-coder]: Gates and the red-gate failure question. (#DK-900b-1-ii)
 # - 2026-12-25 18:00 [python-coder]: A failed green gate had no way out: one coder redraft,
 #   then a question. (#DK-900b-1)
+# - 2026-12-25 [python-coder]: The asking nodes are named for the answer entry. (#DK-900f-5)
 # ====================================================================

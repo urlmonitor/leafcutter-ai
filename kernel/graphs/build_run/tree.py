@@ -17,6 +17,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+import re
 import subprocess
 from typing import Any
 
@@ -29,6 +30,9 @@ logger = logging.getLogger(__name__)
 PROTECTED_BRANCHES = ("main", "master")
 _NEVER_WRITTEN = frozenset({".git", ".leafcutter"})
 _GIT_SECONDS = 300
+#: The claim line of a requirement record; the group is what follows the value.
+_CLAIMED = re.compile(
+    rb"""work_status:[ \t]*["']?in_progress["']?((?:[ \t]+#[^\r\n]*)?[ \t]*\r?\n?)\Z""")
 _CHANGED = ("the workspace holds changes this run did not make; commit, stash or remove them "
             "and continue the run: {paths}")
 _REWRITTEN = ("these files of the run were changed by someone else; nothing of them is "
@@ -154,6 +158,56 @@ class Ledger:
         """Return the paths the run wrote or had its own code steps write."""
         return sorted(self._load()["owned"])
 
+    def branch(self) -> str:
+        """Return the branch the run works on."""
+        return self._load()["branch"]
+
+    def foreign(self) -> list[str]:
+        """Return the changed files of the workspace the run did not write."""
+        return sorted(set(status(self.workspace)) - set(self._load()["owned"]))
+
+    def rewritten(self) -> list[str]:
+        """Return the files of the run that somebody changed or removed since."""
+        owned = self._load()["owned"]
+        return sorted(path for path, allowed in owned.items()
+                      if self.current(path) not in allowed)
+
+    def theirs(self) -> list[str]:
+        """Return the files that are not the run's and differ from the run's HEAD."""
+        committed = git(self.workspace, "diff", "--name-only", "-z", "--no-renames",
+                        self.head(), "HEAD", "--")
+        found = {name for name in committed.split("\0") if name} | set(self.foreign())
+        return sorted(found - set(self._load()["owned"]))
+
+    def staged_claim(self, path: str) -> bool:
+        """Whether the git index still holds a claim in the record."""
+        staged = git_result(self.workspace, "show", f":{path}")
+        return staged.returncode == 0 and any(
+            _CLAIMED.match(line.encode("utf-8")) for line in staged.stdout.splitlines(True))
+
+    def release_claim(self, path: str) -> bool:
+        """Release the claim in a record somebody edited since, keeping every other edit.
+
+        Returns:
+            bool: True when the record no longer holds the claim; False when its claim line
+                cannot be told, and the file is left as it is.
+        """
+        if not _inside(self.workspace, path):
+            return False
+        data = read_bytes(self.workspace / path)
+        if data is None:  # a removed record claims nothing
+            return True
+        lines = data.splitlines(keepends=True)
+        found = [at for at, line in enumerate(lines) if line.startswith(b"work_status:")]
+        if len(found) != 1:
+            return False
+        claimed = _CLAIMED.match(lines[found[0]])
+        if claimed is None:
+            return b"in_progress" not in lines[found[0]]
+        lines[found[0]] = b"work_status: todo" + claimed.group(1)
+        write_bytes(self.workspace / path, b"".join(lines))
+        return True
+
     def head(self) -> str:
         """Return the commit the run's branch should be at."""
         return self._load()["head"]
@@ -186,13 +240,11 @@ class Ledger:
             StageStop: Naming the files.
         """
         self.on_branch(node)
-        data = self._load()
-        rewritten = sorted(path for path, allowed in data["owned"].items()
-                           if self.current(path) not in allowed)
+        rewritten = self.rewritten()
         if rewritten:
             raise StageStop(node, kind="workspace", code="run_files_changed",
                             remedy=_REWRITTEN.format(paths=", ".join(rewritten)))
-        others = sorted(set(status(self.workspace)) - set(data["owned"]))
+        others = self.foreign()
         if others:
             raise StageStop(node, kind="workspace", code="foreign_changes",
                             remedy=_CHANGED.format(paths=", ".join(others)))
@@ -267,4 +319,6 @@ class Ledger:
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: Branch and HEAD guard and the write-ahead ledger of the run's
 #   files; anything else changed stops the run. (#DK-900b-1)
+# - 2026-12-25 [python-coder]: A cancel releases the claim in a record a person edited.
+#   (#DK-900b-1-ii)
 # ====================================================================

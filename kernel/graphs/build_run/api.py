@@ -11,8 +11,7 @@ ARCHITECTURE: State and checkpoint live in the run's own folder under the shared
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 import logging
 from pathlib import Path
 import secrets
@@ -21,13 +20,16 @@ from typing import Any
 from langgraph.types import Command
 
 from kernel.contracts.enums import RunStatus
-from kernel.graphs import run_control, runtime
+from kernel.graphs import runtime
+from kernel.graphs.answering.continuation import driving
 from kernel.graphs.build_run import preflight
+from kernel.graphs.build_run.answer import apply, ask_again, is_asking
 from kernel.graphs.build_run.drive import (
     MERGE_WAIT,
     drive,
     fail,
     outcome,
+    run_env,
     snapshot,
 )
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage, record_decision
@@ -40,33 +42,11 @@ from kernel.graphs.build_run.request import (
 )
 from kernel.graphs.build_run.state import RunEnv
 from kernel.graphs.build_run.tree import Ledger
-from kernel.persistence.base import RunNotFound
-from kernel.persistence.fsutil import file_lock
+from kernel.persistence.base import RunNotFound, RunRecord
 
 logger = logging.getLogger(__name__)
 
 _RUN_KIND = "build"
-_LOCK_SECONDS = 5
-
-
-def _env(install_root: Path, run_id: str) -> RunEnv:
-    """Bind one drive to the project's shared run location."""
-    install = Path(install_root).resolve()
-    store = run_control.open_store(install)
-    return RunEnv(run_id, install, store, store.run_dir(run_id))
-
-
-@contextmanager
-def _driving(env: RunEnv, refusal: type[ValueError]) -> Iterator[None]:
-    """Hold the run for this process; refuse while another one drives it."""
-    env.run_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        with file_lock(env.run_dir / "drive.lock", timeout=_LOCK_SECONDS):
-            yield
-    except TimeoutError as exc:
-        logger.warning("run %s is being driven: %s", env.run_id, exc)
-        message = f"run {env.run_id} is being driven by another process"
-        raise refusal(message) from exc
 
 
 def start_build_run(
@@ -91,9 +71,9 @@ def start_build_run(
         BuildRefused: If the run already has a checkpoint or is driven. Nothing is changed.
     """
     root = Path(workspace).resolve()
-    env = _env(install_root, run_id or f"gr-build-{secrets.randbelow(10**8):08d}")
+    env = run_env(install_root, run_id or f"gr-build-{secrets.randbelow(10**8):08d}")
     settings = Path(settings_file).resolve() if settings_file else None
-    with _driving(env, BuildRefused):
+    with driving(env, BuildRefused):
         if snapshot(env)[0]:
             message = f"run {env.run_id} was already started; it has a checkpoint"
             raise BuildRefused(message)
@@ -171,9 +151,9 @@ def resume_build_run(
     Raises:
         DecisionRefused: If the run does not wait for this. Nothing is changed.
     """
-    env = _env(install_root, run_id)
+    env = run_env(install_root, run_id)
     _record(env, DecisionRefused)
-    with _driving(env, DecisionRefused):
+    with driving(env, DecisionRefused):
         record = _record(env, DecisionRefused)
         values, waiting = snapshot(env)
         stage = pending_stage(values, waiting)
@@ -193,30 +173,68 @@ def resume_build_run(
 def continue_build_run(run_id: str, *, install_root: Path) -> BuildOutcome:
     """Continue a run that stopped by a failure or a killed process at its unfinished step.
 
+    A gate whose answer is already recorded takes that answer. A question the process died
+    while asking is asked to its end. A run whose graph ended before its status was written
+    is settled.
+
     Args:
         run_id: A run with a checkpoint that is failed and restartable, or still "running"
-            while no process drives it.
+            while no process drives it; or one that waits although its answer is recorded or
+            its question was not asked to its end.
         install_root: The deployed .leafcutter install root.
 
     Returns:
-        BuildOutcome: Waiting, completed, or failed with the failure recorded.
+        BuildOutcome: Waiting, completed, cancelled or failed with the failure recorded.
 
     Raises:
-        BuildRefused: If there is no such run, another process drives it, it waits for a
-            decision or it has ended. Nothing is changed.
+        BuildRefused: If there is no such run, another process drives it, it waits for an
+            answer that is not recorded, it was cancelled or it has ended. Nothing is changed.
     """
-    env = _env(install_root, run_id)
+    env = run_env(install_root, run_id)
     _record(env, BuildRefused)
-    with _driving(env, BuildRefused):
+    with driving(env, BuildRefused):
         record = _record(env, BuildRefused)
         values, waiting = snapshot(env)
-        stopped = record.status is RunStatus.FAILED and record.failure is not None \
-            and record.failure.restartable
-        if not values or not waiting or not (stopped or record.status is RunStatus.RUNNING):
-            message = f"run {run_id} cannot be continued ({record.status.value})"
-            raise BuildRefused(message)
+        response = _recorded_answer(env, values, waiting)
+        asking = is_asking(waiting)
+        _require_continuable(record, values, asking or response is not None)
         runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
-        return drive(env, None)
+        if asking:
+            values, waiting = ask_again(env)
+            response = _recorded_answer(env, values, waiting)
+            if response is None:
+                return outcome(env)
+        return drive(env, None) if response is None else apply(env, response)
+
+
+def _recorded_answer(
+    env: RunEnv, values: Mapping[str, Any], waiting: tuple[str, ...],
+) -> Mapping[str, Any] | None:
+    """The response the ledger holds for the gate the run waits at, or None."""
+    if not pending_stage(values, waiting):
+        return None
+    entry = env.store.get_submission(env.run_id, values["interaction_id"])
+    return None if entry is None else entry.submission.model_dump(mode="json")["response"]
+
+
+def _require_continuable(record: RunRecord, values: Mapping[str, Any], owed: bool) -> None:
+    """Refuse to continue a run that has nothing to go on with.
+
+    Args:
+        record: The run.
+        values: Its checkpointed state.
+        owed: Whether a run that says it waits has something left to do.
+
+    Raises:
+        BuildRefused: Saying the run's status.
+    """
+    unsettled = record.status is RunStatus.RUNNING or (
+        record.status is RunStatus.FAILED and record.failure is not None
+        and record.failure.restartable)
+    waits = record.status is RunStatus.WAITING_HUMAN and owed
+    if record.cancel is not None or not values or not (unsettled or waits):
+        message = f"run {record.run_id} cannot be continued ({record.status.value})"
+        raise BuildRefused(message)
 
 
 def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
@@ -225,7 +243,7 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
     Raises:
         RunNotFound: If there is no such build run.
     """
-    env = _env(install_root, run_id)
+    env = run_env(install_root, run_id)
     values, _ = snapshot(env)
     if not values:
         raise RunNotFound(run_id)
@@ -240,4 +258,6 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: Public calls of the build route. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: A notification of any pull request ended the run. (#DK-900b-1)
+# - 2026-12-25 [python-coder]: Continuing applies a recorded answer, finishes a half-asked
+#   question and settles an ended graph; a cancelled run is refused. (#DK-900f-5)
 # ====================================================================
