@@ -22,7 +22,8 @@ criteria: |
   And neither send-back is lost or carried out twice.
 depends_on:
   - DK-1200b-1
-  - DK-1200b-2
+  - DK-1200b-1-vi
+  - DK-1200b-2-iv
   - DK-1200b-4-ii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
@@ -73,6 +74,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1-vi added, DK-1200b-2 replaced by DK-1200b-2-iv. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

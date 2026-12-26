@@ -26,6 +26,7 @@ criteria: |
     Then the run goes on with the step after the review, and no work goes back.
 depends_on:
   - DK-1200b-4
+  - DK-1200b-4-v
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -91,7 +92,7 @@ delivers_to:
     contract: 'The send-back the run makes from a review verdict: from_step_id review, to_step_id implement, sent_by
       agent with role pr-reviewer, feedback with the findings word for word, no named earlier item and no spot.'
 expects_from:
-  - ac_id: DK-1200b-4
+  - ac_id: DK-1200b-4-v
     contract: 'The way an agent step sends work back: recorded with role, target step and feedback, taking effect
       after the step.'
 origin_agent: business-analyst
@@ -103,6 +104,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-4-v added. The contract in expects_from names DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

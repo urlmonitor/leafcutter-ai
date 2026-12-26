@@ -22,8 +22,8 @@ criteria: |
   And the answer closes no question that is open to the person.
 depends_on:
   - DK-1200d
-  - DK-1200d-1
-  - DK-1200a-3
+  - DK-1200d-1-ii
+  - DK-1200a-3-v
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -38,62 +38,13 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/feedback/questions.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/delivery.py
-    state: to_be_created
-  - path: kernel/standalone_agent/families/answers.py
-    state: to_be_created
-  - path: kernel/standalone_agent/families/profiles.py
-    state: existing
-  - path: kernel/standalone_agent/schemas.py
-    state: existing
-  - path: docs/product-truth/schemas/standalone-agent-answer.schema.json
-    state: to_be_created
-  - path: scripts/build_phases_standalone_agent.py
-    state: existing
-  - path: kernel/graphs/model_steps.json
-    state: existing
-  - path: scripts/build_phases_graph_runs.py
-    state: existing
 it_requirements:
-  - 'The answer is a mode of its own of the asked role: the output is a text and nothing else, files are not part
-    of the schema, and the role has no right to write.'
-  - The starting context holds the question, the asker and the recorded results of the asked step. It is measured
-    before the call like every other (DK-900b-2) and has an allowance of its own in the settings.
-  - 'The answering step is no step with work of its own: it takes no input, starts no pass and leaves gates untouched.'
-  - New role code and the new output schema must be part of the install.
-  - 'The input that waits during the answer is not given to the asker either when it goes on: it continues an
-    attempt that had already started (DK-1200a-3). The next agent step with work of its own gets it.'
-test_intent:
-  - clause: it has started from the run's recorded state within its token allowance
-    needs_test: true
-    reason: An old conversation or an unmeasured context would be expensive.
-  - clause: its answer is recorded word for word
-    needs_test: true
-    reason: The answer is what the asker relies on.
-  - clause: no test, code or other finished work has changed, and no finished step has to run again
-    needs_test: true
-    reason: An answer that changes work would escape the tests.
-  - clause: the waiting input was not given to it and still waits for the next step with work of its own
-    needs_test: true
-    reason: The person meant the input for the next real work.
-  - clause: the answer closes no question that is open to the person
-    needs_test: true
-    reason: Otherwise an agent would answer for the person.
+  - Built through its children. DK-1200d-2-iii holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
 change_target: code
 risk_surface: cost
-delivers_to:
-  - agent: python-coder
-    ac_id: DK-1200d-3
-    contract: 'The answer word for word in the round of the exchange: answer string, answered_at time.'
-expects_from:
-  - ac_id: DK-1200a-3
-    contract: The rule which steps take waiting inputs; a step that only answers another agent is not one of them.
-  - ac_id: DK-1200d-1
-    contract: 'The open exchange: AgentExchange {asked_at_step_id, asked_by_role, answered_by_role, about, asker_attempt,
-      rounds[] {round, question, asked_at}, state waiting_for_answer}.'
+delivers_to: null
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
 amended_by:
@@ -103,89 +54,18 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200d-2-iii, because only records without children are built. Prerequisites: DK-1200d-1 replaced by DK-1200d-1-ii, DK-1200a-3 replaced by DK-1200a-3-v. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by:
   - DK-1200d-2-i
   - DK-1200d-2-ii
+  - DK-1200d-2-iii
 implemented_by: []
+notes: |
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200d-2-iii. It is written once, there, and names both records; an approved record of this level must carry a test.
 test_spec:
-- name: test_answering_step_starts_from_the_record_within_its_own_allowance
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: 'In test_dk_1200d_2_answer.py: Same harness as DK-1200d-1 (run_feedback/_feedback.py). The goal
-    of the answering assignment holds the question (compare against the raw text or its JSON-escaped form: model_step
-    writes dict values as JSON), ''python-coder'' and the test writer''s recorded test path; its step record has
-    node_id ''answer_question'', state_keys_read non-empty and context_tokens > 0. The shipped model_steps.json
-    has its own entry steps.answer_question.allowance_tokens. A second run whose settings file sets steps.answer_question.allowance_tokens
-    to 1 fails on node answer_question with code context_allowance_exceeded and the answer author is never called.'
-  proves_clause: it has started from the run's recorded state within its token allowance
-  code_file: kernel/graphs/model_steps.json
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_answer_is_recorded_word_for_word
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: real_artifact
-  description: 'In test_dk_1200d_2_answer.py: The answer is ''Once per customer and restock.'' plus a second line
-    with a quote. After the run, a separate `status` process shows status[''feedback''][''exchanges''][0][''rounds''][0][''answer'']
-    equal to it byte for byte and answered_at set.'
-  proves_clause: its answer is recorded word for word
-  code_file: kernel/graphs/build_run/author_steps.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_answer_that_proposes_a_file_is_refused_and_no_work_changes
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'In test_dk_1200d_2_answer.py: Run A, a plain answer: unit_tests/test_x.py and scripts/x.py in
-    the workspace are byte-identical before and after the answering call, and write_failing_tests and red_gate
-    still have exactly one step record each at the end. Run B: the scripted answer author also returns a changed
-    test file (and a ''files'' key in its payload): the reply is refused, both workspace files are unchanged and
-    nothing is published for it.'
-  proves_clause: no test, code or other finished work has changed, and no finished step has to run again
-  code_file: kernel/standalone_agent/families/profiles.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-  must_catch:
-  - publish or apply the files an answering reply proposes
-  - answer by running the test writer's test-proposal assignment again, which takes back its draft
-  - let the answer output schema accept additional properties
-  - give the answering role the write right
-- name: test_waiting_input_skips_the_answerer_and_reaches_the_review
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'In test_dk_1200d_2_answer.py: Relies on DK-1200a-2 and DK-1200a-3 (group 1, built earlier). While
-    the coder''s asking turn runs, record one person input with the input command of DK-1200a-2, driven as that
-    record''s design drives it. The answering goal does not contain the input text and the entry in status[''feedback''][''inputs'']
-    is still ''waiting'' during the answer; the coder''s next goal, in the same attempt, does not contain it either;
-    the goal of the review contains it word for word and the entry then names the review step as the one that
-    used it. This is also the end-to-end proof for the first clause of DK-1200a-3.'
-  proves_clause: the waiting input was not given to it and still waits for the next step with work of its own
-  code_file: kernel/graphs/build_run/author_steps.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-  must_catch:
-  - treat the answering step as a step with work of its own and hand it the waiting input
-  - mark the input used when the answering step ends
-  - hand the waiting input to the coder when it goes on with the answer
-- name: test_agent_answer_closes_no_question_open_to_the_person
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'In test_dk_1200d_2_answer.py: Inside the coder''s asking turn, save a HumanQuestion with free_text_allowed
-    into the run (store.save_interaction) to stand for a question open to the person. After the run its interaction
-    is still unanswered in store.list_interactions, store.get_submission returns None for it, and no gate step
-    record or decision was written from the answer.'
-  proves_clause: the answer closes no question that is open to the person
-  code_file: kernel/graphs/feedback/questions.py
-  to_be_created: true
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-  must_catch:
-  - record the agent's answer as the submission of the newest open interaction
-  - close every unanswered interaction when an exchange is settled
 - name: test_installed_copy_carries_a_question_to_the_test_writer_and_back
   target_dir: tests/kernel/integration/run_feedback/questions/
   framework: pytest
@@ -214,43 +94,6 @@ test_design_opened_files:
 - tests/kernel/integration/build_run/_answers.py
 - tests/kernel/integration/build_run/_driver.py
 - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-file_findings:
-- file: kernel/standalone_agent/families/profiles.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It is the table of runnable roles with their schemas and rights, where an answer mode is declared.
-  decision: null
-- file: kernel/standalone_agent/schemas.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It maps the schema names the runner may load to installed files.
-  decision: null
-- file: scripts/build_phases_standalone_agent.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It lists the standalone schemas and files a consumer install gets.
-  decision: null
-- file: kernel/graphs/model_steps.json
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It holds the per-step allowances.
-  decision: null
-- file: scripts/build_phases_graph_runs.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It holds the explicit list of files the graph runs install.
-  decision: null
-file_findings_opened_files:
-- kernel/standalone_agent/families/profiles.py
-- kernel/standalone_agent/schemas.py
-- scripts/build_phases_standalone_agent.py
-- kernel/graphs/model_steps.json
-- scripts/build_phases_graph_runs.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: answer-question

@@ -19,7 +19,7 @@ criteria: |
   And anyone can read the question, the answer and that the coder went on with it.
 depends_on:
   - DK-1200d
-  - DK-1200d-2
+  - DK-1200d-2-iii
   - BO-4600e-3-i
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
@@ -35,47 +35,13 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: M
-declared_files:
-  - path: kernel/graphs/feedback/questions.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/delivery.py
-    state: to_be_created
-  - path: kernel/graphs/build_run/author_steps.py
-    state: existing
-  - path: kernel/graphs/runtime.py
-    state: existing
 it_requirements:
-  - 'The asker goes on in the same attempt: the attempt that waited is continued with question and answer, and
-    no attempt of the step is used up. The record must tell a continued attempt from a finished one, because finished
-    attempts are taken over by name.'
-  - It starts with a fresh context from the record of the run plus question and answer; no earlier conversation
-    is needed.
-  - Question, answer and use are readable in the status as one exchange.
-  - BO-4600e-3-i is about a question to the person and does not exist yet; nothing of it is needed for an answer
-    by an agent.
-test_intent:
-  - clause: it has its question and the answer word for word
-    needs_test: true
-    reason: Without both the coder would ask again.
-  - clause: it is still on its first attempt
-    needs_test: true
-    reason: A new attempt would count as a failure.
-  - clause: anyone can read the question, the answer and that the coder went on with it
-    needs_test: true
-    reason: People and other agents must be able to follow the decision.
+  - Built through its children. DK-1200d-3-iii holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
 change_target: code
 risk_surface: internal
-delivers_to:
-  - agent: python-coder
-    ac_id: DK-1200d-3-i
-    contract: The settled rounds of an exchange, each with question and answer.
-  - agent: frontend-coder
-    ac_id: BO-4700f-4
-    contract: 'Exchanges in the status: AgentExchange with rounds[] {round, question, asked_at, answer|null, answered_at|null},
-      round_limit, state and person_question|null.'
-expects_from:
-  - ac_id: DK-1200d-2
-    contract: 'The answer word for word in the round of the exchange: answer string, answered_at time.'
+delivers_to: null
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
 amended_by:
@@ -85,50 +51,18 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200d-3-iii, because only records without children are built. Prerequisites: DK-1200d-2 replaced by DK-1200d-2-iii. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by:
   - DK-1200d-3-i
   - DK-1200d-3-ii
+  - DK-1200d-3-iii
 implemented_by: []
+notes: |
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200d-3-iii. It is written once, there, and names both records; an approved record of this level must carry a test.
 test_spec:
-- name: test_coder_goes_on_with_question_and_answer_in_the_same_attempt
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: 'In test_dk_1200d_3_continue.py: Harness run_feedback/_feedback.py of DK-1200d-1. One run: the
-    coder asks, the test writer answers, the coder writes code. The goal of the coder''s second assignment holds
-    the exact question and the exact answer (raw or JSON-escaped) as well as the requirement and the supplied
-    test files.'
-  proves_clause: it has its question and the answer word for word
-  code_file: kernel/graphs/build_run/author_steps.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_coder_goes_on_with_question_and_answer_in_the_same_attempt
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: 'In test_dk_1200d_3_continue.py: Same function. The coder is called a second time (not adopted
-    from the waiting record); the implement records are one non-completed and one completed, both requested_attempt
-    1; the completed one carries the second call''s usage; scripts/x.py holds the second reply. Wrong versions
-    this fails: the asking step is recorded ''completed'' and then taken over by name; the continuation runs as
-    attempt 2 (which takes the draft back and asks for code_gate_answer).'
-  proves_clause: it is still on its first attempt
-  code_file: kernel/graphs/runtime.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_exchange_shows_unused_until_the_coder_went_on_and_is_readable_after
-  target_dir: tests/kernel/integration/run_feedback/questions/
-  framework: pytest
-  type: integration
-  angle: real_artifact
-  description: 'In test_dk_1200d_3_continue.py: The coder''s second turn first calls fail_provider_unavailable.
-    A separate `status` process (run with CLAUDECODE=1: anyone may read) shows in status[''feedback''][''exchanges'']
-    question and answer, state not ''settled'' and outcome null. Then continue_build_run; the status shows the
-    same question and answer, state ''settled'', asker_attempt 1, person_question null and a non-empty outcome
-    saying the coder went on. Fails if the exchange is marked used when the answer arrives.'
-  proves_clause: anyone can read the question, the answer and that the coder went on with it
-  code_file: kernel/graphs/build_run/author_steps.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
 - name: test_installed_copy_continues_the_coder_from_the_record_in_a_new_process
   target_dir: tests/kernel/integration/run_feedback/questions/
   framework: pytest
@@ -154,24 +88,6 @@ test_design_opened_files:
 - tests/kernel/integration/build_run/_answers.py
 - tests/kernel/integration/build_run/_driver.py
 - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-file_findings:
-- file: kernel/graphs/build_run/author_steps.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It decides the coder's attempt number, its context keys and the taking back of an earlier draft.
-  decision: null
-- file: kernel/graphs/runtime.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It takes over completed attempts by node name and attempt, which a waiting attempt must be told apart
-    from.
-  decision: null
-file_findings_opened_files:
-- kernel/graphs/build_run/author_steps.py
-- kernel/graphs/planning/author_steps.py
-- kernel/graphs/runtime.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: continue-with-answer

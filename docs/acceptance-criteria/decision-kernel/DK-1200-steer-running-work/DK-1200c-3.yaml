@@ -25,15 +25,15 @@ criteria: |
   And the run command's reference lists the new command, its refusal reasons and who may use it.
 depends_on:
   - DK-1200c
-  - DK-1200b-1
+  - DK-1200b-1-vi
   - DK-1200b-1-i
   - DK-1200b-1-ii
   - DK-1200b-2-i
-  - DK-1200b-3
+  - DK-1200b-3-iii
   - DK-1200b-4-ii
   - DK-1200b-4-iii
   - DK-1200c-1
-  - DK-1200c-2
+  - DK-1200c-2-ii
   - DK-1200c-2-i
   - DK-900f-3
   - DK-900e-4
@@ -77,6 +77,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1 replaced by DK-1200b-1-vi, DK-1200b-3 replaced by DK-1200b-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Prerequisites: DK-1200c-2 replaced by DK-1200c-2-ii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

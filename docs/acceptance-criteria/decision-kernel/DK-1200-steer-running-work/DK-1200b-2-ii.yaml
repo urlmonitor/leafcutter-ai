@@ -21,6 +21,7 @@ criteria: |
   And the send-back is listed once and has taken effect once.
 depends_on:
   - DK-1200b-2
+  - DK-1200b-2-iv
   - BO-4600e-2
   - DK-900f-2
 doc_links:
@@ -76,6 +77,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-2-iv added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

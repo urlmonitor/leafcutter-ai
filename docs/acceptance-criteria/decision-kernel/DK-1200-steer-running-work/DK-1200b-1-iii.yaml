@@ -21,6 +21,7 @@ criteria: |
     report names it with its feedback.
 depends_on:
   - DK-1200b-1
+  - DK-1200b-1-vi
   - BO-4700b-1
   - BO-4700b-2
   - BO-4600e-1
@@ -87,6 +88,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1-vi added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

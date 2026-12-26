@@ -22,7 +22,7 @@ criteria: |
 depends_on:
   - BO-4700f
   - DK-1200a-1
-  - DK-1200b-1
+  - DK-1200b-1-vi
   - DK-1200b-2-i
   - DK-1200c-1
   - BO-4600g-3
@@ -100,7 +100,7 @@ expects_from:
   - ac_id: DK-1200a-1
     contract: 'Field feedback of the status: offers.send_back {enabled bool, target_step_ids string[], disabled_reason
       {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}].'
-  - ac_id: DK-1200b-1
+  - ac_id: DK-1200b-1-vi
     contract: 'Preview for a chosen step without sending (empty standard input): {run_id, to_step_id, later_steps[]
       {step_id, again redone|checked|asked}, approvals_asked_again[]}; after sending {run_id, accepted {id, state
       waiting}, later_steps[], approvals_asked_again[]} with exit code 0 or {reason {code, text with the way out}}
@@ -114,6 +114,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1 replaced by DK-1200b-1-vi. The contract in expects_from names DK-1200b-1-vi. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4700f-2-i

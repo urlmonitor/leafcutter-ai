@@ -22,12 +22,12 @@ criteria: |
   And the second shows round 2 of 3 and that the requirement does not count as done at the moment.
 depends_on:
   - BO-4700f
-  - DK-1200b-3
+  - DK-1200b-3-iii
   - DK-1200b-3-i
   - DK-1200b-3-ii
-  - DK-1200b-4
+  - DK-1200b-4-v
   - DK-1200b-4-i
-  - DK-1200c-2
+  - DK-1200c-2-ii
   - BO-4600g-3
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
@@ -73,7 +73,7 @@ change_target: ui
 risk_surface: internal
 delivers_to: null
 expects_from:
-  - ac_id: DK-1200b-3
+  - ac_id: DK-1200b-3-iii
     contract: 'Per send-back in the status: sender, feedback, state, later_steps[] {step_id, again, result pending|passed|failed|sent_back|waiting_human},
       done_mark, commit|null.'
   - ac_id: DK-1200b-3-i
@@ -84,7 +84,7 @@ expects_from:
       commit id.'
   - ac_id: DK-1200b-4-i
     contract: round int and round_limit int per send-back.
-  - ac_id: DK-1200c-2
+  - ac_id: DK-1200c-2-ii
     contract: new_tests[] {path, name, before_fix passed|failed|null, after_fix passed|failed|null}.
 origin_agent: business-analyst
 created: 2026-12-25
@@ -95,6 +95,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-3 replaced by DK-1200b-3-iii. The contract in expects_from names DK-1200b-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Prerequisites: DK-1200b-4 replaced by DK-1200b-4-v, DK-1200c-2 replaced by DK-1200c-2-ii. The contract in expects_from names DK-1200c-2-ii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

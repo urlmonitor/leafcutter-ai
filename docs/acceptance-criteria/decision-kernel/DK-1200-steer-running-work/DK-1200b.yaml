@@ -23,12 +23,11 @@ depends_on:
   - DK-1200
   - DK-900b-1
   - DK-900b-2
-  - DK-900b-3
   - DK-900e-2
   - DK-900f-1
   - BO-4600e-1
   - BO-4600e-2
-  - BO-4600i-1
+  - BO-4600i-1-vii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: specifies
@@ -50,6 +49,12 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-25'
+- reason: 'Prerequisites: BO-4600i-1 replaced by BO-4600i-1-vii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+  date: '2026-12-25'
+  by: it-po
+- reason: 'User decision 2026-12-26: DK-900b-3 removed from the prerequisites, because the redo needs only the commit and push steps that exist. Criteria unchanged.'
+  date: '2026-12-26'
+  by: it-po
 superseded_by: null
 covered_by:
   - DK-1200b-1
@@ -87,3 +92,4 @@ notes: |
   KNOWN LIMIT (user decision 2026-12-25): build runs come first. That planning agents, such as the
   Business Analyst and the IT PO, send work back to each other follows later in a requirement of its own.
   A person and a chat session can already give input and send work back in planning runs.
+  User decision 2026-12-26: DK-900b-3 is no prerequisite. A refused commit during a redo is not repaired automatically until DK-900b-3-i is built.

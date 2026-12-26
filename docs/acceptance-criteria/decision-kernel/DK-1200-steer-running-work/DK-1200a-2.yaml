@@ -41,85 +41,13 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/feedback/records.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/store.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/operations.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/commands.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/offers.py
-    state: to_be_created
-  - path: kernel/graphs/run_control.py
-    state: existing
-  - path: kernel/graphs/cli.py
-    state: existing
-  - path: kernel/interaction/channel_proof.py
-    state: existing
-  - path: scripts/build_phases_graph_runs.py
-    state: existing
 it_requirements:
-  - 'The command is leafcutter tell (working name, ADR-085 Amendment 2, 8.1), one entry in the shared command
-    table for the terminal, a chat session and Atlas. This record alone defines its form: tell <run> [--for STEP]
-    [--id ID] [--channel atlas|terminal --proof HEX], with the JSON object {text, for_step_id?} on standard input;
-    unknown keys are ignored, and --for and for_step_id must not contradict each other. At an interactive console
-    the person types the text instead. Without --id the command makes the id.'
-  - 'An input is stored as DK-1200a-1 defines: a file written once, its state (waiting, used, not used) kept apart.
-    Field names and states follow RunInput in the shared example data.'
-  - The input is recorded before the command confirms it. Two callers at the same time and a crash between two
-    writes must neither lose an input nor create half of one.
-  - Recording waits for the short answer lock only, never for the lock that a drive holds during an agent call;
-    the command answers while an agent works.
-  - 'The person channel follows ADR-085 Amendment 2: the proof is made with the existing channel proof over the
-    run, the slot input:<id>, revision 0, the channel and the object from standard input. A proof of an answer
-    to a question is not valid here. A chat session is recognised as in the answer command and needs no proof.'
-  - The text is stored and shown word for word, control characters are escaped only for display, and the text
-    is never written into a log line or a trace name.
-  - 'Answer: accepted is {run_id, accepted: {id, state: "waiting"}} with exit code 0; refused is {reason: {code,
-    text}} with exit code 2, the text saying what to do instead. The codes are those of DK-1200a-1. The same id
-    with the same content again gives the same answer and records nothing more.'
-  - New kernel code goes into the package kernel/graphs/feedback, because kernel/graphs, its planning and its
-    build_run folder have at most one free place each (15 files, __init__.py and Markdown not counted) once the
-    answer files are merged; every file stays under 400 lines.
-  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
-    copy can do the same as the source.
-  - The call as Atlas sends it (argument list with placeholders for run, id and proof, and the object on standard
-    input) is recorded once in tests/kernel/integration/run_feedback/atlas_calls.json, for tell here and for send-back
-    by DK-1200b-1. The Python tests feed it to the real command and the tests of BO-4700f-1 and BO-4700f-2 require
-    that Atlas sends exactly this, so neither side can drift.
-test_intent:
-  - clause: the input is accepted while the coder step is running, without the run having stopped or asked
-    needs_test: true
-    reason: The drive holds its lock during agent calls; a command that waits for it would block or fail here.
-  - clause: the run's record holds the text word for word, that the person gave it, the channel terminal and the
-      time
-    needs_test: true
-    reason: Text, sender, channel and time are the proof of who said what; any of them can be lost or changed
-      on the way.
-  - clause: the run's status lists the input as waiting
-    needs_test: true
-    reason: The person can only trust the input if the status shows it.
-  - clause: the coder step is neither stopped nor started again
-    needs_test: true
-    reason: An input that disturbs the running step would waste its work.
+  - Built through its children. DK-1200a-2-vi holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
 change_target: code
 risk_surface: contract_boundary
-delivers_to:
-  - agent: python-coder
-    ac_id: DK-1200a-3
-    contract: 'The recorded inputs of a run in a fixed order: RunInput {id, text, given_by person|agent, role_or_name|null,
-      channel, given_at, for_step_id|null, state waiting|used|not_used}.'
-  - agent: frontend-coder
-    ac_id: BO-4700f-1
-    contract: 'Answer to an input: {run_id, accepted {id, state waiting}} with exit code 0 or {reason {code, text
-      with the way out}} with exit code 2; later per input state, used_by_step_id|null and used_at|null in feedback.inputs
-      of the status.'
-expects_from:
-  - ac_id: DK-1200a-1
-    contract: 'The one decision whether an input is possible: enabled true or false, reason {code, text}|null,
-      and the agent steps still to come in run order.'
+delivers_to: null
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
 amended_by:
@@ -129,6 +57,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200a-2-vi, because only records without children are built. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by:
   - DK-1200a-2-i
@@ -136,86 +67,12 @@ covered_by:
   - DK-1200a-2-iii
   - DK-1200a-2-iv
   - DK-1200a-2-v
+  - DK-1200a-2-vi
 implemented_by: []
 notes: |
   Lasting effect: the input is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200a-2-vi. It is written once, there, and names both records; an approved record of this level must carry a test.
 test_spec:
-- name: test_tell_is_accepted_from_the_terminal_while_the_coder_step_runs
-  target_dir: tests/kernel/integration/run_feedback/input/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: 'SHARED HARNESS H2, the interface of ''tell'' the tests fix. Terminal person: ''tell <run-id> [--for
-    <step-id>]'' with an interactive console (run_answer._support.Person, one typed line is the text) and no host
-    marker. Proven caller (Atlas): ''tell <run-id> --id <input-id> --channel atlas|terminal --proof <hex>'' with
-    the JSON object {text, for_step_id?} on stdin; proof = channel_proof.compute_proof(key, run_id, ''input:<id>'',
-    0, channel, that object). Chat session: CLAUDECODE set, ''tell <run-id>'' with the same JSON on stdin, no
-    proof; unknown JSON keys are ignored. Accepted: exit 0, {run_id, accepted: {id, state: ''waiting''}}. Refused:
-    exit 2, {reason: {code, text}}. Helpers tell_terminal, tell_atlas, tell_session; inputs(project) = status
-    feedback.inputs. In run_feedback/input/test_dk_1200a_2_record.py; one run per module, shared by the tests.
-    TEST: during the python-coder call (the running step holds drive.lock, so a command that waits for it times
-    out and fails here) tell_terminal of "The notice goes only to customers who asked for it." exits 0 with accepted.state
-    ''waiting'' and the run is still running with no pending interaction. Today ''tell'' is refused as unknown_command.'
-  proves_clause: the input is accepted while the coder step is running, without the run having stopped or asked
-  code_file: kernel/graphs/feedback/commands.py
-  to_be_created: true
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_input_file_holds_text_sender_channel_and_time_and_is_read_by_a_new_process
-  target_dir: tests/kernel/integration/run_feedback/input/
-  framework: pytest
-  type: integration
-  angle: real_artifact
-  description: 'In run_feedback/input/test_dk_1200a_2_record.py; one run per module, shared by the tests. After
-    the run, the test reads runs/<id>/feedback/inputs/<input-id>.json from disk (create-once, one file per input):
-    text byte-equal, given_by ''person'', channel ''terminal'', given_at parsing as the injected clock''s UTC
-    instant, run_id, for_step_id null, during_step_id ''implement''. Neither text appears in any captured log
-    record. The file''s bytes are unchanged after later steps have used the input.'
-  proves_clause: the run's record holds the text word for word, that the person gave it, the channel terminal
-    and the time
-  code_file: kernel/graphs/feedback/store.py
-  to_be_created: true
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_a_call_as_atlas_sends_it_is_stored_word_for_word_and_read_in_a_new_process
-  target_dir: tests/kernel/integration/run_feedback/input/
-  framework: pytest
-  type: integration
-  angle: real_artifact
-  description: 'In run_feedback/input/test_dk_1200a_2_record.py; one run per module, shared by the tests. During
-    the python-coder call the test starts _cli.py of the installed copy as its own process with exactly Atlas''s
-    call: argv [''tell'', run_id, ''--id'', ''ri-77'', ''--channel'', ''atlas'', ''--proof'', hex] and on stdin
-    the UTF-8 JSON {"text": ...} whose text has two lines, double quotes, ''&'', ''<b>'', an umlaut and an ESC
-    character; no part of the text is in argv. Exit 0, accepted {id: ''ri-77'', state: ''waiting''}. A second
-    fresh process runs ''status'': feedback.inputs holds ri-77 with that text character for character, given_by
-    ''person'', channel ''atlas''; the input file on disk says the same. The argument list and the stdin object
-    are read from run_feedback/atlas_calls.json, which the test of BO-4700f-1 compares with what Atlas sends.'
-  proves_clause: the run's record holds the text word for word, that the person gave it, the channel terminal
-    and the time
-  code_file: kernel/graphs/feedback/commands.py
-  to_be_created: true
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_status_lists_the_new_input_as_waiting
-  target_dir: tests/kernel/integration/run_feedback/input/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: In run_feedback/input/test_dk_1200a_2_record.py; one run per module, shared by the tests. Inside
-    the same coder call, feedback.inputs holds the accepted id with state 'waiting', used_by_step_id null, used_at
-    null and the text, given_by and channel of the record; offers.give_input.target_step_ids == ['review', 'prepare_wrong_versions'].
-  proves_clause: the run's status lists the input as waiting
-  code_file: kernel/graphs/feedback/operations.py
-  to_be_created: true
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
-- name: test_giving_input_neither_stops_nor_restarts_the_running_coder_step
-  target_dir: tests/kernel/integration/run_feedback/input/
-  framework: pytest
-  type: integration
-  angle: criterion
-  description: 'In run_feedback/input/test_dk_1200a_2_record.py; one run per module, shared by the tests. The
-    run goes on to waiting_host: project.sent holds exactly one python-coder call, implement has exactly one step
-    record (attempt 1, completed), and no record with outcome failed exists.'
-  proves_clause: the coder step is neither stopped nor started again
-  code_file: kernel/graphs/run_control.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
 - name: test_installed_tell_from_a_chat_session_records_the_input_of_a_running_run
   target_dir: tests/kernel/integration/run_feedback/input/
   framework: pytest
@@ -251,36 +108,6 @@ test_design_opened_files:
   - kernel/persistence/fsutil.py
   - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
   - kernel/graphs/answering/operations.py
-file_findings:
-  - file: kernel/graphs/run_control.py
-    verdict: consistent
-    line_range: null
-    found_in: null
-    reason: It holds the one command table and the status that lists a run's records.
-    decision: null
-  - file: kernel/graphs/cli.py
-    verdict: consistent
-    line_range: null
-    found_in: null
-    reason: It dispatches the run command's arguments, where the new command is served.
-    decision: null
-  - file: kernel/interaction/channel_proof.py
-    verdict: consistent
-    line_range: null
-    found_in: null
-    reason: It computes the person-channel proof over any id and content, which an input uses as it is.
-    decision: null
-  - file: scripts/build_phases_graph_runs.py
-    verdict: consistent
-    line_range: null
-    found_in: null
-    reason: It holds the list of the files an install carries for the graph runs, where new ones go.
-    decision: null
-file_findings_opened_files:
-  - kernel/graphs/run_control.py
-  - kernel/graphs/cli.py
-  - kernel/interaction/channel_proof.py
-  - scripts/build_phases_graph_runs.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: give-input

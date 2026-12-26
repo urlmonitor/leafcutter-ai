@@ -21,13 +21,13 @@ criteria: |
   And it marks which steps call a model and which do not.
 depends_on:
   - DK-1200b
-  - DK-1200b-1
+  - DK-1200b-1-vi
   - DK-1200b-1-i
   - DK-1200b-1-ii
-  - DK-1200b-2
+  - DK-1200b-2-iv
   - DK-1200b-2-i
-  - DK-1200b-3
-  - DK-1200b-4
+  - DK-1200b-3-iii
+  - DK-1200b-4-v
   - DK-1200b-4-ii
   - DK-1200b-4-iii
 doc_links:
@@ -73,6 +73,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1 replaced by DK-1200b-1-vi, DK-1200b-2 replaced by DK-1200b-2-iv, DK-1200b-3 replaced by DK-1200b-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Prerequisites: DK-1200b-4 replaced by DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -21,7 +21,7 @@ criteria: |
     with an input.
 depends_on:
   - BO-4700f
-  - DK-1200d-3
+  - DK-1200d-3-iii
   - DK-1200d-3-i
   - DK-1200d-3-ii
   - BO-4600g-3
@@ -67,7 +67,7 @@ change_target: ui
 risk_surface: internal
 delivers_to: null
 expects_from:
-  - ac_id: DK-1200d-3
+  - ac_id: DK-1200d-3-iii
     contract: 'Exchanges in the status: AgentExchange with rounds[] {round, question, asked_at, answer|null, answered_at|null},
       round_limit, state and person_question|null.'
 origin_agent: business-analyst
@@ -79,6 +79,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200d-3 replaced by DK-1200d-3-iii. The contract in expects_from names DK-1200d-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -24,6 +24,7 @@ criteria: |
   And no run lists any of the three as waiting, and no later step starts with one of them.
 depends_on:
   - DK-1200a-2
+  - DK-1200a-2-vi
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -81,6 +82,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-2-vi added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

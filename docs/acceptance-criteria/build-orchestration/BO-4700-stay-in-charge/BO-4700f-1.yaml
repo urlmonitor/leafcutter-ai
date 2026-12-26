@@ -23,8 +23,8 @@ criteria: |
 depends_on:
   - BO-4700f
   - DK-1200a-1
-  - DK-1200a-2
-  - DK-1200a-3
+  - DK-1200a-2-vi
+  - DK-1200a-3-v
   - DK-1200a-3-i
   - DK-1200a-3-iii
   - BO-4600g-3
@@ -110,7 +110,7 @@ expects_from:
   - ac_id: DK-1200a-1
     contract: 'Field feedback of the status: offers.give_input {enabled bool, target_step_ids string[], disabled_reason
       {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}], inputs[] RunInput.'
-  - ac_id: DK-1200a-2
+  - ac_id: DK-1200a-2-vi
     contract: 'Answer to an input: {run_id, accepted {id, state waiting}} with exit code 0 or {reason {code, text
       with the way out}} with exit code 2; later per input state, used_by_step_id|null and used_at|null in feedback.inputs
       of the status.'
@@ -123,6 +123,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-2 replaced by DK-1200a-2-vi, DK-1200a-3 replaced by DK-1200a-3-v. The contract in expects_from names DK-1200a-2-vi. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4700f-1-i

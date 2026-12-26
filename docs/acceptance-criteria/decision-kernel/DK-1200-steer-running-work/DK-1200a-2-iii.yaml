@@ -21,6 +21,7 @@ criteria: |
   And the person's own approval, given as the answer to that question, is accepted afterwards.
 depends_on:
   - DK-1200a-2
+  - DK-1200a-2-vi
   - DK-900f-5
   - DK-900d-2
 doc_links:
@@ -78,6 +79,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-2-vi added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

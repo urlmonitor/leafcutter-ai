@@ -20,8 +20,8 @@ criteria: |
   And the same happens when an agent step or a chat session asks for new tests in this way.
 depends_on:
   - DK-1200c
-  - DK-1200b-2
-  - DK-1200b-4
+  - DK-1200b-2-iv
+  - DK-1200b-4-v
   - DK-1200b-4-ii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
@@ -80,10 +80,10 @@ change_target: code
 risk_surface: internal
 delivers_to:
   - agent: python-coder
-    ac_id: DK-1200c-2
+    ac_id: DK-1200c-2-ii
     contract: new_tests[] {path, name} of the send-back.
 expects_from:
-  - ac_id: DK-1200b-4
+  - ac_id: DK-1200b-4-v
     contract: The send-back of an agent or a session with spot {path, place, seen, expected}|null and write_new_tests
       bool.
 origin_agent: business-analyst
@@ -95,6 +95,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-2 replaced by DK-1200b-2-iv. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Prerequisites: DK-1200b-4 replaced by DK-1200b-4-v. The contract in delivers_to names DK-1200c-2-ii. The contract in expects_from names DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

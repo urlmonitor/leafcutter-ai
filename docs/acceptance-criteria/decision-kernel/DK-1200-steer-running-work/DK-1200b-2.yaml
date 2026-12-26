@@ -24,7 +24,7 @@ criteria: |
   And the earlier results, commits and the pull request can still be read and are not undone.
 depends_on:
   - DK-1200b
-  - DK-1200b-1
+  - DK-1200b-1-vi
   - DK-900b-2
   - DK-900d-1
 doc_links:
@@ -41,119 +41,13 @@ doc_links:
     status: exists
 assigned_agent: python-coder
 estimated_complexity: L
-declared_files:
-  - path: kernel/graphs/feedback/apply.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/passes.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/steps.py
-    state: to_be_created
-  - path: kernel/graphs/feedback/delivery.py
-    state: to_be_created
-  - path: kernel/graphs/runtime.py
-    state: existing
-  - path: kernel/graphs/record_fields.py
-    state: existing
-  - path: kernel/graphs/planning/graph.py
-    state: existing
-  - path: kernel/graphs/planning/state.py
-    state: existing
-  - path: kernel/graphs/planning/drive.py
-    state: existing
-  - path: kernel/graphs/planning/author_steps.py
-    state: existing
-  - path: kernel/graphs/build_run/graph.py
-    state: existing
-  - path: kernel/graphs/build_run/state.py
-    state: existing
-  - path: kernel/graphs/build_run/drive.py
-    state: existing
-  - path: kernel/graphs/build_run/author_steps.py
-    state: existing
-  - path: scripts/build_phases_graph_runs.py
-    state: existing
-  - path: kernel/graphs/worker.py
-    state: existing
-  - path: kernel/graphs/answering/continuation.py
-    state: existing
-  - path: kernel/graphs/routes.py
-    state: existing
-  - path: kernel/graphs/build_run/api.py
-    state: existing
-  - path: kernel/graphs/build_run/delivery_steps.py
-    state: existing
-  - path: kernel/graphs/build_run/gate_steps.py
-    state: existing
 it_requirements:
-  - 'A send-back takes effect only between two steps and moves the run forward on the same thread: through one
-    declared node of each graph that leads to the target step (ADR-084 Amendment 3, 10.3). The saved state is
-    never edited from outside.'
-  - The run gets a new pass from the target step on. Finished steps are taken over by node, attempt and pass;
-    today build steps such as mark_done, commit and push always use attempt 1 and would be skipped.
-  - Results of an earlier pass stay readable under their own path and are never overwritten.
-  - 'A redone step starts from the files as they are now. Today an attempt above 1 first removes the earlier draft
-    (author_steps._take_back); this must not happen in a new pass. Files the redone step does not name stay as
-    they are and stay part of the work: test_files and changed_files are extended by the new names, not replaced,
-    so that review and commit still see everything.'
-  - Counters that limit automatic new drafts after a red gate count per pass, not per run; such new drafts are
-    not rounds.
-  - The requirement is taken back from done through the same scripts that mark it done, and the run says so in
-    its record.
-  - The feedback is part of the starting context and is measured before the call; earlier conversations are not
-    passed on.
-  - The limit of steps per drive of LangGraph must not turn many redos into a crash.
-  - Changes to run.json go through the run store and must neither lose the change of a parallel writer nor overwrite
-    a cancellation. Today no route writer raises state_revision, so this needs the run.json write safety first
-    (see the IT PO report).
-  - 'In a pass that a send-back started, the test writer may change the test files this run itself wrote. Today
-    they are refused: build_checks._in_scope takes an existing file only when it is among the targets of the assignment,
-    and write_failing_tests names only the declared files as targets. In such a pass the targets are the declared
-    files and the run''s own test files; build_checks.py needs no change for this. Every other existing file stays
-    refused, and so does the own file in a first pass.'
-  - A run that waits must go on after a send-back without an answer. Recording a send-back on a run that waits,
-    for a person or for the checks and the merge (waiting_host), sets it to running under the short lock and starts
-    its worker in a second mode that takes over recorded send-backs. worker.py knows only start and resume by
-    a recorded answer today, and continue_build_run refuses waiting runs. Each route registers this entry in routes.py
-    next to its answer entry. The waiting node is continued with a marker that names the send-back and is never
-    read as an answer or as a result of the checks; nothing is written to the answer record.
-  - A paused or failed run is not started by a send-back. If the worker cannot be started, the run is failed and
-    can be resumed, and the send-back keeps waiting. Before the process of a run writes that the run waits or
-    has ended, it looks for recorded send-backs under the same short lock, so none is left behind. A run about
-    to wait takes it over; a run about to end, because the pull request is merged or the person cancelled, marks
-    it as lapsed with the reason run_ended_first, since an ended run redoes nothing.
-test_intent:
-  - clause: the requirement no longer counts as done
-    needs_test: true
-    reason: Work that is in question must not count as done.
-  - clause: every step after the test writer that had run is shown as waiting to be redone, and its earlier result
-      no longer counts
-    needs_test: true
-    reason: Results that still count would let the run skip the redo.
-  - clause: the test writer starts from the run's recorded state with the feedback and the spot word for word,
-      and gets no part of its earlier conversation
-    needs_test: true
-    reason: Without the feedback the redo repeats the mistake.
-  - clause: all of this counts against the test writer's token allowance, as DK-900b-2 defines
-    needs_test: true
-    reason: Uncounted feedback would exceed the allowance.
-  - clause: the earlier results, commits and the pull request can still be read and are not undone
-    needs_test: true
-    reason: The history is the proof of what happened; ADR-084 forbids undoing it.
+  - Built through its children. DK-1200b-2-iv holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
 change_target: code
 risk_surface: safety
-delivers_to:
-  - agent: python-coder
-    ac_id: DK-1200b-3
-    contract: 'The new pass from the target step on: its number, the send-back it belongs to and the steps that
-      wait to be redone.'
-  - agent: python-coder
-    ac_id: DK-1200b-4
-    contract: The one way a recorded send-back takes effect between two steps, the same for a person and for an
-      agent.
-expects_from:
-  - ac_id: DK-1200b-1
-    contract: 'The recorded send-back: WorkHandback {id, sent_by, channel, from_step_id|null, to_step_id, feedback,
-      spot|null, write_new_tests bool, state waiting}.'
+delivers_to: null
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-25
 amended_by:
@@ -163,68 +57,22 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200b-2-iv, because only records without children are built. DK-1200b-1 is replaced by its child DK-1200b-1-vi as prerequisite. New child DK-1200b-2-iii for a pull request that is already merged or closed. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
   - DK-1200b-2-i
   - DK-1200b-2-ii
+  - DK-1200b-2-iii
+  - DK-1200b-2-iv
 implemented_by: []
 notes: |
   Feedback that would take the step over its allowance is handled like a too large input (DK-1200a-3-ii, DK-900b-2-i).
   Lasting effect: the done mark of the requirement is withdrawn. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
   ADR-084 Amendment 3, 10.3, names only a run that waits for a person. The criteria need the same for a run that waits for the merge, so it is treated alike here.
+  IT-PO (2026-12-25): the one test entry left here is the end-to-end test of DK-1200b-2-iv. It is written once, there, and names both records; an approved record of this level must carry a test.
 test_spec:
-- name: test_the_requirement_is_no_longer_done_when_the_redo_starts
-  target_dir: tests/kernel/integration/run_feedback/send_back/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'gr-build-0301 run to waiting_host (pushed, done). A send-back to write_failing_tests with feedback
-    and spot {path, place, seen, expected} is sent with the proven command; the command starts the run''s worker:
-    the harness passes worker_command = a new run_feedback/_feedback_worker.py that installs _answers, calls kernel.graphs.worker.main
-    and writes a marker file when it returns. Observations are taken inside the second test-writer call. The hook
-    reads the requirement YAML from the workspace (not the run state): work_status is not done; the run record
-    or status names the withdrawal. Second case, nothing is left behind: the send-back is recorded at the last
-    moment, after the last step has ended and before the run process writes how the run stands (wrapper around
-    drive._settle that runs the proven command before the original and outside the short lock; if the look for
-    send-backs moves, the wrapper moves with it). With the run about to write waiting_host the test writer is
-    called a second time without a further command. With the run about to write completed (pull request merged)
-    nothing is redone: the send-back is lapsed with the reason run_ended_first and its feedback stays readable.
-    In both no send-back is left waiting.'
-  proves_clause: the requirement no longer counts as done
-  code_file: kernel/graphs/build_run/drive.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
-  must_catch:
-  - revert the fix
-  - leave work_status done until the redo has finished
-  - write waiting_host without looking for recorded send-backs
-  - look for recorded send-backs only when the run waits and not when it ends
-  - look for them before the short lock is taken, so one recorded in between is lost
-- name: test_every_reached_step_after_the_target_is_shown_waiting_to_be_redone
-  target_dir: tests/kernel/integration/run_feedback/send_back/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'gr-build-0301 run to waiting_host (pushed, done). A send-back to write_failing_tests with feedback
-    and spot {path, place, seen, expected} is sent with the proven command; the command starts the run''s worker:
-    the harness passes worker_command = a new run_feedback/_feedback_worker.py that installs _answers, calls kernel.graphs.worker.main
-    and writes a marker file when it returns. Observations are taken inside the second test-writer call. `status`
-    in a subprocess from inside the hook (feedback.steps): red_gate, implement, green_gate, review, changelog_entry,
-    stage_knowledge, prepare_wrong_versions, wrong_version_check, mark_done, commit, catch_up_with_main, push,
-    watch_merge are to_be_redone; assemble_context stays done. Control, a stopped run is not started: a run that
-    failed restartably at review (reviewer raises once) gets the same send-back. The command exits 0 and the send-back
-    is listed as waiting; the worker_command seam records no start and no marker file appears; no role is called;
-    status and failure block are unchanged; no step is to_be_redone and every result still counts. The paused
-    run is covered by DK-1200b-1-iii once BO-4700b exists.'
-  proves_clause: every step after the test writer that had run is shown as waiting to be redone, and its earlier
-    result no longer counts
-  code_file: kernel/graphs/run_control.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
-  must_catch:
-  - revert the fix
-  - mark only the model steps as to be redone
-  - keep attempt 1 of mark_done, commit and push as completed in the new pass
-  - start the worker for every recorded send-back, also on a failed run
-  - show steps as to be redone before the send-back takes effect
 - name: test_the_test_writer_starts_from_the_record_with_feedback_and_spot_word_for_word
   target_dir: tests/kernel/integration/run_feedback/send_back/
   framework: pytest
@@ -247,42 +95,6 @@ test_spec:
   - pass the earlier reply or conversation into the goal
   - send the feedback without the spot
   - remove the earlier test file before the redo (_take_back on attempt above 1)
-- name: test_the_feedback_counts_against_the_test_writers_allowance
-  target_dir: tests/kernel/integration/run_feedback/send_back/
-  framework: pytest
-  type: integration
-  angle: discrimination
-  description: 'gr-build-0301 run to waiting_host (pushed, done). A send-back to write_failing_tests with feedback
-    and spot {path, place, seen, expected} is sent with the proven command; the command starts the run''s worker:
-    the harness passes worker_command = a new run_feedback/_feedback_worker.py that installs _answers, calls kernel.graphs.worker.main
-    and writes a marker file when it returns. Observations are taken inside the second test-writer call. Settings
-    unchanged, feedback far larger than the write_failing_tests allowance: run failed restartably with context_allowance_exceeded
-    for write_failing_tests, measured_tokens above allowance_tokens, no second provider call, the send-back text
-    still whole in its file. A control with a short feedback and the same settings reaches the test writer.'
-  proves_clause: all of this counts against the test writer's token allowance, as DK-900b-2 defines
-  code_file: kernel/graphs/model_step.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
-  must_catch:
-  - append the feedback to the prompt after the allowance check
-  - trim the feedback to fit the allowance
-- name: test_earlier_results_commits_and_pull_request_stay_readable_and_are_not_undone
-  target_dir: tests/kernel/integration/run_feedback/send_back/
-  framework: pytest
-  type: integration
-  angle: real_artifact
-  description: 'gr-build-0301 run to waiting_host (pushed, done). A send-back to write_failing_tests with feedback
-    and spot {path, place, seen, expected} is sent with the proven command; the command starts the run''s worker:
-    the harness passes worker_command = a new run_feedback/_feedback_worker.py that installs _answers, calls kernel.graphs.worker.main
-    and writes a marker file when it returns. Observations are taken inside the second test-writer call. Compare
-    before and after: every result.json of the first pass is byte-identical under its own path, the first commit
-    sha is an ancestor of HEAD, the open_pr call log still holds pull request 301, no revert commit and no reset.'
-  proves_clause: the earlier results, commits and the pull request can still be read and are not undone
-  code_file: kernel/graphs/build_run/drive.py
-  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
-  must_catch:
-  - overwrite the first pass attempt folders
-  - delete the step records of the earlier pass
-  - git reset to the state before the target step
 test_design_authorship:
   step: test-designer
   date: '2026-12-25'
@@ -300,135 +112,6 @@ test_design_opened_files:
 - tests/kernel/integration/build_run/conftest.py
 - tests/kernel/integration/run_answer/_support.py
 - tests/kernel/integration/run_answer/_driver.py
-file_findings:
-- file: kernel/graphs/runtime.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: completed_step reuses a step by node and attempt, which is the reuse rule the new pass changes.
-  decision: null
-- file: kernel/graphs/record_fields.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It holds the rules and words a run record uses to say who changed its state and why, where the withdrawal
-    is said.
-  decision: null
-- file: kernel/graphs/planning/graph.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It holds the planning edges, which today lead to no earlier stage.
-  decision: null
-- file: kernel/graphs/planning/state.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It is the checkpointed planning state that has to carry the pass and the applied send-backs.
-  decision: null
-- file: kernel/graphs/planning/drive.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It drives planning runs and already moves a checkpoint back within a stage.
-  decision: null
-- file: kernel/graphs/planning/author_steps.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It starts planning authors and adopts a completed attempt.
-  decision: null
-- file: kernel/graphs/build_run/graph.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It holds the build edges, which have no way back to an earlier agent step.
-  decision: null
-- file: kernel/graphs/build_run/state.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It is the checkpointed build state that has to carry the pass.
-  decision: null
-- file: kernel/graphs/build_run/drive.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It invokes the graph between checkpoints and writes how the run stands.
-  decision: null
-- file: kernel/graphs/build_run/author_steps.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It adopts completed attempts and removes the earlier draft on a later attempt, both of which a new pass
-    changes.
-  decision: null
-- file: scripts/build_phases_graph_runs.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: It lists the files the installed copy carries, so new feedback modules must be entered there.
-  decision: null
-- file: kernel/graphs/worker.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: 'It has to gain the second way on, a recorded send-back instead of an answer: the process of a run knows
-    only start and --resume with an interaction id today.'
-  decision: null
-- file: kernel/graphs/answering/continuation.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: 'It has to gain the second way on, a recorded send-back instead of an answer: resume_run refuses to
-    continue without a recorded answer today.'
-  decision: null
-- file: kernel/graphs/routes.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: 'It has to gain the second way on, a recorded send-back instead of an answer: a route registers how
-    it starts and how an answer continues it (on main also whether a failed continuation can be repeated), and has
-    no entry for a send-back today.'
-  decision: null
-- file: kernel/graphs/build_run/api.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: 'It has to gain the second way on, a recorded send-back instead of an answer: continue_build_run refuses
-    a waiting run and resume_build_run needs a decision or a checks event today.'
-  decision: null
-- file: kernel/graphs/build_run/delivery_steps.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: watch_merge waits here by an interrupt and reads what it is continued with as the result of the checks.
-  decision: null
-- file: kernel/graphs/build_run/gate_steps.py
-  verdict: consistent
-  line_range: null
-  found_in: null
-  reason: red_decision and code_decision wait here by an interrupt and read what they are continued with as an
-    answer.
-  decision: null
-file_findings_opened_files:
-- kernel/graphs/runtime.py
-- kernel/graphs/record_fields.py
-- kernel/graphs/planning/graph.py
-- kernel/graphs/planning/state.py
-- kernel/graphs/planning/drive.py
-- kernel/graphs/planning/author_steps.py
-- kernel/graphs/build_run/graph.py
-- kernel/graphs/build_run/state.py
-- kernel/graphs/build_run/drive.py
-- kernel/graphs/build_run/author_steps.py
-- scripts/build_phases_graph_runs.py
-- kernel/graphs/worker.py
-- kernel/graphs/answering/continuation.py
-- kernel/graphs/routes.py
-- kernel/graphs/build_run/api.py
-- kernel/graphs/build_run/delivery_steps.py
-- kernel/graphs/build_run/gate_steps.py
 product_truth:
   - flow: leafcutter/give-feedback-in-a-run
     node: redo-step

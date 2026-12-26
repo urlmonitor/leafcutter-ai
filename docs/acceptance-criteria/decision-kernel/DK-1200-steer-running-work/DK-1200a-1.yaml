@@ -143,11 +143,11 @@ change_target: code
 risk_surface: contract_boundary
 delivers_to:
   - agent: python-coder
-    ac_id: DK-1200a-2
+    ac_id: DK-1200a-2-vi
     contract: 'The one decision whether an input is possible: enabled true or false, reason {code, text}|null,
       and the agent steps still to come in run order.'
   - agent: python-coder
-    ac_id: DK-1200b-1
+    ac_id: DK-1200b-1-vi
     contract: 'The one decision whether work can be sent back: enabled, target_step_ids[], reason {code, text}|null
       with the moment it is possible again, and the declared order of the steps of the route.'
   - agent: frontend-coder
@@ -168,6 +168,12 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'The contract in delivers_to names DK-1200b-1-vi. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'The contract in delivers_to names DK-1200a-2-vi. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -28,6 +28,7 @@ criteria: |
   And questions the two agents asked each other about this spot are not counted among these rounds.
 depends_on:
   - DK-1200b-4
+  - DK-1200b-4-v
   - DK-1200b-4-iv
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
@@ -111,7 +112,7 @@ delivers_to:
     ac_id: BO-4700f-3
     contract: round int and round_limit int per send-back.
 expects_from:
-  - ac_id: DK-1200b-4
+  - ac_id: DK-1200b-4-v
     contract: The recorded send-backs of agents with role, target step, named earlier item|null and spot or test|null.
   - ac_id: DK-1200b-4-iv
     contract: 'The send-back the run makes from a review verdict: from_step_id review, to_step_id implement, sent_by
@@ -130,6 +131,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-4-v added. The contract in expects_from names DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
