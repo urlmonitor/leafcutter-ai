@@ -173,6 +173,16 @@ class RunRecord(KernelModel):
         return data
 
 
+def with_raised_revision(given: RunRecord, replaced: RunRecord) -> RunRecord:
+    """Return what an accepted compare_and_update stores, the same rule in every run store.
+
+    Its state_revision is the larger of the given one and the replaced one plus one, so it
+    rises with every accepted change, also for a writer that passes the number it read.
+    """
+    revision = max(given.state_revision, replaced.state_revision + 1)
+    return given.model_copy(update={"state_revision": revision})
+
+
 class SubmissionRecord(KernelModel):
     """Idempotency ledger entry for an accepted submission."""
 
@@ -252,8 +262,8 @@ class RunStorePort(Protocol):
     def compare_and_update(self, record: RunRecord, expected_revision: int) -> bool:
         """Replace the record only if the stored state_revision equals `expected_revision`.
 
-        Returns False (nothing written) when the stored revision differs: the caller is stale.
-        """
+        True: stored, with a state_revision above the replaced one (with_raised_revision).
+        False (nothing written): the stored revision differs, so the caller is stale."""
 
     def list_run_ids(self) -> list[str]:
         """Return all run ids, sorted."""
@@ -370,6 +380,8 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: The store raises state_revision on every accepted
+#   compare_and_update; writers did not, so two of them overwrote each other. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: A cancel records its channel. (#DK-900f-1-iv)
 # - 2026-12-25 [python-coder]: A started run records its route, subjects, start time and
 #   starting channel. (#DK-900e-1)

@@ -754,13 +754,11 @@ if (baselineStatus === "ok") {
     ? baselineInfo.baseline_failures
     : [];
   baselineSha = baselineInfo.baseline_sha || null;
-  baselineRunAt = baselineInfo.baseline_run_at || null;
   completedSteps.push(0);
 } else {
   // worktree_failed | run_failed | parse_failed | unknown — degrade gracefully.
   // baselineFailures stays null — triage will classify all failures as regressions.
   baselineSha = baselineInfo.baseline_sha || null;
-  baselineRunAt = baselineInfo.baseline_run_at || null;
   skippedSteps.push({
     step: 0,
     reason:
@@ -1220,7 +1218,7 @@ if (closureAlreadyCommitted) {
     const CLOSER_CLI = `python3 ${WORKTREE_ROOT}/{{config.output_root}}/scripts/build_orchestration/finalize_closable_set.py`;
     const runCloser = async (label, subcommand) => {
       const raw = await agent(
-        JSON.stringify({ step: label, command: `${CLOSER_CLI} ${subcommand}`, target: { workspace: WORKTREE_ROOT, branch: BRANCH, ac_id: "none" } }),
+        JSON.stringify({ step: label, command: `${CLOSER_CLI} ${subcommand}`, bash_timeout_ms: 600000, target: { workspace: WORKTREE_ROOT, branch: BRANCH, ac_id: "none" } }),
         { agentType: "command-step-runner", label, phase: "Step 3.5" }
       );
       const ctx = { stage: label, agent: "command-step-runner" };
@@ -1258,7 +1256,7 @@ if (closureAlreadyCommitted) {
       // The answer belongs to the set that was shown when the question was asked: a resumed answer is
       // applied only when the re-derived set has the digest stored in the pause record.
       if (gate && gate.action && "record_context" in gate && (gate.record_context || {}).set_digest !== derived.set_digest) {
-        return await halt35("closure_set_changed", "The set of records to close changed since the question was asked, so the answer was treated as unanswered and nothing was closed or committed. Re-run /finalize-feature to see the current list.",
+        return await halt35("closure_set_changed", "The set of records to close changed since the question was asked, so the answer was treated as unanswered and nothing was closed or committed. Re-run /finalize-feature to answer for the current list:\n" + derived.listing_text,
           { closure_report: derived.records.map(r => `${r.kind === "ac" ? r.id : r.path} left open`) });
       }
       const byPerson = !!(args && args.resume_answer && args.resume_answer.channel === "person");
@@ -1275,7 +1273,7 @@ if (closureAlreadyCommitted) {
       }
       const changes = Array.isArray(closed.outside_set_changes) ? closed.outside_set_changes : [];
       const stray = (Array.isArray(closed.out_of_set_paths) ? closed.out_of_set_paths : []).filter(p => !changes.some(c => c.path === p));
-      closureReport = closed.results.map(r => `${r.kind === "ac" ? r.id : r.path} ${r.result}${r.reason ? ` — ${r.reason}` : ""}`);
+      closureReport = closed.results.map(r => `${r.kind === "ac" ? r.id : r.path} ${r.result}${r.reason ? ` — ${r.reason}` : ""}`).concat((closed.open_parents || []).map(p => `${p.id} left_open — ${p.reason}`), closed.rollup_error ? [`parents not judged — ${closed.rollup_error}`] : []);
       if (changes.length > 0 || stray.length > 0) {
         return await halt35("closed_outside_set", "A record outside the shown list was changed during the closure; nothing was committed. The closed records were left modified and uncommitted in the worktree: commit or discard them before re-running /finalize-feature.", {
           closure_report: [...closureReport, ...changes.map(c => `${c.path} closed outside its set, outside the shown list: ${c.before} -> ${c.after}`), ...stray.map(p => `${p} changed outside its set, outside the shown list`)],
@@ -1284,8 +1282,8 @@ if (closureAlreadyCommitted) {
       const closedTickets = closed.results.filter(r => r.kind === "ticket" && r.result === "closed").map(r => r.path);
       ticketsClosed.push(...closedTickets);
       ticketsClosedPreMerge = closedTickets.length;
-      acsClosed = closed.results.filter(r => r.kind === "ac" && r.result === "closed").length;
-      acsSkipped = closed.results.filter(r => r.kind === "ac" && r.result !== "closed").length;
+      const sourceAcs = closed.results.filter(r => r.kind === "ac" && !derived.records.some(d => d.closes_with && d.path === r.path)); // parents are not source ACs
+      acsClosed = sourceAcs.filter(r => r.result === "closed").length; acsSkipped = sourceAcs.length - acsClosed;
       const commitPaths = Array.isArray(closed.commit_paths) ? closed.commit_paths : [];
       let answer = null;
       for (let attempt = 0; commitPaths.length > 0 && attempt < 3; attempt++) {
@@ -1375,6 +1373,12 @@ const SYNC_INDETERMINATE_MESSAGE =
   `Push the branch manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
   "The PR has NOT been merged — no work is lost.";
 
+/** A pre-Step-4 halt's result: the shared halt fields around the caller's own (the caller cleans up first). */
+function syncHalt({ reason, message, action_required }) {
+  return { status: "halted", halted_at_step: "pre-4", reason: reason, message: message, ...haltRefs(),
+    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'), action_required: action_required };
+}
+
 let syncCheckInfo;
 {
   let syncCheckValue;
@@ -1386,15 +1390,11 @@ let syncCheckInfo;
   // H-1: Fail closed — an unverified head is never merged.
   if (syncCheckValue === null || syncCheckValue === undefined) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "sync_check_indeterminate",
       message: SYNC_INDETERMINATE_MESSAGE,
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   syncCheckInfo = syncCheckValue;
 }
@@ -1405,58 +1405,44 @@ const syncStatus = (typeof syncCheckInfo.status === "string" ? syncCheckInfo.sta
 
 if (!KNOWN_SYNC_STATUSES.has(syncStatus)) {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "sync_check_indeterminate",
     message: SYNC_INDETERMINATE_MESSAGE,
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "verify_and_push",
-  };
+  });
 }
 
 // M-2: fetch_failed → HALT; tracking refs could not be updated so sync state is unknown.
 if (syncStatus === "fetch_failed") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "fetch_failed",
     message:
       `Could not update tracking refs for origin/${BRANCH} (fetch failed). ` +
       "Sync state is unknown — refusing to merge a head that may be stale. " +
       "Verify network / remote access and re-run /finalize-feature. " +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "retry_after_fetch",
-  };
+  });
 }
 
 if (syncStatus === "push_failed") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "push_failed",
     message:
       "Local branch HEAD is ahead of origin but push failed. " +
       `Push the branch manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "push_local_commits",
-  };
+  });
 }
 
 // M-1: diverged — covers genuine divergence (ahead+behind) AND origin-strictly-ahead case.
 // User must integrate origin (rebase/pull) before merging — a plain push would be rejected.
 if (syncStatus === "diverged") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "branch_diverged",
     message:
       `Local branch and origin/${BRANCH} have diverged ` +
@@ -1466,10 +1452,8 @@ if (syncStatus === "diverged") {
       "Resolve any conflicts, verify tests pass, then re-run /finalize-feature. " +
       "Do NOT use plain 'git push' — that would be rejected or would silently drop origin commits. " +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "resolve_divergence",
-  };
+  });
 }
 
 // H-2: pushed / up_to_date — verify SHAs in JS; the agent's self-reported status word is not trusted alone.
@@ -1479,9 +1463,7 @@ const shasMismatch = !localSha || !originSha || localSha !== originSha;
 if (syncStatus === "pushed") {
   if (shasMismatch) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "push_not_confirmed",
       message:
         "Push was reported as successful but SHA verification failed: " +
@@ -1489,25 +1471,19 @@ if (syncStatus === "pushed") {
         `Verify with: git -C "${WORKTREE_ROOT}" rev-parse HEAD "origin/${BRANCH}", ` +
         `then push manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
         "The PR has NOT been merged — no work is lost.",
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   log(`[finalize-feature] pre-step-4 sync-check: pushed and SHA-verified (sha=${localSha.slice(0, 8)}). PR head is now current.`);
   completedSteps.push("pre-4-push");
 } else if (syncStatus === "up_to_date") {
   if (shasMismatch) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "sync_check_indeterminate",
       message: SYNC_INDETERMINATE_MESSAGE,
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   log(`[finalize-feature] pre-step-4 sync-check: up-to-date and SHA-verified (sha=${localSha.slice(0, 8)}). No push needed.`);
 }
@@ -1634,7 +1610,7 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
     await cleanupBaselineWorktree();
     // The pause carries the run's report so far, so Step 3.5's per-record closure outcomes are not lost when the
     // run stops here (a run resumed at the closure gate always pauses at this gate).
-    return { ..._fzGateResult, ...haltRefs(), closure_report: closureReport, tickets_closed: ticketsClosed };
+    return { ..._fzGateResult, ...haltRefs(), closure_report: closureReport, tickets_closed: ticketsClosed, acs_closed: acsClosed, acs_skipped: acsSkipped };
   }
   // Only an explicit approval merges; blocked, cancel or anything else halts.
   const _fzAction = _fzGateResult && _fzGateResult.action;

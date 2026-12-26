@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given a person approved a list holding alpha-02.md, its source criterion BO-9100a-2 and the
     parent BO-9100a,
@@ -43,7 +43,7 @@ it_requirements:
     from the shared judgement and not from a second rule in finalize.
   - >-
     When the roll-up cannot run, every listed parent is left_open with that cause as its
-    reason.
+    reason. A parent it closed before it was stopped is reported closed and committed.
 test_intent:
   - clause: "the file of BO-9100a is byte-identical to before"
     needs_test: true
@@ -80,12 +80,16 @@ test_spec:
     alpha-02 is re-worded on the branch with pull-request still needed, so the real set_ticket_status.py
     refuses it. Real derive (the set does hold BO-9100a) and real close. BO-9100a''s bytes are unchanged,
     its result is left_open and it is not in commit_paths. Positive control: alpha-02 signed off, the
-    parent closes. Wrong version: an approved parent is written from the set without being judged again.'
+    parent closes. Wrong version: an approved parent is written from the set without being judged again.
+    BO-9100a reads todo before close, so any write, also the writer''s own in_progress, changes the
+    bytes.'
   proves_clause: the file of BO-9100a is byte-identical to before
-  code_file: scripts/build_orchestration/_fcs_close.py
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
   must_catch:
-  - drop the judged closable at closing time condition
-  - the gate always allows
+  - close writes an approved parent from the set without judging it again on the records as they are
+    at closing time
 - name: test_finalize_report_names_the_approved_parent_left_open_and_its_open_child
   target_dir: unit_tests/build_orchestration/
   framework: pytest
@@ -112,6 +116,16 @@ test_spec:
     the closed records.'
   proves_clause: the run's report lists BO-9100a as left open and names BO-9100a-2 as the open child
   code_file: scripts/build_orchestration/_fcs_close.py
+- name: test_a_parent_written_before_the_rollup_was_stopped_is_reported_closed_and_committed
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: 'File unit_tests/build_orchestration/test_acd_600c_4_i.py. The roll-up command hangs and is stopped, once before and once after it wrote the listed parent. A written parent is reported closed and is in commit_paths; an unwritten one is left_open with the cause, byte-identical and not in commit_paths. Wrong version: a written parent is reported open and stays uncommitted.'
+  proves_clause: "the file of BO-9100a is byte-identical to before"
+  code_file: scripts/build_orchestration/_fcs_parents.py
+  to_be_created: true
+  convention_test_file: unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-24'
@@ -121,6 +135,7 @@ test_design_opened_files:
 - unit_tests/build_orchestration/_bo400e3_support.py
 - unit_tests/workflows/_bo400e3_finalize_harness.py
 - unit_tests/workflows/test_bo_400e_3_finalize_wiring.py
+- scripts/build_orchestration/_fcs_parents.py
 file_findings:
 - file: scripts/build_orchestration/_fcs_close.py
   verdict: consistent

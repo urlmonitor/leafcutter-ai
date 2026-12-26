@@ -4,7 +4,7 @@ description: "Field-by-field reference for AC YAML files, the hierarchical ID fo
 type: reference
 status: active
 created: 2026-06-04
-last_updated: 2026-10-25
+last_updated: 2026-12-24
 components:
   - build_pipeline
 related_docs:
@@ -217,7 +217,7 @@ active ──── deprecated
 | Status | Meaning | Effect on hooks |
 |---|---|---|
 | `active` | Criterion is currently enforced. | `check_ac_coverage.py` requires at least one `covered_by` entry. |
-| `deprecated` | Criterion is retired; retained for audit. | `check_ac_coverage.py` skips this AC. `check_test_ac_tags.py` emits a warning if any test still tags this AC. |
+| `deprecated` | Criterion is withdrawn; retained for audit. | `check_ac_coverage.py` skips this AC. `check_test_ac_tags.py` emits a warning if any test still tags this AC. The record is not retired: `check-done-proof` still asks it for its own proof when it reads `work_status: done`. As a child it neither blocks its parent nor proves it, at commit time and in CI. A parent whose children are all retired or deprecated needs proof of its own. |
 | `superseded_by` | Criterion was replaced by another AC named in `superseded_by`. Canonical form. | Retired when every named successor exists and none is itself: exempt from `check-done-proof` covering-test proof, the `check-ac-schema` test-contract rule and unfinished-children blocking. Structural rules still apply (non-empty, existing, non-self successor; parent `covered_by` link). `deprecated` is never retired. |
 | `superseded` | Older spelling of `superseded_by`; identical. | Same as `superseded_by`. |
 

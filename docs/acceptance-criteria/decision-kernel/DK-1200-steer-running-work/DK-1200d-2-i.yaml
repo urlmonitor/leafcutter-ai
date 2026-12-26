@@ -1,0 +1,156 @@
+id: DK-1200d-2-i
+title: "If the asked agent could not answer, resuming the run puts the same question again and costs no round"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0333 has asked the test writer, as round 1 of 3,
+  And the test writer could not start because its model provider was unavailable, so the run stopped,
+  When the provider is available again and the person resumes the run,
+  Then the test writer gets the same question again, without anyone repeating it,
+  And it is still round 1 of 3,
+  And the coder has used up none of its attempts.
+depends_on:
+  - DK-1200d-2
+  - BO-4600e-1
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node answer-interrupted."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8."
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+it_requirements:
+  - A failed or interrupted answering step can be repeated under the general rules for failures; the exchange
+    stays open meanwhile.
+  - The round belongs to the question and not to the attempt to answer it.
+  - The resume command of BO-4600e-1 does not exist yet; continue_build_run is enough to prove this record.
+test_intent:
+  - clause: the test writer gets the same question again, without anyone repeating it
+    needs_test: true
+    reason: The question must survive the end of the process.
+  - clause: it is still round 1 of 3
+    needs_test: true
+    reason: A counted crash would bring the person in too early.
+  - clause: the coder has used up none of its attempts
+    needs_test: true
+    reason: The coder has done nothing wrong.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_resume_after_provider_outage_puts_the_same_question_again
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_2_i_interrupted_answer.py: First process: the installed copy (new run_feedback/_driver.py
+    command and tests kind) in which the answer author calls kernel.standalone_agent.errors.fail_provider_unavailable;
+    the run ends failed, failure.node ''answer_question'', restartable true. Second, fresh process: new run_feedback/_driver.py
+    command ''continue'' calling build_run.continue_build_run with a working answer author and a coder that only
+    writes code. The first specialist call of the second process is the test writer''s answer, its goal holds
+    the first process''s exact question (the fresh process shares no memory), the coder was not asked to repeat
+    it, and the run reaches the merge watch.'
+  proves_clause: the test writer gets the same question again, without anyone repeating it
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_resume_after_provider_outage_puts_the_same_question_again
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_2_i_interrupted_answer.py: Same test and function. After the outage and again
+    after the resume, status[''feedback''][''exchanges''] holds exactly one exchange with exactly one round, round
+    == 1, round_limit 3, and the same asked_at.'
+  proves_clause: it is still round 1 of 3
+  code_file: kernel/graphs/feedback/store.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - count one round per attempt to answer instead of per question
+  - write a second exchange or round when the answering step is run again
+- name: test_resume_after_provider_outage_puts_the_same_question_again
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_2_i_interrupted_answer.py: Same test and function. At the end the implement records
+    are one non-completed (the question) and one completed, both with requested_attempt 1, none with outcome ''failed'';
+    the failed records belong to answer_question only.'
+  proves_clause: the coder has used up none of its attempts
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - record the outage as a failed implement step
+  - raise the coder's code_attempt when the run is continued
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/planning/drive.py
+- kernel/graphs/build_run/api.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It records a failed step and settles the run, so a failed answering step and the open exchange are handled
+    here.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/planning/drive.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: answer-interrupted
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

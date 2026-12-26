@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-10-25
+last_updated: 2026-12-25
 components:
   - build_orchestration
   - commit_guardian
@@ -15,6 +15,7 @@ related_docs:
   - docs/how-to/prove-ac-done.md
   - docs/reference/test-free-declarations.md
   - docs/how-to/fast-lane-build.md
+  - docs/how-to/finalize-feature.md
   - docs/architecture/diagrams/c3-done-proof-evaluation-sequence.md
   - docs/architecture/components/build-orchestration.md
   - docs/architecture/components/phantom-done-prevention.md
@@ -78,6 +79,13 @@ The default mode is `--mode precommit`. Its logic is:
 This is a **static filesystem scan only**. The hook does not invoke pytest; it
 does not verify that the tagged test actually passes. It checks tag *presence*,
 nothing more.
+
+**Parents with children:** at commit time, a done parent is proven by its live
+children, each of which must be done and proven. A retired or deprecated child is
+not live: it neither blocks its parent nor proves it, at commit time and in CI. A
+parent whose children are all retired or deprecated needs proof of its own: its
+own covers tag or a valid test-free declaration. A deprecated record is still not
+retired, so it keeps its own proof obligation.
 
 **Fail-open safety:** If the hook crashes unexpectedly (for example, due to an
 import error in a fresh worktree), it exits 0 rather than 1. A crash never
@@ -199,6 +207,51 @@ unproven done AC without the CI gate observing it.
 
 A record declared test-free is judged by one shared rule in both layers. See
 [Reference: Test-Free Declarations](../reference/test-free-declarations.md).
+
+---
+
+## Closing finished parents
+
+The [fast lane](fast-lane-build.md#finished-parents-close-in-the-same-commit) and
+[/finalize-feature](finalize-feature.md#finished-parents-close-with-their-last-child)
+close finished parents themselves. Other routes, such as closing a child by hand,
+leave the parent open, and marking a child done never marks its parent.
+
+Run these from the repository root. In a project that has leafcutter installed, the
+scripts are under `.leafcutter/scripts/ac_store/`.
+
+```bash
+# Name every closable parent; changes nothing
+python scripts/ac_store/find_closable_parents.py
+
+# Close one parent
+python scripts/ac_store/close_finished_parents.py \
+  --ac-root docs/acceptance-criteria --test-root . --parent <ID>
+
+# Or climb from finished records, closing each parent that qualifies
+python scripts/ac_store/close_finished_parents.py \
+  --ac-root docs/acceptance-criteria --test-root . --from <ID>,<ID>
+```
+
+Add `--report-only` to a `--from` run to see what it would close without writing.
+Close in the order the check prints (lowest first), then commit the changed records.
+Both commands run tests and can take minutes (closing one large family took about 10).
+
+A parent closes when it is `status: active`, has at least one live child, and every
+live child is `done` and proven. Children it does not list count too. An L2 or L3
+parent also needs a test of its own or a test-free declaration. Otherwise the record
+is left unchanged and listed under `not_closed` (the exit code is still 0):
+
+| `reason_code` | What to do |
+|---|---|
+| `open_child` | Finish the named child. |
+| `child_without_proof` | Give the named child a passing `# covers:` test. If its tests did not finish in time, raise `LEAFCUTTER_DONE_PROOF_PYTEST_TIMEOUT_SECONDS`. |
+| `no_own_test` | Add a test tagged for the parent, or declare it test-free. |
+| `children_not_listed` | Add the named children to the parent's `covered_by`. |
+| `writer_refused` | Fix what `reason` says, for example a failing test of the parent. |
+| `no_live_child` | All its children are retired or deprecated; it needs proof of its own, as in section 1. |
+| `record_unreadable`, `parent_missing`, `parent_loop` | Repair the record or link that `reason` names. |
+| `not_active` | Nothing: only active records are closed. |
 
 ---
 

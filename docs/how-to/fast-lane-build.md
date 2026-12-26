@@ -5,13 +5,14 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-12-22
+last_updated: 2026-12-25
 components:
   - build_orchestration
 related_docs:
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/how-to/choose-build-path.md
   - docs/how-to/prove-ac-done.md
+  - docs/how-to/done-proof-enforcement.md
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
   - docs/architecture/diagrams/c2-fast-lane-build-path-components.md
   - docs/architecture/components/build-orchestration.md
@@ -135,6 +136,27 @@ The `fast-lane-ship` workflow then, in fixed code-defined order:
 The green+coverage gate is the arbiter: if it does not pass, **no PR is opened**
 and the failing AC ids are reported.
 
+### Finished parents close in the same commit
+
+Marking the built requirements done also closes each parent above them that is
+[finished and proven](done-proof-enforcement.md#closing-finished-parents), so it
+reaches `main` in the same pull request as its last child.
+
+- A result that reaches the commit lists `closed_parents` and `open_parents` (with
+  each `reason`); `null` means the commit step did not report them.
+- An open parent, or an error while closing, does not fail the run. The result does
+  not carry that error: if a parent is in neither list,
+  [check for closable parents](done-proof-enforcement.md#closing-finished-parents).
+- A run that releases its claims before the commit puts closed parents back. Check
+  any named in `unrestored_parents`, and follow `restore_error` if set.
+
+**Time limit.** Closing runs the children's tests inside the marking step, which has
+10 minutes. If it overruns, the run stops before the commit and releases its claims;
+your changes stay uncommitted in the workspace. No option skips the closing, so a
+re-run can hit the same limit. To finish by hand, run
+`python scripts/ac_store/mark_ac_done.py --ac <id> --test-root .` there for each
+built id, commit, open the pull request, and close the parents afterwards.
+
 ### Inner primitive (advanced)
 
 The lean loop is also runnable directly as the `fast-lane-build` workflow when you
@@ -150,47 +172,7 @@ connected set:
 Most users should prefer the one-command form above; the inner primitive does not
 create a worktree (the workspace maker (see [get-a-workspace](get-a-workspace.md)) does), commit, or open a PR.
 
-### Programmatic API — exclude_structural_parent
-
-When calling `resolve_connected_build_set` from Python (rather than through the
-`select_connected` CLI subcommand), one keyword-only argument is available that
-the CLI does not expose:
-
-```python
-from pathlib import Path
-from scripts.build_orchestration.fast_lane import resolve_connected_build_set
-
-ids = resolve_connected_build_set(
-    "BO-2600a-1",
-    ac_root=Path("docs/acceptance-criteria"),
-    exclude_structural_parent=True,
-)
-```
-
-**`exclude_structural_parent`** (`bool`, default `False`) — when `True`, the
-transitive `depends_on` closure walk skips any dependency that is the structural
-parent of the node currently being expanded. The structural parent is computed
-by `derive_parent_id(node)` from `scripts/ac_store/ac_parent_id.py`. Use this
-flag when a node lists its own L1 or L2 composite parent as a `depends_on`
-entry and you do not want that parent's subtree pulled into the build set via
-the closure walk.
-
-Behaviour summary:
-
-| `exclude_structural_parent` | A structural-parent dep in `depends_on` | Result |
-|---|---|---|
-| `False` (default) | Walked normally | Parent composite expands into the build set |
-| `True` | Skipped during closure walk | Parent composite is NOT added to the build set |
-
-Genuine (non-structural-parent) `depends_on` entries are always walked
-regardless of this flag. The subtree union (via `traverse_ac_tree`) is
-**unaffected** — the AC's own children enter the set through the subtree step,
-not through the closure walk, so excluding the structural parent never drops the
-AC's real children.
-
-Callers that do not pass this argument get the default `False` behaviour, which
-is byte-identical to the pre-BO-2600 traversal. All existing callers remain
-compatible without change.
+**Python API:** see [`exclude_structural_parent`](../reference/connected-build-set-api.md).
 
 ---
 

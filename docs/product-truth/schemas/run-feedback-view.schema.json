@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunFeedbackView illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: run id, as in the run list"
+    },
+    "route": {
+      "type": "string",
+      "enum": [
+        "build_run",
+        "plan_feature"
+      ],
+      "description": "enum: build_run | plan_feature"
+    },
+    "subject": {
+      "type": "string",
+      "description": "string: what the run works on"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "running",
+        "waiting_human",
+        "waiting_host",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "description": "enum: running | waiting_human | waiting_host | completed | failed | cancelled: the six run states of DK-900e-2; feedback adds no seventh state"
+    },
+    "markers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "pausing",
+          "paused"
+        ]
+      },
+      "description": "[enum: pausing | paused]: as in ADR-085 6.1"
+    },
+    "as_of": {
+      "type": "string",
+      "description": "ISO-8601 UTC: the moment this record shows"
+    },
+    "current_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: null once the run has ended"
+    },
+    "waiting_for": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: in plain words"
+    },
+    "failure": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "restartable": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "node",
+        "code",
+        "restartable",
+        "detail"
+      ],
+      "description": "{node, code, restartable, detail} | null: short form of the run's open failure"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "llm",
+              "deterministic"
+            ]
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "running",
+              "waiting_human",
+              "failed",
+              "pending",
+              "to_be_redone"
+            ]
+          },
+          "passes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "actor_kind",
+          "role",
+          "status",
+          "passes"
+        ]
+      },
+      "description": "[{id, label, actor_kind: human|llm|deterministic, role, status: done|running|waiting_human|failed|pending|to_be_redone, passes}]: passes counts how often the step has started; to_be_redone = ran before and must run again after a send-back"
+    },
+    "branch": {
+      "type": "string",
+      "description": "string"
+    },
+    "pr_number": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null"
+    },
+    "offers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "give_input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "disabled_reason"
+          ]
+        },
+        "send_back": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "target_step_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabled_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "target_step_ids",
+            "disabled_reason"
+          ]
+        }
+      },
+      "required": [
+        "give_input",
+        "send_back"
+      ],
+      "description": "{give_input: {enabled, disabled_reason}, send_back: {enabled, target_step_ids, disabled_reason}}: what the terminal, Atlas and a chat session may offer now; the targets are the finished agent steps, without one for which a send-back already waits"
+    },
+    "input_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "[RunInput.id]: accepted inputs only"
+    },
+    "handback_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "[WorkHandback.id]: accepted send-backs only"
+    },
+    "exchange_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "[AgentExchange.id]"
+    }
+  },
+  "required": [
+    "id",
+    "route",
+    "subject",
+    "status",
+    "markers",
+    "as_of",
+    "current_step_id",
+    "waiting_for",
+    "failure",
+    "steps",
+    "branch",
+    "pr_number",
+    "offers",
+    "input_ids",
+    "handback_ids",
+    "exchange_ids"
+  ]
+}

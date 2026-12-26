@@ -1,0 +1,184 @@
+id: DK-1200d-1-i
+title: "A question to an agent that is not installed starts nobody and lets the person choose what happens"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the coder of gr-build-0334 asks an agent that this project has not installed,
+  When the run takes over the question,
+  Then no agent starts,
+  And the person is asked, sees the question and the name of the missing agent, and can choose a new draft
+    of the coder's work or cancel the run.
+depends_on:
+  - DK-1200d-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node question-not-deliverable."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.8."
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+it_requirements:
+  - Whether an agent exists is checked against the roles of the route before a model is called.
+  - The person gets a normal question through the existing answer command, the HumanQuestion of kernel/contracts/interaction.py
+    unchanged. The choices are redraft and cancel, the ids the red and code gates of the build run already use.
+  - 'It does not wait for BO-4600e-5: that record gives a waiting result nobody can take exactly the same two
+    answers. When it is built, its one map of failure answers takes over these two choices.'
+  - 'An installed role that has not worked in this run gets the same treatment: nobody starts, and the person
+    gets the same question with the same two choices. The text names the role and says that it has not worked
+    in this run; the reason is addressee_has_not_worked instead of addressee_not_installed (DK-1200a-1).'
+  - outcome() in kernel/graphs/build_run/drive.py always reports the choices retry, redraft and cancel (RED_CHOICES)
+    for the open question. It has to report the choices of the stored question; the existing gates keep their
+    three. The first of DK-1200b-4-iii and this record to be built makes this change, the other uses it.
+test_intent:
+  - clause: no agent starts
+    needs_test: true
+    reason: A call with an unknown role would fail after it was paid for.
+  - clause: the person is asked, sees the question and the name of the missing agent, and can choose a new draft
+      of the coder's work or cancel the run
+    needs_test: true
+    reason: The person has to know who was meant.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_question_to_an_unavailable_agent_starts_nobody
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_1_i_unknown_agent.py: Parametrised over the asked role: ''legal-reviewer'' (not
+    in the installed catalog) and ''business-analyst'' (installed, but it has not worked in this run). After the
+    coder''s asking turn no further specialist assignment is made (the harness call list ends with python-coder),
+    no step record answer_question exists and no usage is added.'
+  proves_clause: no agent starts
+  code_file: kernel/graphs/feedback/questions.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the installed-role condition
+  - drop the has-worked-in-this-run condition
+  - the gate always allows
+  - start the call and let admission refuse the unknown role as a failed step
+- name: test_person_sees_question_and_missing_agent_and_can_redraft_or_cancel
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In test_dk_1200d_1_i_unknown_agent.py: For ''legal-reviewer'': the run is waiting_human; the one
+    HumanQuestion holds the exact question and the name ''legal-reviewer''; its choice ids are exactly {redraft,
+    cancel} and it is listed by waiting_questions. Choose redraft through resume_build_run with outcome.gate:
+    the coder is called again, writes code and the run reaches the merge watch (fails if the redraft goes down
+    implement''s gate-redraft path, which needs a code_gate_answer). On a second run choose cancel: status cancelled
+    and the claim released. The same holds for ''business-analyst'', with a text that says the role has not worked
+    in this run.'
+  proves_clause: the person is asked, sees the question and the name of the missing agent, and can choose a new
+    draft of the coder's work or cancel the run
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - outcome() reports retry as a third choice
+- name: test_installed_copy_asks_the_person_about_a_missing_agent
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_1_i_unknown_agent.py: Installed copy through run_feedback/_driver.py with a tests
+    kind where the coder asks ''legal-reviewer'': the printed status is waiting_human, gate choices are cancel
+    and redraft, and the printed roles are test-writer and python-coder only.'
+  proves_clause: the person is asked, sees the question and the name of the missing agent, and can choose a new
+    draft of the coder's work or cancel the run
+  code_file: scripts/build_phases_graph_runs.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/graph.py
+- scripts/build_phases_graph_runs.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/interaction.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/author_steps.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It declares the gate nodes and edges, where the question to the person and its two ways out belong.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It opens the questions of the build run, holds the choice ids redraft and cancel and finds the open
+    question by its node.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its outcome() reports the fixed choices retry, redraft and cancel for every open question, while this
+    question offers only redraft and cancel.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/interaction.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/drive.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: question-not-deliverable
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

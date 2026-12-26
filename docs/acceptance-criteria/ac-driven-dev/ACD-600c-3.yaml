@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given BO-2400d is todo, its children BO-2400d-1 to BO-2400d-7 are done and proven,
     BO-2400d-8 is todo, and BO-2400f, another child of BO-2400, is open,
@@ -222,8 +222,7 @@ test_spec:
   proves_clause: the BO-2400d record is not part of the commit
   code_file: scripts/build_orchestration/fast_lane.py
   must_catch:
-  - drop the all_done condition of the stale-todo guard
-  - the gate always allows
+  - mark_done rolls up parents even when the stale-todo guard failed
 - name: test_open_sibling_leaves_the_run_successful_and_is_named_in_the_result
   target_dir: unit_tests/build_orchestration/
   framework: pytest

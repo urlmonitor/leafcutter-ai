@@ -1,0 +1,181 @@
+id: DK-1200a-3-iii
+title: "Input that no step could use before the run ended is marked as not used and named in the run's report"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0332 only waits for its merge and no agent step is left,
+  And the person has given it the input "Keep the descriptions under 120 characters.",
+  When the run completes,
+  Then the input is marked as not used, with the reason that the run ended first,
+  And the run's report names the input with its text.
+depends_on:
+  - DK-1200a-3
+  - DK-900e-5
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-not-used."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+  - path: kernel/graphs/answering/operations.py
+    state: existing
+  - path: kernel/graphs/worker.py
+    state: existing
+it_requirements:
+  - 'Every end of a run closes the waiting inputs: completed, cancelled and failed for good. A failure that can
+    be resumed does not. Every place that writes an end (the two drives, the cancel in answering/operations.py
+    and the failure in worker.py) calls the same closing step under the short lock of the run.'
+  - Needs the report of a run (DK-900e-5), which does not exist yet and whose record fixes no command name; the
+    test takes the name from the command table. The mark on the input does not need the report and is readable
+    in the status.
+  - Closing twice changes nothing.
+test_intent:
+  - clause: the input is marked as not used, with the reason that the run ended first
+    needs_test: true
+    reason: Without the mark the person believes that the input was followed.
+  - clause: the run's report names the input with its text
+    needs_test: true
+    reason: The report is what the person reads after the end.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_input_no_step_could_use_is_marked_not_used_when_the_run_ends
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_iii_not_used.py. The build run is driven to waiting_host
+    (only the merge is left); tell_terminal "Keep the descriptions under 120 characters."; then sup.notify(merged=True).
+    Status: state ''not_used'', reason_code ''run_ended_first'', a non-empty detail, used_by_step_id null. The
+    same holds for a run the person cancels while waiting and for one that fails for good (restartable false);
+    a restartable failure keeps the input ''waiting''. Closing twice changes nothing. A planning run cancelled
+    at a gate also closes its input.'
+  proves_clause: the input is marked as not used, with the reason that the run ended first
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - leave inputs waiting when the run completes
+  - close waiting inputs on a failure that can be resumed
+  - do not close inputs when the person cancels the run
+- name: test_the_runs_report_names_the_unused_input_with_its_text
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'In run_feedback/input/test_dk_1200a_3_iii_not_used.py. The build run is driven to waiting_host
+    (only the merge is left); tell_terminal "Keep the descriptions under 120 characters."; then sup.notify(merged=True).
+    Helper report_of(project, run_id) reads the run''s result through the command DK-900e-5 adds (name taken from
+    run_control.COMMANDS): the answer holds the input''s text word for word and marks it not used. RELIES ON DK-900e-5.'
+  proves_clause: the run's report names the input with its text
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_build_run_that_completes_marks_the_waiting_input_not_used
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In run_feedback/input/test_dk_1200a_3_iii_not_used.py. The build run is driven to waiting_host
+    (only the merge is left); tell_terminal "Keep the descriptions under 120 characters."; then sup.notify(merged=True).
+    Start and both notifications run through run_feedback/_driver.py from the install, the tell and the status
+    through _cli.py.
+  proves_clause: the input is marked as not used, with the reason that the run ended first
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/build_run/drive.py
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/graphs/planning/drive.py
+  - kernel/graphs/answering/operations.py
+file_findings:
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes how a build run ends.
+  decision: null
+- file: kernel/graphs/planning/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes how a planning run ends.
+  decision: null
+- file: kernel/graphs/answering/operations.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: cancel writes the end of a waiting run here, under the short lock, and closes no input today.
+  decision: null
+- file: kernel/graphs/worker.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: _fail writes a failed end of a run here and closes no input today.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/planning/drive.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/worker.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-not-used
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunInput
+    source: real
+    asof: '2026-12-25'

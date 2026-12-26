@@ -8,19 +8,22 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given gr-build-0301 waits on "Merge pull request 1602?",
   When the person answers request changes, once with no feedback and once with only spaces,
   Then each answer is refused with the reason that request changes needs feedback,
   And the question stays open with the answers merge, request changes and leave open,
+  And merge or leave open sent with a comment is refused too, with the reason that only request changes
+    takes text,
   And no answer is recorded, no step starts and pull request 1602 is unchanged,
   And request changes with the feedback "Name the refused criterion in the message." is then accepted
     as the first answer to the question.
 depends_on:
   - BO-4600i-1
+  - BO-4600i-1-iii
   - DK-900f-5-iv
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
@@ -38,9 +41,11 @@ estimated_complexity: M
 package_surface: false
 declared_files:
   - path: kernel/interaction/core.py
-    state: to_be_created
+    state: existing
   - path: kernel/contracts/interaction.py
     state: existing
+  - path: kernel/graphs/build_run/merge_question/question.py
+    state: to_be_created
 it_requirements:
   - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
     for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
@@ -51,9 +56,12 @@ it_requirements:
     into a source checkout.'
   - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
     a suitable severity, and never hides or breaks the other runs.'
-  - An answer option declares that it needs text; the one interaction core checks it for every channel, and no channel
-    has a check of its own.
-  - Text of only white space counts as missing.
+  - An answer option declares whether it needs text or takes none; the one interaction core checks it for every channel,
+    and no channel has a check of its own.
+  - Text of only white space counts as missing, for request changes as for merge and leave open.
+  - Questions stored before this change still load, and a question whose choices declare nothing is judged as before.
+  - Built together with BO-4600i-1-iii, so no install ever takes request changes without checking its text.
+  - 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py. Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
 test_intent:
   - clause: each answer is refused with the reason that request changes needs feedback
     needs_test: true
@@ -61,6 +69,9 @@ test_intent:
   - clause: the question stays open with the answers merge, request changes and leave open
     needs_test: true
     reason: A refusal that closes the question would lose the decision.
+  - clause: merge or leave open sent with a comment is refused too, with the reason that only request changes takes text
+    needs_test: true
+    reason: A condition written next to merge would be lost, and the pull request merged in spite of it.
   - clause: no answer is recorded, no step starts and pull request 1602 is unchanged
     needs_test: true
     reason: A half-recorded answer would start work or block the next answer.
@@ -72,7 +83,16 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-25: a comment on merge or leave open is refused. Criteria, test need and technical requirements follow; two test cases added by the it-po from the existing cases.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -84,6 +104,152 @@ notes: |
   - The run command refuses, so every caller gets the same reason. DK-900f-5-iv is the same kind of
     refusal: an answer that does not fit the question writes nothing.
   - Own test: starting a rework without feedback would spend model calls on a guess.
+test_spec:
+- name: test_request_changes_without_feedback_is_refused_and_the_question_stays_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Harness of BO-4600i-1. Parametrised: no free_text, '''', three spaces, tab and newline; via atlas
+    submit and via `answer` typed ''request_changes'' at a terminal. Refused with a stable code and a reason saying
+    request changes needs feedback.'
+  proves_clause: each answer is refused with the reason that request changes needs feedback
+  code_file: kernel/interaction/core.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - drop the 'text is present' condition
+  - count white space as feedback
+  - check the text on one channel only
+- name: test_the_core_refuses_a_choice_that_needs_text_without_asking_the_route
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'core.check_answer alone, with a WaitingPoint whose choice request_changes declares that it needs
+    text: blank text is refused; with text accepted; merge and leave_open without text accepted. Today a choice
+    cannot declare it.'
+  proves_clause: each answer is refused with the reason that request changes needs feedback
+  code_file: kernel/contracts/interaction.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - put the check into the build route's answer check only
+  - require text for every choice of the question
+- name: test_request_changes_without_feedback_is_refused_and_the_question_stays_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function: afterwards `answer` lists the same interaction id with merge, request_changes, leave_open.'
+  proves_clause: the question stays open with the answers merge, request changes and leave open
+  code_file: kernel/interaction/core.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - close the question on a refused answer
+- name: test_request_changes_without_feedback_is_refused_and_the_question_stays_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function: no ledger file, run waiting_human, step node ids and specialist calls unchanged,
+    fake log without a new merge call, origin branch head unchanged.'
+  proves_clause: no answer is recorded, no step starts and pull request 1602 is unchanged
+  code_file: kernel/interaction/core.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - record the answer before checking the text
+  - start the rework and refuse inside it
+- name: test_request_changes_without_feedback_is_refused_and_the_question_stays_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same function, then submit request_changes with ''Name the refused criterion in the message.'' (DEAD
+    worker): accepted, replayed false, and the ledger holds that text.'
+  proves_clause: request changes with the feedback "Name the refused criterion in the message." is then accepted
+    as the first answer to the question
+  code_file: kernel/interaction/core.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - let a refused attempt take the question's answer slot
+- name: test_merge_or_leave_open_with_a_comment_is_refused_and_nothing_is_merged
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Harness of BO-4600i-1. Parametrised: merge and leave_open, each with the comment ''Fix the typo first.'',
+    via atlas submit and via `answer` typed ''merge -- Fix the typo first.'' at a terminal. Refused with a stable code and
+    a reason saying that only request changes takes text; no ledger file, run still waiting_human on the same question,
+    fake log without a merge call, pull request 1602 OPEN. Then merge without a comment is accepted as the first answer.'
+  proves_clause: merge or leave open sent with a comment is refused too, with the reason that only request changes takes text
+  code_file: kernel/interaction/core.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - record the comment and merge anyway
+  - drop the comment silently and merge
+  - refuse a comment on merge but not on leave open
+  - check the text on one channel only
+- name: test_the_core_refuses_text_for_a_choice_that_takes_none
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: unit
+  angle: seam
+  description: 'core.check_answer alone, with a WaitingPoint whose choices merge and leave_open declare that they take no
+    text: with text refused, with white space only or without text accepted; request_changes with text accepted. A choice
+    that declares nothing takes text as before.'
+  proves_clause: merge or leave open sent with a comment is refused too, with the reason that only request changes takes text
+  code_file: kernel/contracts/interaction.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - put the check into the build route's answer check only
+  - refuse text for every choice, also one that declares nothing
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/interaction/core.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: check_answer is the one place every channel's answer is judged before it is recorded, and it
+    has no rule yet for a choice that needs or refuses text.
+  decision: null
+- file: kernel/contracts/interaction.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Choice defines an offered answer and has no way yet to say that it needs or refuses text.
+  decision: null
+file_findings_opened_files:
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: answer-refused

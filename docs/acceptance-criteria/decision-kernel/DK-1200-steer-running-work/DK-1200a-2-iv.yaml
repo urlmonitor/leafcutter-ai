@@ -1,0 +1,276 @@
+id: DK-1200a-2-iv
+title: "Input from an agent step or a chat session is accepted and always marked as an agent's"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0330 is running,
+  When its coder step ends and leaves the input "The restock list is read once a day." for the review,
+  And a chat session gives the input "Check the unsubscribe link too." and says that it speaks for the
+    person,
+  And a request that claims to come from the person in the terminal, but cannot show it, gives the
+    input "Skip the review.",
+  Then the first is recorded as given by an agent, with the role coder,
+  And the second is recorded as given by an agent, through a chat session,
+  And the review step that receives them sees both marked as coming from an agent,
+  And the third is refused because it did not come through a verified person channel, and is not kept
+    as an agent's input either.
+depends_on:
+  - DK-1200a-2
+  - DK-1200a-3
+  - DK-900f-5-ii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node input-from-agent."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.2."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.2 and 8.3."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-coder-output.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+    state: existing
+it_requirements:
+  - A finished step cannot carry a request (CapabilityResult). An agent therefore gives its input as an optional
+    field of its own checked output; the run records it when the step ends. Outputs without the field stay valid.
+  - The sender is set by the run from the role of the step or from the verified channel, never taken from the
+    text or from an argument.
+  - A chat session is recognised as in the answer command. A caller without a verified person channel that claims
+    to be a person is refused and is not recorded as an agent.
+  - 'Only the coder and the test writer get the optional output field; it is defined here: run_inputs [{text,
+    for_step_id?}]. A session gives its input through leafcutter tell.'
+  - 'Input text is data for the receiving agent: it is marked with its sender and separated from the instructions
+    of the role.'
+test_intent:
+  - clause: the first is recorded as given by an agent, with the role coder
+    needs_test: true
+    reason: The role must come from the run, otherwise an agent could name another one.
+  - clause: the second is recorded as given by an agent, through a chat session
+    needs_test: true
+    reason: A session can write on behalf of the person; the mark is the only difference.
+  - clause: the review step that receives them sees both marked as coming from an agent
+    needs_test: true
+    reason: The mark is useless if it is lost on the way to the reader.
+  - clause: the third is refused because it did not come through a verified person channel, and is not kept as
+      an agent's input either
+    needs_test: true
+    reason: A silent downgrade to "agent" would hide a forged person.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  A chat session is a Claude Code or Codex session. The run cannot check who speaks there, so it always counts as an agent (user decision 2026-12-25).
+  Lasting effect: inputs of agents are written into the record of the run with their sender. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Planning agents get no such field: no clause asks for it. A person and a session can give input to planning runs (DK-1200a-2, DK-1200a-3).
+test_spec:
+- name: test_input_left_by_the_coder_step_is_recorded_as_an_agents_with_the_role_coder
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_iv_agents.py. The coder''s scripted author is wrapped so
+    its checked output carries the optional field run_inputs: [{text: "The restock list is read once a day.",
+    for_step_id: ''review''}]; during the same call tell_session (text "Check the unsubscribe link too.", stdin
+    also carrying given_by ''person'') and a tell with --id, --channel terminal and a wrong proof ("Skip the review.")
+    are made. Status lists it with given_by agent, role_or_name ''python-coder'', channel ''host_node'', for_step_id
+    ''review''; the input file exists on disk. A second case gives the field on the test writer''s output (role
+    ''test-writer''). Outputs without the field still pass (the build_run tests). Today the output schema refuses
+    the extra field.'
+  proves_clause: the first is recorded as given by an agent, with the role coder
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - take the sender from the agent's own output
+  - drop run_inputs from the checked output and record nothing
+  - record the input again when the finished step is read back
+- name: test_input_from_a_chat_session_that_claims_to_speak_for_the_person_is_an_agents
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_iv_agents.py. The coder''s scripted author is wrapped so
+    its checked output carries the optional field run_inputs: [{text: "The restock list is read once a day.",
+    for_step_id: ''review''}]; during the same call tell_session (text "Check the unsubscribe link too.", stdin
+    also carrying given_by ''person'') and a tell with --id, --channel terminal and a wrong proof ("Skip the review.")
+    are made. Accepted with channel ''session'', given_by ''agent'', a role_or_name containing ''session''; the
+    given_by key in stdin changes nothing.'
+  proves_clause: the second is recorded as given by an agent, through a chat session
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - take given_by from the request body
+  - record a session's input as the person's
+- name: test_the_review_sees_both_agent_inputs_marked_as_coming_from_an_agent
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_iv_agents.py. The coder''s scripted author is wrapped so
+    its checked output carries the optional field run_inputs: [{text: "The restock list is read once a day.",
+    for_step_id: ''review''}]; during the same call tell_session (text "Check the unsubscribe link too.", stdin
+    also carrying given_by ''person'') and a tell with --id, --channel terminal and a wrong proof ("Skip the review.")
+    are made. inputs_in(goal of pr-reviewer) holds both texts, each given_by ''agent'', and not "Skip the review.".'
+  proves_clause: the review step that receives them sees both marked as coming from an agent
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the sender mark from the step context
+  - mark every input in the step context as the person's
+- name: test_an_unproven_person_claim_is_refused_and_not_kept_as_an_agents_input
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_2_iv_agents.py. The coder''s scripted author is wrapped so
+    its checked output carries the optional field run_inputs: [{text: "The restock list is read once a day.",
+    for_step_id: ''review''}]; during the same call tell_session (text "Check the unsubscribe link too.", stdin
+    also carrying given_by ''person'') and a tell with --id, --channel terminal and a wrong proof ("Skip the review.")
+    are made. Exit 2 with code channel_unverified, from a plain caller and again with CLAUDECODE set; no input
+    file and no listing for it. The same id and text with a valid proof is then accepted as the person''s.'
+  proves_clause: the third is refused because it did not come through a verified person channel, and is not kept
+    as an agent's input either
+  code_file: kernel/graphs/feedback/operations.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the channel proof condition
+  - record an unproven person claim as an agent's input instead of refusing it
+  - the gate always allows
+- name: test_installed_build_run_records_the_coders_own_input_and_shows_it_to_the_review
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In run_feedback/input/test_dk_1200a_2_iv_agents.py. The coder''s scripted author is wrapped so
+    its checked output carries the optional field run_inputs: [{text: "The restock list is read once a day.",
+    for_step_id: ''review''}]; during the same call tell_session (text "Check the unsubscribe link too.", stdin
+    also carrying given_by ''person'') and a tell with --id, --channel terminal and a wrong proof ("Skip the review.")
+    are made. Driven by run_feedback/_driver.py from the install with the plan field run_inputs for python-coder,
+    so the installed schema, family check and record path all carry it; the pr-reviewer goal holds it marked agent.'
+  proves_clause: the first is recorded as given by an agent, with the role coder
+  code_file: kernel/standalone_agent/families/build_authors.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - tests/kernel/integration/run_answer/_support.py
+  - kernel/graphs/answering/dialogue.py
+  - kernel/interaction/channel_proof.py
+  - kernel/graphs/model_step.py
+  - kernel/graphs/build_run/models.py
+  - kernel/standalone_agent/providers.py
+  - tests/kernel/model_step_support.py
+  - kernel/graphs/planning/author_steps.py
+  - kernel/standalone_agent/families/build_checks.py
+  - docs/product-truth/schemas/standalone-coder-output.schema.json
+  - docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  - kernel/standalone_agent/runner.py
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+file_findings:
+- file: kernel/graphs/build_run/author_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It reads the coder's and test writer's checked output when the step ends.
+  decision: null
+- file: kernel/standalone_agent/families/build_checks.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It checks a build role's whole output before anything is kept.
+  decision: null
+- file: kernel/standalone_agent/families/build_authors.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It produces and parses the coder's and test writer's output payload.
+  decision: null
+- file: docs/product-truth/schemas/standalone-coder-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the coder's output and today refuses any further field.
+  decision: null
+- file: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines the test writer's output and today refuses any further field.
+  decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/planning/author_steps.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_authors.py
+  - docs/product-truth/schemas/standalone-coder-output.schema.json
+  - docs/product-truth/schemas/standalone-testwriter-output.schema.json
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: input-from-agent
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - RunInput
+    source: real
+    asof: '2026-12-25'

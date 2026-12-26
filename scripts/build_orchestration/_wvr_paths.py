@@ -14,18 +14,27 @@ ARCHITECTURE: Pure functions plus one filesystem resolve in :func:`path_refusal`
 
 from __future__ import annotations
 
+import re
 from pathlib import Path, PureWindowsPath
 
 _TEST_DIR_NAMES = frozenset({"tests", "unit_tests", "test", "__tests__"})
-_TEST_SUFFIXES = ("_test.py", ".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
+_TEST_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
+_FOLDER_WORDS = re.compile(r"[-_.\s]+")
 OUTSIDE = "outside the repository"
 VCS_FOLDER = "inside the version-control folder"
+
+
+def _in_test_folder(folders: list[str]) -> bool:
+    """Whether one of *folders* (case-folded) has the word ``test`` or ``tests`` in its name, or there is none."""
+    return not folders or any({"test", "tests"}.intersection(_FOLDER_WORDS.split(f)) for f in folders)
 
 
 def is_test_path(rel: str, test_root_rel: str | None) -> bool:
     """Return whether *rel* (repo-relative POSIX) is a test file no wrong version may touch.
 
     Compared case-insensitively, because the worktree may sit on a case-insensitive filesystem.
+    A name such as ``test_x.py`` or ``x_test.py`` counts only together with a test folder (or at the top of
+    the repo): ``scripts/ac_store/test_enforcement.py`` is a production module (TQ-500g-3-viii).
     """
     folded = rel.casefold()
     parts = folded.split("/")
@@ -36,9 +45,9 @@ def is_test_path(rel: str, test_root_rel: str | None) -> bool:
             return True
     return (
         bool(_TEST_DIR_NAMES.intersection(parts[:-1]))
-        or name.startswith("test_")
         or name.endswith(_TEST_SUFFIXES)
         or name == "conftest.py"
+        or ((name.startswith("test_") or name.endswith("_test.py")) and _in_test_folder(parts[:-1]))
     )
 
 
@@ -74,4 +83,6 @@ def safe_rel(root: Path, raw: str) -> str | None:
 #   path_refusal and _safe_rel here from _wvr_scope (which re-exports them)
 #   so _wvr_scope, already over the size limit, could take the vitest scope
 #   change; .spec.tsx joined the test suffixes.
+# - 2026-12-24 [quick-fix/TQ-500g-3-viii]: A test_* or *_test.py name counts
+#   only in a test folder or at the top of the repo.
 # ====================================================================

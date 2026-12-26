@@ -1,0 +1,89 @@
+id: DK-1200b
+title: "Send a finished step back with your feedback"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Say what is wrong, and everything that builds on it is put right too.
+
+  You or an agent can hand any earlier agent step its work back with feedback. Everything after
+  it is done again, checked again or, where you had approved it, asked again, and the work does
+  not count as finished until that is through. Agents can send the same matter back three times
+  before you are asked how to go on; you can do it as often as you like. If sending back is not
+  possible right now, you learn why and when it will be.
+depends_on:
+  - DK-1200
+  - DK-900b-1
+  - DK-900b-2
+  - DK-900b-3
+  - DK-900e-2
+  - DK-900f-1
+  - BO-4600e-1
+  - BO-4600e-2
+  - BO-4600i-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-25'
+superseded_by: null
+covered_by:
+  - DK-1200b-1
+  - DK-1200b-2
+  - DK-1200b-3
+  - DK-1200b-4
+  - DK-1200b-5
+implemented_by: []
+documentation_triggers:
+  - sequence-diagram
+change_target:
+  - code
+  - docs
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  ARCHITECTURE. ADR-084 Amendment 3 (section 10) allows sending back; ADR-085 Amendment 2 (section
+  8) says who may do it. Restarting after a failure stays as it is: `leafcutter resume` continues
+  from the last saved step.
+
+  SOURCE: user decisions 2026-12-25; flow steps send-back to redo-step, redo-later-steps and
+  settle-send-back, with their branches.
+
+  BOUNDARY. Only a finished agent step can get its work back. A running step finishes first. The
+  redone work goes to the same branch and pull request, and the merge question is asked again.
+  Request changes at the merge question stays BO-4600i-1-iii; this L1 does not replace it.
+
+  REFUSED: no feedback, step has not run yet, run has ended, or earlier steps are still being
+  redone. The last one has its own reason and says when sending back is possible again (user
+  decision).
+
+  ROUNDS are counted per matter, not per pair of steps (user decision).
+
+  KNOWN LIMIT (user decision 2026-12-25): build runs come first. That planning agents, such as the
+  Business Analyst and the IT PO, send work back to each other follows later in a requirement of its own.
+  A person and a chat session can already give input and send work back in planning runs.

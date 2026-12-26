@@ -1,0 +1,164 @@
+id: DK-1200b-2-ii
+title: "A run that stops during a send-back carries it out exactly once after it is resumed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the work of gr-build-0329 was sent back to the coder,
+  And case A: the run's process stopped after the send-back was recorded, before it took effect,
+  And case B: the run's process stopped while the coder was redoing its work,
+  When the run is resumed in each case,
+  Then in both cases the coder redoes its work with the same feedback, without anyone sending it again,
+  And the coder's result from before the send-back is never taken as the redone work,
+  And the send-back is listed once and has taken effect once.
+depends_on:
+  - DK-1200b-2
+  - BO-4600e-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5; A3.1 (section 9.6)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+it_requirements:
+  - Whether a send-back has taken effect is read from the saved state of the run; a mark that is missing after
+    a crash is repaired from there.
+  - Taking effect twice must be impossible, also when two processes resume the run.
+  - Needs only the continue functions that exist (continue_build_run, continue_planning_run), not yet a resume
+    command.
+test_intent:
+  - clause: in both cases the coder redoes its work with the same feedback, without anyone sending it again
+    needs_test: true
+    reason: The crash can lie before or after the effect; both must end the same.
+  - clause: the coder's result from before the send-back is never taken as the redone work
+    needs_test: true
+    reason: Steps are taken over by name; the old result is the obvious wrong one.
+  - clause: the send-back is listed once and has taken effect once
+    needs_test: true
+    reason: A second effect would start another full pass.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Not proven by a test: the repair of a progress mark that is missing after a crash. The two crash cases cover the send-back itself, not a lost mark.
+test_spec:
+- name: test_both_crash_cases_redo_the_coder_with_the_same_feedback
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised: A sends the send-back inside the reviewer call and raises Killed (BaseException,
+    as in the safety test) before returning; B sends it there, lets the drive go on and raises Killed inside the
+    second coder call. Then sup.graph().continue_build_run. After continue the last python-coder assignment holds
+    the feedback word for word and no second send-back was sent.'
+  proves_clause: in both cases the coder redoes its work with the same feedback, without anyone sending it again
+  code_file: kernel/graphs/build_run/api.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - revert the fix
+  - forget a recorded send-back that had not taken effect when the run is continued
+  - keep the feedback in process memory only
+- name: test_the_coders_earlier_result_is_never_taken_as_the_redone_work
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised: A sends the send-back inside the reviewer call and raises Killed (BaseException,
+    as in the safety test) before returning; B sends it there, lets the drive go on and raises Killed inside the
+    second coder call. Then sup.graph().continue_build_run. The harness coder of the second pass writes a marker
+    line; after continue the source file holds it, python-coder was called again after the crash and the first
+    pass attempt folder is unchanged.'
+  proves_clause: the coder's result from before the send-back is never taken as the redone work
+  code_file: kernel/graphs/build_run/author_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - revert the fix
+  - adopt attempt 1 of implement by node and attempt after resume
+- name: test_the_send_back_is_listed_once_and_took_effect_once
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Case B again with every command in a fresh process (run_feedback/_feedback_worker.py; the kill
+    is an os._exit inside the coder call): after the continue, a further continue is refused; `status` lists one
+    entry in feedback.handbacks, there is one file, one takes_effect_at, and the step records show exactly one
+    second pass.'
+  proves_clause: the send-back is listed once and has taken effect once
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - apply the send-back again on every resume
+  - read 'has taken effect' only from a mark file that the crash left missing
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/drive.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It records how a drive ends and leaves the checkpoint before the unfinished step, where an applied send-back
+    is read from.
+  decision: null
+- file: kernel/graphs/planning/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It does the same for planning runs.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/planning/drive.py

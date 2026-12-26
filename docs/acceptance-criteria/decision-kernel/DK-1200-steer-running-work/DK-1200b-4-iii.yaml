@@ -1,0 +1,372 @@
+id: DK-1200b-4-iii
+title: "After three rounds the person decides, and \"send it back once more\" allows exactly one more round"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: The fourth round is held back
+    Given agents have sent the same matter in gr-build-0325 back to the coder three times,
+    When the review sends it back a fourth time,
+    Then the coder does not start,
+    And the person is asked, sees the feedback of the rounds, and can choose: send it back once more,
+      accept the work as it is, or cancel the run,
+    And an answer from a chat session is refused and the question stays open,
+    And if another question to the person was already open in the run, it stays open and is answered first.
+
+  Scenario Outline: Each choice
+    Given that question is open,
+    When the person chooses <choice>,
+    Then <result>.
+
+    Examples:
+      | choice                  | result                                                                     |
+      | send it back once more  | the coder starts once with the fourth feedback, and if an agent sends the matter back again after that, the coder does not start and the person is asked again |
+      | accept the work as it is | the coder does not start and the run goes on with the step after the review |
+      | cancel the run          | the run is cancelled                                                       |
+
+  Scenario: The limit does not bind the person
+    Given agents have used up the three rounds on this matter,
+    When the person sends the same matter back to the coder themselves,
+    Then the send-back is accepted without a round being counted,
+    And the agents get no new rounds: when an agent sends this matter back after that, the coder does not
+      start and the person is asked again.
+depends_on:
+  - DK-1200b-4
+  - DK-1200b-4-i
+  - DK-1200b-4-iv
+  - DK-900f-1
+  - DK-900f-1-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node send-back-limit."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.7."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 8.4."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/limit_gate.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/planning/graph.py
+    state: existing
+  - path: kernel/graphs/planning/gate_steps.py
+    state: existing
+  - path: kernel/graphs/answering/waiting.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+it_requirements:
+  - The question is a normal question to the person with its own id and goes through the existing answer command;
+    there is no second way to answer.
+  - The held send-back stays recorded with its feedback. "Send it back once more" lets exactly this one through
+    and nothing beyond it.
+  - '"Accept the work as it is" goes on with the step after the sender and leaves gates and checks in force; a
+    red check stays red. After a review the open serious findings stay on record as accepted by the person.'
+  - If another question to the person is open, it comes first; the run asks the next one afterwards. No send-back
+    is lost in between.
+  - A send-back of the person counts no round and gives the agents no new ones (decision of the person, 2026-12-25).
+  - 'The question is the existing HumanQuestion with choices (kernel/contracts/interaction.py) and is answered
+    like every other; no new payload kind is needed. This record alone defines it: gate gate_send_back_limit with
+    the choices once_more, accept and cancel.'
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+  - outcome() in kernel/graphs/build_run/drive.py always reports the choices retry, redraft and cancel (RED_CHOICES)
+    for the open question. It has to report the choices of the stored question; the existing gates keep their
+    three. The first of this record and DK-1200d-1-i to be built makes this change, the other uses it.
+test_intent:
+  - clause: the coder does not start
+    needs_test: true
+    reason: The limit exists to stop exactly this call, also when a review with serious findings sends the work
+      back by itself.
+  - clause: 'the person is asked, sees the feedback of the rounds, and can choose: send it back once more, accept
+      the work as it is, or cancel the run'
+    needs_test: true
+    reason: The person needs the course of events and all three ways out.
+  - clause: an answer from a chat session is refused and the question stays open
+    needs_test: true
+    reason: Only the person may lift the limit.
+  - clause: if another question to the person was already open in the run, it stays open and is answered first
+    needs_test: true
+    reason: Two questions at the same time would hide one.
+  - clause: <result>
+    needs_test: true
+    reason: The three choices lead to three different ways on, and "once more" must not become "for ever".
+  - clause: the send-back is accepted without a round being counted
+    needs_test: true
+    reason: The person has no limit.
+  - clause: 'the agents get no new rounds: when an agent sends this matter back after that, the coder does not
+      start and the person is asked again'
+    needs_test: true
+    reason: A reset by the person would let the agents start over.
+change_target: code
+risk_surface: auth
+delivers_to: null
+expects_from:
+  - ac_id: DK-1200b-4-i
+    contract: Per send-back its matter, round int and round_limit 3, and the items of the matter in order.
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_fourth_agent_send_back_is_held_and_the_person_asked
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: File run_feedback/rounds/test_dk_1200b_4_iii_limit.py, shared harness of DK-1200b-4. Reviewer returns
+    a high finding with its call number on every call. Assert coder calls == 4 (first draft and 3 rounds), not
+    5, and no implement step run after the fourth verdict.
+  proves_clause: the coder does not start
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - drop the round-limit condition
+  - the limit is checked one round too late (a fifth coder call)
+  - review send-backs are not counted against the limit
+  - the gate always allows
+- name: test_fourth_agent_send_back_is_held_and_the_person_asked
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'Same test: status waiting_human, gate id gate_send_back_limit (fixed by this design), choices
+    {once_more, accept, cancel}; the stored HumanQuestion text holds all four feedbacks; all four stay listed
+    as handbacks, the fourth with state person_asked and takes_effect_at null.'
+  proves_clause: 'the person is asked, sees the feedback of the rounds, and can choose: send it back once more,
+    accept the work as it is, or cancel the run'
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the question shows only the last feedback
+  - a choice is missing
+  - the run fails instead of asking
+- name: test_a_session_cannot_answer_the_limit_question
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. `submit <run> <interaction> 0` with {choice_id: ''once_more''} from a subprocess with
+    CLAUDECODE=1 and no proof: exit 2 with the refusal code DK-900f-1-i gives, question still open, no ledger
+    entry. Relies on the answer command serving build runs.'
+  proves_clause: an answer from a chat session is refused and the question stays open
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - drop the person condition (a session answer is accepted)
+  - the gate always allows
+- name: test_an_already_open_question_is_answered_before_the_limit_question
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. Three review rounds, then both coder drafts of the third redo stay wrong so gate_green_gate
+    is asked. Now a session sends the matter back (fourth): status still waiting_human, the same green gate interaction
+    open, no second question yet. Answer redraft with a correct coder: the next question the run waits at is gate_send_back_limit
+    and the held feedback is listed.'
+  proves_clause: if another question to the person was already open in the run, it stays open and is answered
+    first
+  code_file: kernel/graphs/feedback/apply.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the limit question replaces or closes the open question
+  - the held send-back is dropped because another question was open
+- name: test_each_choice_at_the_limit_leads_its_own_way
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file, parametrized once_more / accept / cancel via resume_build_run({gate_id: ''gate_send_back_limit'',
+    action}). once_more: coder calls 5, the fifth goal holds the fourth feedback; the reviewer finds again, the
+    question is asked again, coder calls stay 5. accept: coder calls stay 4, the run reaches waiting_host through
+    changelog_entry and the open findings stay on record as accepted by the person. cancel: status cancelled,
+    claim released.'
+  proves_clause: <result>
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - once_more resets the count, so agents get three new rounds
+  - once_more is remembered and lets every later send-back through
+  - accept also reruns the coder
+  - accept skips the wrong-version check
+  - cancel only closes the question and the run goes on
+- name: test_a_persons_send_back_counts_no_round_and_gives_agents_none
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same file. Reviewer: high on calls 1-3, clean on call 4 while the person''s proven send-back to
+    implement is made at that call''s meeting point, high on call 5. The person''s handback is accepted with round
+    null and round_limit null; the coder runs once for it.'
+  proves_clause: the send-back is accepted without a round being counted
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - drop the sent_by condition (the person is refused at a used-up matter)
+  - a person's send-back is counted as a round
+- name: test_a_persons_send_back_counts_no_round_and_gives_agents_none
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same test: after review call 5 the coder does not start and gate_send_back_limit is asked.'
+  proves_clause: 'the agents get no new rounds: when an agent sends this matter back after that, the coder does
+    not start and the person is asked again'
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+  must_catch:
+  - the person's send-back resets the agents' count
+  - the person's send-back starts a new matter
+- name: test_the_limit_question_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed copy: start in a fresh process (waiting_human, gate send_back_limit, coder role 4 times),
+    resume with accept in a second fresh process (waiting_host). Proves the new files are installed and the question
+    survives the process.'
+  proves_clause: 'the person is asked, sees the feedback of the rounds, and can choose: send it back once more,
+    accept the work as it is, or cancel the run'
+  code_file: kernel/graphs/feedback/limit_gate.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/graphs/planning/graph.py
+- kernel/graphs/planning/gate_steps.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/schema_ids.py
+- kernel/contracts/schema_catalog.py
+- kernel/graphs/answering/waiting.py
+- scripts/build_phases_graph_runs.py
+- tests/kernel/integration/run_answer/_support.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the edges at which a held send-back must stop before the coder.
+  decision: null
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds how the build asks a person with choices and records the decision.
+  decision: null
+- file: kernel/graphs/planning/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the planning route, whose agent send-backs have the same limit.
+  decision: null
+- file: kernel/graphs/planning/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It writes the planning run's questions to the person.
+  decision: null
+- file: kernel/graphs/answering/waiting.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the open questions the answer command offers.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the list of installed kernel files.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its outcome() reports the fixed choices retry, redraft and cancel for every open question, while the
+    question at the limit offers once_more, accept and cancel.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/planning/graph.py
+- kernel/graphs/planning/gate_steps.py
+- kernel/contracts/payloads_human.py
+- kernel/contracts/schema_ids.py
+- kernel/contracts/schema_catalog.py
+- kernel/graphs/answering/waiting.py
+- scripts/build_phases_graph_runs.py
+- kernel/graphs/build_run/drive.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: send-back-limit
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

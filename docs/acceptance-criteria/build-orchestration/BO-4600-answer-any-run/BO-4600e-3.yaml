@@ -40,7 +40,6 @@ depends_on:
   - BO-4600e
   - BO-4600e-2
   - DK-700a-2
-  - DK-1100e
 doc_links:
   - path: docs/product-truth/flows/leafcutter/plan-a-feature-langgraph.flow.json
     relationship: implements
@@ -199,6 +198,10 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - reason: 'depends_on link to DK-1100e removed for now: its record is not written yet (see notes)'
+    date: '2026-12-25'
+    by: it-po
+    directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600e-3-i
@@ -228,6 +231,9 @@ notes: |
     limit (section 9.3): BO-4600e-3-i.
   - Decision 39: BO-4600e owns the general M1/M2/M3 rules; ACD-2600c keeps only the failure
     points of the plan-feature route (rule check, unit reply, commit, approval read-back).
+  - Missing prerequisite: DK-1100e (the setting limits.max_node_retries). Its record is not
+    written yet, so the depends_on link was removed on 2026-12-25; restore it once DK-1100e
+    exists.
 product_truth:
   - flow: leafcutter/plan-a-feature-langgraph
     node: agentRetry

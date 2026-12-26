@@ -8,8 +8,8 @@ level: L3
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the person requested changes on pull request 1602 and gr-build-0301 is working the feedback in,
@@ -29,6 +29,9 @@ depends_on:
   - BO-4600i-1-iii
   - BO-4600e-1
   - BO-4600e-3
+  - BO-4600e-5
+  - DK-900f-2
+  - DK-1200b-1-iii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -47,19 +50,32 @@ assigned_agent: python-coder
 estimated_complexity: M
 package_surface: false
 declared_files:
-  - path: kernel/graphs/shared_steps.py
+  - path: kernel/graphs/build_run/merge_question/changes.py
     state: to_be_created
-  - path: kernel/graphs/build_run.py
-    state: to_be_created
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/models.py
+    state: existing
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
-  - Failures use the failure handling of BO-4600e; no retry or failure rule is defined here.
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
+- 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+  service, no Atlas, no Neo4j and no network.'
+- 'Must ship install-relative: every new kernel file is named in scripts/build_phases_graph_runs.py, and no path
+  is absolute or points into a source checkout.'
+- 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
+  read as "merged", and no token or credential reaches the output or the logs.'
+- Failures use the failure handling of BO-4600e; no retry or failure rule is defined here.
+- 'Parts that do not exist yet and come from their own records: the retry limit (BO-4600e-3), the failure gate
+  (BO-4600e-5), the restartable stop (BO-4600e-1), the resume command (DK-900f-2) and cancelling a failed run
+  that can be resumed (DK-1200b-1-iii; today cancel takes only waiting runs).'
+- The feedback of a resumed rework is read from the send-back in the folder of the run, so it is never asked for
+  again.
+- 'The tests share one GitHub stand-in with DK-1200b-3: tests/kernel/integration/run_feedback/_gh_stand_in.py.
+  Whichever record is built first creates it, the later one extends it; there is no second stand-in. The tests
+  may be skipped on Windows; on Linux none may be skipped, and only a Linux run counts as proof.'
 test_intent:
   - clause: in case A it is retried up to the retry limit and then waits for a person at the failure gate, as BO-4600e-3
       says
@@ -83,7 +99,13 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst
 created: 2026-12-23
-amended_by: []
+amended_by:
+  - reason: 'Fitted to the build run as it is in the code and to the approved DK-1200 records: dependencies, declared files, technical requirements. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -98,6 +120,135 @@ notes: |
     request then stays open and no longer appears among the open questions, as after leave open.
   - Own test: falling back to the merge question after a failed rework would offer the person the
     change they have just turned down.
+test_spec:
+- name: test_a_retryable_rework_failure_is_retried_to_the_limit_then_waits_at_the_failure_gate
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'NEEDS BO-4600e-3 (not built: the build route has no retry limit and no failure gate). Harness of
+    BO-4600i-1, request_changes answered, the rework specialist returns failed and retryable every time, limit 2:
+    three attempts with their own records, then waiting_human at the failure gate naming the step and attempt 3.'
+  proves_clause: in case A it is retried up to the retry limit and then waits for a person at the failure gate,
+    as BO-4600e-3 says
+  code_file: kernel/graphs/build_run/models.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - retry without limit
+  - fail the run on the first retryable failure
+  - count the attempts of the first pass against the rework
+- name: test_an_unavailable_provider_in_the_rework_stops_restartable_and_resumes_with_the_feedback
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'The rework specialist raises ProviderUnavailableError: run failed, restartable, naming the step.
+    Restore it and continue_build_run: the same step runs with the recorded feedback in its assignment, no new question
+    and no second ledger entry come first, and earlier steps do not run again.'
+  proves_clause: in case B the run stops as failed and restartable, as BO-4600e-1 says, and once the cause is fixed
+    and the run is resumed it continues at that step with the recorded feedback, without asking the person for it
+    again
+  code_file: kernel/graphs/build_run/models.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - ask the person for the feedback again
+  - restart the rework without the feedback
+  - rerun the first pass on resume
+- name: test_an_unavailable_provider_in_the_rework_stops_restartable_and_resumes_with_the_feedback
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Same function: in the failed state `answer` lists nothing for the run and a 6-of-6 notification
+    is refused. The same assertions run in the retry-gate test (its open question is not a merge question).'
+  proves_clause: in neither case does the run ask to merge pull request 1602 before the rework is finished
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - fall back to the merge question after a failed rework
+  - let a checks notification raise the merge question while the rework is unfinished
+- name: test_an_unavailable_provider_in_the_rework_stops_restartable_and_resumes_with_the_feedback
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Same function: pull request 1602 OPEN, no merge call, origin branch head still the first commit.
+    A second case fails after the coder wrote its file (the check after it raises) to prove no partial work is pushed.'
+  proves_clause: pull request 1602 stays open, is not merged and receives no unfinished work
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - push the unfinished rework
+  - close the pull request on failure
+  - merge the first commit when the rework fails
+- name: test_cancelling_a_failed_rework_reads_cancelled_and_leaves_the_pull_request_open
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'From the stopped run, `cancel` with a terminal proof: run cancelled, 1602 OPEN, no close and no
+    merge call, origin head unchanged. Today cancel refuses a failed run (run_not_cancellable: only waiting runs).'
+  proves_clause: when the person cancels the run instead, it reads cancelled and pull request 1602 is still open
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - record the stopped rework as not restartable, so that cancel refuses it
+  - close or merge the pull request when the rework stops
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+file_findings:
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines which node follows which, so it decides that no merge question comes before the rework
+    is finished.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It records the failure of a stopped step and the status of the run.
+  decision: null
+- file: kernel/graphs/build_run/models.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It runs every model step and turns an unavailable provider into a restartable stop.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/models.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: submit-answer

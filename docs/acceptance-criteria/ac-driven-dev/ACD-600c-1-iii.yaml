@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given the L2 parent BO-9500a-1 is todo, has no test of its own and no test-free
     declaration, and its only children BO-9500a-1-i and BO-9500a-1-ii are done and proven,
@@ -100,7 +100,6 @@ test_spec:
     convention_test_file: unit_tests/ac_store/test_done_proof_composite.py
     must_catch:
       - drop the no_own_test condition
-      - drop the level condition
       - treat only L2 as built itself
       - treat a parent without a level as L1
       - the gate always allows
@@ -148,6 +147,7 @@ test_spec:
       - drop the is_covers_tag_waived condition
       - requires own proof at every level
       - accepts test_required false without a test_rationale
+      - drop the level condition
 test_design_authorship:
   step: test-designer
   date: '2026-12-24'

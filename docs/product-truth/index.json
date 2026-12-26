@@ -68,7 +68,11 @@
     "ModelPrice",
     "RunControlEvent",
     "PriorityChange",
-    "RunIndexStatus"
+    "RunIndexStatus",
+    "RunFeedbackView",
+    "RunInput",
+    "WorkHandback",
+    "AgentExchange"
   ],
   "artifacts": [
     {
@@ -458,7 +462,7 @@
       "path": "flows/leafcutter/finalize-feature.flow.json",
       "status": "active",
       "readiness": "draft",
-      "version": 3,
+      "version": 4,
       "entities": [
         "FinalizeRun",
         "Workspace",
@@ -2008,20 +2012,24 @@
       "id": "leafcutter/work-run-detail",
       "type": "mockup",
       "title": "Atlas work dashboard: run detail modal",
-      "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path.",
+      "summary": "Stage 1 detail with the Stage 3 usage and controls. The run detail modal opened from a run row: the five run controls with the dataset's disabled reasons, callouts for pausing, paused, archived and a gone process, the failure (step, cause, remedy, whether it can be restarted, how it is handled), a stale-answer refusal with its two choices, and a failed part while the other parts keep going. Lists every workspace with kind, branch, path and state (including cleared), every top-level step with status, and drill-down into nested sub-graphs (per-AC loops) with a breadcrumb and 'up one level', status and counts as given by the status answer. Token counts and estimated USD per step, level and run, with unknown counts and incomplete totals marked and offline runs flagged. Also shows the run's questions, its control history including refused requests with their reasons, and links to the plan-feature-gate-review mockup for plan-feature runs. An unreadable run shows only its reason. The URL carries the graph path. Extended for feedback in LangGraph runs (dataset leafcutter/run-feedback): from the run detail a person gives input at any time for the next or a chosen later agent step, and sends work back to a finished step with feedback, the exact spot and a request for new tests; the later steps to be redone or checked again, refusals, approvals asked again and the disabled reasons are shown. Agent-to-agent questions and their 3-round limit are shown read-only. Sample actions change this page only.",
       "screen": "work-run-detail",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "mockups/leafcutter/work-run-detail.mockup.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 3,
       "entities": [
         "WorkflowRun",
         "RunGraphLevel",
         "RunControlEvent",
         "HumanItem",
-        "WorkflowBlueprint"
+        "WorkflowBlueprint",
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "tags": [
@@ -2033,7 +2041,12 @@
         "failure-restart",
         "workspaces",
         "tokens-incomplete",
-        "stage-1"
+        "stage-1",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "agent-questions",
+        "bo-4600"
       ]
     },
     {
@@ -2095,14 +2108,14 @@
       "id": "leafcutter/work-dashboard",
       "type": "flow",
       "title": "Follow and answer workflow runs in the Atlas work dashboard",
-      "summary": "Stage 1 follows every workflow run read-only, Stage 2 answers what runs ask, Stage 3 adds cost, controls and blueprints.",
+      "summary": "Stage 1 follows runs, Stage 2 answers them, Stage 3 adds cost and controls, Stage 4 gives input and sends work back.",
       "kind": "user",
       "source": "mock",
       "component": "ux-prototyping",
       "path": "flows/leafcutter/work-dashboard.flow.json",
       "status": "active",
       "readiness": "draft",
-      "version": 2,
+      "version": 4,
       "entities": [
         "WorkflowRun",
         "RunGraphLevel",
@@ -2132,15 +2145,88 @@
         "pause-resume-archive",
         "priority-preview",
         "blueprints",
-        "staged-delivery"
+        "staged-delivery",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "agent-questions"
+      ],
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 3,
+        "not_started": 45,
+        "total": 48,
+        "asof": "2026-12-25"
+      }
+    },
+    {
+      "id": "leafcutter/give-feedback-in-a-run",
+      "type": "flow",
+      "title": "Give a run input, send work back, and let agents ask each other",
+      "summary": "Give a LangGraph run input at any time, send work back to an earlier step, and let agents ask each other.",
+      "kind": "user",
+      "source": "real",
+      "component": "decision-kernel",
+      "path": "flows/leafcutter/give-feedback-in-a-run.flow.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 3,
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "mock_data_ref": "leafcutter/run-feedback",
+      "tags": [
+        "langgraph",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "redo",
+        "retest",
+        "agent-questions",
+        "round-limit",
+        "terminal"
       ],
       "impl_summary": {
         "done": 0,
         "in_progress": 0,
-        "not_started": 42,
-        "total": 42,
-        "asof": "2026-12-24"
+        "not_started": 34,
+        "total": 34,
+        "asof": "2026-12-25"
       }
+    },
+    {
+      "id": "leafcutter/run-feedback",
+      "type": "mock_data",
+      "title": "Input, send-backs and agent questions in a run",
+      "summary": "The canonical dataset for feedback in LangGraph runs: input given at any time, work sent back to an earlier step with everything after it redone or checked again, and agents asking each other with a limit on rounds. Each run also says what the terminal, Atlas and a chat session may offer at that moment.",
+      "component": "decision-kernel",
+      "path": "mock-data/leafcutter/run-feedback.mock.json",
+      "status": "active",
+      "readiness": "draft",
+      "version": 4,
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "tags": [
+        "langgraph",
+        "run-feedback",
+        "run-input",
+        "send-back",
+        "redo",
+        "retest",
+        "agent-questions",
+        "round-limit",
+        "atlas",
+        "terminal",
+        "dk-900",
+        "bo-4600"
+      ]
     }
   ],
   "by_component": {
@@ -2179,6 +2265,7 @@
     "decision-kernel": {
       "flows": [
         "leafcutter/ba-lint-correction",
+        "leafcutter/give-feedback-in-a-run",
         "leafcutter/standalone-agent-cli",
         "leafcutter/standalone-agent-execution",
         "leafcutter/standalone-agent-wrapper",
@@ -2188,6 +2275,7 @@
       ],
       "mock_data": [
         "leafcutter/ba-lint-subgraph",
+        "leafcutter/run-feedback",
         "leafcutter/standalone-agent-runner"
       ],
       "mockups": []
@@ -2308,6 +2396,16 @@
         "decision-kernel": "leafcutter/ba-lint-subgraph"
       },
       "flows": {}
+    },
+    "AgentExchange": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
     },
     "BaLintRound": {
       "canonical_mock_data": {
@@ -2753,6 +2851,16 @@
         ]
       }
     },
+    "RunFeedbackView": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
+        ]
+      }
+    },
     "RunGraphLevel": {
       "canonical_mock_data": {
         "ux-prototyping": "leafcutter/work-hub"
@@ -2770,6 +2878,16 @@
       "flows": {
         "ux-prototyping": [
           "leafcutter/work-dashboard"
+        ]
+      }
+    },
+    "RunInput": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
         ]
       }
     },
@@ -2835,6 +2953,16 @@
         ],
         "build-pipeline": [
           "leafcutter/how-acs-are-built"
+        ]
+      }
+    },
+    "WorkHandback": {
+      "canonical_mock_data": {
+        "decision-kernel": "leafcutter/run-feedback"
+      },
+      "flows": {
+        "decision-kernel": [
+          "leafcutter/give-feedback-in-a-run"
         ]
       }
     },
@@ -3292,6 +3420,28 @@
       "expands": [],
       "parents": []
     },
+    "leafcutter/give-feedback-in-a-run": {
+      "component": "decision-kernel",
+      "level": "journey",
+      "entities": [
+        "RunFeedbackView",
+        "RunInput",
+        "WorkHandback",
+        "AgentExchange"
+      ],
+      "mock_data_ref": "leafcutter/run-feedback",
+      "path": "flows/leafcutter/give-feedback-in-a-run.flow.json",
+      "impl_status": "not_started",
+      "impl_summary": {
+        "done": 0,
+        "in_progress": 0,
+        "not_started": 34,
+        "total": 34,
+        "asof": "2026-12-25"
+      },
+      "expands": [],
+      "parents": []
+    },
     "leafcutter/how-acs-are-built": {
       "component": "build-pipeline",
       "level": "pipeline",
@@ -3683,13 +3833,13 @@
       ],
       "mock_data_ref": "leafcutter/work-hub",
       "path": "flows/leafcutter/work-dashboard.flow.json",
-      "impl_status": "not_started",
+      "impl_status": "in_progress",
       "impl_summary": {
         "done": 0,
-        "in_progress": 0,
-        "not_started": 42,
-        "total": 42,
-        "asof": "2026-12-24"
+        "in_progress": 3,
+        "not_started": 45,
+        "total": 48,
+        "asof": "2026-12-25"
       },
       "expands": [],
       "parents": []
@@ -7857,6 +8007,49 @@
         "asof": "2026-12-24"
       }
     ],
+    "BO-4600i-1-vii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "open-hub-inbox",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-26"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "submit-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem",
+          "WorkflowRun"
+        ],
+        "source": "mock",
+        "asof": "2026-12-26"
+      },
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "work-on-item",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-hub-item",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "HumanItem"
+        ],
+        "source": "mock",
+        "asof": "2026-12-26"
+      }
+    ],
     "BO-4700a-1": [
       {
         "flow": "leafcutter/work-dashboard",
@@ -8587,6 +8780,116 @@
         "asof": "2026-12-24"
       }
     ],
+    "BO-4700f-1": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "give-run-input",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-1-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "feedback-not-offered",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunFeedbackView"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-1-ii": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "give-run-input",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-2": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "send-run-work-back",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-2-i": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "feedback-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunInput",
+          "WorkHandback"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-3": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "follow-send-back",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
+    "BO-4700f-4": [
+      {
+        "flow": "leafcutter/work-dashboard",
+        "node": "read-agent-questions",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": "work-run-detail",
+        "mock_data": "leafcutter/work-hub",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "mock",
+        "asof": "2026-12-25"
+      }
+    ],
     "BO-530-1": [
       {
         "flow": "leafcutter/how-acs-are-built",
@@ -8808,6 +9111,605 @@
         ],
         "source": "real",
         "asof": "2026-07-20"
+      }
+    ],
+    "DK-1200a-1": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "read-what-is-possible",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-2": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "give-input",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      },
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "record-input",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-2-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-2-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-while-paused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-2-iii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-is-no-approval",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-2-iv": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-from-agent",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-3": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "start-step-with-input",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-3-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-for-later-step",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-3-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-too-large",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200a-3-iii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "input-not-used",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunInput"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-1": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "record-send-back",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      },
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "send-back",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-1-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "send-back-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-1-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "send-back-refused",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-2": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-step",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      },
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "reopen-later-work",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-2-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "approval-asked-again",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-3": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-later-steps",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      },
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "settle-send-back",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-3-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-later-steps",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-3-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "redo-later-steps",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "agent-sends-back",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "later-step-sends-back-again",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "agent-sends-back",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4-iii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "send-back-limit",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200b-4-iv": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "agent-sends-back",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200c-1": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "write-new-tests",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200c-2": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "check-new-tests-fail",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200c-2-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "new-tests-already-pass",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "RunFeedbackView",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-1": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "ask-agent",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      },
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "deliver-question",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-1-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "question-not-deliverable",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange",
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-2": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "answer-question",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-2-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "answer-interrupted",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange",
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-2-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "answer-changes-work",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange",
+          "WorkHandback"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-3": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "continue-with-answer",
+        "node_kind": "step",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-3-i": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "ask-again",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
+      }
+    ],
+    "DK-1200d-3-ii": [
+      {
+        "flow": "leafcutter/give-feedback-in-a-run",
+        "node": "question-limit",
+        "node_kind": "branch",
+        "flow_kind": "user",
+        "screen": null,
+        "mock_data": "leafcutter/run-feedback",
+        "entities": [
+          "AgentExchange",
+          "RunFeedbackView"
+        ],
+        "source": "real",
+        "asof": "2026-12-25"
       }
     ],
     "DK-300a-1": [

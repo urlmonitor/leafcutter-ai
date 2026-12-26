@@ -82,25 +82,15 @@ const CODER_SCHEMA = {
   },
 };
 
-const COMMIT_SCHEMA = {
+// The one shape of an ok/error step reply; `extra` names what a step adds to it.
+const okErrorSchema = (extra) => ({
   type: "object",
   required: ["status"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    branch: { type: "string" },
-    message: { type: "string" },
-  },
-};
-
-const PR_SCHEMA = {
-  type: "object",
-  required: ["status"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    pr_url: { type: "string" },
-    message: { type: "string" },
-  },
-};
+  properties: { status: { type: "string", enum: ["ok", "error"] }, message: { type: "string" }, ...extra },
+});
+// ACD-600c-3: `parents` is mark_done's own answer about the parents it closed or left open.
+const COMMIT_SCHEMA = okErrorSchema({ branch: { type: "string" }, parents: { type: "object" } });
+const PR_SCHEMA = okErrorSchema({ pr_url: { type: "string" } });
 
 // BO-2400c-1-iii (KI-BO-019): `bundle` is the ONLY field accepted as content; `bytes`/`location`
 // only build an honest halt message when `bundle` is a reference, never threaded to dispatches.
@@ -336,14 +326,8 @@ const REVIEW_SCHEMA = {
 };
 
 const CHANGELOG_SCHEMA = {
-  type: "object",
+  ...okErrorSchema({ entry_added: { type: "boolean" }, entry_path: { type: ["string", "null"] } }),
   required: ["status", "entry_added"],
-  properties: {
-    status: { type: "string", enum: ["ok", "error"] },
-    entry_added: { type: "boolean" },
-    entry_path: { type: ["string", "null"] },
-    message: { type: "string" },
-  },
 };
 
 // BO-2400f-10-ii: the release dispatches MUST carry a schema. Without one the
@@ -357,6 +341,8 @@ const RELEASE_SCHEMA = {
   required: ["released"],
   properties: {
     released: { type: "array", items: { type: "string" } },
+    // ACD-600c-3-i: what release says about the parents mark_done had closed.
+    restored_parents: { type: "array" }, unrestored_parents: { type: "array", items: { type: "string" } }, restore_error: { type: ["string", "null"] },
     message: { type: "string" },
   },
 };
@@ -477,6 +463,12 @@ function buildReleaseOutcomeFields(releaseReply, claimedIds, executorAgentType) 
       ? reply.released
       : null;
 
+  // ACD-600c-3-i: a parent left done over a child that is todo again must reach the operator.
+  var stuckParents = reply && Array.isArray(reply.unrestored_parents) ? reply.unrestored_parents : [];
+  var restoreError = (reply && reply.restore_error) || null;
+  var stuckNote = (stuckParents.length === 0 ? "" : ` Closed parents not put back: ${stuckParents.join(", ")}.`) +
+    (restoreError === null ? "" : ` Check the parents by hand: ${restoreError}.`);
+
   if (releasedIds !== null) {
     var unreleasedOnSuccess = claimed.filter(
       (id) => releasedIds.indexOf(id) === -1
@@ -488,13 +480,15 @@ function buildReleaseOutcomeFields(releaseReply, claimedIds, executorAgentType) 
         unreleased_ac_ids: unreleasedOnSuccess,
         release_executor: executorAgentType,
         release_error: null,
+        ...(stuckParents.length === 0 ? {} : { unrestored_parents: stuckParents }),
+        ...(restoreError === null ? {} : { restore_error: restoreError }),
       },
       note:
-        unreleasedOnSuccess.length === 0
+        (unreleasedOnSuccess.length === 0
           ? `Release: succeeded — ${releasedIds.join(", ") || "(none claimed)"} returned to todo.`
           : `Release: partially succeeded — ${releasedIds.join(", ")} returned to todo; ` +
             `${unreleasedOnSuccess.join(", ")} left at in_progress; a later run aimed at ` +
-            `those ids will be refused while they remain in_progress.`,
+            `those ids will be refused while they remain in_progress.`) + stuckNote,
     };
   }
 
@@ -522,7 +516,7 @@ async function releaseClaimed(why, label, phaseName, claimedIds, releaseCommand,
   const releaseReply = await agent(
     `You are the release-phase agent. ${why}\n\n` +
     `${verb || "Release"} all claimed ACs back to todo by running this single Bash command:\n   ${releaseCommand}\n\n` +
-    `Return {"released":[...]} from stdout. Ignore non-zero exit (best-effort release).`,
+    `Return the JSON object from stdout with every key: {"released":[...], "restored_parents":[...], "unrestored_parents":[...], "restore_error":null}. Ignore non-zero exit (best-effort release).`,
     { agentType: RELEASE_EXECUTOR_AGENT_TYPE, schema: RELEASE_SCHEMA, label: label, ...(phaseName ? { phase: phaseName } : {}) }
   );
   return buildReleaseOutcomeFields(releaseReply, claimedIds, RELEASE_EXECUTOR_AGENT_TYPE);
@@ -834,6 +828,11 @@ const gateScript = `"${worktreePath}/{{config.output_root}}/scripts/build_orches
 // null target.
 const declinedStepTarget = { workspace: worktreePath, branch, ac_id: targetAc };
 
+// The one request shape of a command step (BO-2400f-5-i): the runner is asked to run `command` in this run's
+// workspace; the step it names is the dispatch's own label.
+const commandStep = (command, opts) =>
+  agent(JSON.stringify({ step: opts.label, command, target: declinedStepTarget }), { agentType: "command-step-runner", ...opts });
+
 // Phase 2 — Resolve the connected build set (BO-2400f-1/f-2)
 
 phase("Resolve");
@@ -857,19 +856,7 @@ const structuralParentExcluded =
 // BO-4300a-1-ia: the resolver is a command step -- one command-step-runner dispatch (BO-2400f-5-i, the same
 // executor and request shape as the claim step) whose reply must be a result before any field of it is read.
 // A decline, prose, no answer, or a reply without an exit status ends the run quoting what came back.
-const resolverRaw = (await agent(
-  JSON.stringify({
-    step: "resolve-connected",
-    command: selectConnectedInvocation,
-    target: { workspace: worktreePath, branch, ac_id: targetAc },
-  }),
-  {
-    agentType: "command-step-runner",
-    schema: SHELL_REPLY_SCHEMA,
-    label: "resolve-connected",
-    phase: "Resolve",
-  }
-));
+const resolverRaw = await commandStep(selectConnectedInvocation, { schema: SHELL_REPLY_SCHEMA, label: "resolve-connected", phase: "Resolve" });
 
 // BO-2400f-5-iii (re-applied on the maker-era command step): a decline is classified BEFORE the reply is read as a
 // result, so it halts as a declined step and is never read as an empty connected set.
@@ -880,6 +867,7 @@ if (resolverStepClassification.kind === "declined") {
   return buildDeclinedStepHalt("resolve-connected", "command-step-runner", resolverStepClassification.reason, declinedStepTarget, "resolve");
 }
 const resolverReply = shellStepReply(resolverRaw, "resolve-connected");
+const resolveHaltFields = { failing_phase: "resolve", worktree_path: worktreePath, branch, classification: "halt" };
 
 if (!resolverReply.ok) {
   return {
@@ -887,10 +875,7 @@ if (!resolverReply.ok) {
     message:
       `Resolver step for ${targetAc} gave no usable result: ${resolverReply.reason}. ` +
       `Received: ${resolverReply.received}. Nothing was dispatched after it.`,
-    failing_phase: "resolve",
-    worktree_path: worktreePath,
-    branch,
-    classification: "halt",
+    ...resolveHaltFields,
   };
 }
 
@@ -921,11 +906,8 @@ if (resolverMsg) {
       `Resolver could not resolve the connected build set for ${targetAc} — ` +
       `this is a failure, not an empty set. Check that ${targetAc} exists on origin/main. ` +
       `Resolver said: ${resolverMsg}`,
-    failing_phase: "resolve",
-    worktree_path: worktreePath,
-    branch,
     ac_store_root: acStoreRoot,
-    classification: "halt",
+    ...resolveHaltFields,
   };
 }
 
@@ -1015,10 +997,8 @@ if (producibilityStepClassification.kind === "declined") {
 // default-true, no `|| true` (BO-2400f-12).
 const producibilityVerdictReadable =
   !!producibilityResult && typeof producibilityResult.producible === "boolean";
-const unproducibleMembers =
-  producibilityResult && Array.isArray(producibilityResult.unproducible)
-    ? producibilityResult.unproducible
-    : [];
+const listIn = (reply, key) => (reply && Array.isArray(reply[key]) ? reply[key] : []);
+const unproducibleMembers = listIn(producibilityResult, "unproducible");
 
 if (!producibilityVerdictReadable) {
   // No claim was ever taken at this point, so nothing may be released
@@ -1147,19 +1127,7 @@ function interpretClaimRunnerReply(reply) {
   return parsed;
 }
 
-const claimRunnerReply = await agent(
-  JSON.stringify({
-    step: "claim-connected",
-    command: claimInvocation,
-    target: { workspace: worktreePath, branch, ac_id: targetAc },
-  }),
-  {
-    agentType: CLAIM_EXECUTOR_AGENT_TYPE,
-    schema: CLAIM_RUNNER_SCHEMA,
-    label: "claim-connected",
-    phase: "Resolve",
-  }
-);
+const claimRunnerReply = await commandStep(claimInvocation, { schema: CLAIM_RUNNER_SCHEMA, label: "claim-connected", phase: "Resolve" });
 // BO-2400f-5-iii: the claim runs on command-step-runner, so the RAW runner reply
 // is classified as a command step BEFORE interpretClaimRunnerReply reads it.
 // classifyStepReply alone decides declined versus failed versus result;
@@ -1507,10 +1475,7 @@ if (reviewDecline) return reviewDecline;
 const reviewVerdictUsable = !!(
   reviewResult && reviewResult.verdict_obtained === true
 );
-const reviewHighFindings =
-  reviewResult && Array.isArray(reviewResult.high_findings)
-    ? reviewResult.high_findings
-    : [];
+const reviewHighFindings = listIn(reviewResult, "high_findings");
 
 if (!reviewVerdictUsable) {
   return await haltReleased("No usable review verdict was obtained before commit.", "release-on-review-no-verdict-fail", "Review", {
@@ -1538,10 +1503,7 @@ if (reviewHighFindings.length > 0) {
   });
 }
 
-const reviewMediumFindings =
-  reviewResult && Array.isArray(reviewResult.medium_findings)
-    ? reviewResult.medium_findings
-    : [];
+const reviewMediumFindings = listIn(reviewResult, "medium_findings");
 const reviewLowSuppressedCount =
   (reviewResult && reviewResult.low_suppressed_count) || 0;
 
@@ -1663,7 +1625,7 @@ const wvParseLine = (line) => { try { const out = JSON.parse(line.trim()); retur
 const wvLastJsonObject = (stdout) => String(stdout || "").split(/\r?\n/).reverse().map(wvParseLine).find(Boolean) || null;
 const wvStep = async (label, command) => {
   let reply = null;
-  try { reply = await agent(JSON.stringify({ step: label, command, target: { workspace: worktreePath, branch, ac_id: targetAc } }), { agentType: CLAIM_EXECUTOR_AGENT_TYPE, schema: CLAIM_RUNNER_SCHEMA, label, phase: "Wrong-Version Runs" }); } catch (err) { return { ok: false, error: `dispatch failed: ${String((err && err.message) || err)}` }; }
+  try { reply = await commandStep(command, { schema: CLAIM_RUNNER_SCHEMA, label, phase: "Wrong-Version Runs" }); } catch (err) { return { ok: false, error: `dispatch failed: ${String((err && err.message) || err)}` }; }
   const out = wvLastJsonObject(reply && reply.stdout);
   return out || { ok: false, error: `unparseable reply: ${JSON.stringify(reply)}` };
 };
@@ -1713,7 +1675,7 @@ const commitResult = await agent(
   `Worktree: ${worktreePath}\n` +
   `Branch: ${branch}\n` +
   `Built ACs (dependency order): ${batchIds}\n\n` +
-  `Step 1 — Mark all built ACs done (coverage-gated; single Bash call):\n` +
+  `Step 1 — Mark all built ACs done (coverage-gated; single Bash call, timeout 600000 ms):\n` +
   `   ${markDoneInvocation}\n` +
   `Parse the JSON: { "marked_done": [...], "all_done": <bool>, "stale": [...] }.\n` +
   `If it exits non-zero or all_done is false, STOP and return ` +
@@ -1725,7 +1687,8 @@ const commitResult = await agent(
   `   Every claim in the commit message must be verifiable in the staged diff.\n` +
   `   If a pre-commit hook fails, fix the reported issue and retry once.\n\n` +
   `Return JSON: { "status": "ok", "branch": "${branch}", "message": "<summary>" } ` +
-  `or { "status": "error", "message": "<what failed>" }.`,
+  `or { "status": "error", "message": "<what failed>" }.\n` +
+  `In either reply, add the "parents" object of mark_done's JSON unchanged, under the key "parents".`,
   {
     agentType: "commit",
     schema: COMMIT_SCHEMA,
@@ -1762,6 +1725,9 @@ if (!commitOk) {
   }, { knowledge_routing: knowledgeRouting }, "Roll");
 }
 
+// ACD-600c-3: null means the commit reply did not report them, which is not the same as none.
+const parentFields = { closed_parents: commitResult.parents?.closed ?? null, open_parents: commitResult.parents?.not_closed ?? null };
+
 // Phase 5b — Catch up with origin/main through the shared step (BO-4500d-6-ii): one call, one reading, one halt.
 // Placed after the commit (the step refuses a dirty tree) and before anything is sent to origin.
 phase("Catch-up");
@@ -1769,7 +1735,7 @@ const catchUpMaker = await resolveRepoAnchoredMakerPath("Catch-up", "{{config.ou
 const catchUpScripts = catchUpMaker.ok ? catchUpMaker.path.replace(/\/worktree\.py$/, "") : "";
 const catchUpReply = `${worktreePath}/.git/leafcutter-sync-with-main-reply.json`;
 const catchUpLog = `${worktreePath}/.git/leafcutter-sync-with-main.log`;
-const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...extra });
+const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...parentFields, ...extra });
 const catchUpRun = catchUpMaker.ok ? shellStepReply(await shellStepDispatch(
   `python3 ${makerQuote(catchUpScripts + "/sync_with_main.py")} --workspace ${makerQuote(worktreePath)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`,
   "catch-up-step", "Catch-up"), "the catch-up step") : catchUpMaker;
@@ -1874,6 +1840,7 @@ if (!prResult || prResult.status !== "ok") {
     branch,
     ac_ids: acIds,
     knowledge_routing: knowledgeRouting,
+    ...parentFields,
   };
 }
 
@@ -1903,6 +1870,7 @@ return {
   review_medium_findings: reviewMediumFindings,
   review_low_suppressed_count: reviewLowSuppressedCount,
   knowledge_routing: knowledgeRouting,
+  ...parentFields,
   wrong_version_outcome: wvVerdict.outcome === undefined ? null : wvVerdict.outcome,
   changelog_required: changelogRequired,
   changelog_entry_path:

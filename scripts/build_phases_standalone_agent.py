@@ -70,6 +70,8 @@ _REQUIRED = {
     "kernel/interaction/core.py",
     "kernel/interaction/os_user.py",
     "kernel/graphs/cli.py",
+    # wait and result, which the command surface imports (DK-900e-3, DK-900e-5).
+    *(f"kernel/graphs/following/{name}.py" for name in ("__init__", "look", "result", "wait")),
     "kernel/graphs/record_fields.py",
     # Starting a run in its own process (DK-900e-1).
     "kernel/graphs/routes.py",
@@ -181,6 +183,7 @@ def deploy_files(
 
 
 # DECISION HISTORY
+# 2026-12-25 [DK-900e-3] Ship wait and result with the command that imports them. (#DK-900e-3)
 # 2026-12-25 [DK-900f-1] Ship the answering commands. (#DK-900f-1)
 # 2026-12-25 [DK-900e-1] Ship the route registry and the run's worker. (#DK-900e-1)
 # 2026-12-25 [DK-900g-1] The copy rule moved into deploy_files, shared with the graph-run

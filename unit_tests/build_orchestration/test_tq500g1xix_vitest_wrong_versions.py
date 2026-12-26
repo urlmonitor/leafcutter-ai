@@ -12,8 +12,11 @@ json.dumps. Node is not a dependency of this repository, so ``node_modules/.bin/
 small executable stand-in that reads each spec's it("...") calls, honours --testNamePattern
 against the full name (describe titles + test title, as vitest does) and prints vitest's JSON
 reporter shape: a test whose body expects ``value`` to be N passes when ../widget exports N, a
-test that expects ``true`` always passes, and a spec whose import does not resolve fails to load.
-Every argv it receives is appended to ``argv.jsonl`` beside it.
+test that expects ``true`` always passes, and a spec whose import does not resolve, or whose
+widget does not transform (no ``value = N`` in it), fails to load as it does under vitest.
+Every argv it receives is appended to ``argv.jsonl`` beside the repository (it runs in the
+throwaway copy, TQ-500g-1-xxvii, which is removed after the run). Windows cannot start a script
+without an extension, so there ``.bin/vitest`` is pip's launcher running ``vitest_standin.py``.
 
 BEFORE THE FIX: every declared vitest name came back "declared test not found" (the runner's
 reader scanned .py files only and named no TypeScript test), so the gate stopped "unfinished".
@@ -21,10 +24,14 @@ reader scanned .py files only and named no TypeScript test), so the gate stopped
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import json
+import os
 import stat
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import unit_tests.build_orchestration._tq500f3i_fixtures as fx
@@ -49,7 +56,7 @@ import json, re, sys
 from pathlib import Path
 
 args = sys.argv[1:]
-with open(Path(__file__).with_name("argv.jsonl"), "a", encoding="utf-8") as fh:
+with open(@ARGV_LOG@, "a", encoding="utf-8") as fh:
     fh.write(json.dumps(args) + "\n")
 pattern = args[args.index("--testNamePattern") + 1] if "--testNamePattern" in args else None
 files = [a for a in args if a.endswith((".ts", ".tsx"))]
@@ -61,7 +68,12 @@ for spec in map(Path, files):
         results.append({"name": str(spec), "status": "failed", "assertionResults": [],
                         "message": 'Error: Failed to resolve import "../widget". Does the file exist?'})
         continue
-    value = int(re.search(r"value = (\d+)", module.read_text(encoding="utf-8")).group(1))
+    found = re.search(r"value = (\d+)", module.read_text(encoding="utf-8"))
+    if found is None:
+        results.append({"name": str(spec), "status": "failed", "assertionResults": [],
+                        "message": "Error: Transform failed with 1 error: widget.ts: ERROR: Unexpected \"<<\""})
+        continue
+    value = int(found.group(1))
     suite = (re.search(r'describe\("([^"]+)"', text) or [None, ""])[1]
     tests = []
     for title, body in re.findall(r'it\(["`]([^"`]+)["`], \(\) => \{(.*?)\n  \}\);', text, re.S):
@@ -114,6 +126,27 @@ describe("Widget", () => {
 '''
 
 
+_WINDOWS_MAIN = (
+    "import runpy, sys\nfrom pathlib import Path\n"
+    "runpy.run_path(str(Path(sys.argv[0]).resolve().with_name('vitest_standin.py')), run_name='__main__')\n")
+
+
+def standin_script(work: Path) -> Path:
+    """The Python source of the stand-in vitest of *work*."""
+    return work / "site" / "node_modules" / ".bin" / ("vitest_standin.py" if os.name == "nt" else "vitest")
+
+
+def _windows_launcher() -> bytes:
+    """A real executable for ``.bin/vitest``: pip's vendored launcher, a shebang and a zip that runs the script."""
+    pip = importlib.util.find_spec("pip")
+    assert pip is not None and pip.origin is not None, "pip, whose launcher the stand-in uses, is not installed"
+    stub = Path(pip.origin).parent / "_vendor" / "distlib" / "t64.exe"
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.writestr("__main__.py", _WINDOWS_MAIN)
+    return stub.read_bytes() + f'#!"{sys.executable}"\r\n'.encode() + archive.getvalue()
+
+
 def _build(tmp: Path, test_spec: list[dict], *, runner: bool = True) -> tuple[Path, str]:
     """Repo whose base exports value 1 from site/widget.ts; the work (uncommitted) makes it 2 and adds the spec."""
     base = {".gitignore": "node_modules/\n", "site/package.json": json.dumps({"name": "site"}) + "\n",
@@ -127,7 +160,9 @@ def _build(tmp: Path, test_spec: list[dict], *, runner: bool = True) -> tuple[Pa
     if runner:
         binary = work / "site" / "node_modules" / ".bin" / "vitest"
         binary.parent.mkdir(parents=True, exist_ok=True)
-        binary.write_text(_FAKE_VITEST, encoding="utf-8")
+        standin_script(work).write_text(_FAKE_VITEST.replace("@ARGV_LOG@", repr(str(_argv_log(work)))), encoding="utf-8")
+        if os.name == "nt":
+            binary.write_bytes(_windows_launcher())
         binary.chmod(binary.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return work, base_sha
 
@@ -139,8 +174,12 @@ def _run(work: Path, base_sha: str) -> dict:
     return g1.parse_json(proc)
 
 
+def _argv_log(work: Path) -> Path:
+    return work.parent / "argv.jsonl"
+
+
 def _argv(work: Path) -> list[list[str]]:
-    log = work / "site" / "node_modules" / ".bin" / "argv.jsonl"
+    log = _argv_log(work)
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
 
 

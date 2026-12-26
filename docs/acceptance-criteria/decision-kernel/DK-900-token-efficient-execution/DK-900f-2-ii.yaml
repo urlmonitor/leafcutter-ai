@@ -1,0 +1,294 @@
+id: DK-900f-2-ii
+title: Two processes that change the same run's record at the same moment both find their change in it afterwards
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given planning run gr-plan-0203 is waiting for a person at its "business-analyst" gate and its
+    record names no workspace,
+  When, in case A, two separate processes each add a different workspace to the run at the same
+    moment, one with the branch "ac/run-a" and one with the branch "ac/run-b",
+  And when, in case B, the person cancels the run at the terminal at the same moment as another
+    process adds the workspace with the branch "ac/run-a",
+  Then in case A both changes are accepted and the run's status names both workspaces, each once,
+  And in case B both changes are accepted, and the run's status reads "cancelled", names the
+    person and the channel "terminal" for that change, and names the workspace "ac/run-a",
+  And both results are the same whichever of the two processes finishes last,
+  And a process whose change cannot be entered because the record keeps changing is refused with
+    that reason, is never told that it succeeded, and leaves nothing of its change in the record.
+depends_on:
+- DK-900f-2
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2.yaml
+    relationship: related
+    status: exists
+    relevance: The run list and status every caller reads from the run's record; a lost change makes them wrong for everyone.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/persistence/base.py
+    state: existing
+  - path: kernel/persistence/run_store.py
+    state: existing
+  - path: kernel/persistence/memory.py
+    state: existing
+  - path: kernel/graphs/runtime.py
+    state: existing
+it_requirements:
+  - 'Where it is decided: in the store, inside the same locked step that compares and writes. An accepted compare_and_update stores the larger of the state_revision in the given record and the replaced record''s state_revision plus one, so the number rises with every accepted change and never falls. Reason: one rule in the two stores covers every present and future writer; raising it in each writer is the omission that caused this defect.'
+  - 'The writers do not raise the number for this requirement. The kernel service''s cancel keeps its own plus one and the kernel service keeps passing its graph''s number; both get the stored number they get today as long as theirs is the larger one.'
+  - 'The rule is one shared function used by FileRunStore and MemoryRunStore, and the RunStorePort text states it, so the two stores cannot differ.'
+  - 'Decision runs keep working unchanged: start, resume, cancel, a repeated identical submission and the refusal of a stale submission. After a repeated write without graph progress the number in run.json may be higher than the graph''s own number; no code may require the two to be equal, and answers stay checked against the number in the question, never against run.json.'
+  - 'After a lost comparison a writer reads the record again and decides again from that record whether and what to change; it never sends its first record a second time. Every value that depends on the record is computed inside the attempt. open_run in kernel/graphs/runtime.py breaks this today: it computes the run kind, name, branch and last status change before the attempts start.'
+  - 'Attempts stay bounded. When they are used up, the writer raises the existing contended error, which names the run and says that its record kept changing; no caller turns it into a success, and nothing of the change is in run.json.'
+  - 'Intended exception: _fail in kernel/graphs/worker.py keeps logging a warning, which names the run and the failure and says that the run kept changing, instead of raising the contended error; worker.py is not changed. Reason: _fail only records a failure that is already being reported. Both start paths then refuse with worker_start_failed and the worker process ends with exit code 1, so nobody is told that anything succeeded, nothing of the change is in run.json, and raising here would hide the original error.'
+  - 'update_run stays an unconditional replace for test set-up. No production code calls it today and none may start to; every production change of run.json after its creation goes through compare_and_update.'
+  - 'run.json gets no new field, and records written before this change (graph runs with number 0) load and are changed without a migration.'
+  - 'The proof with two real processes must run and pass on Windows and on Linux. A test that runs on only one operating system does not close this requirement.'
+test_intent:
+  - clause: 'in case A both changes are accepted and the run''s status names both workspaces, each once'
+    needs_test: true
+    reason: 'Two graph-run writers that read the same number both pass today and the later one silently drops the other''s workspace.'
+  - clause: 'in case B both changes are accepted, and the run''s status reads "cancelled", names the person and the channel "terminal" for that change, and names the workspace "ac/run-a"'
+    needs_test: true
+    reason: 'A lost cancel or a lost workspace is the damage this requirement prevents, and the two changes come from different writers.'
+  - clause: 'both results are the same whichever of the two processes finishes last'
+    needs_test: true
+    reason: 'The result depends on which process is last today, so both finishing orders have to be shown.'
+  - clause: 'a process whose change cannot be entered because the record keeps changing is refused with that reason, is never told that it succeeded, and leaves nothing of its change in the record'
+    needs_test: true
+    reason: 'A refusal that reports success or leaves half of a change would hide the loss again.'
+delivers_to:
+  agent: python-coder
+  ac_id: DK-900f-2-iii
+  contract: 'compare_and_update(record, expected_revision) -> bool on both run stores. True: the record is stored and its state_revision is higher than before, whatever number the caller passed in. False: the stored state_revision is not expected_revision, nothing is written and the newer record stays.'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_two_processes_each_add_a_workspace_and_both_are_named_once
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'File test_dk_900f_2_ii_overlap.py plus a helper child module (not a test module; start
+    it like cas_child.py). Deterministic meeting point, no start time and no sleep-based proof: the
+    child wraps FileRunStore.compare_and_update at class level, and on its first call for the run writes
+    <label>.read into a gate folder, waits for <label>.write, calls the real method, writes <label>.wrote
+    (in a finally), waits for <label>.go and returns. Waits are bounded only so a hang fails. Seed gr-plan-0203
+    waiting_human with run_answer._support.Project.seed (install from run_list_support.make_install,
+    set_maker_answer with []). Each of two processes calls runtime.record_workspace with an ok maker
+    answer (own slug, branch ac/run-a or ac/run-b). The parent waits until both have written .read (both
+    have read the same record), releases one writer, waits for its .wrote, then the other. Assert both
+    exit 0 and `status gr-plan-0203` lists exactly the two branches, each once. Compare as a set: list
+    order follows finishing order. Red today: the second write passes the comparison and drops the first
+    workspace.'
+  proves_clause: in case A both changes are accepted and the run's status names both workspaces, each
+    once
+  code_file: kernel/graphs/runtime.py
+  must_catch:
+  - revert the fix
+  - compare_and_update stores max of the given and the stored state_revision without the plus one
+  - after a lost comparison record_workspace sends the record it built first again, with the newly read
+    revision
+- name: test_both_run_stores_raise_the_revision_on_every_accepted_change
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: In the RunStoreContract mixin of test_run_store.py, so it runs for MemoryRunStore and
+    FileRunStore. A record stored with 0 and written with compare_and_update(same number, 0) returns
+    True and reads back with 1; a second writer still holding 0 gets False and nothing changes; a given
+    number larger than stored plus one (7) is stored as 7; a given number smaller than the stored one
+    never lowers it. The existing stale-revision test stays as it is.
+  proves_clause: in case A both changes are accepted and the run's status names both workspaces, each
+    once
+  code_file: kernel/persistence/base.py
+  must_catch:
+  - revert the fix
+  - apply the revision rule in FileRunStore only and leave MemoryRunStore unchanged
+  - store always sets the replaced state_revision plus one, ignoring a larger number from the caller
+  - raise the revision before the comparison, so a stale write is taken
+- name: test_run_json_written_with_number_zero_is_changed_without_a_new_field
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'Write a graph run''s run.json as it exists today (state_revision 0), add a workspace
+    with record_workspace through FileRunStore, read the file back: the number is larger, the workspace
+    is there and the set of JSON keys is the old set plus workspaces only. This one is a compatibility
+    check of the artifact; the number assertion is what is red today.'
+  proves_clause: in case A both changes are accepted and the run's status names both workspaces, each
+    once
+  code_file: kernel/persistence/run_store.py
+- name: test_terminal_cancel_command_and_a_new_workspace_at_once_are_both_in_the_status
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Same gate child as the overlap test. One process runs the real command with real argv,
+    kernel.graphs.cli.main(["cancel", "gr-plan-0203", "--channel", "terminal", "--proof", <proof>],
+    install_root=..., config_dir=...) (proof as Project.proof computes it), the other calls record_workspace
+    for ac/run-a. Both read before either writes; run the order in which the cancel finishes last. Assert
+    both exit 0; `status` reads cancelled, names the workspace ac/run-a and has last_status_change by
+    "person", channel "terminal"; run.json cancel.by is the person''s id and cancel.channel is terminal.
+    Red today: the later write carries the earlier read.'
+  proves_clause: in case B both changes are accepted, and the run's status reads "cancelled", names
+    the person and the channel "terminal" for that change, and names the workspace "ac/run-a"
+  code_file: kernel/graphs/answering/operations.py
+- name: test_adopting_a_run_that_is_cancelled_meanwhile_keeps_the_person_and_channel
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In process, no processes needed. Seed a run.json with name, run_kind, branch and last_status_change
+    all unset, status waiting_human. Wrap compare_and_update so that, before the first call of runtime.open_run,
+    another real write records a cancel by a person on channel terminal (status cancelled, last_status_change
+    by person) and a name. Then let open_run''s write go on. Assert the cancel, the cancelled status,
+    last_status_change (person, terminal) and the other writer''s name are unchanged and run_kind is
+    filled. Red today: open_run computed its values from the first record and its write replaces the
+    cancel.'
+  proves_clause: in case B both changes are accepted, and the run's status reads "cancelled", names
+    the person and the channel "terminal" for that change, and names the workspace "ac/run-a"
+  code_file: kernel/graphs/runtime.py
+  must_catch:
+  - revert the fix
+  - raise the revision in the store but keep open_run computing run_kind, name, branch and last_status_change
+    before the attempts
+- name: test_either_finishing_order_keeps_both_changes
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrize the two-process gate test over both release orders for both cases: (run-a,
+    run-b) and (cancel, workspace). Each parametrization asserts the same end state: the same set of
+    workspaces, or cancelled with person and terminal plus ac/run-a. Do not compare times or list order.
+    Red today in every order: whoever writes last erases the other.'
+  proves_clause: both results are the same whichever of the two processes finishes last
+  code_file: kernel/graphs/runtime.py
+  must_catch:
+  - revert the fix
+  - raise state_revision inside record_workspace only and leave the store and the cancel writer unchanged
+  - raise state_revision inside the cancel writer only and leave the store and record_workspace unchanged
+- name: test_a_writer_whose_record_keeps_changing_is_refused_and_leaves_nothing
+  target_dir: tests/kernel/persistence/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In process. Wrap compare_and_update so that before every attempt of the writer under
+    test another real write of the same record is accepted, passing the record''s own unchanged state_revision
+    (as graph writers do; do not add one in the test, or the test is green today). Stop interfering
+    after 50 writes so an unbounded loop ends. Parametrize over record_workspace, set_run_status and
+    the `cancel` command. Assert the first two raise RunRecordContended with a message naming the run,
+    the cancel command does not exit 0 and does not answer "cancelled" (a raised RunRecordContended
+    is also a refusal), and run.json holds no workspace, the old status and no cancel. Red today: the
+    unchanged number lets the write through.'
+  proves_clause: a process whose change cannot be entered because the record keeps changing is refused
+    with that reason, is never told that it succeeded, and leaves nothing of its change in the record
+  code_file: kernel/graphs/runtime.py
+  must_catch:
+  - revert the fix
+  - return without an error when the attempts are used up
+  - replace the record with update_run after the last lost comparison
+  - retry without a limit until the write is taken
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/persistence/memory.py
+- kernel/graphs/runtime.py
+- tests/kernel/persistence/test_run_store.py
+- tests/kernel/persistence/cas_child.py
+- tests/kernel/persistence/test_fixb_cross_process.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+- tests/kernel/integration/run_answer/conftest.py
+- tests/kernel/integration/run_answer/test_dk_900f_1_iv_cancel.py
+- tests/kernel/run_list_support.py
+- tests/kernel/integration/test_bo_4600f_3_run_workspaces.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/cli.py
+- kernel/graphs/run_control.py
+- kernel/graphs/worker.py
+- kernel/graphs/model_step.py
+- kernel/service_cancel.py
+- kernel/persistence/fsutil.py
+- kernel/graphs/record_fields.py
+- kernel/service.py
+file_findings:
+- file: kernel/persistence/base.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines RunStorePort.compare_and_update, whose contract the criteria change, and RunRecordContended.
+  decision: null
+- file: kernel/persistence/run_store.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: FileRunStore.compare_and_update compares and writes the given record unchanged under the run
+    lock.
+  decision: null
+- file: kernel/persistence/memory.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: MemoryRunStore.compare_and_update implements the same comparison and stores the given number.
+  decision: null
+- file: kernel/graphs/runtime.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: record_workspace, _change_run and open_run are graph-run writers that pass the read revision
+    without raising it.
+  decision: null
+file_findings_opened_files:
+- kernel/persistence/base.py
+- kernel/persistence/run_store.py
+- kernel/persistence/memory.py
+- kernel/graphs/runtime.py
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  USER DECISION 2026-12-25: BrainCandy approved writing this requirement and having it built at
+  once ("Ja, gleich bauen"), with priority high. The approval step sets the readiness.
+
+  WHY UNDER DK-900f-2. DK-900f-2-i keeps a second process from driving a run. The answer command,
+  the cancel command and a continuation still change the record of a run they do not drive; this
+  AC and DK-900f-2-iii cover those writes.
+
+  NOT REPEATED HERE. Two answers to one question: DK-900f-5-i (the ledger) and DK-900f-1-iii (what
+  the person is told). Continuing a run that is still running: DK-900f-2-i.
+
+  FOUND WHILE WRITING (2026-12-25, for the technical planner). The graph-run writers
+  (kernel/graphs/runtime.py, worker.py, model_step.py, answering/operations.py) pass the record's
+  state_revision to compare_and_update, but none of them raises it. Two writers that read the same
+  record therefore both pass the comparison and the later one replaces the earlier one. The kernel
+  service's cancel (kernel/service_cancel.py) does raise it, and the kernel service sets it from its
+  own graph state. DK-1000a-1 plans to use the same number to tell a new stop from an old one.

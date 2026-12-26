@@ -30,6 +30,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import _wvg_limits as limits
+
 _LOG = logging.getLogger("wrong_version_gate")
 PROGRESS_ENV = "LEAFCUTTER_GATE_PROGRESS_FILE"
 EVENTS_ENV = "LEAFCUTTER_GATE_PROGRESS_EVENTS"
@@ -106,6 +108,7 @@ def step(name: str, version: str = "-", limit: float | None = None, announce: bo
     """Be in one step; write its start and end lines unless *announce* is false (the parent process does)."""
     outer = _STATE.step
     _STATE.step = _Step(name, version, time.monotonic(), limit)
+    limits.note(step=name, wrong_version=None, number=None, of=None, test_file=None)
     if announce:
         _emit("start")
     else:
@@ -122,6 +125,7 @@ def each_version(versions: Sequence) -> Iterator:
     """Yield each wrong version inside its own step, named and numbered (``2 of 3``)."""
     for number, version in enumerate(versions, start=1):
         with step("wrong version", f"{version.name} ({number} of {len(versions)})"):
+            limits.note(wrong_version=version.name, number=number, of=len(versions))
             yield version
 
 
@@ -163,6 +167,7 @@ class _Watcher(threading.Thread):
                 self._finished, self._any_finished = time.monotonic(), True
             elif kind == "file" and name != self._announced:
                 self.file = self._announced = name
+                limits.note(test_file=name)
                 _emit("file start", name, self.limit, self._since())
 
     def run(self) -> None:
@@ -220,6 +225,8 @@ def watching(files: Sequence[str], limit: float) -> Iterator[Watched | None]:
     if watched is None:
         yield None
         return
+    if len(files) == 1:
+        limits.note(test_file=files[0])
     try:
         with _watched(files[0] if len(files) == 1 else "-", limit, watched.events):
             yield watched
@@ -234,6 +241,7 @@ def watching_whole_files(files: Sequence[str], limit: float) -> Iterator[None]:
         yield
         return
     label = ", ".join(files)
+    limits.note(test_file=label)
     _emit("file start", label, limit, "not known")
     with _watched(label, limit, None):
         yield
@@ -248,4 +256,5 @@ def watching_whole_files(files: Sequence[str], limit: float) -> Iterator[None]:
 # - 2026-12-24 [python-coder/TQ-500g-1-xxv]: The test run loads a copy of the plugin
 #   from its own temporary folder, and a step can leave its start and end lines to
 #   the parent process (the writer's write step). (#fast-lane/TQ-500g-1-xxv)
+# - 2026-12-25 23:44 [python-coder]: Steps, wrong versions and test files are also recorded for the gate's timed-out answer. (#fast-lane/TQ-500g-1-xxiv)
 # ====================================================================

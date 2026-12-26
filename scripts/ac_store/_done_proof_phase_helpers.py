@@ -59,9 +59,14 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # AC-store status map + shared BO-2500a-1-ii predicate (BP-100n-4-ii-ii
@@ -118,24 +123,39 @@ def _build_ac_status_map(ac_root: Path) -> dict[str, dict]:
                 file=sys.stderr,
             )
             continue
-        if not isinstance(data, dict):
-            continue
-        ac_id = data.get("id")
-        status = data.get("status")
-        if ac_id and status is not None:
-            covered_by = data.get("covered_by")
-            if not isinstance(covered_by, list):
-                covered_by = []
-            status_map[str(ac_id)] = {
-                "id": str(ac_id),  # ACS-900d-4: ac_retirement's self-reference check
-                "status": str(status),
-                "covered_by": [str(child_id) for child_id in covered_by],
-                "test_required": data.get("test_required"),
-                "test_rationale": data.get("test_rationale"),
-                "req_status": data.get("req_status"),  # KI-ACS-016
-                "superseded_by": data.get("superseded_by"),  # KI-ACS-016
-            }
+        entry = _status_entry(data)
+        if entry is not None:
+            status_map[entry["id"]] = entry
     return status_map
+
+
+def _status_entry(data: object) -> dict | None:
+    """Build one status-map entry from a parsed record.
+
+    Args:
+        data: The parsed YAML document.
+
+    Returns:
+        The entry, or ``None`` when the record has no ``id`` or no ``status``.
+    """
+    if not isinstance(data, dict):
+        return None
+    ac_id = data.get("id")
+    status = data.get("status")
+    if not ac_id or status is None:
+        return None
+    covered_by = data.get("covered_by")
+    if not isinstance(covered_by, list):
+        covered_by = []
+    return {
+        "id": str(ac_id),  # ACS-900d-4: ac_retirement's self-reference check
+        "status": str(status),
+        "covered_by": [str(child_id) for child_id in covered_by],
+        "test_required": data.get("test_required"),
+        "test_rationale": data.get("test_rationale"),
+        "req_status": data.get("req_status"),  # KI-ACS-016
+        "superseded_by": data.get("superseded_by"),  # KI-ACS-016
+    }
 
 
 def is_reason_present(reason: object) -> bool:
@@ -384,7 +404,9 @@ def _build_vitest_command(
     return cmd
 
 
-def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
+def _execute_vitest(
+    cmd: list[str], cwd: Path, timeout: float = 120, start: Callable | None = None
+) -> subprocess.CompletedProcess | None:
     """Launch the vitest subprocess and return its completed run.
 
     BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
@@ -393,10 +415,12 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
     Args:
         cmd: The argv list from :func:`_build_vitest_command`.
         cwd: Directory to run the subprocess in.
+        timeout: Time limit of the run in seconds.
+        start: Stand-in for ``subprocess.run`` that starts the process.
 
     Returns:
         The completed subprocess, or ``None`` when the run exceeded its
-        120s timeout (a genuine timeout is reported by the caller as a
+        timeout (a genuine timeout is reported by the caller as a
         fail-closed result, not raised).
 
     Raises:
@@ -408,11 +432,11 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
     from done_proof import JsRunnerUnavailable
 
     try:
-        return subprocess.run(
+        return (start or subprocess.run)(
             cmd,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=timeout,
             cwd=str(cwd),
         )
     except FileNotFoundError as exc:
@@ -425,7 +449,7 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
         ) from exc
     except subprocess.TimeoutExpired as exc:
         print(
-            f"WARNING: done_proof: vitest timed out after 120 s: {exc}",
+            f"WARNING: done_proof: vitest timed out after {timeout:g} s: {exc}",
             file=sys.stderr,
         )
         return None
@@ -491,6 +515,30 @@ def _build_raw_results_from_json(data: dict) -> dict[str, str]:
     return raw_results
 
 
+class VitestOutcomes(dict):
+    """A ``{file: PASSED | FAILED}`` dict that also says which files never reported.
+
+    Equality, iteration and ``.get`` behave as for a plain dict.
+
+    Attributes:
+        unfinished: Files reading FAILED only because vitest reported nothing for
+            them (timeout, crash, unreadable output).
+    """
+
+    def __init__(self, abs_by_original: dict[str, str], raw_results: dict[str, str]) -> None:
+        """Key *raw_results* by the caller's spelling, failing closed on absence.
+
+        Args:
+            abs_by_original: ``{caller's path spelling: absolute path}``.
+            raw_results: ``{absolute path: outcome}`` as vitest reported it.
+        """
+        super().__init__(
+            (original, raw_results.get(absolute, "FAILED"))
+            for original, absolute in abs_by_original.items()
+        )
+        self.unfinished = {o for o, a in abs_by_original.items() if a not in raw_results}
+
+
 # ---------------------------------------------------------------------------
 # verify_done_eligible orchestration layer (BP-100n-4-ii relocation from
 # done_proof.py -- pure move, no behaviour change)
@@ -523,6 +571,7 @@ def _handle_no_direct_tests(
     ac_status_map: dict[str, dict],
     all_tags: list[dict],
     dangling_tags: list[dict],
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Return the verdict for an AC with zero direct covers-tagged tests.
 
@@ -562,6 +611,7 @@ def _handle_no_direct_tests(
             ac_status_map=ac_status_map,
             all_tags=all_tags,
             dangling_tags=dangling_tags,
+            proof_run=proof_run,
         )
     if is_covers_tag_waived(ac_info):
         return {
@@ -618,6 +668,22 @@ def _maybe_reachability_verdict(
     return reachability_verdict
 
 
+def _selection_args(names: tuple[str, ...], *, opted_in: bool) -> list[str]:
+    """Return the pytest argv that narrows a run to *names*.
+
+    Args:
+        names: Function names to select; none means no narrowing.
+        opted_in: Admit ``manual`` tests too (a later ``-m`` wins over addopts).
+
+    Returns:
+        Extra pytest argv entries, or ``[]`` when *names* is empty.
+    """
+    if not names:
+        return []
+    marker = ["-m", "manual or not manual"] if opted_in else []
+    return [*marker, "-k", " or ".join(sorted(set(names)))]
+
+
 def _manual_opt_in_args(linked_functions: tuple[str, ...]) -> list[str]:
     """Return the pytest selection args that opt an AC's linked ``_MANUAL`` tests in.
 
@@ -638,14 +704,13 @@ def _manual_opt_in_args(linked_functions: tuple[str, ...]) -> list[str]:
     Returns:
         Extra pytest argv entries, or ``[]`` when no linked test is manual.
     """
-    names = sorted(set(linked_functions))
-    if not any(name.endswith("_MANUAL") for name in names):
+    if not any(name.endswith("_MANUAL") for name in linked_functions):
         return []
-    return ["-m", "manual or not manual", "-k", " or ".join(names)]
+    return _selection_args(linked_functions, opted_in=True)
 
 
 def _run_python_test_phase(
-    ac_id: str, py_linked: list[dict]
+    ac_id: str, py_linked: list[dict], proof_run: ProofRun | None = None
 ) -> tuple[list[str], list[str], dict[str, str], str | None]:
     """Run pytest on the AC's linked Python tests and classify outcomes.
 
@@ -676,7 +741,8 @@ def _run_python_test_phase(
     if not py_linked:
         return [], [], {}, None
     py_files = list({t["file"] for t in py_linked})
-    pytest_results = _run_pytest_and_parse(py_files, tuple(t["function"] for t in py_linked))
+    run_tests = _run_pytest_and_parse if proof_run is None else proof_run.run_tests
+    pytest_results = run_tests(py_files, tuple(t["function"] for t in py_linked))
     incomplete_reason = _pytest_incomplete_run_reason(ac_id, pytest_results)
     if incomplete_reason is not None:
         return [], [], pytest_results, incomplete_reason
@@ -714,7 +780,7 @@ def _classify_ts_outcomes(
     return ts_passing, ts_failing
 
 
-def _run_ts_test_phase(ts_linked: list[dict]) -> tuple[list[str], list[str]]:
+def _run_ts_test_phase(ts_linked: list[dict], proof_run: ProofRun | None = None) -> tuple[list[str], list[str]]:
     """Run vitest on the AC's linked TS/TSX tests and classify outcomes.
 
     Only invoked when >= 1 linked ``.ts``/``.tsx`` test exists (BO-2500e-2 /
@@ -739,7 +805,8 @@ def _run_ts_test_phase(ts_linked: list[dict]) -> tuple[list[str], list[str]]:
         return [], []
     ts_files_unique = list({t["file"] for t in ts_linked})
     project_dir = _discover_project_dir(ts_files_unique)
-    vitest_results = run_vitest_and_parse(ts_files_unique, project_dir=project_dir)
+    run_tests = run_vitest_and_parse if proof_run is None else proof_run.run_vitest
+    vitest_results = run_tests(ts_files_unique, project_dir=project_dir)
     return _classify_ts_outcomes(ts_linked, vitest_results)
 
 
@@ -813,4 +880,8 @@ def _build_failure_reason(
 # - 2026-10-21 [python-coder/ticket 19]: Added _manual_opt_in_args() (KI-ACS-20261013): done-proof ran an AC's
 #   linked tests under the default -m "not manual", so linked _MANUAL tests were refused as "not run". Now
 #   -m "manual or not manual" plus -k <linked names> runs only the linked ids. (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/19)
+# - 2026-12-25 23:44 [python-coder]: _execute_vitest takes a time limit and a process starter; the defaults are unchanged. (#fast-lane/TQ-500g-1-xxiv)
 # ================================================================================
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added VitestOutcomes, which tells a finished failure from an unfinished run. (#TICKETLESS reason=acd-600c-2-review-fix)
+# - 2026-12-24 20:00 [python-coder]: Added _selection_args, used by _manual_opt_in_args and the run-wide proof. (#TICKETLESS reason=acd-600c-2-second-review-fix)

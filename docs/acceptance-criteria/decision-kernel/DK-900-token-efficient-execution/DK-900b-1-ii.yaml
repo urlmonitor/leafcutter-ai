@@ -14,6 +14,7 @@ roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0311 in which the test writer proposes 3 tests for
     UXP-920a-1 and all 3 of them already pass on the unchanged code,
+  And the run is in its first build, not in a redo after a send-back (DK-1200b-3),
   When the red gate runs,
   Then the red gate fails with the reason all_new_tests_green_at_baseline from the
     fast lane's red-baseline answer, and the verdict is taken from that answer
@@ -93,6 +94,9 @@ amended_by:
   - reason: 'Red-gate example corrected (coordinator, found by the mock-data author, 2026-12-23): the real red gate (fast_lane.py verify_red_baseline, BO-2400a-3-v) passes when at least one new test is red, so "1 of 3 already passes" would pass it. The example is now all 3 new tests already passing at baseline, and the verdict''s reason is the gate''s real code all_new_tests_green_at_baseline wherever the record names it (criteria first and failure-gate clauses, gate it_requirement, test_intent, test_specs, mock relevance); the verdict is still taken from that answer unchanged. First test_spec renamed to test_red_gate_fails_with_all_new_tests_green_at_baseline_taken_unchanged with a reason-substitution must_catch; failure-gate and reachability descriptions updated. gr-build-0311 is being changed the same way in parallel.'
     date: '2026-12-23'
     by: business-analyst
+  - reason: 'User decision, 2026-12-25: criteria limited to a first build, approved word for word, because a redo after a send-back follows DK-1200b-3. One line added to the Given; the outcome clauses, test_intent and proves_clause are unchanged, the first test names the first build.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -113,7 +117,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_900b_1_ii_red_gate_failure.py: stub the fast-lane verify_red_baseline answer (gate_passed false, reason all_new_tests_green_at_baseline) for 3 proposed tests that all pass at baseline; assert the red gate step carries that verdict and reason string unchanged. Compare the stub shape with the real verify_red_baseline return in scripts/build_orchestration/fast_lane.py (the gate passes when at least one new test is red, so 1 of 3 already passing would not fail it)."
+    description: "In test_dk_900b_1_ii_red_gate_failure.py, every test of the file on a run in its first build, without any send-back: stub the fast-lane verify_red_baseline answer (gate_passed false, reason all_new_tests_green_at_baseline) for 3 proposed tests that all pass at baseline; assert the red gate step carries that verdict and reason string unchanged. Compare the stub shape with the real verify_red_baseline return in scripts/build_orchestration/fast_lane.py (the gate passes when at least one new test is red, so 1 of 3 already passing would not fail it)."
     proves_clause: "the red gate fails with the reason all_new_tests_green_at_baseline from the fast lane's red-baseline answer, and the verdict is taken from that answer unchanged"
     code_file: kernel/graphs/build_run.py
     to_be_created: true

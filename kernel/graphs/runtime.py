@@ -12,7 +12,7 @@ ARCHITECTURE: Writes run.json through RunStorePort. Branch and folder are taken 
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 import json
@@ -91,11 +91,13 @@ def record_workspace(
     raise RunRecordContended(run_id)
 
 
-def _change_run(run_store: RunStorePort, run_id: str, changes: Mapping[str, Any]) -> None:
-    """Write `changes` to the run record unless someone else changes it at the same time."""
+def _change_run(
+    run_store: RunStorePort, run_id: str, change: Callable[[RunRecord], Mapping[str, Any]],
+) -> None:
+    """Write what `change` makes of the run record, asking it again after each lost write."""
     for _ in range(_ATTEMPTS):
         record = run_store.get_run(run_id)
-        updated = record.model_copy(update={**changes, "updated_at": utc_now()})
+        updated = record.model_copy(update={**change(record), "updated_at": utc_now()})
         if run_store.compare_and_update(updated, record.state_revision):
             return
     raise RunRecordContended(run_id)
@@ -126,9 +128,8 @@ def open_run(
             run_id=run_id, root_task_id=new_id("task"), run_kind=run_kind, name=name,
             created_at=now, updated_at=now, last_status_change=started_change(now), branch=branch))
     except RunAlreadyExists:
-        record = run_store.get_run(run_id)
         logger.info("adopting the record of run %s", run_id)
-        _change_run(run_store, run_id, {
+        _change_run(run_store, run_id, lambda record: {
             "run_kind": record.run_kind or run_kind, "name": record.name or name,
             "branch": record.branch or branch,
             "last_status_change": record.last_status_change or started_change(now)})
@@ -145,7 +146,7 @@ def set_run_status(
         "last_status_change": StatusChange(by="runner", channel=None, at=utc_now(), why=why)}
     if end_reason is not None:
         changes["end_reason"] = end_reason
-    _change_run(run_store, run_id, changes)
+    _change_run(run_store, run_id, lambda _record: changes)
 
 
 def completed_step(
@@ -303,6 +304,8 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: Adopting a run computes what it fills in from the record of each
+#   attempt, so a cancel written meanwhile is not replaced. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Open a run with its checkpoint, record step runs once, run a
 #   model step once, run a code step and total the usage. (#DK-900d-1)
 # - 2026-12-24 23:00 [python-coder]: Re-exports run_model_step. (#DK-900b-2)

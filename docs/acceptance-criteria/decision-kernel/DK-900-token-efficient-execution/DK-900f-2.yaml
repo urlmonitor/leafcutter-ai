@@ -45,6 +45,7 @@ declared_files:
 it_requirements:
   - Liveness is decided by an exclusive run lock the run's worker holds for its whole life and the operating system releases when the process dies; never by a stored process id alone, a heartbeat age or a timeout.
   - Status of a run whose record says running but whose lock is free reports process_alive false and can_continue true.
+  - '`leafcutter wait` (DK-900e-3) must also end when the process of the run is gone: the record says running but the run lock is free, the same rule as status. Today a wait on a killed run never ends.'
   - Continue starts a new worker that takes the run lock first, loads the checkpoint (thread_id = run id) and resumes from the last saved step; it never creates a new run id or run directory.
   - '"Continue" is ADR-084 Amendment 1 §9.4 resume (`leafcutter resume <run-id>`, the only restart verb, with no --from or other way to choose the restart point). Its order is fixed: first the §9.5 route-fingerprint check (a mismatch refuses by name with the recorded and the installed fingerprint and changes nothing), then worktree ensure, then the interrupted node.'
   - 'The interrupted fifth step is re-run as its next attempt unless its attempt folder <stage>/attempt-<n>/ already holds a result.json with a COMPLETED result, which is adopted without running the step again (ADR-084 Amendment 1 §9.6; a crash with status running and a free lock is the §9.3 crash row).'
@@ -94,9 +95,14 @@ amended_by:
   - reason: 'IT PO closing round (2026-12-23): note added that the resume entry in the command table of DK-900e-2 comes with this record. A note on where existing behaviour is registered, no new behaviour; all other fields and the approval unchanged.'
     date: '2026-12-23'
     by: it-po
+  - reason: 'it_requirement added: `leafcutter wait` also ends when the process of the run is gone, by the same liveness rule as status. A review proved that a wait on a killed run never ends today. Criteria and approval unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
 - DK-900f-2-i
+- DK-900f-2-ii
+- DK-900f-2-iii
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

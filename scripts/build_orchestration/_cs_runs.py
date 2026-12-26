@@ -29,6 +29,7 @@ from pathlib import Path, PurePosixPath
 from typing import IO, cast
 
 import _cs_edits as edits_mod
+import _wvg_limits as limits
 import _wvr_gate as gate_mod
 from _wvr_pytest import NodeSpec, PytestRun, run_selected
 from _wvr_scope import is_test_path
@@ -100,7 +101,7 @@ def _rmtree(path: Path) -> None:
             shutil.rmtree(path, onexc=_chmod_retry)
         else:
             shutil.rmtree(path, onerror=_chmod_retry)
-    except OSError as exc:
+    except (OSError, TypeError) as exc:  # 3.12+ on POSIX reports os.open, which the retry cannot call
         _LOG.warning("the base export %s could not be removed: %s", path, exc)
 
 
@@ -165,7 +166,8 @@ def _run_side(files: list[str], side_root: Path, judge: ProjectPython,
 
     Exit status 5 (no test collected at all, e.g. files holding only fixtures) is a run with nothing in it.
     """
-    run = run_selected([NodeSpec(Path(f), (), side_root) for f in files], judge=judge, import_roots=import_roots)
+    with limits.whole_of_what_is_left():
+        run = run_selected([NodeSpec(Path(f), (), side_root) for f in files], judge=judge, import_roots=import_roots)
     if run.status == "crash" and run.returncode == _NO_TESTS:
         return PytestRun("ran", module_skipped=run.module_skipped)
     return run
@@ -306,4 +308,7 @@ def run_checks(root: Path, base_sha: str, pairs: list[tuple[str, str]], test_roo
 # - 2026-12-09 [python-coder/TQ-500g-3-v]: _rmtree passed onexc=, which only
 #   exists on Python 3.12+; on 3.11 the TypeError escaped and crashed the check.
 #   It now passes onexc where shutil.rmtree has it, else onerror.
+# - 2026-12-25 [python-coder]: _rmtree also catches the TypeError of the retry when 3.12+ reports os.open.
+#   (#fast-lane/TQ-500g-1-xxvii)
+# - 2026-12-25 23:44 [python-coder]: Each sweep side may use all the time the gate has left, not a per-file budget. (#fast-lane/TQ-500g-1-xxiv)
 # ====================================================================

@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 criteria: |
   Given a store with a four-level family in which one finished record leads to three
     closable parents, and a test tree with a passing test for each of its leaves,
@@ -46,6 +46,8 @@ declared_files:
   - path: scripts/ac_store/_done_proof_phase_helpers.py
     state: existing
   - path: scripts/build_phases_ac_store.py
+    state: existing
+  - path: scripts/ac_store/_done_proof_tag_scan.py
     state: existing
 it_requirements:
   - >-
@@ -202,10 +204,9 @@ test_spec:
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
     must_catch:
-      - drop the ac_root condition
-      - drop the test_root condition
-      - drop the eligible condition
-      - the gate always allows
+      - require accepts a proof run built for another AC root
+      - require accepts a proof run built for another test root
+      - mark_ac_done writes although the verdict is not eligible
   - name: test_a_parent_closed_earlier_in_the_run_is_seen_as_done_by_the_next_level
     target_dir: unit_tests/ac_store/
     framework: pytest
@@ -233,12 +234,11 @@ test_spec:
       and its direct children again.'
     proves_clause: the second and third parent are judged with the parents closed before them
       counted as done
-    code_file: scripts/ac_store/parent_rollup.py
+    code_file: scripts/ac_store/_proof_run.py
     to_be_created: true
     convention_test_file: unit_tests/ac_store/test_bp_1100g_3_ii.py
     must_catch:
-      - drop the read-the-direct-children-again-before-writing condition
-      - the gate always allows
+      - refresh_family does not read the direct children again
   - name: test_a_second_family_does_not_add_a_store_scan_or_a_test_tree_scan
     target_dir: unit_tests/ac_store/
     framework: pytest
@@ -339,6 +339,12 @@ file_findings:
     found_in: null
     reason: "It defines the verify_done_eligible wrapper that mark_ac_done calls, which today passes only the two roots on and so must hand proof_run on."
     decision: null
+  - file: scripts/ac_store/_done_proof_tag_scan.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the walk and read of the test tree, which must hand each file's text to the run so no file is read a second time.
+    decision: null
 file_findings_opened_files:
   - scripts/ac_store/_done_proof_composite.py
   - scripts/ac_store/_done_proof_phase_helpers.py
@@ -346,3 +352,4 @@ file_findings_opened_files:
   - scripts/ac_store/mark_ac_done.py
   - scripts/ac_store/test_enforcement.py
   - scripts/build_phases_ac_store.py
+  - scripts/ac_store/_done_proof_tag_scan.py

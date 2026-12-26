@@ -1,6 +1,6 @@
 ---
 title: "Contract-shrinking hook reads git output as UTF-8; a failed read is a hook error, not a crash"
-status: todo
+status: done
 components:
   - commit_guardian
 created: 2026-10-07
@@ -17,7 +17,7 @@ tags:
   - windows
   - pre-commit
   - contract-shrinking
-last_updated: 2026-10-07
+last_updated: 2026-12-25
 files_touched:
   - templates/scripts/commit_guardian/check_contract_shrinking.py
   - templates/scripts/commit_guardian/_authored_change.py
@@ -28,12 +28,12 @@ files_touched:
   - docs/known-issues/commit-guardian.md
 agents:
   status-checker: not_needed
-  test-writer: needed
-  python-coder: needed
-  test-runner: needed
-  pr-reviewer: needed
-  commit: needed
-  pull-request: needed
+  test-writer: not_needed
+  python-coder: not_needed
+  test-runner: not_needed
+  pr-reviewer: not_needed
+  commit: not_needed
+  pull-request: not_needed
 ---
 
 # Contract-shrinking hook reads git output as UTF-8; a failed read is a hook error, not a crash
@@ -44,6 +44,13 @@ read git's output as UTF-8 on every platform, and to report a failed read as a h
 Windows commit whose staged diff holds non-ASCII text gets a verdict, not a traceback.
 
 ## Context
+- **Closed 2026-12-25: built through GE-120e-1-iv and GE-120e-1-v (PR #1634, merge 6b9f37b92).**
+  - AC-2's open choice: an unreadable diff is reported and the commit goes ahead (exit 0).
+  - The tests are `unit_tests/commit_guardian/test_ge_120e_1_iv.py` and `test_ge_120e_1_v.py`, not
+    the file named below. They run the check as a real process under a non-UTF-8 locale instead of
+    patching the subprocess `encoding` parameter (AC-3).
+  - The agent phases are `not_needed`: the work ran through the two ACs, not through this ticket.
+  - The 118 other calls listed below were not part of it. They stay open under KI-CG-20260927.
 - **Observed 2026-10-07.** Committing a large merge into the DK-400 E1 epic branch
   (`epic/abundled-request-that-routing-turns-away-is`) on Windows crashed check-contract-shrinking:
 
@@ -165,10 +172,10 @@ Windows commit whose staged diff holds non-ASCII text gets a verdict, not a trac
   58.
 
 ## Acceptance Criteria
-- [ ] AC-1: Every git call the hook makes decodes git's output as UTF-8 with an explicit `errors=` policy. That is `_git_diff` (:352), `_name_only` (:274) and the `MERGE_HEAD` probe (:311) in `check_contract_shrinking.py`, and `_run_git` in `_authored_change.py` (:204) and `_operation_record.py` (:70). On a cp1252 locale without `PYTHONUTF8`, a staged diff that holds non-ASCII UTF-8, and also bytes that are not valid UTF-8, is read in full and gets a verdict. This holds on an ordinary commit and on a merge commit.
-- [ ] AC-2: A decode or subprocess failure while reading git output is reported as a hook error: one `[contract-shrinking guard]` message that names the git command and the cause. It is never an `AttributeError` or any other traceback. This covers `stdout` coming back `None` (the Windows shape) and `UnicodeDecodeError` raised from `subprocess.run` (the POSIX shape). The PR states whether the error blocks (exit 1, as `_git_diff` does today) or fails open with `OUTCOME_COULD_NOT_CHECK` (exit 0, GE-120a-1), and why.
-- [ ] AC-3: A test feeds the hook, through real git, a staged diff containing non-ASCII UTF-8 under a cp1252 locale. The locale is simulated through the subprocess `encoding` parameter: every `subprocess.run` call that sets `text=True` without an encoding is given `encoding="cp1252"`. The test is red on the current code, on Windows and on Linux.
-- [ ] AC-4: The existing tests stay green: `unit_tests/commit_guardian/test_check_contract_shrinking.py`, `test_contract_shrinking.py`, `test_contract_shrinking_ignores_mentions.py`, `test_ge_119_contract_shrinking_rename_aware.py`, `test_ge_122e_1.py` and `test_ac_limits_merge_scope.py`, and `unit_tests/portability/test_ge_120e_1.py`, `test_ge_120e_1_i.py`, `test_ge_120e_2.py`, `test_ge_120e_2_i.py`, `test_ge_120e_3_ii.py`, `test_ge_120e_4.py` and `test_ge_120e_4_i.py`.
+- [x] AC-1: Every git call the hook makes decodes git's output as UTF-8 with an explicit `errors=` policy. That is `_git_diff` (:352), `_name_only` (:274) and the `MERGE_HEAD` probe (:311) in `check_contract_shrinking.py`, and `_run_git` in `_authored_change.py` (:204) and `_operation_record.py` (:70). On a cp1252 locale without `PYTHONUTF8`, a staged diff that holds non-ASCII UTF-8, and also bytes that are not valid UTF-8, is read in full and gets a verdict. This holds on an ordinary commit and on a merge commit.
+- [x] AC-2: A decode or subprocess failure while reading git output is reported as a hook error: one `[contract-shrinking guard]` message that names the git command and the cause. It is never an `AttributeError` or any other traceback. This covers `stdout` coming back `None` (the Windows shape) and `UnicodeDecodeError` raised from `subprocess.run` (the POSIX shape). The PR states whether the error blocks (exit 1, as `_git_diff` does today) or fails open with `OUTCOME_COULD_NOT_CHECK` (exit 0, GE-120a-1), and why.
+- [x] AC-3: A test feeds the hook, through real git, a staged diff containing non-ASCII UTF-8 under a cp1252 locale. The locale is simulated through the subprocess `encoding` parameter: every `subprocess.run` call that sets `text=True` without an encoding is given `encoding="cp1252"`. The test is red on the current code, on Windows and on Linux.
+- [x] AC-4: The existing tests stay green: `unit_tests/commit_guardian/test_check_contract_shrinking.py`, `test_contract_shrinking.py`, `test_contract_shrinking_ignores_mentions.py`, `test_ge_119_contract_shrinking_rename_aware.py`, `test_ge_122e_1.py` and `test_ac_limits_merge_scope.py`, and `unit_tests/portability/test_ge_120e_1.py`, `test_ge_120e_1_i.py`, `test_ge_120e_2.py`, `test_ge_120e_2_i.py`, `test_ge_120e_3_ii.py`, `test_ge_120e_4.py` and `test_ge_120e_4_i.py`.
 
 ## Test Requirements
 

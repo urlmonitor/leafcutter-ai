@@ -34,7 +34,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import _fl_common  # noqa: F401  (puts scripts/ac_store on sys.path)
+import _wvg_limits as limits
 import _wvg_progress as progress
+import _wvg_tree as tree
 import done_proof_kind_support as kind_support
 from done_proof import _PYTEST_RUN_INCOMPLETE_SENTINEL, _resolve_pytest_timeout_seconds
 from pytest_outcome_reader import parse_pytest_outcomes
@@ -162,9 +164,9 @@ def _child_env(kind_path: str, extra: Extra | list[Extra] | None = None,
     *watched* (TQ-500g-1-xxv) adds only its own folder, which holds the progress plugin and no other module.
     """
     extras = _as_extras(extra)
-    inherited = {k: v for k, v in os.environ.items() if k != progress.PROGRESS_ENV}  # nested runs stay out of it
+    inherited = {k: v for k, v in os.environ.items() if k not in (progress.PROGRESS_ENV, *limits.GATE_ENV)}  # nested runs stay out
     plugin_dir = os.pathsep.join([*(str(p) for p in import_roots), str(Path(kind_support.__file__).resolve().parent)])
-    if extras:
+    if any(module != "_wvr_origin_plugin" for module, _env in extras):
         plugin_dir += os.pathsep + str(Path(__file__).resolve().parent)
     if watched:
         plugin_dir += os.pathsep + watched.folder
@@ -250,12 +252,25 @@ def _shown(file: Path, cwd: Path | None) -> str:
     return path.as_posix()
 
 
+def _require_time(budget: float, names: list[str]) -> None:
+    """Do not start a run for which the gate has no time left.
+
+    Raises:
+        subprocess.TimeoutExpired: When *budget* is used up; a single test file is recorded first.
+    """
+    if budget > 0:
+        return
+    if len(names) == 1:
+        limits.note(test_file=names[0])
+    raise subprocess.TimeoutExpired("pytest", 0)
+
+
 def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None,
                   extra: Extra | list[Extra] | None = None, judge: ProjectPython | None = None,
                   import_roots: tuple[Path, ...] = ()) -> PytestRun:
     """Launch pytest, classify how it ended, and read a finished run."""
     files = sorted({n.file for n in nodes})
-    budget = _resolve_pytest_timeout_seconds(files)
+    budget = limits.run_budget(_resolve_pytest_timeout_seconds(files))
     if judge is None:  # TQ-500f-3-vi: the project's interpreter
         judge = resolve_for_files([Path(cwd, f) if cwd else f for f in files])
     cmd = [*judge.argv, "-m", "pytest", *_PYTEST_FLAGS, "-p", kind_support._KIND_PLUGIN_MODULE_NAME]
@@ -263,13 +278,15 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
     root = cwd if any(Path(n.file).is_absolute() for n in nodes) else None
     names = [_shown(f, cwd) for f in files]
     try:
+        _require_time(budget, names)
         with progress.watching(names, budget) as watched:
             extras = _as_extras(extra)
             cmd.extend(_plugin_flags(extras, watched))
             cmd.extend(n.arg for n in nodes)  # a relative file is relative to the child's cwd, never to this process's
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=budget,
-                                  env=_child_env(kind_path, extras, import_roots, watched), cwd=cwd)
+            proc = tree.run(cmd, capture_output=True, text=True, timeout=budget,
+                            env=_child_env(kind_path, extras, import_roots, watched), cwd=cwd)
     except subprocess.TimeoutExpired:
+        limits.note_cut()
         return PytestRun("timeout", f"pytest exceeded its {budget:.1f}s timeout budget")
     except OSError as exc:
         return PytestRun("crash", f"pytest could not be started: {exc}")
@@ -315,3 +332,5 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
 # - 2026-12-24 07:00 [python-coder]: Each run is watched for progress lines; the progress file is kept from the test child. (#fast-lane/TQ-500g-1-xxv)
 # - 2026-12-24 [python-coder]: The progress plugin no longer puts this folder on the test child's import path. (#fast-lane/TQ-500g-1-xxv)
 # ====================================================================
+# - 2026-12-24 [python-coder]: The origin plugin alone does not put this folder on the test child's import path. (#fast-lane/TQ-500g-1-xxvii)
+# - 2026-12-25 23:44 [python-coder]: A run's limit fits inside the gate's deadline and its whole process tree is stopped. (#fast-lane/TQ-500g-1-xxiv)

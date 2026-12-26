@@ -50,6 +50,9 @@ DECISION HISTORY:
     have caught this gap on its own, and is what prevents a future sibling
     reference from silently reproducing this same defect.
     (#TICKETLESS reason=acs-900d-4-ac-driven-no-ticket-file)
+  - 2026-12-24 12:00 [python-coder]: ACD-600c-1: added parent_rollup.py and close_finished_parents.py to the map. (#TICKETLESS reason=acd-600c-1-ac-driven-no-ticket-file)
+  - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: added _proof_run.py to the map. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+  - 2026-12-24 23:00 [python-coder]: ACD-600c-5: added find_closable_parents.py to the map. (#TICKETLESS reason=acd-600c-5-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -135,6 +138,10 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_gtfa_tests_section.py",       "_gtfa_tests_section.py"),
     ("scripts/ac_store/ac_prioritizer.py",            "ac_prioritizer.py"),
     ("scripts/ac_store/mark_ac_done.py",              "mark_ac_done.py"),
+    ("scripts/ac_store/parent_rollup.py", "parent_rollup.py"),  # ACD-600c-1
+    ("scripts/ac_store/_proof_run.py", "_proof_run.py"),  # ACD-600c-2-i: imported by parent_rollup
+    ("scripts/ac_store/close_finished_parents.py", "close_finished_parents.py"),
+    ("scripts/ac_store/find_closable_parents.py", "find_closable_parents.py"),  # ACD-600c-5
     ("scripts/ac_store/scan_ac_orphans.py",           "scan_ac_orphans.py"),
     # done_proof.py backs the check_done_proof commit-guardian hook and the
     # fast-lane green+coverage gate; it MUST deploy or the (required) CI

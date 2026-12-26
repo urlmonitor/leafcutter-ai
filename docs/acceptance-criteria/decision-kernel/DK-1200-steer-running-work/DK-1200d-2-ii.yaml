@@ -1,0 +1,151 @@
+id: DK-1200d-2-ii
+title: "If the answer means that finished work must change, the work goes back as a normal send-back"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the test writer answers the coder in gr-build-0330 that its own test is wrong,
+  When the coder has read the answer,
+  Then the coder sends the work back to the test writer, and neither of them has changed the test in
+    passing,
+  And every step after the test writer runs again as after any send-back,
+  And this send-back is round 1 of 3 of the send-backs on this matter, whatever number of questions came
+    before it.
+depends_on:
+  - DK-1200d-2
+  - DK-1200b-4
+  - DK-1200b-4-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node answer-changes-work."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.7 and 10.8."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/feedback/questions.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/rounds.py
+    state: to_be_created
+it_requirements:
+  - The asker sends the work back by the way of DK-1200b-4 when it goes on after the answer; there is no second
+    kind of send-back. Whether new tests must fail first follows DK-1200b-3-i and DK-1200c-2.
+  - The send-back names the exchange it came from (handback_id and exchange_id in the shared example data).
+  - The counts of questions and send-backs stay separate.
+test_intent:
+  - clause: the coder sends the work back to the test writer, and neither of them has changed the test in passing
+    needs_test: true
+    reason: A change in passing would skip the tests that depend on it.
+  - clause: every step after the test writer runs again as after any send-back
+    needs_test: true
+    reason: The way must be the full one.
+  - clause: this send-back is round 1 of 3 of the send-backs on this matter, whatever number of questions came
+      before it
+    needs_test: true
+    reason: The two counts are easily mixed because they concern the same matter.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_answer_that_needs_changed_work_goes_back_as_an_ordinary_send_back
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_2_ii_answer_sends_back.py: Relies on the send-back field of the coder output
+    and its status record (DK-1200b-4, group 3); use the names that record''s design fixes, plus the exchange
+    id. Turns: coder asks; test writer answers ''my test is wrong''; the coder''s next turn sends the work back
+    to the test writer naming the exchange and also lists unit_tests/test_x.py as changed. Until the test writer''s
+    second assignment starts, unit_tests/test_x.py is byte-identical to its first draft; the entry in status[''feedback''][''handbacks'']
+    has sent_by agent, role python-coder and exchange_id of the exchange, and that entry of status[''feedback''][''exchanges'']
+    names the handback_id.'
+  proves_clause: the coder sends the work back to the test writer, and neither of them has changed the test in
+    passing
+  code_file: kernel/graphs/feedback/questions.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - let the answering test writer rewrite the test while it answers
+  - apply the files named beside a send-back
+  - handle it as a second kind of send-back that skips the recorded WorkHandback
+- name: test_answer_that_needs_changed_work_goes_back_as_an_ordinary_send_back
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_2_ii_answer_sends_back.py: Same function, run from the installed copy through
+    a new run_feedback/_driver.py tests kind, read back by a separate status process: after the send-back write_failing_tests,
+    red_gate, implement, green_gate and every later step each have a new record in route order, and status[''feedback''][''steps'']
+    shows passes 2 for write_failing_tests and no step left to_be_redone.'
+  proves_clause: every step after the test writer runs again as after any send-back
+  code_file: kernel/graphs/feedback/questions.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_send_back_after_two_questions_is_round_1_of_the_send_backs
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In test_dk_1200d_2_ii_answer_sends_back.py: The coder asks twice about the same test (second continues
+    the first) and then sends back: the entry in status[''feedback''][''handbacks''] shows round 1, round_limit
+    3, while the exchange still shows rounds 1 and 2.'
+  proves_clause: this send-back is round 1 of 3 of the send-backs on this matter, whatever number of questions
+    came before it
+  code_file: kernel/graphs/feedback/rounds.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - count the question rounds into the send-back round
+  - add the send-back as a third round of the exchange
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/graph.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: answer-changes-work
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

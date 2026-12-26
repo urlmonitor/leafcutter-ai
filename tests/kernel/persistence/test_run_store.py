@@ -139,6 +139,27 @@ class RunStoreContract(_Base):
             with self.assertRaises(RunStoreCorrupt):
                 store.list_interactions(RUN)
 
+    def test_both_run_stores_raise_the_revision_on_every_accepted_change(self) -> None:
+        # covers: DK-900f-2-ii
+        # angle: discrimination
+        store = self.make_store()
+        store.create_run(_record())
+        first = store.get_run(RUN)
+        second = store.get_run(RUN)
+        named = first.model_copy(update={"name": "first"})
+        self.assertTrue(store.compare_and_update(named, first.state_revision))
+        self.assertEqual(store.get_run(RUN).state_revision, 1)
+        late = second.model_copy(update={"name": "second"})
+        self.assertFalse(store.compare_and_update(late, second.state_revision))
+        self.assertEqual((store.get_run(RUN).name, store.get_run(RUN).state_revision),
+                         ("first", 1))
+        # (number passed in, number expected to be stored): larger is kept, never lowered
+        for given, stored in ((7, 7), (2, 8)):
+            current = store.get_run(RUN)
+            changed = current.model_copy(update={"state_revision": given})
+            self.assertTrue(store.compare_and_update(changed, current.state_revision))
+            self.assertEqual(store.get_run(RUN).state_revision, stored)
+
 
 class TestMemoryRunStoreContract(RunStoreContract, unittest.TestCase):
     """The memory double satisfies the shared contract."""

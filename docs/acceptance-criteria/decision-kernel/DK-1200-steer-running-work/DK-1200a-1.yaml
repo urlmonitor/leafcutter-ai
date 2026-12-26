@@ -1,0 +1,366 @@
+id: DK-1200a-1
+title: "A run's status says whether input and sending back are possible now, for which steps, and if not, why and from when"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given three build runs: gr-build-0321, whose test writer and coder steps have finished, whose review
+    is running and to which nothing has been sent back; gr-build-0324, whose test writer is working again on work sent back to it;
+    and gr-build-0332, which is completed,
+  When the terminal, Atlas and an agent session each ask the run command for the status of the three
+    runs,
+  Then gr-build-0321 says that input is possible and that work can be sent back to exactly two steps:
+    the test writer and the coder,
+  And gr-build-0324 says that input is possible, that sending back is not, because the test writer
+    has not finished the work it got back, and that it is possible again once the test writer has
+    finished,
+  And gr-build-0332 says that neither is possible, because the run has ended,
+  And all three callers get the same answer.
+depends_on:
+  - DK-1200a
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node read-what-is-possible."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.3 (when a send-back is refused)."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/steps.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: kernel/graphs/feedback/records.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+    state: existing
+  - path: docs/product-truth/schemas/run-feedback-view.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/run-feedback-handback.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/run-feedback-exchange.schema.json
+    state: existing
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    state: existing
+  - path: docs/product-truth/mockups/leafcutter/work-hub.html
+    state: existing
+it_requirements:
+  - One place decides what is possible in a run, why something is not possible and when it is possible again.
+    The status, the refusals of both commands and Atlas read this one decision.
+  - 'This record alone defines the field feedback of the status; every other record refers to it. It holds offers,
+    steps, inputs, handbacks and exchanges. offers.give_input and offers.send_back have the same form {enabled
+    bool, target_step_ids string[], disabled_reason {code, text}|null}: for give_input the targets are the agent
+    steps still to come, never the running one; for send_back they are the finished agent steps. steps lists {id,
+    label, actor_kind, role|null, status, passes} in run order. inputs, handbacks and exchanges list RunInput,
+    WorkHandback and AgentExchange records with the field names of docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+    (version 4) and are empty lists without records. Step ids are the node names of the graph. Where the sample
+    data differs, this record holds. Existing status fields keep their names and meaning.'
+  - Which steps of a route are agent steps with work of their own, and in which order the steps come, is declared
+    once per route. A code step or a person gate is never a target.
+  - The run records steps only when they end. Which step is running must become readable without guessing from
+    the log; a step is never called finished because it was started.
+  - The state "the test writer has not finished the work it got back" can be proven with a stored record in the
+    shared format. This record must not wait for DK-1200b-2.
+  - Reading a status changes nothing in the run and works without LangGraph being importable, as today.
+  - New kernel code goes into the package kernel/graphs/feedback, because kernel/graphs, its planning and its
+    build_run folder have at most one free place each (15 files, __init__.py and Markdown not counted) once the
+    answer files are merged; every file stays under 400 lines.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+  - 'This record alone defines the reason codes; they are declared once in kernel/graphs/feedback. Refusals: empty_input,
+    feedback_missing, run_ended, step_already_finished (input for a finished step), step_not_reached (send-back
+    to a step that has not run), step_unknown (no step of the run or no agent step; the text names the possible
+    steps), earlier_steps_being_redone, spot_outside_workspace, continues_unknown (the named earlier item does
+    not exist), id_already_used (the same id with other content), run_busy (the short lock did not become free
+    in time) and the existing channel_unverified. Reasons on a recorded item: run_ended_first, context_allowance_exceeded,
+    round_limit_reached, all_new_tests_green_at_baseline, provider_unavailable, addressee_not_installed, addressee_has_not_worked.
+    run_not_found, run_unreadable and usage stay those of the run command.'
+  - 'This record alone defines how the records are stored in the folder of the run: feedback/inputs/<id>.json,
+    feedback/handbacks/<id>.json and feedback/exchanges/<id>.json (one file per question) are created once and
+    never changed. What becomes of an item (state, times, results of later steps, answer) is kept apart in feedback/progress/<id>.json,
+    which is replaced as a whole under the short lock of the run. Only kernel/graphs/feedback/store.py reads and
+    writes this folder. An item without a progress file is waiting.'
+  - 'All integration tests of DK-1200a to d live in the one package tests/kernel/integration/run_feedback/, which
+    this record creates. The shared helpers lie at its top: __init__, conftest, _support, _cli, _driver, _meet,
+    _feedback (scripted turns of the roles, send-back and question helpers), _feedback_worker (the worker of a
+    run with scripted turns) and _gh_stand_in. The tests lie in input/ (DK-1200a), send_back/ (b-1, b-2, b-3),
+    rounds/ (b-1-iv, b-4), retest/ (c) and questions/ (d). No folder gets more than 15 files. tests/kernel/integration/build_run
+    gets no new file; its _support.py and _answers.py are used unchanged. The first group that needs a helper
+    creates it, later groups extend it.'
+  - 'This record corrects the sample data, because it is the first that needs it; later records use the corrected
+    version. Six corrections: (1) disabled_reason is {code, text} or null instead of a plain string; (2) offers.give_input
+    gets target_step_ids; (3) step ids of planning runs are the node names of the graph: author_ba, gate_ba, author_itpo
+    and so on with underscores, triage for triage-request, classify for classify-product-truth, design_prepass
+    and author_test_design for design-tests, gate_test_design for final-gate, approve_acs for approve-acs, and
+    the gate gate_itpo after the technical step is added; (4) the reason context_over_allowance becomes context_allowance_exceeded;
+    (5) a send-back can have the state lapsed; (6) the reason addressee_has_not_worked is added next to addressee_not_installed.'
+  - The corrections go into the data set run-feedback (new version), its schemas, the examples in the flow give-feedback-in-a-run
+    and the page work-hub.html, which prints disabled_reason. index.json and other derived fields come from generate_product_truth.py
+    and are not edited by hand; afterwards validate_product_truth.py must report no error. Files that belong to
+    other data sets, such as the flow plan-a-feature-langgraph or the data sets plan-feature-runs and work-hub,
+    keep their step ids; changing them is a decision of its own.
+test_intent:
+  - clause: 'gr-build-0321 says that input is possible and that work can be sent back to exactly two steps: the
+      test writer and the coder'
+    needs_test: true
+    reason: The list of steps is computed from the route and the run; one step too many would offer an action
+      that fails.
+  - clause: gr-build-0324 says that input is possible, that sending back is not, because the test writer has not
+      finished the work it got back, and that it is possible again once the test writer has finished
+    needs_test: true
+    reason: The reason and the moment it is possible again come from the state of the earlier send-back.
+  - clause: gr-build-0332 says that neither is possible, because the run has ended
+    needs_test: true
+    reason: An ended run that still offers an action would lead the person into a refusal.
+  - clause: all three callers get the same answer
+    needs_test: true
+    reason: Three separate decisions would drift apart; the callers must share one.
+change_target: code
+risk_surface: contract_boundary
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200a-2
+    contract: 'The one decision whether an input is possible: enabled true or false, reason {code, text}|null,
+      and the agent steps still to come in run order.'
+  - agent: python-coder
+    ac_id: DK-1200b-1
+    contract: 'The one decision whether work can be sent back: enabled, target_step_ids[], reason {code, text}|null
+      with the moment it is possible again, and the declared order of the steps of the route.'
+  - agent: frontend-coder
+    ac_id: BO-4700f-1
+    contract: 'Field feedback of the status: offers.give_input {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}], inputs[] RunInput.'
+  - agent: frontend-coder
+    ac_id: BO-4700f-2
+    contract: 'Field feedback of the status: offers.send_back {enabled bool, target_step_ids string[], disabled_reason
+      {code, text}|null}, steps[{id, label, actor_kind, role|null, status, passes}].'
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Only finished agent steps are ever named as targets; code steps and person gates are not.
+test_spec:
+- name: test_review_running_offers_input_and_send_back_to_test_writer_and_coder_only
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'SHARED HARNESS H1 (new package tests/kernel/integration/run_feedback/, its tests in the sub-folder
+    input/: __init__.py, conftest.py, _support.py, _cli.py; built on build_run/_support.py and _answers.py, model
+    provider scripted). Fixtures: install as in build_run; project = the build_run Project plus config_dir=<tmp>/user
+    config/leafcutter, with every CLAUDE*/CODEX* variable and LEAFCUTTER_KERNEL_RUN_ROOT deleted. scenario(project,
+    patch, during={(role, nth): fn}, during_script={node: fn}, tests=''red''|''green'') runs _answers.install,
+    then wraps graph_node.run_assignment: it records {role, nth, goal} in project.sent, calls providers.check_allowance
+    on goal for the two stand-in roles (as model_step_support.ProviderSpy does) and calls fn(project) while that
+    step is running and drive.lock is held; during_script wraps build_run.scripts.call by its node argument (the
+    graph binds step functions at import, so patching step modules does not work). An exception raised inside
+    fn is kept and re-raised by the test after the drive, never swallowed as a crashed step. run_cli(project,
+    *argv, stdin='''', console=None, clock=None, session=False) calls kernel.graphs.cli.main in process with install_root,
+    config_dir and redirect_stdout (not capsys: graph nodes run on other threads), sets CLAUDECODE=1 only for
+    a session call and returns run_start''s Answered. status(project, caller) is run_cli for terminal and session
+    and, for atlas, a subprocess of _cli.py with the fixed arguments [''status'', run_id]. _cli.py <install> <config_dir>
+    <argv...> (python -I -B) imports the kernel from the install only, asserts that, and calls kernel.graphs.cli.main
+    with install_root and config_dir (the target of kernel.standalone_agent.cli, which templates/bin/leafcutter
+    runs). TEST: during the pr-reviewer call, status says offers.give_input.enabled true, disabled_reason null
+    and target_step_ids [''prepare_wrong_versions''] (the agent steps still to come, never the running one); send_back.enabled
+    true and sorted(target_step_ids) == [''implement'', ''write_failing_tests'']; feedback.steps shows review
+    ''running'' and implement ''done''; feedback.inputs, feedback.handbacks and feedback.exchanges are empty lists.
+    Today status has no ''feedback'' key.'
+  proves_clause: 'gr-build-0321 says that input is possible and that work can be sent back to exactly two steps:
+    the test writer and the coder'
+  code_file: kernel/graphs/feedback/offers.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - offer the running review step as a send-back target
+  - offer code steps or person gates as send-back targets
+  - drop the finished step condition
+  - offer the running or a finished step as an input target
+  - the gate always allows
+- name: test_send_back_is_disabled_until_the_test_writer_finishes_the_work_it_got_back
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_1_offers.py. With tests=''green'' the red gate redrafts by
+    itself; during the second test-writer call the helper seed_handback writes runs/<id>/feedback/handbacks/wh-03.json
+    (the shared stored format, WorkHandback field names: id, run_id, sent_by, role_or_name, channel, from_step_id,
+    to_step_id=''write_failing_tests'', feedback, spot, write_new_tests, new_tests, sent_at) and runs/<id>/feedback/progress/wh-03.json
+    {state: ''running'', takes_effect_at}, asks status, and removes both files again. Asserts give_input.enabled
+    true, send_back.enabled false, target_step_ids [], disabled_reason {code, text} with a text naming the test
+    writer and saying it is possible again once it has finished; feedback.handbacks lists wh-03. Second half:
+    during the pr-reviewer call of another run the same record with state=''running'' disables sending back and
+    with state=''finished'' leaves it enabled. No DK-1200b-2 code is needed.'
+  proves_clause: gr-build-0324 says that input is possible, that sending back is not, because the test writer
+    has not finished the work it got back, and that it is possible again once the test writer has finished
+  code_file: kernel/graphs/feedback/offers.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the unfinished send-back condition
+  - treat every recorded send-back as unfinished
+  - give the reason without saying when sending back is possible again
+  - the gate always allows
+- name: test_completed_run_offers_neither_input_nor_send_back_because_it_has_ended
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_1_offers.py. seed_completed_build_run(run_id) writes run.json
+    with status completed and run_kind build (run_list_support.write_run) plus completed model step records of
+    all four agent steps through store.append_step_run, so finished steps exist. Status: both enabled false, both
+    target_step_ids [], both reasons {code: ''run_ended'', text} with a text saying the run has ended.'
+  proves_clause: gr-build-0332 says that neither is possible, because the run has ended
+  code_file: kernel/graphs/feedback/offers.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - drop the run ended condition
+  - the gate always allows
+- name: test_terminal_atlas_and_session_read_the_same_feedback_and_change_nothing
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: In run_feedback/input/test_dk_1200a_1_offers.py. For the running, redoing and completed cases above,
+    the 'feedback' object of status is equal for all three callers. run_list_support.snapshot of the run root
+    (leaving out *.lock) is identical before and after the three reads.
+  proves_clause: all three callers get the same answer
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- name: test_installed_status_names_the_send_back_targets_without_loading_langgraph
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In run_feedback/input/test_dk_1200a_1_offers.py. During the pr-reviewer call, _cli.py of the installed
+    copy runs 'status <id>' and answers the two targets; _cli.py reports 'langgraph' not in sys.modules. Proves
+    the new files are in the install list of scripts/build_phases_graph_runs.py.
+  proves_clause: 'gr-build-0321 says that input is possible and that work can be sent back to exactly two steps:
+    the test writer and the coder'
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/run_control.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - scripts/build_phases_graph_runs.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/integration/run_start/_support.py
+  - kernel/graphs/build_run/finish_steps.py
+  - docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+file_findings:
+- file: kernel/graphs/run_control.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the status object of a run, which these criteria extend.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the list of the files an install carries for the graph runs, where new ones go.
+  decision: null
+- file: docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the sample runs with the text form of disabled_reason, the missing targets for input, the hyphen
+    step ids and the old reason code.
+  decision: null
+- file: docs/product-truth/schemas/run-feedback-view.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It describes the offers with disabled_reason as a string and give_input without target_step_ids.
+  decision: null
+- file: docs/product-truth/schemas/run-feedback-handback.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its list of states has no lapsed.
+  decision: null
+- file: docs/product-truth/schemas/run-feedback-exchange.schema.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its description of reason_code is where the codes for an unavailable addressee are named.
+  decision: null
+- file: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: Its examples and contracts copy the data set, with the old form of disabled_reason, the old reason code
+    and the hyphen step ids.
+  decision: null
+- file: docs/product-truth/mockups/leafcutter/work-hub.html
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It prints disabled_reason of both offers as a string.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/run_control.py
+- scripts/build_phases_graph_runs.py
+- docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+- docs/product-truth/schemas/run-feedback-view.schema.json
+- docs/product-truth/schemas/run-feedback-handback.schema.json
+- docs/product-truth/schemas/run-feedback-exchange.schema.json
+- docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+- docs/product-truth/mockups/leafcutter/work-hub.html
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: read-what-is-possible
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+    source: real
+    asof: '2026-12-25'

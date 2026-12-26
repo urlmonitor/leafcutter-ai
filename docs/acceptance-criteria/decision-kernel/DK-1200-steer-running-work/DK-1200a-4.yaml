@@ -1,0 +1,82 @@
+id: DK-1200a-4
+title: "How-to: tell a running run something from the terminal or a chat session, and see what became of it"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the existing guide for driving a run,
+  When a reader who has never given a run input follows its new part on input,
+  Then it takes them through: seeing whether input is possible; giving input for the next step and for a
+    chosen later step; seeing whether it is waiting, was used or came too late,
+  And it says that the running step finishes first, that input is never an approval, and that input
+    from a chat session is marked as an agent's,
+  And it shows what a refused input looks like and what to do when an input is too large,
+  And every example shows the output of a real run,
+  And it extends the existing guide instead of adding a second one,
+  And the run command's reference lists the new command, its refusal reasons and who may use it.
+depends_on:
+  - DK-1200a
+  - DK-1200a-1
+  - DK-1200a-2
+  - DK-1200a-2-i
+  - DK-1200a-2-iv
+  - DK-1200a-3
+  - DK-1200a-3-i
+  - DK-1200a-3-ii
+  - DK-1200a-3-iii
+  - DK-900f-3
+  - DK-900e-4
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+  - path: docs/how-to/documentation/write-how-to.md
+    relationship: related
+    status: exists
+assigned_agent: documentation-expert
+estimated_complexity: S
+declared_files:
+  - path: docs/how-to/drive-a-graph-run.md
+    state: to_be_created
+  - path: docs/reference/graph-run-control.md
+    state: to_be_created
+it_requirements:
+  - docs/how-to/drive-a-graph-run.md (DK-900f-3) and docs/reference/graph-run-control.md (DK-900e-4) do not exist
+    yet. They are extended and not created here; if they are missing, this record waits.
+  - Examples come from a real run of the installed command, with run id and without private data.
+  - Command names are taken from the command table; tell and send-back are working names.
+test_required: false
+test_rationale: The deliverable is a part of the guide on giving a running run an input and a section of the command
+  reference. Whether a first-time reader gets through it and whether the examples come from a real run is seen
+  by following it, not by an executable test.
+change_target: docs
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  documentation_triggers: how-to (DK-1200a). DK-900f-3 says what a session may do; its guide text gains input and sending back.
+file_findings: []
+file_findings_opened_files: []

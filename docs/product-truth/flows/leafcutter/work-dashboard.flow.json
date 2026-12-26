@@ -7,11 +7,11 @@
   "kind": "user",
   "source": "mock",
   "realization": "spec",
-  "summary": "Stage 1 follows every workflow run read-only, Stage 2 answers what runs ask, Stage 3 adds cost, controls and blueprints.",
+  "summary": "Stage 1 follows runs, Stage 2 answers them, Stage 3 adds cost and controls, Stage 4 gives input and sends work back.",
   "status": "active",
   "readiness": "draft",
   "superseded_by": null,
-  "version": 2,
+  "version": 4,
   "shape_version": 2,
   "tags": [
     "atlas",
@@ -32,7 +32,11 @@
     "pause-resume-archive",
     "priority-preview",
     "blueprints",
-    "staged-delivery"
+    "staged-delivery",
+    "run-feedback",
+    "run-input",
+    "send-back",
+    "agent-questions"
   ],
   "entities": [
     "WorkflowRun",
@@ -85,6 +89,26 @@
       "schema": "docs/product-truth/schemas/work-hub-run-index-status.schema.json",
       "authority": "illustrative_design",
       "note": "PROPOSED, not implemented: record shape transcribed from docs/product-truth/mock-data/leafcutter/work-hub.mock.json entities.RunIndexStatus (v2). Builds on DK-900e-2-iii (status of the derived run index). Atlas shows what the run command answers and computes none of it; no serialized answer with this shape exists."
+    },
+    "run_feedback_view": {
+      "schema": "docs/product-truth/schemas/run-feedback-view.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunFeedbackView (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+    },
+    "run_input": {
+      "schema": "docs/product-truth/schemas/run-feedback-input.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+    },
+    "work_handback": {
+      "schema": "docs/product-truth/schemas/run-feedback-handback.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.WorkHandback (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
+    },
+    "agent_exchange": {
+      "schema": "docs/product-truth/schemas/run-feedback-exchange.schema.json",
+      "authority": "illustrative_design",
+      "note": "PROPOSED, not implemented: record shape transcribed by hand from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.AgentExchange (v4). It shows what the run command should record and answer; no serialized answer or run record with this shape exists."
     }
   },
   "steps": [
@@ -927,8 +951,8 @@
         "workflow_run/list_section: string (required)"
       ],
       "produces": [],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-25",
+      "impl_status": "in_progress"
     },
     {
       "id": "open-run-detail",
@@ -1280,8 +1304,8 @@
         "workflow_run/last_status_change/why: string (required)"
       ],
       "produces": [],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-25",
+      "impl_status": "in_progress"
     },
     {
       "id": "drill-into-subgraph",
@@ -1570,7 +1594,8 @@
         "BO-4600h-1",
         "BO-4600h-3",
         "BO-4600i-1",
-        "BO-4600i-1-iii"
+        "BO-4600i-1-iii",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
@@ -1772,7 +1797,8 @@
         "BO-4600a-3",
         "BO-4600h-2",
         "BO-4600h-4",
-        "BO-4600i-1"
+        "BO-4600i-1",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
@@ -2064,7 +2090,8 @@
         "BO-4600i-1-iii",
         "BO-4600i-1-iv",
         "BO-4600i-1-v",
-        "BO-4600i-1-vi"
+        "BO-4600i-1-vi",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
@@ -4582,6 +4609,660 @@
       "produces": [],
       "impl_asof": "2026-12-22",
       "impl_status": "not_started"
+    },
+    {
+      "id": "give-run-input",
+      "order": 19,
+      "label": "Give a run input (Stage 4)",
+      "description": "The person writes what the agents should know, picks the next agent step or a later one, and sees the input listed as waiting until a step uses it.",
+      "screen": "work-run-detail",
+      "agent": "person",
+      "actor_kind": "human",
+      "reads": [
+        "RunFeedbackView"
+      ],
+      "writes": [
+        "RunInput"
+      ],
+      "implements": [
+        "BO-4700f-1",
+        "BO-4700f-1-ii"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "run_feedback_view",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/current_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/waiting_for",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/target_step_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "run_input",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/given_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/role_or_name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/channel",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/given_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/during_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/for_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/counts_as_approval",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/detail",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "run_feedback_view",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: what the run takes right now; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunFeedbackView/records/8"
+            },
+            "value": {
+              "id": "gr-build-0330",
+              "status": "running",
+              "current_step_id": "implement",
+              "waiting_for": "the test writer to answer the coder's question",
+              "offers": {
+                "give_input": {
+                  "enabled": true,
+                  "disabled_reason": null
+                },
+                "send_back": {
+                  "enabled": true,
+                  "target_step_ids": [
+                    "write_failing_tests"
+                  ],
+                  "disabled_reason": null
+                }
+              }
+            }
+          },
+          {
+            "contract": "run_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: an input given in Atlas, waiting; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunInput/records/8"
+            },
+            "value": {
+              "id": "ri-09",
+              "run_id": "gr-build-0331",
+              "text": "The newest order comes first in the list.",
+              "given_by": "person",
+              "role_or_name": "BrainCandy",
+              "channel": "atlas",
+              "given_at": "2026-12-24T17:02:10Z",
+              "during_step_id": "review",
+              "for_step_id": null,
+              "state": "waiting",
+              "counts_as_approval": false,
+              "detail": "Given while the run is paused. It does not resume the run."
+            }
+          },
+          {
+            "contract": "run_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: an input given in Atlas, used by the review; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunInput/records/1"
+            },
+            "value": {
+              "id": "ri-02",
+              "run_id": "gr-build-0321",
+              "text": "The error text must say which postcode format we expect, for example 1012 AB.",
+              "given_by": "person",
+              "role_or_name": "BrainCandy",
+              "channel": "atlas",
+              "given_at": "2026-12-24T10:05:10Z",
+              "during_step_id": "implement",
+              "for_step_id": null,
+              "state": "used",
+              "counts_as_approval": false,
+              "detail": null
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Action request from the browser through Atlas to the run command, and its confirmation",
+            "direction": "both",
+            "reason": "BO-4600b defines this path for answers and run controls only, and ADR-085 4.2 does not yet allow Atlas to give input or send work back. No serialized request or confirmation is defined; the documented fields are what the screen shows.",
+            "source": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "run_feedback_view/id: string (required)",
+        "run_feedback_view/status: string (required)",
+        "run_feedback_view/current_step_id: null|string (required)",
+        "run_feedback_view/waiting_for: null|string (required)",
+        "run_feedback_view/offers/give_input/enabled: boolean (required)",
+        "run_feedback_view/offers/give_input/disabled_reason: null|string (required)",
+        "run_feedback_view/offers/send_back/enabled: boolean (required)",
+        "run_feedback_view/offers/send_back/target_step_ids: array (required)",
+        "run_feedback_view/offers/send_back/disabled_reason: null|string (required)"
+      ],
+      "produces": [
+        "run_input/id: string (required)",
+        "run_input/run_id: string (required)",
+        "run_input/text: string (required)",
+        "run_input/given_by: string (required)",
+        "run_input/role_or_name: string (required)",
+        "run_input/channel: string (required)",
+        "run_input/given_at: string (required)",
+        "run_input/during_step_id: null|string (required)",
+        "run_input/for_step_id: null|string (required)",
+        "run_input/state: string (required)",
+        "run_input/counts_as_approval: boolean (required)",
+        "run_input/detail: null|string (required)"
+      ],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "send-run-work-back",
+      "order": 20,
+      "label": "Send work back from Atlas (Stage 4)",
+      "description": "The person picks a finished agent step, says what does not work, may name the spot and ask for new tests, and sees beforehand what will run again.",
+      "screen": "work-run-detail",
+      "agent": "person",
+      "actor_kind": "human",
+      "reads": [
+        "RunFeedbackView"
+      ],
+      "writes": [
+        "WorkHandback"
+      ],
+      "implements": [
+        "BO-4700f-2"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "run_feedback_view",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/current_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/waiting_for",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/target_step_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "work_handback",
+            "fields": [
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/sent_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/role_or_name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/channel",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/from_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/to_step_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/spot/path",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/spot/place",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/spot/seen",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/spot/expected",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/write_new_tests",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/step_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/again",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "run_feedback_view",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: the finished agent steps to choose from; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunFeedbackView/records/1"
+            },
+            "value": {
+              "id": "gr-build-0323",
+              "status": "waiting_human",
+              "current_step_id": "watch_merge",
+              "waiting_for": "you: merge pull request 1704?",
+              "offers": {
+                "give_input": {
+                  "enabled": true,
+                  "disabled_reason": null
+                },
+                "send_back": {
+                  "enabled": true,
+                  "target_step_ids": [
+                    "write_failing_tests",
+                    "implement",
+                    "review",
+                    "prepare_wrong_versions"
+                  ],
+                  "disabled_reason": null
+                }
+              }
+            }
+          },
+          {
+            "contract": "work_handback",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: sent back in Atlas with spot and new tests; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/WorkHandback/records/0"
+            },
+            "value": {
+              "run_id": "gr-build-0323",
+              "sent_by": "person",
+              "role_or_name": "BrainCandy",
+              "channel": "atlas",
+              "from_step_id": "watch_merge",
+              "to_step_id": "write_failing_tests",
+              "feedback": "This spot does not work: with exactly 5 plants left the basket shows no low-stock note. Please test it again and write new tests.",
+              "spot": {
+                "path": "shop/basket_note.py",
+                "place": "low_stock_note(), the comparison with 5",
+                "seen": "5 plants left: no note",
+                "expected": "5 plants left: 'Only 5 left'"
+              },
+              "write_new_tests": true,
+              "later_steps": [
+                {
+                  "step_id": "red_gate",
+                  "again": "checked"
+                },
+                {
+                  "step_id": "implement",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "green_gate",
+                  "again": "checked"
+                },
+                {
+                  "step_id": "review",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "changelog_entry",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "stage_knowledge",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "prepare_wrong_versions",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "wrong_version_check",
+                  "again": "checked"
+                },
+                {
+                  "step_id": "mark_done",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "commit",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "catch_up_with_main",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "push",
+                  "again": "redone"
+                },
+                {
+                  "step_id": "watch_merge",
+                  "again": "redone"
+                }
+              ]
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Action request from the browser through Atlas to the run command, and its confirmation",
+            "direction": "both",
+            "reason": "BO-4600b defines this path for answers and run controls only, and ADR-085 4.2 does not yet allow Atlas to give input or send work back. No serialized request or confirmation is defined; the documented fields are what the screen shows.",
+            "source": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json"
+          }
+        ]
+      },
+      "consumes": [
+        "run_feedback_view/id: string (required)",
+        "run_feedback_view/status: string (required)",
+        "run_feedback_view/current_step_id: null|string (required)",
+        "run_feedback_view/waiting_for: null|string (required)",
+        "run_feedback_view/offers/give_input/enabled: boolean (required)",
+        "run_feedback_view/offers/give_input/disabled_reason: null|string (required)",
+        "run_feedback_view/offers/send_back/enabled: boolean (required)",
+        "run_feedback_view/offers/send_back/target_step_ids: array (required)",
+        "run_feedback_view/offers/send_back/disabled_reason: null|string (required)"
+      ],
+      "produces": [
+        "work_handback/run_id: string (required)",
+        "work_handback/sent_by: string (required)",
+        "work_handback/role_or_name: string (required)",
+        "work_handback/channel: string (required)",
+        "work_handback/from_step_id: null|string (required)",
+        "work_handback/to_step_id: string (required)",
+        "work_handback/feedback: string (required)",
+        "work_handback/spot/path: string (required)",
+        "work_handback/spot/place: string (required)",
+        "work_handback/spot/seen: string (required)",
+        "work_handback/spot/expected: string (required)",
+        "work_handback/write_new_tests: boolean (required)",
+        "work_handback/later_steps/*/step_id: string (required)",
+        "work_handback/later_steps/*/again: string (required)"
+      ],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
     }
   ],
   "branches": [
@@ -4720,8 +5401,8 @@
         "workflow_run/controls/archive/enabled: boolean (required)",
         "workflow_run/controls/archive/disabled_reason: null|string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-25",
+      "impl_status": "in_progress"
     },
     {
       "id": "index-unavailable",
@@ -8249,6 +8930,923 @@
       ],
       "impl_asof": "2026-12-22",
       "impl_status": "not_started"
+    },
+    {
+      "id": "follow-send-back",
+      "from": "send-run-work-back",
+      "outcome_kind": "alternative",
+      "condition": "a send-back of the run is under way or settled",
+      "label": "Follow what is redone (Stage 4)",
+      "description": "The person sees for each send-back which later steps ran again with their results, the new tests before and after the fix, and the round.",
+      "screen": "work-run-detail",
+      "agent": "person",
+      "actor_kind": "human",
+      "reads": [
+        "WorkHandback",
+        "RunFeedbackView"
+      ],
+      "implements": [
+        "BO-4700f-3"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "work_handback",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/to_step_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/step_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/again",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/result",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps/*/note",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/round",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/round_limit",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/new_tests/*/name",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/new_tests/*/before_fix",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/new_tests/*/after_fix",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/done_mark/before",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/done_mark/while_redoing",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/done_mark/after",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/commit",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_effect",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "work_handback",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: a settled send-back of a person; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/WorkHandback/records/0"
+            },
+            "value": {
+              "id": "wh-01",
+              "to_step_id": "write_failing_tests",
+              "state": "finished",
+              "later_steps": [
+                {
+                  "step_id": "red_gate",
+                  "again": "checked",
+                  "result": "passed",
+                  "note": "One of the 2 new tests fails on the present code, so the spot is really broken."
+                },
+                {
+                  "step_id": "implement",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": "The comparison now includes 5."
+                },
+                {
+                  "step_id": "green_gate",
+                  "again": "checked",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "review",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "changelog_entry",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "stage_knowledge",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "prepare_wrong_versions",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": "A wrong version that leaves out 5 was added."
+                },
+                {
+                  "step_id": "wrong_version_check",
+                  "again": "checked",
+                  "result": "passed",
+                  "note": "The new tests catch it."
+                },
+                {
+                  "step_id": "mark_done",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "commit",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "catch_up_with_main",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "push",
+                  "again": "redone",
+                  "result": "passed",
+                  "note": null
+                },
+                {
+                  "step_id": "watch_merge",
+                  "again": "redone",
+                  "result": "waiting_human",
+                  "note": "The merge question is asked again for the new commit. The earlier question can no longer be answered."
+                }
+              ],
+              "round": null,
+              "round_limit": null,
+              "new_tests": [
+                {
+                  "name": "test_note_shows_at_exactly_five_left",
+                  "before_fix": "failed",
+                  "after_fix": "passed"
+                },
+                {
+                  "name": "test_no_note_at_six_left",
+                  "before_fix": "passed",
+                  "after_fix": "passed"
+                }
+              ],
+              "done_mark": {
+                "before": "done",
+                "while_redoing": "withdrawn",
+                "after": "done"
+              },
+              "commit": "b83e5d1",
+              "pr_effect": "New commit on pull request 1704. No second pull request."
+            }
+          },
+          {
+            "contract": "work_handback",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: an agent's send-back under way; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/WorkHandback/records/2"
+            },
+            "value": {
+              "id": "wh-03",
+              "to_step_id": "write_failing_tests",
+              "state": "running",
+              "later_steps": [
+                {
+                  "step_id": "red_gate",
+                  "again": "checked",
+                  "result": "pending",
+                  "note": null
+                },
+                {
+                  "step_id": "implement",
+                  "again": "redone",
+                  "result": "pending",
+                  "note": null
+                }
+              ],
+              "round": 1,
+              "round_limit": 3,
+              "new_tests": [],
+              "done_mark": null,
+              "commit": null,
+              "pr_effect": null
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "work_handback/id: string (required)",
+        "work_handback/to_step_id: string (required)",
+        "work_handback/state: string (required)",
+        "work_handback/later_steps/*/step_id: string (required)",
+        "work_handback/later_steps/*/again: string (required)",
+        "work_handback/later_steps/*/result: string (required)",
+        "work_handback/later_steps/*/note: null|string (required)",
+        "work_handback/round: integer|null (required)",
+        "work_handback/round_limit: integer|null (required)",
+        "work_handback/new_tests/*/name: string (required)",
+        "work_handback/new_tests/*/before_fix: string (required)",
+        "work_handback/new_tests/*/after_fix: null|string (required)",
+        "work_handback/done_mark/before: string (required)",
+        "work_handback/done_mark/while_redoing: string (required)",
+        "work_handback/done_mark/after: null|string (required)",
+        "work_handback/commit: null|string (required)",
+        "work_handback/pr_effect: null|string (required)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "read-agent-questions",
+      "from": "open-run-detail",
+      "outcome_kind": "alternative",
+      "condition": "agents of the run have asked each other",
+      "label": "Read what agents asked each other (Stage 4)",
+      "description": "The person reads the questions and answers between agents with the rounds used, and answers only what is asked of a person.",
+      "screen": "work-run-detail",
+      "agent": "person",
+      "actor_kind": "human",
+      "reads": [
+        "AgentExchange"
+      ],
+      "implements": [
+        "BO-4700f-4"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "agent_exchange",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/asked_by_role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/answered_by_role",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/about",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/rounds/*/round",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/rounds/*/question",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/rounds/*/answer",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/round_limit",
+                "types": [
+                  "integer"
+                ],
+                "required": true
+              },
+              {
+                "path": "/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/outcome",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/person_question/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/person_question/answer",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "agent_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: settled in one round; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/AgentExchange/records/0"
+            },
+            "value": {
+              "id": "ax-01",
+              "asked_by_role": "python-coder",
+              "answered_by_role": "test-writer",
+              "about": "unit_tests/test_postcode_check.py::test_lower_case_letters",
+              "rounds": [
+                {
+                  "round": 1,
+                  "question": "Your test accepts '1012 ab'. Should the stored postcode become '1012 AB', or stay as typed?",
+                  "answer": "It should be stored as '1012 AB'. The test only checks that it is accepted; the requirement says stored in capitals."
+                }
+              ],
+              "round_limit": 3,
+              "state": "settled",
+              "outcome": "The coder went on in the same attempt and stores the postcode in capitals.",
+              "person_question": null
+            }
+          },
+          {
+            "contract": "agent_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: three rounds used, a person is asked; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/AgentExchange/records/3"
+            },
+            "value": {
+              "id": "ax-04",
+              "asked_by_role": "python-coder",
+              "answered_by_role": "test-writer",
+              "about": "unit_tests/test_discount.py::test_code_covers_total",
+              "rounds": [
+                {
+                  "round": 1,
+                  "question": "Your test takes 10 euros off a total of 8 euros plus 4.95 delivery. May the code also cover the delivery fee?",
+                  "answer": "The requirement only says 'off the order'. I read it as with delivery."
+                },
+                {
+                  "round": 2,
+                  "question": "The order total in the shop is without delivery. Does the requirement mean that total?",
+                  "answer": "The requirement does not say which total it means."
+                },
+                {
+                  "round": 3,
+                  "question": "Is there another requirement or an older test that shows which total is meant?",
+                  "answer": "No, I found none. I cannot settle this."
+                }
+              ],
+              "round_limit": 3,
+              "state": "person_asked",
+              "outcome": "Three rounds did not settle it, so a person is asked.",
+              "person_question": {
+                "text": "May a discount code also cover the delivery fee?",
+                "answer": null
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "agent_exchange/id: string (required)",
+        "agent_exchange/asked_by_role: string (required)",
+        "agent_exchange/answered_by_role: string (required)",
+        "agent_exchange/about: string (required)",
+        "agent_exchange/rounds/*/round: integer (required)",
+        "agent_exchange/rounds/*/question: string (required)",
+        "agent_exchange/rounds/*/answer: null|string (required)",
+        "agent_exchange/round_limit: integer (required)",
+        "agent_exchange/state: string (required)",
+        "agent_exchange/outcome: null|string (required)",
+        "agent_exchange/person_question/text: string (required)",
+        "agent_exchange/person_question/answer: null|string (required)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "feedback-not-offered",
+      "from": "give-run-input",
+      "outcome_kind": "exit",
+      "condition": "the run command says that input or sending back is not possible now",
+      "label": "Input or send-back not possible (Stage 4)",
+      "description": "Atlas shows the reason the run command gives in place of the form, and offers nothing the run would refuse.",
+      "screen": "work-run-detail",
+      "agent": "Atlas work view (leafcutter-web)",
+      "actor_kind": "deterministic",
+      "reads": [
+        "RunFeedbackView"
+      ],
+      "implements": [
+        "BO-4700f-1-i"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "run_feedback_view",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/current_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/waiting_for",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/give_input/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/enabled",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/target_step_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/offers/send_back/disabled_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "run_feedback_view",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: an ended run; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunFeedbackView/records/0"
+            },
+            "value": {
+              "id": "gr-build-0321",
+              "status": "completed",
+              "current_step_id": null,
+              "waiting_for": null,
+              "offers": {
+                "give_input": {
+                  "enabled": false,
+                  "disabled_reason": "The run has ended. Start a new run instead."
+                },
+                "send_back": {
+                  "enabled": false,
+                  "target_step_ids": [],
+                  "disabled_reason": "The run has ended. Start a new run instead."
+                }
+              }
+            }
+          },
+          {
+            "contract": "run_feedback_view",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: input is possible, sending back is not; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunFeedbackView/records/2"
+            },
+            "value": {
+              "id": "gr-build-0324",
+              "status": "running",
+              "current_step_id": "write_failing_tests",
+              "waiting_for": "the test writer to correct one test",
+              "offers": {
+                "give_input": {
+                  "enabled": true,
+                  "disabled_reason": null
+                },
+                "send_back": {
+                  "enabled": false,
+                  "target_step_ids": [],
+                  "disabled_reason": "Earlier steps are still being redone. Sending back is possible again once the test writer has finished."
+                }
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "run_feedback_view/id: string (required)",
+        "run_feedback_view/status: string (required)",
+        "run_feedback_view/current_step_id: null|string (required)",
+        "run_feedback_view/waiting_for: null|string (required)",
+        "run_feedback_view/offers/give_input/enabled: boolean (required)",
+        "run_feedback_view/offers/give_input/disabled_reason: null|string (required)",
+        "run_feedback_view/offers/send_back/enabled: boolean (required)",
+        "run_feedback_view/offers/send_back/target_step_ids: array (required)",
+        "run_feedback_view/offers/send_back/disabled_reason: null|string (required)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "feedback-refused",
+      "from": "send-run-work-back",
+      "outcome_kind": "failure",
+      "condition": "the run changed in the meantime or something is missing, so the run command refuses",
+      "label": "Refused, with what to do instead (Stage 4)",
+      "description": "Atlas shows the refusal of an input or a send-back with its reason and the way to go instead, and the run stays as it is.",
+      "screen": "work-run-detail",
+      "agent": "Atlas work view (leafcutter-web)",
+      "actor_kind": "deterministic",
+      "reads": [
+        "RunInput",
+        "WorkHandback"
+      ],
+      "implements": [
+        "BO-4700f-2-i"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "run_input",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/text",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/during_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/for_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/reason_code",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/detail",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "work_handback",
+            "fields": [
+              {
+                "path": "/id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/from_step_id",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/to_step_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/feedback",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/later_steps",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/reason_code",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/detail",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [],
+        "examples": [
+          {
+            "contract": "run_input",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: an input refused because the step has finished; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/RunInput/records/13"
+            },
+            "value": {
+              "id": "ri-14",
+              "run_id": "gr-build-0329",
+              "text": "Name the delivery address in the e-mail.",
+              "during_step_id": "review",
+              "for_step_id": "implement",
+              "state": "refused",
+              "reason_code": "step_already_finished",
+              "detail": "The coder step has already finished. Send the work back to it with this text instead."
+            }
+          },
+          {
+            "contract": "work_handback",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input: a send-back refused because the step has not run yet; stored design sample, not live run data",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/run-feedback.mock.json",
+              "pointer": "/entities/WorkHandback/records/10"
+            },
+            "value": {
+              "id": "wh-10",
+              "run_id": "gr-build-0330",
+              "from_step_id": "implement",
+              "to_step_id": "review",
+              "feedback": "Look at the e-mail text again.",
+              "state": "refused",
+              "later_steps": [],
+              "reason_code": "step_not_reached",
+              "detail": "The review has not run yet. Give this as an input for the review instead."
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "run_input/id: string (required)",
+        "run_input/run_id: string (required)",
+        "run_input/text: string (required)",
+        "run_input/during_step_id: null|string (required)",
+        "run_input/for_step_id: null|string (required)",
+        "run_input/state: string (required)",
+        "run_input/reason_code: null|string (required)",
+        "run_input/detail: null|string (required)",
+        "work_handback/id: string (required)",
+        "work_handback/run_id: string (required)",
+        "work_handback/from_step_id: null|string (required)",
+        "work_handback/to_step_id: string (required)",
+        "work_handback/feedback: string (required)",
+        "work_handback/state: string (required)",
+        "work_handback/later_steps: array (required)",
+        "work_handback/reason_code: null|string (required)",
+        "work_handback/detail: null|string (required)"
+      ],
+      "produces": [],
+      "impl_asof": "2026-12-25",
+      "impl_status": "not_started"
     }
   ],
   "acceptance_scenarios": [
@@ -8503,6 +10101,42 @@
       "given": "a decision run without criteria",
       "when": "the person drags it to the top",
       "then": "it keeps its place, the reason is shown, and no file or pull request is named [Stage 3. New: no existing AC covers it]"
+    },
+    {
+      "for": "give-run-input",
+      "given": "a running run opened in Atlas that asks nothing",
+      "when": "the person writes an input and picks the next agent step",
+      "then": "the run command records it, Atlas shows it as waiting and later which step used it, says that a running step is not interrupted and that input is no approval, and a request from an unpaired browser is refused as for every other action [Stage 4. Shows feature A of the flow give-feedback-in-a-run; builds on BO-4600b and needs an amendment of ADR-085 4.2]"
+    },
+    {
+      "for": "send-run-work-back",
+      "given": "a run in Atlas that waits for the merge answer",
+      "when": "the person picks the test writer step, describes the spot and asks for new tests",
+      "then": "only finished agent steps are offered, the later steps that run again and any approval that is asked again are named before sending, and the run command records exactly what was written [Stage 4. Shows feature B of the flow give-feedback-in-a-run; builds on BO-4600b and needs an amendment of ADR-085 4.2]"
+    },
+    {
+      "for": "follow-send-back",
+      "given": "a run with a settled send-back of a person and one under way from an agent",
+      "when": "the person opens the run",
+      "then": "each send-back shows who sent it, its feedback, every later step with its result, the new tests before and after the fix, the done mark, and for agents the round and its limit, all as the run command answers it [Stage 4]"
+    },
+    {
+      "for": "read-agent-questions",
+      "given": "a run in which the coder and the test writer used three rounds",
+      "when": "the person opens the run",
+      "then": "the three rounds are shown read-only, and the question to the person is answered in the hub like every other question of a run, never with an input [Stage 4. Shows feature C of the flow give-feedback-in-a-run; builds on BO-4600e-3-i]"
+    },
+    {
+      "for": "feedback-not-offered",
+      "given": "an ended run, and a run whose earlier agent steps are being redone",
+      "when": "the person opens each",
+      "then": "the ended run shows for both actions why they are not possible, the other one offers input only and says when sending back is possible again, and Atlas works out neither by itself [Stage 4]"
+    },
+    {
+      "for": "feedback-refused",
+      "given": "a form opened before the coder step finished",
+      "when": "the person sends an input for that step after it has finished",
+      "then": "Atlas shows that the step has already finished and that the work can be sent back instead, and nothing in the run changes [Stage 4]"
     }
   ],
   "provenance": [
@@ -8517,13 +10151,25 @@
       "by": "flow-author",
       "date": "2026-12-22",
       "note": "Reworked in place on the decisions of 2026-12-22 and dataset leafcutter/work-hub v2; replaces the contradicting parts of v1. Six run states with pausing, paused, archived and unreadable as markers; the run command answers list, progress, roll-up, priority and totals and Atlas only shows them. Builds on BO-4600, DK-900 (a, c, e, f), DK-1000 (c, d), ACD-2600e, UXP-1000 and ADR-085 with Amendment 1; the builds-on ACs, what is new and the stage of each step and branch stand in square brackets at the end of its acceptance scenario, because the description gate forbids AC ids in descriptions. Stage 1 = steps 1-6, Stage 2 = steps 7-10, Stage 3 = steps 11-18; a branch carries its own stage. Removed: old-record rows (legacy-run-row), guessed staleness (stale-item), free send-back (send-feedback-back), delete and undo (undo-delete). control-run is split into start-run, pause-run, resume-run, cancel-run and archive-run; control-refused into pause-refused, resume-not-by-person, route-changed and archive-refused. Contract examples point into dataset v2 and are marked illustrative. implements left empty for the business-analyst."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author",
+      "date": "2026-12-25",
+      "note": "v3: Stage 4 added = steps 19-20 (give-run-input, send-run-work-back) and branches follow-send-back, read-agent-questions, feedback-not-offered and feedback-refused, wired to mockup work-run-detail v3. This is feature D under BO-4600; the run's own behaviour is the flow leafcutter/give-feedback-in-a-run. The records come from the second dataset leafcutter/run-feedback, so its entities are named on the steps only: mock_data_ref holds one id and stays leafcutter/work-hub. Every earlier step, branch and AC link is unchanged. Atlas may not write these yet: ADR-085 4.2 needs an amendment. The journey now has 20 steps, the size limit."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author",
+      "date": "2026-12-25",
+      "note": "v4: no step, branch, id or screen changed. The reason why sending back is not possible also says when it is possible again, as in leafcutter/run-feedback v4, and the Stage 4 nodes are linked to their requirements under BO-4700f."
     }
   ],
   "impl_summary": {
     "done": 0,
-    "in_progress": 0,
-    "not_started": 42,
-    "total": 42,
-    "asof": "2026-12-22"
+    "in_progress": 3,
+    "not_started": 45,
+    "total": 48,
+    "asof": "2026-12-25"
   }
 }

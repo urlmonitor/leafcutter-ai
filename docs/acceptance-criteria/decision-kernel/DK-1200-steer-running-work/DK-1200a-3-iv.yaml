@@ -1,0 +1,158 @@
+id: DK-1200a-3-iv
+title: "After a stop in the middle, the step gets the same inputs again and none is lost or used twice"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the review of gr-build-0321 started with two inputs,
+  And case A: the run's process stopped before the review had finished,
+  And case B: the run's process stopped after the review had finished, before the next step started,
+  When the run is resumed in each case,
+  Then in case A the review runs again and starts with the same two inputs in the same order,
+  And in case B the review does not run again, both inputs stay marked as used by it, and the next step
+    does not get them again.
+depends_on:
+  - DK-1200a-3
+  - BO-4600e-2
+  - DK-900f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rule 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/feedback/delivery.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: existing
+it_requirements:
+  - 'The finished result of the step decides whether an input was used: a mark that is missing after a crash is
+    repaired from the recorded step, and never the other way round.'
+  - Steps are taken over by node and attempt (runtime.completed_step). The inputs an attempt was given must be
+    recorded with this attempt, so that the repeated attempt gets the same ones.
+  - An input that arrives between the crash and the resume does not change the set of the repeated attempt.
+  - 'Two cases are told apart. An attempt whose process died without a recorded end is repeated with exactly the
+    inputs recorded for it. An attempt that was recorded as failed and is resumed is a new attempt: it gets the
+    inputs of the failed one and those that wait now, in the order given (DK-1200a-2-ii).'
+test_intent:
+  - clause: in case A the review runs again and starts with the same two inputs in the same order
+    needs_test: true
+    reason: A repeated step with other inputs would give a different result without a reason.
+  - clause: in case B the review does not run again, both inputs stay marked as used by it, and the next step
+      does not get them again
+    needs_test: true
+    reason: The crash lies between two writes; both a loss and a repetition are possible.
+change_target: code
+risk_surface: internal
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+test_spec:
+- name: test_review_killed_before_it_finished_runs_again_with_the_same_two_inputs
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'SHARED HARNESS H5: run_feedback/_driver.py plan field hang: ''review-call'' (inside the pr-reviewer
+    call), ''review-recorded'' (FileRunStore.append_step_run wrapped: real call, then hang when node_id is ''review'')
+    or ''changelog-start'' (build_run.scripts.call wrapped, node ''changelog_entry''); it writes a marker file
+    there and only waits; the test waits for the marker and kills the process. In run_feedback/input/test_dk_1200a_3_iv_after_a_stop.py,
+    on Linux and Windows (the process is killed as with build_run/_killed.py). Two tells during python-coder,
+    hang ''review-call'', kill; give a third session input while no process drives the run; continue_build_run
+    in process. The new review goal holds exactly the first two in the same order; the third reaches test-breaker.'
+  proves_clause: in case A the review runs again and starts with the same two inputs in the same order
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - keep the inputs of an attempt only in memory
+  - mark the inputs used before the step has finished
+  - give the repeated attempt whatever waits when the run is resumed
+- name: test_review_killed_after_it_finished_is_not_repeated_and_its_inputs_stay_used
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'In run_feedback/input/test_dk_1200a_3_iv_after_a_stop.py, on Linux and Windows (the process is
+    killed as with build_run/_killed.py). Once with hang ''review-recorded'' (result written, marks possibly not)
+    and once with ''changelog-start''. After continue_build_run: no pr-reviewer call, both inputs state ''used''
+    by review in status, the test-breaker goal has no run_input section.'
+  proves_clause: in case B the review does not run again, both inputs stay marked as used by it, and the next
+    step does not get them again
+  code_file: kernel/graphs/feedback/delivery.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - do not repair a missing used mark from the recorded step
+  - run the finished review again
+  - give the used inputs to the next step again
+- name: test_installed_build_run_killed_during_review_is_continued_with_its_inputs
+  target_dir: tests/kernel/integration/run_feedback/input/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: In run_feedback/input/test_dk_1200a_3_iv_after_a_stop.py, on Linux and Windows (the process is
+    killed as with build_run/_killed.py). The killed drive is the installed copy (_driver.py) and the continuation
+    is a second _driver.py process calling the installed continue_build_run; its pr-reviewer goal holds both texts.
+  proves_clause: in case A the review runs again and starts with the same two inputs in the same order
+  code_file: kernel/graphs/runtime.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+  - kernel/graphs/runtime.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/cli.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_driver.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/api.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - kernel/graphs/model_step.py
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/standalone_agent/providers.py
+  - tests/kernel/model_step_support.py
+  - tests/kernel/integration/build_run/_killed.py
+file_findings:
+  - file: kernel/graphs/runtime.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It adopts a completed step attempt on resume, which decides whether the inputs were used.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/runtime.py

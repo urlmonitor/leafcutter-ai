@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given build run gr-build-0301 has finished its work on branch ac/UXP-920a-1 and opened pull request
@@ -22,17 +22,13 @@ criteria: |
   And while it waits, pull request 1602 is not merged and no model is called,
   And when the person answers merge, exactly pull request 1602 is merged once and the run reads
     completed, naming the merge,
-  And when the person answers request changes with feedback, nothing is merged and the run works the
-    feedback in before it asks again,
   And when the person answers leave open, nothing is merged and the run reads completed, naming the
     pull request as still open,
   And an answer that does not come from a person merges nothing and the run keeps waiting.
 depends_on:
   - BO-4600i
-  - DK-900b-3
   - DK-900f-1
   - DK-900f-5
-  - BO-4600a-2
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -47,80 +43,28 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: L
 package_surface: false
-declared_files:
-  - path: kernel/graphs/shared_steps.py
-    state: to_be_created
-  - path: kernel/graphs/build_run.py
-    state: to_be_created
-  - path: kernel/graphs/plan_feature.py
-    state: to_be_created
-  - path: templates/scripts/merge_pr.py
-    state: to_be_created
-  - path: config/merge_pr_step.json
-    state: to_be_created
-  - path: config/merge_pr_step.schema.json
-    state: to_be_created
 it_requirements:
-  - Exactly one shared merge step exists for all routes; no route merges in its own code.
-  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
-    service, no Atlas, no Neo4j and no network.'
-  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
-    into a source checkout.'
-  - 'Errors follow the project error handling policy: a failed or unclear answer of the hosting service is never
-    read as "merged", and no token or credential reaches the output or the logs.'
-  - 'The merge step answers like the shared review step (BO-4500c): one JSON object, a declared reason code, and
-    the account rule of BO-4500c-2.'
-  - It merges only the pull request and the exact commit the person saw in the question; the merge method comes
-    from configuration.
-  - 'Must be safe to repeat after a crash at any point: a pull request that is found merged counts as merged and
-    is never merged a second time.'
-  - The question is asked after the required checks have finished, green or red (DK-900b-1-i); while they run, the
-    run waits for the outside event.
-  - A pull request already found merged when the question would be asked ends the run as completed without a question.
-  - Only an answer recorded by the one interaction core as coming from a person may start the merge.
-test_intent:
-  - clause: it reads waiting for a person and asks "Merge pull request 1602?", naming the branch, the address of
-      the pull request and the state of its required checks at that moment
-    needs_test: true
-    reason: The question names figures that exist only at that moment, and a wrong one makes the person decide on
-      false facts.
-  - clause: it offers exactly the answers merge, request changes and leave open, each with what it leads to
-    needs_test: true
-    reason: A missing or extra answer would take a decision from the person.
-  - clause: the question is in the one list of open questions like every other question
-    needs_test: true
-    reason: A question outside the list would never be seen in the hub.
-  - clause: while it waits, pull request 1602 is not merged and no model is called
-    needs_test: true
-    reason: Merging or calling a model before the answer would take the decision away from the person.
-  - clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
-      naming the merge
-    needs_test: true
-    reason: Merging twice, or another pull request, cannot be undone.
-  - clause: when the person answers request changes with feedback, nothing is merged and the run works the feedback
-      in before it asks again
-    needs_test: true
-    reason: Feedback that is ignored, or a merge in spite of it, would ship what the person rejected.
-  - clause: when the person answers leave open, nothing is merged and the run reads completed, naming the pull request
-      as still open
-    needs_test: true
-    reason: Leave open has to end the run without a merge, or it waits forever.
-  - clause: an answer that does not come from a person merges nothing and the run keeps waiting
-    needs_test: true
-    reason: An answer from an agent session that merges would remove the last human check.
+- Built through its children. BO-4600i-1-vii holds the basic behaviour with its files, technical requirements
+  and tests and is built first; request changes is BO-4600i-1-iii.
+- Exactly one shared merge step exists for all routes (templates/scripts/merge_pr.py); no route merges in its
+  own code.
 delivers_to: null
-expects_from:
-  - ac_id: DK-900b-3
-    contract: 'The opened pull request in the record of the run: number, address, branch and head commit.'
-  - ac_id: DK-900f-5
-    contract: 'The one core that checks the channel and the offered answers and records the first valid answer of
-      the person: answer id, comment|null, channel, time.'
-  - ac_id: BO-4600a-2
-    contract: 'The question shape: interaction id, text, offered answers with id and label, artifact_paths relative
-      to the project.'
+expects_from: null
 origin_agent: business-analyst
 created: 2026-12-22
-amended_by: []
+amended_by:
+  - reason: 'Basic behaviour, declared files, contracts and test design moved to the new child BO-4600i-1-vii, because only records without children are built. BO-4600a-2 is no longer a prerequisite: the merge question names no repository files. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-25: the clause on request changes is removed, because BO-4600i-1-iii holds it in full; DK-900b-3 (commit repair) is no longer a prerequisite of the merge question.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Note only: the record of the background process is DK-900e-1-iii. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by:
   - BO-4600i-1-i
@@ -129,6 +73,7 @@ covered_by:
   - BO-4600i-1-iv
   - BO-4600i-1-v
   - BO-4600i-1-vi
+  - BO-4600i-1-vii
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
@@ -154,6 +99,60 @@ notes: |
     that record is built.
   - ACD-2600e-1 (a planning run reads completed once its pull request is open) needs an amendment
     before this record is built.
+  IT-PO (2026-12-25):
+  - Planning runs open no pull request today, so no planning file is declared any more.
+  - User decision: a background process of the run command, without a model, tells the run that its
+    checks have finished (DK-900e-1-iii, a prerequisite of BO-4600i-1-vii).
+  - The one test entry left here is the end-to-end test of BO-4600i-1-vii. It is written once, there,
+    and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_the_installed_route_asks_and_merges_on_the_persons_answer
+  target_dir: tests/kernel/integration/build_run/merge_question/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Kernel from the private install alone: _driver.py start and resume (checks) in fresh processes,
+    then submit merge through cli.main with a worker_command whose code root is the install. The run reads completed
+    and the fake holds one merge of 1602. Catches a merge_pr.py that exists in the source tree only.'
+  proves_clause: when the person answers merge, exactly pull request 1602 is merged once and the run reads completed,
+    naming the merge
+  code_file: kernel/graphs/build_run/answer.py
+  convention_test_file: tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+  must_catch:
+  - do not deploy merge_pr.py or its configuration into the install
+  - leave the route's answer check accepting only retry, redraft and cancel
+  - pass no answer on to the graph
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/answer.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/scripts.py
+- kernel/graphs/answering/operations.py
+- kernel/graphs/answering/waiting.py
+- kernel/interaction/core.py
+- kernel/contracts/interaction.py
+- kernel/graphs/plan_feature.py
+- kernel/graphs/planning/save_steps.py
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- config/open_pr_step.json
+- tests/kernel/integration/build_run/answer/test_dk_900b_1_answer_red_gate.py
+- tests/kernel/integration/build_run/answer/_support.py
+- tests/kernel/integration/build_run/answer/_worker.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/planning_run/answer/_support.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
 product_truth:
   - flow: leafcutter/work-dashboard
     node: open-hub-inbox
