@@ -32,6 +32,10 @@ class Route:
     load: Callable[[], Entry]
     load_answer: Callable[[], Entry] | None = None
     restartable_answer: bool = False
+    verb: str = "Run"
+    """The first word of the run's name in the run list."""
+    run_kind: str = ""
+    """The run kind of the route, for a run that was not started through `run`."""
 
 
 def _plan_feature() -> Entry:
@@ -65,8 +69,10 @@ def _build_feature_answer() -> Entry:
 ROUTES: dict[str, Route] = {
     route.name: route
     for route in (
-        Route("plan-feature", _plan_feature, _plan_feature_answer, restartable_answer=True),
-        Route("build-feature", _build_feature, _build_feature_answer, restartable_answer=True),
+        Route("plan-feature", _plan_feature, _plan_feature_answer, restartable_answer=True,
+              verb="Plan", run_kind="planning"),
+        Route("build-feature", _build_feature, _build_feature_answer, restartable_answer=True,
+              verb="Build", run_kind="build"),
     )
 }
 
@@ -81,4 +87,5 @@ ROUTES: dict[str, Route] = {
 #   installed route ships that module yet, so answering is refused. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: Both routes are registered before their graph modules exist;
 #   starting one is refused as route_unavailable until then. (#DK-900e-1)
+# - 2026-12-25 [python-coder]: A route declares the verb of its runs' names. (#BO-4600f-1)
 # ====================================================================

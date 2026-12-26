@@ -20,6 +20,7 @@ from kernel.graphs.build_run import (
     gate_steps,
 )
 from kernel.graphs.build_run.state import BuildState, RunEnv
+from kernel.graphs.run_list.tracking import tracked
 
 _Step = Callable[[RunEnv, BuildState], dict[str, Any]]
 
@@ -45,7 +46,7 @@ class _Node(Protocol):
 def _bound(env: RunEnv, step: _Step) -> _Node:
     """Return the node that runs a step for this drive."""
     def node(state: BuildState) -> dict[str, Any]:
-        return step(env, state)
+        return tracked(env.store, env.run_id, step.__name__, state, lambda: step(env, state))
 
     return node
 
@@ -115,4 +116,5 @@ def build_graph(env: RunEnv) -> StateGraph:
 # - 2026-12-25 12:00 [python-coder]: The build graph. (#DK-900b-1) (#DK-900b-1-ii)
 # - 2026-12-25 18:00 [python-coder]: Edges back to the coder from the green gate and the
 #   wrong-version check. (#DK-900b-1)
+# - 2026-12-25 [python-coder]: Every node records its step. (#BO-4600f-1)
 # ====================================================================

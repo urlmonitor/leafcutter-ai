@@ -77,7 +77,8 @@ def start_build_run(
         if snapshot(env)[0]:
             message = f"run {env.run_id} was already started; it has a checkpoint"
             raise BuildRefused(message)
-        runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=request.ac_id)
+        runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=request.ac_id,
+                         ac_ids=[request.ac_id])
         runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING, "started")
         try:
             facts = preflight.check(env, request.ac_id, root, settings)

@@ -23,6 +23,7 @@ from kernel.contracts.interaction import HumanQuestion
 from kernel.graphs import run_facts
 from kernel.graphs.record_fields import DECISION, tables
 from kernel.graphs.run_history import history
+from kernel.graphs.run_list import priority, view
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
 from kernel.persistence.base import RunRecord
 from kernel.persistence.run_store import FileRunStore
@@ -138,17 +139,20 @@ def _reason(record: RunRecord, state: str) -> dict[str, Any] | None:
             "text": f"Step {failure.node} failed ({failure.kind}): {failure.remedy}"}
 
 
-def failure_block(record: RunRecord) -> dict[str, Any] | None:
-    """Return what status shows of the recorded failure, with the resume command if it exists."""
-    failure = record.failure
-    if failure is None:
+def _resume_command(record: RunRecord) -> str | None:
+    """Return the command that continues a restartable failed run, if the table holds one."""
+    if record.failure is None or not record.failure.restartable or "resume" not in COMMANDS:
         return None
-    resume = None
-    if failure.restartable and "resume" in COMMANDS:
-        resume = f"leafcutter resume {record.run_id}"
-    return {"node": failure.node, "kind": failure.kind, "code": failure.code,
-            "remedy": failure.remedy, "restartable": failure.restartable,
-            "resume_command": resume}
+    return f"leafcutter resume {record.run_id}"
+
+
+def failure_block(record: RunRecord) -> dict[str, Any] | None:
+    """Return the open failure as `wait` and `result` show it: what `status` shows of it,
+    with the resume command inside."""
+    block = view.failure_block(record)
+    if block is None:
+        return None
+    return {**block, "resume_command": _resume_command(record)}
 
 
 def _last_change(record: RunRecord) -> dict[str, Any] | None:
@@ -165,7 +169,8 @@ def _entry(run_id: str, **fields: Any) -> dict[str, Any]:
     entry: dict[str, Any] = {
         "run_id": run_id, "name": run_id, "run_kind": None, "status": None,
         "waiting_for": None, "waiting_on": None, "started_at": None, "last_change_at": None,
-        "reason": None, "markers": [], "branch": None, "workspaces": []}
+        "reason": None, "markers": [], "branch": None, "workspaces": [],
+        "progress": None, "failure": None, "failed_leaf_count": None}
     entry.update(fields)
     return entry
 
@@ -178,9 +183,11 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
     fields: dict[str, Any] = {
         "name": record.name or record.run_id, "run_kind": record.run_kind,
         "started_at": run_facts.iso(record.created_at),
-        "branch": first_branch(workspaces) or record.branch, "workspaces": workspaces}
+        "branch": first_branch(workspaces) or record.branch, "workspaces": workspaces,
+        "failure": view.failure_flag(record)}
     if not facts.is_decision:
         state = _state_of(record)
+        fields.update(view.route_fields(record, state))
         return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
                       last_change_at=run_facts.iso(record.updated_at))
     stand = run_facts.standing(facts)
@@ -210,7 +217,7 @@ def _unreadable(store: FileRunStore, run_id: str, exc: Exception) -> dict[str, A
 
 
 def list_runs(install_root: Path) -> dict[str, Any]:
-    """Return {runs: [entry]} for every run directory under the shared run root.
+    """Return {runs: [entry]} for every run directory under the shared run root, in order.
 
     Raises:
         Refusal: If the run root cannot be resolved or listed.
@@ -220,10 +227,12 @@ def list_runs(install_root: Path) -> dict[str, Any]:
     runs = []
     for run_id in _run_dirs(store):
         try:
-            runs.append(_summary(store, run_facts.load(store, run_id), maker))
+            facts = run_facts.load(store, run_id)
+            entry = _summary(store, facts, maker)
+            runs.append(priority.Listed(entry, facts.record, facts.is_decision))
         except (OSError, ValueError, LookupError) as exc:
-            runs.append(_unreadable(store, run_id, exc))
-    return {"runs": runs}
+            runs.append(priority.Listed(_unreadable(store, run_id, exc)))
+    return {"runs": priority.arranged(Path(install_root).resolve().parent, runs)}
 
 
 def _run_dirs(store: FileRunStore) -> list[str]:
@@ -279,7 +288,8 @@ def _decision_detail(facts: run_facts.RunFacts) -> dict[str, Any]:
     """Return what only the status of a decision run adds: its one pending item and history."""
     stand = run_facts.standing(facts)
     pending = [run_facts.pending_item(stand.awaited)] if stand.awaited else []
-    return {"steps": None, "pending_interactions": pending,
+    return {"steps": None, "step_list": None, "current_step_id": None,
+            "pending_interactions": pending,
             "history": history(facts, stand)}
 
 
@@ -309,15 +319,19 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
             detail = _decision_detail(facts)
         else:
             pending = [] if answer["status"] in _NOT_WAITING else _pending(store, run_id)
-            detail = {"steps": recorded_steps(store.run_dir(run_id)), "pending_interactions": pending}
+            detail = {"steps": recorded_steps(store.run_dir(run_id)),
+                      "pending_interactions": pending}
+            detail.update(view.detail(facts.record, answer["status"]))
     except (OSError, ValueError, LookupError) as exc:
         return {**_unreadable(store, run_id, exc), "failure": None, "steps": [],
+                "current_step_id": None, "step_list": None, "resume_command": None,
                 "pending_interactions": [], "where_to_answer": None, "history": None,
                 "last_status_change": None}
     waits = answer["status"] == "waiting_human" and any(
         item.get("addressee", item.get("party")) == "person"
         for item in detail["pending_interactions"])
-    return {**answer, **detail, "failure": failure_block(facts.record),
+    return {**answer, **detail, "failure": view.failure_block(facts.record),
+            "resume_command": _resume_command(facts.record),
             "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(
                 install_root, run_id, decision=facts.is_decision) if waits else None}
@@ -326,6 +340,9 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-25 [python-coder]: Name, progress, waiting line, priority and order in the list;
+#   status gives the whole recorded failure, with resume_command beside it. (#BO-4600f-1)
+#   (#BO-4600f-2)
 # - 2026-12-25 [python-coder]: The `wait` and `result` entries; failure block, step records and
 #   the one-run store shared with kernel.graphs.following. (#DK-900e-3) (#DK-900e-5)
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads

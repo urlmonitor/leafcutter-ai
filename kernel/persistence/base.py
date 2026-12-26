@@ -30,6 +30,7 @@ from kernel.contracts.interaction import HostWorkRequest, HumanQuestion, Interac
 from kernel.contracts.run import MAX_EXAMPLE_RUNS, CapabilityGap, RunEvent
 from kernel.contracts.task import Actor
 from kernel.observability.tracer import TraceState
+from kernel.persistence.run_view_fields import VIEW_FIELDS, RunViewFields
 
 
 class RunNotFound(LookupError):
@@ -137,7 +138,7 @@ class NodeFailure(KernelModel):
         return data
 
 
-class RunRecord(KernelModel):
+class RunRecord(RunViewFields):
     """Contents of run.json: the authoritative small record of a run."""
 
     run_id: str
@@ -167,7 +168,7 @@ class RunRecord(KernelModel):
     def _omit_unstarted(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         """Leave the start fields out of a run no `run` command started, for older readers."""
         data = handler(self)
-        for name in ("route", "subject_ids", "started_at", "started_via", "branch"):
+        for name in ("route", "subject_ids", "started_at", "started_via", "branch", *VIEW_FIELDS):
             if data.get(name) is None:
                 data.pop(name, None)
         return data
@@ -406,4 +407,5 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # - 2026-09-30 22:00 [python-coder]: Ports are synchronous; RunNotFound lives here and is
 #   re-exported by service.py so persistence never imports the service layer.
 #   (#KernelBootstrapV0/P1)
+# - 2026-12-25 [python-coder]: RunRecord carries the run list's fields. (#BO-4600f-1)
 # ====================================================================

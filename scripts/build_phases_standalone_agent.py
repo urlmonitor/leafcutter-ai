@@ -82,6 +82,9 @@ _REQUIRED = {
     "kernel/graphs/model_steps.json",
     "kernel/graphs/run_facts.py",
     "kernel/graphs/run_history.py",
+    # What the run list shows of a run, and how the runner records it (BO-4600f-1, f-2).
+    *(f"kernel/graphs/run_list/{name}.py" for name in (
+        "__init__", "criteria", "priority", "steps", "tracking", "view")),
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_states.json",
     "kernel/graphs/run_workspaces.py",
@@ -90,6 +93,7 @@ _REQUIRED = {
     "kernel/persistence/base.py",
     "kernel/persistence/fsutil.py",
     "kernel/persistence/run_store.py",
+    "kernel/persistence/run_view_fields.py",
     "kernel/observability/__init__.py",
     "kernel/observability/correlation.py",
     "kernel/observability/tracer.py",
