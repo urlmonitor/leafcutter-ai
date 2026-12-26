@@ -126,6 +126,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/interaction/os_user.py",
     "kernel/observability/__init__.py",
     "kernel/observability/correlation.py",
+    "kernel/observability/run_usage.py",
+    "kernel/observability/call_record.py",
     "kernel/observability/tracer.py",
     "kernel/persistence/__init__.py",
     "kernel/persistence/base.py",
@@ -133,10 +135,12 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/persistence/fsutil.py",
     "kernel/persistence/run_store.py",
     "kernel/persistence/run_view_fields.py",
+    "kernel/persistence/step_run.py",
     "kernel/standalone_agent/__init__.py",
     "kernel/standalone_agent/ba/__init__.py",
     "kernel/standalone_agent/ba/claude.py",
     "kernel/standalone_agent/ba/claude_host.py",
+    "kernel/standalone_agent/ba/claude_usage.py",
     "kernel/standalone_agent/ba/records.py",
     "kernel/standalone_agent/ba/scripted.py",
     "kernel/standalone_agent/effective_rights.py",
@@ -359,3 +363,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-25 [DK-900d-1] Carry the planning route. (#DK-900d-1)
 # 2026-12-25 [DK-900e-3] Carry the wait and result package. (#DK-900e-3) (#DK-900e-5)
 # 2026-12-26 [DK-900b-1-i] Carry the reading of the pull request. (#DK-900b-1-i)
+# 2026-12-26 [DK-900c-1] Carry the step record and the usage records. (#DK-900c-1)

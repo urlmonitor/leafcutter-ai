@@ -33,10 +33,10 @@ _IGNORE_ALL = b"*\n"
 _DRAFT = ".draft"
 _POLICY = {"read_roots": ["."], "write_mode": "proposal-only"}
 _LIMITS = {"reads": 20000, "tokens": 400000, "seconds": 900}
-_REFUSALS: dict[type[Exception], tuple[str, str, bool]] = {
-    AdmissionError: ("admission", "assignment_refused", False),
-    ProviderUnavailableError: ("provider_unavailable", "provider_unavailable", False),
-    OutputRejectedError: ("output_rejected", "output_rejected", True),
+_REFUSALS: dict[type[Exception], tuple[str, str]] = {
+    AdmissionError: ("admission", "assignment_refused"),
+    ProviderUnavailableError: ("provider_unavailable", "provider_unavailable"),
+    OutputRejectedError: ("output_rejected", "output_rejected"),
 }
 
 
@@ -79,7 +79,7 @@ def _collect(env: RunEnv, workspace: Path, node: str, attempt: int) -> None:
             shutil.rmtree(root)
     except OSError as exc:
         logger.warning("run %s: cannot move the drafts of %s: %s", env.run_id, node, exc)
-        raise StageStop(node, kind="workspace", code="drafts_not_moved", model_called=True,
+        raise StageStop(node, kind="workspace", code="drafts_not_moved",
                         remedy=f"the drafts in {folder} cannot be moved: {exc}") from exc
 
 
@@ -121,9 +121,8 @@ def run(
                 output_dir=_publish_folder(env, workspace, node, attempt), attempt=attempt)
         except (AdmissionError, ProviderUnavailableError, OutputRejectedError) as exc:
             logger.warning("run %s: %s of %s: %s", env.run_id, type(exc).__name__, node, exc)
-            kind, code, called = _REFUSALS[type(exc)]
-            raise StageStop(node, kind=kind, code=code, remedy=f"{role}: {exc}",
-                            model_called=called, usage=getattr(exc, "usage", ())) from exc
+            kind, code = _REFUSALS[type(exc)]
+            raise StageStop(node, kind=kind, code=code, remedy=f"{role}: {exc}") from exc
         finally:  # no draft stays where a gate or hook would scan it
             _collect(env, workspace, node, attempt)
     return dict((done.output or {}).get("payload") or {})
@@ -132,6 +131,8 @@ def run(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A refusal that is not already recorded had no model call.
+#   (#DK-900c-1-i)
 # - 2026-12-25 12:00 [python-coder]: Model-step call of the build route; drafts leave the workspace
 #   at once. (#DK-900b-1)
 # - 2026-12-25 15:00 [python-coder]: A step asked again replayed the checkpointed answer.
