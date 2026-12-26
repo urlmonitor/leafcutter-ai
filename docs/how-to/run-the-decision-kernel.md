@@ -4,7 +4,7 @@ description: "Set up credentials, start a run from the command line, answer the 
 type: how-to
 status: active
 created: 2026-10-01
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 components:
   - decision_kernel
 related_docs:
@@ -81,8 +81,8 @@ never the caller's cwd. A run started from one directory can be resumed from any
 #### See your runs in the run list and in Atlas
 
 `leafcutter list` and the Atlas page `/runs` read the project's log location. `leafcutter run <route> [<subject-id>...] [--request FILE] [--workspace DIR]` starts a run there in its own process and answers at once with its id. A run that waits for you: [`leafcutter answer`](answer-or-cancel-a-waiting-run.md).
-`leafcutter wait <run-id>` blocks, calling no model, until the run waits for a person or a host node, completes, fails or is cancelled, then prints one object and ends; a run already there is reported at once. Run it as one background call instead of asking `status` again and again. `leafcutter result <run-id>` prints the run's outcome, its steps in run order (`null` for a decision run) and its open failure (no usage figures yet). For a failed decision run both give the `reason` that `status` shows. If a question was answered and the run was not continued, `wait` reports that after about 15 seconds as `answered_not_continued`. A wait on a run whose process was killed does not end by itself, because the run still says `running`; stop the wait (DK-900f-2 will change that). Both refuse an unknown id with `run_not_found` and exit 2.
-A run whose process was killed keeps saying `running`, and the recorded starting channel proves nothing. To list `python -m kernel` runs too, set `LEAFCUTTER_KERNEL_RUN_ROOT` to what `python .leafcutter/scripts/knowledge/sink_resolution.py --print-location root` prints.
+`leafcutter wait <run-id>` blocks, calling no model, until the run waits for a person or a host node, completes, fails or is cancelled, then prints one object and ends; a run already there is reported at once. Run it as one background call instead of asking `status` again and again. `leafcutter result <run-id>` prints the run's outcome, its steps in run order (`null` for a decision run) and its open failure (no usage figures yet). For a failed decision run both give the `reason` that `status` shows. If a question was answered and the run was not continued, `wait` reports that after about 15 seconds as `answered_not_continued`. A wait also ends when the run's process is gone: the run still says `running`, and the answer carries `process_alive: false`. Both refuse an unknown id with `run_not_found` and exit 2.
+A run whose process was killed keeps saying `running`; `status`, `list` and `wait` mark it `process_alive: false`, and `status` adds `can_continue` and the command. `leafcutter resume <run-id>` continues it, or a failed run that is restartable, under the same id from its last saved step, in a new process. It has no option to choose the step. It refuses, changing nothing: a run whose process lives (`run_still_running`), a waiting, completed, cancelled or finally failed run (naming the right command), a route that changed since the run started (`route_changed`, or `route_fingerprint_missing` for a run started before routes were recorded) and a workspace that is gone or on another branch (`workspace_unavailable`). The recorded starting channel proves nothing. To list `python -m kernel` runs too, set `LEAFCUTTER_KERNEL_RUN_ROOT` to what `python .leafcutter/scripts/knowledge/sink_resolution.py --print-location root` prints.
 Older runs stay unlisted in the old run root; continue a waiting one with the old setting.
 
 When you run the kernel from a host, put `-P` after the interpreter (`PYTHONPATH=<repo> python -P -m kernel ...`).

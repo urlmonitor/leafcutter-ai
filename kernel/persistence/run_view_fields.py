@@ -41,6 +41,8 @@ class RunViewFields(KernelModel):
     """[] means the run has no criteria; None means they were not recorded."""
     work_folder: str | None = None
     """The workspace folder the route works in, also one the workspace maker does not know."""
+    route_fingerprint: str | None = None
+    """The shape of the route graph the run started on (ADR-084 section 9.5)."""
 
 
 VIEW_FIELDS = tuple(RunViewFields.model_fields)
@@ -49,6 +51,7 @@ VIEW_FIELDS = tuple(RunViewFields.model_fields)
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: route_fingerprint, here for the same reason. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: Own module: base.py is at its size limit. (#BO-4600f-1)
 #   (#BO-4600f-2)
 # ====================================================================

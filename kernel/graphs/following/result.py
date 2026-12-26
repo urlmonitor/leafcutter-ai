@@ -26,9 +26,9 @@ _READS = 3
 _RETRY_SECONDS = 0.05
 
 
-def _failure(record: RunRecord) -> dict[str, Any] | None:
+def _failure(store: FileRunStore, record: RunRecord) -> dict[str, Any] | None:
     """Return the open failure as status shows it, with the step's own answer verbatim."""
-    block = run_control.failure_block(record)
+    block = run_control.failure_block(store, record)
     if block is None or record.failure is None:
         return None
     return {**block, "step_answer": record.failure.step_answer}
@@ -71,7 +71,7 @@ def read_result(install_root: Path, run_id: str) -> dict[str, Any]:
     store = run_control.open_run_store(install_root, run_id)
     seen, steps = _read(store, run_id)
     return {"run_id": run_id, "outcome": seen.state, "steps": steps,
-            "failure": _failure(seen.facts.record), "reason": seen.reason}
+            "failure": _failure(store, seen.facts.record), "reason": seen.reason}
 
 
 # ====================================================================

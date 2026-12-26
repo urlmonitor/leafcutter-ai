@@ -15,7 +15,8 @@ from __future__ import annotations
 import getpass
 import logging
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ from kernel.contracts.run import RunEvent
 from kernel.graphs import run_facts, worker
 from kernel.graphs.answering.continuation import RouteCannotContinue, answer_entry
 from kernel.graphs.answering.waiting import newest_question, open_questions
+from kernel.graphs.resuming import launch, liveness
 from kernel.graphs.routes import Route
 from kernel.graphs.run_control import HOST_CLI_MARKERS, Refusal
 from kernel.interaction import channel_proof, os_user
@@ -40,7 +42,7 @@ from kernel.interaction.core import (
     check_answer,
 )
 from kernel.persistence.base import CancelInfo, Channel, RunRecordContended, StatusChange
-from kernel.persistence.fsutil import file_lock
+from kernel.persistence.fsutil import LOCK_TIMEOUT_S, file_lock
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
@@ -249,6 +251,39 @@ def _person_channel(channel: str) -> Channel:
     return "atlas" if channel == "atlas" else "terminal"
 
 
+@contextmanager
+def _answering(ctx: Context, run_id: str) -> Iterator[None]:
+    """Hold the run's answer lock; a command that keeps it is named instead of the lock.
+
+    Raises:
+        Refusal: run_still_running.
+    """
+    try:
+        with liveness.taking(ctx.store.run_dir(run_id) / _LOCK_FILE, LOCK_TIMEOUT_S):
+            yield
+    except liveness.Taken as exc:
+        logger.warning("run %s: another command holds its answer lock: %s", run_id, exc)
+        text = (f"Another command is still answering or cancelling run {run_id}; "
+                "nothing was recorded. Try again once it has ended.")
+        raise Refusal("run_still_running", text) from exc
+
+
+def _go_on(ctx: Context, run_id: str, interaction_id: str, channel: Channel) -> None:
+    """Say a waiting run runs again and start its process, held so that it never reads as dead."""
+    try:
+        with launch.starting(ctx.store.run_dir(run_id)):
+            if _change(ctx, run_id, (RunStatus.WAITING_HUMAN,), channel, "the person answered",
+                       {"status": RunStatus.RUNNING, "failure": None}):
+                worker.start_continuation(
+                    ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command,
+                    ctx.routes)
+    except liveness.Taken as exc:
+        logger.warning("run %s: a process is already being started: %s", run_id, exc)
+        text = (f"The answer is recorded, but run {run_id} is still being started by another "
+                "command; give the same answer again if it stays waiting.")
+        raise Refusal("run_still_running", text) from exc
+
+
 def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, response: object,
            claim: Claim) -> dict[str, Any]:
     """Record a person's answer once and continue the run with it in its own process.
@@ -272,7 +307,7 @@ def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, respon
     if channel not in PERSON_CHANNELS:
         raise _refuse_channel(ctx, run_id, interaction_id, revision, response, channel)
     raw = _raw(run_id, interaction_id, revision, response)
-    with file_lock(ctx.store.run_dir(run_id) / _LOCK_FILE):
+    with _answering(ctx, run_id):
         admission = admit(ctx.store, run_id, raw,
                           lambda: _checked(ctx, run_id, raw, channel),
                           channel=channel, clock=ctx.clock)
@@ -283,12 +318,8 @@ def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, respon
         # answer to an earlier question must not.
         unstarted = admission.created or interaction_id == newest_question(
             load_run(ctx.store, run_id))
-        if unstarted and _change(
-                ctx, run_id, (RunStatus.WAITING_HUMAN,), _person_channel(channel),
-                "the person answered", {"status": RunStatus.RUNNING, "failure": None}):
-            worker.start_continuation(
-                ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command,
-                ctx.routes)
+        if unstarted:
+            _go_on(ctx, run_id, interaction_id, _person_channel(channel))
     return {"run_id": run_id, "interaction_id": interaction_id, "accepted": True,
             "replayed": not admission.created, "channel": entry.channel,
             "recorded_at": entry.accepted_at.isoformat()}
@@ -311,7 +342,7 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
                       "the cancel did not arrive through a verified person channel",
                       channel=channel)
     verified = _person_channel(channel)
-    with file_lock(ctx.store.run_dir(run_id) / _LOCK_FILE):
+    with _answering(ctx, run_id):
         info = CancelInfo(by=person()["id"], at=ctx.clock(), channel=verified)
         if not _change(ctx, run_id, _CANCELLABLE, verified, "the person cancelled the run",
                        {"status": RunStatus.CANCELLED, "cancel": info}):
@@ -328,4 +359,7 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
 #   The channel is verified before the answer is parsed. (#DK-900f-1) (#DK-900f-1-iv)
 # - 2026-12-25 [python-coder]: A repeated answer starts a run that still waits on it.
 #   (#DK-900d-2)
+# - 2026-12-26 [python-coder]: The run is held while its answered process starts, so it never
+#   reads as dead. (#DK-900f-2)
+# - 2026-12-26 [python-coder]: A held answer lock is refused as run_still_running. (#DK-900f-2)
 # ====================================================================

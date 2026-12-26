@@ -5,11 +5,12 @@ BUSINESS CONTEXT: DK-900e-1 / ADR-084 section 1.3. The caller gets the run id at
     no further part: no step result passes back through it and it chooses no next step.
 ARCHITECTURE: start_run refuses before anything is written (unknown route, unreadable or
     refused request, route not installed), writes the run record and <run>/request.json, then
-    starts the worker detached with an argument list; its output goes to <run>/worker.log.
+    starts the worker detached with an argument list (kernel.graphs.resuming.launch); its output
+    goes to <run>/worker.log.
     main is the worker: it rebuilds the request and calls the route's start entry. Loads no
     LangGraph itself. The starting channel is read from the caller's environment and arguments:
-    it is recorded, it proves nothing about who called. A run whose worker process was killed
-    keeps saying "running"; detecting that is DK-900f-2.
+    it is recorded, it proves nothing about who called. The worker holds the run's process.lock
+    for its whole life, so a killed one is seen (kernel.graphs.resuming.liveness).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import secrets
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +31,8 @@ from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control
 from kernel.graphs.answering.continuation import RunHeld, resume_run
 from kernel.graphs.record_fields import started_change
+from kernel.graphs.resuming import continuation, launch, liveness
+from kernel.graphs.resuming.workspace import WorkspaceUnavailable
 from kernel.graphs.routes import ROUTES, Route
 from kernel.graphs.run_control import Refusal
 from kernel.persistence.base import NodeFailure, RunAlreadyExists, RunRecord, StartChannel
@@ -38,7 +42,7 @@ from kernel.persistence.run_store import FileRunStore
 logger = logging.getLogger(__name__)
 
 _REQUEST_FILE = "request.json"
-_LOG_FILE = "worker.log"
+LOG_FILE = "worker.log"
 _RESUME = "--resume"
 _OPTIONS = ("--request", "--workspace", "--started-via")
 _USAGE = "'run' takes: " + " ".join(run_control.COMMANDS["run"]["arguments"])
@@ -193,38 +197,6 @@ def _fail(
     logger.warning("run %s kept changing; its failure %s is not recorded", run_id, code)
 
 
-def _spawn(command: list[str], log: Path, cwd: Path) -> None:
-    """Start the worker so that nothing of the caller's end can reach it.
-
-    Windows: a hidden console of its own (its children then open no window), its own process
-    group and, where the caller's job allows it, outside that job. Elsewhere: its own session.
-    Only the log is handed down, so a caller reading our output is not kept waiting.
-
-    Raises:
-        OSError: If the log cannot be opened or the process cannot be started.
-    """
-    try:
-        with open(log, "ab") as output:
-            streams: dict[str, Any] = {
-                "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT,
-                "cwd": cwd, "close_fds": True}
-            if sys.platform != "win32":
-                subprocess.Popen(command, start_new_session=True, **streams)
-                return
-            flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-            try:
-                subprocess.Popen(
-                    command, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB,
-                    **streams)
-            except PermissionError as exc:
-                logger.warning("the caller's job keeps its processes, starting inside it: %s",
-                               exc)
-                subprocess.Popen(command, creationflags=flags, **streams)
-    except OSError as exc:
-        logger.warning("cannot start %s with its output in %s: %s", command[0], log, exc)
-        raise
-
-
 def start_run(
     argv: Sequence[str], install_root: Path, routes: Mapping[str, Route] | None = None,
     worker_command: Sequence[str] | None = None,
@@ -251,13 +223,15 @@ def start_run(
     store = run_control.open_store(install_root)
     run_id = _create_record(store, name, subjects, _channel(options))
     run_dir = store.run_dir(run_id)
-    command = _worker_line(install_root, worker_command)
+    command = worker_line(install_root, worker_command)
     job = {"route": name, "subject_ids": subjects, "fields": fields,
            "workspace": str(workspace)}
     try:
-        atomic_write_bytes(run_dir / _REQUEST_FILE, json.dumps(job, indent=2).encode("utf-8"))
-        _spawn([*command, run_id], run_dir / _LOG_FILE, run_dir)
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        with launch.starting(run_dir):
+            atomic_write_bytes(
+                run_dir / _REQUEST_FILE, json.dumps(job, indent=2).encode("utf-8"))
+            launch.launch([*command, run_id], run_dir, LOG_FILE)
+    except (OSError, ValueError, subprocess.SubprocessError, liveness.Taken) as exc:
         logger.warning("cannot start the worker of run %s: %s", run_id, exc)
         text = f"The run's process could not be started: {exc}"
         _fail(store, run_id, "worker_start_failed", text)
@@ -265,7 +239,7 @@ def start_run(
     return {"run_id": run_id, "status": "running", "route": name, "run_dir": str(run_dir)}
 
 
-def _worker_line(install_root: Path, worker_command: Sequence[str] | None) -> list[str]:
+def worker_line(install_root: Path, worker_command: Sequence[str] | None) -> list[str]:
     """Return the program and arguments that a run id is appended to."""
     return list(worker_command or (
         sys.executable, "-I", "-B", "-u", "-X", "utf8", "-c", _BOOTSTRAP, str(_KERNEL_ROOT),
@@ -290,15 +264,15 @@ def start_continuation(
     store: FileRunStore, run_id: str, interaction_id: str, install_root: Path,
     worker_command: Sequence[str] | None = None, routes: Mapping[str, Route] | None = None,
 ) -> None:
-    """Start the process that continues an answered run.
+    """Start the process that continues an answered run; the caller holds launch.starting.
 
     Raises:
         Refusal: If the process cannot be started; the run is then recorded as failed.
     """
     run_dir = store.run_dir(run_id)
-    line = [*_worker_line(install_root, worker_command), run_id, _RESUME, interaction_id]
+    line = [*worker_line(install_root, worker_command), run_id, _RESUME, interaction_id]
     try:
-        _spawn(line, run_dir / _LOG_FILE, run_dir)
+        launch.launch(line, run_dir, LOG_FILE)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         logger.warning("cannot continue run %s: %s", run_id, exc)
         text = f"The answer is recorded, but the run's process could not be started: {exc}"
@@ -326,45 +300,75 @@ def main(
     """Be the process of one run.
 
     Args:
-        args: The run id, and for an answered run `--resume <interaction-id>`.
+        args: The run id, for an answered run `--resume <interaction-id>` and for a continued
+            one `--continue`.
         install_root: The deployed .leafcutter install root.
         routes: The route registry; the installed one when None.
 
     Returns:
-        int: 0 when the route's start entry returned, 1 when it raised or could not be called.
+        int: 0 when the route's entry returned, 1 when it raised, could not be called or another
+            process has the run.
     """
     run_id = args[0]
     try:
         store = run_control.open_store(install_root)
-        resumed = args[1:2] == [_RESUME]
+        resumed, continued = args[1:2] == [_RESUME], args[1:2] == [continuation.FLAG]
         request = store.run_dir(run_id) / _REQUEST_FILE
-        job = {} if resumed else json.loads(request.read_text(encoding="utf-8"))
+        job = {} if resumed or (continued and not request.is_file()) else json.loads(
+            request.read_text(encoding="utf-8"))
     except (Refusal, OSError, ValueError):
         logger.exception("the worker of run %s cannot read its request", run_id)
         return 1
     registry = ROUTES if routes is None else routes
     try:
-        if resumed:
+        with liveness.own_run(store.run_dir(run_id)):
+            return _carry_out(registry, store, job, install_root, args)
+    except liveness.Taken as exc:  # its holder writes how the run stands
+        logger.warning("run %s is left to the process that has it: %s", run_id, exc)
+        return 1
+    except OSError as exc:
+        logger.warning("the worker of run %s cannot take the run: %s", run_id, exc)
+        _fail(store, run_id, "worker_failed", f"The run's lock cannot be taken: {exc}")
+        return 1
+
+
+def _carry_out(
+    registry: Mapping[str, Route], store: FileRunStore, job: Mapping[str, Any],
+    install_root: Path, args: list[str],
+) -> int:
+    """Do the run's work; a failure is recorded while the process still holds the run."""
+    run_id, how = args[0], args[1:2]
+    try:
+        if how == [_RESUME]:
             resume_run(registry, store, run_id, args[2], install_root)
+        elif how == [continuation.FLAG]:
+            continuation.continue_run(
+                registry, store, run_id, install_root,
+                partial(_drive, registry, job, install_root, run_id))
         else:
             _drive(registry, job, install_root, run_id)
-    except RunHeld as exc:  # its holder writes how the run stands
+    except RunHeld as exc:
         logger.warning("run %s is left to the process that drives it: %s", run_id, exc)
+        return 1
+    except WorkspaceUnavailable as exc:
+        logger.warning("run %s: %s", run_id, exc)
+        _fail(store, run_id, "workspace_not_ready", str(exc), restartable=True)
         return 1
     except Exception as exc:
         logger.exception("run %s failed in its worker", run_id)
         # A ValueError is a refusal whose own text tells the person what to change.
         remedy = str(exc) if isinstance(exc, ValueError) else (
-            f"{type(exc).__name__}; read {_LOG_FILE} in the run's folder.")
+            f"{type(exc).__name__}; read {LOG_FILE} in the run's folder.")
         _fail(store, run_id, "worker_failed", remedy,
-              restartable=resumed and _restartable_answer(registry, store, run_id))
+              restartable=bool(how) and _restartable_answer(registry, store, run_id))
         return 1
     return 0
-
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: The process holds the run while it lives and also continues a
+#   stopped run. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: A worker that finds the run held writes nothing. (#DK-900d-2)
 # - 2026-12-25 [python-coder]: A continuation that fails stays restartable where the route
 #   says so, so the recorded answer is not stranded. (#DK-900d-2)
