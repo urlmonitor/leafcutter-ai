@@ -21,6 +21,7 @@ criteria: |
   And when the person answers with more detail, the test writer starts again with it.
 depends_on:
   - DK-1200c-2
+  - DK-1200c-2-ii
   - DK-900b-1-ii
   - DK-900f-1
 doc_links:
@@ -84,6 +85,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200c-2-ii added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

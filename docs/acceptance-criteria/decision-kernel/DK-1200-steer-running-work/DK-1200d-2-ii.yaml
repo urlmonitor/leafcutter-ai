@@ -21,7 +21,8 @@ criteria: |
     before it.
 depends_on:
   - DK-1200d-2
-  - DK-1200b-4
+  - DK-1200d-2-iii
+  - DK-1200b-4-v
   - DK-1200b-4-i
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
@@ -73,6 +74,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200d-2-iii added, DK-1200b-4 replaced by DK-1200b-4-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

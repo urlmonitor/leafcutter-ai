@@ -21,6 +21,7 @@ criteria: |
     And the review and the check with wrong versions still run.
 depends_on:
   - DK-1200b-3
+  - DK-1200b-3-iii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -71,7 +72,7 @@ delivers_to:
     contract: 'For the test check of a send-back: result passed with the note "already satisfied by the present
       code", or the result that its new tests failed first.'
 expects_from:
-  - ac_id: DK-1200b-3
+  - ac_id: DK-1200b-3-iii
     contract: The later steps that run again in the new pass, with one result per step on the send-back.
 origin_agent: business-analyst
 created: 2026-12-25
@@ -82,6 +83,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-3-iii added. The contract in expects_from names DK-1200b-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -40,6 +40,7 @@ criteria: |
       start and the person is asked again.
 depends_on:
   - DK-1200b-4
+  - DK-1200b-4-v
   - DK-1200b-4-i
   - DK-1200b-4-iv
   - DK-900f-1
@@ -141,6 +142,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-4-v added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

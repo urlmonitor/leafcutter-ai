@@ -29,8 +29,8 @@ depends_on:
   - BO-4600i-1
   - BO-4600i-1-vii
   - DK-900f-5
-  - DK-1200b-2
-  - DK-1200b-3
+  - DK-1200b-2-iv
+  - DK-1200b-3-iii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
     relationship: implements
@@ -120,9 +120,9 @@ delivers_to: null
 expects_from:
   - ac_id: BO-4600i-1-vii
     contract: 'The merge question as a saved question with its own id per round, the answers merge, request_changes and leave_open, and the commit and pull request it was asked about in the state of the run.'
-  - ac_id: DK-1200b-2
+  - ac_id: DK-1200b-2-iv
     contract: 'The one way a recorded send-back takes effect between two steps, the same for a person and for an agent.'
-  - ac_id: DK-1200b-3
+  - ac_id: DK-1200b-3-iii
     contract: 'The later steps run again on the same branch and pull request, with one result per step on the send-back.'
 origin_agent: business-analyst
 created: 2026-12-23
@@ -136,6 +136,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites and contracts: DK-1200b-2 replaced by DK-1200b-2-iv and DK-1200b-3 by DK-1200b-3-iii, the children that hold the basic behaviour needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

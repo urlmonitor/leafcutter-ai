@@ -19,6 +19,7 @@ criteria: |
     And the send-back says that the redo changed no file.
 depends_on:
   - DK-1200b-3
+  - DK-1200b-3-iii
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -64,7 +65,7 @@ delivers_to:
     contract: 'For a redo without changes: a note on the send-back that no file changed; commit keeps the existing
       commit id.'
 expects_from:
-  - ac_id: DK-1200b-3
+  - ac_id: DK-1200b-3-iii
     contract: The commit and the pull request of the earlier pass, still readable in the record of the run.
 origin_agent: business-analyst
 created: 2026-12-25
@@ -75,6 +76,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-3-iii added. The contract in expects_from names DK-1200b-3-iii. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

@@ -19,7 +19,8 @@ criteria: |
   And when the person resumes each run, its next agent step starts with the input.
 depends_on:
   - DK-1200a-2
-  - DK-1200a-3
+  - DK-1200a-2-vi
+  - DK-1200a-3-v
   - BO-4700b-1
   - BO-4700b-2
   - BO-4600e-1
@@ -77,6 +78,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-2-vi added, DK-1200a-3 replaced by DK-1200a-3-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

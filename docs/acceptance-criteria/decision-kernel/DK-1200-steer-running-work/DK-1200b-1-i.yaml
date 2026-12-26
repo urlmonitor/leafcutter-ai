@@ -25,6 +25,7 @@ criteria: |
   And no step runs again, and every done mark and approval stays as it was.
 depends_on:
   - DK-1200b-1
+  - DK-1200b-1-vi
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -75,6 +76,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-1-vi added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

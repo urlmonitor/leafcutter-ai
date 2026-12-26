@@ -20,6 +20,7 @@ criteria: |
   And the preparation of wrong versions starts with it word for word.
 depends_on:
   - DK-1200a-3
+  - DK-1200a-3-v
 doc_links:
   - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
     relationship: implements
@@ -63,6 +64,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-3-v added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

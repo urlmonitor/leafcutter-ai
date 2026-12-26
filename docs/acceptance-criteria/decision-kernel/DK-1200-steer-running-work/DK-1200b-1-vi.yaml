@@ -1,0 +1,282 @@
+id: DK-1200b-1-vi
+title: "Basic case: a person sends a finished step's work back from the terminal, sees beforehand what runs again, and the running step finishes first"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given gr-build-0329 is running its review, and its coder step has finished,
+  When the person chooses in the terminal to send the work back to the coder,
+  Then before sending, the person sees that the test check and the review will run again and that no
+    approval will be asked again,
+  And when the person sends it with the feedback "The e-mail shows the price without the
+    delivery fee. Please show both.", the send-back is accepted,
+  And the run's record holds the feedback word for word, that the person sent it, the channel terminal
+    and the time,
+  And the running review finishes undisturbed, and the coder is the next step to start.
+depends_on:
+  - DK-1200b-1
+  - DK-1200a-1
+  - DK-900f-1
+  - DK-900b-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes send-back, record-send-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.1 to 10.3."
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 8.1, 8.2 and 8.6."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/records.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/store.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/operations.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/commands.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/offers.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/cli.py
+    state: existing
+  - path: kernel/interaction/channel_proof.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+it_requirements:
+  - 'The command is leafcutter send-back (working name, ADR-085 Amendment 2, 8.1), an entry in the shared command
+    table next to leafcutter tell; both use the same way of recording and the same check of the channel. This
+    record alone defines its form: send-back <run> --to STEP [--id ID] [--channel atlas|terminal --proof HEX],
+    with the JSON object {to_step_id, feedback, spot? {path, place, seen, expected}, write_new_tests?, continues?}
+    on standard input, to_step_id equal to --to. Without --id the command makes the id. At an interactive console
+    the person is led through step, preview, feedback and confirmation instead.'
+  - 'What runs again and which approvals are asked again is computed from the declared order of the steps and
+    is shown before sending. The same call with empty standard input is the preview: it records nothing and answers
+    {run_id, to_step_id, later_steps: [{step_id, again redone|checked|asked}], approvals_asked_again: [step ids]}.
+    An object with empty feedback is no preview but refused as feedback_missing.'
+  - 'A send-back is stored as DK-1200a-1 defines: a file written once, its progress kept apart. Field names and
+    states follow WorkHandback in the shared example data (run-feedback.mock.json, version 4).'
+  - The person proof is made over the run, the slot send-back:<id>, revision 0, the channel and the object from
+    standard input, so it covers feedback, target, spot, wish for new tests and continued item. If one of them
+    changes after the preview, the proof is not valid.
+  - Recording never waits for the running agent call and never stops it.
+  - A send-back is never recorded as an approval, an answer or a change of a requirement.
+  - New kernel code goes into the package kernel/graphs/feedback, because kernel/graphs, its planning and its
+    build_run folder have at most one free place each (15 files, __init__.py and Markdown not counted) once the
+    answer files are merged; every file stays under 400 lines.
+  - Every new kernel file must be named in the install list scripts/build_phases_graph_runs.py, so the installed
+    copy can do the same as the source.
+  - 'Answer: accepted is {run_id, accepted: {id, state: "waiting"}, later_steps, approvals_asked_again} with exit
+    code 0; refused is {reason: {code, text}} with exit code 2, with the codes of DK-1200a-1. The same id with
+    the same content again gives the same answer and records nothing more.'
+  - The call as Atlas sends it is added to tests/kernel/integration/run_feedback/atlas_calls.json (see DK-1200a-2).
+test_intent:
+  - clause: before sending, the person sees that the test check and the review will run again and that no approval
+      will be asked again
+    needs_test: true
+    reason: The preview is computed; a wrong one would make the person decide on false grounds.
+  - clause: when the person sends it with the feedback "The e-mail shows the price without the delivery fee. Please
+      show both.", the send-back is accepted
+    needs_test: true
+    reason: This is the act the whole feature is about.
+  - clause: the run's record holds the feedback word for word, that the person sent it, the channel terminal and
+      the time
+    needs_test: true
+    reason: Sender, channel and wording are needed for every later count of rounds.
+  - clause: the running review finishes undisturbed, and the coder is the next step to start
+    needs_test: true
+    reason: 'Two writers work on the run here: the drive and the command.'
+change_target: code
+risk_surface: contract_boundary
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-1200b-2-iv
+    contract: 'The recorded send-back: WorkHandback {id, sent_by, channel, from_step_id|null, to_step_id, feedback,
+      spot|null, write_new_tests bool, state waiting}.'
+  - agent: frontend-coder
+    ac_id: BO-4700f-2
+    contract: 'Preview for a chosen step without sending (empty standard input): {run_id, to_step_id, later_steps[]
+      {step_id, again redone|checked|asked}, approvals_asked_again[]}; after sending {run_id, accepted {id, state
+      waiting}, later_steps[], approvals_asked_again[]} with exit code 0 or {reason {code, text with the way out}}
+      with exit code 2.'
+expects_from:
+  - ac_id: DK-1200a-1
+    contract: 'The one decision whether work can be sent back: enabled, target_step_ids[], reason {code, text}|null
+      with the moment it is possible again, and the declared order of the steps of the route.'
+origin_agent: it-po
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-26'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Works the same from Atlas (BO-4700f-2). A person may send the same work back as often as they like; the limit of DK-1200b-4 is for agents only.
+  Lasting effect: the send-back is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  IT-PO (2026-12-25): takes the basic behaviour over from DK-1200b-1, word for word, with its files, technical requirements, contracts and tests. Why: lanes build only records without children, so nothing would ever have built it. Build this record before the other children of DK-1200b-1, and point the lane at this id.
+test_spec:
+- name: test_the_preview_names_the_reached_steps_that_run_again_and_no_approval
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'While the pr-reviewer call of gr-build-0301 is open (hook on graph_node.run_assignment, like _during
+    in the safety test), run the preview in its own process: `send-back <run> --to implement` with EMPTY stdin,
+    then the same with --to write_failing_tests. Assert later_steps step ids are exactly [green_gate, review]
+    for implement and [red_gate, implement, green_gate, review] for write_failing_tests, approvals_asked_again
+    is empty, and no file of the run directory changed. Second case: the interactive `send-back` (console seam)
+    shows the same steps before its confirmation read; answering ''n'' records nothing.'
+  proves_clause: before sending, the person sees that the test check and the review will run again and that no
+    approval will be asked again
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - list every step of the route after the target, also the ones not reached yet
+  - answer with a fixed list of the test check and the review whatever the target is
+- name: test_a_persons_send_back_is_accepted_while_the_review_runs
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Installed copy: inside the reviewer call, run the real command `send-back <run> --to implement
+    --id wh-test-1 --channel terminal --proof <HMAC>` as a subprocess (environment without CLAUDECODE/CODEX_THREAD_ID).
+    It exits 0 with {run_id, accepted: {id: ''wh-test-1'', state: ''waiting''}, later_steps, approvals_asked_again}
+    although the drive holds drive.lock. Helpers in run_feedback/_feedback.py, forms as this record defines them:
+    preview = `send-back <run> --to <step>` with empty stdin; send = `send-back <run> --to <step> --id <id> [--channel
+    atlas|terminal --proof HEX]` with JSON {to_step_id, feedback, spot?, write_new_tests?, continues?} on stdin,
+    to_step_id equal to --to; proof = channel_proof.compute_proof(key, run, ''send-back:<id>'', 0, channel, that
+    stdin object).'
+  proves_clause: when the person sends it with the feedback "The e-mail shows the price without the delivery fee.
+    Please show both.", the send-back is accepted
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - record the send-back under the drive lock
+  - leave the new module out of GRAPH_RUN_FILES
+- name: test_a_call_shaped_as_atlas_sends_it_is_stored_and_read_in_a_fresh_process
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Exactly Atlas''s shape (BO-4700f-2): fixed argument list without a shell, --channel atlas with
+    its proof, all text on stdin and none in argv. Feedback of two lines with quotes, ''&'', ''<'' and an umlaut,
+    spot {path, place, seen, expected}, write_new_tests true. The same call is sent twice. After both processes
+    ended, `status <run>` in a fresh process lists under feedback.handbacks exactly one record with those values
+    character for character, channel atlas, sent_by person. A preview call (empty stdin) before it wrote nothing.
+    The argument list and the stdin object are read from run_feedback/atlas_calls.json, which the test of BO-4700f-2
+    compares with what Atlas sends.'
+  proves_clause: when the person sends it with the feedback "The e-mail shows the price without the delivery fee.
+    Please show both.", the send-back is accepted
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - keep only the feedback and drop the spot or write_new_tests
+  - treat empty stdin as a send-back with empty feedback instead of a preview
+  - record a second send-back for the same id and content
+  - record a proven atlas call as channel terminal or session
+- name: test_a_send_back_typed_in_the_terminal_is_accepted
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: Interactive `send-back` through cli.main with the scripted Person console of run_answer/_support.py
+    (run id, step, feedback, 'y'), called inside the reviewer call; asserts accepted and that the recorded channel
+    is terminal.
+  proves_clause: when the person sends it with the feedback "The e-mail shows the price without the delivery fee.
+    Please show both.", the send-back is accepted
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- name: test_the_record_holds_the_feedback_word_for_word_with_sender_channel_and_time
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'After the command process has ended, read the send-back file below the run directory (runs/<run>/feedback/handbacks/<id>.json,
+    DK-1200a-1) and `status <run>` (feedback.handbacks) in a fresh process: feedback equals the sentence byte
+    for byte, sent_by person, channel terminal, sent_at between the two clock readings of the test, counts_as_approval
+    false; the submissions folder holds no new entry.'
+  proves_clause: the run's record holds the feedback word for word, that the person sent it, the channel terminal
+    and the time
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- name: test_the_running_review_finishes_and_the_coder_is_the_next_step_to_start
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'Continue the drive of the first test: the step records show review completed once, and the next
+    step record is implement (not changelog_entry); pr-reviewer was called exactly once up to the moment the coder
+    is called again (checked in a hook on that second coder call).'
+  proves_clause: the running review finishes undisturbed, and the coder is the next step to start
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+  must_catch:
+  - read recorded send-backs only after the drive returns
+  - interrupt the running review and throw its answer away
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/drive.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/run_control.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the one command table and the status that a send-back command and its record have to appear in.
+  decision: null
+- file: kernel/graphs/cli.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the argument surface where the send-back command and the terminal confirmation are dispatched.
+  decision: null
+- file: kernel/interaction/channel_proof.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It computes the person proof over a run, an id slot and a content hash, which the send-back slot reuses.
+  decision: null
+- file: scripts/build_phases_graph_runs.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It lists the files the installed copy carries, so new feedback modules must be entered there.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/run_control.py
+- kernel/graphs/cli.py
+- kernel/interaction/channel_proof.py
+- scripts/build_phases_graph_runs.py

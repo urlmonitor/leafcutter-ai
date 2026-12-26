@@ -21,6 +21,7 @@ criteria: |
   And an approval given after the coder step no longer counts, and only the person can give it again.
 depends_on:
   - DK-1200b-4
+  - DK-1200b-4-v
   - DK-1200b-4-i
   - DK-1200b-2-i
 doc_links:
@@ -91,6 +92,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-4-v added. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []

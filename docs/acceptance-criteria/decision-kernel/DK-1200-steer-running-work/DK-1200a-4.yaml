@@ -25,10 +25,10 @@ criteria: |
 depends_on:
   - DK-1200a
   - DK-1200a-1
-  - DK-1200a-2
+  - DK-1200a-2-vi
   - DK-1200a-2-i
   - DK-1200a-2-iv
-  - DK-1200a-3
+  - DK-1200a-3-v
   - DK-1200a-3-i
   - DK-1200a-3-ii
   - DK-1200a-3-iii
@@ -73,6 +73,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200a-2 replaced by DK-1200a-2-vi, DK-1200a-3 replaced by DK-1200a-3-v. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
 superseded_by: null
 covered_by: []
 implemented_by: []
