@@ -1,0 +1,243 @@
+id: DK-900e-1-iv
+title: "If the watching of a waiting run was interrupted, for example by a restart of the computer, the next look at the runs shows it and starts it again, never twice"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given build run gr-build-0301 waits for the checks of its pull request 1602, its background process
+    last looked at GitHub at 14:05, and that process is gone because the computer was restarted,
+  When the person, an agent or Atlas next asks for the run list or for the status of gr-build-0301,
+  Then the run still reads as waiting, and its entry says that the watching was interrupted, that the
+    last look was at 14:05 and that the watching has been started again,
+  And the new process looks at GitHub at once, so checks that finished in the meantime wake the run
+    without waiting for an interval,
+  And when two such requests arrive at the same moment, one process watches the run and the run is
+    woken once,
+  And a run that is already being watched, or that does not wait for a pull request, gets no process,
+  And when the watching cannot be started again, the run list is still given in full, and the entry
+    of gr-build-0301 says that the run is not being watched and why.
+depends_on:
+  - DK-900e-1
+  - DK-900e-1-iii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900e-2.yaml
+    relationship: related
+    status: exists
+    relevance: The run list and the status this record adds to; the six run states stay.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900f-2.yaml
+    relationship: related
+    status: exists
+    relevance: Continues a run whose own process died while it was running. A waiting run is not that case.
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/pr_watch/watcher.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+it_requirements:
+  - 'Whether a run is watched is decided by the lock of DK-900e-1-iii (watch.lock in the folder of the run) alone: a free lock means not watched. Never a stored process id and never the age of the last look. The look at the lock never waits and lets go at once; two requests may both start a process, and the lock of DK-900e-1-iii leaves one.'
+  - 'List and status start the watching through the one start of DK-900e-1-iii (start_watching in kernel/graphs/pr_watch/watcher.py). They do not talk to GitHub themselves, do not wait for the first look and write nothing to the record of the run. The time of the last look is read from watch.json before the start.'
+  - 'The watch block of DK-900e-1-iii gains four fields here: watched (bool, also true right after a start), interrupted (bool), started_again (bool: this request started the watching) and not_watched_reason (str|null, set only when the start failed). The block stays null for a run that does not wait for a pull request.'
+  - 'Interrupted is said only when a last look is recorded and readable. A waiting run without one (just started to wait, or older than this feature) says that the watching has been started, not that it was interrupted.'
+  - 'kernel/graphs/worker.py already imports run_control.py, so run_control.py must not import the worker when it is loaded. List and status still start without LangGraph and stay within the 1 second for 100 runs of DK-900e-2: only build runs with the stored status waiting_host are looked at.'
+  - 'A failed start is caught for that run alone and reported in its entry; the command still ends with exit code 0.'
+  - 'Starting the watching runs no step of the run and calls no model, so the rule of DK-900e-2 for list and status holds. It must not change what list and status say about other runs.'
+  - 'Nothing is registered with the operating system: no service, no autostart entry.'
+  - 'kernel/graphs/pr_watch/watcher.py is created by DK-900e-1-iii and extended here. It is marked to_be_created only until that record is built.'
+  - 'Must be provable offline with a stand-in for GitHub: end the process hard, then ask for the list.'
+test_intent:
+  - clause: the run still reads as waiting, and its entry says that the watching was interrupted, that the last look was at 14:05 and that the watching has been started again
+    needs_test: true
+    reason: Without this the run would wait for ever after a restart and nobody would see why.
+  - clause: the new process looks at GitHub at once, so checks that finished in the meantime wake the run without waiting for an interval
+    needs_test: true
+    reason: Checks that finished while nobody watched must not be lost.
+  - clause: when two such requests arrive at the same moment, one process watches the run and the run is woken once
+    needs_test: true
+    reason: Atlas and a terminal often ask at the same time, and two processes could wake the run twice.
+  - clause: a run that is already being watched, or that does not wait for a pull request, gets no process
+    needs_test: true
+    reason: Every look at the list would otherwise leave another process behind.
+  - clause: when the watching cannot be started again, the run list is still given in full, and the entry of gr-build-0301 says that the run is not being watched and why
+    needs_test: true
+    reason: A failed start must neither break the list nor stay unseen.
+delivers_to: null
+expects_from:
+  - ac_id: DK-900e-1-iii
+    contract: 'The one start of the watching of a run, which does nothing when the run is already watched, and the time of the last look in the folder of the run.'
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: 'Technical review against the code: look at the lock without waiting, no last look recorded yet, import order of run_control.py and worker.py, a failed start stays with its run. Open point replaced by the user decision. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'Findings of the test design settled: start_watching, watch.lock, watch.json and the fields of the watch block written down and used in the test design. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Separate from DK-900e-1-iii because the behaviour starts somewhere else: at the next look at the
+  runs, not at the run itself. DK-900e-1-iii and the merge question (BO-4600i-1-vii) can be built and
+  used without it.
+  DECIDED BY THE USER (2026-12-25): the watching starts again by itself at the next run list or status,
+  Atlas included; no command by hand and no autostart with the computer.
+test_spec:
+- name: test_the_installed_list_restarts_interrupted_watching_and_the_run_is_woken
+  target_dir: unit_tests/standalone_agent/run_list/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'New install test: a waiting build run in the deployed install, its watcher (started with start_watching)
+    killed with SIGKILL, checks then finished in the shared GitHub stand-in. `bin/leafcutter list` as a subprocess
+    exits 0; the entry reads waiting, watch has interrupted and started_again true and the last look. The process it
+    left behind outlives the command and records one watch_merge step within 30 seconds, although the interval is
+    60. Skip on Windows only; clean-up kills every started process.'
+  proves_clause: the run still reads as waiting, and its entry says that the watching was interrupted, that the
+    last look was at 14:05 and that the watching has been started again
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: unit_tests/standalone_agent/run_start/test_dk_900e_1_launcher.py
+- name: test_list_and_status_say_interrupted_since_the_last_look_and_started_again
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'watch.json holds last_look_at 14:05 and nobody holds watch.lock. Parametrised over `list` and `status
+    <run>`: state waiting, watch.interrupted true, watch.last_look_at 14:05 (read before the start, so the new watcher''s
+    first look does not replace it) and watch.started_again true. run.json is byte-identical. Neither command itself calls
+    gh or waits for the first look (the stand-in hangs and the command still answers).'
+  proves_clause: the run still reads as waiting, and its entry says that the watching was interrupted, that the
+    last look was at 14:05 and that the watching has been started again
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_a_waiting_run_without_a_recorded_look_says_started_not_interrupted
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: boundary
+  description: 'No watch.json (run just started to wait, or older than the feature) and, second case, a damaged
+    watch.json: watch.started_again is true and watch.interrupted false; the list is given in
+    full.'
+  proves_clause: the run still reads as waiting, and its entry says that the watching was interrupted, that the
+    last look was at 14:05 and that the watching has been started again
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_the_restarted_watcher_looks_at_once
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: criterion
+  description: 'watch() on a run with an old last look, a recording sleep and finished checks: the look and the
+    watch_merge step happen before the first sleep call.'
+  proves_clause: the new process looks at GitHub at once, so checks that finished in the meantime wake the run without
+    waiting for an interval
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- name: test_two_requests_at_the_same_moment_leave_one_watcher_and_one_wake_up
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: '`list` and `status <run>` started as two processes released together by a barrier file, repeated
+    5 times with a fresh interrupted run each. After both returned, exactly one process holds watch.lock and keeps
+    looking (the gh log holds one series of looks, so one pull-request read before the first interval), and the
+    run has exactly one added watch_merge step.'
+  proves_clause: when two such requests arrive at the same moment, one process watches the run and the run is woken
+    once
+  code_file: kernel/graphs/pr_watch/watcher.py
+  to_be_created: true
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the watch-lock-free condition
+  - guard the start with a stored process id written after the start
+  - the gate always allows
+- name: test_a_watched_run_and_a_run_not_waiting_for_a_pull_request_get_no_process
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: 'Parametrised: watch.lock held (with a last look hours old); build run waiting_human, running, completed,
+    failed, cancelled; a plan run and a decision run with a waiting status. start_watching is spied through a list
+    in a fresh process: no process is started, no gh line, watch is null on every entry except the watched one, which has watched true and started_again false. The
+    watched run''s lock stays held and the list returns without waiting for it; 100 watched waiting runs are listed
+    within 1 second.'
+  proves_clause: a run that is already being watched, or that does not wait for a pull request, gets no process
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+  must_catch:
+  - drop the watch-lock-free condition
+  - drop the build-run condition
+  - drop the waiting_host condition
+  - judge a run as watched by the age of the last look
+  - wait for the watch lock when looking at it
+  - keep the watch lock after looking at it
+  - the gate always allows
+- name: test_a_start_that_fails_is_told_on_that_run_and_the_list_is_still_given_in_full
+  target_dir: tests/kernel/integration/pr_watch/
+  framework: pytest
+  type: integration
+  angle: failure
+  description: Three waiting runs; for one, <run>/watch.log is a directory so its watcher cannot be started (no
+    double). `list` exits 0 with all runs; that entry has watch.watched false and watch.not_watched_reason; the other two say their
+    watching was started and read as they did. `status` of the broken run exits 0 too.
+  proves_clause: when the watching cannot be started again, the run list is still given in full, and the entry of
+    gr-build-0301 says that the run is not being watched and why
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/run_start/test_dk_900e_1_process.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/worker.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/runtime.py
+- kernel/persistence/fsutil.py
+- kernel/graphs/answering/operations.py
+- scripts/build_phases_graph_runs.py
+- config/skills_config.schema.json
+- docs/reference/skills-config-fields.md
+- templates/scripts/open_pr.py
+- templates/scripts/open_pr_session.py
+- templates/scripts/open_pr_config.py
+- config/open_pr_step.json
+- tests/kernel/integration/run_start/test_dk_900e_1_process.py
+- unit_tests/standalone_agent/run_start/test_dk_900e_1_launcher.py
+- tests/kernel/integration/run_start/_support.py
+- tests/kernel/integration/run_start/_driver.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/run_list_support.py
+- unit_tests/standalone_agent/run_list/_run_list_install.py
+file_findings:
+- file: kernel/graphs/run_control.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It builds the list and the status, which have to see that a run is not watched and start the watching
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/run_control.py

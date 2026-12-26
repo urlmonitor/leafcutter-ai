@@ -1594,7 +1594,8 @@
         "BO-4600h-1",
         "BO-4600h-3",
         "BO-4600i-1",
-        "BO-4600i-1-iii"
+        "BO-4600i-1-iii",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
@@ -1796,7 +1797,8 @@
         "BO-4600a-3",
         "BO-4600h-2",
         "BO-4600h-4",
-        "BO-4600i-1"
+        "BO-4600i-1",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
@@ -2088,7 +2090,8 @@
         "BO-4600i-1-iii",
         "BO-4600i-1-iv",
         "BO-4600i-1-v",
-        "BO-4600i-1-vi"
+        "BO-4600i-1-vi",
+        "BO-4600i-1-vii"
       ],
       "io_contracts": {
         "consumes": [
