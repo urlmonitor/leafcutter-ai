@@ -21,6 +21,7 @@ from kernel.persistence.base import (
     RunNotFound,
     RunRecord,
     StepRun,
+    StepServed,
     SubmissionRecord,
     aggregate_gaps,
     with_raised_revision,
@@ -62,6 +63,33 @@ class MemoryRunStore:
     def read_step_runs(self, run_id: str) -> list[StepRun]:
         """Return the step runs in appended order."""
         return list(self._steps.get(run_id, []))
+
+    def settle_step_run(self, run_id: str, step_id: str, step: StepRun | None) -> StepRun | None:
+        """Replace or remove a step run (LookupError if unknown)."""
+        steps = self._steps.get(run_id, [])
+        for index, old in enumerate(steps):
+            if old.id != step_id:
+                continue
+            if step is None:
+                del steps[index]
+                return None
+            steps[index] = step.model_copy(update={"seq": old.seq, "attempt": old.attempt})
+            return steps[index]
+        msg = f"run {run_id} has no step run {step_id}"
+        raise LookupError(msg)
+
+    def annotate_step_run(self, run_id: str, step_id: str, served: StepServed) -> bool:
+        """Add who served a step unless it says so already (LookupError if unknown)."""
+        steps = self._steps.get(run_id, [])
+        for index, step in enumerate(steps):
+            if step.id != step_id:
+                continue
+            if step.served is not None:
+                return False
+            steps[index] = step.model_copy(update={"served": served})
+            return True
+        msg = f"run {run_id} has no step run {step_id}"
+        raise LookupError(msg)
 
     def list_interactions(self, run_id: str) -> list[StoredInteraction]:
         """Return every saved packet of the run with whether it is answered."""
@@ -191,6 +219,8 @@ class MemoryArtifactStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: settle_step_run, as the file store does it. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: annotate_step_run, as the file store does it. (#DK-900c-1)
 # - 2026-12-25 [python-coder]: compare_and_update raises state_revision by the file store's
 #   rule. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: Step-run records, as the file store keeps them. (#DK-900d-1)

@@ -26,7 +26,9 @@ from kernel.graphs.run_history import history
 from kernel.graphs.run_list import priority, view
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
 from kernel.persistence.base import RunRecord
+from kernel.persistence.fsutil import read_text_or_none
 from kernel.persistence.run_store import FileRunStore
+from kernel.persistence.step_run import CALL_STARTED
 
 logger = logging.getLogger(__name__)
 
@@ -244,11 +246,14 @@ def _run_dirs(store: FileRunStore) -> list[str]:
         raise Refusal("run_root_unreadable", f"The runs cannot be listed: {exc}") from exc
 
 
-def _step(path: Path) -> dict[str, Any]:
-    """Read one step-run record; an unreadable one has no outcome."""
+def _step(path: Path) -> dict[str, Any] | None:
+    """Read one step-run record; an unreadable one has no outcome, a removed one is None."""
     node_id = path.parent.parent.name
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = read_text_or_none(path)
+        if text is None:
+            return None
+        data = json.loads(text)
         return {"node_id": data["node_id"], "node_kind": data.get("node_kind"),
                 "attempt": path.parent.name, "outcome": data["outcome"],
                 "seq": data.get("seq", 0)}
@@ -262,8 +267,10 @@ def recorded_steps(run_dir: Path) -> list[dict[str, Any]]:
     """Return the step-run records of a run in the order they were written."""
     paths = sorted(run_dir.glob("*/attempt-*/result.json"),
                    key=lambda p: (p.stat().st_mtime_ns, p.as_posix()))
-    steps = sorted((_step(path) for path in paths), key=lambda step: step.get("seq", 0))
-    return [{key: value for key, value in step.items() if key != "seq"} for step in steps]
+    found = [step for path in paths if (step := _step(path)) is not None]
+    steps = sorted(found, key=lambda step: step.get("seq", 0))
+    return [{key: value for key, value in step.items() if key != "seq"} for step in steps
+            if step["outcome"] != CALL_STARTED]  # a launched call without a result is no step
 
 
 def _pending(store: FileRunStore, run_id: str) -> list[dict[str, Any]]:
@@ -340,6 +347,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A launched call without a result is not listed as a step.
+#   (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: Name, progress, waiting line, priority and order in the list;
 #   status gives the whole recorded failure, with resume_command beside it. (#BO-4600f-1)
 #   (#BO-4600f-2)

@@ -24,13 +24,13 @@ from pydantic import (
 )
 
 from kernel.contracts.base import KernelModel, utc_now
-from kernel.contracts.capability import Usage
 from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion, InteractionSubmission
 from kernel.contracts.run import MAX_EXAMPLE_RUNS, CapabilityGap, RunEvent
 from kernel.contracts.task import Actor
 from kernel.observability.tracer import TraceState
 from kernel.persistence.run_view_fields import VIEW_FIELDS, RunViewFields
+from kernel.persistence.step_run import StepRun, StepServed
 
 
 class RunNotFound(LookupError):
@@ -205,39 +205,6 @@ class StoredInteraction(NamedTuple):
     answered: bool
 
 
-class StepRun(BaseModel):
-    """One step a route graph ran (DK-900b-1): contents of <node>/attempt-<n>/result.json."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    node_id: str
-    node_kind: Literal["model", "code", "gate"]
-    model_called: bool
-    context_tokens: int = Field(ge=0)
-    state_keys_read: list[str]
-    outcome: str
-    attempt: int = 1
-    """Which run of this node it is; the store assigns it."""
-    seq: int = 0
-    """Position in the run's step order; the store assigns it."""
-    usage: list[Usage] = Field(default_factory=list)
-    output: Any = None
-    """A model step's typed answer, so a repeated node reads it instead of calling again; a
-    code step's parsed script answer."""
-    requested_attempt: int | None = Field(default=None, ge=1)
-    """The attempt the route asked for. Unlike `attempt`, a failed run does not shift it."""
-
-    @model_serializer(mode="wrap")
-    def _omit_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Leave an unset output and attempt request out of the record."""
-        data = handler(self)
-        for name in ("output", "requested_attempt"):
-            if data.get(name) is None:
-                data.pop(name, None)
-        return data
-
-
 class ArtifactRef(KernelModel):
     """Reference to a stored artifact."""
 
@@ -277,6 +244,16 @@ class RunStorePort(Protocol):
 
     def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
         """Store a step run; return it with its attempt and position (RunNotFound if no run)."""
+
+    def annotate_step_run(self, run_id: str, step_id: str, served: StepServed) -> bool:
+        """Add who served a stored step; False if it says so already (first write wins).
+
+        LookupError if the run has no such step run."""
+
+    def settle_step_run(self, run_id: str, step_id: str, step: StepRun | None) -> StepRun | None:
+        """Replace a step run of the same node, keeping its attempt and position; None removes it.
+
+        LookupError if the run has no such step run."""
 
     def read_step_runs(self, run_id: str) -> list[StepRun]:
         """Return the step runs in the order they were appended (none for an older run)."""
@@ -381,6 +358,9 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: settle_step_run replaces or removes a step run. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: StepRun lives in step_run.py; the port can add who served a
+#   stored step. (#DK-900c-1)
 # - 2026-12-25 [python-coder]: The store raises state_revision on every accepted
 #   compare_and_update; writers did not, so two of them overwrote each other. (#DK-900f-2-ii)
 # - 2026-12-25 [python-coder]: A cancel records its channel. (#DK-900f-1-iv)

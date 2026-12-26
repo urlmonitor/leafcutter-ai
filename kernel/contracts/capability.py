@@ -43,6 +43,17 @@ ADR_REF = re.compile(r"^ADR-\d{3}$")
 NATIVE_DECISION_REF = re.compile(r"^(ADR-\d{3}|TICKET-[A-Za-z0-9_-]+)$")
 
 
+class ModelTokens(KernelModel):
+    """What one further model of a call used; the counts are part of the Usage that holds it."""
+
+    model_id: str
+    input_tokens: int | None = Field(default=None, ge=0)
+    """Total input of this model, both cache parts included, as Usage counts it."""
+    output_tokens: int | None = Field(default=None, ge=0)
+    cache_write_tokens: int | None = Field(default=None, ge=0)
+    cache_read_tokens: int | None = Field(default=None, ge=0)
+
+
 class Usage(KernelModel):
     """Provider usage; unknown values stay None, never 0."""
 
@@ -58,12 +69,15 @@ class Usage(KernelModel):
     """Part of input_tokens written to the prompt cache; input_tokens stays the total."""
     cache_read_tokens: int | None = Field(default=None, ge=0)
     """Part of input_tokens read from the prompt cache."""
+    other_models: list[ModelTokens] | None = None
+    """Models the call used besides model_id (a provider's internal calls), each with its part
+    of the counts above; None when there was only one."""
 
     @model_serializer(mode="wrap")
     def _omit_unreported_cache(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Leave unreported cache parts out, so older records and hashes stay byte-identical."""
+        """Leave unset later fields out, so older records and hashes stay byte-identical."""
         data = handler(self)
-        for name in ("cache_write_tokens", "cache_read_tokens"):
+        for name in ("cache_write_tokens", "cache_read_tokens", "other_models"):
             if data.get(name) is None:
                 data.pop(name, None)
         return data
@@ -273,6 +287,8 @@ class RegistrySnapshot(KernelModel):
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: Usage.other_models lists the part of the counts that further
+#   models of a call used. (#DK-900c-1)
 # - 2026-12-24 23:00 [python-coder]: Usage records the cache parts of the input total,
 #   omitted when unreported. (#DK-900b-2)
 # - 2026-09-30 22:00 [python-coder]: partial/blocked results may not carry requests or a

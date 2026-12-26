@@ -277,8 +277,11 @@
                 "persistence/fsutil.py": "portable",
                 "persistence/run_store.py": "portable",
                 "persistence/run_view_fields.py": "portable",
+                "persistence/step_run.py": "portable",
                 "observability/__init__.py": "portable",
                 "observability/correlation.py": "portable",
+                "observability/run_usage.py": "portable",
+                "observability/call_record.py": "portable",
                 "observability/tracer.py": "portable"
             }
         },
