@@ -25,7 +25,8 @@ from pathlib import Path
 from typing import Any
 
 if sys.platform == "win32":
-    import _winapi
+    import ctypes
+    from ctypes import wintypes
 else:
     import fcntl
 
@@ -33,22 +34,43 @@ logger = logging.getLogger(__name__)
 
 _VARIABLE = "LEAFCUTTER_START_HOLD"
 _POLL_SECONDS = 0.05
-_OPEN_ALWAYS = 4
-_NORMAL = 0x80
-_SHARE_READ = 1
 
 
 if sys.platform == "win32":
+    _READ_AND_WRITE = 0x80000000 | 0x40000000  # GENERIC_READ | GENERIC_WRITE
+    _SHARE_READ = 1
+    _OPEN_ALWAYS = 4
+    _NORMAL = 0x80
+    #: ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION: somebody else has the file.
+    _TAKEN_CODES = (5, 32)
+    _INVALID = wintypes.HANDLE(-1).value
+
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _create_file = _kernel32.CreateFileW
+    _create_file.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+        wintypes.DWORD, wintypes.HANDLE)
+    _create_file.restype = wintypes.HANDLE
+    _close_handle = _kernel32.CloseHandle
+    _close_handle.argtypes = (wintypes.HANDLE,)
+    _close_handle.restype = wintypes.BOOL
+
     def _take(path: Path) -> int | None:
         """Open the file as its only writer; None while somebody else writes it."""
-        try:
-            return _winapi.CreateFile(
-                str(path), _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, _SHARE_READ, 0,
-                _OPEN_ALWAYS,
-                _NORMAL, 0)
-        except PermissionError as exc:
-            logger.debug("%s is in use: %s", path, exc)
-            return None
+        number = _create_file(
+            str(path), _READ_AND_WRITE, _SHARE_READ, None, _OPEN_ALWAYS, _NORMAL, None)
+        if number != _INVALID:
+            return number
+        code = ctypes.get_last_error()
+        if code not in _TAKEN_CODES:
+            raise ctypes.WinError(code)
+        logger.debug("%s is in use: Windows error %s", path, code)
+        return None
+
+    def _close(number: int) -> None:
+        """Close a handle of this process."""
+        if not _close_handle(number):
+            raise ctypes.WinError(ctypes.get_last_error())
 
     def _in_use(path: Path) -> bool:
         """Say whether somebody holds the file: it cannot be opened for writing then."""
@@ -64,8 +86,6 @@ if sys.platform == "win32":
         os.set_handle_inheritable(number, True)
         return {"startupinfo": subprocess.STARTUPINFO(
             lpAttributeList={"handle_list": [number]})}
-
-    _close = _winapi.CloseHandle
 else:
     def _take(path: Path) -> int | None:
         """Lock the file; None while somebody else has it locked."""
@@ -152,4 +172,6 @@ def release() -> None:
 # ====================================================================
 # - 2026-12-26 [python-coder]: A hold the new process has from its creation, so a killed starter
 #   leaves it alive. (#DK-900f-2) (#DK-900f-2-i)
+# - 2026-12-27 [python-coder]: ctypes instead of the private _winapi, which the install check
+#   reads as a sibling file that is missing. (#DK-900f-2-i)
 # ====================================================================
