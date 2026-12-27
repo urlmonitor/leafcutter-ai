@@ -249,6 +249,7 @@ def read_lines(path: Path) -> list[str]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A read denied by a replace in progress is retried. (#DK-900f-2)
 # - 2026-12-26 [python-coder]: A read denied while the file is replaced is tried again, as the
 #   replace already was. (#DK-900c-1-i)
 # - 2026-10-01 20:00 [python-coder]: `file_lock` uses the OS file lock (msvcrt / flock) rather

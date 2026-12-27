@@ -125,12 +125,15 @@ def run(
             raise StageStop(node, kind=kind, code=code, remedy=f"{role}: {exc}") from exc
         finally:  # no draft stays where a gate or hook would scan it
             _collect(env, workspace, node, attempt)
+    else:  # its process may have died between saving the result and moving the drafts
+        _collect(env, workspace, node, attempt)
     return dict((done.output or {}).get("payload") or {})
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: An adopted step's drafts are moved too. (#DK-900f-2)
 # - 2026-12-26 [python-coder]: A refusal that is not already recorded had no model call.
 #   (#DK-900c-1-i)
 # - 2026-12-25 12:00 [python-coder]: Model-step call of the build route; drafts leave the workspace

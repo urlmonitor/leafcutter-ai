@@ -4,7 +4,7 @@ description: "Answer a run's question or cancel a waiting run from your own term
 type: how-to
 status: active
 created: 2026-12-25
-last_updated: 2026-12-25
+last_updated: 2026-12-26
 components:
   - decision_kernel
 related_docs:
@@ -69,13 +69,16 @@ An answer the run cannot take is refused and nothing is recorded. Correct it and
 | running, but no process works on it | the process was killed | continue the run |
 | waiting, but your question is gone | the command died right after recording the answer | continue the run |
 
-To continue a run, call `continue_planning_run` in `kernel/graphs/plan_feature.py`; there is no
-command for that yet. It applies a recorded answer, repeats only the unfinished step, and puts a
-run that had already reached its next gate back to waiting there. A run that a process still works
-on is refused.
+To continue a failed or a stopped run, call `leafcutter resume <run-id>`. It applies a recorded
+answer, repeats only the unfinished step, and puts a run that had already reached its next gate
+back to waiting there. A run that a process still works on is refused. `status` shows a run whose
+process was killed with `process_alive: false`.
 
-At a terminal this library call is the only way: `leafcutter answer` no longer lists an answered
-question, and `leafcutter submit` needs a proof.
+`resume` refuses a run that says it waits. For one that waits although its question is answered,
+give the same answer again from Atlas, or call `continue_planning_run` in
+`kernel/graphs/plan_feature.py` (`continue_build_run` in `kernel/graphs/build_run/api.py` for a
+build run): `leafcutter answer` no longer lists an answered question, and `leafcutter submit` needs
+a proof.
 
 ## Answer a build run
 
@@ -110,10 +113,9 @@ cancelled and keeps its files and the claim.
 
 ## If a build run stops after your answer
 
-The table below for planning runs applies too. To continue a build run, call `continue_build_run`
-in `kernel/graphs/build_run/api.py`; there is no command for it yet. It applies a recorded answer,
-finishes a question the process died while asking, and repeats no finished commit, push, pull
-request, changelog entry or model call.
+The table above for planning runs applies too, and so does `leafcutter resume <run-id>`. It applies
+a recorded answer, finishes a question the process died while asking, and repeats no finished
+commit, push, pull request, changelog entry or model call.
 
 ## The way in for Atlas
 

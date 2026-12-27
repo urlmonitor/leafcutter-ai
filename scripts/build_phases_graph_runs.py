@@ -106,6 +106,9 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/pr_watch/pull_request.py",
     "kernel/graphs/pr_watch/settings.py",
     "kernel/graphs/record_fields.py",
+    *(f"kernel/graphs/resuming/{name}.py" for name in (
+        "__init__", "command", "continuation", "fingerprint", "handover", "launch", "liveness",
+        "workspace")),
     "kernel/graphs/routes.py",
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_facts.py",

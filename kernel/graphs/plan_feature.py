@@ -44,6 +44,7 @@ from kernel.graphs.planning.routing import planning_stages
 from kernel.graphs.planning.save_steps import require_unchanged
 from kernel.graphs.planning.workspace import authoring_branch
 from kernel.graphs.record_fields import run_name
+from kernel.graphs.resuming.fingerprint import record_route
 from kernel.persistence.base import RunNotFound, RunRecord
 
 __all__ = [
@@ -86,6 +87,7 @@ def start_planning_run(
             raise PlanningRefused(message)
         runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=run_name(request.text),
                          branch=branch)
+        record_route(env.store, env.run_id, "plan-feature")
         return drive(env, {
             "request": request.text, "component": request.component, "flow": request.flow,
             "nodes": list(request.nodes), "workspace": str(root), "priority": None,
@@ -223,4 +225,5 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 # - 2026-12-25 [python-coder]: A run stopped before its status was written is settled by
 #   continuing it, also at a gate and after the last step. (#DK-900d-2)
 # - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
+# - 2026-12-26 [python-coder]: A start records the route fingerprint. (#DK-900f-2)
 # ====================================================================

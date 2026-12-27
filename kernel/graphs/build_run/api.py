@@ -43,6 +43,7 @@ from kernel.graphs.build_run.request import (
 )
 from kernel.graphs.build_run.state import RunEnv
 from kernel.graphs.build_run.tree import Ledger
+from kernel.graphs.resuming.fingerprint import record_route
 from kernel.persistence.base import RunNotFound, RunRecord
 
 logger = logging.getLogger(__name__)
@@ -80,6 +81,7 @@ def start_build_run(
             raise BuildRefused(message)
         runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=request.ac_id,
                          ac_ids=[request.ac_id])
+        record_route(env.store, env.run_id, "build-feature")
         runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING, "started")
         try:
             facts = preflight.check(env, request.ac_id, root, settings)
