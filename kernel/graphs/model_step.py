@@ -41,6 +41,7 @@ from kernel.persistence.base import (
     StatusChange,
 )
 from kernel.observability import call_record
+from kernel.standalone_agent.ba.claude import DRAFTS_MARK
 from kernel.standalone_agent.ba.claude_host import traced_call
 from kernel.standalone_agent.errors import ContextAllowanceExceeded
 from kernel.standalone_agent.providers import Allowance
@@ -125,6 +126,12 @@ class ModelStepResult:
     """Which usage figures the answer left out, when it left out only some."""
 
 
+def _inert(text: str) -> str:
+    """A value that cannot open a section: its "## " lines are indented, the drafts mark goes."""
+    return "".join(f" {line}" if line.startswith("## ") else line
+                   for line in text.replace(DRAFTS_MARK, "").splitlines(keepends=True))
+
+
 def _assemble(step: ModelStep, state: Mapping[str, Any]) -> str:
     """Write each named key, in the step's order, into one text. Nothing else is read."""
     parts = []
@@ -134,7 +141,8 @@ def _assemble(step: ModelStep, state: Mapping[str, Any]) -> str:
         value = state[key]
         text = value if isinstance(value, str) else json.dumps(
             value, ensure_ascii=False, indent=2, sort_keys=True)
-        parts.append(f"## {key}\n{text}")
+        mark = DRAFTS_MARK if key == "proposals" and isinstance(value, str) else ""
+        parts.append(f"## {key}\n{mark}{_inert(text)}")
     return "\n\n".join(parts)
 
 
@@ -309,6 +317,7 @@ def run_model_step(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: No value of a state key can open a section. (#DK-900d-3)
 # - 2026-12-26 [python-coder]: The call is recorded before it is launched; the context size is
 #   the working model's. (#DK-900c-1-i)
 # - 2026-12-26 [python-coder]: A live reply without usage does not stop the step, and a step

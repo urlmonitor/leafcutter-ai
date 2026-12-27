@@ -6,7 +6,10 @@ BUSINESS CONTEXT: DK-900f-1, -ii, -iv / ADR-085 section 2.4. Nothing is asked an
     unless a person's terminal runs it. Agents write the question text, so it is shown with its
     control characters made visible: it cannot move the cursor or paint a prompt.
 ARCHITECTURE: A console is interactive(), read(prompt) -> str | None and write(text). The real
-    one reads stdin and writes stderr, because stdout carries the command's one JSON object.
+    one reads stdin and writes stderr, because stdout carries the command's one JSON object. It
+    also has incomplete(): an answer is one line, so what else arrived with it (a pasted text
+    with line breaks) is taken off the terminal, where a shell would run it, and the answer is
+    refused; so is a line the terminal cut.
 """
 
 from __future__ import annotations
@@ -25,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 _CHANNEL = "terminal"
 _CANCEL_WORD = ":cancel"
+#: A pasted text is complete once nothing more arrived for this long.
+_QUIET_S = 0.3
 # C0 and C1 controls and DEL (tab and newline stay), bidirectional controls, line separators.
 _UNSAFE = re.compile(
     "[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
@@ -46,6 +51,9 @@ class Console(Protocol):
 class RealConsole:
     """The terminal of the process: input from stdin, everything shown on stderr."""
 
+    #: Why the last line read is not the whole line, if the terminal cut it.
+    _cut: str | None = None
+
     def interactive(self) -> bool:
         """Return True only if stdin is a real terminal or console."""
         try:
@@ -59,8 +67,31 @@ class RealConsole:
         """Show the prompt and return the typed line without its end, None at end of input."""
         sys.stderr.write(prompt)
         sys.stderr.flush()
-        line = sys.stdin.readline()
-        return line.rstrip("\r\n") if line else None
+        self._cut = None
+        try:
+            line = sys.stdin.readline()
+        except UnicodeDecodeError as exc:  # a cut in the middle of a character
+            logger.warning("the line cannot be read: %s", exc)
+            self._cut = "the line could not be read as text (a character arrived incomplete)"
+            return ""
+        if not line:
+            return None
+        text = line.rstrip("\r\n")
+        limit = os_user.LINE_LIMIT
+        if limit is not None and len(text.encode("utf-8", "surrogateescape")) >= limit:
+            self._cut = f"the line is too long for this terminal, which keeps {limit} bytes of one line"
+        return text
+
+    def incomplete(self) -> str | None:
+        """Take the rest of the input off the terminal; say why the last line is not all of it."""
+        try:
+            rest = os_user.take_pending(sys.stdin.fileno(), _QUIET_S)
+        except (OSError, ValueError) as exc:
+            logger.warning("cannot look for further input: %s", exc)
+            return "the terminal cannot be checked for further input"
+        if rest.strip():
+            return "more than one line arrived (a pasted text with line breaks)"
+        return self._cut
 
     def write(self, text: str) -> None:
         """Write one block to stderr."""
@@ -79,6 +110,26 @@ def _read(console: Console, prompt: str) -> str | None:
     except KeyboardInterrupt:
         logger.info("the person interrupted the command")
         return None
+
+
+def _left_over(console: Console) -> str | None:
+    """Ask a console that reads typed input whether the last line was all of it."""
+    check = getattr(console, "incomplete", None)  # an injected console holds no typed input
+    return check() if check else None
+
+
+def _require_whole(console: Console) -> None:
+    """Refuse a line that is only a part of what the person entered.
+
+    Raises:
+        Refusal: input_incomplete; nothing is recorded or cancelled then.
+    """
+    why = _left_over(console)
+    if why:
+        raise Refusal("input_incomplete", (
+            f"Only part of your input could be read: {why}. Nothing was recorded and the "
+            "question keeps waiting. Run `leafcutter answer` again and enter the answer as "
+            "one line without line breaks."))
 
 
 def _show(console: Console, questions: list[dict[str, Any]]) -> None:
@@ -125,6 +176,7 @@ def _cancel(ctx: operations.Context, console: Console, key: bytes, run_id: str
             ) -> dict[str, Any] | None:
     """Cancel the run after the person confirms; anything but yes declines."""
     word = _read(console, f"Cancel run {run_id}? The run ends for good. [y/N] ")
+    _require_whole(console)
     if (word or "").strip().lower() not in ("y", "yes"):
         console.write("Not cancelled; the run keeps waiting.")
         return None
@@ -139,6 +191,7 @@ def _take(ctx: operations.Context, console: Console, key: bytes, item: dict[str,
     """Read the answer to one question and act on it."""
     run_id, interaction_id = item["run_id"], item["interaction_id"]
     line = (_read(console, f"Your answer ({_CANCEL_WORD} cancels the run): ") or "").strip()
+    _require_whole(console)
     if not line:
         console.write("No answer given; nothing was changed.")
     elif line == _CANCEL_WORD:
@@ -160,8 +213,9 @@ def answer(ctx: operations.Context, console: Console) -> dict[str, Any]:
         dict: {questions, answered, cancelled}.
 
     Raises:
-        Refusal: agent_session or input_not_interactive before anything is read or asked, or
-            the refusal of the answer or cancel.
+        Refusal: agent_session or input_not_interactive before anything is read or asked,
+            input_incomplete for an answer that did not arrive whole, or the refusal of the
+            answer or cancel.
     """
     if any(ctx.environ.get(marker) for marker in HOST_CLI_MARKERS):
         text = ("This command was started inside an agent session. Only the person answers: "
@@ -175,15 +229,20 @@ def answer(ctx: operations.Context, console: Console) -> dict[str, Any]:
     key = operations.answer_key(ctx, [item["run_id"] for item in questions])
     result: dict[str, Any] = {"questions": questions, "answered": None, "cancelled": None}
     _show(console, questions)
-    item = _pick(ctx, console, questions) if questions else None
-    if item is not None:
-        _take(ctx, console, key, item, result)
+    try:
+        item = _pick(ctx, console, questions) if questions else None
+        if item is not None:
+            _take(ctx, console, key, item, result)
+    finally:
+        _left_over(console)  # whatever is still typed would reach the shell
     return result
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: A text that did not arrive whole is refused and taken off the
+#   terminal. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: The terminal dialogue; question text is shown with control
 #   characters escaped, the record and the JSON keep it unchanged. (#DK-900f-1) (#DK-900f-1-ii)
 # ====================================================================

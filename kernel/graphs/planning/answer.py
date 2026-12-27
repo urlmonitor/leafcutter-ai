@@ -19,8 +19,9 @@ from typing import Any
 from langgraph.types import Command
 
 from kernel.graphs.answering.continuation import RunHeld, driving
+from kernel.graphs.planning import routing
 from kernel.graphs.planning.drive import drive, run_env, snapshot
-from kernel.graphs.planning.gate_steps import checked
+from kernel.graphs.planning.gate_steps import checked, offered_choices
 from kernel.graphs.planning.request import DecisionRefused, PlanningOutcome
 from kernel.graphs.planning.save_steps import require_unchanged
 from kernel.graphs.planning.state import RunEnv
@@ -35,17 +36,26 @@ def waiting_gate(waiting: tuple[str, ...]) -> str | None:
     return waiting[0] if waiting and waiting[0].startswith("gate_") else None
 
 
-def _decision(gate: str, response: Mapping[str, Any]) -> dict[str, Any]:
+def _decision(
+    gate: str, response: Mapping[str, Any], offered: tuple[str, ...],
+) -> dict[str, Any]:
     """Read an answer object as the gate's decision.
 
     Raises:
-        DecisionRefused: Without a choice the gate offers, or without the priority the final
-            approval needs.
+        DecisionRefused: Without a choice the gate offers, without the priority the final
+            approval needs, without the text of an edit, or with a text the gate would drop.
     """
-    found = _PRIORITY.fullmatch(response.get("free_text") or "")
-    action, priority = checked({"gate_id": gate, "action": response.get("choice_id"),
-                                "priority": found.group(1) if found else None}, gate)
-    return {"action": action, "priority": priority}
+    text = response.get("free_text") or ""
+    found = _PRIORITY.fullmatch(text)
+    decision = checked({"gate_id": gate, "action": response.get("choice_id"),
+                        "priority": found.group(1) if found else None, "feedback": text},
+                       gate, offered)
+    stage = gate.removeprefix("gate_")
+    if text and decision["action"] == "approve" and stage != routing.FINAL_STAGE:
+        message = ("'approve' takes no text; answer 'approve', or "
+                   "'edit -- <what to change>' to have the draft changed")
+        raise DecisionRefused(message)
+    return decision
 
 
 def check(run_id: str, response: Mapping[str, Any], *, install_root: Path) -> None:
@@ -53,7 +63,7 @@ def check(run_id: str, response: Mapping[str, Any], *, install_root: Path) -> No
 
     Args:
         run_id: The waiting run.
-        response: The answer object: choice_id and, at the final gate, free_text.
+        response: The answer object: choice_id and, where the choice takes one, free_text.
         install_root: The deployed .leafcutter install root.
 
     Raises:
@@ -66,13 +76,15 @@ def check(run_id: str, response: Mapping[str, Any], *, install_root: Path) -> No
     if gate is None:
         message = f"run {run_id} does not wait at a planning gate"
         raise DecisionRefused(message)
-    if _decision(gate, response)["action"] == "approve":
+    offered = offered_choices(env, values["interaction_id"])
+    if _decision(gate, response, offered)["action"] == "approve":
         require_unchanged(env, values, gate)
 
 
 def apply(env: RunEnv, gate: str, answer: Mapping[str, Any]) -> PlanningOutcome:
     """Continue the graph of a run this process holds with the answer recorded for its gate."""
-    return drive(env, Command(resume=_decision(gate, answer["response"])))
+    offered = offered_choices(env, answer["interaction_id"])
+    return drive(env, Command(resume=_decision(gate, answer["response"], offered)))
 
 
 def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> None:
@@ -101,6 +113,7 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: Edit and redraft take a text; approve takes none. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: Answer entry of the planning route. (#DK-900d-2) (#DK-900f-1)
 # - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
 # ====================================================================

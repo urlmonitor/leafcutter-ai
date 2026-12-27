@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,9 @@ if sys.platform == "win32":
     import ctypes
     import msvcrt
     from ctypes import wintypes
+
+    #: A console keeps a whole line, however long.
+    LINE_LIMIT: int | None = None
 
     _TOKEN_QUERY = 0x0008
     _TOKEN_USER = 1
@@ -124,8 +128,33 @@ if sys.platform == "win32":
             return False
         return bool(kernel32.GetConsoleMode(handle, ctypes.byref(wintypes.DWORD())))
 
+    def take_pending(fileno: int, quiet_s: float) -> str:
+        """Take off the console what was typed or pasted and not read yet.
+
+        Args:
+            fileno: Unused: a process has one console.
+            quiet_s: Stop after this long without a further key.
+
+        Returns:
+            str: What was taken.
+        """
+        found = ""
+        until = time.monotonic() + quiet_s
+        while time.monotonic() < until:
+            if msvcrt.kbhit():
+                found += msvcrt.getwch()
+                until = time.monotonic() + quiet_s
+            else:
+                time.sleep(0.02)
+        return found
+
 else:
     import pwd
+    import select
+    import termios
+
+    #: A terminal line holds so many bytes; it drops the rest without saying so.
+    LINE_LIMIT = 1023 if sys.platform == "darwin" else 4095
 
     def user_home() -> Path:
         """Return the home folder the password database records for this user."""
@@ -149,10 +178,47 @@ else:
         """Return True if the descriptor is a terminal."""
         return os.isatty(fileno)
 
+    def take_pending(fileno: int, quiet_s: float) -> str:
+        """Take off the terminal what was typed or pasted and not read yet.
+
+        A last line without its end is only readable outside line mode, so the terminal
+        leaves line mode for the time of the reading.
+
+        Args:
+            fileno: The terminal's descriptor.
+            quiet_s: Stop after this long without further input.
+
+        Returns:
+            str: What was taken.
+
+        Raises:
+            OSError: If the terminal cannot be read or set.
+        """
+        found = b""
+        try:
+            before = termios.tcgetattr(fileno)
+            keys = termios.tcgetattr(fileno)
+            keys[3] &= ~termios.ICANON
+            keys[6][termios.VMIN], keys[6][termios.VTIME] = 1, 0
+            termios.tcsetattr(fileno, termios.TCSANOW, keys)
+            try:
+                while select.select([fileno], [], [], quiet_s)[0]:
+                    chunk = os.read(fileno, 65536)
+                    if not chunk:
+                        break
+                    found += chunk
+            finally:
+                termios.tcsetattr(fileno, termios.TCSANOW, before)
+        except (OSError, termios.error) as exc:
+            logger.warning("cannot read what is left at the terminal: %s", exc)
+            raise OSError(str(exc)) from exc
+        return found.decode("utf-8", "replace")
+
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: Line limit and taking pending input, per platform. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: The user's folder comes from the system, never from a variable the
 #   caller sets. (#DK-900f-1)
 # ====================================================================

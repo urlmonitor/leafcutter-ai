@@ -54,7 +54,14 @@ class PlanningState(TypedDict, total=False):
     draft_dir: str
     pre_pass: str | None
     paused_at_gate: str | None
-    #: Set when a run is continued after a failed check: stage, attempt and the findings.
+    #: Set by the gate that was answered "edit" or "redraft": it goes back to the author, the
+    #: text is what to change, and hand_backs counts the answers per stage. Absent in runs
+    #: started before these choices existed.
+    handed_back: bool
+    feedback: str | None
+    hand_backs: dict[str, int]
+    #: Which attempt the stage's author is at, after a failed check (findings) or a hand-back
+    #: (no findings).
     redraft: dict[str, Any] | None
     check_findings: str
     interaction_id: str | None
@@ -79,5 +86,6 @@ class RunEnv:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: State of a handed-back gate. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: State of the planning graph. (#DK-900d-1)
 # ====================================================================

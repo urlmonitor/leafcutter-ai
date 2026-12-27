@@ -3,6 +3,10 @@ MODULE: kernel.graphs.model_step_settings
 GOAL: Read the settings of one model step: allowance, provider, model tier and overhead.
 BUSINESS CONTEXT: DK-900b-2 / ADR-084 section 2.3. The allowance, provider and tier are
     configuration, never constants in code.
+    The same files hold edits_per_gate, the limit on "edit" at a gate (DK-900d-3).
+    A step that revises a draft is sent the draft and the feedback on top, so it may set a
+    larger revision_allowance_tokens, at most 160,000. Within one level the larger of the two
+    counts, so lowering only allowance_tokens of a shipped step does not lower its revisions.
 ARCHITECTURE: model_steps.json beside this module holds the shipped defaults; an override file
     has the same shape and may set any part of it. Later layers win: shipped default, shipped
     step, override default, override step. Unknown keys are refused, so a mistyped one cannot
@@ -22,6 +26,8 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, ValidationErr
 logger = logging.getLogger(__name__)
 
 DEFAULTS_FILE = Path(__file__).with_name("model_steps.json")
+#: The most a revision allowance may say, so that the model's context window stays safe.
+_REVISION_CEILING = 160_000
 
 
 class ModelStepSettingsError(ValueError):
@@ -46,6 +52,7 @@ class _Layer(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     allowance_tokens: int | None = Field(default=None, gt=0)
+    revision_allowance_tokens: int | None = Field(default=None, gt=0, le=_REVISION_CEILING)
     provider: str | None = Field(default=None, min_length=1)
     model_tier: str | None = Field(default=None, min_length=1)
 
@@ -59,6 +66,7 @@ class _SettingsFile(BaseModel):
     default: _Layer = Field(default_factory=_Layer)
     steps: dict[str, _Layer] = Field(default_factory=dict)
     provider_overhead_tokens: dict[str, NonNegativeInt] = Field(default_factory=dict)
+    edits_per_gate: NonNegativeInt | None = None
 
 
 @dataclass(frozen=True)
@@ -80,12 +88,39 @@ def _read(path: Path) -> _SettingsFile:
         raise ModelStepSettingsError(str(path), str(exc)) from exc
 
 
-def load_step_settings(step_id: str, override: Path | None = None) -> StepSettings:
+def load_edit_limit(override: Path | None = None) -> int:
+    """Return how often each approval gate takes "edit": `edits_per_gate`, 1 when unset.
+
+    Args:
+        override: A configuration file of the same shape as model_steps.json.
+
+    Raises:
+        ModelStepSettingsError: If a file cannot be read or is invalid.
+    """
+    files = [_read(DEFAULTS_FILE), *([_read(override)] if override else [])]
+    found = [item.edits_per_gate for item in files if item.edits_per_gate is not None]
+    return found[-1] if found else 1
+
+
+def _values(layer: _Layer, revising: bool) -> dict[str, Any]:
+    """What one layer sets. For a revision the larger of its two allowances counts."""
+    found = layer.model_dump(exclude_none=True)
+    revision = found.pop("revision_allowance_tokens", None)
+    if revising and revision is not None:
+        found["allowance_tokens"] = max(revision, found.get("allowance_tokens", 0))
+    return found
+
+
+def load_step_settings(
+    step_id: str, override: Path | None = None, *, revising: bool = False,
+) -> StepSettings:
     """Return the settings of one step from the shipped defaults and an optional override.
 
     Args:
         step_id: The step's id in the route graph.
         override: A configuration file of the same shape as model_steps.json.
+        revising: The step revises a draft a person handed back. A level that sets
+            revision_allowance_tokens then gives the larger of its two values.
 
     Returns:
         StepSettings: The merged settings.
@@ -99,7 +134,7 @@ def load_step_settings(step_id: str, override: Path | None = None) -> StepSettin
     overhead: dict[str, int] = {}
     for settings in files:
         for layer in (settings.default, settings.steps.get(step_id, _Layer())):
-            merged.update(layer.model_dump(exclude_none=True))
+            merged.update(_values(layer, revising))
         overhead.update(settings.provider_overhead_tokens)
     try:
         return StepSettings(
@@ -114,6 +149,8 @@ def load_step_settings(step_id: str, override: Path | None = None) -> StepSettin
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: revision_allowance_tokens. (#DK-900d-3)
+# - 2026-12-27 [python-coder]: edits_per_gate. (#DK-900d-3)
 # - 2026-12-24 23:00 [python-coder]: New module. (#DK-900b-2)
 # - 2026-12-25 [python-coder]: model_steps.json now sets per-step allowances from the measured
 #   prompts of this repository. (#DK-900b-2)

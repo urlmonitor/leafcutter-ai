@@ -21,6 +21,7 @@ from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control, runtime
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
 from kernel.graphs.planning import routing
+from kernel.graphs.planning.gate_steps import offered_choices
 from kernel.graphs.planning.graph import build_planning_graph
 from kernel.graphs.planning.request import PendingGate, PlanningOutcome, StageStop
 from kernel.graphs.planning.state import RunEnv
@@ -171,7 +172,7 @@ def drive(env: RunEnv, value: Any) -> PlanningOutcome:
         stage = waiting[0].removeprefix("gate_")
         covered = stage == routing.COVERED
         gate = PendingGate(
-            gate_id=waiting[0], stage=stage, choices=routing.choices(stage),
+            gate_id=waiting[0], stage=stage, choices=offered_choices(env, values["interaction_id"]),
             paths=() if covered else tuple(sorted(values["files"])),
             draft_dir="" if covered else values["draft_dir"],
             interaction_id=values["interaction_id"])
@@ -183,6 +184,8 @@ def drive(env: RunEnv, value: Any) -> PlanningOutcome:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: The pending gate names the stored question's choices.
+#   (#DK-900d-3)
 # - 2026-12-26 [python-coder]: A failed call is recorded by the model step; _fail writes no
 #   second record for it. (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: Drive, failure record and run status. (#DK-900d-1)
