@@ -46,6 +46,7 @@ from kernel.graphs.planning.workspace import authoring_branch
 from kernel.graphs.record_fields import run_name
 from kernel.graphs.resuming.fingerprint import record_route
 from kernel.persistence.base import RunNotFound, RunRecord
+from kernel.persistence.recorded_cancel import refused_when_cancelled
 
 __all__ = [
     "DecisionRefused", "PendingGate", "PlanningOutcome", "PlanningRefused", "PlanningRequest",
@@ -131,8 +132,9 @@ def resume_planning_run(
         if decision.get("action") == "approve":
             require_unchanged(env, values, gate)
         answer = record_decision(env, gate, values["interaction_id"], decision)
-        runtime.set_run_status(env.store, run_id, RunStatus.RUNNING,
-                               f"{gate} answered {answer['action']} (sender not verified)")
+        with refused_when_cancelled(DecisionRefused):
+            runtime.set_run_status(env.store, run_id, RunStatus.RUNNING,
+                                   f"{gate} answered {answer['action']} (sender not verified)")
         return drive(env, Command(resume=answer))
 
 
@@ -171,7 +173,8 @@ def continue_planning_run(run_id: str, *, install_root: Path) -> PlanningOutcome
             if gate and values else None
         _require_continuable(record, values, waiting, answered=entry is not None)
         redraft_if_refused(env, record.failure)
-        runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
+        with refused_when_cancelled(PlanningRefused):
+            runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
         if gate and entry is not None:
             return apply(env, gate, entry.submission.model_dump(mode="json"))
         return drive(env, None)
@@ -226,4 +229,5 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 #   continuing it, also at a gate and after the last step. (#DK-900d-2)
 # - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
 # - 2026-12-26 [python-coder]: A start records the route fingerprint. (#DK-900f-2)
+# - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
 # ====================================================================

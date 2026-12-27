@@ -26,6 +26,7 @@ from kernel.persistence.base import (
     aggregate_gaps,
     with_raised_revision,
 )
+from kernel.persistence.recorded_cancel import require_cancel_kept
 
 ARTIFACT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
@@ -120,6 +121,7 @@ class MemoryRunStore:
         replaced = self.get_run(record.run_id)
         if replaced.state_revision != expected_revision:
             return False
+        require_cancel_kept(record, replaced)
         self._runs[record.run_id] = with_raised_revision(record, replaced)
         return True
 

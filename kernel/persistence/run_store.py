@@ -37,6 +37,7 @@ from kernel.persistence.base import (
     SubmissionRecord,
     with_raised_revision,
 )
+from kernel.persistence.recorded_cancel import require_cancel_kept
 from kernel.persistence.fsutil import (
     append_line,
     atomic_write_bytes,
@@ -140,11 +141,15 @@ class FileRunStore:
         Returns:
             bool: True if written with a raised state_revision, False if the stored revision
             differs (caller is stale).
+
+        Raises:
+            RunIsCancelled: If the write would not keep a recorded cancel.
         """
         with self._run_locked(record.run_id):
             replaced = self.get_run(record.run_id)
             if replaced.state_revision != expected_revision:
                 return False
+            require_cancel_kept(record, replaced)
             stored = with_raised_revision(record, replaced)
             atomic_write_bytes(self._run_file(record.run_id), _dump(stored))
             return True

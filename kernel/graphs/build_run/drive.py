@@ -25,6 +25,7 @@ from kernel.graphs.build_run.tree import Ledger, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
 from kernel.observability import call_record
 from kernel.persistence.base import EndReason, NodeFailure
+from kernel.persistence.recorded_cancel import RunIsCancelled
 
 logger = logging.getLogger(__name__)
 
@@ -149,36 +150,51 @@ def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> No
 
 
 async def _invoke(env: RunEnv, value: Any) -> None:
-    """Run the graph from its checkpoint and record how it stopped."""
+    """Run the graph from its checkpoint and record how it stopped.
+
+    A status report refused for a recorded cancel ends the drive: the run stays cancelled and
+    its claim is handled as for any cancelled run.
+    """
     async with runtime.open_run_checkpoint(env.run_dir, env.run_id) as (saver, config):
         graph = build_graph(env).compile(checkpointer=saver)
         try:
-            await graph.ainvoke(value, config)
-        except StageStop as stop:
-            logger.warning("run %s stopped: %s", env.run_id, stop)
-            node = next(iter((await graph.aget_state(config)).next), stop.node)
-            stop.node = node  # a shared check names "workspace"; the person needs the step
-            fail(env, stop)
-        except ModelStepStopped as exc:  # the model step already wrote the failure
-            logger.warning("run %s stopped: %s", env.run_id, exc)
-            runtime.record_step(env.store, env.run_id, exc.failure.node, "model",
-                                outcome="failed", attempt=None)
-        except ModelStepRunCancelled as exc:
+            await _run_to_stop(env, graph, config, value)
+        except RunIsCancelled as exc:
             logger.warning("run %s: %s", env.run_id, exc)
-        except Exception as exc:
-            logger.exception("run %s crashed", env.run_id)
-            node = next(iter((await graph.aget_state(config)).next), "start")
-            crashed = StageStop(node, kind="crashed", code="step_crashed",
-                                remedy=f"{type(exc).__name__}: {str(exc)[:_REASON_CHARS]}")
-            crashed.__cause__ = exc
-            fail(env, crashed)
             _account_claim(env, dict((await graph.aget_state(config)).values))
-            raise
-        else:
-            found = await graph.aget_state(config)
-            _settle(env, found.next, found.values)
-            return
+
+
+async def _run_to_stop(env: RunEnv, graph: Any, config: Any, value: Any) -> None:
+    """Invoke the compiled graph and write how the run stopped."""
+    try:
+        await graph.ainvoke(value, config)
+    except StageStop as stop:
+        logger.warning("run %s stopped: %s", env.run_id, stop)
+        node = next(iter((await graph.aget_state(config)).next), stop.node)
+        stop.node = node  # a shared check names "workspace"; the person needs the step
+        fail(env, stop)
+    except ModelStepStopped as exc:  # the model step already wrote the failure
+        logger.warning("run %s stopped: %s", env.run_id, exc)
+        runtime.record_step(env.store, env.run_id, exc.failure.node, "model",
+                            outcome="failed", attempt=None)
+    except ModelStepRunCancelled as exc:
+        logger.warning("run %s: %s", env.run_id, exc)
+    except RunIsCancelled:
+        raise  # a refused status report is no crash
+    except Exception as exc:
+        logger.exception("run %s crashed", env.run_id)
+        node = next(iter((await graph.aget_state(config)).next), "start")
+        crashed = StageStop(node, kind="crashed", code="step_crashed",
+                            remedy=f"{type(exc).__name__}: {str(exc)[:_REASON_CHARS]}")
+        crashed.__cause__ = exc
+        fail(env, crashed)
         _account_claim(env, dict((await graph.aget_state(config)).values))
+        raise
+    else:
+        found = await graph.aget_state(config)
+        _settle(env, found.next, found.values)
+        return
+    _account_claim(env, dict((await graph.aget_state(config)).values))
 
 
 async def _snapshot(env: RunEnv) -> tuple[dict[str, Any], tuple[str, ...]]:
@@ -223,4 +239,6 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 # - 2026-12-25 18:00 [python-coder]: Gates after the red one; usage of a rejected call; a done
 #   requirement is not called claimed. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: The run's binding moved here, shared with the answer entry. (#DK-900f-1)
+# - 2026-12-27 [python-coder]: A drive whose report is refused for a cancel ends as cancelled and
+#   releases its claim. (#DK-900f-2-iii)
 # ====================================================================

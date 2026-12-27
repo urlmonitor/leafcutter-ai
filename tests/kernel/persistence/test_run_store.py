@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kernel.contracts import (
     Actor,
@@ -35,7 +35,12 @@ from kernel.persistence import (
     RunStorePort,
     SubmissionRecord,
 )
-from kernel.persistence.base import StepRun
+from kernel.persistence.base import (
+    RecordedWorkspace,
+    RunRecordContended,
+    StatusChange,
+    StepRun,
+)
 from kernel.persistence.fsutil import UnsafePathComponent
 from kernel.persistence.run_store import FileRunStore, RunStoreCorrupt
 from tests.kernel.helpers import narrow
@@ -159,6 +164,48 @@ class RunStoreContract(_Base):
             changed = current.model_copy(update={"state_revision": given})
             self.assertTrue(store.compare_and_update(changed, current.state_revision))
             self.assertEqual(store.get_run(RUN).state_revision, stored)
+
+    def test_both_run_stores_take_no_status_change_over_a_recorded_cancel(self) -> None:
+        # covers: DK-900f-2-iii
+        # angle: discrimination
+        store, at = self.make_store(), datetime.now(UTC)
+        cancel = CancelInfo(by="human:u", at=at, channel="terminal")
+        change = StatusChange(by="person", channel="terminal", at=at, why="cancelled")
+        store.create_run(_record().model_copy(update={
+            "status": RunStatus.CANCELLED, "cancel": cancel, "last_status_change": change}))
+        refused: list[dict[str, Any]] = [
+            {"status": status} for status in (RunStatus.RUNNING, RunStatus.WAITING_HUMAN,
+                                              RunStatus.COMPLETED, RunStatus.FAILED)]
+        refused += [{"cancel": None}, {"cancel": None, "status": RunStatus.RUNNING}]
+        refused += [{"cancel": cancel.model_copy(update=other)} for other in (
+            {"by": "human:other"}, {"at": at + timedelta(seconds=1)}, {"channel": "atlas"})]
+        refused.append({"last_status_change": change.model_copy(update={"why": "late"})})
+        for changes in refused:
+            with self.subTest(changes=changes):
+                before = store.get_run(RUN)
+                with self.assertRaises(Exception) as raised:
+                    store.compare_and_update(
+                        before.model_copy(update=changes), before.state_revision)
+                self.assertNotIsInstance(raised.exception, RunRecordContended)
+                self.assertEqual(store.get_run(RUN), before)
+
+        workspace = RecordedWorkspace(kind="ac", slug="s", branch="ac/s", path="/w")
+        for changes in ({"workspaces": [workspace]}, {"updated_at": at + timedelta(seconds=2)}):
+            current = store.get_run(RUN)
+            self.assertTrue(store.compare_and_update(
+                current.model_copy(update=changes), current.state_revision), changes)
+        current = store.get_run(RUN)
+        stale = current.model_copy(update={"status": RunStatus.RUNNING})
+        self.assertFalse(store.compare_and_update(stale, current.state_revision - 1))
+        self.assertEqual(store.get_run(RUN), current)
+        store.update_run(stale)
+        self.assertEqual(store.get_run(RUN).status, RunStatus.RUNNING)
+
+        other = "run-cancelled-word-only"
+        store.create_run(_record(other).model_copy(update={"status": RunStatus.CANCELLED}))
+        word = store.get_run(other)
+        self.assertTrue(store.compare_and_update(
+            word.model_copy(update={"status": RunStatus.RUNNING}), word.state_revision))
 
 
 class TestMemoryRunStoreContract(RunStoreContract, unittest.TestCase):

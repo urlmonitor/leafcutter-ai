@@ -231,7 +231,8 @@ class RunStorePort(Protocol):
         """Replace the record only if the stored state_revision equals `expected_revision`.
 
         True: stored, with a state_revision above the replaced one (with_raised_revision).
-        False (nothing written): the stored revision differs, so the caller is stale."""
+        False (nothing written): the stored revision differs, so the caller is stale.
+        RunIsCancelled (nothing written): a recorded cancel would not stay (recorded_cancel)."""
 
     def list_run_ids(self) -> list[str]:
         """Return all run ids, sorted."""

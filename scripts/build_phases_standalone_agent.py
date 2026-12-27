@@ -97,6 +97,7 @@ _REQUIRED = {
     "kernel/persistence/__init__.py",
     "kernel/persistence/base.py",
     "kernel/persistence/fsutil.py",
+    "kernel/persistence/recorded_cancel.py",
     "kernel/persistence/run_store.py",
     "kernel/persistence/run_view_fields.py",
     "kernel/persistence/step_run.py",
