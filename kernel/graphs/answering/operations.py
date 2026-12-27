@@ -231,18 +231,22 @@ def _route_accepts(ctx: Context, facts: run_facts.RunFacts, response: dict[str, 
 
 
 def _change(ctx: Context, run_id: str, allowed: tuple[RunStatus, ...], channel: Channel,
-            why: str, changes: Mapping[str, Any]) -> bool:
-    """Write a status the person gave the run; False if its state no longer allows it."""
+            why: str, changes: Mapping[str, Any]) -> RunStatus | None:
+    """Write a status the person gave the run.
+
+    Returns None once written, else the status judged in the last attempt, which did not
+    allow it.
+    """
     for _ in range(_ATTEMPTS):
         record = ctx.store.get_run(run_id)
         if record.status not in allowed or record.cancel is not None:
-            return False
+            return record.status
         at = ctx.clock()
         change = StatusChange(by="person", channel=channel, at=at, why=why)
         updated = record.model_copy(
             update={**changes, "updated_at": at, "last_status_change": change})
         if ctx.store.compare_and_update(updated, record.state_revision):
-            return True
+            return None
     raise RunRecordContended(run_id)
 
 
@@ -273,7 +277,7 @@ def _go_on(ctx: Context, run_id: str, interaction_id: str, channel: Channel) -> 
     try:
         with launch.starting(ctx.store.run_dir(run_id)):
             if _change(ctx, run_id, (RunStatus.WAITING_HUMAN,), channel, "the person answered",
-                       {"status": RunStatus.RUNNING, "failure": None}):
+                       {"status": RunStatus.RUNNING, "failure": None}) is None:
                 worker.start_continuation(
                     ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command,
                     ctx.routes)
@@ -344,10 +348,10 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
     verified = _person_channel(channel)
     with _answering(ctx, run_id):
         info = CancelInfo(by=person()["id"], at=ctx.clock(), channel=verified)
-        if not _change(ctx, run_id, _CANCELLABLE, verified, "the person cancelled the run",
-                       {"status": RunStatus.CANCELLED, "cancel": info}):
-            status = ctx.store.get_run(run_id).status.value
-            text = f"Run {run_id} is {status}; only a run that waits can be cancelled."
+        judged = _change(ctx, run_id, _CANCELLABLE, verified, "the person cancelled the run",
+                         {"status": RunStatus.CANCELLED, "cancel": info})
+        if judged is not None:
+            text = f"Run {run_id} is {judged.value}; only a run that waits can be cancelled."
             raise Refusal("run_not_cancellable", text)
     return {"run_id": run_id, "status": "cancelled", "channel": verified}
 
@@ -362,4 +366,6 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
 # - 2026-12-26 [python-coder]: The run is held while its answered process starts, so it never
 #   reads as dead. (#DK-900f-2)
 # - 2026-12-26 [python-coder]: A held answer lock is refused as run_still_running. (#DK-900f-2)
+# - 2026-12-27 [python-coder]: A refused cancel names the status it was judged against.
+#   (#DK-900f-2-iii)
 # ====================================================================

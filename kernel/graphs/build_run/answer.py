@@ -30,6 +30,7 @@ from kernel.graphs.build_run.gate_steps import ASKING_NODES, pending_stage
 from kernel.graphs.build_run.request import BuildOutcome, DecisionRefused, StageStop
 from kernel.graphs.build_run.state import RED_CHOICES, RunEnv
 from kernel.graphs.build_run.tree import Ledger
+from kernel.persistence.recorded_cancel import RunIsCancelled
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +146,9 @@ def apply(env: RunEnv, response: Mapping[str, Any]) -> BuildOutcome:
     """Continue the graph of a run this process holds with the answer recorded for its gate.
 
     A run with a recorded cancel is left as it is.
+
+    Raises:
+        RunIsCancelled: If the cancel is recorded after that look, at the write of running.
     """
     record = env.store.get_run(env.run_id)
     if record.cancel is not None:
@@ -157,7 +161,7 @@ def apply(env: RunEnv, response: Mapping[str, Any]) -> BuildOutcome:
 
 
 def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> None:
-    """Continue an answered run that is already `running`.
+    """Continue an answered run that is already `running`; a cancelled run is left as it is.
 
     Args:
         run_id: The answered run.
@@ -171,12 +175,18 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
     env = run_env(install_root, run_id)
     with driving(env, RunHeld):
         values, waiting = ask_again(env)
+        if env.store.is_cancelled(run_id):
+            logger.warning("run %s was cancelled; its answer is not carried out", run_id)
+            return
         stage = pending_stage(values, waiting)
         if stage is None or answer["interaction_id"] != values["interaction_id"]:
             message = (f"run {run_id} does not wait at the answered question "
                        f"{answer['interaction_id']}")
             raise DecisionRefused(message)
-        apply(env, answer["response"])
+        try:
+            apply(env, answer["response"])
+        except RunIsCancelled as exc:  # cancelled after the check above
+            logger.warning("run %s: its answer is not carried out: %s", run_id, exc)
 
 
 # ====================================================================
@@ -188,4 +198,6 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
 #   cancel recorded meanwhile is not overwritten. (#DK-900f-5)
 # - 2026-12-26 [python-coder]: A changed file of the run had no way out in its refusal; the
 #   stash command names the person's files only. (#DK-900f-5)
+# - 2026-12-27 [python-coder]: A cancel recorded while an answer is carried out ends the worker
+#   as cancelled, not as a crash. (#DK-900f-2-iii)
 # ====================================================================

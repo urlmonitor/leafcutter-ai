@@ -45,6 +45,7 @@ from kernel.graphs.build_run.state import RunEnv
 from kernel.graphs.build_run.tree import Ledger
 from kernel.graphs.resuming.fingerprint import record_route
 from kernel.persistence.base import RunNotFound, RunRecord
+from kernel.persistence.recorded_cancel import RunIsCancelled, refused_when_cancelled
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,8 @@ def start_build_run(
             the run record; nothing was claimed, written or paid for.
 
     Raises:
-        BuildRefused: If the run already has a checkpoint or is driven. Nothing is changed.
+        BuildRefused: If the run already has a checkpoint, is driven or is cancelled. Nothing
+            is changed.
     """
     root = Path(workspace).resolve()
     env = run_env(install_root, run_id or f"gr-build-{secrets.randbelow(10**8):08d}")
@@ -82,25 +84,34 @@ def start_build_run(
         runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=request.ac_id,
                          ac_ids=[request.ac_id])
         record_route(env.store, env.run_id, "build-feature")
-        runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING, "started")
+        with refused_when_cancelled(BuildRefused):
+            runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING, "started")
         try:
             facts = preflight.check(env, request.ac_id, root, settings)
             Ledger(env.run_dir, root).begin(facts.branch)
         except StageStop as stop:
             logger.warning("run %s refused: %s", env.run_id, stop)
             stop.node, stop.restartable = "start", False
-            fail(env, stop)
-            return outcome(env)
+            return _not_started(env, stop)
         except (OSError, ValueError, RuntimeError) as exc:
             logger.warning("run %s cannot start: %s", env.run_id, exc)
-            fail(env, StageStop("start", kind="crashed", code="start_failed",
-                                restartable=False, remedy=f"{type(exc).__name__}: {exc}"))
-            return outcome(env)
+            return _not_started(env, StageStop(
+                "start", kind="crashed", code="start_failed", restartable=False,
+                remedy=f"{type(exc).__name__}: {exc}"))
         return drive(env, {
             "ac_id": request.ac_id, "workspace": str(root), "branch": facts.branch,
             "settings_file": str(settings) if settings else None,
             "record_path": facts.record_path, "requirement": facts.requirement,
             "declared": facts.declared, "sources": facts.sources, "merged": False})
+
+
+def _not_started(env: RunEnv, stop: StageStop) -> BuildOutcome:
+    """Record why a start did not happen; a run cancelled meanwhile stays cancelled."""
+    try:
+        fail(env, stop)
+    except RunIsCancelled:  # the traceback also shows why the start failed
+        logger.exception("run %s: its start failed after it was cancelled", env.run_id)
+    return outcome(env)
 
 
 def _record(env: RunEnv, refusal: type[ValueError]) -> Any:
@@ -171,7 +182,8 @@ def resume_build_run(
         else:
             message = f"run {run_id} waits for no decision ({record.status.value})"
             raise DecisionRefused(message)
-        runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, why)
+        with refused_when_cancelled(DecisionRefused):
+            runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, why)
         return drive(env, Command(resume=answer))
 
 
@@ -203,13 +215,16 @@ def continue_build_run(run_id: str, *, install_root: Path) -> BuildOutcome:
         response = _recorded_answer(env, values, waiting)
         asking = is_asking(waiting)
         _require_continuable(record, values, asking or response is not None)
-        runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
-        if asking:
-            values, waiting = ask_again(env)
-            response = _recorded_answer(env, values, waiting)
-            if response is None:
-                return outcome(env)
-        return drive(env, None) if response is None else apply(env, response)
+        with refused_when_cancelled(BuildRefused):
+            runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, "continued")
+            if asking:
+                values, waiting = ask_again(env)
+                if env.store.is_cancelled(run_id):  # cancelled while it waited again
+                    raise RunIsCancelled(run_id)
+                response = _recorded_answer(env, values, waiting)
+                if response is None:
+                    return outcome(env)
+            return drive(env, None) if response is None else apply(env, response)
 
 
 def _recorded_answer(
@@ -267,4 +282,5 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 #   question and settles an ended graph; a cancelled run is refused. (#DK-900f-5)
 # - 2026-12-26 [python-coder]: The number of the run's pull request comes from the state.
 #   (#DK-900b-1-i)
+# - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
 # ====================================================================

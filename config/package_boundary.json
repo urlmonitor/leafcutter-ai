@@ -283,6 +283,7 @@
                 "persistence/__init__.py": "portable",
                 "persistence/base.py": "portable",
                 "persistence/fsutil.py": "portable",
+                "persistence/recorded_cancel.py": "portable",
                 "persistence/run_store.py": "portable",
                 "persistence/run_view_fields.py": "portable",
                 "persistence/step_run.py": "portable",
