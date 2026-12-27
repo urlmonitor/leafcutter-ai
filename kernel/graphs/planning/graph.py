@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command
 
 from kernel.graphs.planning import (
     author_steps,
@@ -34,14 +35,19 @@ _STAGE_STEPS: tuple[tuple[str, Callable[..., dict[str, Any]]], ...] = (
 class _Node(Protocol):
     """A graph node: LangGraph reads the parameter name `state`."""
 
-    def __call__(self, state: PlanningState) -> dict[str, Any]: ...
+    def __call__(self, state: PlanningState) -> dict[str, Any] | Command[Any]: ...
 
 
 def _bound(env: RunEnv, step: Callable[..., dict[str, Any]], *stage: str) -> _Node:
     """Return the node that runs a step for this drive."""
-    def node(state: PlanningState) -> dict[str, Any]:
-        return tracked(env.store, env.run_id, step.__name__, state,
-                       lambda: step(env, state, *stage), *stage)
+    def node(state: PlanningState) -> dict[str, Any] | Command[Any]:
+        update = tracked(env.store, env.run_id, step.__name__, state,
+                         lambda: step(env, state, *stage), *stage)
+        # A gate that hands its stage back goes to the author. Not an edge of the graph: the
+        # route fingerprint stays, so runs already started can still be resumed.
+        if update.get("handed_back") and step is gate_steps.gate:
+            return Command(goto=f"author_{stage[0]}", update=update)
+        return update
 
     return node
 
@@ -67,7 +73,9 @@ def _add_stage(graph: StateGraph, env: RunEnv, stage: str, targets: list[str]) -
         graph.add_edge("approve_acs", approved)
         approved = "approve_acs"
     graph.add_conditional_edges(
-        f"gate_{stage}", lambda state: END if state["cancelled"] else approved, [approved, END])
+        f"gate_{stage}",
+        lambda state: END if state["cancelled"] or state.get("handed_back") else approved,
+        [approved, END])
     graph.add_conditional_edges(f"save_{stage}", _next_stage, targets)
 
 
@@ -103,6 +111,7 @@ def build_planning_graph(env: RunEnv) -> StateGraph:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: A handed-back gate goes to the author by Command. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: The planning graph. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: Every node records its step. (#BO-4600f-1)
 # ====================================================================

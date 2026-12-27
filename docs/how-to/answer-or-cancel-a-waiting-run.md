@@ -4,7 +4,7 @@ description: "Answer a run's question or cancel a waiting run from your own term
 type: how-to
 status: active
 created: 2026-12-25
-last_updated: 2026-12-26
+last_updated: 2026-12-27
 components:
   - decision_kernel
 related_docs:
@@ -32,6 +32,11 @@ its run id, then asks for a run id and your answer:
 - any other text, where the question allows free text
 - `:cancel` to cancel the run. It asks once; only `y` or `yes` cancels.
 
+Enter each answer as one line. A pasted text with line breaks is refused as `input_incomplete`:
+the command takes the rest off the terminal, so nothing of it reaches your shell, and the question
+stays open. A Linux terminal keeps at most 4095 bytes of one line (macOS 1023); a longer line is
+refused the same way, so no cut text is ever recorded. A Windows console keeps the whole line.
+
 Enter, `q`, end of input or Ctrl-C leave everything as it was. The text for you goes to stderr;
 stdout carries one JSON object `{questions, answered, cancelled}`.
 
@@ -50,16 +55,42 @@ An accepted answer continues the same `plan-feature` run by itself. What a gate 
 
 | Gate | Type |
 |---|---|
-| a stage (mock data, mockup, flow, PO, BA, IT PO) | `approve` or `cancel` |
-| the last stage (test design) | `approve -- priority: high` (`critical`, `high`, `medium` or `low`), or `cancel` |
+| a stage (mock data, mockup, flow, PO, BA, IT PO) | `approve`, `edit -- <what to change>` or `cancel` |
+| the last stage (test design) | `approve -- priority: high` (`critical`, `high`, `medium` or `low`), `edit -- <what to change>` or `cancel` |
 | a request triage found covered | `force` or `cancel` |
 
 An answer the run cannot take is refused and nothing is recorded. Correct it and answer again.
 
 - `semantic_invalid`: a choice the gate does not offer, or a note where the gate takes none.
-- `answer_refused`: a last approval without a priority, or an approval while the files or the
+- `answer_refused`: an `edit` or `redraft` without a text, an `approve` of a stage with a text, a
+  last approval without a priority, or an approval while the files or the
   branch differ from what the gate showed. The refusal names what to type, the run's branch or the
   changed file.
+
+## Hand a draft back
+
+`edit -- <what to change>` sends the stage back to its author. The author starts again from the
+run's recorded state, the current drafts and your text, without the earlier conversation. The same
+run then waits at the same gate with the revised draft, under a new question. Nothing is saved or
+committed until you approve. Both model calls count in the run's usage.
+
+A gate takes `edit` once. After that it offers `approve`, `redraft -- <what to change>` and
+`cancel`. `redraft` works like `edit` and stays offered. The limit is `edits_per_gate` (default 1,
+0 offers `redraft` at once) in `kernel/graphs/model_steps.json`, or in the model step settings file
+a run was started with.
+
+The revising author is sent your text and the drafts, each file once. Where the step already reads
+the stored file or record, only the changes are sent, each named by its path and the entry's id. A revising step is measured against its
+`revision_allowance_tokens` (160,000 as shipped; a first draft keeps `allowance_tokens`). Of the
+two values of one level the larger counts, so lowering only `allowance_tokens` does not lower a
+revision's. If the
+revision is still more than that, the run stops as `failed`, restartable, before any model call, and `leafcutter cancel`
+is refused for it. Raise `allowance_tokens` of the step named in the failure in
+`kernel/graphs/model_steps.json` (or the run's settings file), then `leafcutter resume <run-id>`;
+your text is kept.
+
+The covered gate takes no `edit`. A question asked before these choices existed keeps the choices
+it was asked with; the run's later gates offer `edit`.
 
 ## If a planning run stops after your answer
 

@@ -84,6 +84,14 @@ def _show(draft_dir: Path, files: Mapping[str, str | None]) -> None:
         workspace.write_text(draft_dir / name, text)
 
 
+def _other_ids(state: PlanningState, stage: str) -> list[str]:
+    """The run's ids without those only an earlier draft of this stage named."""
+    drafted = state["stage_ids"]
+    elsewhere = {item for name, ids in drafted.items() if name != stage for item in ids}
+    dropped = set(drafted.get(stage, [])) - elsewhere
+    return [item for item in state["ac_ids"] if item not in dropped]
+
+
 def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
     """Code step: check the author's output and fix what the gate shows and the save writes."""
     root = Path(state["workspace"])
@@ -98,7 +106,7 @@ def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
         targets = workspace.place_records(root, state["component"], proposals)
         ids = [name.removesuffix(".yaml") for name in proposals]
         update["stage_ids"] = {**state["stage_ids"], stage: ids}
-        update["ac_ids"] = list(dict.fromkeys([*state["ac_ids"], *ids]))
+        update["ac_ids"] = list(dict.fromkeys([*_other_ids(state, stage), *ids]))
     files, before = _trial(env, stage, root, targets, ids)
     if stage == routing.FINAL_STAGE:
         # Approving writes to every record of the run, so the gate names each of them.
@@ -106,7 +114,9 @@ def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
             files.setdefault(path, text)
             before.setdefault(path, text)
     _show(Path(state["draft_dir"]), files)
-    runtime.record_step(env.store, env.run_id, f"check_{stage}", "code")
+    again = state.get("redraft") or {}
+    runtime.record_step(env.store, env.run_id, f"check_{stage}", "code",
+                        attempt=again["attempt"] if again.get("stage") == stage else 1)
     base = {path: workspace.fingerprint(before[path]) for path in files}
     return {**update, "files": files, "base": base}
 
@@ -114,5 +124,6 @@ def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: A new draft replaces the stage's earlier ids. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: The check runs in a copy and refuses a stored id. (#DK-900d-1)
 # ====================================================================

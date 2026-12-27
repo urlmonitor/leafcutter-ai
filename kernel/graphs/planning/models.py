@@ -79,7 +79,9 @@ def run(
         # planning graph's checkpoint and replay an old answer instead of being called.
         step = Context().run(
             runtime.run_model_step_once, ModelStep(node_id, keys, assignment), state,
-            settings=load_step_settings(node_id, Path(settings_file) if settings_file else None),
+            settings=load_step_settings(
+                node_id, Path(settings_file) if settings_file else None,
+                revising="feedback" in keys),
             run_store=env.store, run_id=env.run_id, workspace=root,
             install_root=env.install_root, output_dir=_output_dir(env, state, node_id),
             attempt=attempt)
@@ -94,6 +96,7 @@ def run(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: A revising step has its revision allowance. (#DK-900d-3)
 # - 2026-12-26 [python-coder]: A refusal that is not already recorded had no model call.
 #   (#DK-900c-1-i)
 # - 2026-12-25 [python-coder]: One model-step call for the route. (#DK-900d-1)

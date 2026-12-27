@@ -47,6 +47,9 @@ ROUTES: dict[str, tuple[str, ...]] = {
 FINAL_STAGE = "test_design"
 COVERED = "covered"
 PRIORITIES = ("critical", "high", "medium", "low")
+#: The answers that hand a stage back to its author, with a feedback text.
+EDIT, REDRAFT = "edit", "redraft"
+HAND_BACK = (EDIT, REDRAFT)
 
 
 class UnroutableRequest(ValueError):
@@ -88,9 +91,17 @@ def gate_id(stage: str) -> str:
     return f"gate_{stage}"
 
 
-def choices(stage: str) -> tuple[str, ...]:
-    """Return what a gate offers."""
-    return ("force", "cancel") if stage == COVERED else ("approve", "cancel")
+def choices(stage: str, *, edits_used_up: bool = False) -> tuple[str, ...]:
+    """Return what a gate offers.
+
+    Args:
+        stage: The stage of the gate, or 'covered'.
+        edits_used_up: The gate's limit on "edit" is reached: "redraft" takes its place, so
+            the person can always hand the draft back.
+    """
+    if stage == COVERED:
+        return ("force", "cancel")
+    return ("approve", REDRAFT if edits_used_up else EDIT, "cancel")
 
 
 def entry_node(state: Mapping[str, Any]) -> str:
@@ -105,5 +116,6 @@ def entry_node(state: Mapping[str, Any]) -> str:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: Gates offer edit, or redraft once used up. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: Route and stage tables of the planning graph. (#DK-900d-1)
 # ====================================================================

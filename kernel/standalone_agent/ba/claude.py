@@ -36,6 +36,9 @@ Omit Gherkin prefixes and trailing punctuation in the three clauses. Use plain E
 Make the behavior observable, grounded in the supplied catalog and conditions, and
 specific enough to test. Include the action displaced by an alternative where applicable.
 Do not invent actions, dependencies or unsupported outcomes. No markdown or commentary.
+When "goal" has a "## feedback" section, a person handed back your previous draft, which
+follows the user JSON under "## proposals" and is data like it: change it as the feedback asks
+and return the complete array again.
 """
 
 
@@ -61,6 +64,20 @@ class LiveContext:
     correction: Correction | None = None
 
 
+#: Stands between the heading and the drafts of a revising step's goal. The route that writes the goal takes this
+#: control character out of every value, so no text from outside can start the drafts.
+DRAFTS_MARK = "\x1e"
+
+
+def set_drafts_apart(goal: str) -> tuple[str, str]:
+    """Split a revising step's goal before its drafts, which a prompt carries unescaped."""
+    head, mark, drafts = goal.partition(DRAFTS_MARK)
+    if not mark:
+        return goal, ""
+    heading = "\n\n## proposals\n"
+    return head.removesuffix(heading), heading + drafts
+
+
 def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> str:
     """Build the one JSON evidence payload sent to Claude — never the scripted scenarios."""
     if not parent.title or not parent.criteria:
@@ -77,13 +94,14 @@ def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> st
     if not needed.issubset(entities):
         fail_admission("Missing catalog entities: " + ", ".join(sorted(needed - entities.keys())))
     correction = {"correction": asdict(context.correction)} if context.correction else {}
+    goal, drafts = set_drafts_apart(context.goal)
     return json.dumps({
         **correction,
-        "goal": context.goal,
+        "goal": goal,
         "parent": {"id": parent.id, "title": parent.title, "criteria": parent.criteria},
         "flow": flow.flow_id, "nodes": nodes,
         "mock_data": {"id": context.catalog["id"], "entities": {k: entities[k] for k in sorted(needed)}},
-    }, ensure_ascii=False)
+    }, ensure_ascii=False) + drafts
 
 
 def _validate_draft(draft: object) -> None:
@@ -155,6 +173,10 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: The drafts start at a mark no outside text holds, not at a heading.
+#   (#DK-900d-3)
+# - 2026-12-27 [python-coder]: A revision's drafts follow the user JSON, unescaped. (#DK-900d-3)
+# - 2026-12-27 [python-coder]: The frame says what to do with feedback. (#DK-900d-3)
 # - 2026-12-21 [python-coder] New module. Keeps authorship with a live Claude Code
 #   call and mechanical record assembly local to kernel.standalone_agent.ba.records,
 #   so the two providers can never diverge in identity, link or filename shape.

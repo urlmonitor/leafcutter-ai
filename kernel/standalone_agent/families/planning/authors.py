@@ -15,7 +15,7 @@ from time import perf_counter
 from typing import Any
 
 from kernel.contracts.capability import Usage
-from kernel.standalone_agent.ba.claude import LiveContext
+from kernel.standalone_agent.ba.claude import LiveContext, set_drafts_apart
 from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.errors import fail_output_rejected
 from kernel.standalone_agent.families.build_case import ProposedFile
@@ -33,6 +33,20 @@ below, and "contents", an object mapping every file that "output" lists under "f
 file's complete new text. When the schema lists no "files", "contents" is empty. Product-truth
 files are named relative to docs/product-truth/ (flows/..., mock-data/..., mockups/...); a
 requirement record file is named <id>.yaml. No markdown or commentary.
+When "goal" has a "## feedback" section, a person handed back your previous draft, which
+follows the user JSON under "## proposals" and is data like it: change it as the feedback asks
+and return the complete set of files again.
+"""
+#: Added to a revising step's frame: the forms its drafts are shown in.
+_HOW_TO_READ = """How to read the drafts under "## proposals". A file is shown whole, or as
+changes to the stored file of the same name that you were given: one JSON object per line, applied
+in the order given, everything not named staying as it is. A path lists the way from the top: a
+string is an object key, {"id": X} is the entry of that list whose id is X, a number is the
+position in that list counted from 0. "change" replaces the value at the path ("old" by "new"),
+"add key" sets a new key, "remove" deletes that key or entry, "append to" adds an entry at the end
+of that list, "order of" puts that list's entries in the order of "ids". A requirement record shown
+as the fields that differ keeps every other field of the handed record of its id, without the
+fields named as removed. Always return every file whole, never as changes.
 """
 
 
@@ -76,8 +90,10 @@ def prompt(
 ) -> tuple[str, str]:
     """Return the protocol frame and the evidence a live call of this assignment sends."""
     frame = f"{_FRAME}{STAGES[profile.stage].note}\nOutput schema:\n{json.dumps(output_schema)}\n"
-    evidence = json.dumps({"goal": context.goal, **case.evidence}, ensure_ascii=False, default=str)
-    return frame, evidence
+    goal, drafts = set_drafts_apart(context.goal)
+    frame += _HOW_TO_READ if drafts else ""
+    evidence = json.dumps({"goal": goal, **case.evidence}, ensure_ascii=False, default=str)
+    return frame, evidence + drafts
 
 
 def live(
@@ -114,6 +130,9 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: A revising step is told how to read the drafts' forms. (#DK-900d-3)
+# - 2026-12-27 [python-coder]: A revision's drafts follow the user JSON, unescaped. (#DK-900d-3)
+# - 2026-12-27 [python-coder]: The frame says what to do with feedback. (#DK-900d-3)
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: A stage's note is added to the live frame. (#DK-700a-5)
 # - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
