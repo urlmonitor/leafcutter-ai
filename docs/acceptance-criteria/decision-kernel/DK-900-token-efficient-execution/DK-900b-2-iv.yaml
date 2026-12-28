@@ -1,0 +1,211 @@
+id: DK-900b-2-iv
+title: A refused model answer is kept with the run, and a complete answer inside a code fence or a sentence is
+  accepted
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a model step of a build or planning run whose model has answered,
+  When a check refuses the answer,
+  Then the text of the answer, exactly as it came, and the reason of the refusal are kept in the record of that step, and nothing of the answer is published,
+  And when the answer is not readable as JSON, the reason says what is wrong, at which position, and shows the characters around it,
+  And when the answer holds exactly one complete JSON object and only a code fence or a sentence stands around it, that object is taken as the answer and checked like any other,
+  And an answer whose JSON is itself damaged or cut off, or that has a second object or any bracket outside the first, is refused and never repaired.
+depends_on:
+  - DK-900b-2
+doc_links:
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-1-node-failure-and-restart.md
+    relationship: describes
+    status: exists
+    relevance: Every failure is recorded so that a person can act on it.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900c-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: One record for every launched call; the refused answer joins that record.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude_host.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/authors.py
+    state: existing
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/observability/call_record.py
+    state: existing
+  - path: kernel/standalone_agent/errors.py
+    state: existing
+  - path: kernel/persistence/step_run.py
+    state: existing
+  - path: tests/kernel/run_usage_support.py
+    state: existing
+  - path: unit_tests/standalone_agent/conftest.py
+    state: existing
+  - path: unit_tests/standalone_agent/build_pair/_build_pair_support.py
+    state: existing
+it_requirements:
+  - 'Files to change: ba/claude.py, ba/claude_host.py, families/build_authors.py, families/planning/authors.py,
+    graphs/model_step.py, observability/call_record.py. Declared only to be read, leave them out of the answer:
+    errors.py and persistence/step_run.py. The files below tests/ and unit_tests/ are helpers for the test writer.
+    Make no new module: a new kernel file is shipped only when config/package_boundary.json lists it.'
+  - 'ba/claude.py: one function read_answer(raw, who="Claude") used by _drafts there (who "Claude BA") and by both
+    _reply functions. It tries json.loads on the whole text first. Only if that fails it takes the object starting
+    at the first "{" with json.JSONDecoder().raw_decode, and accepts it only when the text before and after it
+    holds none of the characters { } [ ]. Strict parsing in both cases: strict=False would accept damaged file
+    texts.'
+  - 'The message keeps its present beginning "Claude returned invalid JSON" ("Claude BA returned invalid JSON"),
+    then the parser''s own message with the position, then at most 80 characters around it, shown with repr. A
+    too deeply nested answer (RecursionError) stays a refusal.'
+  - 'ba/claude_host.py: CallTrace gets a field answer (str or None), set right after the usage is kept and before
+    any check can refuse, from the "result" text of the CLI''s reply. The file has 351 lines; the limit is 400.'
+  - 'graphs/model_step.py passes trace.answer to note_failed_call; observability/call_record.py puts it into the
+    failed StepRun as output {"refused_answer": text, "refused_because": reason}. StepRun.output exists and its
+    schema is not changed. completed_step reads completed records only, so a refused answer is never taken for
+    a result. A step that failed without an answer keeps no output.'
+  - 'Every refusal after an answer is covered, not only unreadable JSON: missing keys, lists that disagree, a
+    schema or boundary check, another model, a reported error.'
+test_intent:
+  - clause: the text of the answer, exactly as it came, and the reason of the refusal are kept in the record of
+      that step, and nothing of the answer is published
+    needs_test: true
+    reason: In run gr-build-09406984 a paid answer was refused and kept nowhere, so its fault cannot be found.
+  - clause: when the answer is not readable as JSON, the reason says what is wrong, at which position, and shows
+      the characters around it
+    needs_test: true
+    reason: '"Claude returned invalid JSON" alone leads nobody to the fault.'
+  - clause: when the answer holds exactly one complete JSON object and only a code fence or a sentence stands around
+      it, that object is taken as the answer and checked like any other
+    needs_test: true
+    reason: Such an answer is complete and paid; refusing it stops the run for nothing.
+  - clause: an answer whose JSON is itself damaged or cut off, or that has a second object or any bracket outside
+      the first, is refused and never repaired
+    needs_test: true
+    reason: A repaired file text would be a guess at the code the model meant.
+delivers_to:
+  agent: python-coder
+  ac_id: DK-900b-2-v
+  contract: read_answer(raw, who) in kernel/standalone_agent/ba/claude.py is the one place that refuses an unreadable
+    answer, and a refused answer is kept in its step record.
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in run gr-build-09406984 (first run on Sonnet): 9,042 output tokens, 0.19 US dollars, refused as
+  invalid JSON. Three repeats of the same prompt were all valid, so the fault is occasional; which fault
+  it was is not known. A wrapper is one possible cause, a missed escape inside a file text another.
+  With this record alone a damaged answer still stops the run, but can be read afterwards.
+test_spec:
+  - name: test_a_refused_answer_and_its_reason_are_kept_in_the_step_record
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Run the live implement step through run_model_step_once with only the claude process replaced
+      (claude_host.find_claude and claude_host.subprocess; run_usage_support.run_live_step). Two answers: a JSON
+      object without the asked keys, and one naming a file that is not an assigned target. Each time OutputRejectedError;
+      the failed step read back from the store holds the exact answer text and the reason; the output folder holds
+      no file; completed_step finds nothing.'
+    proves_clause: the text of the answer, exactly as it came, and the reason of the refusal are kept in the record
+      of that step, and nothing of the answer is published
+    code_file: kernel/observability/call_record.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - record the failed step without the answer text
+      - keep the answer only when it is unreadable JSON
+  - name: test_the_reason_names_the_fault_its_position_and_the_text_around_it
+    target_dir: tests/kernel/observability/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same driver, an answer whose file text holds one unescaped quote: the message begins with "Claude
+      returned invalid JSON" and holds the parser''s message, the character position and the characters before the
+      quote.'
+    proves_clause: when the answer is not readable as JSON, the reason says what is wrong, at which position, and
+      shows the characters around it
+    code_file: kernel/standalone_agent/ba/claude.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - leave the position out of the message
+  - name: test_a_complete_answer_inside_a_fence_or_a_sentence_is_accepted
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'run_assignment for test-writer and python-coder with fake_claude: a valid answer inside a json
+      fence, inside a bare fence, and after a sentence with another one behind it. The file text itself contains
+      a fence and braces. Completed, and the published file equals the file text exactly. The same fenced answer
+      with a forbidden path is still refused.'
+    proves_clause: when the answer holds exactly one complete JSON object and only a code fence or a sentence stands
+      around it, that object is taken as the answer and checked like any other
+    code_file: kernel/standalone_agent/families/build_authors.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_build_pair_claude_provider.py
+    must_catch:
+      - refuse every answer that is not JSON as a whole
+      - cut the answer at the first closing fence
+  - name: test_a_planning_answer_inside_a_fence_is_accepted
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: 'planning.authors._reply and ba.claude._drafts read a fenced valid answer to the same data as the
+      answer without its fence.'
+    proves_clause: when the answer holds exactly one complete JSON object and only a code fence or a sentence stands
+      around it, that object is taken as the answer and checked like any other
+    code_file: kernel/standalone_agent/families/planning/authors.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_shared_refusals.py
+    must_catch:
+      - parse planning answers with json.loads alone
+  - name: test_a_damaged_answer_is_refused_and_never_repaired
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Parametrised over a real line break inside a file text, an unescaped quote, an answer cut off
+      inside the file text, the same object twice, and one closing brace too many; each also inside a fence. Every
+      one raises OutputRejectedError and publishes nothing.'
+    proves_clause: an answer whose JSON is itself damaged or cut off, or that has a second object or any bracket
+      outside the first, is refused and never repaired
+    code_file: kernel/standalone_agent/ba/claude.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/build_pair/test_build_pair_claude_provider.py
+    must_catch:
+      - parse with strict=False
+      - take the first object and ignore the text behind it
+test_design_authorship:
+  step: lane-design-with-it-po
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/families/build_authors.py
+  - kernel/standalone_agent/families/planning/authors.py
+  - kernel/graphs/model_step.py
+  - kernel/observability/call_record.py
+  - tests/kernel/run_usage_support.py
+  - tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+  - unit_tests/standalone_agent/build_pair/test_build_pair_claude_provider.py
