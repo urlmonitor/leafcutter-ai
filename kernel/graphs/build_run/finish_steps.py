@@ -3,9 +3,9 @@ MODULE: kernel.graphs.build_run.finish_steps
 GOAL: The code steps around the authors: claim the requirement, write the changelog entry,
     stage learned knowledge, run the wrong versions and mark the requirement done.
 BUSINESS CONTEXT: DK-900b-1. Routine steps cost nothing and use the fast lane's scripts.
-ARCHITECTURE: claim, emit_entry and mark_done run on a copy in the run's own folder; the run
-    then writes the result through its ledger, so a killed process leaves no file it cannot
-    recognise. The knowledge and wrong-version scripts need the workspace itself.
+ARCHITECTURE: claim, emit_entry and mark_done (done_mark.rehearsal) run on a copy in the run's
+    own folder; the run then writes the result through its ledger, so a killed process leaves no
+    file it cannot recognise. The knowledge and wrong-version scripts need the workspace itself.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import Any
 
 from kernel.graphs import runtime
 from kernel.graphs.build_run import author_steps, gate_steps, preflight, scripts
+from kernel.graphs.build_run.done_mark import rehearsal
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, WRONG_CHECK, BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, read_bytes, status, write_bytes
@@ -188,25 +189,19 @@ def wrong_version_check(env: RunEnv, state: BuildState) -> dict[str, Any]:
 
 
 def mark_done(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Code step: the coverage-gated done mark of the requirement."""
+    """Code step: the coverage-gated done mark, with the finished parents and derived files."""
     node = "mark_done"
-    if runtime.completed_step(env.store, env.run_id, node) is not None:
-        return {}
+    done = runtime.completed_step(env.store, env.run_id, node)
+    if done is not None:
+        return {"shortfalls": rehearsal.shortfalls(done.output or {})}
     ledger = _ledger(env, state)
     ledger.verify(node)
-    root = Path(state["workspace"])
-    store, copy = _scratch_store(env, state, node)
-    done = scripts.call(env, node, scripts.FAST_LANE, [
-        "mark_done", "--ac-ids", state["ac_id"], "--ac-root", str(store),
-        "--test-root", str(root)], cwd=root)
-    answer = scripts.answer_of(node, scripts.FAST_LANE, done)
-    if done.exit_code != 0 or state["ac_id"] not in (answer.get("marked_done") or []):
-        raise StageStop(node, kind="step_answer", code="not_done", step_answer=done.stdout,
-                        restartable=False,  # a repeat only fails again and would keep the claim
-                        remedy=f"the requirement could not be marked done: {done.stdout.strip()}")
-    ledger.write(node, state["record_path"], read_bytes(copy) or b"")
+    answer, files = rehearsal.planned(
+        env, node, state["ac_id"], Path(state["workspace"]), ledger)
+    for path, content in files.items():
+        ledger.write(node, path, content)
     runtime.record_step(env.store, env.run_id, node, "code", output=answer)
-    return {}
+    return {"shortfalls": rehearsal.shortfalls(answer)}
 
 
 # ====================================================================
@@ -220,4 +215,6 @@ def mark_done(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   bought a second preparer reply, and a surviving wrong version had no way out. (#DK-900b-1)
 # - 2026-12-26 09:00 [python-coder]: A refused done mark could be continued for ever and kept
 #   the claim. (#DK-900b-1)
+# - 2026-12-28 [python-coder]: The done mark runs in a repository of the run's own, so parents
+#   close and derived product truth follows. (#ACD-600c-3)
 # ====================================================================

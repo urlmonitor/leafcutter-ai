@@ -154,6 +154,8 @@
                 "graphs/build_run/api.py": "portable",
                 "graphs/build_run/author_steps.py": "portable",
                 "graphs/build_run/delivery_steps.py": "portable",
+                "graphs/build_run/done_mark/__init__.py": "portable",
+                "graphs/build_run/done_mark/rehearsal.py": "portable",
                 "graphs/build_run/drive.py": "portable",
                 "graphs/build_run/finish_steps.py": "portable",
                 "graphs/build_run/gate_steps.py": "portable",

@@ -12,11 +12,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from pathlib import Path
+import re
 from typing import Any, Literal
 
 from kernel.contracts.base import sha256_hex
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import run_control, runtime
+from kernel.graphs.build_run.done_mark import rehearsal
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage
 from kernel.graphs.build_run.graph import build_graph
 from kernel.graphs.build_run.request import BuildOutcome, PendingGate, StageStop
@@ -27,13 +29,15 @@ from kernel.graphs.build_run.state import (
     RED_CHOICES,
     RunEnv,
 )
-from kernel.graphs.build_run.tree import Ledger, status
+from kernel.graphs.build_run.tree import Ledger, read_bytes, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
 from kernel.observability import call_record
 from kernel.persistence.base import EndReason, NodeFailure
 from kernel.persistence.recorded_cancel import RunIsCancelled
 
 logger = logging.getLogger(__name__)
+
+_DONE = re.compile(rb"(?m)^work_status:[ \t]*[\"']?done\b")
 
 _MODEL_NODES = ("write_failing_tests", "implement", "review", "prepare_wrong_versions")
 _REASON_CHARS = 1500
@@ -76,8 +80,9 @@ def _release(env: RunEnv, values: dict[str, Any], keep: bool) -> str:
     ledger = Ledger(env.run_dir, workspace)
     try:
         changed = status(workspace)
+        marked = rehearsal.planned_paths(env)  # flows and index.json follow a parent's status
         held = [path for path in ledger.owned()
-                if path.startswith(f"{AC_ROOT}/") and path in changed]
+                if (path.startswith(f"{AC_ROOT}/") or path in marked) and path in changed]
         if not held:
             return ""
         if keep and runtime.completed_step(env.store, env.run_id, "mark_done") is not None:
@@ -86,12 +91,29 @@ def _release(env: RunEnv, values: dict[str, Any], keep: bool) -> str:
         if keep:
             return (f"The requirement stays claimed in {', '.join(held)} until the run is "
                     "continued.")
-        if ledger.take_back("release_claim", held):
-            return f"The claim was NOT released: {', '.join(held)} was changed by someone else."
+        left = ledger.take_back("release_claim", held)
+        if left:
+            return _partly_taken_back(workspace, values["record_path"], held, left)
     except (StageStop, OSError) as exc:
         logger.warning("run %s: the claim is not released: %s", env.run_id, exc)
         return f"The claim was NOT released: {exc}"
     return "The claim is released; the other built files stay uncommitted."
+
+
+def _partly_taken_back(workspace: Path, record: str, held: list[str], left: list[str]) -> str:
+    """Say what was taken back and what a person's change kept in the workspace."""
+    released = record not in left
+    said = ["The claim is released." if released else "The claim was NOT released."]
+    taken = [path for path in held if path not in left]
+    if taken:
+        said.append(f"Taken back: {', '.join(taken)}.")
+    said.append(f"Changed by someone else, so left as it is: {', '.join(left)}.")
+    for path in left:
+        if released and path.startswith(f"{AC_ROOT}/") and _DONE.search(
+                read_bytes(workspace / path) or b""):
+            said.append(f"{path} still reads done over an open child; set its work_status "
+                        "back or keep it out of a commit.")
+    return " ".join(said)
 
 
 def _account_claim(env: RunEnv, values: dict[str, Any]) -> None:
@@ -102,7 +124,9 @@ def _account_claim(env: RunEnv, values: dict[str, Any]) -> None:
         _release(env, values, keep=False)
     if record.status is not RunStatus.FAILED or failure is None:
         return
-    note = _release(env, values, keep=failure.restartable)
+    # What the done mark could not do is often why a commit check refused.
+    note = " ".join(filter(None, (
+        values.get("shortfalls"), _release(env, values, keep=failure.restartable))))
     if note:
         why = record.last_status_change.why if record.last_status_change else note
         runtime.set_run_status(
@@ -155,6 +179,11 @@ def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> No
         status, why = RunStatus.CANCELLED, "cancelled at a gate"
         held = _left_behind(env)
         why = f"{why}. {held.text}" if held else why
+    missing = values.get("shortfalls")
+    if missing:
+        why = f"{why}. {missing}"
+        if status is RunStatus.COMPLETED:
+            held = EndReason(code="done_mark_incomplete", text=why)
     runtime.set_run_status(env.store, env.run_id, status, why, failure=failure, end_reason=held)
 
 
@@ -252,4 +281,8 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 # - 2026-12-27 [python-coder]: A drive whose report is refused for a cancel ends as cancelled and
 #   releases its claim. (#DK-900f-2-iii)
 # - 2026-12-28 [python-coder]: A run waits at and ends after the merge question. (#BO-4600i-1-vii)
+# - 2026-12-28 [python-coder]: A final failure or cancel also takes back the derived files of
+#   the done mark. (#ACD-600c-3)
+# - 2026-12-28 [python-coder]: The message named unchanged files as changed, and what the done
+#   mark could not do reached nobody. (#ACD-600c-3)
 # ====================================================================
