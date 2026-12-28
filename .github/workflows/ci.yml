@@ -77,17 +77,17 @@
 #                contributor whose local pre-commit hooks are not installed.
 #
 #   test-shard — the full pytest suite over tests/ and unit_tests/, split
-#                across 8 parallel shards via pytest-split's --splits/--group.
-#                Re-enables what was DISABLED on 2026-10-02 for runtime: the
-#                single job took ~52 min, which is why no behavioural gate has
-#                guarded main since that date. The shards PARTITION the
-#                collected set — every test still runs exactly once, nothing is
-#                skipped, deselected, or sampled. Balance comes from the
-#                committed durations file; without it pytest-split splits by
-#                test COUNT, which is pathological for this suite (60 of 7604
-#                tests hold 63% of the clock). fail-fast is off so one shard's
-#                failure cannot cancel the others. NOT YET BLOCKING — see
-#                `test` below.
+#                across 8 parallel shards. It was DISABLED on 2026-10-02 for
+#                runtime (one job, ~52 min then) and re-enabled by sharding.
+#                The shards PARTITION the collected set: every test still runs
+#                exactly once, nothing is skipped or sampled. The cut is made by
+#                scripts/ci/whole_module_split.py with pytest-split's options:
+#                each test module stays whole, and modules go heaviest first to
+#                the shard with the least recorded time in the committed
+#                .github/test_durations.json. A test missing from that file
+#                counts as the average one, so a stale file only unbalances the
+#                shards. fail-fast is off so one shard's failure cannot cancel
+#                the others. Blocking through `test` below.
 #
 #                EVERY SHARD INSTALLS THE WEB TOOLCHAIN (Node 20 +
 #                `npm ci --prefix leafcutter-web`), copied step-for-step from
@@ -97,18 +97,10 @@
 #                (BO-2500e-2). They FAIL, not skip, when the runtime is missing,
 #                because a skip is not proof (docs/how-to/prove-ac-done.md).
 #                Without these steps they are red on every run. The install
-#                runs on every leg because pytest-split decides which shard
-#                holds those tests, and the durations file can move them. The
+#                runs on every leg because the split decides which shard holds
+#                those tests, and the durations file can move them. The
 #                cost is about 30 s per leg with a warm npm cache.
 #                Ticket: TICKET-20261006-CiShardsInstallWebToolchain.
-#
-#                THE DURATIONS FILE IS NOT YET PRESENT. Until
-#                .github/workflows/test-durations.yml has run once and its PR
-#                is merged, these shards split by count and will be UNEVEN —
-#                degraded balance, never lost coverage. It cannot be generated
-#                locally: pydantic, langgraph, langchain, neo4j and langfuse
-#                are pinned here but absent from a typical dev environment, so
-#                163 modules fail to import locally and run only on CI.
 #
 #   test       — aggregator over test-shard, carrying the stable check name
 #                `Test suite (pytest)` that the required-check list used before
@@ -117,8 +109,8 @@
 #                data-guards is green. Exists so
 #                that re-promoting the suite to a required check is a ruleset
 #                checkbox rather than a workflow edit, and so a matrix resize
-#                never invalidates the required-check name. Still
-#                INFORMATIONAL until the owner promotes it.
+#                never invalidates the required-check name. It is a required
+#                check.
 #
 #                Shard count is bounded by CONCURRENCY, not by arithmetic. A PR
 #                starts 22 slots from this file (14 non-shard jobs, since
@@ -131,8 +123,9 @@
 #                finish. Accepted here because 12 of the 13 non-shard jobs are
 #                static checks that clear in seconds and hand their slots over,
 #                so the overflow drains in the first minutes rather than
-#                persisting. Expect ~7 min plus a short start-up stagger, not a
-#                clean 1/8 of 53 min. Confirm the plan before raising 8.
+#                persisting. A shard takes as long as an eighth of the suite
+#                (about 27 min in run 52176844594 if evenly cut). Confirm the
+#                plan before raising 8.
 #                Full rationale and measurements:
 #                docs/analysis/2026-10-05-pytest-ten-minute-target-4-ci-sharding.md
 #
@@ -556,7 +549,7 @@ jobs:
       # major and npm cache key. Keep them in step. The vitest-backed proof
       # tests (test_done_proof_composite_js.py, test_done_proof_js_integration.py)
       # FAIL when this runtime is missing, by design, since a skip is not proof.
-      # This must be on every leg because pytest-split, not this file, decides
+      # This must be on every leg because the split, not this file, decides
       # which shard runs them.
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -597,20 +590,27 @@ jobs:
           # prerequisite for making this job blocking (BP-1200b).
           # (EPIC-RedTestClusterRepair ticket 09.)
           AC_ENFORCE_STRICT: "1"
-        # --splits/--group come from pytest-split. Balance comes from the
-        # committed durations file: WITHOUT it pytest-split falls back to
-        # splitting by test COUNT, which is close to the worst choice for this
-        # suite, where 60 of 7604 tests hold 63% of the clock. An unlucky
-        # count-split lands most of those 60 on one shard and the matrix waits
-        # for it. A stale durations file degrades balance, never correctness.
+        # --splits/--group/--durations-path are pytest-split's options, but the
+        # cut is made by scripts/ci/whole_module_split.py: it keeps each test
+        # module whole and gives the heaviest ones out first, each to the shard
+        # with the least time. pytest-split's default cuts consecutive blocks,
+        # which put new, unmeasured tests together on one shard (run
+        # 52176844594: 12 to 55 minutes per shard).
+        #
+        # A test missing from the durations file counts as the average one, so a
+        # stale file degrades balance, never correctness. test-durations.yml is
+        # meant to refresh it, but cannot at present: its unsharded run has a
+        # 120-minute limit and Actions may not open pull requests here. The
+        # file was last measured on 2026-10-07.
         #
         # --durations-path keeps the file out of the repo root: pytest-split
         # defaults to a root-level `.test_durations`, and this repo's
         # check-root-files commit guardian governs additions there. It lives
-        # beside the only workflow that reads it instead.
+        # beside the workflows that use it instead.
         run: >
           python -m pytest tests/ unit_tests/ -q
           --continue-on-collection-errors
+          -p scripts.ci.whole_module_split
           --splits ${{ strategy.job-total }}
           --group ${{ matrix.group }}
           --durations-path .github/test_durations.json
