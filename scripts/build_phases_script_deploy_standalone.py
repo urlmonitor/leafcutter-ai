@@ -67,6 +67,7 @@ NAMED_STANDALONE_SCRIPTS: tuple[str, ...] = (
     "worktree_remove.py",
     "worktree_remove_checks.py",
     "worktree_remove_half.py",
+    "worktree_head_files.py",
     "worktree_migrate.py",
     "worktree_migrate_guards.py",
     "worktree_migrate_carry.py",
@@ -122,6 +123,8 @@ def build_template_standalone_scripts(target_root: Path, config: dict[str, Any],
       (NAMED entry, BO-4300e-2-iv/-v/-vi): the program check and half-cleared-folder helpers of remove.
     - ``templates/scripts/worktree_remove_half.py`` → ``scripts/worktree_remove_half.py``
       (NAMED entry, BO-4300e-2-ix..xii): recognising what a stopped clearing left (HALF_CLEARED, finishing it).
+    - ``templates/scripts/worktree_head_files.py`` → ``scripts/worktree_head_files.py``
+      (NAMED entry, BO-4600f-3): ``list`` reads a readable HEAD from the files instead of starting git.
     - ``templates/scripts/worktree_migrate.py`` → ``scripts/worktree_migrate.py``
       (NAMED entry, BO-4300f-3): the ``migrate-legacy`` cut-over verb.
     - ``templates/scripts/worktree_migrate_guards.py`` → ``scripts/worktree_migrate_guards.py``

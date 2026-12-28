@@ -53,7 +53,7 @@ def head_state(workspace: Path) -> tuple[str, str | None]:
            "rev-parse", "--verify", "--quiet", "HEAD^{commit}"]
     try:
         proc = subprocess.run(cmd, cwd=str(workspace), stdin=subprocess.DEVNULL, env=wg.git_env(),
-                              capture_output=True, text=True, timeout=60, check=False)
+                              capture_output=True, encoding="utf-8", errors="replace", timeout=60, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         _log.warning("head_state: git could not run in %s: %s", workspace, exc)
         return "unknown", None
@@ -205,4 +205,6 @@ def add_target_args(parser: argparse.ArgumentParser) -> None:
 #   resumed by ensure; an unreadable repository or a record-less leftover that
 #   names this project's shared project is half-cleared (token for its files).
 #   (#fast-lane/BO-4300e-2) (ADR-018)
+# - 2026-12-28 [python-coder/fast-lane, BO-4600f-3]: head_state decodes git's
+#   output with replacement: a damaged file's bytes no longer raise. (ADR-018)
 # ===========================================================================

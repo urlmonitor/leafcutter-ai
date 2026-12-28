@@ -28,11 +28,11 @@ class WorkspaceUnavailable(ValueError):
     """The workspace cannot take the interrupted step; the text says why."""
 
 
-def _branch_of(workspace: Path) -> str:
-    """Return the branch the workspace is on."""
+def _git(workspace: Path, *args: str) -> str:
+    """Return the output of a git command about the workspace."""
     try:
         done = subprocess.run(
-            ["git", "-C", str(workspace), "branch", "--show-current"], capture_output=True,
+            ["git", "-C", str(workspace), *args], capture_output=True,
             encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=_GIT_SECONDS,
             check=False)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -45,6 +45,24 @@ def _branch_of(workspace: Path) -> str:
     return done.stdout.strip()
 
 
+def branch_of(workspace: Path) -> str:
+    """Return the branch the workspace is on, "" for a detached head.
+
+    Raises:
+        WorkspaceUnavailable: If git cannot say.
+    """
+    return _git(workspace, "branch", "--show-current")
+
+
+def top_of(folder: Path) -> Path:
+    """Return the top folder of the git work tree that `folder` lies in.
+
+    Raises:
+        WorkspaceUnavailable: If git cannot say.
+    """
+    return Path(_git(folder, "rev-parse", "--show-toplevel"))
+
+
 def check(workspace: Path, branch: str | None) -> None:
     """Require the run's folder and, where the run recorded one, its branch.
 
@@ -54,7 +72,7 @@ def check(workspace: Path, branch: str | None) -> None:
     if not workspace.is_dir():
         message = f"the workspace {workspace} of the run is not there"
         raise WorkspaceUnavailable(message)
-    on = _branch_of(workspace)
+    on = branch_of(workspace)
     if branch and on != branch:
         message = (f"the workspace {workspace} is on {on or 'no branch'}; "
                    f"the run was started on {branch}")
@@ -114,4 +132,6 @@ def ensure(install_root: Path, workspace: Path, branch: str | None) -> None:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-26 [python-coder]: The workspace check before the interrupted step. (#DK-900f-2)
+# - 2026-12-27 [python-coder]: branch_of is public and top_of new; a starting run reads both.
+#   (#BO-4600f-3)
 # ====================================================================
