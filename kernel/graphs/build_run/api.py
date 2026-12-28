@@ -19,6 +19,7 @@ from typing import Any
 
 from langgraph.types import Command
 
+from kernel.contracts.base import utc_now
 from kernel.contracts.enums import RunStatus
 from kernel.graphs import runtime
 from kernel.graphs.answering.continuation import driving
@@ -44,12 +45,18 @@ from kernel.graphs.build_run.request import (
 from kernel.graphs.build_run.state import RunEnv
 from kernel.graphs.build_run.tree import Ledger
 from kernel.graphs.resuming.fingerprint import record_route
-from kernel.persistence.base import RunNotFound, RunRecord
+from kernel.persistence.base import (
+    RunNotFound,
+    RunRecord,
+    RunRecordContended,
+    StatusChange,
+)
 from kernel.persistence.recorded_cancel import RunIsCancelled, refused_when_cancelled
 
 logger = logging.getLogger(__name__)
 
 _RUN_KIND = "build"
+_ATTEMPTS = 5
 
 
 def start_build_run(
@@ -150,6 +157,26 @@ def _checks_event(
             if name in decision}
 
 
+def _take_up(env: RunEnv, was: RunStatus, why: str) -> None:
+    """Write "running" only if the run, in the same step, still has the status it was read with
+    (DK-900e-1-iii). The store itself refuses a write over a recorded cancel.
+    """
+    for _ in range(_ATTEMPTS):
+        record = env.store.get_run(env.run_id)
+        if record.status is not was:
+            message = (f"run {env.run_id} no longer waits for this decision "
+                       f"({record.status.value}); nothing was changed")
+            raise DecisionRefused(message)
+        now = utc_now()
+        updated = record.model_copy(update={
+            "status": RunStatus.RUNNING, "failure": None, "updated_at": now,
+            "last_status_change": StatusChange(by="runner", channel=None, at=now, why=why)})
+        with refused_when_cancelled(DecisionRefused):
+            if env.store.compare_and_update(updated, record.state_revision):
+                return
+    raise RunRecordContended(env.run_id)
+
+
 def resume_build_run(
     run_id: str, decision: Mapping[str, Any], *, install_root: Path,
 ) -> BuildOutcome:
@@ -182,8 +209,7 @@ def resume_build_run(
         else:
             message = f"run {run_id} waits for no decision ({record.status.value})"
             raise DecisionRefused(message)
-        with refused_when_cancelled(DecisionRefused):
-            runtime.set_run_status(env.store, run_id, RunStatus.RUNNING, why)
+        _take_up(env, record.status, why)
         return drive(env, Command(resume=answer))
 
 
@@ -283,4 +309,6 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 # - 2026-12-26 [python-coder]: The number of the run's pull request comes from the state.
 #   (#DK-900b-1-i)
 # - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
+# - 2026-12-27 [python-coder]: A wake-up wrote "running" over a run whose status had changed
+#   since it was read. (#DK-900e-1-iii)
 # ====================================================================
