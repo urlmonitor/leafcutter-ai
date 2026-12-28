@@ -11,24 +11,53 @@ BUSINESS CONTEXT: DK-900b-1-i, DK-900e-1-iii and BO-4600i-1-vii share this stand
     be a dict with "integration_id" (rulesets) or "app_id" (classic protection); show(runs=...)
     adds check runs of given apps and suites ("status" for a queued one);
     show(commits={sha: checks}) gives single commits their own check runs. Lists are paged as GitHub pages them.
+    A test that needs a real merge gives the stand-in a bare repository (GitHub.host_origin):
+    then heads are read from it, several pull requests can be open, `pr merge` is answered and
+    moves its main, `pr checks` is refused and on_merge(...) makes a merge misbehave:
+    "move_head" (a commit arrives just before), "lose_reply" (merged, but gh exits 1) or
+    "false_success" (exit 0, nothing merged) or "leak_fail" (fails and echoes `secret`, which is
+    also what `auth token` returns). closed_elsewhere(n) and conflict(n) spoil a pull request.
+    change(accounts=[...], active=...) limits the logins; switch_does_nothing=True keeps the
+    active one. retarget(n, branch) gives a request another target and change(queue="enabled")
+    puts a merge queue on it: `pr merge` then only queues (`queued`), and the GraphQL queue
+    question says so. on_merge "vanish" (merged) and "vanish_unmerged" (not merged) lose the
+    reply and leave GitHub unreadable until change(unreadable=False).
 ARCHITECTURE: install() puts a `gh` first on PATH and turns every `gh` a Python process starts
     (this one through monkeypatch, its Python children through sitecustomize) into this file
     run as a script, so it works on Windows, where a shebang file is not found. It answers the
     reading calls: pr view, pr list, pr checks (only the checks that have reported, as gh does),
     auth, repo view and `api` for the pull request, the rulesets, the branch with its classic
-    protection, check runs and statuses. Any other call, and every writing one, exits 1.
+    protection, check runs and statuses. Any other call, and every writing one but the merge
+    above, exits 1.
     Not a test module; standard library only.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+
+def _sibling() -> Any:
+    """The repository part of this stand-in, which is loaded by path and so cannot import it."""
+    path = Path(__file__).resolve().with_name("_gh_stand_in_repo.py")
+    spec = importlib.util.spec_from_file_location("gh_stand_in_repo", path)
+    assert spec is not None and spec.loader is not None, path
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+if TYPE_CHECKING:
+    from tests.kernel.integration.run_feedback import _gh_stand_in_repo as repo
+else:
+    repo = _sibling()
 
 STATE = "GH_STAND_IN_STATE"
 SLUG = "shop/plants"
@@ -63,13 +92,15 @@ def _rollup(names: dict[str, str]) -> list[dict[str, Any]]:
 
 
 def _view(state: dict) -> dict[str, Any]:
+    conflict = state.get("conflict", False)
     merged = state["pr_state"] == "MERGED"
+    number = state.get("number", NUMBER)
     return {
-        "number": NUMBER, "url": URL, "state": state["pr_state"], "isDraft": False,
+        "number": number, "url": f"https://{state.get('host', 'github.com')}/{SLUG}/pull/{number}", "state": state["pr_state"], "isDraft": False,
         "mergedAt": "2026-12-26T12:00:00Z" if merged else None,
         "closed": state["pr_state"] != "OPEN", "headRefOid": state["head"],
-        "headRefName": state["branch"], "baseRefName": "main", "mergeable": "MERGEABLE",
-        "mergeStateStatus": "CLEAN", "title": "feat: build",
+        "headRefName": state["branch"], "baseRefName": state.get("base", "main"), "mergeable": "CONFLICTING" if conflict else "MERGEABLE",
+        "mergeStateStatus": "DIRTY" if conflict else "CLEAN", "title": "feat: build",
         "mergeCommit": {"oid": "f" * 40} if merged else None,
         "statusCheckRollup": _rollup(state["checks"]),
     }
@@ -84,12 +115,15 @@ def _api(state: dict, path: str) -> Any:
     rest = "/".join(parts[3:])
     if not rest:
         return {"full_name": SLUG, "default_branch": "main"}
-    if rest == f"pulls/{NUMBER}":
-        view = _view(state)
-        return {"number": NUMBER, "html_url": URL, "merged": view["state"] == "MERGED",
-                "merged_at": view["mergedAt"], "mergeable": True,
+    if len(parts) == 5 and parts[3] == "pulls":
+        pull = repo.chosen(state, parts[4])
+        if pull is None or parts[4] != str(pull.get("number", NUMBER)):
+            return None
+        view = _view(pull)
+        return {"number": view["number"], "html_url": view["url"], "merged": view["state"] == "MERGED",
+                "merged_at": view["mergedAt"], "mergeable": view["mergeable"] == "MERGEABLE",
                 "state": "open" if view["state"] == "OPEN" else "closed",
-                "head": {"sha": state["head"], "ref": state["branch"]}, "base": {"ref": "main"}}
+                "head": {"sha": pull["head"], "ref": pull["branch"]}, "base": {"ref": pull.get("base", "main")}}
     if rest.startswith("commits/"):
         return _commit(state, rest, query)
     return _branch(state, rest, query)
@@ -170,10 +204,17 @@ def _answer(state: dict, argv: list[str]) -> tuple[int, str]:
     if state["unreadable"]:
         return 1, "HTTP 502: Bad Gateway (https://api.github.com)"
     if argv[:2] == ["auth", "status"]:
-        return 0, "github.com\n  Logged in to github.com account stand-in (keyring)\n" \
-                  "  - Active account: true\n"
+        host = state.get("host", "github.com")
+        return 0, f"{host}\n  Logged in to {host} account " \
+                  f"{state.get('active', 'stand-in')} (keyring)\n  - Active account: true\n"
     if argv[:2] == ["auth", "token"]:
-        return 0, "stand-in-token\n"
+        if not repo.logged_in(state, argv):
+            return 1, "no oauth token found for that account"
+        return 0, f"{state.get('secret', 'stand-in-token')}\n"
+    if state.get("origin"):
+        hosted = repo.served(state, argv, Path(os.environ[STATE]))
+        if hosted is not None:
+            return hosted
     if "--jq" in argv or "-q" in argv or "-X" in argv or "--method" in argv or "-f" in argv:
         return 1, "the stand-in answers plain reading calls only"
     found = _read(state, argv)
@@ -186,9 +227,11 @@ def _read(state: dict, argv: list[str]) -> Any:
     """The answer of one reading call; None when the stand-in has none."""
     found: Any = None
     if argv[:2] == ["pr", "view"]:
-        found = _fields(argv, _view(state))
+        named = argv[2] if len(argv) > 2 and not argv[2].startswith("-") else None
+        chosen = repo.chosen(state, named)
+        found = None if chosen is None else _fields(argv, _view(chosen))
     elif argv[:2] == ["pr", "list"]:
-        one = _fields(argv, _view(state))
+        one = _fields(argv, _view(repo.own(state)))
         found = None if one is None else [one]
     elif argv[:2] == ["repo", "view"]:
         found = _fields(argv, {"nameWithOwner": SLUG, "defaultBranchRef": {"name": "main"}})
@@ -232,7 +275,7 @@ def redirect(patch: Any = None) -> None:
     (patch.setattr if patch else setattr)(subprocess.Popen, "__init__", start)
 
 
-class GitHub:
+class GitHub(repo.Hosting):
     """What the stand-in of one test currently shows."""
 
     def __init__(self, state: Path) -> None:

@@ -31,7 +31,7 @@ def test_one_run_gets_one_watcher_that_looks_every_60_seconds_and_calls_no_model
     usage = sum(len(step.usage) for step in project.steps())
 
     def second_watcher() -> None:
-        assert waiting.held(), "the first watcher does not hold watch.lock"
+        assert waiting.held(), "the first watcher does not hold watch-2.lock"
         before = len(waiting.github.calls())
         assert waiting.watch(sup.Looks()), "a second watcher began to watch"
         assert len(waiting.github.calls()) == before, "a second watcher looked at GitHub"

@@ -66,17 +66,28 @@ def test_finished_checks_wake_the_run_once_green_or_red(waiting, last):
 
     def woken_once() -> None:
         assert [_event(step) for step in waiting.steps()] == [("checks", 6, 6, False)]
-        assert waiting.record().status.value == "waiting_host", waiting.record().failure
+        waiting.assert_asks()
 
-    waiting.watch(sup.Looks(finish, *[woken_once] * 11))
+    assert waiting.watch(sup.Looks(finish, None)), "it goes on although the run asks"
     woken_once()
 
-    waiting.watch(sup.Looks(woken_once, None))  # a fresh watcher reads watch.json
+    before = len(waiting.github.calls())
+    assert waiting.watch(sup.Looks())  # the run asks, so a fresh watcher has nothing to watch
+    assert len(waiting.github.calls()) == before
     woken_once()
 
+    # A run that waits again with finished checks is told again, although watch.json notes the
+    # commit: only the run's own state says whether it has the news (BO-4600i-1-vii).
+    waiting.wait_again()
+    assert waiting.watch_json()["reported_commit"] == sup.HEAD
+    waiting.show(checks=sup.results(6, last))
+    assert waiting.watch(sup.Looks()), "a run that waits with finished checks was not asked"
+    woken_once()
+
+    waiting.wait_again()
     waiting.show(head=B, checks=sup.results(6, last))
-    waiting.watch(sup.Looks(None, None))
-    assert len(waiting.steps()) == 2, "a new commit whose checks finished wakes exactly once"
+    assert waiting.watch(sup.Looks())
+    woken_once()
 
 
 @pytest.mark.parametrize(("source", "key"), [("rules", "integration_id"),

@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "merge_pr_step contract",
+  "description": "Published shape of config/merge_pr_step.json, the merge method and one-answer contract of templates/scripts/merge_pr.py. Not read at run time, so not deployed.",
+  "type": "object",
+  "required": ["answer_version", "merge_method", "answer_keys", "statuses", "status_families", "reason_codes", "confirmation_attempts", "confirmation_interval_seconds"],
+  "properties": {
+    "_comment": {"type": "string"},
+    "answer_version": {"type": "integer", "minimum": 1},
+    "merge_method": {"enum": ["merge", "squash", "rebase"], "description": "How gh merges the pull request."},
+    "answer_keys": {"type": "object", "minProperties": 1},
+    "statuses": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "status_families": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "reason_codes": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}}},
+    "confirmation_attempts": {"type": "integer", "minimum": 1},
+    "confirmation_interval_seconds": {"type": "number", "minimum": 0}
+  },
+  "additionalProperties": false
+}

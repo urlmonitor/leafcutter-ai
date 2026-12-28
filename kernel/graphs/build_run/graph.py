@@ -19,6 +19,7 @@ from kernel.graphs.build_run import (
     finish_steps,
     gate_steps,
 )
+from kernel.graphs.build_run.merge_question import merge, question
 from kernel.graphs.build_run.state import BuildState, RunEnv
 from kernel.graphs.run_list.tracking import tracked
 
@@ -78,13 +79,27 @@ def _after_code_decision(state: BuildState) -> str:
         str(state["decision"]), "cancel_run")
 
 
+def _after_watch(state: BuildState) -> str:
+    """End on a confirmed merge, ask once the checks have finished, else keep watching."""
+    if state["merged"]:
+        return END
+    return "open_merge" if state.get("merge_facts") else "watch_merge"
+
+
+def _after_merge(state: BuildState) -> str:
+    """Ask again, end with an outcome, else wait for the checks that run again."""
+    if state.get("merge_again"):
+        return "open_merge"
+    return END if state.get("merge_outcome") else "watch_merge"
+
+
 def build_graph(env: RunEnv) -> StateGraph:
     """Return the build graph of one drive, not yet compiled."""
     graph = StateGraph(BuildState)
     for step in (finish_steps.assemble_context, author_steps.write_failing_tests,
                  gate_steps.red_gate, gate_steps.open_red_gate, gate_steps.red_decision,
                  gate_steps.open_code_gate, gate_steps.code_decision, gate_steps.cancel_run,
-                 *_LINE):
+                 question.open_merge, merge.merge_decision, merge.merge_pull_request, *_LINE):
         graph.add_node(step.__name__, _bound(env, step))
     graph.add_edge(START, "assemble_context")
     graph.add_edge("assemble_context", "write_failing_tests")
@@ -104,9 +119,11 @@ def build_graph(env: RunEnv) -> StateGraph:
     graph.add_edge("open_code_gate", "code_decision")
     graph.add_conditional_edges(
         "code_decision", _after_code_decision, [*_CODE_GATES, "implement", "cancel_run"])
+    graph.add_conditional_edges("watch_merge", _after_watch, ["watch_merge", "open_merge", END])
+    graph.add_edge("open_merge", "merge_decision")
+    graph.add_edge("merge_decision", "merge_pull_request")
     graph.add_conditional_edges(
-        "watch_merge", lambda state: END if state["merged"] else "watch_merge",
-        ["watch_merge", END])
+        "merge_pull_request", _after_merge, ["open_merge", "watch_merge", END])
     return graph
 
 
@@ -117,4 +134,6 @@ def build_graph(env: RunEnv) -> StateGraph:
 # - 2026-12-25 18:00 [python-coder]: Edges back to the coder from the green gate and the
 #   wrong-version check. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: Every node records its step. (#BO-4600f-1)
+# - 2026-12-28 [python-coder]: The merge question after the watch. (#BO-4600i-1-vii)
+# - 2026-12-28 [python-coder]: Back to the watch while checks run again. (#BO-4600i-1-vii)
 # ====================================================================

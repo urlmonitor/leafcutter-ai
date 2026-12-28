@@ -62,7 +62,8 @@ def test_a_watched_run_and_a_run_not_waiting_for_a_pull_request_get_no_process(
     for run_id, (state, kind) in _NOT_WAITING.items():
         write_run(runs.log_root, run_id, state, **({"run_kind": kind} if kind else {}))
 
-    with file_lock(watched / "watch.lock"):
+    lock_name = sup.watcher().LOCK_FILE
+    with file_lock(watched / lock_name):
         listing, report = sup.answer(sup.command(runs, tmp_path, "list"))
 
         assert report["started"] == [FREE] and report["gh"] == []
@@ -72,13 +73,13 @@ def test_a_watched_run_and_a_run_not_waiting_for_a_pull_request_get_no_process(
         assert sup.entry(listing, FREE)["watch"]["started_again"] is True
         for run_id in _NOT_WAITING:
             assert sup.entry(listing, run_id)["watch"] is None, run_id
-        assert sup.held(watched / "watch.lock"), "the look at the lock broke the watcher's lock"
+        assert sup.held(watched / lock_name), "the look at the lock broke the watcher's lock"
 
     started: list[str] = []
     monkeypatch.setattr(sup.watcher(), "start_watching",
                         lambda run_id, **_: started.append(run_id))
     run_control.list_runs(runs.install)
-    assert not sup.held(free / "watch.lock"), "the look at the lock kept it"
+    assert not sup.held(free / lock_name), "the look at the lock kept it"
 
 
 def test_100_watched_waiting_runs_are_listed_within_one_second(runs, monkeypatch):
@@ -87,7 +88,7 @@ def test_100_watched_waiting_runs_are_listed_within_one_second(runs, monkeypatch
     held = []
     try:
         for number in range(100):
-            lock = file_lock(runs.waiting(f"gr-build-{number:08d}") / "watch.lock")
+            lock = file_lock(runs.waiting(f"gr-build-{number:08d}") / sup.watcher().LOCK_FILE)
             lock.__enter__()
             held.append(lock)
         durations = []

@@ -103,13 +103,14 @@ def test_while_github_cannot_be_read_the_run_waits_status_says_why_and_looking_g
 
     looks = sup.Looks(look, look, look, look, answers_again)
 
-    waiting.watch(looks, call_timeout_seconds=1)
+    assert waiting.watch(looks, call_timeout_seconds=1), "it goes on although the run asks"
 
-    assert len(looks.seconds) == 6, "it stopped looking"
+    assert len(looks.seconds) == 5, "it stopped looking"
     assert all(item and item["why"] and item["since"] for item in seen), seen
     assert len({item["since"] for item in seen}) == 1, "`since` is the first failed look"
-    assert waiting.status()["watch"]["unreadable"] is None
+    assert waiting.watch_json()["unreadable"] is None
     assert len(waiting.steps()) == 1
+    waiting.assert_asks()
 
 
 def test_the_named_account_is_used_without_switching_the_active_account_of_gh(

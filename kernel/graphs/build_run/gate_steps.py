@@ -29,6 +29,7 @@ from kernel.graphs.build_run.request import DecisionRefused
 from kernel.graphs.build_run.state import (
     AC_ROOT,
     GREEN_GATE,
+    MERGE_STAGE,
     RED_CHOICES,
     RED_GATE,
     WRONG_CHECK,
@@ -50,7 +51,7 @@ def gate_id(stage: str) -> str:
 GATE_ID = gate_id(RED_GATE)
 RED_ASKING, CODE_ASKING = "red_decision", "code_decision"
 #: The nodes that write a question; a run that died in one has not asked it to its end.
-ASKING_NODES = ("open_red_gate", "open_code_gate")
+ASKING_NODES = ("open_red_gate", "open_code_gate", "open_merge")
 _SENDER = "library-caller"
 _CONSEQUENCES = {
     "retry": "The same test files are checked again; no model is called.",
@@ -115,6 +116,8 @@ def pending_stage(values: Mapping[str, Any], waiting: tuple[str, ...]) -> str | 
     """The gate whose question the run waits at, or None."""
     if waiting == (RED_ASKING,):
         return RED_GATE
+    if waiting == ("merge_decision",):
+        return MERGE_STAGE
     return str(values["gate_stage"]) if waiting == (CODE_ASKING,) else None
 
 
@@ -241,4 +244,5 @@ def record_decision(
 # - 2026-12-25 18:00 [python-coder]: A failed green gate had no way out: one coder redraft,
 #   then a question. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: The asking nodes are named for the answer entry. (#DK-900f-5)
+# - 2026-12-28 [python-coder]: The merge question is a pending stage. (#BO-4600i-1-vii)
 # ====================================================================

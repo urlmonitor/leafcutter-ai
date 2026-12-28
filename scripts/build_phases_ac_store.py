@@ -501,7 +501,7 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
         "skill_registry.json",
         "guardrail_gates.yaml",
         "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
-        "open_pr_step.json",  # BO-4500c-1
+        "open_pr_step.json", "merge_pr_step.json",  # BO-4500c-1, BO-4600i-1-vii
         # BO-3500a-1: read by the deployed _fl_dispatch_plan.py (fast_lane.py
         # dispatch_plan) from <install>/config/; the schema travels with it.
         "fast_lane_roster.json", "fast_lane_roster.schema.json",

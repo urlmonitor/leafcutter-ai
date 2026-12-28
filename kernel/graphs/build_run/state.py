@@ -26,6 +26,8 @@ RED_GATE = "red_gate"
 GREEN_GATE = "green_gate"
 WRONG_CHECK = "wrong_version_check"
 RED_CHOICES = ("retry", "redraft", "cancel")
+MERGE_STAGE = "merge"
+MERGE_CHOICES = ("merge", "request_changes", "leave_open")
 
 
 class BuildState(TypedDict, total=False):
@@ -69,6 +71,16 @@ class BuildState(TypedDict, total=False):
     pr_head: str
     watches: int
     merged: bool
+    #: The merge question (BO-4600i-1-vii): the commit, target branch and checks asked about,
+    #: the round, why the last answer did not end the run, whether a merge was called and not
+    #: confirmed, the answer and how the run ended.
+    merge_facts: dict[str, str]
+    merge_round: int
+    merge_note: str
+    merge_unknown: bool
+    merge_again: bool
+    merge_answer: str
+    merge_outcome: str
 
 
 @dataclass(frozen=True)
@@ -91,4 +103,5 @@ class RunEnv:
 # - 2026-12-25 12:00 [python-coder]: State of the build graph. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: State of the coder redraft after a failed gate. (#DK-900b-1)
 # - 2026-12-26 [python-coder]: The pull request the merge watch reads. (#DK-900b-1-i)
+# - 2026-12-28 [python-coder]: State of the merge question. (#BO-4600i-1-vii)
 # ====================================================================

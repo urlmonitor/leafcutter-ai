@@ -4,10 +4,14 @@ GOAL: Watch the pull request of one waiting build run and wake the run once its 
     have finished, or it was merged or closed.
 BUSINESS CONTEXT: DK-900e-1-iii. Nobody else tells a waiting run; the watching calls no model
     and only reads from GitHub.
-ARCHITECTURE: One detached process per run, held to that by an OS lock on <run>/watch.lock
-    (never a process id). It reads run.json, never the checkpoint; watch.json holds the last
-    look, the commit already reported and since when GitHub cannot be read or the wake-up
-    fails; watch.log is its output. The run is woken only through resume_build_run, in this
+ARCHITECTURE: One detached process per run, held to that by an OS lock on <run>/watch-2.lock
+    (never a process id). A process started before the merge question holds watch.lock, keeps its
+    old code and never tells a commit again, so it must not keep the present watching out: the
+    two may run side by side (process.lock lets one wake the run, each writes watch.json whole). It reads run.json, never the checkpoint; watch.json holds the last
+    look, the commit of the last news the run took and since when GitHub cannot be read or the
+    wake-up fails; watch.log is its output. Nothing in it keeps a waiting run from being told: a
+    run that took finished checks up asks about the merge and no longer waits, so one that
+    waits (again) has news to get. The run is woken only through resume_build_run, in this
     process (kernel.graphs.pr_watch.wake). A watching whose own process cannot wake the run (no
     LangGraph, install gone, code loaded broken) notes why and ends, which frees the lock for a
     working one. Importing this module loads no LangGraph.
@@ -37,7 +41,8 @@ from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
 
-LOCK_FILE = "watch.lock"
+#: Renamed when a watching still running from an earlier install must not count as watching.
+LOCK_FILE = "watch-2.lock"
 _STATE_FILE = "watch.json"
 _LOG_FILE = "watch.log"
 #: list and status take the lock for a moment, and an older watching may just be ending.
@@ -112,8 +117,7 @@ def _cannot_wake(install: Path) -> str | None:
 
 
 def _event(
-    store: FileRunStore, run_id: str, install: Path, reported_commit: object,
-    timeout_seconds: float | None,
+    store: FileRunStore, run_id: str, install: Path, timeout_seconds: float | None,
 ) -> tuple[dict[str, Any] | None, str]:
     """Look at GitHub once; return the event to wake the run with (or None) and the commit.
 
@@ -127,8 +131,6 @@ def _event(
         timeout_seconds=timeout_seconds or pull_request.CALL_TIMEOUT_SECONDS)
     ref = pull_request.ref_of(opened.get("pr_url"))
     found = reader.pull_request(ref)
-    if found.state == "open" and found.head_sha == reported_commit:
-        return None, found.head_sha
     done, total = reported.count(reader, ref, found)
     if found.state == "open" and done < total:
         return None, found.head_sha
@@ -162,8 +164,7 @@ def _look(
     state["last_look_at"] = now
     event, head = None, ""
     try:
-        event, head = _event(
-            store, run_id, install, state.get("reported_commit"), timeout_seconds)
+        event, head = _event(store, run_id, install, timeout_seconds)
         state["unreadable"] = None
     except (pull_request.PullRequestUnreadable, OSError, ValueError) as exc:
         logger.warning("run %s keeps waiting, GitHub cannot be read: %s", run_id, exc)
@@ -240,7 +241,7 @@ def start_watching(
     run_id: str, *, install_root: Path, interval_seconds: float | None = None,
     call_timeout_seconds: float | None = None, run_dir: Path | None = None,
 ) -> None:
-    """Start the detached process that watches the run; watch.lock leaves only one.
+    """Start the detached process that watches the run; LOCK_FILE leaves only one.
 
     A caller that already holds the run's folder passes it, which spares the location query.
 
@@ -291,4 +292,9 @@ def main(args: list[str], *, install_root: Path) -> int:
 # - 2026-12-26 [python-coder]: A watching that could not wake the run kept the lock; a wake-up
 #   that failed early left no trace; a damaged watch.json crashed it. (#DK-900e-1-iii)
 # - 2026-12-27 [python-coder]: The wake-up moved to kernel.graphs.pr_watch.wake. (#DK-900e-1-iii)
+# - 2026-12-28 [python-coder]: A commit once reported was never reported again, also when the
+#   run had not asked about it (an older install, a reopened pull request, checks run again).
+#   (#BO-4600i-1-vii)
+# - 2026-12-28 [python-coder]: A watching left running from the earlier install kept a new one
+#   from starting. (#BO-4600i-1-vii)
 # ====================================================================
