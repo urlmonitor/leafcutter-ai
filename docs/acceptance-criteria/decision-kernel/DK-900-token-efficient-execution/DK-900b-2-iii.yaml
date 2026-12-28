@@ -1,0 +1,174 @@
+id: DK-900b-2-iii
+title: "A model step whose model cannot be used stops and says so; no other model steps in unnoticed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the prepare-wrong-versions step of build run gr-build-0301 has the size standard,
+    which stands for the Claude model sonnet,
+  And case A: the settings give the step the size "medium", which does not exist,
+  And case B: Claude refuses the model as unknown or not available to the account,
+  And case C: the reply comes from "claude-opus-5-5" instead,
+  When the run is started in case A, or reaches the step in cases B and C,
+  Then in case A the run is refused before any model is called, naming the step, the size
+    "medium" and the sizes that exist,
+  And in case B the step stops, naming the size standard, the model sonnet and the
+    reason Claude gave, and the run can be resumed,
+  And in case C the answer is not used, the step stops naming both models, its usage
+    stays recorded, and the run can be resumed,
+  And in no case is the step's work done with another model or another provider,
+  And a planning run behaves in the same way.
+depends_on:
+  - DK-900b-2
+  - DK-900b-2-ii
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: 'Section 2.2: an unavailable provider is never replaced by another one. This record says the same for the model.'
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/model_step_settings.py
+    state: existing
+  - path: kernel/graphs/planning/start_steps.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude_host.py
+    state: existing
+it_requirements:
+  - 'Case A: with a live provider a size without an entry raises ModelStepSettingsError naming the step, the size, the provider and the known sizes. A build run refuses it at the start with the existing code model_settings_unreadable. A planning run checks the settings of all its model steps in start_run (kernel/graphs/planning/start_steps.py), before triage is paid for, with the same code.'
+  - 'Cases B and C use the existing code provider_unavailable and stop restartably. No subclass of ProviderUnavailableError: the refusal tables of both routes look up the exact type.'
+  - 'Case B: the message names the size, the requested model and the reason from the reply (JSON result when is_error is true), whether the process ended with exit code 0 or not. The reason is cut at 300 characters. Which exit code an unknown model gives was not verified, so both must work.'
+  - 'Case C: an alias matches when the id of the answering model contains it (sonnet in claude-sonnet-5-5); a full name must be contained in the id. If ANTHROPIC_DEFAULT_<ALIAS>_MODEL is set, the comparison uses that value without a trailing [1m] instead.'
+  - 'The answering model is the one that did the work of the step (Usage.model_id). Claude Code makes a small extra call of its own to Haiku per step; that entry (Usage.other_models) is not a switch and must not refuse the answer.'
+  - 'A reply that names no model is accepted; the answering model stays unknown (DK-900b-2-ii).'
+  - 'Claude Code must not switch by itself: the process environment has CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1 and CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK=1 when a model is requested, and --fallback-model is never passed.'
+  - 'An overloaded model is a failed call like any other today: the step stops restartably, nothing is retried on another model.'
+  - 'The usage of a refused answer stays recorded, as for every failed call (DK-900c-1-i), and nothing of the answer is published.'
+  - 'kernel/standalone_agent/ba/claude_host.py (340 lines before DK-900b-2-ii) stays under the 400-line limit.'
+  - 'Must be provable offline: tests replace only the claude process (claude_host.find_claude and claude_host.subprocess).'
+test_intent:
+  - clause: in case A the run is refused before any model is called, naming the step, the size "medium" and the sizes that exist
+    needs_test: true
+    reason: A wrong size word that surfaces only at a late step wastes everything paid before it.
+  - clause: in case B the step stops, naming the size standard, the model sonnet and the reason Claude gave, and the run can be resumed
+    needs_test: true
+    reason: Today the message only says to check the setup, which does not lead a person to the model.
+  - clause: in case C the answer is not used, the step stops naming both models, its usage stays recorded, and the run can be resumed
+    needs_test: true
+    reason: A silent switch changes cost and quality, and its cost was paid even though the answer is refused.
+  - clause: in no case is the step's work done with another model or another provider
+    needs_test: true
+    reason: A second call or an automatic switch would go unnoticed without a test on the process calls and their environment.
+  - clause: a planning run behaves in the same way
+    needs_test: true
+    reason: The planning route has no check of its settings at the start today.
+delivers_to: null
+expects_from:
+  ac_id: DK-900b-2-ii
+  contract: 'RequestedModel {tier: str, model: str, effort: str|null} of a live model step, known before the call, at run_claude and on the step record (StepServed.requested, null when no model is requested).'
+origin_agent: it-po
+created: 2026-12-28
+amended_by:
+  - reason: 'Written from the lane design "Model size per step takes effect". Added to the design: the extra Haiku call of Claude Code is not a switch.'
+    date: '2026-12-28'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  "medium" in case A is an example of a word that is not a size. The sizes are fast, standard and
+  smart; the user's medium size is called standard.
+  LIMIT: a switch inside one model family (Opus 5.5 to an older Opus) passes the comparison; the two
+  environment variables are what prevents it. The first needs Claude Code 2.1.285 or later.
+  A later "small model first, larger one after a failure" is two steps of a route with their own
+  sizes and records, never a switch inside one call.
+test_spec:
+  - name: test_build_start_with_an_unknown_size_is_refused_before_any_call
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "In test_dk_900b_2_iii_no_other_model.py: a build run is started with size medium for prepare_wrong_versions and provider claude; it is refused with code model_settings_unreadable, the claude process was started zero times, and the message holds prepare_wrong_versions, medium, fast, standard and smart."
+    proves_clause: 'in case A the run is refused before any model is called, naming the step, the size "medium" and the sizes that exist'
+    code_file: kernel/graphs/model_step_settings.py
+  - name: test_refused_model_stops_the_step_with_size_model_and_claudes_reason
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: "Same file, parametrised over exit code 1 and exit code 0, both with is_error true and a reason in result: the step fails as provider_unavailable and restartable, the message holds standard, sonnet and the reason (cut at 300 characters), and the call is recorded with unknown counts and its request."
+    proves_clause: "in case B the step stops, naming the size standard, the model sonnet and the reason Claude gave, and the run can be resumed"
+    code_file: kernel/standalone_agent/ba/claude_host.py
+  - name: test_answer_of_another_model_is_refused_and_its_usage_kept
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: "Same file: sonnet is requested, the reply names claude-opus-5-5 with counts; nothing is published, the usage is recorded, the message names sonnet and claude-opus-5-5, the failure is restartable and the process was started once."
+    proves_clause: "in case C the answer is not used, the step stops naming both models, its usage stays recorded, and the run can be resumed"
+    code_file: kernel/standalone_agent/ba/claude_host.py
+    must_catch:
+      - "drop the comparison of the answering model"
+      - "compare the requested model with itself"
+    in_scope_files:
+      - kernel/standalone_agent/ba/claude_host.py
+  - name: test_custom_deployment_name_and_the_extra_haiku_call_are_accepted
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "Same file, two cases that must not be refused: ANTHROPIC_DEFAULT_SONNET_MODEL=team-prod with the answer from team-prod; and an answer from claude-sonnet-5-5 whose modelUsage also lists a small claude-haiku-5-5 entry."
+    proves_clause: "in case C the answer is not used, the step stops naming both models, its usage stays recorded, and the run can be resumed"
+    code_file: kernel/standalone_agent/ba/claude_host.py
+  - name: test_claude_is_started_without_any_way_to_switch_models
+    target_dir: tests/kernel/integration/model_step/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "Same file: the process environment holds both switch-off variables as 1, --fallback-model is absent, and after a refusal no second process is started."
+    proves_clause: "in no case is the step's work done with another model or another provider"
+    code_file: kernel/standalone_agent/ba/claude_host.py
+  - name: test_planning_run_with_an_unknown_size_of_a_late_step_stops_before_triage
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: "In test_dk_900b_2_iii_planning_model.py: a planning run whose author_test_design step has the size medium stops at the start with code model_settings_unreadable and the same names in the message; the claude process was started zero times."
+    proves_clause: "a planning run behaves in the same way"
+    code_file: kernel/graphs/planning/start_steps.py
+  - name: test_planning_step_refuses_the_answer_of_another_model
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: "Same file: triage requests sonnet and claude-opus-5-5 answers; the run fails restartably at triage, the message names both models and the usage is recorded."
+    proves_clause: "a planning run behaves in the same way"
+    code_file: kernel/standalone_agent/families/planning/authors.py
+test_design_authorship:
+  step: lane-design-with-it-po
+  date: "2026-12-28"
+test_design_opened_files:
+  - kernel/graphs/build_run/models.py
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/planning/start_steps.py
+  - kernel/graphs/model_step_settings.py
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/ba/claude_usage.py
+  - tests/kernel/run_usage_support.py

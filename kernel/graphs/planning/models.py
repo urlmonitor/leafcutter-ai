@@ -17,6 +17,7 @@ from typing import Any
 
 from kernel.graphs import runtime
 from kernel.graphs.model_step import ModelStep, load_step_settings
+from kernel.graphs.model_step_settings import ModelStepSettingsError
 from kernel.graphs.planning.request import StageStop
 from kernel.graphs.planning.state import DRAFTS, PlanningState, RunEnv
 from kernel.graphs.planning.workspace import write_text
@@ -85,6 +86,10 @@ def run(
             run_store=env.store, run_id=env.run_id, workspace=root,
             install_root=env.install_root, output_dir=_output_dir(env, state, node_id),
             attempt=attempt)
+    except ModelStepSettingsError as exc:  # changed since the run was started
+        logger.warning("run %s: settings of %s: %s", env.run_id, node_id, exc)
+        raise StageStop(node_id, kind="admission", code="model_settings_unreadable",
+                        remedy=f"the model step settings cannot be read: {exc}") from exc
     except (AdmissionError, ProviderUnavailableError, OutputRejectedError) as exc:
         logger.warning("run %s: %s of node %s: %s", env.run_id, type(exc).__name__, node_id, exc)
         kind, code = _REFUSALS[type(exc)]
@@ -96,6 +101,7 @@ def run(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: Unusable settings of a continued run are a refusal. (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: A revising step has its revision allowance. (#DK-900d-3)
 # - 2026-12-26 [python-coder]: A refusal that is not already recorded had no model call.
 #   (#DK-900c-1-i)

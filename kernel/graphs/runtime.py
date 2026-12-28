@@ -268,7 +268,8 @@ def run_model_step_once(
             usage=ran.result.usage,
             served=usage_records.served_by(
                 run_id, ran.invocation.id, agent=ran.role, provider=ran.provider,
-                usage=ran.result.usage, reason=ran.unknown_reason) if ran.result.usage else None,
+                usage=ran.result.usage, reason=ran.unknown_reason,
+                requested=settings.requested) if ran.result.usage else None,
             output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
             requested_attempt=attempt))
     except Exception as exc:
@@ -364,6 +365,7 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The step records the model it asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: A launched model call keeps one record, also when the step or
 #   the store fails afterwards. (#DK-900c-1-i)
 # - 2026-12-26 [python-coder]: A model step records who served it; the run total says how many

@@ -42,6 +42,7 @@ _REQUIRED = {
     "kernel/standalone_agent/ba/__init__.py",
     "kernel/standalone_agent/ba/claude.py",
     "kernel/standalone_agent/ba/claude_host.py",
+    "kernel/standalone_agent/ba/claude_model.py",
     "kernel/standalone_agent/ba/claude_usage.py",
     "kernel/standalone_agent/ba/records.py",
     "kernel/standalone_agent/ba/scripted.py",

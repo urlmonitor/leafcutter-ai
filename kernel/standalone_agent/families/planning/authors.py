@@ -116,7 +116,8 @@ def live(
     """
     frame, evidence = prompt(profile, case, context, output_schema)
     response, usage = run_installed_role(
-        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
+        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
+        model=context.model)
     payload, contents = _reply(response)
     if not profile.decision_file:
         listed = payload.get(profile.files_key)
@@ -130,6 +131,7 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The call asks for the step's model. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: A revising step is told how to read the drafts' forms. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: A revision's drafts follow the user JSON, unescaped. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: The frame says what to do with feedback. (#DK-900d-3)

@@ -16,7 +16,7 @@ from collections.abc import Sequence
 import logging
 from typing import Any, Literal
 
-from kernel.contracts.capability import Usage
+from kernel.contracts.capability import RequestedModel, Usage
 from kernel.persistence.base import RunStorePort, StepRun, StepServed
 
 __all__ = [
@@ -30,6 +30,7 @@ UNKNOWN_REASON = "provider response carried no usage"
 _COUNTS = ("input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens")
 _FIELDS = (*_COUNTS, "total_tokens")
 _OFFLINE = "offline-scripted"
+_ASKED = ("tier", "model", "effort")
 
 
 def _unreported(usage: Usage) -> bool:
@@ -37,13 +38,17 @@ def _unreported(usage: Usage) -> bool:
     return usage.input_tokens is None or usage.output_tokens is None
 
 
-def serving(agent: str, provider: str | None, usage: Sequence[Usage]) -> StepServed:
+def serving(
+    agent: str, provider: str | None, usage: Sequence[Usage],
+    requested: RequestedModel | None = None,
+) -> StepServed:
     """Derive kind, source and unknown reason from who served a step's call.
 
     Args:
         agent: The role that ran the step.
         provider: Who served the model ('claude' or 'scripted'); None when not recorded.
         usage: The step's StepRun.usage.
+        requested: The model the call asked for; None when it asked for none.
 
     Returns:
         StepServed: What a step run records about its call.
@@ -53,13 +58,13 @@ def serving(agent: str, provider: str | None, usage: Sequence[Usage]) -> StepSer
     if provider == "scripted":
         kind, source = "offline-scripted", "scripted-fixture"
     return StepServed(
-        agent=agent, provider=provider, usage_kind=kind, source=source,
+        agent=agent, provider=provider, usage_kind=kind, source=source, requested=requested,
         unknown_reason=UNKNOWN_REASON if any(map(_unreported, usage)) else None)
 
 
 def served_by(
     run_id: str, step_id: str, *, agent: str, provider: str, usage: Sequence[Usage],
-    reason: str | None = None,
+    reason: str | None = None, requested: RequestedModel | None = None,
 ) -> StepServed | None:
     """Return what a step run records about its model call, warning when usage is unknown.
 
@@ -70,13 +75,14 @@ def served_by(
         provider: Who served the model ('claude' or 'scripted').
         usage: The step's StepRun.usage.
         reason: Why counts are unknown, when more is known than that there were none.
+        requested: The model the call asked for; None when it asked for none.
 
     Returns:
         StepServed | None: None for a step with no usage, which gets no record.
     """
     if not usage:
         return None
-    served = serving(agent, provider, usage)
+    served = serving(agent, provider, usage, requested)
     if served.unknown_reason:
         if reason:
             served = served.model_copy(update={"unknown_reason": reason})
@@ -170,6 +176,7 @@ def _record(run_id: str, step: StepRun) -> dict[str, Any]:
         **({"other_models": others} if others else {}),
         "run_id": run_id, "step_id": step.id, "agent": served.agent or None,
         "provider": served.provider, "model_id": _model_of(step.usage),
+        **{f"requested_{name}": getattr(served.requested, name, None) for name in _ASKED},
         "usage_kind": served.usage_kind, "source": served.source, **counts,
         "total_tokens": _sum(list(counts.values())), "unknown_reason": served.unknown_reason,
         "reported_in_live_totals": not offline,
@@ -213,6 +220,8 @@ def _row(step: StepRun, record: dict[str, Any] | None) -> dict[str, Any]:
     figures = {name: record[name] if record else missing for name in _FIELDS}
     return {"step_id": step.id, "node_id": step.node_id, **figures,
             "model_id": record["model_id"] if record else None,
+            **{f"requested_{name}": record[f"requested_{name}"] if record else None
+               for name in _ASKED},
             **({"other_models": record["other_models"]}
                if record and "other_models" in record else {})}
 
@@ -312,6 +321,7 @@ def comparison(store: RunStorePort, run_id: str) -> None:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: Records and rows show the model asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: New module. Records are read from the step runs, so the counts
 #   exist once; a model call that kept no usage is unknown, not 0. (#DK-900c-1) (#DK-900c-1-i)
 #   (#DK-900c-2) (#DK-900c-2-i)

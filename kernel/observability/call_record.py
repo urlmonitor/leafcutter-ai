@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import logging
 
 from kernel.contracts.base import new_id
-from kernel.contracts.capability import Usage
+from kernel.contracts.capability import RequestedModel, Usage
 from kernel.observability import run_usage
 from kernel.persistence.base import RunStorePort, StepRun
 from kernel.persistence.step_run import CALL_STARTED
@@ -39,6 +39,7 @@ class _FailedCall:
     provider: str
     usage: tuple[Usage, ...]
     reason: str | None
+    requested: RequestedModel | None
 
 
 class CallRecord:
@@ -56,17 +57,20 @@ class CallRecord:
         self.step_id: str | None = None
         """Id of the record that waits for the result; None when no call is open."""
 
-    def launching(self, agent: str, provider: str) -> None:
+    def launching(
+        self, agent: str, provider: str, requested: RequestedModel | None = None,
+    ) -> None:
         """Write the record of a call that is about to be launched, with unknown counts.
 
         Args:
             agent: The role that runs the step.
             provider: Who serves the model.
+            requested: The model asked for; None when none is.
         """
         if self.step_id is not None:
             return
         usage = [Usage(provider="host", calls=1)]
-        served = run_usage.serving(agent, provider, usage)
+        served = run_usage.serving(agent, provider, usage, requested)
         step = StepRun(
             id=new_id("inv"), node_id=self.node_id, node_kind="model", outcome=CALL_STARTED,
             model_called=True, context_tokens=0, state_keys_read=[], usage=usage,
@@ -106,6 +110,7 @@ class CallRecord:
 
 def note_failed_call(
     exc: BaseException, *, agent: str, provider: str, started: bool, reported: Usage | None,
+    requested: RequestedModel | None = None,
 ) -> None:
     """Keep on the exception what a failed step's call cost, if there was a call.
 
@@ -115,6 +120,7 @@ def note_failed_call(
         provider: Who served the model.
         started: Whether the provider process was launched.
         reported: The usage the answer reported before it was refused.
+        requested: The model the call asked for; None when it asked for none.
     """
     usage = list(getattr(exc, "usage", ())) or ([reported] if reported else [])
     if not usage and started:
@@ -123,7 +129,7 @@ def note_failed_call(
         return
     unknown = any(u.input_tokens is None or u.output_tokens is None for u in usage)
     reason = f"the call failed: {exc}"[:_REASON_CHARS] if unknown else None
-    exc.__dict__[_CALL] = _FailedCall(agent, provider, tuple(usage), reason)
+    exc.__dict__[_CALL] = _FailedCall(agent, provider, tuple(usage), reason, requested)
 
 
 def record_failed_call(record: CallRecord, exc: BaseException) -> None:
@@ -143,7 +149,7 @@ def record_failed_call(record: CallRecord, exc: BaseException) -> None:
         model_called=True, context_tokens=0, state_keys_read=[], usage=list(call.usage),
         served=run_usage.served_by(
             record.run_id, step_id, agent=call.agent, provider=call.provider,
-            usage=call.usage, reason=call.reason)))
+            usage=call.usage, reason=call.reason, requested=call.requested)))
     exc.__dict__[_RECORDED] = True
 
 
@@ -170,6 +176,7 @@ def already_recorded(exc: BaseException) -> bool:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A call's record says which model was asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: New module. A record is opened before the launch, so a killed
 #   worker or a failed write leaves the call visible as unknown. (#DK-900c-1-i)
 # ====================================================================

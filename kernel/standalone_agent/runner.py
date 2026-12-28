@@ -27,7 +27,7 @@ from typing import Any, cast
 
 import jsonschema
 
-from kernel.contracts.capability import CapabilityResult
+from kernel.contracts.capability import CapabilityResult, RequestedModel
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent import catalog, schemas
 from kernel.standalone_agent.families import ba_family, build_family
@@ -95,7 +95,7 @@ def _admit_role(role: object, install_root: Path) -> tuple[str, dict[str, Any]]:
 
 def admit_assignment(
     assignment: dict[str, object], *, workspace: Path, install_root: Path, output_dir: Path,
-    provider: str = "scripted",
+    provider: str = "scripted", model: RequestedModel | None = None,
 ) -> AdmittedRun:
     """Admit one assignment: every check that must pass before any provider starts.
 
@@ -105,6 +105,7 @@ def admit_assignment(
         install_root: The deployed .leafcutter install root.
         output_dir: The directory the run is permitted to publish into.
         provider: The selected backend, one source of the effective rights.
+        model: The model a live provider is asked for; None asks for none.
 
     Returns:
         AdmittedRun: The resolved invocation, context and schemas for the later stages.
@@ -143,7 +144,7 @@ def admit_assignment(
     live_context = LiveContext(
         goal=request["goal"], role=role_text, catalog=documents,
         seconds=request["limits"]["seconds"] - (monotonic() - started),
-        tokens=int(request["limits"]["tokens"]),
+        tokens=int(request["limits"]["tokens"]), model=model,
     )
     return AdmittedRun(
         request=request, profile=profile, entry=entry, invocation=invocation, detail=detail,
@@ -229,6 +230,7 @@ def publish_candidate(admitted: AdmittedRun, candidate: Candidate, result_files:
 def run_assignment(
     assignment: dict[str, object], *, workspace: Path, install_root: Path,
     output_dir: Path, provider: str = "scripted", allowance: Allowance | None = None,
+    model: RequestedModel | None = None,
 ) -> tuple[CapabilityInvocation, CapabilityResult]:
     """Admit, run and publish exactly one specialist invocation.
 
@@ -241,6 +243,7 @@ def run_assignment(
         output_dir: The directory the run is permitted to write validated proposals into.
         provider: The selected backend ('scripted' or 'claude').
         allowance: The caller's limit on the complete prompt; None checks nothing.
+        model: The model a live provider is asked for; None asks for none.
 
     Returns:
         tuple[CapabilityInvocation, CapabilityResult]: The one validated invocation and its
@@ -253,7 +256,7 @@ def run_assignment(
         ContextAllowanceExceeded: If the complete prompt is over `allowance`.
     """
     admitted = admit_assignment(assignment, workspace=workspace, install_root=install_root,
-                                output_dir=output_dir, provider=provider)
+                                output_dir=output_dir, provider=provider, model=model)
     candidate = produce_candidate(admitted, provider, allowance)
     publish_candidate(admitted, candidate, validate_candidate(admitted, candidate, provider))
     return admitted.invocation, candidate.result
@@ -262,6 +265,7 @@ def run_assignment(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A caller's model choice reaches the live context. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-22 [python-coder]: Split run_assignment into admit_assignment /
 #   produce_candidate / validate_candidate / publish_candidate (run_assignment
 #   composes them unchanged) so the generic graph factory can run hooks around

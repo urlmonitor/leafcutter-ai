@@ -92,6 +92,15 @@ class Usage(KernelModel):
         return self
 
 
+class RequestedModel(KernelModel):
+    """The model a model step asks for: its configured size and what that size stands for."""
+
+    tier: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    effort: str | None = None
+    """None when the size sets no effort; the provider's default then applies."""
+
+
 class ErrorInfo(KernelModel):
     """Execution or validation failure description."""
 
@@ -287,6 +296,7 @@ class RegistrySnapshot(KernelModel):
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: RequestedModel. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: Usage.other_models lists the part of the counts that further
 #   models of a call used. (#DK-900c-1)
 # - 2026-12-24 23:00 [python-coder]: Usage records the cache parts of the input total,
