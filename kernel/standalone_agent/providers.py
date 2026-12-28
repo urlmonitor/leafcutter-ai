@@ -8,7 +8,8 @@ BUSINESS CONTEXT: DK-700a-2 runs the specialist through the one versioned contra
     credentials) and never reports the offline pass as live-provider proof. DK-700a-2-ii
     completes a live Claude Code run under that same contract, recorded as a separate,
     explicitly labelled case; each provider is checked independently, so a missing Codex
-    adapter is named without ever probing the Claude CLI, and vice versa.
+    adapter is named without ever probing the Claude CLI, and vice versa. DK-900d-1-ii runs
+    the business analyst without a flow as well.
 ARCHITECTURE: The scripted provider calls kernel.standalone_agent.ba.scripted deterministically
     (no network, no subprocess). The 'claude' provider calls kernel.standalone_agent.ba.claude,
     which reaches the native Claude Code CLI through kernel.standalone_agent.ba.claude_host. Any
@@ -33,17 +34,17 @@ from typing import Any
 from kernel.contracts.capability import CapabilityResult, Usage
 from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
-from kernel.standalone_agent.ba.claude import LiveContext, author
+from kernel.standalone_agent.ba.claude import LiveContext, author, author_request, request_prompt
 from kernel.standalone_agent.ba.claude import prompt as ba_prompt
 from kernel.standalone_agent.families import build_authors
 from kernel.standalone_agent.families.planning import authors as planning_authors
 from kernel.standalone_agent.ba.claude_host import compose_instructions, evidence_label
-from kernel.standalone_agent.ba.scripted import build_proposals
+from kernel.standalone_agent.ba.scripted import build_proposals, build_request_proposals
 from kernel.standalone_agent.families.build_case import BuildCase
 from kernel.standalone_agent.families.planning.case import PlanningCase
 from kernel.standalone_agent.errors import ContextAllowanceExceeded, fail_provider_unavailable
 from kernel.standalone_agent.flow_resolution import FlowContext
-from kernel.standalone_agent.parent_lookup import ParentMeta
+from kernel.standalone_agent.parent_lookup import ParentMeta, RequestDetail
 from kernel.standalone_agent.families.profiles import RoleProfile, by_capability
 
 _PROVIDERS = ("scripted", "claude")
@@ -143,7 +144,10 @@ def check_allowance(provider: str, text: str, allowance: Allowance) -> tuple[int
 
 def _prompt_text(profile: RoleProfile, inputs: tuple[Any, ...]) -> str:
     """The system prompt and evidence a live call with these inputs would send."""
-    if profile.family == "ba":
+    if profile.family == "ba" and len(inputs) == 2:
+        detail, context = inputs
+        frame, evidence = request_prompt(context, detail)
+    elif profile.family == "ba":
         _, flow_ctx, parent, _, context = inputs
         frame, evidence = ba_prompt(context, flow_ctx, parent)
     elif profile.family == "build":
@@ -178,27 +182,53 @@ def _fitted(
         return inputs, {"precall_tokens": tokens, "precall_provenance": provenance}
 
 
-def _ba(
+def _scripted_usage(started: float) -> Usage:
+    """Name the usage of an offline answer, which costs nothing."""
+    return Usage(
+        provider="native", model_id="scripted-offline", input_tokens=0, output_tokens=0,
+        duration_ms=round((perf_counter() - started) * 1000), cost_usd=0.0,
+        cost_provenance="reported", calls=0,
+    )
+
+
+def _ba_flow(
     profile: RoleProfile, provider: str, nodes: list[str], flow_ctx: FlowContext,
     parent: ParentMeta, mock_data: str, context: LiveContext,
 ) -> Authored:
-    """Run the business analyst's author and name the proposals it produced."""
+    """Run the business analyst's author for a flow and name the proposals it produced."""
     if provider == "claude":
         proposals, usage = author(context, flow_ctx, parent)
     else:
         started = perf_counter()
         proposals = build_proposals(nodes, flow_ctx, parent, mock_data)
-        usage = Usage(
-            provider="native", model_id="scripted-offline", input_tokens=0, output_tokens=0,
-            duration_ms=round((perf_counter() - started) * 1000), cost_usd=0.0,
-            cost_provenance="reported", calls=0,
-        )
+        usage = _scripted_usage(started)
     source = {
         "source_flow": flow_ctx.flow_id, "source_nodes": ",".join(nodes),
         "source_parent": parent.id, "source_catalog": mock_data,
     }
     payload = {profile.files_key: [proposal.filename for proposal in proposals]}
     return payload, proposals, usage, source
+
+
+def _ba_request(
+    profile: RoleProfile, provider: str, detail: RequestDetail, context: LiveContext,
+) -> Authored:
+    """Run the business analyst's author for an assignment without a flow."""
+    if provider == "claude":
+        proposals, usage = author_request(context, detail)
+    else:
+        started = perf_counter()
+        proposals = build_request_proposals(detail)
+        usage = _scripted_usage(started)
+    payload = {profile.files_key: [proposal.filename for proposal in proposals]}
+    return payload, proposals, usage, {"source_parent": detail.parent.id}
+
+
+def _ba(profile: RoleProfile, provider: str, *inputs: Any) -> Authored:
+    """Run the business analyst's author, with or without a flow, by the inputs it was given."""
+    if len(inputs) == 2:
+        return _ba_request(profile, provider, *inputs)
+    return _ba_flow(profile, provider, *inputs)
 
 
 def _build(
@@ -241,8 +271,9 @@ def run_provider(
         provider: The --provider selection ('scripted', 'claude' or 'codex').
         invocation: The validated CapabilityInvocation this result answers; its capability
             selects the role family.
-        inputs: That family's admitted inputs. Business analyst: nodes, flow_ctx, parent,
-            mock_data, context. Build and planning roles: case, context, output_schema.
+        inputs: That family's admitted inputs. Business analyst with a flow: nodes, flow_ctx,
+            parent, mock_data, context; without a flow: request detail, context. Build and
+            planning roles: case, context, output_schema.
         allowance: The caller's limit on the complete prompt; None checks nothing.
 
     Returns:
@@ -302,4 +333,6 @@ def run_provider(
 # - 2026-12-24 21:00 [python-coder]: The planning family's author. (#DK-700a-5-x)
 # - 2026-12-24 12:04 [python-coder]: Authors are selected by role family from the invocation's
 #   capability; test-writer and python-coder run here too. (#DK-700a-5-xi)
+# - 2026-12-28 [python-coder]: The ba entry takes the inputs of an assignment without a flow too,
+#   and its prompt is measured against the allowance. (#DK-900d-1-ii)
 # ====================================================================
