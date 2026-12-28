@@ -5,11 +5,12 @@ GOAL: The one stand-in for GitHub of the run tests: a `gh` that answers from one
 BUSINESS CONTEXT: DK-900b-1-i, DK-900e-1-iii and BO-4600i-1-vii share this stand-in; a later record
     extends it, there is no second one.
     show(faults=...) makes an address fail: "upgrade" (403, plan lacks the feature), "missing"
-    (404), "garbled" (no JSON), "null" or "empty" (a 200 of the wrong shape), "leak" (the error
+    (404), "forbidden" (403, not the plan answer), "garbled" (no JSON), "null" or "empty" (a 200 of the wrong shape), "leak" (the error
     output echoes the token variables), "hang", or "orphan" (hangs and leaves a grandchild
     holding the pipes, which writes `<state>.survivor` if nothing kills it). A required name may
     be a dict with "integration_id" (rulesets) or "app_id" (classic protection); show(runs=...)
-    adds check runs of given apps and suites. Lists are paged as GitHub pages them.
+    adds check runs of given apps and suites ("status" for a queued one);
+    show(commits={sha: checks}) gives single commits their own check runs. Lists are paged as GitHub pages them.
 ARCHITECTURE: install() puts a `gh` first on PATH and turns every `gh` a Python process starts
     (this one through monkeypatch, its Python children through sitecustomize) into this file
     run as a script, so it works on Windows, where a shebang file is not found. It answers the
@@ -114,11 +115,13 @@ def _branch(state: dict, rest: str, query: str) -> Any:
 def _commit(state: dict, rest: str, query: str) -> Any:
     """What one commit reports: check runs and commit statuses."""
     if rest.endswith("/check-runs"):
+        checks = state["commits"].get(rest.split("/")[1], state["checks"])
         runs = [{"name": item["name"], "status": item["status"].lower(),
                  "conclusion": item["conclusion"].lower() or None, "app": {"id": APP}}
-                for item in _rollup(state["checks"])]
+                for item in _rollup(checks)]
         runs += [{"id": run.get("id", 0), "name": run["name"],
-                  "status": "completed" if run["conclusion"] else "in_progress",
+                  "status": "completed" if run["conclusion"]
+                  else run.get("status", "in_progress"),
                   "conclusion": run["conclusion"], "app": {"id": run.get("app", APP)},
                   "check_suite": {"id": run.get("suite", 1)}} for run in state["runs"]]
         return {"total_count": len(runs), "check_runs": _page(query, runs)}
@@ -155,6 +158,7 @@ def _fault(state: dict, argv: list[str]) -> tuple[int, str] | None:
     leaked = " ".join(os.environ.get(name, "") for name in _TOKEN_VARIABLES)
     return {None: None, "upgrade": (1, f"gh: {_UPGRADE}"), "garbled": (0, "<html>oops"),
             "missing": (1, "gh: Not Found (HTTP 404)"), "null": (0, "null"),
+            "forbidden": (1, "gh: Resource not accessible by integration (HTTP 403)"),
             "empty": (0, "{}"), "leak": (1, f"gh: bad credentials {leaked}"),
             "hang": (1, "hung"), "orphan": (1, "hung")}[kind]
 
@@ -239,12 +243,14 @@ class GitHub:
              checks: dict[str, str] | None = None, unreadable: bool = False,
              statuses: dict[str, str] | None = None,
              faults: dict[str, str] | None = None,
-             runs: tuple | list = ()) -> None:
+             runs: tuple | list = (),
+             commits: dict[str, dict[str, str]] | None = None) -> None:
         self.state.write_text(json.dumps({
             "pr_state": pr_state, "head": head, "branch": branch, "rules": list(rules),
             "protection": list(protection), "checks": checks or {},
             "unreadable": unreadable, "statuses": statuses or {},
-            "faults": faults or {}, "runs": list(runs)}), encoding="utf-8")
+            "faults": faults or {}, "runs": list(runs),
+            "commits": commits or {}}), encoding="utf-8")
 
     def _log(self) -> list[dict[str, Any]]:
         log = self.state.with_suffix(".calls")

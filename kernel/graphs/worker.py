@@ -26,16 +26,17 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kernel.contracts.base import sha256_hex, utc_now
-from kernel.contracts.enums import RunStatus
+from kernel.contracts.base import utc_now
 from kernel.graphs import run_control
 from kernel.graphs.answering.continuation import RunHeld, resume_run
+from kernel.graphs.pr_watch import watcher as pr_watcher
 from kernel.graphs.record_fields import started_change
 from kernel.graphs.resuming import continuation, launch, liveness
+from kernel.graphs.resuming.failure import fail_run, record_worker_failure, restartable_answer
 from kernel.graphs.resuming.workspace import WorkspaceUnavailable
 from kernel.graphs.routes import ROUTES, Route
 from kernel.graphs.run_control import Refusal
-from kernel.persistence.base import NodeFailure, RunAlreadyExists, RunRecord, StartChannel
+from kernel.persistence.base import RunAlreadyExists, RunRecord, StartChannel
 from kernel.persistence.fsutil import atomic_write_bytes
 from kernel.persistence.run_store import FileRunStore
 
@@ -165,38 +166,6 @@ def _create_record(
     raise Refusal("run_root_unwritable", text)
 
 
-def _restartable_answer(
-    registry: Mapping[str, Route], store: FileRunStore, run_id: str
-) -> bool:
-    """Say whether a failed continuation of this run can be continued again."""
-    route = registry.get(store.get_run(run_id).route or "")
-    return route is not None and route.restartable_answer
-
-
-def _fail(
-    store: FileRunStore, run_id: str, code: str, remedy: str, *, restartable: bool = False
-) -> None:
-    """Record that a run that still says running has failed; any other state is kept."""
-    for _ in range(_ATTEMPTS):
-        record = store.get_run(run_id)
-        if record.status is not RunStatus.RUNNING:
-            return
-        node = record.route or "start"
-        failure = NodeFailure(
-            node=node, kind="crashed", code=code, attempt=1, handling="M3",
-            restartable=restartable,
-            input_fingerprint=f"sha256:{sha256_hex(f'{node} {record.subject_ids}')}",
-            remedy=remedy)
-        now = utc_now()
-        change = started_change(now).model_copy(update={"why": remedy})
-        updated = record.model_copy(update={
-            "status": RunStatus.FAILED, "failure": failure, "updated_at": now,
-            "last_status_change": change})
-        if store.compare_and_update(updated, record.state_revision):
-            return
-    logger.warning("run %s kept changing; its failure %s is not recorded", run_id, code)
-
-
 def start_run(
     argv: Sequence[str], install_root: Path, routes: Mapping[str, Route] | None = None,
     worker_command: Sequence[str] | None = None,
@@ -234,7 +203,7 @@ def start_run(
     except (OSError, ValueError, subprocess.SubprocessError, liveness.Taken) as exc:
         logger.warning("cannot start the worker of run %s: %s", run_id, exc)
         text = f"The run's process could not be started: {exc}"
-        _fail(store, run_id, "worker_start_failed", text)
+        fail_run(store, run_id, "worker_start_failed", text)
         raise Refusal("worker_start_failed", text) from exc
     return {"run_id": run_id, "status": "running", "route": name, "run_dir": str(run_dir)}
 
@@ -277,8 +246,8 @@ def start_continuation(
         logger.warning("cannot continue run %s: %s", run_id, exc)
         text = f"The answer is recorded, but the run's process could not be started: {exc}"
         registry = ROUTES if routes is None else routes
-        _fail(store, run_id, "worker_start_failed", text,
-              restartable=_restartable_answer(registry, store, run_id))
+        fail_run(store, run_id, "worker_start_failed", text,
+              restartable=restartable_answer(registry, store, run_id))
         raise Refusal("worker_start_failed", text) from exc
 
 
@@ -328,7 +297,7 @@ def main(
         return 1
     except OSError as exc:
         logger.warning("the worker of run %s cannot take the run: %s", run_id, exc)
-        _fail(store, run_id, "worker_failed", f"The run's lock cannot be taken: {exc}")
+        fail_run(store, run_id, "worker_failed", f"The run's lock cannot be taken: {exc}")
         return 1
 
 
@@ -352,21 +321,21 @@ def _carry_out(
         return 1
     except WorkspaceUnavailable as exc:
         logger.warning("run %s: %s", run_id, exc)
-        _fail(store, run_id, "workspace_not_ready", str(exc), restartable=True)
+        fail_run(store, run_id, "workspace_not_ready", str(exc), restartable=True)
         return 1
     except Exception as exc:
         logger.exception("run %s failed in its worker", run_id)
-        # A ValueError is a refusal whose own text tells the person what to change.
-        remedy = str(exc) if isinstance(exc, ValueError) else (
-            f"{type(exc).__name__}; read {LOG_FILE} in the run's folder.")
-        _fail(store, run_id, "worker_failed", remedy,
-              restartable=bool(how) and _restartable_answer(registry, store, run_id))
+        record_worker_failure(
+            registry, store, run_id, exc, resumed=bool(how), log=LOG_FILE)
         return 1
+    pr_watcher.start_for_waiting_run(run_id, install_root=install_root)
     return 0
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-27 [python-coder]: The failure record moved to kernel.graphs.resuming.failure and
+#   a run left waiting for its pull request is watched. (#DK-900e-1-iii)
 # - 2026-12-26 [python-coder]: The process holds the run while it lives and also continues a
 #   stopped run. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: A worker that finds the run held writes nothing. (#DK-900d-2)

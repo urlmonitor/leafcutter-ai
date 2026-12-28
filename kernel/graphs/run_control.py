@@ -180,7 +180,8 @@ def _entry(run_id: str, **fields: Any) -> dict[str, Any]:
         "run_id": run_id, "name": run_id, "run_kind": None, "status": None,
         "waiting_for": None, "waiting_on": None, "started_at": None, "last_change_at": None,
         "reason": None, "markers": [], "branch": None, "workspaces": [],
-        "progress": None, "failure": None, "failed_leaf_count": None, "process_alive": None}
+        "progress": None, "failure": None, "failed_leaf_count": None, "process_alive": None,
+        "watch": None}
     entry.update(fields)
     return entry
 
@@ -227,6 +228,14 @@ def _unreadable(store: FileRunStore, run_id: str, exc: Exception) -> dict[str, A
     return _entry(run_id, reason=reason, markers=["unreadable"])
 
 
+def _watch(store: FileRunStore, record: RunRecord, install_root: Path,
+           started: list[str]) -> dict[str, Any] | None:
+    """Return the watch block of a run, starting an interrupted watching again (DK-900e-1-iv)."""
+    from kernel.graphs.pr_watch import block  # noqa: PLC0415 - it imports this module
+
+    return block.watch_block(store.run_dir(record.run_id), record, install_root, started)
+
+
 def list_runs(install_root: Path) -> dict[str, Any]:
     """Return {runs: [entry]} for every run directory under the shared run root, in order.
 
@@ -236,10 +245,12 @@ def list_runs(install_root: Path) -> dict[str, Any]:
     store = open_store(install_root)
     maker = MakerStates(install_root)
     runs = []
+    started: list[str] = []  # the watchings this request starts, which are limited
     for run_id in _run_dirs(store):
         try:
             facts = run_facts.load(store, run_id)
             entry = _summary(store, facts, maker)
+            entry["watch"] = _watch(store, facts.record, install_root, started)
             runs.append(priority.Listed(entry, facts.record, facts.is_decision))
         except (OSError, ValueError, LookupError) as exc:
             runs.append(priority.Listed(_unreadable(store, run_id, exc)))
@@ -349,6 +360,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
     dead = answer["process_alive"] is False
     command = _resume_command(store, facts.record, dead=dead)
     return {**answer, **detail, "failure": view.failure_block(facts.record),
+            "watch": _watch(store, facts.record, install_root, []),
             "resume_command": command, "can_continue": command is not None,
             "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(
@@ -358,6 +370,8 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: A run that waits for its pull request shows its watching, which
+#   list and status start again. (#DK-900e-1-iii) (#DK-900e-1-iv)
 # - 2026-12-26 [python-coder]: No resume_command for a run that resume refuses. (#DK-900f-2)
 # - 2026-12-26 [python-coder]: resume, process_alive and can_continue. (#DK-900f-2)
 # - 2026-12-26 [python-coder]: A launched call without a result is not listed as a step.
