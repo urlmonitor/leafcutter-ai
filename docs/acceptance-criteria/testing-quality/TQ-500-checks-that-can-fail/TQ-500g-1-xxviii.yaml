@@ -7,7 +7,7 @@ component: testing-quality
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -84,7 +84,8 @@ it_requirements:
     All kept places are the round folder of TQ-500g-1-xxii or lie under the git directory, so none shows in the
     change status.
   - >-
-    The answer names files and wrong versions, never replacement text.
+    The new keys (statement, prepared_versions, kept) name files and wrong versions, never replacement text. The
+    verdict rows keep showing the old and new text of each replacement, as TQ-500g-1-xv requires.
   - >-
     New modules sit flat in scripts/build_orchestration/, whose *.py files are deployed by that folder's glob
     (build_build_orchestration_scripts), so no deploy-map entry is needed. Python standard library only: psutil is
@@ -117,6 +118,10 @@ amended_by:
   date: '2026-12-23'
   by: business-analyst
   directed_by: "finding of the test-design stage (2026-12-22), adopted by the plan-feature run; to be shown to the user at the final gate"
+- reason: "The it_requirement on replacement text now names the new keys only: as written it contradicted the criteria of
+    TQ-500g-1-xv (every row shows old and new text). Criteria unchanged."
+  date: '2026-12-26'
+  by: build session
 - action: approved
   agent: approve_acs
   date: '2026-12-23'
@@ -220,6 +225,22 @@ test_spec:
     proves_clause: the command line itself can carry the statement "runs deliberately weakened copies of the code,
       to test the tests", and the gate accepts that wording and no other in that place
     code_file: scripts/build_orchestration/wrong_version_gate.py
+  - name: test_failed_copy_of_the_prepared_versions_refuses_and_still_names_them
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'finish with shutil.copytree raising OSError in the gate process: exit 1 and refused,
+      prepared_versions still names every version, kept.versions is null, kept.error holds the reason and
+      the kept round holds only reply.json.'
+    proves_clause: after each of the four endings the reply as it was received and every prepared version are still
+      there to read, also after a later round of the same work has prepared its own
+    code_file: scripts/build_orchestration/wrong_version_gate.py
+    must_catch:
+      - the gate passes although the prepared versions could not be copied (wrong_version_gate.py)
+    in_scope_files:
+      - scripts/build_orchestration/wrong_version_gate.py
+      - scripts/build_orchestration/_wvg_rounds.py
 test_design_authorship:
   step: test-designer
   date: '2026-12-22'

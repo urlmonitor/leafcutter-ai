@@ -94,7 +94,10 @@ def test_timed_out_answer_lists_decided_rows_and_is_worded_apart(tmp_path: Path)
     verdict = out["verdict"] or {}
     assert not verdict.get("survivors"), verdict
     assert not [r for r in [*rows, *verdict.get("results", [])] if r["result"] == "survived"], (rows, verdict)
-    worded = [s for s in fx.walk_strings(out) for word in ("survived", "weakened", "inconclusive") if word in s]
+    # TQ-500g-1-xxviii requires this one fixed sentence, which says "weakened"; only that key is left out.
+    assert out.get("statement") == "runs deliberately weakened copies of the code, to test the tests", out.get("statement")
+    rest = {key: value for key, value in out.items() if key != "statement"}
+    worded = [s for s in fx.walk_strings(rest) for word in ("survived", "weakened", "inconclusive") if word in s]
     assert worded == [], worded
 
     # Control: a real survivor is a refusal, not a time-out.

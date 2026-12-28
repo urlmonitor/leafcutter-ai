@@ -135,13 +135,24 @@ def _writer_stop_leaves_no_record(sb) -> None:
     assert out["stopped_at"] == "write" and fx.read_record(sb.work, STOPPED_KEY, "wrong_version") is None, "finish wrote a record after the writer stopped"
 
 
+def _without_round(out: dict) -> dict:
+    """*out* with the one per-run segment (the kept round folder) of ``kept``'s paths replaced by a fixed word."""
+    kept = dict(out["kept"])
+    for key in ("reply", "versions"):
+        if kept[key] is not None:
+            parts = re.split(r"([\\/])", kept[key])  # .../<round>/<name>: the round is the third piece from the end
+            parts[-3] = "ROUND"
+            kept[key] = "".join(parts)
+    return {**out, "kept": kept}
+
+
 def _no_record_changes_nothing(sb) -> None:
     """Without --record the finish step prints the same JSON as with it, and writes nothing."""
     before = fx.listing(sb.work)
     _, plain_na = fx.finish(sb, "", ac_ids=None)
     assert fx.listing(sb.work) == before, "a finish without --record wrote a record"
     _, recorded_na = fx.finish(sb, "", ac_ids=None, record=DIRECT_KEY)
-    assert plain_na == recorded_na, "--record changed what finish prints"
+    assert _without_round(plain_na) == _without_round(recorded_na), "--record changed what finish prints"
     assert fx.listing(sb.work) - before == {f"{DIRECT_KEY}/wrong_version.json"}, "only the recorded run may write a record"
 
 
