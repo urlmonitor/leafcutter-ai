@@ -75,7 +75,8 @@ def _module_defines_main(module_path: Path) -> bool:
 
 
 def _detect_module_entry_point(
-    test_file: Path, project_root: Path, test_root: Path
+    test_file: Path, project_root: Path, test_root: Path,
+    searched: dict[str, Path | None] | None = None,
 ) -> tuple[Path, str] | None:
     """Mechanically detect the runtime way in a linked test's unit exposes.
 
@@ -102,6 +103,7 @@ def _detect_module_entry_point(
         test_root: The project's test tree, excluded from imported-module
             resolution -- a module physically living inside the test tree
             is test-support code, not implementing code.
+        searched: One check's memory of the project-wide module search.
 
     Returns:
         ``(module_path, "<module-stem>:main")`` for the first module found
@@ -116,7 +118,9 @@ def _detect_module_entry_point(
     from done_proof import _local_import_module_names, _resolve_candidate_unit
 
     for module_name in sorted(_local_import_module_names(test_file)):
-        candidate = _resolve_candidate_unit(module_name, test_file, project_root, test_root)
+        candidate = _resolve_candidate_unit(
+            module_name, test_file, project_root, test_root, searched
+        )
         if candidate is None:
             continue
         if _module_defines_main(candidate):
@@ -193,9 +197,10 @@ def _apply_entry_point_reachability_gate(
     """
     from done_proof import _observe_reachability
 
+    searched: dict[str, Path | None] = {}
     for test in py_linked:
         test_file = Path(test["file"])
-        detected = _detect_module_entry_point(test_file, project_root, test_root)
+        detected = _detect_module_entry_point(test_file, project_root, test_root, searched)
         if detected is None:
             continue
         module_path, entry_point = detected
