@@ -25,7 +25,7 @@ from typing import Any
 from kernel.contracts.base import new_id, utc_now
 from kernel.contracts.capability import Usage
 from kernel.contracts.enums import RunStatus
-from kernel.graphs.model_step import ModelStep, StepSettings, run_model_step
+from kernel.graphs.model_step import ModelStep, StepSettings, repeated_step, run_model_step
 from kernel.graphs import run_workspaces
 from kernel.graphs.record_fields import started_change
 from kernel.graphs.resuming import workspace as run_folder
@@ -245,37 +245,48 @@ def run_model_step_once(
 ) -> StepRun:
     """Run one model step and record it; an attempt already completed is not repeated.
 
+    An answer refused as damaged JSON is asked for once more: the same step and settings, the
+    same wanted attempt, a new call record and the one further key refused_answer. A second
+    refusal, any other refusal, a cancelled run or a context over the allowance ends it.
+
     Returns:
         StepRun: Its `output` holds the specialist's payload and the folder of its proposals.
 
     Raises:
-        Everything run_model_step raises, and what the run store raises. A call that was
+        Everything run_model_step raises, and what the run store raises. Every call that was
         launched leaves exactly one record, whatever fails afterwards.
     """
     done = completed_step(run_store, run_id, step.step_id, attempt)
     if done is not None:
         return done
-    call = call_record.CallRecord(run_store, run_id, step.step_id)
-    try:
-        ran = run_model_step(
-            step, state, settings=settings, run_store=run_store, run_id=run_id,
-            workspace=workspace, install_root=install_root, output_dir=output_dir, call=call)
-        total = ran.context_tokens
-        return call.settle(StepRun(
-            id=ran.invocation.id, node_id=step.step_id, node_kind="model", model_called=True,
-            context_tokens=ran.precall_tokens if total is None else total,
-            state_keys_read=list(ran.state_keys_read), outcome="completed",
-            usage=ran.result.usage,
-            served=usage_records.served_by(
-                run_id, ran.invocation.id, agent=ran.role, provider=ran.provider,
-                usage=ran.result.usage, reason=ran.unknown_reason,
-                requested=settings.requested) if ran.result.usage else None,
-            output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
-            requested_attempt=attempt))
-    except Exception as exc:
-        logger.warning("run %s: model step %s failed: %s", run_id, step.step_id, exc)
-        call_record.record_failed_call(call, exc)
-        raise
+    asked, asked_state = step, state
+    while True:
+        call = call_record.CallRecord(run_store, run_id, step.step_id)
+        try:
+            ran = run_model_step(
+                asked, asked_state, settings=settings, run_store=run_store, run_id=run_id,
+                workspace=workspace, install_root=install_root, output_dir=output_dir,
+                call=call)
+            total = ran.context_tokens
+            return call.settle(StepRun(
+                id=ran.invocation.id, node_id=step.step_id, node_kind="model", model_called=True,
+                context_tokens=ran.precall_tokens if total is None else total,
+                state_keys_read=list(ran.state_keys_read), outcome="completed",
+                usage=ran.result.usage,
+                served=usage_records.served_by(
+                    run_id, ran.invocation.id, agent=ran.role, provider=ran.provider,
+                    usage=ran.result.usage, reason=ran.unknown_reason,
+                    requested=settings.requested) if ran.result.usage else None,
+                output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
+                requested_attempt=attempt))
+        except Exception as exc:
+            logger.warning("run %s: model step %s failed: %s", run_id, step.step_id, exc)
+            call_record.record_failed_call(call, exc)
+            again = repeated_step(step, state, exc) if asked is step else None
+            if again is None:
+                raise
+            logger.warning("run %s: step %s is asked once more", run_id, step.step_id)
+            asked, asked_state = again
 
 
 def _total(usages: list[Usage], name: str) -> int:
@@ -365,6 +376,8 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A model step refused as damaged JSON is run once more here, after
+#   the failed call has its own record. (#DK-900b-2-v)
 # - 2026-12-28 [python-coder]: The step records the model it asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: A launched model call keeps one record, also when the step or
 #   the store fails afterwards. (#DK-900c-1-i)

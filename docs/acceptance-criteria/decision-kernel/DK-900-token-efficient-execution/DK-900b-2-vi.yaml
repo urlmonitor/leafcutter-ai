@@ -1,0 +1,368 @@
+id: DK-900b-2-vi
+title: Claude is given the shape of the answer of a build or planning step, so that a paid answer is not lost to
+  its form
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a model step of a build or planning run that runs on Claude and whose answer is an
+    object with "output" and "contents",
+  When the step calls the model,
+  Then Claude is given the shape of that answer as a JSON Schema and is told to answer through
+    the StructuredOutput tool, and its structured answer passes the same checks as an answer today,
+  And no other tool is offered or allowed, and the call has a limit of 3 turns,
+  And the tokens of every turn of the call are counted in the step's usage,
+  And when no answer of that shape arrives within the limit, the step stops with a refused answer
+    and not as an unavailable provider, its record keeps the last answer the model gave and the
+    reason, and the step is not asked once more by itself,
+  And when Claude reports success without a structured answer, the answer's text is read and
+    checked as today, and refused with its reason when it does not pass,
+  And the test-breaker is told that the object its role describes goes under "output".
+depends_on:
+  - DK-900b-2-iv
+  - DK-900b-2-v
+doc_links:
+  - path: docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md
+    relationship: describes
+    status: exists
+    relevance: Describes the call as one turn without tools; this record changes that for two answer shapes.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-iv.yaml
+    relationship: related
+    status: exists
+    relevance: A refused answer is kept; a fenced answer is accepted.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-v.yaml
+    relationship: related
+    status: exists
+    relevance: Only damaged JSON is asked for once more.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/ba/claude_host.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude_model.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude_usage.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/review/breaker.py
+    state: existing
+  - path: unit_tests/standalone_agent/build_pair/_build_pair_support.py
+    state: existing
+  - path: unit_tests/standalone_agent/conftest.py
+    state: existing
+  - path: tests/kernel/run_usage_support.py
+    state: existing
+  - path: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    state: existing
+  - path: unit_tests/standalone_agent/review_roles/_review_support.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_run.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    state: existing
+it_requirements:
+  - 'Files to change: the six files under kernel/. Declared only to be read, leave them out of the answer: every
+    file below tests/ and unit_tests/. Make no new module.'
+  - claude_host.run_claude and run_installed_role take an optional answer schema. Only with it the command gets
+    --json-schema <schema>, --max-turns 3, --output-format stream-json and --verbose; the reply is the last line
+    whose type is "result" (one JSON object on stdout is that line). Without a schema the command and every check
+    stay as they are (the business analyst, whose tests expect one turn).
+  - 'The schema is {"$schema": "http://json-schema.org/draft-07/schema#", type object, additionalProperties false,
+    required [output, contents], output: the role''s output schema without its "$schema", contents: an object whose
+    values are strings}. Claude Code refuses a 2020-12 declaration. build_authors.live and planning/authors.live
+    build it.'
+  - With a schema num_turns may be 1 to 4 (one request is reported as 2). permission_denials still refuses. --tools
+    "" stays.
+  - A structured_output is handed to the caller as JSON text (ensure_ascii=False) and kept as the answer of the
+    call, so the readers and checks of the authors stay. Without one, a successful reply's "result" text is handed
+    on as today.
+  - 'subtype error_max_turns or error_max_structured_output_retries with a schema raises OutputRejectedError, before
+    the exit code and the reported-error check. Kept as the answer: the input of the last StructuredOutput tool_use
+    (as JSON text), else the last assistant text; the message names the turn limit and the last tool error. damaged_json
+    stays unset, so DK-900b-2-v does not repeat the call.'
+  - claude_usage counts the output of a reply with subtype error_max_structured_output_retries as final, as it does
+    for error_max_turns.
+  - 'Both frames (build_authors, planning/authors) say: give the answer by calling the StructuredOutput tool once,
+    you have no other tool. They no longer say "You have no tools" or "Return only a JSON object". The test-breaker''s
+    note (review/breaker.py) says: your role describes one bare object; that object goes under "output", and "contents"
+    is empty.'
+  - 'claude_host.py has 366 lines and the limit is 400: reading the stream and judging a schema reply go into claude_model.py.'
+  - 'Provable offline: tests replace only the claude process. No test calls a model.'
+test_intent:
+  - clause: Claude is given the shape of that answer as a JSON Schema and is told to answer through the StructuredOutput
+      tool, and its structured answer passes the same checks as an answer today
+    needs_test: true
+    reason: In the build run of DK-900b-2-v answers without the envelope and with broken JSON stopped the run.
+  - clause: no other tool is offered or allowed, and the call has a limit of 3 turns
+    needs_test: true
+    reason: The schema adds the first tool to a call that had none.
+  - clause: the tokens of every turn of the call are counted in the step's usage
+    needs_test: true
+    reason: A further turn is paid for and must not be hidden.
+  - clause: when no answer of that shape arrives within the limit, the step stops with a refused answer and not
+      as an unavailable provider, its record keeps the last answer the model gave and the reason, and the step is
+      not asked once more by itself
+    needs_test: true
+    reason: Without this the CLI's exit code 1 would be reported as a failed provider and the paid answer lost.
+  - clause: when Claude reports success without a structured answer, the answer's text is read and checked as today,
+      and refused with its reason when it does not pass
+    needs_test: true
+    reason: The CLI was seen to report success without a structured answer.
+  - clause: the test-breaker is told that the object its role describes goes under "output"
+    needs_test: true
+    reason: The role's reply contract asks for one bare object and the caller's frame for an envelope.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Measured 2026-12-28 (nine calls, Claude Code 2.1.353): with the unchanged frame the model answered in text and the call failed at one turn; with a frame naming the tool three real calls gave a valid answer. Not shown: whether raw line breaks can damage a tool input, and answers as long as whole large source files.
+  Not covered: the business analyst's answer, which has another shape and tests that expect one turn.
+test_spec:
+  - name: test_the_shape_is_sent_and_the_structured_answer_is_used
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file unit_tests/standalone_agent/build_pair/test_dk_900b_2_vi_answer_schema.py, used by every
+      entry (unit_tests/standalone_agent/ itself is full). pytestmark = pytest.mark.shared_layout_mutator. SET-UP
+      (follow it exactly), imports: json, subprocess, pytest; from types import SimpleNamespace; from kernel.graphs
+      import runtime; from kernel.persistence.run_store import FileRunStore; from kernel.standalone_agent.ba import
+      claude_host; from kernel.standalone_agent.errors import OutputRejectedError, ProviderUnavailableError; from
+      tests.kernel import run_usage_support as sup; from unit_tests.standalone_agent.build_pair import _build_pair_support
+      as build; from unit_tests.standalone_agent.conftest import deployed  # noqa: F401. Drive the live coder step
+      with store = sup.new_run(FileRunStore(tmp_path / ''root''), sup.BUILD); sup.run_live_step(tmp_path, deployed,
+      store, ''claude''). Replace only the process as _boundary of tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+      does; run(argv, **kwargs) records argv and the text of the file behind ''--system-prompt-file'' and returns
+      subprocess.CompletedProcess(argv, code, stdout, ''''). stdout is ''\n''.join(json.dumps(line) for line in
+      lines): {''type'': ''system'', ''subtype'': ''init''}; {''type'': ''assistant'', ''message'': {''content'':
+      [{''type'': ''tool_use'', ''id'': ''t1'', ''name'': ''StructuredOutput'', ''input'': <object>}]}}; then the
+      result line {''type'': ''result'', ''subtype'': ''success'', ''is_error'': False, ''num_turns'': 2, ''permission_denials'':
+      [], ''usage'': {input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens}, ''modelUsage'':
+      {''claude-sonnet-5-5'': {inputTokens, outputTokens, cacheCreationInputTokens, cacheReadInputTokens}}, ''result'':
+      json.dumps(answer), ''structured_output'': answer}. answer = json.loads(build.reply(build.CODER)) passes every
+      check. Case 1: ''result'': ''Here you go.'' with a valid structured_output: the step completes and its output[''payload''][''files'']
+      equals [build.TARGET]. The value after ''--json-schema'' in argv parses; its ''$schema'' names draft-07, ''required''
+      is output and contents, properties.output requires ''files''. The system text holds ''StructuredOutput'' and
+      neither ''You have no tools'' nor ''Return only a JSON object''. Case 2: a structured_output whose files and
+      contents name src/not_assigned/other.py raises OutputRejectedError.'
+    proves_clause: Claude is given the shape of that answer as a JSON Schema and is told to answer through the StructuredOutput
+      tool, and its structured answer passes the same checks as an answer today
+    code_file: kernel/standalone_agent/families/build_authors.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - read the answer's text although a structured answer is there
+      - skip our own checks for a structured answer
+  - name: test_no_other_tool_is_allowed_and_the_turns_are_limited
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same set-up. argv holds ''--tools'' followed by '''', ''--strict-mcp-config'', ''--max-turns''
+      followed by ''3'' and no ''--allowedTools''. A result line with permission_denials [{''tool_name'': ''Bash''}],
+      and one with ''num_turns'': 5, each raise ProviderUnavailableError.'
+    proves_clause: no other tool is offered or allowed, and the call has a limit of 3 turns
+    code_file: kernel/standalone_agent/ba/claude_host.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - drop the permission_denials condition
+      - drop the turn-count condition
+      - the gate always allows
+  - name: test_every_turn_of_the_call_is_counted
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same set-up. Two cases with their own counts: success with ''num_turns'': 3, and exit code 1 with
+      a result line of subtype ''error_max_structured_output_retries'', ''is_error'': True, no result and no structured_output.
+      In both, sup.records(store, sup.BUILD)[0] holds output_tokens, cache_write_tokens and cache_read_tokens of
+      modelUsage and input_tokens equal to inputTokens; none is None.'
+    proves_clause: the tokens of every turn of the call are counted in the step's usage
+    code_file: kernel/standalone_agent/ba/claude_usage.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - record the output of a call that ran out of retries as unknown
+  - name: test_no_answer_within_the_turns_is_a_refused_answer_that_stays_readable
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same set-up, parametrised over subtype ''error_max_turns'' and ''error_max_structured_output_retries'',
+      exit code 1, ''is_error'': True, no ''result'', no ''structured_output''; before the result line a line {''type'':
+      ''user'', ''message'': {''content'': [{''type'': ''tool_result'', ''tool_use_id'': ''t1'', ''is_error'': True,
+      ''content'': ''Output does not match required schema: /contents: must be object''}]}}. Expect OutputRejectedError
+      and one process start. The failed step of store.read_step_runs(sup.BUILD): json.loads(output[''refused_answer''])
+      equals the tool_use input, output[''refused_because''] holds ''must be object''; runtime.completed_step(store,
+      sup.BUILD, ''implement'') is None.'
+    proves_clause: when no answer of that shape arrives within the limit, the step stops with a refused answer and
+      not as an unavailable provider, its record keeps the last answer the model gave and the reason, and the step
+      is not asked once more by itself
+    code_file: kernel/standalone_agent/ba/claude_host.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - report it as an unavailable provider
+      - keep no answer of a call that ran out of turns
+  - name: test_success_without_a_structured_answer_is_read_and_checked_as_text
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same set-up, result line without ''structured_output''. With ''result'': json.dumps(answer) the
+      step completes; with ''result'': ''not json'' it raises OutputRejectedError and the failed step''s output[''refused_answer'']
+      is ''not json''.'
+    proves_clause: when Claude reports success without a structured answer, the answer's text is read and checked
+      as today, and refused with its reason when it does not pass
+    code_file: kernel/standalone_agent/ba/claude_host.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - take success without a structured answer as an empty answer
+  - name: test_the_test_breaker_is_told_where_its_reply_object_goes
+    target_dir: unit_tests/standalone_agent/build_pair/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: from unit_tests.standalone_agent.review_roles import _review_support as rv. ws = rv.make_workspace(tmp_path);
+      code, receipt, calls = rv.answer(deployed, ws, rv.assignment(rv.BREAKER), rv.alterations(), monkeypatch, capsys)
+      (its fake answers in text; use it unchanged). Assert code == 0, '--json-schema' in calls[0]['argv'], and 'that
+      object goes under "output"' in calls[0]['system'].
+    proves_clause: the test-breaker is told that the object its role describes goes under "output"
+    code_file: kernel/standalone_agent/families/review/breaker.py
+    to_be_created: true
+    convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    must_catch:
+      - leave the breaker's frame without saying where its object goes
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/ba/claude_model.py
+  - kernel/standalone_agent/ba/claude_usage.py
+  - kernel/standalone_agent/families/build_authors.py
+  - kernel/standalone_agent/families/planning/authors.py
+  - kernel/standalone_agent/families/review/breaker.py
+  - unit_tests/standalone_agent/build_pair/_build_pair_support.py
+  - unit_tests/standalone_agent/conftest.py
+  - tests/kernel/run_usage_support.py
+  - tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+  - unit_tests/standalone_agent/review_roles/_review_support.py
+  - unit_tests/standalone_agent/planning_roles/_planning_run.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py
+file_findings:
+  - file: kernel/standalone_agent/ba/claude_host.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It builds the command and judges the reply of every Claude call
+    decision: null
+  - file: kernel/standalone_agent/ba/claude_model.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the further options and refusals of a call, where the schema reading goes
+    decision: null
+  - file: kernel/standalone_agent/ba/claude_usage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It decides which counts of a failed reply are final
+    decision: null
+  - file: kernel/standalone_agent/families/build_authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the frame and reads the answer of the test writer and coder
+    decision: null
+  - file: kernel/standalone_agent/families/planning/authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the frame and reads the answer of the planning and review roles
+    decision: null
+  - file: kernel/standalone_agent/families/review/breaker.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the note the test-breaker is sent
+    decision: null
+  - file: unit_tests/standalone_agent/build_pair/_build_pair_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: unit_tests/standalone_agent/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: tests/kernel/run_usage_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: unit_tests/standalone_agent/review_roles/_review_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: unit_tests/standalone_agent/planning_roles/_planning_run.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+  - file: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper or convention; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/ba/claude_host.py
+  - kernel/standalone_agent/ba/claude_model.py
+  - kernel/standalone_agent/ba/claude_usage.py
+  - kernel/standalone_agent/families/build_authors.py
+  - kernel/standalone_agent/families/planning/authors.py
+  - kernel/standalone_agent/families/review/breaker.py
+  - unit_tests/standalone_agent/build_pair/_build_pair_support.py
+  - unit_tests/standalone_agent/conftest.py
+  - tests/kernel/run_usage_support.py
+  - tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
+  - unit_tests/standalone_agent/review_roles/_review_support.py
+  - unit_tests/standalone_agent/planning_roles/_planning_run.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py

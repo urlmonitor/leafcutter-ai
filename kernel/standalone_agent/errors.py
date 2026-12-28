@@ -34,10 +34,13 @@ class OutputRejectedError(StandaloneAgentError):
     """A proposed file or the output destination was invalid (exit code 4).
 
     Raised before any file is written; the whole batch is rejected atomically. ``usage`` is
-    what the call cost when a provider had already answered.
+    what the call cost when a provider had already answered. ``damaged_json`` says what was
+    wrong (the parser's message, the position and the text around it) when the answer held a
+    JSON object but could not be read; it is None for every other refusal.
     """
 
     usage: Sequence[Any] = ()
+    damaged_json: str | None = None
 
 
 @contextmanager
@@ -90,17 +93,22 @@ def fail_provider_unavailable(message: str) -> NoReturn:
     raise ProviderUnavailableError(message)
 
 
-def fail_output_rejected(message: str) -> NoReturn:
+def fail_output_rejected(message: str, damaged_json: str | None = None) -> NoReturn:
     """Raise OutputRejectedError (single raise site).
 
     Args:
         message: Human-readable reason the output or a proposed file was refused.
+        damaged_json: What was wrong with an answer that held a JSON object but could not be read.
     """
-    raise OutputRejectedError(message)
+    error = OutputRejectedError(message)
+    error.damaged_json = damaged_json
+    raise error
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: OutputRejectedError keeps damaged_json, what was wrong with an
+#   unreadable answer, without a subclass. (#DK-900b-2-v)
 # - 2026-12-25 18:00 [python-coder]: A refused answer keeps what it cost. (#DK-900b-1)
 # ====================================================================

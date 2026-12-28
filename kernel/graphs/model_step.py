@@ -13,14 +13,15 @@ ARCHITECTURE: The context becomes the assignment's goal; nothing else of the sta
     total. The model the step's size stands for is asked of the provider
     (settings.requested). The specialist runs detached from the caller's graph, so no caller's checkpoint can answer for the model. The returned ModelStepResult is the step
     record; it is not persisted here. graph_node is imported inside the call, so importing this
-    module or kernel.graphs.runtime loads no LangGraph.
+    module or kernel.graphs.runtime loads no LangGraph. repeated_step builds the one repeat of a
+    step whose answer was damaged JSON; the caller runs it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextvars import copy_context
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 import json
 import logging
@@ -43,12 +44,13 @@ from kernel.persistence.base import (
 from kernel.observability import call_record
 from kernel.standalone_agent.ba.claude import DRAFTS_MARK
 from kernel.standalone_agent.ba.claude_host import traced_call
-from kernel.standalone_agent.errors import ContextAllowanceExceeded
+from kernel.standalone_agent.errors import ContextAllowanceExceeded, OutputRejectedError
 from kernel.standalone_agent.providers import Allowance
 
 __all__ = [
     "MissingStateKey", "ModelStep", "ModelStepResult", "ModelStepRunCancelled",
-    "ModelStepStopped", "StepSettings", "load_step_settings", "run_model_step",
+    "ModelStepStopped", "StepSettings", "load_step_settings", "repeated_step",
+    "run_model_step",
 ]
 
 logger = logging.getLogger(__name__)
@@ -59,6 +61,13 @@ _REMEDY = (
     "measures {measured} tokens, over the step's allowance "
     "of {allowance}; raise allowance_tokens of step {step} to at least {measured} in the model "
     "step configuration, then resume the run"
+)
+_REFUSED_KEY = "refused_answer"
+_REFUSED_TEXT = (
+    "The previous answer to this assignment could not be read as JSON. What was wrong: "
+    "{detail}\n"
+    "Give the complete answer again as valid JSON. Escape quotes, backslashes and line "
+    "breaks inside file texts."
 )
 
 
@@ -124,6 +133,34 @@ class ModelStepResult:
     result: CapabilityResult
     unknown_reason: str | None = None
     """Which usage figures the answer left out, when it left out only some."""
+
+
+def repeated_step(
+    step: ModelStep, state: Mapping[str, Any], exc: BaseException,
+) -> tuple[ModelStep, dict[str, Any]] | None:
+    """Return the step and state of the one repeat after a refused, damaged JSON answer.
+
+    Only an exact OutputRejectedError that says what was wrong with an answer holding a JSON
+    object is repeated, and not a step that already names the key refused_answer. The damaged
+    answer itself is not sent; the recorded state of the run is not changed (the state is a
+    copy). The new key stands before "proposals", which sets everything behind it apart as data.
+
+    Args:
+        step: The step whose call was refused.
+        state: The run's recorded state.
+        exc: What the step raised.
+
+    Returns:
+        tuple: The step with one further state key and the state copy holding it; None when
+            the step is not to be asked again.
+    """
+    detail = getattr(exc, "damaged_json", None)
+    if type(exc) is not OutputRejectedError or not detail or _REFUSED_KEY in step.state_keys:
+        return None
+    keys = list(step.state_keys)
+    keys.insert(keys.index("proposals") if "proposals" in keys else len(keys), _REFUSED_KEY)
+    return (replace(step, state_keys=tuple(keys)),
+            {**state, _REFUSED_KEY: _REFUSED_TEXT.format(detail=detail)})
 
 
 def _inert(text: str) -> str:
@@ -318,6 +355,8 @@ def run_model_step(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: repeated_step() builds the one repeat of a step whose answer was
+#   damaged JSON: one further state key, refused_answer, on a copy of the state. (#DK-900b-2-v)
 # - 2026-12-28 [python-coder]: A failed step hands the answer it got to its failed-call record.
 #   (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: The step asks for the model of its size. (#DK-900b-2-ii) (#DK-900b-2-iii)
