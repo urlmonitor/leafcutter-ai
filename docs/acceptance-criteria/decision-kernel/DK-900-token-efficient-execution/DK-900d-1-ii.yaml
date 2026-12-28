@@ -1,0 +1,402 @@
+id: DK-900d-1-ii
+title: A business-analyst assignment without a flow is answered from the request, its parent and the parent's stored
+  children
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a business-analyst assignment that names a stored parent L1 and none of flow, nodes
+    and mock data,
+  When the assignment runs,
+  Then the role is asked with the request, the parent's title and criteria, every stored requirement below the parent, and every stored requirement the request names by id,
+  And each requirement of the answer is proposed as one draft record with an id no stored record has: directly below the parent as an L2, or as an L3 below a new L2 or a stored L2 of that parent that is not done,
+  And each proposed record is linked to the requirement above it in both directions, names the stored requirements it repairs or overlaps in its notes, and carries no flow, dataset or product-truth link,
+  And an answer that holds no requirement, places one anywhere else, or names a related requirement it was not supplied is refused, and no file is written,
+  And an assignment that names only one or two of flow, nodes and mock data is refused before the role is asked,
+  And an assignment that names flow, nodes and mock data is asked, checked and proposed exactly as before.
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: Levels, parent and child links and the limit of five L2 children per L1.
+  - path: templates/agents/business-analyst.md
+    relationship: describes
+    status: exists
+    relevance: 'Step 8 of the role: without a product-truth flow it decomposes the request normally.'
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/standalone_agent/ba/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/ba_family.py
+    state: existing
+  - path: kernel/standalone_agent/schemas.py
+    state: existing
+  - path: kernel/standalone_agent/invocation.py
+    state: existing
+  - path: kernel/standalone_agent/output.py
+    state: existing
+  - path: kernel/standalone_agent/parent_lookup.py
+    state: existing
+  - path: kernel/standalone_agent/providers.py
+    state: existing
+  - path: kernel/standalone_agent/ba/claude.py
+    state: existing
+  - path: kernel/standalone_agent/ba/scripted.py
+    state: existing
+  - path: kernel/standalone_agent/errors.py
+    state: existing
+  - path: kernel/standalone_agent/read_budget.py
+    state: existing
+  - path: unit_tests/standalone_agent/conftest.py
+    state: existing
+  - path: unit_tests/standalone_agent/_graph_support.py
+    state: existing
+it_requirements:
+  - 'Files to change: ba/claude.py, ba/records.py, ba/scripted.py, families/ba_family.py, schemas.py, invocation.py,
+    output.py, parent_lookup.py, providers.py. Declared only to be read, leave them out of the answer: errors.py,
+    read_budget.py. Make no new module: a new kernel file is shipped only when config/package_boundary.json lists
+    it, and this build may change .py files only. The two files below unit_tests/standalone_agent/ are helpers for
+    the test writer.'
+  - 'schemas.py: the two JSON schemas cli-assignment and ba-input require flow, nodes and mock_data and allow no
+    other fields; they are .json files this build may not change. validate_against(...) derives the flow-less contract
+    from the installed schema: for these two names, when the payload is a dict that holds none of the three fields,
+    validate against a copy of the schema without these three in ''required'' and in ''properties''. With one or
+    two of them present the unchanged schema applies and refuses. Publish the field names as FLOW_FIELDS. Everything
+    else (parent, role, goal, role_policy, limits, additionalProperties false) stays enforced.'
+  - 'parent_lookup.py: a frozen dataclass RequestDetail(parent: ParentMeta, children: dict id to record, named:
+    dict id to record) and load_request(workspace, parent_id, goal, read_roots, ledger), which calls load_parent_meta
+    and reads id, level, title, work_status and criteria of the records <parent>-* and of every requirement id found
+    in the goal. An id that is not stored is left out, never an error; each read is charged to the ledger.'
+  - 'ba/claude.py: a second frame, request_prompt(context, detail) -> (frame, evidence) and author_request(context,
+    detail) -> (proposals, usage), beside prompt and author. ba/records.py: render_request(entries, detail) -> proposals
+    and check_request_links(records, detail). ba/scripted.py: build_request_proposals(detail) -> proposals.'
+  - 'Reply contract, named in the frame: one JSON object with the key ''criteria'', a nonempty list; each entry
+    has exactly key, under, title, given, when, then, relates_to. key is the entry''s own short name, unique in
+    the answer. under is '''' (new L2 below the parent), the id of a stored L2 child of the parent whose work_status
+    is not done, or the key of an earlier entry that is itself an L2. relates_to is a list, possibly empty, of ids
+    from the parent, its children and the named records. Clauses are nonempty single lines of at most 2000 characters,
+    as in ba/claude.py. The frame also says: do not repeat a stored requirement, respect the number of requirements
+    the request allows, follow a ''## parent_room'' section of the goal, and change the previous draft when the
+    goal has a ''## feedback'' or ''## check_findings'' section.'
+  - 'Ids are made in code, never by the model: a new L2 continues after ParentMeta.last_child; a new L3 continues
+    after the highest roman suffix stored or already made below its L2 (at least i to xx; past that refuse the output,
+    never reuse an id). A stored L2 that is done takes no new child: the commit check for done proof refuses a done
+    requirement with an open child, and this role may not change stored records.'
+  - The drafts of a revising step are set apart with set_drafts_apart as in ba/claude.py. The live call is run_installed_role,
+    given everything author gives it, the context's model (context.model) included.
+  - 'ba/records.py: split the fields every record shares out of _base_record, so the record of a flow node keeps
+    the same keys, order and values it has now, and add a function for the flow-less record: doc_links empty, no
+    product_truth, notes naming relates_to when there are any.'
+  - 'families/ba_family.py: admit, provider_inputs and publish take the flow-less way when the request holds none
+    of schemas.FLOW_FIELDS. The parent is still resolved by load_parent_meta, so its L0 link and registered component
+    stay required. The invocation''s payload is only the parent; the request text reaches the role in the goal.'
+  - 'output.py: write_batch takes an optional check of the links instead of parent, flow and catalog. A batch that
+    brings neither is refused. Schema validation of the written file, exclusive creation and rollback stay the same
+    for both ways.'
+  - 'providers.py: _prompt_text measures the flow-less prompt too, so the allowance stays enforced before the call;
+    the ba entry of _FAMILIES keeps its name and takes both kinds of inputs.'
+  - 'The scripted answer, used without a model: one requirement, below the parent''s first stored L2 that is not
+    done if it has one, else directly below the parent. Its text is derived from the parent''s title.'
+  - 'The role writes new records only. covered_by of a new L2 names its new L3 here; covered_by of a stored requirement
+    (the parent L1 or a stored L2) is completed by the planning run''s rule check before the save, as for requirements
+    made from a flow.'
+  - The existing lint loop (ba_lint) keeps working for flow assignments only; it is not extended here.
+test_intent:
+  - clause: the role is asked with the request, the parent's title and criteria, every stored requirement below
+      the parent, and every stored requirement the request names by id
+    needs_test: true
+    reason: Without the stored children the role repeats them; without the named records it cannot say what it repairs.
+  - clause: 'each requirement of the answer is proposed as one draft record with an id no stored record has: directly
+      below the parent as an L2, or as an L3 below a new L2 or a stored L2 of that parent that is not done'
+    needs_test: true
+    reason: A wrong or reused id overwrites or orphans a stored requirement.
+  - clause: each proposed record is linked to the requirement above it in both directions, names the stored requirements
+      it repairs or overlaps in its notes, and carries no flow, dataset or product-truth link
+    needs_test: true
+    reason: A one-way link or an invented flow link is refused later by the store checks, after the model was paid.
+  - clause: an answer that holds no requirement, places one anywhere else, or names a related requirement it was
+      not supplied is refused, and no file is written
+    needs_test: true
+    reason: Without a flow nothing else limits where a requirement may be put.
+  - clause: an assignment that names only one or two of flow, nodes and mock data is refused before the role is
+      asked
+    needs_test: true
+    reason: A half-filled flow assignment must not silently count as one without a flow.
+  - clause: an assignment that names flow, nodes and mock data is asked, checked and proposed exactly as before
+    needs_test: true
+    reason: Requests with a flow keep their node coverage and source checks.
+delivers_to:
+  agent: python-coder
+  ac_id: DK-900d-1-iii
+  contract: An assignment with only a parent, no flow, nodes or mock data, is a valid business-analyst assignment.
+expects_from:
+  ac_id: DK-900d-1
+  contract: The planning run asks each authoring role through one standalone assignment.
+origin_agent: business-analyst
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Since pull request 1685 (DK-900b-2-ii, model size per step) LiveContext carries the model and
+  run_installed_role takes it.
+  Why: the role text (business-analyst, step 8) treats a flow as an additional input. Only the
+  standalone adapter made it compulsory.
+  Open afterwards, not part of this requirement: the two assignment schema files still list the
+  flow fields as required; the code derives the flow-less contract from them. Writing the either/or
+  into the .json files needs another way than the build run, which takes .py files only.
+  The fixture workspace is eval/standalone-agent/consumer: component ux-prototyping, L0 UXP-920,
+  L1 UXP-920a without stored children.
+test_spec:
+  - name: test_the_role_is_asked_with_request_parent_children_and_named_records
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Give UXP-920a a stored L2 and an L3 below it and store another L1 the goal names by id, one more
+      id in the goal that is not stored. Capture the live call at run_installed_role as used by ba/claude.py (replaced,
+      no model). The evidence JSON holds the goal, title and criteria of UXP-920a, both children, and the named
+      record; the unknown id causes no error. The frame names the seven keys. The call is given the model of the context.
+    proves_clause: the role is asked with the request, the parent's title and criteria, every stored requirement
+      below the parent, and every stored requirement the request names by id
+    code_file: kernel/standalone_agent/ba/claude.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - send the parent without its stored children
+      - leave out the stored requirements the request names
+      - make the call without the model the context asks for
+  - name: test_answers_become_new_l2_and_l3_records_after_the_stored_ones
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Stored: UXP-920a-1 with -i and -iii, UXP-920a-4. The replaced call answers four entries: under
+      '''', under UXP-920a-1, under the first entry''s key, under UXP-920a-1 again. Proposed files are UXP-920a-5
+      (L2), UXP-920a-1-iv, UXP-920a-5-i, UXP-920a-1-v (L3), readiness draft, all valid against the installed store
+      schema.'
+    proves_clause: 'each requirement of the answer is proposed as one draft record with an id no stored record has:
+      directly below the parent as an L2, or as an L3 below a new L2 or a stored L2 of that parent that is not done'
+    code_file: kernel/standalone_agent/ba/records.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - number new requirements from 1 instead of after the stored ones
+      - fill the gap UXP-920a-1-ii instead of continuing after the highest one
+  - name: test_records_are_linked_both_ways_and_carry_no_flow_link
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same answer with relates_to [UXP-920a-1]: depends_on is exactly the record above, covered_by of
+      the new L2 names its new L3, notes name UXP-920a-1, product_truth is absent and doc_links is empty.'
+    proves_clause: each proposed record is linked to the requirement above it in both directions, names the stored
+      requirements it repairs or overlaps in its notes, and carries no flow, dataset or product-truth link
+    code_file: kernel/standalone_agent/ba/records.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - leave covered_by of the new L2 empty
+      - add an empty product-truth entry
+  - name: test_unusable_answers_are_refused_and_write_nothing
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Parametrised over: empty list, unknown under, under a stored L3, under a stored L2 that is done,
+      under a key defined later, duplicate key, relates_to an id that was not supplied, a blank clause, an extra
+      key, no JSON. Each raises OutputRejectedError and the output folder holds no .yaml file.'
+    proves_clause: an answer that holds no requirement, places one anywhere else, or names a related requirement
+      it was not supplied is refused, and no file is written
+    code_file: kernel/standalone_agent/ba/records.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - accept an answer without any requirement
+      - place a requirement below an unknown id under the parent instead of refusing
+      - accept a stored L2 that is done as the place of a new requirement
+  - name: test_a_partly_named_flow_is_refused_before_the_provider
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'For each of the six proper nonempty subsets of flow, nodes and mock_data: AdmissionError, and
+      the counted provider calls stay 0. With none of the three the same assignment is admitted.'
+    proves_clause: an assignment that names only one or two of flow, nodes and mock data is refused before the role
+      is asked
+    code_file: kernel/standalone_agent/schemas.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - drop flow, nodes and mock data from the required fields in every case
+      - treat an assignment without nodes as one without a flow
+  - name: test_an_assignment_with_a_flow_keeps_its_records_and_coverage_check
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'The unchanged fixture assignment (flow fern-and-fig/customer-buys-a-plant): proposed records keep
+      doc_links to the flow and one product_truth entry per node; a batch that lacks one selected node is still
+      refused by write_batch, and so is a batch given neither a flow nor a link check.'
+    proves_clause: an assignment that names flow, nodes and mock data is asked, checked and proposed exactly as
+      before
+    code_file: kernel/standalone_agent/output.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - skip the node coverage check for every assignment
+      - publish a batch that brings neither a flow nor a link check
+  - name: test_the_allowance_counts_the_flowless_prompt
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: run_assignment with an Allowance one token below the measured prompt raises ContextAllowanceExceeded
+      and no author runs; at the measured size it runs.
+    proves_clause: the role is asked with the request, the parent's title and criteria, every stored requirement
+      below the parent, and every stored requirement the request names by id
+    code_file: kernel/standalone_agent/providers.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - skip the allowance for an assignment without a flow
+  - name: test_flowless_assignment_runs_through_the_public_entry
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'run_assignment, the entry the planning run and the CLI use, on the fixture workspace with the
+      assignment minus flow, nodes and mock_data and the scripted provider: completed, one file UXP-920a-1.yaml
+      in the output folder. With a stored UXP-920a-1 the scripted answer is UXP-920a-1-i.'
+    proves_clause: 'each requirement of the answer is proposed as one draft record with an id no stored record has:
+      directly below the parent as an L2, or as an L3 below a new L2 or a stored L2 of that parent that is not done'
+    code_file: kernel/standalone_agent/families/ba_family.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+    must_catch:
+      - keep requiring a flow at admission
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/standalone_agent/ba/records.py
+  - kernel/standalone_agent/ba/scripted.py
+  - kernel/standalone_agent/families/ba_family.py
+  - kernel/standalone_agent/schemas.py
+  - kernel/standalone_agent/invocation.py
+  - kernel/standalone_agent/output.py
+  - kernel/standalone_agent/parent_lookup.py
+  - kernel/standalone_agent/providers.py
+  - unit_tests/standalone_agent/_graph_support.py
+  - unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
+file_findings:
+  - file: kernel/standalone_agent/ba/records.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _base_record builds the fields every record shares together with the flow's.
+    decision: null
+  - file: kernel/standalone_agent/families/ba_family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: admit resolves flow, dataset and parent in one way only.
+    decision: null
+  - file: kernel/standalone_agent/schemas.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: validate_against applies the installed schema, which requires the flow fields.
+    decision: null
+  - file: kernel/standalone_agent/invocation.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: build_invocation puts the four flow fields into the payload.
+    decision: null
+  - file: kernel/standalone_agent/output.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: write_batch always checks the links against a flow.
+    decision: null
+  - file: kernel/standalone_agent/parent_lookup.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reads the parent and its L0; last_child counts L2 only.
+    decision: null
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _prompt_text and _ba unpack the flow inputs.
+    decision: null
+  - file: kernel/standalone_agent/ba/claude.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: prompt and author know only a flow's nodes.
+    decision: null
+  - file: kernel/standalone_agent/ba/scripted.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: build_proposals transposes a flow's scenarios only.
+    decision: null
+  - file: kernel/standalone_agent/errors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The refusal helpers; only read.
+    decision: null
+  - file: kernel/standalone_agent/read_budget.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The read ledger; only read.
+    decision: null
+  - file: unit_tests/standalone_agent/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test fixtures; only read.
+    decision: null
+  - file: unit_tests/standalone_agent/_graph_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test helpers; only read.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/ba/records.py
+  - kernel/standalone_agent/families/ba_family.py
+  - kernel/standalone_agent/schemas.py
+  - kernel/standalone_agent/invocation.py
+  - kernel/standalone_agent/output.py
+  - kernel/standalone_agent/parent_lookup.py
+  - kernel/standalone_agent/providers.py
+  - kernel/standalone_agent/ba/claude.py
+  - kernel/standalone_agent/ba/scripted.py
+  - kernel/standalone_agent/errors.py
+  - kernel/standalone_agent/read_budget.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/_graph_support.py

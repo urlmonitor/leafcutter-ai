@@ -1,0 +1,311 @@
+id: DK-900d-1-iii
+title: A planning request that needs no product-truth artifact runs through without a flow
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run on the behavioral or strategic route whose stages hold no
+    product-truth stage and whose request names no flow,
+  When its stages have been chosen and the business analyst's turn comes for the one feature
+    the run is about,
+  Then the business analyst is asked with that feature alone, without flow, nodes or mock data, and is told how many more L2 the feature takes,
+  And when the feature already holds as many L2 as the limit allows, the run is not stopped for it, the analyst is told that it takes no more, and requirements below a stored L2 that is not done are accepted,
+  And the run goes on through check, approval and save of each remaining stage to its end, as a run with a flow does,
+  And a request that names a stored flow, or for which a new flow is planned, still hands the analyst that flow with its nodes and dataset, and a named flow that is missing, has no dataset or has too many steps still stops the run before an author is paid,
+  And a request for which mock data or a mockup but no flow is planned still stops at the choice of stages with the code analyst_needs_a_flow,
+  And a run that stopped at the choice of stages with that code before this change can be continued: request triage and classification are not paid again.
+depends_on:
+  - DK-900d-1
+  - DK-900d-1-ii
+doc_links:
+  - path: docs/reference/ac-schema.md
+    relationship: describes
+    status: exists
+    relevance: Levels, parent and child links and the limit of five L2 children per L1.
+  - path: templates/agents/business-analyst.md
+    relationship: describes
+    status: exists
+    relevance: 'Step 8 of the role: without a product-truth flow it decomposes the request normally.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/planning/start_steps.py
+    state: existing
+  - path: kernel/graphs/planning/assignments.py
+    state: existing
+  - path: kernel/graphs/planning/preflight.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/planning/routing.py
+    state: existing
+  - path: kernel/graphs/planning/state.py
+    state: existing
+  - path: kernel/graphs/planning/checks/scripts.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/planning_run/_answers.py
+    state: existing
+it_requirements:
+  - 'Files to change: start_steps.py, assignments.py, preflight.py, author_steps.py, all below kernel/graphs/planning/.
+    Declared only to be read: routing.py, state.py and checks/scripts.py; leave them out of the answer. conftest.py,
+    _support.py and _answers.py are helpers for the test writer.'
+  - 'The rule is one function in preflight.py over the chosen stages: does any of them author a product-truth artifact
+    (routing.STAGES[name].truth_need)? Decide by the chosen stages, not by the classification, so a project without
+    a product-truth store, whose stages are left out, is not stopped either.'
+  - 'start_steps._check_analyst stops with analyst_needs_a_flow only when no flow is named, none is planned and
+    another product-truth stage is. assignments._analyst returns only {''parent'': ...} when there is no flow and
+    no product-truth stage. Every other refusal, analyst_takes_one_parent included, stays.'
+  - 'author_steps.author: for the stage ba only, when the step is not already recorded as done and
+    the analyst''s fields hold no flow, add the state key parent_room with one line of
+    text, as feedback and check_findings are added; place it before feedback and proposals, since proposals must
+    stay last. preflight.py makes the text from scripts.tree_limits(env, workspace, [''--room'', parent], node),
+    which returns limit and children: ''<parent> holds <children> of at most <limit> L2 children: at most <free>
+    new entries with an empty under.'' free is never below 0. The limit is never a constant here.'
+  - 'No node, edge or node name of the planning graph changes: the fingerprint of the graph''s shape decides whether
+    a stopped run can be continued.'
+  - The parent of a strategic run is the L1 the product owner's stage saved; that of a behavioral run is triage_parent.
+    Both already come from assignments._parent.
+test_intent:
+  - clause: the business analyst is asked with that feature alone, without flow, nodes or mock data, and is told
+      how many more L2 the feature takes
+    needs_test: true
+    reason: The run stopped here although nothing was missing.
+  - clause: when the feature already holds as many L2 as the limit allows, the run is not stopped for it, the analyst
+      is told that it takes no more, and requirements below a stored L2 that is not done are accepted
+    needs_test: true
+    reason: The first real request had a full feature; a stop there would only move the blocker.
+  - clause: the run goes on through check, approval and save of each remaining stage to its end, as a run with a
+      flow does
+    needs_test: true
+    reason: A later stage that still expects a flow would stop the run after the money was spent.
+  - clause: a request that names a stored flow, or for which a new flow is planned, still hands the analyst that
+      flow with its nodes and dataset, and a named flow that is missing, has no dataset or has too many steps still
+      stops the run before an author is paid
+    needs_test: true
+    reason: Requests with a flow must not lose their checks.
+  - clause: a request for which mock data or a mockup but no flow is planned still stops at the choice of stages
+      with the code analyst_needs_a_flow
+    needs_test: true
+    reason: A dataset without a flow means a journey is missing; that is a real gap in the plan.
+  - clause: 'a run that stopped at the choice of stages with that code before this change can be continued: request
+      triage and classification are not paid again'
+    needs_test: true
+    reason: Two real runs wait in this state.
+delivers_to: null
+expects_from:
+  ac_id: DK-900d-1-ii
+  contract: A business-analyst assignment with only a parent is answered from the request, the parent and its stored
+    children.
+origin_agent: business-analyst
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Open: when the feature is full and every stored L2 is done, no place is left for a requirement. The
+  analyst is then paid once and its answer is refused.
+  Real cases: gr-plan-37006868 (behavioral, parent BO-2900b with five of five L2) and
+  gr-plan-44367959 (strategic, new feature). Both stopped at choose_stages on 2026-12-28.
+  After the merge the install must be rebuilt before they are continued.
+  A named flow whose steps exceed the room still stops; only a request without a flow is sent on
+  to a full feature, because its requirements may go below a stored L2 that is not done.
+test_spec:
+  - name: test_a_behavioral_request_without_a_flow_asks_the_analyst_with_the_parent_and_its_room
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: scenario(route='behavioral', needs=NOTHING), start with flow=None and nodes=(), advance to the
+      gate of ba. The recorded business-analyst assignment holds parent UXP-920a and none of flow, nodes, mock_data;
+      its goal has a '## parent_room' section with 0 of at most 5 and at most 5 new.
+    proves_clause: the business analyst is asked with that feature alone, without flow, nodes or mock data, and
+      is told how many more L2 the feature takes
+    code_file: kernel/graphs/planning/assignments.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - ask the analyst without telling the room under the feature
+  - name: test_a_full_feature_takes_requirements_below_its_stored_l2
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Store and commit five L2 below UXP-920a before the start. The run does not stop at choose_stages;
+      the room line says 5 of at most 5 and at most 0 new; the scripted answer lands as UXP-920a-1-i, passes check_ba
+      and is saved with the back-link in UXP-920a-1.
+    proves_clause: when the feature already holds as many L2 as the limit allows, the run is not stopped for it,
+      the analyst is told that it takes no more, and requirements below a stored L2 that is not done are accepted
+    code_file: kernel/graphs/planning/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - stop the run when the feature already holds the most L2 it may
+      - state the room as limit minus one
+  - name: test_strategic_and_behavioral_runs_without_a_flow_reach_their_end
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Through start_planning_run and resume_planning_run, both routes with needs=NOTHING and no flow,
+      every gate approved: completed; the gates are po (strategic only), ba, itpo, test_design; the strategic analyst''s
+      parent is the L1 the po stage saved; the final records are approved and committed and hold no product_truth;
+      no product-truth file was committed.'
+    proves_clause: the run goes on through check, approval and save of each remaining stage to its end, as a run
+      with a flow does
+    code_file: kernel/graphs/planning/start_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - let only the behavioral route through
+  - name: test_requests_with_a_flow_keep_flow_nodes_dataset_and_stops
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'needs=NOTHING with the fixture flow named: the analyst''s assignment holds flow, nodes and mock_data
+      and its goal no parent_room section. needs=FULL_SET with no named flow: the analyst gets the flow the run
+      saved. A named flow that is not stored stops with flow_not_found and one with more steps than the room with
+      tree_limit_exceeded, both with no author paid.'
+    proves_clause: a request that names a stored flow, or for which a new flow is planned, still hands the analyst
+      that flow with its nodes and dataset, and a named flow that is missing, has no dataset or has too many steps
+      still stops the run before an author is paid
+    code_file: kernel/graphs/planning/assignments.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - ignore a named flow when no product-truth stage is planned
+      - skip the check of a named flow
+  - name: test_mock_data_or_mockup_without_a_flow_still_stops
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'needs (False, True, False), (False, False, True) and (False, True, True) with flow=None: failed
+      at choose_stages with code analyst_needs_a_flow, no author called, nothing committed.'
+    proves_clause: a request for which mock data or a mockup but no flow is planned still stops at the choice of
+      stages with the code analyst_needs_a_flow
+    code_file: kernel/graphs/planning/start_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - remove the stop altogether
+      - decide by the needs_flow flag alone
+  - name: test_a_run_stopped_by_the_old_rule_continues_without_paying_again
+    target_dir: tests/kernel/integration/planning_run/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Replace start_steps._check_analyst for the start by one that always raises preflight.stop(''choose_stages'',
+      ''analyst_needs_a_flow'', ...); restore it and call continue_planning_run: the run waits at the gate of ba,
+      and ac-triage and pt-classifier were each called once in all.'
+    proves_clause: 'a run that stopped at the choice of stages with that code before this change can be continued:
+      request triage and classification are not paid again'
+    code_file: kernel/graphs/planning/start_steps.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+    must_catch:
+      - repeat triage and classification when continuing
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/planning/start_steps.py
+  - kernel/graphs/planning/assignments.py
+  - kernel/graphs/planning/preflight.py
+  - kernel/graphs/planning/author_steps.py
+  - kernel/graphs/planning/routing.py
+  - kernel/graphs/planning/state.py
+  - kernel/graphs/planning/checks/scripts.py
+  - tests/kernel/integration/planning_run/_support.py
+  - tests/kernel/integration/planning_run/_answers.py
+  - tests/kernel/integration/planning_run/test_dk_900d_1_routes.py
+file_findings:
+  - file: kernel/graphs/planning/start_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _check_analyst stops every plan without a flow.
+    decision: null
+  - file: kernel/graphs/planning/assignments.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _analyst repeats that stop at author_ba.
+    decision: null
+  - file: kernel/graphs/planning/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Holds the flow checks and asks tree_limits for the room.
+    decision: null
+  - file: kernel/graphs/planning/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Builds the state keys the author's goal is made of.
+    decision: null
+  - file: kernel/graphs/planning/routing.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: STAGES[name].truth_need marks a product-truth stage; only read.
+    decision: null
+  - file: kernel/graphs/planning/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The run state's keys; only read.
+    decision: null
+  - file: kernel/graphs/planning/checks/scripts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: tree_limits answers limit and children; only read.
+    decision: null
+  - file: tests/kernel/integration/planning_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test fixtures; only read.
+    decision: null
+  - file: tests/kernel/integration/planning_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test helpers; only read.
+    decision: null
+  - file: tests/kernel/integration/planning_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Recorded answers; only read.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/planning/start_steps.py
+  - kernel/graphs/planning/assignments.py
+  - kernel/graphs/planning/preflight.py
+  - kernel/graphs/planning/author_steps.py
+  - kernel/graphs/planning/routing.py
+  - kernel/graphs/planning/state.py
+  - kernel/graphs/planning/checks/scripts.py
+  - tests/kernel/integration/planning_run/conftest.py
+  - tests/kernel/integration/planning_run/_support.py
+  - tests/kernel/integration/planning_run/_answers.py
