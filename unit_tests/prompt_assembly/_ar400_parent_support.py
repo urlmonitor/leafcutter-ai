@@ -42,6 +42,7 @@ from _ar_300ad_support import (  # noqa: E402
     verdict_for,
 )
 from _ar_300c_support import compiled_agent_roots, output_root_name  # noqa: E402
+import skill_access  # noqa: E402
 from skill_ref_recognition import recognise  # noqa: E402
 from template_compiler import parse_frontmatter  # noqa: E402
 
@@ -77,6 +78,9 @@ def delivery_verdict(layout) -> tuple[dict, int]:
     platform root of ``layout``, and the number of prompts it was expected to inspect."""
     roots = layout_roots(Path(layout))
     expected = len(source_templates()) * len(roots)
+    # The shared layout is always built with graph access (GRAPH_ACCESS in _shared_layout_producer), so every
+    # grant is expected; an earlier in-process build must not decide that (KM-400g-5).
+    skill_access.reset()
     verdict = verdict_for(real_declarations(), roots, expected=expected, known=installed_skill_ids(REPO))
     return verdict, expected
 
