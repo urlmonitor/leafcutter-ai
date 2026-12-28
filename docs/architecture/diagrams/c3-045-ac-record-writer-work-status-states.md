@@ -7,7 +7,7 @@ diagram_type: state
 status: draft
 parent: docs/architecture/components/phantom-done-prevention.md
 created: 2026-12-23
-last_updated: 2026-12-23
+last_updated: 2026-12-28
 source_ticket: null
 components:
   - ac_store
@@ -95,13 +95,13 @@ the state it came from.
 
 | Step | What the writer does | Code |
 |---|---|---|
-| Trigger | The candidate record loads `work_status: done` and the current record does not | `_ac_record_done.needs_verdict` (`_ac_record_done.py:63-65`), called in `ac_record._verdict_before_lock` (`ac_record.py:277`) |
-| Verdict, before the lock | Snapshots the target and its `covered_by` closure, finds the test root by walking up for `.git`, and asks the oracle in a scrubbed child process | `_ac_record_done.prepare` (`_ac_record_done.py:180-191`), `obtain_verdict` (`:136-146`), `oracle_child_main` calling `done_proof.verify_done_eligible` (`:214`) |
+| Trigger | The candidate record loads `work_status: done` and the current record does not | `_ac_record_done.needs_verdict` (`_ac_record_done.py:63-65`), called in `ac_record._verdict_before_lock` |
+| Verdict, before the lock | Snapshots the target and its `covered_by` closure, finds the test root by walking up for `.git`, and asks the oracle in a scrubbed child process | `_ac_record_done.prepare` (`_ac_record_done.py:180-191`), `obtain_verdict` (`:136-146`), `oracle_child_main` calling `done_proof.verify_done_eligible` |
 | Composite rule | Inside the verdict: a record with unfinished `covered_by` children gets `eligible: false` and names them in `unfinished_children` | `_done_proof_composite._verify_composite_eligible`, reached from `done_proof.verify_done_eligible` |
 | Refusal | `eligible` is false, or the verdict cannot be obtained: `refused_done_proof` with the verdict's reason | `_ac_record_done.py:189-190`; test tree not found `:184-186`; oracle error, timeout or malformed answer `_unavailable` (`:115-116`, `:119-133`) |
-| Recheck, under the lock | A record in the snapshot changed after the verdict: `refused_changed_after_read` | `_ac_record_done.recheck` (`:194-200`), called by `ac_record._gate_under_lock` (`ac_record.py:285-287`) |
-| No verdict held | The record became a done candidate only after the first read: `refused_changed_after_read` | `ac_record._require_gate` (`ac_record.py:290-294`) |
-| Landing | Only then is the record swapped in. The answer carries the verdict | `guard.swap_in` (`ac_record.py:312`), verdict in the answer (`ac_record.py:315`) |
+| Recheck, under the lock | A record in the snapshot changed after the verdict: `refused_changed_after_read` | `_ac_record_done.recheck` (`:194-200`), called by `ac_record._gate_under_lock` |
+| No verdict held | The record became a done candidate only after the first read: `refused_changed_after_read` | `ac_record._require_gate` |
+| Landing | Only then is the record swapped in. The answer carries the verdict | `guard.swap_in` and the verdict in the answer, both in `ac_record._change_locked` |
 
 Every refusal is raised before `guard.swap_in`, so the file stays byte-identical and the
 state stays where it was. The protected-fields list marks `work_status: done` as
@@ -121,10 +121,10 @@ through `_fl_lifecycle._update_ac_work_status` and `mark_ac_done.py` through its
 
 | From | To | Guard | Callers after migration | Code that allows or guards it | Proven by |
 |---|---|---|---|---|---|
-| todo | in_progress | none | fast lane claim (`claim_build_set`); `mark_ac_done` when the writer refuses `done` on a composite with unfinished children (finalize, build-ac, ac-fulfillment-gate) | `needs_verdict` is false, so `_verdict_before_lock` returns `None` (`ac_record.py:277-278`) and `_require_gate` passes (`:292`) | `test_acs_1800e_1_i.py::test_todo_to_in_progress_and_back_land_with_the_oracle_rigged_to_fail`, `::test_the_oracle_was_not_called_for_non_done_transitions` |
+| todo | in_progress | none | fast lane claim (`claim_build_set`); `mark_ac_done` when the writer refuses `done` on a composite with unfinished children (finalize, build-ac, ac-fulfillment-gate) | `needs_verdict` is false, so `ac_record._verdict_before_lock` returns `None` and `ac_record._require_gate` passes | `test_acs_1800e_1_i.py::test_todo_to_in_progress_and_back_land_with_the_oracle_rigged_to_fail`, `::test_the_oracle_was_not_called_for_non_done_transitions` |
 | in_progress | todo | none | fast lane release (`release_claim`) | as above | the same two tests |
-| todo | done | writer's own passing verdict | finalize close step, build-ac agent, ac-fulfillment-gate agent, all through `mark_ac_done.py` | `_verdict_before_lock` → `prepare` (`ac_record.py:282`), `recheck` (`:287`) | `test_acs_1800e_1.py::test_passing_verdict_writes_done_and_work_status_loads_done`; `test_acs_1800e_2.py::test_passing_tagged_test_lets_the_same_request_land`; `test_acs_1800e_4.py::test_proven_child_done_lands_for_the_child`, `::test_composite_lands_once_both_children_are_done_and_proven` |
-| todo | todo (refused) | guard fails | the same callers | `Refusal("refused_done_proof")` (`_ac_record_done.py:190`) or `refused_changed_after_read` (`:199`, `ac_record.py:293`) | `test_acs_1800e_1.py::test_done_request_consults_the_real_oracle_at_write_time_with_the_store_and_test_root_check_done_proof_uses`, `::test_record_is_byte_identical_after_every_spelling_request`; `test_acs_1800e_2.py::test_each_unavailable_or_failing_verdict_state_is_refused_naming_the_state`, `::test_record_is_byte_identical_after_each_of_the_four_refusals`; `test_acs_1800e_4.py::test_composite_with_an_unfinished_child_is_refused_naming_that_child`, `::test_parent_file_is_byte_identical_after_the_refusal` |
+| todo | done | writer's own passing verdict | finalize close step, build-ac agent, ac-fulfillment-gate agent, all through `mark_ac_done.py` | `ac_record._verdict_before_lock` → `prepare`; `ac_record._gate_under_lock` → `recheck` | `test_acs_1800e_1.py::test_passing_verdict_writes_done_and_work_status_loads_done`; `test_acs_1800e_2.py::test_passing_tagged_test_lets_the_same_request_land`; `test_acs_1800e_4.py::test_proven_child_done_lands_for_the_child`, `::test_composite_lands_once_both_children_are_done_and_proven` |
+| todo | todo (refused) | guard fails | the same callers | `Refusal("refused_done_proof")` (`_ac_record_done.py:190`) or `refused_changed_after_read` (`:199`, `ac_record._require_gate`) | `test_acs_1800e_1.py::test_done_request_consults_the_real_oracle_at_write_time_with_the_store_and_test_root_check_done_proof_uses`, `::test_record_is_byte_identical_after_every_spelling_request`; `test_acs_1800e_2.py::test_each_unavailable_or_failing_verdict_state_is_refused_naming_the_state`, `::test_record_is_byte_identical_after_each_of_the_four_refusals`; `test_acs_1800e_4.py::test_composite_with_an_unfinished_child_is_refused_naming_that_child`, `::test_parent_file_is_byte_identical_after_the_refusal` |
 | in_progress | done | writer's own passing verdict | fast lane mark-done (`mark_done_built_acs`, after the lane's own green gate); finalize, build-ac, ac-fulfillment-gate through `mark_ac_done.py` | the same path as todo → done: `needs_verdict` reads only "candidate is done, current is not" | no test starts from in_progress; the guard path is the same code as todo → done |
 | in_progress | in_progress (refused) | guard fails | the same callers | as todo (refused) | no test starts from in_progress |
 | done | todo | none | no migrated caller; a direct `set-field` call, such as a demotion (TQ-400b) | `needs_verdict` is false because the candidate is not `done` (`_ac_record_done.py:65`) | `test_acs_1800e_1_i.py::test_demotion_from_done_to_todo_lands_without_an_oracle_call`, `::test_demotion_does_not_start_the_oracle` |
@@ -133,7 +133,7 @@ through `_fl_lifecycle._update_ac_work_status` and `mark_ac_done.py` through its
 **Not drawn as arrows.** Asking for the value a record already holds (for example `done`
 on a `done` record) answers `already_set`, writes nothing and asks no oracle: `needs_verdict`
 is false because the current value is already `done` (`_ac_record_done.py:65`), and
-`_change_locked` answers before any write (`ac_record.py:308-309`). A value outside the
+`ac_record._change_locked` answers before any write. A value outside the
 schema enum (`config/ac_store_schema.json`, `work_status`: `not_started`, `todo`,
 `in_progress`, `done`, or null) is refused as `refused_value_not_allowed` before the done
 gate runs.
@@ -188,5 +188,7 @@ DECISION HISTORY
   _require_gate, _change_locked), not from the AC text. The callers on each
   arrow are the post-migration ones named by ACS-1800g-1 and ACS-1800g-1-i,
   which are not built yet; the prose says so.
+- 2026-12-28 [reference-author, ACS-1800f-2 follow-up]: line references into
+  ac_record.py shifted; they now name the function instead.
 ====================================================================
 -->
