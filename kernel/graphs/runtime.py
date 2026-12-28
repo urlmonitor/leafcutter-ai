@@ -3,7 +3,7 @@ MODULE: kernel.graphs.runtime
 GOAL: The one route-graph runtime: open a run with its checkpoint, record its workspaces and
     step runs, run its model and code steps and total its usage.
 BUSINESS CONTEXT: BO-4600f-3. A workspace the maker has cleared can only be named later if the
-    run recorded it when it got it.
+    run recorded it when it was started in it.
 ARCHITECTURE: Writes run.json through RunStorePort. Branch and folder are taken from the maker's
     answer and are never rebuilt from the slug. run_model_step is implemented in
     kernel.graphs.model_step and re-exported here; importing this module loads no LangGraph
@@ -26,7 +26,9 @@ from kernel.contracts.base import new_id, utc_now
 from kernel.contracts.capability import Usage
 from kernel.contracts.enums import RunStatus
 from kernel.graphs.model_step import ModelStep, StepSettings, run_model_step
+from kernel.graphs import run_workspaces
 from kernel.graphs.record_fields import started_change
+from kernel.graphs.resuming import workspace as run_folder
 from kernel.graphs.run_list import tracking
 from kernel.observability import call_record
 from kernel.observability import run_usage as usage_records
@@ -44,8 +46,8 @@ from kernel.persistence.base import (
 
 __all__ = [
     "CodeStepAnswer", "MakerAnswerNotOk", "RunRecordContended", "completed_step", "open_run",
-    "open_run_checkpoint", "record_step", "record_workspace", "run_code_step", "run_model_step",
-    "run_model_step_once", "run_usage", "set_run_status",
+    "open_run_checkpoint", "record_started_workspace", "record_step", "record_workspace",
+    "run_code_step", "run_model_step", "run_model_step_once", "run_usage", "set_run_status",
 ]
 
 logger = logging.getLogger(__name__)
@@ -106,6 +108,37 @@ def _change_run(
     raise RunRecordContended(run_id)
 
 
+def record_started_workspace(
+    run_store: RunStorePort, run_id: str, install_root: Path, folder: Path,
+) -> None:
+    """Record the workspace a run was started in; a start never fails over it.
+
+    A subfolder stands for the workspace it lies in. A run without a branch of its own first gets the one the folder is on. The maker's answer
+    names the branch the workspace was made for, which can be an older one.
+
+    Args:
+        run_store: The run store holding the run.
+        run_id: The run that was just opened.
+        install_root: The deployed .leafcutter install root.
+        folder: The folder the run was started in.
+    """
+    branch = None
+    try:
+        folder = run_folder.top_of(folder)
+        branch = run_folder.branch_of(folder) or None
+    except run_folder.WorkspaceUnavailable as exc:
+        logger.warning("run %s: git cannot say where it works: %s", run_id, exc)
+    answer = run_workspaces.locate(install_root, folder)
+    if answer is None:
+        return
+    try:
+        _change_run(run_store, run_id, lambda record: {"branch": record.branch or branch})
+        record_workspace(run_store, run_id, answer)
+    except (OSError, ValueError, LookupError, RunRecordContended) as exc:
+        logger.warning("run %s: workspace %s is not recorded: %s: %s",
+                       run_id, folder, type(exc).__name__, exc)
+
+
 def open_run(
     run_store: RunStorePort, run_id: str, *, run_kind: str, name: str | None,
     branch: str | None = None, ac_ids: list[str] | None = None,
@@ -120,7 +153,7 @@ def open_run(
         run_id: The run's id.
         run_kind: The route's run kind.
         name: What the run is called in the run list.
-        branch: The branch the run works on, for a run that records no workspace.
+        branch: The branch the run works on, where the route knows it at the start.
         ac_ids: The criteria the run is started for; None while they are not known.
 
     Returns:
@@ -342,4 +375,5 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # - 2026-12-24 23:00 [python-coder]: Re-exports run_model_step. (#DK-900b-2)
 # - 2026-12-24 [python-coder]: Workspaces are recorded from the maker's answer. (#BO-4600f-3)
 # - 2026-12-25 [python-coder]: Criteria ids and step statuses are recorded. (#BO-4600f-2)
+# - 2026-12-27 [python-coder]: A run records the workspace it is started in. (#BO-4600f-3)
 # ====================================================================

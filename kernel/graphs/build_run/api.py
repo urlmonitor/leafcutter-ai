@@ -83,6 +83,7 @@ def start_build_run(
             raise BuildRefused(message)
         runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=request.ac_id,
                          ac_ids=[request.ac_id])
+        runtime.record_started_workspace(env.store, env.run_id, install_root, root)
         record_route(env.store, env.run_id, "build-feature")
         with refused_when_cancelled(BuildRefused):
             runtime.set_run_status(env.store, env.run_id, RunStatus.RUNNING, "started")
@@ -283,4 +284,5 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 # - 2026-12-26 [python-coder]: The number of the run's pull request comes from the state.
 #   (#DK-900b-1-i)
 # - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
+# - 2026-12-27 [python-coder]: A start records its workspace. (#BO-4600f-3)
 # ====================================================================

@@ -1,6 +1,8 @@
 /**
  * Why a run failed (BO-4600g-3-ii): step, cause, provider, remedy and whether it
  * can be restarted, as the run command says. It offers no restart.
+ * The step is named as the step list names it, also when the recorded node is
+ * an internal name that is no step id.
  */
 import * as React from "react";
 import type { RunFailure, RunStep } from "@/lib/data/runs";
@@ -19,9 +21,17 @@ function Term({ name, children }: { name: string; children: React.ReactNode }) {
   );
 }
 
+/** The step of the recorded node; else the failed step the list shows, the current one if several. */
+function failedStep(node: string | null, steps: RunStep[]): RunStep | undefined {
+  const named = steps.find((step) => step.id === node);
+  if (named) return named;
+  const failed = steps.filter((step) => step.status === "failed");
+  return failed.length === 1 ? failed[0] : failed.find((step) => step.current);
+}
+
 export function RunFailureBlock({ failure, steps }: { failure: RunFailure; steps: RunStep[] | null }) {
   const { node, code, kind, provider, remedy } = failure;
-  const label = steps?.find((step) => step.id === node)?.label;
+  const label = steps ? failedStep(node, steps)?.label : undefined;
   const cause = code ?? kind;
   return (
     <section aria-label="Failure" className="rounded-xl border border-destructive/40 bg-destructive/10 p-5">

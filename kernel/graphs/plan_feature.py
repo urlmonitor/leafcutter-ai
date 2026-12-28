@@ -88,6 +88,7 @@ def start_planning_run(
             raise PlanningRefused(message)
         runtime.open_run(env.store, env.run_id, run_kind=_RUN_KIND, name=run_name(request.text),
                          branch=branch)
+        runtime.record_started_workspace(env.store, env.run_id, install_root, root)
         record_route(env.store, env.run_id, "plan-feature")
         return drive(env, {
             "request": request.text, "component": request.component, "flow": request.flow,
@@ -230,4 +231,5 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 # - 2026-12-25 [python-coder]: Uses the shared run lock. (#DK-900f-1)
 # - 2026-12-26 [python-coder]: A start records the route fingerprint. (#DK-900f-2)
 # - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
+# - 2026-12-27 [python-coder]: A start records its workspace. (#BO-4600f-3)
 # ====================================================================

@@ -193,7 +193,7 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
     fields: dict[str, Any] = {
         "name": record.name or record.run_id, "run_kind": record.run_kind,
         "started_at": run_facts.iso(record.created_at),
-        "branch": first_branch(workspaces) or record.branch, "workspaces": workspaces,
+        "branch": record.branch or first_branch(workspaces), "workspaces": workspaces,
         "failure": view.failure_flag(record)}
     if not facts.is_decision:
         state = _state_of(record)
@@ -369,6 +369,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 #   the one-run store shared with kernel.graphs.following. (#DK-900e-3) (#DK-900e-5)
 # - 2026-12-24 [python-coder]: The location query is asked as a process; no kernel module loads
 #   code dynamically. (#DK-900e-2)
+# - 2026-12-27 [python-coder]: The run's own branch stands before a workspace's. (#BO-4600f-3)
 # - 2026-12-25 [python-coder]: answer, submit and cancel entries; a decision run names no
 #   answer place. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: The `run` entry, the host-CLI markers, the Atlas arguments and
