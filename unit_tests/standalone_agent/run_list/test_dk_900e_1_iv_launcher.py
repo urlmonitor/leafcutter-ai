@@ -34,8 +34,10 @@ def test_the_installed_list_restarts_interrupted_watching_and_the_run_is_woken(i
     saved = installed.run_dir() / "watch.json"
     watch.until(lambda: saved.is_file() and json.loads(saved.read_text("utf-8")).get(
         "last_look_at"), "a first look")
+    lock = installed.run_dir() / watch.watcher().LOCK_FILE
+    assert watch.held(lock), "the watcher that will be killed does not hold its lock"
     installed.kill()
-    assert not watch.held(installed.run_dir() / "watch.lock")
+    assert not watch.held(lock)
     last_look = json.loads(saved.read_text("utf-8"))["last_look_at"]
     installed.show(6)
 

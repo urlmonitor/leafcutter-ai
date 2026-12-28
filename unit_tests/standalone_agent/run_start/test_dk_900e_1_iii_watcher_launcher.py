@@ -29,8 +29,9 @@ def test_the_started_run_gets_a_watcher_from_its_own_process_that_wakes_it(insta
 
     installed.start()
 
-    watch.until(lambda: watch.held(installed.run_dir() / "watch.lock"),
-                "a watcher left behind by the run's process (it holds watch.lock)")
+    lock = installed.run_dir() / watch.watcher().LOCK_FILE
+    watch.until(lambda: watch.held(lock),
+                f"a watcher left behind by the run's process (it holds {lock.name})")
     assert installed.wakes() == []
     installed.show(6)
     watch.until(installed.wakes, "the watcher to wake the run")

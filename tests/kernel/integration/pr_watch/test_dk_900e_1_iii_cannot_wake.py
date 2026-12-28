@@ -97,7 +97,7 @@ def test_a_wake_up_that_fails_before_the_run_is_taken_up_is_recorded(waiting, ch
 
 
 @pytest.mark.skipif(sys.platform == "win32",
-                    reason="Windows refuses to delete a folder whose watch.lock is open")
+                    reason="Windows refuses to delete a folder whose watch-2.lock is open")
 def test_a_run_folder_deleted_during_a_look_is_not_made_again(waiting, monkeypatch):
     # covers: DK-900e-1-iii
     # angle: boundary

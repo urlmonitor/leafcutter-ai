@@ -12,7 +12,7 @@ kernel/graphs/pr_watch/watcher.py   (importable without LangGraph)
                                      between two looks, with the interval, and for nothing else
     start_watching(run_id, *, install_root, interval_seconds=None, call_timeout_seconds=None)
                                      the one detached start
-    <run>/watch.lock, <run>/watch.json (last_look_at, ...), <run>/watch.log
+    <run>/watch-2.lock, <run>/watch.json (last_look_at, ...), <run>/watch.log
 """
 
 from __future__ import annotations

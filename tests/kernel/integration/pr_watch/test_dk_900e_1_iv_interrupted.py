@@ -45,7 +45,7 @@ def test_list_and_status_say_interrupted_since_the_last_look_and_started_again(
             watch["not_watched_reason"]) == (True, True, True, None), watch
     assert datetime.fromisoformat(watch["last_look_at"]) == datetime.fromisoformat(AT_1405)
     assert waiting.run_bytes() == before
-    sup.until(waiting.held, "the started watching to hold watch.lock")
+    sup.until(waiting.held, "the started watching to hold watch-2.lock")
 
 
 @pytest.mark.parametrize("saved", [None, "{damaged"], ids=["no-watch-json", "damaged"])
