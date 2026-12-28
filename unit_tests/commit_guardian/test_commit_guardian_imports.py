@@ -105,6 +105,15 @@ def _import_module_from_dir(module_name: str, directory: Path):
             sys.path.remove(dir_str)
 
 
+def _load_fresh_validators(case: unittest.TestCase):
+    """Load a fresh diagram_type_validators; *case* cleanup restores the old entry."""
+    name = "diagram_type_validators"
+    previous = sys.modules.pop(name, None)
+    if previous is not None:
+        case.addCleanup(sys.modules.__setitem__, name, previous)
+    return _import_module_from_dir(name, _SCRIPTS_COMMIT_GUARDIAN)
+
+
 def _collect_modules(directory: Path) -> list[Path]:
     """Return sorted list of check_*.py and *_validators.py in *directory*.
 
@@ -226,15 +235,8 @@ class TestDiagramTypeValidatorsImportable(unittest.TestCase):
     """
 
     def _load_mod(self):
-        """Load diagram_type_validators from scripts/commit_guardian/.
-
-        Returns:
-            The loaded module.
-        """
-        mod_name = "diagram_type_validators"
-        # Clear any cached version to avoid cross-test interference.
-        sys.modules.pop(mod_name, None)
-        return _import_module_from_dir(mod_name, _SCRIPTS_COMMIT_GUARDIAN)
+        """Load diagram_type_validators from scripts/commit_guardian/."""
+        return _load_fresh_validators(self)
 
     def test_diagram_type_validators_file_exists(self) -> None:
         """diagram_type_validators.py must exist in scripts/commit_guardian/.
@@ -329,9 +331,7 @@ class TestGE105CanonicalEnumValuesAccepted(unittest.TestCase):
 
     def _load_mod(self):
         """Load diagram_type_validators for the GE-105 assertions."""
-        mod_name = "diagram_type_validators"
-        sys.modules.pop(mod_name, None)
-        return _import_module_from_dir(mod_name, _SCRIPTS_COMMIT_GUARDIAN)
+        return _load_fresh_validators(self)
 
     def test_data_flow_accepted(self) -> None:
         """GE-105: 'data_flow' must be accepted as a valid diagram_type value."""
@@ -408,9 +408,7 @@ class TestDiagramTypeValidatorsAncestorWalk(unittest.TestCase):
         Returns:
             The loaded module with a cleared cache.
         """
-        mod_name = "diagram_type_validators"
-        sys.modules.pop(mod_name, None)
-        mod = _import_module_from_dir(mod_name, _SCRIPTS_COMMIT_GUARDIAN)
+        mod = _load_fresh_validators(self)
         mod._DIAGRAM_TYPES_CACHE = None
         return mod
 

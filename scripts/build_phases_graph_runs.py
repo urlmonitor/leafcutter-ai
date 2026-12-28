@@ -102,13 +102,17 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/planning/state.py",
     "kernel/graphs/planning/workspace.py",
     "kernel/graphs/pr_watch/__init__.py",
+    "kernel/graphs/pr_watch/block.py",
     "kernel/graphs/pr_watch/gh_call.py",
     "kernel/graphs/pr_watch/pull_request.py",
+    "kernel/graphs/pr_watch/reported.py",
     "kernel/graphs/pr_watch/settings.py",
+    "kernel/graphs/pr_watch/wake.py",
+    "kernel/graphs/pr_watch/watcher.py",
     "kernel/graphs/record_fields.py",
     *(f"kernel/graphs/resuming/{name}.py" for name in (
-        "__init__", "command", "continuation", "fingerprint", "handover", "launch", "liveness",
-        "workspace")),
+        "__init__", "command", "continuation", "failure", "fingerprint", "handover", "launch",
+        "liveness", "workspace")),
     "kernel/graphs/routes.py",
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_facts.py",
@@ -368,3 +372,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-25 [DK-900e-3] Carry the wait and result package. (#DK-900e-3) (#DK-900e-5)
 # 2026-12-26 [DK-900b-1-i] Carry the reading of the pull request. (#DK-900b-1-i)
 # 2026-12-26 [DK-900c-1] Carry the step record and the usage records. (#DK-900c-1)
+# 2026-12-26 [DK-900e-1-iii] Carry the watching of a pull request. (#DK-900e-1-iii)

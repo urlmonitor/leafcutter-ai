@@ -76,11 +76,14 @@ _REQUIRED = {
     "kernel/graphs/record_fields.py",
     # resume, and the run's locks that status and wait read (DK-900f-2).
     *(f"kernel/graphs/resuming/{name}.py" for name in (
-        "__init__", "command", "continuation", "fingerprint", "handover", "launch", "liveness",
-        "workspace")),
+        "__init__", "command", "continuation", "failure", "fingerprint", "handover", "launch",
+        "liveness", "workspace")),
     # Starting a run in its own process (DK-900e-1).
     "kernel/graphs/routes.py",
     "kernel/graphs/worker.py",
+    # The watching of a pull request, which the worker and the run list import (DK-900e-1-iii).
+    *(f"kernel/graphs/pr_watch/{name}.py" for name in (
+        "__init__", "block", "gh_call", "pull_request", "reported", "settings", "wake", "watcher")),
     # Model steps of a route graph and their shipped defaults (DK-900b-2).
     "kernel/graphs/model_step.py",
     "kernel/graphs/model_step_settings.py",
@@ -210,6 +213,7 @@ def deploy_files(
 # install the validators below docs/ so their package root is the install. (#DK-700a-5-x)
 # 2026-12-24 [DK-900e-2-iv] Ship the decision run readers of the run list. (#DK-900e-2-iv)
 # 2026-12-24 [DK-900e-2] Ship the run command (kernel/graphs) and the run store with it. (#DK-900e-2)
+# 2026-12-26 [DK-900e-1-iii] Ship the watching of a pull request with the run command. (#DK-900e-1-iii)
 # 2026-12-21 [DK-700a-2-ii] Require both BA authors and their shared rendering code
 # in each install. A missing provider module must be reported at build time.
 # 2026-12-20 [DK-700e-1] Ship only the contracts and standalone packages.

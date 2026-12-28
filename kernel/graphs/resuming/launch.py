@@ -43,8 +43,8 @@ def starting(run_dir: Path, wait: float = _TAKE_SECONDS + 30) -> Iterator[None]:
         yield
 
 
-def _spawn(command: list[str], log: Path, cwd: Path, **handed: Any) -> subprocess.Popen:
-    """Start the worker so that nothing of the caller's end can reach it.
+def spawn_detached(command: list[str], log: Path, cwd: Path, **handed: Any) -> subprocess.Popen:
+    """Start a process so that nothing of the caller's end can reach it.
 
     Windows: a hidden console of its own (its children then open no window), its own process
     group and, where the caller's job allows it, outside that job. Elsewhere: its own session.
@@ -100,7 +100,7 @@ def launch(command: list[str], run_dir: Path, log_name: str) -> bool:
         except TimeoutError as exc:
             logger.warning("%s: %s", run_dir.name, exc)
             raise liveness.Taken(str(run_dir / liveness.START_CHILD)) from exc
-        process = _spawn(command, run_dir / log_name, run_dir, **passed)
+        process = spawn_detached(command, run_dir / log_name, run_dir, **passed)
     deadline = time.monotonic() + _TAKE_SECONDS
     while pending.exists() and process.poll() is None:
         if time.monotonic() >= deadline:

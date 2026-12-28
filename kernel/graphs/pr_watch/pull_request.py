@@ -81,12 +81,17 @@ class RequiredCheck:
 
 
 @dataclass(frozen=True)
-class _Report:
+class Report:
+    """One check run or commit status of a commit."""
+
     name: str
     #: None for a commit status, which does not say its app.
     app_id: int | None
     is_status: bool
     result: str | None
+    #: The id of a check run; a later run has a higher one.
+    number: int = 0
+    queued: bool = False
 
 
 def ref_of(url: object) -> PullRequestRef:
@@ -244,7 +249,7 @@ class Reader:
             raise PullRequestUnreadable(message) from exc
         return tuple(dict.fromkeys(found))
 
-    def _reports(self, ref: PullRequestRef, sha: str) -> list[_Report]:
+    def reports(self, ref: PullRequestRef, sha: str) -> list[Report]:
         """Every check run (the newest of each) and commit status of one commit."""
         runs = self._pages(ref, f"commits/{sha}/check-runs",
                            lambda answer: _member(answer, "check_runs"))
@@ -252,7 +257,7 @@ class Reader:
                                lambda answer: _member(answer, "statuses"))
         try:
             found = _newest_runs(runs)
-            found += [_Report(_text(item["context"]), None, True,
+            found += [Report(_text(item["context"]), None, True,
                               None if item["state"] == "pending" else _text(item["state"]))
                       for item in statuses]
         except (KeyError, TypeError, AttributeError) as exc:
@@ -275,7 +280,7 @@ class Reader:
         required = self.required_checks(ref, found.base_branch)
         if not required:
             return {}
-        reports = self._reports(ref, found.head_sha)
+        reports = self.reports(ref, found.head_sha)
         results: dict[str, str | None] = {}
         for check in required:
             result = _result_of(check, reports)
@@ -341,15 +346,15 @@ def _protected_checks(info: Any) -> list[RequiredCheck]:
     return found
 
 
-def _newest_runs(runs: list[Any]) -> list[_Report]:
+def _newest_runs(runs: list[Any]) -> list[Report]:
     """The check runs, a re-run (same name, app and suite) replacing the older one."""
-    newest: dict[tuple[str, Any, Any], tuple[int, list[_Report]]] = {}
+    newest: dict[tuple[str, Any, Any], tuple[int, list[Report]]] = {}
     for run in runs:
         app = (run.get("app") or {}).get("id")
         key = (_text(run["name"]), app, (run.get("check_suite") or {}).get("id"))
         number = run.get("id") or 0
         result = _text(run["conclusion"]) if run["status"] == "completed" else None
-        report = _Report(key[0], app, False, result)
+        report = Report(key[0], app, False, result, number, run["status"] == "queued")
         known = newest.get(key)
         if known is None or number > known[0]:
             newest[key] = number, [report]
@@ -371,7 +376,7 @@ def _worst(results: Iterable[str | None]) -> str | None:
     return max((result for result in found if result is not None), key=_severity)
 
 
-def _result_of(check: RequiredCheck, reports: list[_Report]) -> str | None:
+def _result_of(check: RequiredCheck, reports: list[Report]) -> str | None:
     """One required check's result among the reports of its commit."""
     named = [report for report in reports if report.name == check.name]
     if check.app_id is not None:
@@ -387,4 +392,6 @@ def _result_of(check: RequiredCheck, reports: list[_Report]) -> str | None:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-26 [python-coder]: The one reading of a pull request. (#DK-900b-1-i)
+# - 2026-12-26 [python-coder]: The reports of a commit are public, with their id and whether
+#   they are queued. (#DK-900e-1-iii)
 # ====================================================================
