@@ -15,7 +15,7 @@ from time import perf_counter
 from typing import Any
 
 from kernel.contracts.capability import Usage
-from kernel.standalone_agent.ba.claude import LiveContext, set_drafts_apart
+from kernel.standalone_agent.ba.claude import LiveContext, read_answer, set_drafts_apart
 from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.errors import fail_output_rejected
 from kernel.standalone_agent.families.build_case import ProposedFile
@@ -74,10 +74,7 @@ def scripted(profile: RoleProfile, case: PlanningCase) -> tuple[dict[str, Any], 
 
 def _reply(raw: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Parse the live reply's two objects."""
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError):
-        fail_output_rejected("Claude returned invalid JSON")
+    data = read_answer(raw)
     if not isinstance(data, dict) or set(data) != {"output", "contents"}:
         fail_output_rejected("Expected exactly 'output' and 'contents' from Claude")
     if not isinstance(data["output"], dict) or not isinstance(data["contents"], dict):
@@ -131,6 +128,8 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The reply is read by read_answer: one complete object in a fence or
+#   a sentence is taken, a damaged one refused. (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: The call asks for the step's model. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: A revising step is told how to read the drafts' forms. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: A revision's drafts follow the user JSON, unescaped. (#DK-900d-3)

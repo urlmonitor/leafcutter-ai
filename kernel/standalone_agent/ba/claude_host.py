@@ -69,6 +69,8 @@ class CallTrace:
     """What the answer reported, kept when a check refuses the answer."""
     unreported: str | None = None
     """Which usage figures the answer left out; None when it left out none."""
+    answer: str | None = None
+    """The answer text exactly as it came, kept before any check can refuse it."""
 
     def launching(self) -> None:
         """Say that the process is about to be launched."""
@@ -160,6 +162,16 @@ def _measure(stdout: str, elapsed: int, exit_code: int) -> claude_usage.Reading 
     traced = _TRACE.get() is not None
     return claude_usage.read(
         reply, elapsed, absent_cache=None if traced else 0, exit_code=exit_code)
+
+
+def _answer_of(stdout: str) -> str | None:
+    """The "result" text of the CLI's reply; None when the reply has none."""
+    try:
+        reply = json.loads(stdout)
+    except (ValueError, RecursionError):
+        return None
+    text = reply.get("result") if isinstance(reply, dict) else None
+    return text if isinstance(text, str) else None
 
 
 def _keep(trace: CallTrace, reading: claude_usage.Reading | None) -> None:
@@ -317,6 +329,7 @@ def run_claude(
         fail_provider_unavailable(f"Could not run Claude Code ({type(exc).__name__})")
     reading = _measure(ran.stdout, round((monotonic() - start) * 1000), ran.returncode)
     _keep(trace, reading)
+    trace.answer = _answer_of(ran.stdout)
     claude_model.refuse_reported_error(model, ran.stdout)
     if ran.returncode:
         fail_provider_unavailable(f"Claude exited with code {ran.returncode}. Check CLI setup and authentication.")
@@ -330,6 +343,8 @@ def run_claude(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The trace keeps the answer text before any check can refuse it.
+#   (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: A requested model is asked for and no other is accepted. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: The usage is read before any refusal, per model
 #   covering every model (claude_usage), and a traced call is told before the launch. (#DK-900c-1) (#DK-900c-1-i)

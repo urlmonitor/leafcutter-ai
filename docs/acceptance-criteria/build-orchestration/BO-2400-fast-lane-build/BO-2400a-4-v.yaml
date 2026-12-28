@@ -42,6 +42,8 @@ declared_files:
     state: existing
   - path: unit_tests/build_orchestration/_fast_lane_test_support.py
     state: existing
+  - path: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    state: existing
 it_requirements:
   - 'The answer gains one additive key errors, only when a test failed: a list of {nodeid, error, test_line, raised_at,
     signature}. error is cut to 600 characters. signature is the test line plus the first line of the error with paths
@@ -57,6 +59,8 @@ it_requirements:
   - 'Vitest results (.ts, .tsx) get no text in this version.'
   - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/_fast_lane_test_support.py,
     the set-up helpers for the test writer. Files to change: fast_lane.py, _fl_coverage.py and the new _fl_failure_text.py.'
+  - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py,
+    the convention the new test file follows.'
 test_intent:
   - clause: its answer holds, for each failing Python test it names, the error message, the line of the test at which it
       failed and the line at which the error was raised
@@ -113,9 +117,10 @@ test_spec:
       boom'' and holds one plain and one parametrised failing test, each calling boom(tmp_path / ''x.json'') with
       the line ''# covers: BO-93041a-1'' as first line of its body. Call verify_green_and_coverage(ac_ids=[...],
       test_root=test_root, ac_root=tmp_path / ''ac'') and verify_red_baseline with the same three arguments. Read
-      errors with answer.get(''errors'') and assert, never index, so that on the unchanged code the test fails by assertion. Assert: one entry per name in failing_tests (green) and in red (red), ''try 3 found
-      nothing'' in error, ''test_boom.py:<line of the boom call>'' in test_line, ''boom_helper.py:<line of the raise>''
-      in raised_at, len(error) <= 600 with a message of 2000 characters.'
+      errors with answer.get(''errors'') and assert, never index, so that on the unchanged code the test fails by
+      assertion. Assert: one entry per name in failing_tests (green) and in red (red), ''try 3 found nothing'' in
+      error, ''test_boom.py:<line of the boom call>'' in test_line, ''boom_helper.py:<line of the raise>'' in raised_at,
+      len(error) <= 600 with a message of 2000 characters.'
     proves_clause: its answer holds, for each failing Python test it names, the error message, the line of the test
       at which it failed and the line at which the error was raised
     code_file: scripts/build_orchestration/_fl_coverage.py
@@ -130,9 +135,15 @@ test_spec:
     framework: pytest
     type: integration
     angle: boundary
-    description: Same set-up, run verify_green_and_coverage in two work trees under tmp_path / 'one' and tmp_path
-      / 'two' (_make_git_worktree creates them) with identical test files whose error holds tmp_path. The two error
-      texts differ, the two signatures are equal. A third tree with 'try 4' instead of 'try 3' gives another signature.
+    description: 'Set-up helpers: _make_git_worktree, _write and _write_approved_ac of unit_tests.build_orchestration._fast_lane_test_support,
+      as in the first entry. Run verify_green_and_coverage in work trees under tmp_path / ''one'', / ''two'', /
+      ''three'', / ''four'' (_make_git_worktree creates each). test_boom.py is byte-identical in all four and calls
+      boom(tmp_path / ''x.py''); ONLY the raise line of boom_helper.py differs, so that test_line is equal and the
+      message alone decides. Trees one and two: raise AssertionError(f''Proposal {path} defines no test''): the
+      error texts differ (other scratch folder), the signatures are equal. Tree three: ''Proposal {path} names no
+      requirement'': its signature differs from one, and ''names no requirement'' stands in it (the words after
+      a path are not part of the path). Tree four: ''try 4 failed: Proposal {path} defines no test'' against one
+      more tree with ''try 3 failed: ...'' gives different signatures (numbers are kept).'
     proves_clause: the same failure in two runs can be recognised as the same although the scratch folder has another
       name
     code_file: scripts/build_orchestration/_fl_coverage.py
@@ -140,6 +151,7 @@ test_spec:
     convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
     must_catch:
       - keep the scratch path in the signature
+      - let the path mask swallow the words after a path
       - mask the numbers of the error as well
   - name: test_the_texts_change_no_verdict_and_cost_no_second_run
     target_dir: unit_tests/build_orchestration/
@@ -232,7 +244,14 @@ file_findings:
     found_in: null
     reason: Read-only test set-up helper (git work tree, requirement record); no behaviour changes in it
     decision: null
+  - file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only convention test file (sys.path wiring, git work tree set-up); no behaviour changes in it
+    decision: null
 file_findings_opened_files:
   - scripts/build_orchestration/_fl_coverage.py
   - scripts/build_orchestration/fast_lane.py
   - unit_tests/build_orchestration/_fast_lane_test_support.py
+  - unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
