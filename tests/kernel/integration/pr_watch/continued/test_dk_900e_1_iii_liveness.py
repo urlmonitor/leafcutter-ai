@@ -45,6 +45,7 @@ def held_watcher(waiting, tmp_path) -> Iterator[Callable[[str], int]]:
     started: list[subprocess.Popen] = []
 
     def at(hold_at: str) -> int:
+        waiting.show(done=6)  # the woken run reads GitHub before it takes the news
         line = [sys.executable, "-I", "-B", "-X", "utf8", str(DRIVER), str(sup.ROOT),
                 str(waiting.install), str(tmp_path), sup.RUN_ID, hold_at]
         with open(tmp_path / "watcher.log", "ab") as log:
@@ -98,15 +99,22 @@ def test_a_watcher_killed_inside_the_woken_run_leaves_it_to_resume(
     assert code == 0, answer
 
     sup.until(lambda: waiting.record().status.value != "running", "the continued run")
-    assert waiting.record().status.value == "waiting_host", waiting.record().failure
-    sup.until(waiting.held, "the continued process to start the watching again")
+    if hold_at == "before-the-graph":  # the graph never took the news
+        assert waiting.record().status.value == "waiting_host", waiting.record().failure
+        sup.until(waiting.held, "the continued process to start the watching again")
+    else:  # it did: the run asks, and there is nothing left to watch
+        waiting.assert_asks()
+        sup.until(lambda: not sup.processes_of(waiting.project.log_root, waiting.install),
+                  "the continued process to end")
+        assert not waiting.held()
 
 
 def test_a_run_waiting_for_its_pull_request_is_neither_dead_nor_continuable(waiting):
     # covers: DK-900e-1-iii
     # angle: boundary
-    waiting.show(done=6)
-    waiting.watch(sup.Looks())  # woken once, so the run has had a process and waits again
+    # Woken once, so the run has had a process, with news that leaves it waiting.
+    event = {"event": "checks", "checks_done": 5, "checks_total": 6, "merged": False}
+    assert wake.wake(waiting.project.store(), sup.RUN_ID, event, waiting.install) == (True, None)
     assert (waiting.run_dir / liveness.PROCESS_LOCK).is_file()
     assert len(waiting.steps()) == 1
 

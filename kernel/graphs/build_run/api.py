@@ -35,6 +35,8 @@ from kernel.graphs.build_run.drive import (
     snapshot,
 )
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage, record_decision
+from kernel.graphs.build_run.merge_question.merge import person_answer
+from kernel.graphs.build_run.merge_question.question import with_question
 from kernel.graphs.build_run.request import (
     BuildOutcome,
     BuildRefused,
@@ -42,7 +44,7 @@ from kernel.graphs.build_run.request import (
     DecisionRefused,
     StageStop,
 )
-from kernel.graphs.build_run.state import RunEnv
+from kernel.graphs.build_run.state import MERGE_STAGE, RunEnv
 from kernel.graphs.build_run.tree import Ledger
 from kernel.graphs.resuming.fingerprint import record_route
 from kernel.persistence.base import (
@@ -193,7 +195,8 @@ def resume_build_run(
         BuildOutcome: Waiting again, completed, cancelled or failed.
 
     Raises:
-        DecisionRefused: If the run does not wait for this. Nothing is changed.
+        DecisionRefused: If the run does not wait for this, or the checks have finished and
+            the merge question cannot be asked yet. Nothing is changed.
     """
     env = run_env(install_root, run_id)
     _record(env, DecisionRefused)
@@ -201,12 +204,16 @@ def resume_build_run(
         record = _record(env, DecisionRefused)
         values, waiting = snapshot(env)
         stage = pending_stage(values, waiting)
+        if stage == MERGE_STAGE:  # a library call proves nothing about who decided
+            message = f"run {run_id} asks a person whether to merge; nothing was recorded"
+            raise DecisionRefused(message)
         if record.status is RunStatus.WAITING_HUMAN and stage:
             answer = record_decision(env, gate_id(stage), values["interaction_id"], decision)
             why = f"the {stage} was answered {answer['action']} (sender not verified)"
         elif record.status in (RunStatus.WAITING_HOST, RunStatus.RUNNING) \
                 and waiting == (MERGE_WAIT,):
             answer, why = _checks_event(env, values, decision), "the checks reported"
+            answer = with_question(env, pushed_pull_request(env, values).get("pr_url"), answer)
         else:
             message = f"run {run_id} waits for no decision ({record.status.value})"
             raise DecisionRefused(message)
@@ -258,8 +265,11 @@ def _recorded_answer(
     env: RunEnv, values: Mapping[str, Any], waiting: tuple[str, ...],
 ) -> Mapping[str, Any] | None:
     """The response the ledger holds for the gate the run waits at, or None."""
-    if not pending_stage(values, waiting):
+    stage = pending_stage(values, waiting)
+    if not stage:
         return None
+    if stage == MERGE_STAGE:
+        return person_answer(env, values["interaction_id"])
     entry = env.store.get_submission(env.run_id, values["interaction_id"])
     return None if entry is None else entry.submission.model_dump(mode="json")["response"]
 
@@ -313,4 +323,5 @@ def read_build_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]:
 # - 2026-12-27 [python-coder]: A start records its workspace. (#BO-4600f-3)
 # - 2026-12-27 [python-coder]: A wake-up wrote "running" over a run whose status had changed
 #   since it was read. (#DK-900e-1-iii)
+# - 2026-12-28 [python-coder]: The merge question takes a person's answer only. (#BO-4600i-1-vii)
 # ====================================================================

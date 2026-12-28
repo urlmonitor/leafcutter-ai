@@ -116,12 +116,21 @@ def test_a_merge_or_close_on_github_wakes_the_run_once_in_the_same_way(waiting, 
     waiting.show(done=done)
 
     def settle() -> None:
-        assert len(waiting.steps()) == (1 if done == 6 else 0)
+        assert waiting.steps() == [] and waiting.record().status.value == "waiting_host"
         waiting.show(done=done, pr_state=how.upper())
 
-    assert waiting.watch(sup.Looks(settle, limit=4)), "the watcher did not end"
+    first: Any = settle
+    if done == 6:  # reported and asked about, then the run waits for its pull request again
+        assert waiting.watch(sup.Looks())
+        assert len(waiting.steps()) == 1
+        waiting.assert_asks()
+        waiting.wait_again()
+        waiting.show(done=done, pr_state=how.upper())
+        first = None
 
-    assert len(waiting.steps()) == (2 if done == 6 else 1)
+    assert waiting.watch(sup.Looks(first, limit=4)), "the watcher did not end"
+
+    assert len(waiting.steps()) == 1
     event = waiting.steps()[-1].output
     assert event["event"] == "checks" and event["pr_number"] == 301, event
     assert (event["merged"], event.get("closed", False)) == (how == "merged", how == "closed")

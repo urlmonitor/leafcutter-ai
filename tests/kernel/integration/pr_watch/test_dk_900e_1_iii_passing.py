@@ -115,8 +115,9 @@ def test_a_passing_problem_at_the_wake_up_keeps_the_run_waiting_and_is_tried_aga
     status, steps, in_status, in_list = seen[0]
     assert (status, steps) == ("waiting_host", 0), waiting.record().failure
     assert in_status["why"] and in_status["since"] and in_status == in_list
-    assert (waiting.record().status.value, len(waiting.steps())) == ("waiting_host", 1)
-    assert waiting.status()["watch"]["wake_failed"] is None
+    assert len(waiting.steps()) == 1
+    waiting.assert_asks()
+    assert waiting.watch_json()["wake_failed"] is None
 
 
 def _broken_import(monkeypatch: Any) -> None:
@@ -161,4 +162,5 @@ def test_code_that_is_loaded_broken_ends_the_watcher_and_a_new_one_wakes_the_run
     waiting.watch(sup.Looks())
 
     assert len(waiting.steps()) == 1
-    assert waiting.status()["watch"]["wake_failed"] is None
+    waiting.assert_asks()
+    assert waiting.watch_json()["wake_failed"] is None

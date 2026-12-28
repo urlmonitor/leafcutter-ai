@@ -84,7 +84,7 @@ class Waiting:
         self.project, self.github, self._saved = project, github, saved
         self.install = project.install
         self.run_dir = project.log_root / "runs" / RUN_ID
-        self.lock = self.run_dir / "watch.lock"
+        self.lock = self.run_dir / watcher().LOCK_FILE
 
     def restore(self) -> None:
         """Put the run back to the moment it began to wait."""
@@ -121,6 +121,23 @@ class Waiting:
 
     def record(self) -> Any:
         return self.project.record()
+
+    def assert_asks(self) -> None:
+        """The checks finished on the open pull request: the run asks about the merge, once."""
+        record = self.record()
+        assert (record.status.value, record.failure) == ("waiting_human", None), \
+            record.last_status_change
+        asked = [packet.question for packet, answered in
+                 self.project.store().list_interactions(RUN_ID) if not answered]
+        assert [text.split("?")[0] for text in asked] == ["Merge pull request 301"], asked
+        rounds = [step for step in self.project.steps() if step.node_id == "open_gate_merge"]
+        assert len(rounds) == 1, "the question was opened more than once"
+
+    def wait_again(self) -> None:
+        """Put the run back to waiting for the checks, keeping what the watching noted."""
+        noted = (self.run_dir / "watch.json").read_bytes()
+        self.restore()
+        (self.run_dir / "watch.json").write_bytes(noted)
 
     def run_bytes(self) -> bytes:
         return (self.run_dir / "run.json").read_bytes()
@@ -261,4 +278,6 @@ def entry(listing: dict[str, Any], run_id: str = RUN_ID) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-26 [test-writer]: Red-first support for the watching of a pull request.
 #   (#DK-900e-1-iii) (#DK-900e-1-iv)
+# - 2026-12-28 [test-writer]: Finished checks on an open request now lead to the merge question.
+#   (#BO-4600i-1-vii)
 # ====================================================================

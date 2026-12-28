@@ -5,7 +5,7 @@
 It is the kernel's own watcher. Only the reading of GitHub is replaced by finished checks, so the
 process needs no `gh`. The hold point is `before-the-graph` (the run says running, the graph has
 not taken the news) or `before-waiting-again` (the graph has taken it, the run still says
-running). It writes its process id to <control dir>/held when it is there.
+running, not yet that it waits at the merge question). It writes its process id to <control dir>/held when it is there.
 """
 
 import os
@@ -32,7 +32,7 @@ def main() -> int:
     real_status = runtime.set_run_status
 
     def set_status(store: Any, name: str, status: Any, *args: Any, **kwargs: Any) -> Any:
-        if status is RunStatus.WAITING_HOST:
+        if status is RunStatus.WAITING_HUMAN:  # the question
             hold()
         return real_status(store, name, status, *args, **kwargs)
 

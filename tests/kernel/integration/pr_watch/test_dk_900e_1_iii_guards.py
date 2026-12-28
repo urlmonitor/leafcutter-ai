@@ -124,7 +124,7 @@ def test_one_list_starts_at_most_five_watchers_and_the_next_the_next_five(tmp_pa
     held: list[Any] = []
 
     def start(run_id: str, **_: Any) -> None:
-        lock = file_lock(log_root / "runs" / run_id / "watch.lock")
+        lock = file_lock(log_root / "runs" / run_id / sup.watcher().LOCK_FILE)
         lock.__enter__()
         held.append(lock)
 

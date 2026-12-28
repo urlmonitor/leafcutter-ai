@@ -20,7 +20,13 @@ from kernel.graphs import run_control, runtime
 from kernel.graphs.build_run.gate_steps import gate_id, pending_stage
 from kernel.graphs.build_run.graph import build_graph
 from kernel.graphs.build_run.request import BuildOutcome, PendingGate, StageStop
-from kernel.graphs.build_run.state import AC_ROOT, RED_CHOICES, RunEnv
+from kernel.graphs.build_run.state import (
+    AC_ROOT,
+    MERGE_CHOICES,
+    MERGE_STAGE,
+    RED_CHOICES,
+    RunEnv,
+)
 from kernel.graphs.build_run.tree import Ledger, status
 from kernel.graphs.model_step import ModelStepRunCancelled, ModelStepStopped
 from kernel.observability import call_record
@@ -137,9 +143,12 @@ def _settle(env: RunEnv, waiting: tuple[str, ...], values: dict[str, Any]) -> No
     stage = pending_stage(values, waiting)
     if stage:
         status, why = RunStatus.WAITING_HUMAN, f"asked: {gate_id(stage)}"
-        failure = env.store.get_run(env.run_id).failure
+        # The merge question is no failure.
+        failure = None if stage == MERGE_STAGE else env.store.get_run(env.run_id).failure
     elif waiting:
         status, why = RunStatus.WAITING_HOST, "waiting for the pull request to merge"
+    elif values.get("merge_outcome"):
+        status, why = RunStatus.COMPLETED, values["merge_outcome"]
     elif values.get("merged"):
         status, why = RunStatus.COMPLETED, "the pull request is merged"
     else:
@@ -219,7 +228,8 @@ def outcome(env: RunEnv) -> BuildOutcome:
     if status is RunStatus.WAITING_HUMAN:
         values, waiting = snapshot(env)
         stage = str(pending_stage(values, waiting))
-        gate = PendingGate(gate_id(stage), stage, RED_CHOICES, values["interaction_id"])
+        choices = MERGE_CHOICES if stage == MERGE_STAGE else RED_CHOICES
+        gate = PendingGate(gate_id(stage), stage, choices, values["interaction_id"])
     return BuildOutcome(env.run_id, status.value, gate,
                         runtime.run_usage(env.store, env.run_id))
 
@@ -241,4 +251,5 @@ def drive(env: RunEnv, value: Any) -> BuildOutcome:
 # - 2026-12-25 [python-coder]: The run's binding moved here, shared with the answer entry. (#DK-900f-1)
 # - 2026-12-27 [python-coder]: A drive whose report is refused for a cancel ends as cancelled and
 #   releases its claim. (#DK-900f-2-iii)
+# - 2026-12-28 [python-coder]: A run waits at and ends after the merge question. (#BO-4600i-1-vii)
 # ====================================================================

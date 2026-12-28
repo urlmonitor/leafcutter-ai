@@ -34,8 +34,9 @@ COMMIT = "scripts/commit_changes.py"
 SYNC = "scripts/sync_with_main.py"
 SYNC_ANSWER = "scripts/sync_with_main_answer.py"
 OPEN_PR = "scripts/open_pr.py"
+MERGE = "scripts/merge_pr.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
-          SYNC_ANSWER, OPEN_PR)
+          SYNC_ANSWER, OPEN_PR, MERGE)
 _SECONDS = 3900
 _TAIL = 1200
 
@@ -83,4 +84,5 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: One way to run a shared step script. (#DK-900b-1)
+# - 2026-12-28 [python-coder]: The shared merge step. (#BO-4600i-1-vii)
 # ====================================================================

@@ -4,7 +4,7 @@ GOAL: The `watch` block of a run in the run list and the status, starting an int
     watching again.
 BUSINESS CONTEXT: DK-900e-1-iii and DK-900e-1-iv. A restart of the computer ends the watching;
     the next look at the runs shows that and starts it again.
-ARCHITECTURE: Whether a run is watched is what watch.lock says, looked at without waiting and
+ARCHITECTURE: Whether a run is watched is what the watcher's lock (watcher.LOCK_FILE) says, looked at without waiting and
     let go at once. One request starts at most START_LIMIT watchings, so a list with many
     interrupted runs stays quick; a Python without LangGraph starts none. `started_again` says
     that this request started a watching process: of two requests at once both may say so,

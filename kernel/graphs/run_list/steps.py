@@ -51,7 +51,9 @@ _STEPS: dict[str, tuple[str, ActorWord]] = {
     "commit": ("Commit the change", _CODE),
     "catch_up_with_main": ("Catch up with main", _CODE),
     "push": ("Push and open the pull request", _CODE),
-    "watch_merge": ("Watch the pull request until it is merged", _CODE),
+    "watch_merge": ("Watch the pull request until its checks have finished", _CODE),
+    "merge_decision": ("Decide whether to merge", _HUMAN),
+    "merge_pull_request": ("Merge the pull request or leave it open", _CODE),
 }
 _BUILD = (
     "assemble_context", "write_failing_tests", "red_gate", "implement", "green_gate", "review",
@@ -61,11 +63,13 @@ _BUILD = (
 #: Graph functions that are not a step of their own: function -> step.
 _JOINED = {
     "route": "triage", "choose_stages": "classify", "approve": "approve_acs",
-    "open_red_gate": "red_decision", "open_code_gate": "code_decision"}
+    "open_red_gate": "red_decision", "open_code_gate": "code_decision",
+    "open_merge": "merge_decision"}
 _STAGED = {"author": "author", "check": "check", "open_gate": "gate", "gate": "gate",
            "save": "save"}
 #: Functions after which their step is not finished yet: a later one of the same step is.
-_NOT_LAST = ("triage", "classify", "open_gate", "open_red_gate", "open_code_gate")
+_NOT_LAST = ("triage", "classify", "open_gate", "open_red_gate", "open_code_gate",
+             "open_merge")
 
 
 def step_id(function: str, stage: str | None = None) -> str | None:
@@ -171,4 +175,5 @@ def settled(steps: Sequence[RunStep], status: RunStatus) -> list[RunStep]:
 # - 2026-12-26 [python-coder]: Going back sets the later steps to pending; a check not passed
 #   is not done; plain labels. (#BO-4600f-1)
 # - 2026-12-25 [python-coder]: Step lists of the planning and build routes. (#BO-4600f-1)
+# - 2026-12-28 [python-coder]: The steps of the merge question. (#BO-4600i-1-vii)
 # ====================================================================

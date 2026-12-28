@@ -28,7 +28,12 @@ from kernel.graphs.answering.continuation import RunHeld, driving
 from kernel.graphs.build_run.drive import drive, outcome, run_env, snapshot
 from kernel.graphs.build_run.gate_steps import ASKING_NODES, pending_stage
 from kernel.graphs.build_run.request import BuildOutcome, DecisionRefused, StageStop
-from kernel.graphs.build_run.state import RED_CHOICES, RunEnv
+from kernel.graphs.build_run.state import (
+    MERGE_CHOICES,
+    MERGE_STAGE,
+    RED_CHOICES,
+    RunEnv,
+)
 from kernel.graphs.build_run.tree import Ledger
 from kernel.persistence.recorded_cancel import RunIsCancelled
 
@@ -108,6 +113,32 @@ def _require_workspace(env: RunEnv, values: Mapping[str, Any], node: str, action
         raise DecisionRefused(message) from stop
 
 
+def _require_offered(
+    env: RunEnv, values: Mapping[str, Any], waiting: tuple[str, ...], action: str,
+) -> None:
+    """Refuse an answer the pending question cannot take.
+
+    The merge question does not touch the workspace, so only a gate looks at it.
+
+    Raises:
+        DecisionRefused: If the run waits at nothing, at another question, or cannot do it.
+    """
+    stage = pending_stage(values, waiting)
+    if not (stage or is_asking(waiting)):
+        message = f"run {env.run_id} does not wait at a build gate"
+        raise DecisionRefused(message)
+    merging = stage == MERGE_STAGE or waiting[0] == "open_merge"
+    offered = MERGE_CHOICES if merging else RED_CHOICES
+    if action not in offered:
+        message = f"the run asks for one of {', '.join(offered)}"
+        raise DecisionRefused(message)
+    if action == "request_changes":
+        message = "Nothing was recorded: this install cannot work feedback in yet."
+        raise DecisionRefused(message)
+    if not merging:
+        _require_workspace(env, values, waiting[0], action)
+
+
 def check(run_id: str, response: Mapping[str, Any], *, install_root: Path) -> None:
     """Refuse an answer the run could not be continued with; change nothing.
 
@@ -121,17 +152,14 @@ def check(run_id: str, response: Mapping[str, Any], *, install_root: Path) -> No
             gate, it is still being driven, or the workspace cannot take the answer.
     """
     action = response.get("choice_id")
-    if action not in RED_CHOICES:
+    if action not in (*RED_CHOICES, *MERGE_CHOICES):
         message = f"a build gate offers {', '.join(RED_CHOICES)}"
         raise DecisionRefused(message)
     env = run_env(install_root, run_id)
     try:
         with driving(env, _StillDriven):
             values, waiting = snapshot(env)
-            if not (pending_stage(values, waiting) or is_asking(waiting)):
-                message = f"run {run_id} does not wait at a build gate"
-                raise DecisionRefused(message)
-            _require_workspace(env, values, waiting[0], action)
+            _require_offered(env, values, waiting, str(action))
     except _StillDriven as exc:
         logger.warning("run %s: the answer is refused: %s", run_id, exc)
         message = f"Nothing was recorded: {exc}. Try again in a moment."
@@ -200,4 +228,5 @@ def resume(run_id: str, answer: Mapping[str, Any], *, install_root: Path) -> Non
 #   stash command names the person's files only. (#DK-900f-5)
 # - 2026-12-27 [python-coder]: A cancel recorded while an answer is carried out ends the worker
 #   as cancelled, not as a crash. (#DK-900f-2-iii)
+# - 2026-12-28 [python-coder]: The answers of the merge question. (#BO-4600i-1-vii)
 # ====================================================================
