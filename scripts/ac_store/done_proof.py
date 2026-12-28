@@ -587,13 +587,13 @@ def _run_pytest_and_parse(
     if selection is None:
         selection = _manual_opt_in_args(linked_functions)
     cmd.extend([*selection, *(str(f) for f in test_files)])
-    child_env = {**os.environ, "AC_ENFORCE_STRICT": "1"}
+    child_env = {**os.environ, "AC_ENFORCE_STRICT": "1", "PYTHONUTF8": "1"}
     timeout_seconds = _resolve_pytest_timeout_seconds(test_files)
     try:
         proc = subprocess.run(
             cmd,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             timeout=timeout_seconds,
             env=child_env,
             cwd=_resolve_pytest_run_cwd(test_files),

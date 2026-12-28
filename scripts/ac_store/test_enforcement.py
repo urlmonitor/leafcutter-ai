@@ -18,8 +18,8 @@ ARCHITECTURE: This module is the pure-logic layer called by conftest.py.
 
     Session-caching contract (TQ-100b-1-iii):
         This module is **stateless and pure**. It does NOT cache anything between
-        calls. Session-level caching — reading the AC store once per pytest process
-        and reusing the resulting dict for every subsequent test — is exclusively the
+        calls. Session-level caching — reading each needed record, and at most once the
+        whole store, per pytest process (``_work_status_lookup``) — is exclusively the
         responsibility of the plugin layer (``scripts.ac_store.pytest_ac_enforcement``).
         That plugin uses module-level ``_ac_cache`` / ``_cache_built`` globals guarded
         by ``_get_ac_cache()`` to ensure ``build_ac_work_status_cache`` is called at

@@ -16,6 +16,7 @@ ARCHITECTURE: Helper for ``scripts.ac_store.linkage_integrity_check`` (the one
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -138,8 +139,8 @@ def failing_tests(test_root: Path, records: list[dict]) -> list[dict]:
         ]
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=_TEST_TIMEOUT, check=False,
-                cwd=str(test_root),
+                cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_TEST_TIMEOUT, check=False,
+                cwd=str(test_root), env={**os.environ, "PYTHONUTF8": "1"},
             )
         except (OSError, subprocess.SubprocessError) as exc:
             print(f"WARNING: linkage_integrity_check: cannot run {node}: {exc}", file=sys.stderr)

@@ -416,6 +416,8 @@ def build_package(pkg: Path, target: Path, monkeypatch, *, allow_unchanged: bool
     monkeypatch.setattr(build_phases, "TEMPLATES_DIR", pkg / "templates")
     monkeypatch.setattr(build_phases, "REGISTRY_PATH", pkg / "config" / "agent_registry.json")
     monkeypatch.setattr(build_phases, "SKILLS_TEMPLATE_DIR", pkg / "templates" / "skills")
+    # The build records in this module which grants it leaves out; that must end with the test (KM-400g-5).
+    monkeypatch.setattr(skill_access, "_STATE", dict(skill_access._STATE))
     written = build_phases.build_agents(target, {"output_root": ".leafcutter"}, False, True)
     assert written > 0 or allow_unchanged, "build_agents wrote nothing (empty build)"
     roots = [target / "agents", target / "gemini" / "agents"]
