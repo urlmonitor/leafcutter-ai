@@ -32,18 +32,27 @@ CANONICAL_VALUES = ["data_flow", "user_flow", "agent_flow"]
 LEGACY_ALIAS = "dataflow"
 
 
+_REIMPORTED = ("diagram_type_validators", "config")
+
+
 @pytest.fixture(autouse=True)
 def _cg_on_syspath():
     """Put the commit_guardian directory on sys.path for the duration of a test."""
     inserted = str(CG_DIR)
     sys.path.insert(0, inserted)
+    previous = {name: sys.modules.get(name) for name in _REIMPORTED}
     try:
         yield
     finally:
         if inserted in sys.path:
             sys.path.remove(inserted)
-        sys.modules.pop("diagram_type_validators", None)
-        sys.modules.pop("config", None)
+        # Put the earlier entries back, not just drop ours: other test files
+        # hold these modules from collection and patch them by name.
+        for name, module in previous.items():
+            if module is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = module
 
 
 def _validate(value: str) -> list[str]:
