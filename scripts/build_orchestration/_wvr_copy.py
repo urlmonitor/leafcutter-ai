@@ -126,7 +126,9 @@ def _copy_git(root: Path, tree: Path) -> None:
         index = _git_file(root, "index")
         for source, name in [(index, "index"), *((p, p.name) for p in index.parent.glob("sharedindex.*"))]:
             if source.is_file():
+                taken = source.stat()  # before the read: git judges "changed in the same second" by the index's time
                 (tree / ".git" / name).write_bytes(source.read_bytes())
+                os.utime(tree / ".git" / name, ns=(taken.st_atime_ns, taken.st_mtime_ns))
         exclude = _git_file(root, "info/exclude")
         if exclude.is_file():
             (tree / ".git" / "info").mkdir(exist_ok=True)
@@ -344,6 +346,7 @@ def lazy(root: Path, gate_dir: Path) -> Iterator[Lazy]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The copied index keeps the workspace index's time. (#TICKETLESS reason=dk-900b-1-build-run-gate-verdict)
 # - 2026-12-24 [python-coder/TQ-500g-1-xxvii]: Created: altered code runs only in a throwaway copy
 #   outside the workspace (user decision 2026-12-22).
 # - 2026-12-25 [python-coder]: Review findings: tree/ is removed first, every copy that stays is remembered and named,

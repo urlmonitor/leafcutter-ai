@@ -179,6 +179,7 @@ def _child_env(kind_path: str, extra: Extra | list[Extra] | None = None,
         kind_support._KIND_OUTPUT_ENV_VAR: kind_path,
         "PYTHONPATH": plugin_dir + os.pathsep + existing if existing else plugin_dir,
         "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONUTF8": "1",
     }
 
 
@@ -283,7 +284,7 @@ def _run_and_read(nodes: list[NodeSpec], kind_path: str, cwd: Path | None = None
             extras = _as_extras(extra)
             cmd.extend(_plugin_flags(extras, watched))
             cmd.extend(n.arg for n in nodes)  # a relative file is relative to the child's cwd, never to this process's
-            proc = tree.run(cmd, capture_output=True, text=True, timeout=budget,
+            proc = tree.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=budget,
                             env=_child_env(kind_path, extras, import_roots, watched), cwd=cwd)
     except subprocess.TimeoutExpired:
         limits.note_cut()

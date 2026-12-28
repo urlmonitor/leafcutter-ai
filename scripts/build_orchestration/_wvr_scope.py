@@ -15,8 +15,8 @@ ARCHITECTURE: Declared-name matching reuses
     :data:`ALIASES` is the one place the "revert the fix" spellings live (documented on
     the TQ-500g-5 reference page).
     A wrong version whose entries declare no ``in_scope_files`` takes the non-test files the
-    work changed against the base ref (TQ-500g-1-x): :class:`DiffCache` is the one
-    ``git diff --name-status`` shared by the fix undone and that derived scope.
+    work changed against the base ref (TQ-500g-1-x): ``_wvr_changes.DiffCache`` (also importable
+    from here) is the one ``git diff --name-status`` shared by the fix undone and that derived scope.
     Manifest claim fields (``caught`` and the like) are never read: only ``name``,
     ``status``, ``reason`` and ``files`` are.
 """
@@ -33,6 +33,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from _fl_common import _nodeid_function_name
+from _wvr_changes import DiffCache
+from _wvr_changes import git_bytes as _git_bytes
 from _wvr_extras import ExtrasRead, attach_extras
 from _wvr_paths import is_test_path, path_refusal, safe_rel as _safe_rel
 from _wvr_pytest import NodeSpec
@@ -346,52 +348,8 @@ def _under(rel: str, prefix: str | None) -> bool:
     return folded == base or folded.startswith(base + "/")
 
 
-def _git_bytes(root: Path, *args: str) -> bytes:
-    """Run git in *root* and return raw stdout bytes (raises ``OSError`` on failure)."""
-    try:
-        proc = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=120, check=False)
-    except (OSError, subprocess.SubprocessError) as exc:
-        msg = f"git {' '.join(args)} could not run: {exc}"
-        raise OSError(msg) from exc
-    if proc.returncode != 0:
-        msg = f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', 'replace').strip()[:300]}"
-        raise OSError(msg)
-    return proc.stdout
-
-
 class ChangesError(Exception):
     """The files the work changed cannot be worked out (the message names the base ref)."""
-
-
-class DiffCache:
-    """The one ``git diff --name-status`` of a run, read at most once and shared (TQ-500g-1-x).
-
-    A failure is cached too, so every later reader sees the same error and git is not run again.
-    """
-
-    def __init__(self, root: Path, base_ref: str) -> None:
-        self.root, self.base_ref = root, base_ref
-        self._done = False
-        self._value: list[tuple[str, str]] = []
-        self._error: Exception | None = None
-
-    def get(self) -> list[tuple[str, str]]:
-        """Return ``[(status, path)]`` of the working tree against the base ref (``--no-renames``).
-
-        Raises:
-            OSError, UnicodeDecodeError, subprocess.TimeoutExpired: When git or the decoding fails.
-        """
-        if not self._done:
-            self._done = True
-            try:
-                raw = _git_bytes(self.root, "diff", "--name-status", "-z", "--no-renames", self.base_ref, "--")
-                tokens = raw.decode("utf-8").split("\0")
-                self._value = list(zip(tokens[0::2], tokens[1::2]))
-            except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired) as exc:
-                self._error = exc
-        if self._error is not None:
-            raise self._error
-        return self._value
 
 
 def _base_ref_check(root: Path, base_ref: str) -> None:
@@ -469,3 +427,4 @@ def prepare_fix_undone(root: Path, base_ref: str, test_root_rel: str | None,
 # DECISION HISTORY
 # ================================================================================
 # - 2026-10-30 12:00 [python-coder]: Reads test_spec declared_replacements beside must_catch/in_scope_files from the same records; OwedName carries declared, declared_by and declared_error (conflicting declarations). (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)
+# - 2026-12-28 [python-coder]: DiffCache and the git call moved to _wvr_changes. (#TICKETLESS reason=dk-900b-1-build-run-gate-verdict)

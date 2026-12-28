@@ -46,12 +46,12 @@ import gate_verdict_records as gvr
 from done_proof import _discover_project_dir
 from _wvr_effect import changed_lines
 from _wvr_args import build_parser
+from _wvr_changes import DiffCache, copy_changes, pinned_commit
 from _wvr_extras import demote, extra_rows
 from _wvr_pytest import PytestRun, run_selected
 from _wvr_scope import (
     UNDONE_NAME,
     ChangesError,
-    DiffCache,
     OwedName,
     Scope,
     ScopedTest,
@@ -124,7 +124,7 @@ class Context:
     manifest: dict[str, dict]
     manifest_problem: str
     gate: gate_mod.RunGate
-    diff: DiffCache | None = None
+    diff: DiffCache  # what the copy holds against the base commit, read before any test ran in it
     tests: list[ScopedTest] = field(default_factory=list)
     owed: dict[str, OwedName] | None = None
     scope_error: str = ""
@@ -138,18 +138,12 @@ class Context:
     run_tests: partial = field(default_factory=lambda: partial(run_selected))  # the workspace's interpreter, the copy's code
     read: list[dict] = field(default_factory=list)  # what the last wrong-version run read and started
 
-    def shared_diff(self) -> DiffCache:
-        """The run's one ``git diff``, shared by the fix undone and the per-name scope check."""
-        if self.diff is None:
-            self.diff = DiffCache(self.root, self.base_ref)
-        return self.diff
-
     def scope_of(self, key: str) -> OwedName | None:
         """The in-scope files of one wrong version, from the one function the writer uses."""
         if self.owed is None:
             def derive() -> list[str]:
                 try:
-                    return changed_non_test_files(self.root, self.shared_diff(), self.test_root_rel, self.ac_root_rel)
+                    return changed_non_test_files(self.root, self.diff, self.test_root_rel, self.ac_root_rel)
                 except ChangesError as exc:
                     self.scope_error = str(exc)
                     return []
@@ -174,7 +168,7 @@ def _prepare(wv: WrongVersion, ctx: Context) -> tuple[dict[str, bytes], str, str
     """Prepare the alteration of *wv*; return ``(files, state, detail)`` (state ``ready`` when usable)."""
     if wv.is_undone:
         if ctx.undone is None:
-            ctx.undone = prepare_fix_undone(ctx.root, ctx.base_ref, ctx.test_root_rel, ctx.ac_root_rel, ctx.shared_diff())
+            ctx.undone = prepare_fix_undone(ctx.root, ctx.base_ref, ctx.test_root_rel, ctx.ac_root_rel, ctx.diff)
         return ctx.undone
     entry = ctx.manifest.get(wv.key)
     if entry is None:
@@ -419,6 +413,7 @@ def _verdict_for(scope: Scope, out_rows: list[dict], test_root: Path, ac_root: P
         return assemble(rows)
     projects = {_rel_to(root, _discover_project_dir([Path(t.node.file).resolve()])) for t in runnable
                 if t.node.runner == "vitest"}
+    base_ref = pinned_commit(root, base_ref)  # before the copy: a commit made meanwhile must not move the base
     try:
         with copy_mod.throwaway(root, gate_dir, {"" if p == "." else p for p in projects if p}) as made:
             verdict = _in_copy(_context(scope, root, made.tree, test_root, ac_root, base_ref, alterations, gate_dir),
@@ -440,7 +435,7 @@ def _context(scope: Scope, workspace: Path, tree: Path, test_root: Path, ac_root
     manifest, problem = load_manifest(alterations)
     run_id = f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     ctx = Context(tree, _rel_to(workspace, test_root), _rel_to(workspace, ac_root), base_ref, manifest, problem,
-                  gate_mod.RunGate(tree, gate_dir / run_id, disposable=True),
+                  gate_mod.RunGate(tree, gate_dir / run_id, disposable=True), copy_changes(tree, base_ref),
                   tests=[t for t in scope.tests if t.node is not None], workspace=workspace)
     ctx.run_tests = partial(run_selected, judge=resolve_project_python(workspace),
                             import_roots=tuple(p for p in (tree / "src", tree) if p.is_dir()))
@@ -591,3 +586,4 @@ if __name__ == "__main__":
 #   workspace's code is invalid. (#fast-lane/TQ-500g-1-xxvii)
 # - 2026-12-25 [python-coder]: Review findings: the extra run repeats all tests; a copy that stays is named in every ending. (#fast-lane/TQ-500g-1-xxvii)
 # - 2026-12-25 23:44 [python-coder]: Runs take their time from the gate's one deadline; a run cut there ends the drive as timed out. (#fast-lane/TQ-500g-1-xxiv)
+# - 2026-12-28 [python-coder]: The base commit is pinned before the copy and the changed files are read at the copy. (#TICKETLESS reason=dk-900b-1-build-run-gate-verdict)

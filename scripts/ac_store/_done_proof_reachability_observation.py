@@ -19,6 +19,7 @@ DECISION HISTORY
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -218,8 +219,9 @@ def _observe_reachability(
                     entry_spec,
                 ],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=30,
+                env={**os.environ, "PYTHONUTF8": "1"},
             )
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(
