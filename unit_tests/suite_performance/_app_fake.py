@@ -45,6 +45,7 @@ _ONE_CHECK = re.compile(rf"{re.escape(_CHECKS_PATH)}/(\d+)")
 _HEAD_CHECKS = re.compile(rf"/repos/{re.escape(REPO)}/commits/([0-9a-f]{{40}})/check-runs")
 _PR_COMMENTS = re.compile(rf"/repos/{re.escape(REPO)}/issues/\d+/comments")
 _LOCAL = threading.local()
+_KEYS_LOCK = threading.Lock()
 
 
 # --------------------------------------------------------------------------- throwaway keys
@@ -59,9 +60,17 @@ def _openssl(*args, data=None):
     return done
 
 
-@functools.cache
 def key_pairs():
     """(right, wrong): two RSA-2048 key pairs generated once per process; the fake trusts only ``right``."""
+    # functools.cache alone lets concurrent first calls each generate keys, and a
+    # JWT signed with one set is then verified against another (a 401).
+    with _KEYS_LOCK:
+        return _generated_key_pairs()
+
+
+@functools.cache
+def _generated_key_pairs():
+    """Generate the two pairs; only ``key_pairs`` calls this, under its lock."""
     root = Path(tempfile.mkdtemp(prefix="hold-app-keys-"))
     atexit.register(shutil.rmtree, root, ignore_errors=True)
     pairs = []
