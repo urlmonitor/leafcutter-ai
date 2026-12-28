@@ -1,0 +1,238 @@
+id: BO-2400a-4-v
+title: A check that finds failing tests also says what each of them failed with
+component: build-orchestration
+components:
+  - build_orchestration
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement whose covering tests fail, one of them with
+    "AdmissionError: Missing installed asset 'schemas/standalone-planning-handoff.schema.json'",
+  When the red check or the green check of the fast lane has run them,
+  Then its answer holds, for each failing Python test it names, the error message, the line of the test at which it failed and the line at which the error was raised,
+  And the same failure in two runs can be recognised as the same although the scratch folder has another name,
+  And the verdict, the reason and the lists of tests are the same as without these texts, from the same single test run,
+  And a test that starts pytest itself runs as it does without them,
+  And an answer without a failing test is unchanged.
+depends_on:
+  - BO-2400a-4
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: The gates of the fast lane.
+  - path: docs/architecture/adrs/ADR-027-tdd-workflow-enforcement.md
+    relationship: describes
+    status: exists
+    relevance: What the red and the green check decide.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_failure_text.py
+    state: to_be_created
+  - path: scripts/build_orchestration/_fl_coverage.py
+    state: existing
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: unit_tests/build_orchestration/_fast_lane_test_support.py
+    state: existing
+it_requirements:
+  - 'The answer gains one additive key errors, only when a test failed: a list of {nodeid, error, test_line, raised_at,
+    signature}. error is cut to 600 characters. signature is the test line plus the first line of the error with paths
+    and object addresses masked; numbers are not masked.'
+  - 'Both checks start pytest with --tb=no (done_proof.py, done_proof_kind_support.py), so the text does not exist
+    today. Do not change those two files: _fl_failure_text.py holds a decorator for verify_red_baseline and
+    verify_green_and_coverage and, in the same file, the pytest hooks that write the failures. The decorator hands the
+    file to the pytest child through PYTEST_ADDOPTS (-p) and PYTHONPATH.'
+  - 'The hooks put PYTEST_ADDOPTS and PYTHONPATH back as they were as soon as pytest is configured, else every pytest
+    that a test starts itself gets the plugin too. The decorator puts them back when the check ends, also after an error.'
+  - 'Inside the pytest child the file imports nothing of this package. Files in scripts/build_orchestration are installed
+    by folder, no list needs an entry.'
+  - 'Vitest results (.ts, .tsx) get no text in this version.'
+  - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/_fast_lane_test_support.py,
+    the set-up helpers for the test writer. Files to change: fast_lane.py, _fl_coverage.py and the new _fl_failure_text.py.'
+test_intent:
+  - clause: its answer holds, for each failing Python test it names, the error message, the line of the test at which it
+      failed and the line at which the error was raised
+    needs_test: true
+    reason: In gr-build-07517317 and gr-build-75970005 the coder got test names only and could not know what to repair.
+  - clause: the same failure in two runs can be recognised as the same although the scratch folder has another name
+    needs_test: true
+    reason: Every pytest run gets a new scratch folder, and its path stood in the error of gr-build-75970005.
+  - clause: the verdict, the reason and the lists of tests are the same as without these texts, from the same single test
+      run
+    needs_test: true
+    reason: Other readers of the two checks decide from these fields; a second run costs minutes.
+  - clause: a test that starts pytest itself runs as it does without them
+    needs_test: true
+    reason: The plugin travels in the environment, which such a test hands on.
+  - clause: an answer without a failing test is unchanged
+    needs_test: true
+    reason: A passing check must stay as it is for every route that reads it.
+delivers_to:
+  - agent: python-coder
+    ac_id: DK-900b-1-iii
+    contract: errors [{nodeid, error, test_line, raised_at, signature}] in the answers of verify_red_baseline and
+      verify_green_and_coverage.
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in the build runs gr-build-07517317 and gr-build-75970005 (2026-12-28).
+  A check names one failing case per parametrised test (covers_tag_identity.aggregate_unit), so the text is that of this
+  one case. That stays as it is.
+  The test design is still to be written by the test designer.
+test_spec:
+  - name: test_each_failing_test_comes_with_its_error_and_both_lines
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file unit_tests/build_orchestration/test_bo_2400a_4_v.py, used by all tests of this record.
+      SET-UP (follow it exactly): put scripts/build_orchestration on sys.path as the convention file does and import
+      verify_red_baseline and verify_green_and_coverage from fast_lane; never import _fl_failure_text. From unit_tests.build_orchestration._fast_lane_test_support
+      use _make_git_worktree(tmp_path) (a real clone with origin/main), _write(path, text) for files, and _write_approved_ac(tmp_path
+      / ''ac'', ''BO-93041a-1''). test_root = work / ''tests''; write the files there and do NOT commit them (uncommitted
+      means newly added). A helper module boom_helper.py in test_root holds def boom(path): raise FileNotFoundError(f''try
+      3 found nothing at {path}'') (number before the path). test_boom.py imports it with ''from boom_helper import
+      boom'' and holds one plain and one parametrised failing test, each calling boom(tmp_path / ''x.json'') with
+      the line ''# covers: BO-93041a-1'' as first line of its body. Call verify_green_and_coverage(ac_ids=[...],
+      test_root=test_root, ac_root=tmp_path / ''ac'') and verify_red_baseline with the same three arguments. Read
+      errors with answer.get(''errors'') and assert, never index, so that on the unchanged code the test fails by assertion. Assert: one entry per name in failing_tests (green) and in red (red), ''try 3 found
+      nothing'' in error, ''test_boom.py:<line of the boom call>'' in test_line, ''boom_helper.py:<line of the raise>''
+      in raised_at, len(error) <= 600 with a message of 2000 characters.'
+    proves_clause: its answer holds, for each failing Python test it names, the error message, the line of the test
+      at which it failed and the line at which the error was raised
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    must_catch:
+      - report only the first failing test
+      - give the line where the error was raised as the line of the test
+      - add the texts to the green check only
+  - name: test_the_same_failure_in_another_folder_has_the_same_signature
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Same set-up, run verify_green_and_coverage in two work trees under tmp_path / 'one' and tmp_path
+      / 'two' (_make_git_worktree creates them) with identical test files whose error holds tmp_path. The two error
+      texts differ, the two signatures are equal. A third tree with 'try 4' instead of 'try 3' gives another signature.
+    proves_clause: the same failure in two runs can be recognised as the same although the scratch folder has another
+      name
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    must_catch:
+      - keep the scratch path in the signature
+      - mask the numbers of the error as well
+  - name: test_the_texts_change_no_verdict_and_cost_no_second_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same set-up; each inner test appends one line to a counter file under tmp_path (outside test_root,
+      its absolute path written into the test text with repr) and then fails; one more inner test passes. After
+      one green check: green False, coverage_ok True, uncovered_ac_ids [], failing_tests the failing name, the keys
+      are exactly these four plus errors, and each inner test ran once. After one red check on a fresh tree: gate_passed
+      True, reason None, the same names in red and green_at_baseline, each run once.'
+    proves_clause: the verdict, the reason and the lists of tests are the same as without these texts, from the
+      same single test run
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    must_catch:
+      - run the tests a second time to get the texts
+  - name: test_a_test_that_starts_pytest_itself_sees_its_environment_unchanged
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Green check only. First monkeypatch.setenv(''PYTEST_ADDOPTS'', ''-p no:cacheprovider'') and set
+      PYTHONPATH to str(tmp_path / ''extra'') joined with os.pathsep in front of the old value (drop empty parts).
+      The inner test writes os.environ.get of both names as JSON to a file under tmp_path, then runs subprocess.run([sys.executable,
+      ''-m'', ''pytest'', ''-q'', <a passing test file outside test_root>]) and asserts returncode 0; a second inner
+      test fails. Assert: both values equal those set before the gate, errors is present for the failing one, and
+      os.environ of the two names is the same after the gate.'
+    proves_clause: a test that starts pytest itself runs as it does without them
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    must_catch:
+      - leave the plugin in the environment of the tests
+  - name: test_an_answer_without_a_failing_test_has_no_errors_key
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same set-up with passing inner tests only: the green answer has exactly the keys green, coverage_ok,
+      uncovered_ac_ids and failing_tests; the red check (reason all_new_tests_green_at_baseline) has no key errors.'
+    proves_clause: an answer without a failing test is unchanged
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+    must_catch:
+      - add an errors list to every answer
+  - name: test_both_checks_report_the_errors_from_their_command_line
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Same set-up, then subprocess.run([sys.executable, str(<repo>/scripts/build_orchestration/fast_lane.py),
+      <verb>, '--ac-ids', 'BO-93041a-1', '--test-root', str(test_root), '--ac-root', str(tmp_path / 'ac')], capture_output=True,
+      text=True) for verb verify_red_baseline and verify_green_and_coverage. stdout is one JSON object (the green
+      check exits non-zero); json.loads it and assert errors names the failing test.
+    proves_clause: its answer holds, for each failing Python test it names, the error message, the line of the test
+      at which it failed and the line at which the error was raised
+    code_file: scripts/build_orchestration/fast_lane.py
+    to_be_created: true
+    convention_test_file: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/_fast_lane_test_support.py
+  - unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/done_proof_kind_support.py
+  - pytest.ini
+file_findings:
+  - file: scripts/build_orchestration/_fl_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_green_and_coverage, the green check whose answer the criteria change
+    decision: null
+  - file: scripts/build_orchestration/fast_lane.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines verify_red_baseline and the command line of both checks
+    decision: null
+  - file: unit_tests/build_orchestration/_fast_lane_test_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only test set-up helper (git work tree, requirement record); no behaviour changes in it
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - scripts/build_orchestration/fast_lane.py
+  - unit_tests/build_orchestration/_fast_lane_test_support.py
