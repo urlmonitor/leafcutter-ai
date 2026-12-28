@@ -25,7 +25,7 @@ from typing import Any, NotRequired, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from kernel.contracts.capability import CapabilityResult
+from kernel.contracts.capability import CapabilityResult, RequestedModel
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.providers import Allowance
 from kernel.standalone_agent.runner import run_assignment
@@ -40,6 +40,7 @@ class _GraphState(TypedDict):
     output_dir: str
     provider: str
     allowance: NotRequired[Allowance | None]
+    model: NotRequired[RequestedModel | None]
     invocation: NotRequired[CapabilityInvocation]
     result: NotRequired[CapabilityResult]
 
@@ -58,6 +59,7 @@ def _run_specialist_node(state: _GraphState) -> dict[str, Any]:
         state["assignment"], workspace=Path(state["workspace"]),
         install_root=Path(state["install_root"]), output_dir=Path(state["output_dir"]),
         provider=state["provider"], allowance=state.get("allowance"),
+        model=state.get("model"),
     )
     return {"invocation": invocation, "result": result}
 
@@ -81,6 +83,7 @@ def build_agent_graph() -> CompiledStateGraph:
 def run_via_graph_node(
     assignment: dict[str, object], *, workspace: Path, install_root: Path,
     output_dir: Path, provider: str = "scripted", allowance: Allowance | None = None,
+    model: RequestedModel | None = None,
 ) -> tuple[CapabilityInvocation, CapabilityResult]:
     """Run one specialist through the thin one-node graph instead of directly.
 
@@ -91,6 +94,7 @@ def run_via_graph_node(
         output_dir: The directory the run is permitted to write validated proposals into.
         provider: The selected backend ('scripted' is the only one this build runs).
         allowance: The caller's limit on the complete prompt; None checks nothing.
+        model: The model a live provider is asked for; None asks for none.
 
     Returns:
         tuple[CapabilityInvocation, CapabilityResult]: The same validated invocation and
@@ -105,7 +109,7 @@ def run_via_graph_node(
     final_state = build_agent_graph().invoke({
         "assignment": assignment, "workspace": str(workspace),
         "install_root": str(install_root), "output_dir": str(output_dir),
-        "provider": provider, "allowance": allowance,
+        "provider": provider, "allowance": allowance, "model": model,
     })
     return final_state["invocation"], final_state["result"]
 
@@ -118,4 +122,5 @@ def run_via_graph_node(
 #   LangGraph dependency is opt-in via requirements-standalone-graph.txt, so the base
 #   installed CLI stays free of any scheduler/graph-service dependency.
 #   (#DK-700f-1/graph-node-parity)
+# - 2026-12-28 [python-coder]: A caller's model choice is passed on too. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-25 [python-coder]: A caller's allowance is passed to run_assignment. (#DK-900b-2-i)

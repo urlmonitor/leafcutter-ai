@@ -17,7 +17,7 @@ import json
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from kernel.contracts.capability import Usage
+from kernel.contracts.capability import RequestedModel, Usage
 from kernel.standalone_agent.ba.records import Behavior, Proposal, render_proposals
 from kernel.standalone_agent.ba.claude_host import run_installed_role
 from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
@@ -62,6 +62,8 @@ class LiveContext:
     seconds: float
     tokens: int
     correction: Correction | None = None
+    model: RequestedModel | None = None
+    """The model to ask for; None leaves the choice to the CLI."""
 
 
 #: Stands between the heading and the drafts of a revising step's goal. The route that writes the goal takes this
@@ -165,6 +167,7 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
     frame, evidence = prompt(context, flow, parent)
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
+        model=context.model,
     )
     drafts = _drafts(response, flow)
     return render_proposals(list(flow.nodes), flow, parent, context.catalog["id"], drafts), usage
@@ -173,6 +176,7 @@ def author(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: LiveContext carries the model to ask for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: The drafts start at a mark no outside text holds, not at a heading.
 #   (#DK-900d-3)
 # - 2026-12-27 [python-coder]: A revision's drafts follow the user JSON, unescaped. (#DK-900d-3)

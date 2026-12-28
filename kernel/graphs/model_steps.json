@@ -1,6 +1,13 @@
 {
-  "_comment": "Defaults of the route graphs' model steps (DK-900b-2). 'steps' overrides 'default' per step id. For claude the pre-call count is ceil(UTF-8 bytes of the whole prompt / 2) plus the overhead. The overhead is an assumption for what the CLI itself adds; it was not measured. Why bytes/2: two real calls used 102,540 and 134,222 input tokens, their rebuilt prompts were 260,551 and 277,285 bytes (2.5 and 2.1 bytes per token), so bytes/4 put them at 65,138 and 69,322. Allowances are about 25 percent above the largest normal case measured on this repository, at most 120,000. 'edits_per_gate' is how often each approval gate of a planning run takes 'edit' (1, as MAX_EDIT_RETRIES of the plan-feature workflow); after that it offers 'redraft'. 'revision_allowance_tokens' is the allowance of an authoring step that revises a draft after 'edit' or 'redraft' (it is sent the draft and the feedback on top), at most 160,000. Of one level's two values the larger counts for a revision: a lowered 'allowance_tokens' next to it does not lower the revision, so lower 'revision_allowance_tokens' too.",
+  "_comment": "Defaults of the route graphs' model steps (DK-900b-2). 'steps' overrides 'default' per step id. For claude the pre-call count is ceil(UTF-8 bytes of the whole prompt / 2) plus the overhead. The overhead is an assumption for what the CLI itself adds; it was not measured. Why bytes/2: two real calls used 102,540 and 134,222 input tokens, their rebuilt prompts were 260,551 and 277,285 bytes (2.5 and 2.1 bytes per token), so bytes/4 put them at 65,138 and 69,322. Allowances are about 25 percent above the largest normal case measured on this repository, at most 120,000. 'edits_per_gate' is how often each approval gate of a planning run takes 'edit' (1, as MAX_EDIT_RETRIES of the plan-feature workflow); after that it offers 'redraft'. 'revision_allowance_tokens' is the allowance of an authoring step that revises a draft after 'edit' or 'redraft' (it is sent the draft and the feedback on top), at most 160,000. Of one level's two values the larger counts for a revision: a lowered 'allowance_tokens' next to it does not lower the revision, so lower 'revision_allowance_tokens' too. 'models' says per live provider which model and effort each size ('model_tier') stands for; an override file replaces single sizes. A step on a provider with a block here runs on that model and no other, and an unknown size is refused. A model is the alias fable, opus, sonnet or haiku, a full claude- name, or a name ANTHROPIC_DEFAULT_<ALIAS>_MODEL maps an alias to.",
   "edits_per_gate": 1,
+  "models": {
+    "claude": {
+      "fast": {"model": "haiku", "effort": "medium"},
+      "standard": {"model": "sonnet", "effort": "medium"},
+      "smart": {"model": "opus", "effort": "medium"}
+    }
+  },
   "default": {
     "allowance_tokens": 40000,
     "provider": "claude",

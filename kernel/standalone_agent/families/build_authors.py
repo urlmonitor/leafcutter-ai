@@ -156,7 +156,8 @@ def live(
     """
     frame, evidence = prompt(case, context, output_schema)
     response, usage = run_installed_role(
-        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens)
+        frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
+        model=context.model)
     with usage_kept([usage]):
         payload, files = _reply(response, profile.files_key)
     _local_evidence(profile, case, payload, [item.filename for item in files])
@@ -166,6 +167,7 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The call asks for the step's model. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
 # - 2026-12-25 [python-coder]: prompt() gives the frame and evidence without calling, for the
 #   pre-call measurement. (#DK-900b-2-i)

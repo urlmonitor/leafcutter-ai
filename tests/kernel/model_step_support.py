@@ -141,7 +141,9 @@ def config_file(folder: Path, allowance: int | None = 40_000, provider: str = "s
     The allowance is the AC's 40,000 unless a test says otherwise; the shipped per-step values
     are pinned in test_dk_900b_2_counting_and_trims.
     """
-    default: dict[str, Any] = {"provider": provider, "model_tier": "tier-under-test"}
+    # A live provider takes only a size that exists (DK-900b-2-iii).
+    tier = "standard" if provider == "claude" else "tier-under-test"
+    default: dict[str, Any] = {"provider": provider, "model_tier": tier}
     if allowance is not None:
         default["allowance_tokens"] = allowance
     data: dict[str, Any] = {"default": default}

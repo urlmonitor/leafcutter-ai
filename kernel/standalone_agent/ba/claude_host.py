@@ -30,8 +30,8 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Any
 
-from kernel.contracts.capability import Usage
-from kernel.standalone_agent.ba import claude_usage
+from kernel.contracts.capability import RequestedModel, Usage
+from kernel.standalone_agent.ba import claude_model, claude_usage
 from kernel.standalone_agent.errors import (
     fail_admission, fail_output_rejected, fail_provider_unavailable,
 )
@@ -229,6 +229,7 @@ def compose_instructions(frame: str, role_text: str) -> str:
 
 def run_installed_role(
     frame: str, role_text: str, evidence: str, *, seconds: float, tokens: int,
+    model: RequestedModel | None = None,
 ) -> tuple[str, Usage]:
     """Run one turn under an installed role prompt, wrapped in the caller's protocol frame.
 
@@ -238,6 +239,7 @@ def run_installed_role(
         evidence: The admitted JSON evidence.
         seconds: The remaining time budget.
         tokens: The token budget.
+        model: The model to ask for; None leaves the choice to the CLI.
 
     Returns:
         tuple[str, Usage]: The response text and measured usage.
@@ -246,7 +248,8 @@ def run_installed_role(
         AdmissionError: If the installed instructions are empty.
     """
     return run_claude(
-        compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens)
+        compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens,
+        model=model)
 
 
 def _never_launched(exc: OSError) -> bool:
@@ -256,6 +259,7 @@ def _never_launched(exc: OSError) -> bool:
 
 def run_claude(
     instructions: str, evidence: str, *, seconds: float, tokens: int,
+    model: RequestedModel | None = None,
 ) -> tuple[str, Usage]:
     """Run exactly one tool-free Claude Code turn. Only an explicit live selection reaches here.
 
@@ -266,13 +270,16 @@ def run_claude(
         seconds: The remaining assignment time budget for this one call.
         tokens: The assignment's token budget, used both as a pre-flight size check and to
             reject an over-budget reported usage.
+        model: The model and effort to ask for, with the CLI's own model switching turned
+            off and an answer of another model refused; None asks for nothing.
 
     Returns:
         tuple[str, Usage]: Claude's raw BA response text and the measured usage.
 
     Raises:
         ProviderUnavailableError: If the CLI is missing, fails to start, times out, exits
-            non-zero, requests a tool, or returns an unreadable or unsuccessful response.
+            non-zero, requests a tool, returns an unreadable or unsuccessful response, or
+            another model than the requested one answered.
         OutputRejectedError: If the budget is insufficient before the call, or the reported
             usage exceeds the assignment's token budget.
     """
@@ -292,11 +299,12 @@ def run_claude(
                 "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "1",
                 "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
             ]
+            cmd += claude_model.options(model)
             trace.launching()
             try:
                 ran = subprocess.run(
                     cmd, input=evidence, capture_output=True, encoding="utf-8",
-                    cwd=cwd, timeout=seconds, check=False,
+                    cwd=cwd, timeout=seconds, check=False, **claude_model.process_settings(model),
                 )
             except OSError as exc:
                 logger.warning("Could not run Claude Code: %s", exc)
@@ -309,17 +317,20 @@ def run_claude(
         fail_provider_unavailable(f"Could not run Claude Code ({type(exc).__name__})")
     reading = _measure(ran.stdout, round((monotonic() - start) * 1000), ran.returncode)
     _keep(trace, reading)
+    claude_model.refuse_reported_error(model, ran.stdout)
     if ran.returncode:
         fail_provider_unavailable(f"Claude exited with code {ran.returncode}. Check CLI setup and authentication.")
     reply = _result(ran.stdout)
     if reading is None:  # _result has already refused an output that is no JSON object
         fail_provider_unavailable("Claude returned an unreadable CLI response")
+    claude_model.refuse_other_model(model, reading.usage.model_id)
     return reply["result"], _checked(reading, tokens, traced)
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A requested model is asked for and no other is accepted. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: The usage is read before any refusal, per model
 #   covering every model (claude_usage), and a traced call is told before the launch. (#DK-900c-1) (#DK-900c-1-i)
 # - 2026-12-26 [python-coder]: A route's model step traces its call: whether the process was

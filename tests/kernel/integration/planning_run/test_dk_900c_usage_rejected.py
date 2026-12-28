@@ -23,7 +23,7 @@ def test_rejected_planning_reply_is_counted_as_it_reported(project, monkeypatch)
         run=lambda argv, **_k: subprocess.CompletedProcess(argv, 0, json.dumps(REPLY), ""),
         TimeoutExpired=subprocess.TimeoutExpired))
     project.settings.write_text(
-        json.dumps({"default": {"provider": "claude", "model_tier": "t"}}), encoding="utf-8")
+        json.dumps({"default": {"provider": "claude", "model_tier": "smart"}}), encoding="utf-8")
 
     outcome = support.start(project)
 

@@ -19,6 +19,7 @@ from typing import Any
 import yaml
 
 from kernel.graphs import runtime
+from kernel.graphs.model_step import load_step_settings
 from kernel.graphs.planning import models, preflight, routing, workspace
 from kernel.graphs.planning.request import StageStop
 from kernel.graphs.planning.state import PlanningState, RunEnv
@@ -44,8 +45,22 @@ def _projected(items: Any, fields: tuple[str, ...]) -> list[dict[str, Any]]:
             for item in items or [] if isinstance(item, dict)]
 
 
+def _check_model_settings(state: PlanningState) -> None:
+    """Stop before the first model call if any model step's settings cannot be used."""
+    settings_file = state.get("settings_file")
+    steps = ("triage", "classify", *(f"author_{stage}" for stage in routing.STAGES))
+    try:
+        for step in steps:
+            load_step_settings(step, Path(settings_file) if settings_file else None)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("model step settings are unreadable: %s", exc)
+        raise preflight.stop("start_run", "model_settings_unreadable",
+                             f"the model step settings cannot be read: {exc}") from exc
+
+
 def start_run(env: RunEnv, state: PlanningState) -> dict[str, Any]:
-    """Check the workspace and read the two store indexes."""
+    """Check the model settings and the workspace and read the two store indexes."""
+    _check_model_settings(state)
     root = Path(state["workspace"])
     branch = workspace.authoring_branch(root)
     dirty = workspace.store_changes(root)
@@ -123,6 +138,7 @@ def choose_stages(env: RunEnv, state: PlanningState) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: Model settings are checked before triage is paid. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-25 [python-coder]: The steps before authoring. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: Unclean stores and an unusable flow stop the run before a
 #   model is called. (#DK-900d-1)

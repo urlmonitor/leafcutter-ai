@@ -19,7 +19,7 @@ from pydantic import (
     model_serializer,
 )
 
-from kernel.contracts.capability import Usage
+from kernel.contracts.capability import RequestedModel, Usage
 
 
 CALL_STARTED = "call_started"
@@ -39,6 +39,16 @@ class StepServed(BaseModel):
     source: Literal["provider-response", "scripted-fixture"]
     unknown_reason: str | None = None
     """Why the counts are unknown; None when they are known."""
+    requested: RequestedModel | None = None
+    """The model asked for, beside `usage`'s model that answered; None when none was."""
+
+    @model_serializer(mode="wrap")
+    def _omit_unrequested(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave an unset request out, so older records stay as they were."""
+        data = handler(self)
+        if data.get("requested") is None:
+            data.pop("requested", None)
+        return data
 
 
 class StepRun(BaseModel):
@@ -79,6 +89,7 @@ class StepRun(BaseModel):
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: StepServed.requested. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: StepRun moved here from persistence.base, which is over the file
 #   limit; it gained `served`. (#DK-900c-1)
 # ====================================================================

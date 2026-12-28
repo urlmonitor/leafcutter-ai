@@ -10,8 +10,8 @@ ARCHITECTURE: The context becomes the assignment's goal; nothing else of the sta
     The allowance is checked where the prompt is complete (kernel.standalone_agent.providers),
     so role instructions and gathered evidence are counted; a refusal there becomes this
     module's restartable stop. The size recorded afterwards is the provider's own input
-    total. The model tier is recorded, not applied. The specialist runs detached from the
-    caller's graph, so no caller's checkpoint can answer for the model. The returned ModelStepResult is the step
+    total. The model the step's size stands for is asked of the provider
+    (settings.requested). The specialist runs detached from the caller's graph, so no caller's checkpoint can answer for the model. The returned ModelStepResult is the step
     record; it is not persisted here. graph_node is imported inside the call, so importing this
     module or kernel.graphs.runtime loads no LangGraph.
 """
@@ -280,12 +280,13 @@ def run_model_step(
     role = str(step.assignment.get("role", ""))
     call = call or call_record.CallRecord(run_store, run_id, step.step_id)
     with traced_call(
-            partial(call.launching, role, settings.provider), call.never_started) as trace:
+            partial(call.launching, role, settings.provider, settings.requested),
+            call.never_started) as trace:
         try:
             invocation, result = _run_detached(
                 {**step.assignment, "goal": context}, workspace=workspace,
                 install_root=install_root, output_dir=output_dir, provider=settings.provider,
-                allowance=Allowance(settings.allowance_tokens, settings.overhead_tokens))
+                model=settings.requested, allowance=Allowance(settings.allowance_tokens, settings.overhead_tokens))
         except ContextAllowanceExceeded as exc:
             logger.warning("Run %s step %s: %s", run_id, step.step_id, exc)
             raise _stop(
@@ -295,7 +296,7 @@ def run_model_step(
             logger.warning("Run %s step %s failed: %s", run_id, step.step_id, exc)
             call_record.note_failed_call(
                 exc, agent=role, provider=settings.provider, started=trace.started,
-                reported=trace.usage)
+                reported=trace.usage, requested=settings.requested)
             raise
     sizes = _sizes(result)
     total = sizes["context_tokens"]
@@ -317,6 +318,7 @@ def run_model_step(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The step asks for the model of its size. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: No value of a state key can open a section. (#DK-900d-3)
 # - 2026-12-26 [python-coder]: The call is recorded before it is launched; the context size is
 #   the working model's. (#DK-900c-1-i)

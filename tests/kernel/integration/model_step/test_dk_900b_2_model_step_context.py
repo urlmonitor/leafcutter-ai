@@ -198,15 +198,15 @@ def test_a_steps_own_settings_win_over_the_default_of_the_same_file(tmp_path):
     model_step = importlib.import_module("kernel.graphs.model_step")
     override = tmp_path / "model_steps.json"
     override.write_text(json.dumps({
-        "default": {"allowance_tokens": 30_000, "model_tier": "low"},
+        "default": {"allowance_tokens": 30_000, "model_tier": "fast"},
         "steps": {"implement": {"allowance_tokens": 50_000, "provider": "scripted"}},
     }), encoding="utf-8")
 
     named = model_step.load_step_settings("implement", override)
     other = model_step.load_step_settings("write_failing_tests", override)
 
-    assert (named.allowance_tokens, named.provider, named.model_tier) == (50_000, "scripted", "low")
-    assert (other.allowance_tokens, other.model_tier) == (30_000, "low")
+    assert (named.allowance_tokens, named.provider, named.model_tier) == (50_000, "scripted", "fast")
+    assert (other.allowance_tokens, other.model_tier) == (30_000, "fast")
     assert other.provider == model_step.load_step_settings("write_failing_tests").provider
 
     # A mistyped key must not silently leave the default in force.
