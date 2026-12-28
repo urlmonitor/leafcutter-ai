@@ -71,6 +71,9 @@ and return the complete array again.
 
 _REQUEST_KEYS = {"key", "under", "title", "given", "when", "then", "relates_to"}
 
+_BRACKETS = frozenset("{}[]")
+_AROUND = 40
+
 
 @dataclass(frozen=True)
 class Correction:
@@ -103,6 +106,47 @@ def set_drafts_apart(goal: str) -> tuple[str, str]:
         return goal, ""
     heading = "\n\n## proposals\n"
     return head.removesuffix(heading), heading + drafts
+
+
+def _refusal(who: str, error: Exception, raw: str) -> str:
+    """Say what is wrong, at which position, and show the characters around it."""
+    message = f"{who} returned invalid JSON: {error}"
+    pos = getattr(error, "pos", None)
+    if isinstance(pos, int):
+        message += f" near {raw[max(0, pos - _AROUND):pos + _AROUND]!r}"
+    return message
+
+
+def read_answer(raw: str, who: str = "Claude") -> Any:
+    """Read a model's answer as JSON, strictly and without any repair.
+
+    The whole text is tried first. Only when that fails, the one object that starts at the first
+    opening brace is taken, and only when nothing around it holds a bracket.
+
+    Args:
+        raw: The answer text exactly as it came.
+        who: Who answered, for the refusal message.
+
+    Returns:
+        Any: The parsed answer.
+
+    Raises:
+        OutputRejectedError: If the answer is no JSON, or holds more than one object.
+    """
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError) as whole:
+        error: Exception = whole
+    start = raw.find("{")
+    if start >= 0:
+        try:
+            data, end = json.JSONDecoder().raw_decode(raw, start)
+        except (ValueError, RecursionError) as inner:
+            error = inner
+        else:
+            if not _BRACKETS.intersection(raw[:start] + raw[end:]):
+                return data
+    fail_output_rejected(_refusal(who, error, raw))
 
 
 def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> str:
@@ -158,10 +202,7 @@ def _validate_draft(draft: object) -> None:
 
 def _drafts(raw: str, flow: FlowContext) -> dict[str, Behavior]:
     """Parse and self-check Claude's one criteria array against the selected node set."""
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError):
-        fail_output_rejected("Claude BA returned invalid JSON")
+    data = read_answer(raw, "Claude BA")
     if not isinstance(data, dict) or set(data) != {"criteria"} or not isinstance(data["criteria"], list):
         fail_output_rejected("Expected one Claude BA criteria array")
     result: dict[str, Behavior] = {}
@@ -205,10 +246,7 @@ def _request_entry(draft: object) -> dict[str, Any]:
 
 def _request_entries(raw: str) -> list[dict[str, Any]]:
     """Parse and self-check the one criteria array of a flow-less answer."""
-    try:
-        data = json.loads(raw)
-    except (ValueError, RecursionError, TypeError):
-        fail_output_rejected("Claude BA returned invalid JSON")
+    data = read_answer(raw, "Claude BA")
     if (not isinstance(data, dict) or set(data) != {"criteria"}
             or not isinstance(data["criteria"], list) or not data["criteria"]):
         fail_output_rejected("Expected one nonempty Claude BA criteria array")
@@ -288,6 +326,8 @@ def author_request(context: LiveContext, detail: RequestDetail) -> tuple[list[Pr
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: read_answer() is the one strict reader of a model answer: the whole
+#   text, else the one complete object with no bracket around it; no repair. (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: LiveContext carries the model to ask for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: The drafts start at a mark no outside text holds, not at a heading.
 #   (#DK-900d-3)
@@ -303,4 +343,5 @@ def author_request(context: LiveContext, detail: RequestDetail) -> tuple[list[Pr
 #   pre-call measurement. (#DK-900b-2-i)
 # - 2026-12-28 [python-coder]: A second frame, request_prompt and author_request, for an
 #   assignment without a flow. (#DK-900d-1-ii)
+# - 2026-12-28 [python-coder]: The flow-less answer is read by read_answer too. (#DK-900b-2-iv)
 # ====================================================================

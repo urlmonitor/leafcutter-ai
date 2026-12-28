@@ -296,7 +296,7 @@ def run_model_step(
             logger.warning("Run %s step %s failed: %s", run_id, step.step_id, exc)
             call_record.note_failed_call(
                 exc, agent=role, provider=settings.provider, started=trace.started,
-                reported=trace.usage, requested=settings.requested)
+                reported=trace.usage, requested=settings.requested, answer=trace.answer)
             raise
     sizes = _sizes(result)
     total = sizes["context_tokens"]
@@ -318,6 +318,8 @@ def run_model_step(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A failed step hands the answer it got to its failed-call record.
+#   (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: The step asks for the model of its size. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-27 [python-coder]: No value of a state key can open a section. (#DK-900d-3)
 # - 2026-12-26 [python-coder]: The call is recorded before it is launched; the context size is

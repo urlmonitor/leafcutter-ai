@@ -40,6 +40,8 @@ class _FailedCall:
     usage: tuple[Usage, ...]
     reason: str | None
     requested: RequestedModel | None
+    answer: str | None = None
+    refusal: str | None = None
 
 
 class CallRecord:
@@ -108,9 +110,14 @@ class CallRecord:
             exc.__dict__[_RECORDED] = True
 
 
+def _storable(text: str) -> str:
+    """The text as the run store can write it: a lone surrogate becomes its \\udxxx escape."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def note_failed_call(
     exc: BaseException, *, agent: str, provider: str, started: bool, reported: Usage | None,
-    requested: RequestedModel | None = None,
+    requested: RequestedModel | None = None, answer: str | None = None,
 ) -> None:
     """Keep on the exception what a failed step's call cost, if there was a call.
 
@@ -121,19 +128,28 @@ def note_failed_call(
         started: Whether the provider process was launched.
         reported: The usage the answer reported before it was refused.
         requested: The model the call asked for; None when it asked for none.
+        answer: The answer text exactly as it came; None when the model gave none. Only a
+            lone surrogate, which cannot be stored, is kept as its escape.
     """
     usage = list(getattr(exc, "usage", ())) or ([reported] if reported else [])
-    if not usage and started:
+    if not usage and (started or answer is not None):
         usage = [Usage(provider="host", calls=1)]
     if not usage:
         return
     unknown = any(u.input_tokens is None or u.output_tokens is None for u in usage)
-    reason = f"the call failed: {exc}"[:_REASON_CHARS] if unknown else None
-    exc.__dict__[_CALL] = _FailedCall(agent, provider, tuple(usage), reason, requested)
+    reason = _storable(f"the call failed: {exc}")[:_REASON_CHARS] if unknown else None
+    refusal = None
+    if answer is not None:
+        answer, refusal = _storable(answer), _storable(str(exc))
+    exc.__dict__[_CALL] = _FailedCall(
+        agent, provider, tuple(usage), reason, requested, answer, refusal)
 
 
 def record_failed_call(record: CallRecord, exc: BaseException) -> None:
     """Record the failed model step whose call the exception carries; nothing without one.
+
+    A refused answer is kept in the step's output with the reason; a step that failed
+    without an answer keeps no output.
 
     Args:
         record: The step's call record.
@@ -144,9 +160,12 @@ def record_failed_call(record: CallRecord, exc: BaseException) -> None:
     if call is None:
         return
     step_id = new_id("inv")
+    output = None if call.answer is None else {
+        "refused_answer": call.answer, "refused_because": call.refusal}
     record.settle(StepRun(
         id=step_id, node_id=record.node_id, node_kind="model", outcome="failed",
         model_called=True, context_tokens=0, state_keys_read=[], usage=list(call.usage),
+        output=output,
         served=run_usage.served_by(
             record.run_id, step_id, agent=call.agent, provider=call.provider,
             usage=call.usage, reason=call.reason, requested=call.requested)))
@@ -176,6 +195,10 @@ def already_recorded(exc: BaseException) -> bool:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A failed step keeps the refused answer and the reason as its
+#   output; completed_step reads completed records only. (#DK-900b-2-iv)
+# - 2026-12-28 [python-coder]: A lone surrogate is stored as its escape, so the storing error
+#   no longer replaces the refusal. (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: A call's record says which model was asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-26 [python-coder]: New module. A record is opened before the launch, so a killed
 #   worker or a failed write leaves the call visible as unknown. (#DK-900c-1-i)
