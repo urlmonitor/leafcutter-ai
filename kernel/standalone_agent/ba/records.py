@@ -313,9 +313,10 @@ def render_request(entries: list[dict[str, Any]], detail: RequestDetail) -> list
             above, level, ac_id = parent.id, "L2", f"{parent.id}-{counter}"
             new_l2[entry["key"]] = ac_id
         else:
-            above = under if under in open_l2 else new_l2.get(under)
-            if above is None:
+            place = under if under in open_l2 else new_l2.get(under)
+            if place is None:
                 fail_output_rejected(f"'{entry['key']}' is placed below an unusable '{under}'")
+            above = place
             number = highest.get(above, _highest_below(detail.children, above)) + 1
             if number > _MAX_SUFFIX:
                 fail_output_rejected(f"Too many new requirements below {above}")

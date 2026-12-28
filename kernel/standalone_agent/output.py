@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -118,8 +119,10 @@ def write_batch(
     With ``resume`` a destination already holding the identical bytes is left as it is, so a
     replay never reapplies an interrupted write; any other existing file is still refused.
     """
-    if link_check is None and (parent is None or flow is None or catalog is None):
-        fail_output_rejected("The batch brings neither a flow nor a check of its links")
+    if link_check is None:
+        if parent is None or flow is None or catalog is None:
+            fail_output_rejected("The batch brings neither a flow nor a check of its links")
+        link_check = partial(_check_links, parent=parent, flow=flow, catalog=catalog)
     if sorted(result_files) != sorted(proposal.filename for proposal in proposals):
         fail_output_rejected("The result and the proposed files disagree")
     created: list[Path] = []
@@ -128,10 +131,7 @@ def write_batch(
         with TemporaryDirectory(dir=output_dir, prefix=".proposals-") as directory:
             stage = Path(directory)
             records = _stage_records(stage, proposals, ac_schema)
-            if link_check is not None:
-                link_check(records)
-            else:
-                _check_links(records, parent, flow, catalog)
+            link_check(records)
             for name in result_files:
                 destination = output_dir / name
                 if resume and _same_bytes(destination, stage / name):

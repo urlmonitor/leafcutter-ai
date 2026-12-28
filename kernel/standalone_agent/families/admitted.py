@@ -19,7 +19,7 @@ from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext
 from kernel.standalone_agent.flow_resolution import FlowContext
 from kernel.standalone_agent.invocation import BaInput
-from kernel.standalone_agent.parent_lookup import ParentMeta
+from kernel.standalone_agent.parent_lookup import ParentMeta, RequestDetail
 from kernel.standalone_agent.families.profiles import RoleProfile
 
 
@@ -52,7 +52,8 @@ class BaDetail:
     """What only the business-analyst family resolves."""
 
     ba_input: BaInput
-    flow_ctx: FlowContext
+    flow_ctx: FlowContext | RequestDetail
+    """The resolved flow, or for an assignment without one what its request is answered from."""
     parent_meta: ParentMeta
 
 
@@ -79,7 +80,7 @@ class AdmittedRun:
         return cast(BaDetail, self.detail).ba_input
 
     @property
-    def flow_ctx(self) -> FlowContext:
+    def flow_ctx(self) -> FlowContext | RequestDetail:
         """The business-analyst family's resolved flow."""
         return cast(BaDetail, self.detail).flow_ctx
 

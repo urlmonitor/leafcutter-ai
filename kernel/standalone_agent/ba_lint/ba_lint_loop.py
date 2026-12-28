@@ -38,6 +38,7 @@ from kernel.standalone_agent.graph.hooks import (
     DEFAULT_RIGHT, GraphConfiguration, HookContext, HookRejection, TrustedHook,
 )
 from kernel.standalone_agent.invocation import BaInput, build_invocation
+from kernel.standalone_agent.parent_lookup import RequestDetail
 from kernel.standalone_agent.schemas import FLOW_FIELDS
 
 logger = logging.getLogger(__name__)
@@ -218,10 +219,13 @@ def _replay(settings: _Settings, rounds: list[dict[str, Any]]) -> None:
         settings.assignment, workspace=settings.workspace, install_root=settings.install_root,
         output_dir=settings.output_dir)
     proposals = [Proposal(name, yaml.safe_load(text)) for name, text in accepted["drafts"].items()]
+    flow = admitted.flow_ctx
+    if isinstance(flow, RequestDetail):
+        fail_admission("The lint loop needs an assignment with flow, nodes and mock_data")
     try:
         output.write_batch(
             admitted.output_target, proposals, [p.filename for p in proposals],
-            admitted.schemas["ac-store"], parent=admitted.parent_meta.id, flow=admitted.flow_ctx,
+            admitted.schemas["ac-store"], parent=admitted.parent_meta.id, flow=flow,
             catalog=admitted.ba_input["mock_data"], resume=True)
     except OutputRejectedError as exc:
         logger.warning("Replayed publication refused: %s", exc)
