@@ -2152,11 +2152,11 @@
         "agent-questions"
       ],
       "impl_summary": {
-        "done": 0,
-        "in_progress": 3,
-        "not_started": 45,
+        "done": 3,
+        "in_progress": 2,
+        "not_started": 43,
         "total": 48,
-        "asof": "2026-12-25"
+        "asof": "2026-12-28"
       }
     },
     {
@@ -3835,11 +3835,11 @@
       "path": "flows/leafcutter/work-dashboard.flow.json",
       "impl_status": "in_progress",
       "impl_summary": {
-        "done": 0,
-        "in_progress": 3,
-        "not_started": 45,
+        "done": 3,
+        "in_progress": 2,
+        "not_started": 43,
         "total": 48,
-        "asof": "2026-12-25"
+        "asof": "2026-12-28"
       },
       "expands": [],
       "parents": []

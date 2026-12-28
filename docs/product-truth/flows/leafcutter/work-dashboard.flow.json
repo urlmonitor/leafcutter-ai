@@ -666,8 +666,8 @@
         "workflow_run/queue_position: integer|null (required)",
         "workflow_run/list_section: string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-28",
+      "impl_status": "done"
     },
     {
       "id": "scan-runs-overview",
@@ -5401,8 +5401,8 @@
         "workflow_run/controls/archive/enabled: boolean (required)",
         "workflow_run/controls/archive/disabled_reason: null|string (required)"
       ],
-      "impl_asof": "2026-12-25",
-      "impl_status": "in_progress"
+      "impl_asof": "2026-12-28",
+      "impl_status": "done"
     },
     {
       "id": "index-unavailable",
@@ -5654,8 +5654,8 @@
         "workflow_run/priority: null|string (required)",
         "workflow_run/queue_position: integer|null (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-28",
+      "impl_status": "done"
     },
     {
       "id": "failed-run-shown",
@@ -10166,10 +10166,10 @@
     }
   ],
   "impl_summary": {
-    "done": 0,
-    "in_progress": 3,
-    "not_started": 45,
+    "done": 3,
+    "in_progress": 2,
+    "not_started": 43,
     "total": 48,
-    "asof": "2026-12-25"
+    "asof": "2026-12-28"
   }
 }
