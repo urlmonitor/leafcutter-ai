@@ -12,11 +12,17 @@ ARCHITECTURE: Helper for ``scripts.ac_store.linkage_integrity_check`` (the one
     When git history is unavailable the AC is reported unverifiable on stderr
     (WARNING) and not flagged, so a non-git tree is never mistaken for a
     violation.
+    The covering run empties the project's ``addopts``, drops ``PYTEST_ADDOPTS``
+    and re-adds only those ``-p`` plugins of ``pytest.ini`` that are on the fixed
+    list ``_FIXTURE_PLUGINS``.  Every other plugin stays out, so a test needing
+    one fails and stays flagged.
 """
 
 from __future__ import annotations
 
+import configparser
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +32,10 @@ import yaml
 _BASE_REFS = ("origin/main", "main", "master")
 _GIT_TIMEOUT = 30
 _TEST_TIMEOUT = 110
+# Plugins known to provide fixtures and not to turn a failure into a pass. Add one
+# only after checking it neither deselects, skips, xfails nor rewrites the exit status
+# towards success.
+_FIXTURE_PLUGINS = frozenset({"scripts.suite_performance.pytest_shared_reference_layout"})
 
 
 def _git(top: Path, *args: str) -> str | None:
@@ -125,6 +135,33 @@ def was_done_in_history(ac_file: Path) -> bool | None:
     return False
 
 
+def _plugin_args(test_file: Path) -> list[str]:
+    """Return ``-p`` arguments for the listed fixture plugins registered for *test_file*.
+
+    Reads ``addopts`` of the nearest ``pytest.ini`` above the test file and takes
+    over only ``-p`` entries named in ``_FIXTURE_PLUGINS``.  No readable ini means
+    no plugins, so a test that needs one fails and stays flagged.
+    """
+    ini = next((d / "pytest.ini" for d in test_file.parents if (d / "pytest.ini").is_file()), None)
+    if ini is None:
+        return []
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read_string(ini.read_text(encoding="utf-8"))
+        tokens = shlex.split(parser.get("pytest", "addopts", fallback=""))
+    except (OSError, ValueError, configparser.Error) as exc:
+        print(f"WARNING: linkage_integrity_check: cannot read plugins from {ini}: {exc}", file=sys.stderr)
+        return []
+    args: list[str] = []
+    for token, following in zip(tokens, [*tokens[1:], ""]):
+        if not token.startswith("-p"):
+            continue
+        name = token[2:] or following
+        if name in _FIXTURE_PLUGINS:
+            args += ["-p", name]
+    return args
+
+
 def failing_tests(test_root: Path, records: list[dict]) -> list[dict]:
     """Return the records whose test currently fails, running them in a subprocess.
 
@@ -136,11 +173,13 @@ def failing_tests(test_root: Path, records: list[dict]) -> list[dict]:
         cmd = [
             sys.executable, "-m", "pytest", node, "-q", "--no-header", "-p", "no:cacheprovider",
             "-o", "addopts=", f"--rootdir={test_root}",
+            *_plugin_args((Path(test_root) / rec["file"]).resolve()),
         ]
+        env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
         try:
             proc = subprocess.run(
                 cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_TEST_TIMEOUT, check=False,
-                cwd=str(test_root), env={**os.environ, "PYTHONUTF8": "1"},
+                cwd=str(test_root), env={**env, "PYTHONUTF8": "1"},
             )
         except (OSError, subprocess.SubprocessError) as exc:
             print(f"WARNING: linkage_integrity_check: cannot run {node}: {exc}", file=sys.stderr)
