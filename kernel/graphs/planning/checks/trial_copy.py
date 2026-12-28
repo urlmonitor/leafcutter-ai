@@ -92,13 +92,16 @@ def _copy_the_rest(root: Path, folder: Path) -> int:
 
 
 @contextmanager
-def trial_copy(root: Path, folder: Path) -> Iterator[Path]:
-    """Yield a copy of the workspace at ``folder``; remove it afterwards, also on failure."""
+def trial_copy(root: Path, folder: Path, *, others: bool = True) -> Iterator[Path]:
+    """Yield a copy of the workspace at ``folder``; remove it afterwards, also on failure.
+
+    With ``others`` False the copy holds the two stores only.
+    """
     _remove(folder)  # what a killed process left
     started = time.monotonic()
     try:
         _repository(root, folder)
-        copied = _copy_the_rest(root, folder)
+        copied = _copy_the_rest(root, folder) if others else 0
         tracked = [store for store in workspace.STORES
                    if workspace.git(root, "ls-tree", "-d", "--name-only", "HEAD", "--", store)]
         if tracked:
@@ -117,4 +120,6 @@ def trial_copy(root: Path, folder: Path) -> Iterator[Path]:
 # - 2026-12-25 [python-coder]: Copies instead of hard links. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: Sixteen copiers; one took over two minutes on a busy machine.
 #   (#DK-900d-1)
+# - 2026-12-28 [python-coder]: A copy of the stores alone, for the build run's done mark.
+#   (#ACD-600c-3)
 # ====================================================================

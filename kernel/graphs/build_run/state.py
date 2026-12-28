@@ -51,6 +51,8 @@ class BuildState(TypedDict, total=False):
     interaction_id: str | None
     decision: str | None
     changed_files: list[str]
+    #: What the done mark could not do, in words for a person (ACD-600c-3).
+    shortfalls: str
     #: The coder's drafts, the gates that can send the code back and their last answer.
     code_attempt: int
     green_runs: int

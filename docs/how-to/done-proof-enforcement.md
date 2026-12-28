@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-12-25
+last_updated: 2026-12-28
 components:
   - build_orchestration
   - commit_guardian
@@ -212,9 +212,11 @@ A record declared test-free is judged by one shared rule in both layers. See
 
 ## Closing finished parents
 
-The [fast lane](fast-lane-build.md#finished-parents-close-in-the-same-commit) and
-[/finalize-feature](finalize-feature.md#finished-parents-close-with-their-last-child)
-close finished parents themselves. Other routes, such as closing a child by hand,
+The [fast lane](fast-lane-build.md#finished-parents-close-in-the-same-commit),
+[/finalize-feature](finalize-feature.md#finished-parents-close-with-their-last-child) and the
+decision kernel's build run close finished parents themselves. The build run puts the parents, and
+the product-truth statuses that follow from them, into the same commit as the requirement; a final
+failure or a cancel before that commit takes them back. Other routes, such as closing a child by hand,
 leave the parent open, and marking a child done never marks its parent.
 
 Run these from the repository root. In a project that has leafcutter installed, the

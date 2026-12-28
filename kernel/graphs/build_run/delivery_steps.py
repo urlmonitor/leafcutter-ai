@@ -187,6 +187,8 @@ def _body(env: RunEnv, state: BuildState) -> str:
     if state.get("findings"):
         lines += ["", "Review findings of medium confidence:",
                   *(f"- {item}" for item in state["findings"])]
+    if state.get("shortfalls"):
+        lines += ["", state["shortfalls"]]
     return "\n".join(lines) + "\n"
 
 
@@ -277,4 +279,6 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   pull request is merged or closed. (#DK-900b-1-i)
 # - 2026-12-26 [python-coder]: A commit the ledger already moved to is taken over too. (#DK-900f-2)
 # - 2026-12-28 [python-coder]: Finished checks lead to the merge question. (#BO-4600i-1-vii)
+# - 2026-12-28 [python-coder]: The pull request says what the done mark could not do.
+#   (#ACD-600c-3)
 # ====================================================================

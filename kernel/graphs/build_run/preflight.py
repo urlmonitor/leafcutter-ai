@@ -152,6 +152,9 @@ def _children_proven(env: RunEnv, workspace: Path, ac_id: str, record_path: str,
     data = tree.read_bytes(workspace / record_path) or b""
     tree.write_bytes(store / Path(record_path).relative_to(AC_ROOT), data)
     copy_children(workspace / AC_ROOT, data, store)
+    # mark_done's parent roll-up writes into the git directory above the store: without one of
+    # its own, that is whatever repository holds the run's folder. With no commit it closes none.
+    tree.git(store, "init", "-q")
     done = scripts.call(env, _NODE, scripts.FAST_LANE, [
         "mark_done", "--ac-ids", ac_id, "--ac-root", str(store),
         "--test-root", str(workspace)], cwd=workspace)
@@ -258,4 +261,6 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 #   catch-up, reviewer and pull request would take them. (#DK-900b-1)
 # - 2026-12-26 09:00 [python-coder]: A composite with an unproven child was refused only after
 #   four model calls. (#DK-900b-1)
+# - 2026-12-28 [python-coder]: The trial done mark could write into a repository around the
+#   run's folder. (#ACD-600c-3)
 # ====================================================================
