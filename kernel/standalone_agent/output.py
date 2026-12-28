@@ -7,6 +7,7 @@ BUSINESS CONTEXT: DK-700a-3 emits each proposed criterion as a separate reviewab
     consumer store must still accept, never applied silently. DK-700a-4 validates the actual
     files and their parent/child links against config/ac_store_schema.json before publication,
     and requires the result envelope and the files it names to agree on the produced set.
+    DK-900d-1-ii lets a batch without a flow bring its own check of the links.
 ARCHITECTURE: Validate the serialized batch in private staging. Exclusive creation
     protects existing files and failures roll back only this run's new entries.
 """
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -77,38 +79,59 @@ def write_manifest(output_dir: Path, name: str, text: str) -> None:
         fail_output_rejected(f"Manifest publication failed: {exc}")
 
 
+def _stage_records(
+    stage: Path, proposals: list[Proposal], ac_schema: dict[str, Any],
+) -> dict[str, dict]:
+    """Write each proposal into the staging folder and return the records read back, by id.
+
+    Refuses an unsafe filename and a duplicate or mismatched identity; a record that breaks
+    the schema raises jsonschema's ValidationError, which the caller turns into a refusal.
+    """
+    validator = jsonschema.validators.validator_for(ac_schema)(ac_schema)
+    records: dict[str, dict] = {}
+    for proposal in proposals:
+        name = proposal.filename
+        if Path(name).name != name or not name.endswith(".yaml"):
+            fail_output_rejected(f"Unsafe proposal filename: {name}")
+        path = stage / name
+        path.write_text(yaml.safe_dump(proposal.data, sort_keys=False, allow_unicode=True),
+                        encoding="utf-8")
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        validator.validate(data)
+        ac_id = data["id"]
+        if name != f"{ac_id}.yaml" or ac_id in records:
+            fail_output_rejected(f"Duplicate or mismatched AC identity: {name}")
+        records[ac_id] = data
+    return records
+
+
 def write_batch(
     output_dir: Path, proposals: list[Proposal], result_files: list[str], ac_schema: dict[str, Any],
-    *, parent: str, flow: FlowContext, catalog: str, resume: bool = False,
+    *, parent: str | None = None, flow: FlowContext | None = None, catalog: str | None = None,
+    link_check: Callable[[dict[str, dict]], None] | None = None, resume: bool = False,
 ) -> None:
     """Validate the actual staged YAML before publishing any named proposal.
+
+    The links are checked by ``link_check`` when one is given, else against ``parent``,
+    ``flow`` and ``catalog``; a batch that brings neither is refused.
 
     With ``resume`` a destination already holding the identical bytes is left as it is, so a
     replay never reapplies an interrupted write; any other existing file is still refused.
     """
+    if link_check is None and (parent is None or flow is None or catalog is None):
+        fail_output_rejected("The batch brings neither a flow nor a check of its links")
     if sorted(result_files) != sorted(proposal.filename for proposal in proposals):
         fail_output_rejected("The result and the proposed files disagree")
-    records = {}
-    created = []
+    created: list[Path] = []
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=output_dir, prefix=".proposals-") as directory:
             stage = Path(directory)
-            validator = jsonschema.validators.validator_for(ac_schema)(ac_schema)
-            for proposal in proposals:
-                name = proposal.filename
-                if Path(name).name != name or not name.endswith(".yaml"):
-                    fail_output_rejected(f"Unsafe proposal filename: {name}")
-                path = stage / name
-                path.write_text(yaml.safe_dump(proposal.data, sort_keys=False, allow_unicode=True),
-                                encoding="utf-8")
-                data = yaml.safe_load(path.read_text(encoding="utf-8"))
-                validator.validate(data)
-                ac_id = data["id"]
-                if name != f"{ac_id}.yaml" or ac_id in records:
-                    fail_output_rejected(f"Duplicate or mismatched AC identity: {name}")
-                records[ac_id] = data
-            _check_links(records, parent, flow, catalog)
+            records = _stage_records(stage, proposals, ac_schema)
+            if link_check is not None:
+                link_check(records)
+            else:
+                _check_links(records, parent, flow, catalog)
             for name in result_files:
                 destination = output_dir / name
                 if resume and _same_bytes(destination, stage / name):
@@ -188,4 +211,8 @@ def write_tree(output_dir: Path, files: dict[str, str]) -> None:
 #   (#DK-700a-5-xi)
 # - 2026-12-24 18:00 [python-coder]: A refused publication removes the folders it made.
 #   (#DK-700a-5-xi)
+# - 2026-12-28 [python-coder]: write_batch takes an optional link_check instead of parent, flow
+#   and catalog; a batch bringing neither is refused. (#DK-900d-1-ii)
+# - 2026-12-28 [python-coder]: Staging moved to _stage_records, which keeps write_batch within
+#   the complexity limit. (#DK-900d-1-ii)
 # ====================================================================

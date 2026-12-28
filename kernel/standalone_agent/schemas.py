@@ -5,12 +5,14 @@ GOAL: Load and validate payloads against the installed, deployed schema files on
 BUSINESS CONTEXT: DK-700e-2-i (install-relative schema resolution): a relocated installation
     must resolve its own deployed schemas/agents/entrypoint; a missing or corrupt asset must
     block admission (exit 2) and name itself so the failure is diagnosable without a checkout.
+    DK-900d-1-ii lets a business-analyst assignment name no flow at all.
 ARCHITECTURE: install_root is the only base used to resolve schema and role-definition paths;
     kernel.standalone_agent.runner calls these helpers before building any invocation.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -47,6 +49,12 @@ SCHEMA_NAMES = {
 #: install_root-relative path to a role's shipped role definition.
 ROLE_DEFINITION_TEMPLATE = "agents/{role}.md"
 
+#: The three fields that name a flow; an assignment holds all of them or none.
+FLOW_FIELDS = ("flow", "nodes", "mock_data")
+
+#: The schemas whose flow fields may be absent together.
+_FLOWLESS_NAMES = ("cli-assignment", "ba-input")
+
 
 def _required_asset(install_root: Path, relative: str) -> Path:
     """Return the install-relative asset path, or block admission naming it as missing."""
@@ -81,8 +89,24 @@ def load_schema(install_root: Path, name: str) -> dict[str, Any]:
     return schema
 
 
+def _without_flow(schema: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of the schema that neither requires nor allows the three flow fields."""
+    flowless = copy.deepcopy(schema)
+    flowless["required"] = [key for key in schema.get("required", []) if key not in FLOW_FIELDS]
+    if not flowless["required"]:
+        del flowless["required"]
+    properties = schema.get("properties")
+    if isinstance(properties, dict):
+        flowless["properties"] = {k: v for k, v in properties.items() if k not in FLOW_FIELDS}
+    return flowless
+
+
 def validate_against(install_root: Path, name: str, payload: object) -> None:
     """Validate `payload` against the named installed schema, blocking admission on failure.
+
+    For 'cli-assignment' and 'ba-input', a dict that holds none of FLOW_FIELDS is checked
+    against the installed schema without those fields; with one or two of them present the
+    unchanged schema applies and refuses.
 
     Args:
         install_root: The deployed .leafcutter install root.
@@ -93,6 +117,9 @@ def validate_against(install_root: Path, name: str, payload: object) -> None:
         AdmissionError: If the schema cannot be loaded or the payload does not validate.
     """
     schema = load_schema(install_root, name)
+    if (name in _FLOWLESS_NAMES and isinstance(payload, dict)
+            and not any(key in payload for key in FLOW_FIELDS)):
+        schema = _without_flow(schema)
     try:
         jsonschema.validate(payload, schema)
     except jsonschema.ValidationError as exc:
@@ -154,4 +181,6 @@ def load_role_definition(install_root: Path, role: str, *, relative: str | None 
 #   than scanning every line, so a role name appearing in a worked
 #   example inside the body can never masquerade as the frontmatter.
 #   (#DK-700a-2-ii)
+# - 2026-12-28 [python-coder]: FLOW_FIELDS, and validate_against derives the flow-less contract
+#   of cli-assignment and ba-input from the installed schema. (#DK-900d-1-ii)
 # ====================================================================

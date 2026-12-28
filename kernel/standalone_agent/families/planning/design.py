@@ -4,11 +4,13 @@ GOAL: The test-designer: what it reads, what its design and findings may claim a
     stand-in.
 BUSINESS CONTEXT: DK-700a-5-x. Nothing is claimed about a file that was not sent. A record the
     pre-pass leaves out, or a test-free one, passes through unchanged. Deciding a file finding
-    is not supported in a standalone run.
+    is not supported in a standalone run. DK-900d-1-iv: a starting context over its allowance
+    is cut by leaving out the tests that only mention a declared file, largest first.
 ARCHITECTURE: One gather / check / stand-in triple, listed in family.STAGES. A declared file
     that is protected, denied or a folder is named as not supplied and never opened; of the
     test files only the named ones and those mentioning a declared file are sent, up to
-    DESIGN_CHARS in total.
+    DESIGN_CHARS in total. The case carries a shrink function that drops the largest
+    mention-only test, names it as not supplied and removes it from the opened files.
 """
 
 from __future__ import annotations
@@ -82,13 +84,17 @@ def _mentions(path: Path, words: set[str]) -> bool:
 
 def _openable(
     gathering: Gathering, report: dict[str, Any], stored: dict[str, dict[str, Any]],
-) -> tuple[dict[str, str], list[str]]:
-    """The files sent to the designer, and the ones named but not supplied."""
+) -> tuple[dict[str, str], list[str], list[str]]:
+    """The files sent, the ones named but not supplied, and the sent mention-only tests.
+
+    The last list is smallest first; only these may be left out of an oversized context.
+    """
     workspace = gathering.sources.workspace
     pending = [path for entry in report["records"]
                if stored[entry["id"]].get("hold_reason") == _PENDING for path in _candidates(entry)]
-    wanted = [*_declared(report), *pending, *_named_tests(stored),
-              *_mentioning(gathering, report)]
+    mentioning = _mentioning(gathering, report)
+    firm = {*_declared(report), *pending, *_named_tests(stored)}
+    wanted = [*_declared(report), *pending, *_named_tests(stored), *mentioning]
     sent: dict[str, str] = {}
     withheld, left = [], DESIGN_CHARS
     for path in dict.fromkeys(wanted):
@@ -99,22 +105,37 @@ def _openable(
             continue
         sent[path] = gathering.sources.read(path, "source file")
         left -= len(sent[path])
-    return sent, withheld
+    leavable = [path for path in dict.fromkeys(mentioning) if path in sent and path not in firm]
+    return sent, withheld, leavable
+
+
+def _leave_out(case: PlanningCase) -> PlanningCase | None:
+    """Leave the largest mention-only test out of the case, or None when none is left."""
+    # DK-900d-1-iv: the facts object is kept, because the check reads the case as admitted.
+    leavable = case.facts["leavable"]
+    if not leavable:
+        return None
+    path = leavable.pop()
+    case.facts["opened"].discard(path)
+    files = {name: text for name, text in case.evidence["files"].items() if name != path}
+    evidence = {**case.evidence, "files": files,
+                "files_not_supplied": [*case.evidence["files_not_supplied"], path]}
+    return PlanningCase(evidence, case.facts, case.source_hash, _leave_out)
 
 
 def gather_design(gathering: Gathering) -> PlanningCase:
     """The handed-over records, the checked pre-pass and the files the design may open."""
     stored = {data["id"]: data for data in handoff.records(gathering)}
     report = handoff.pre_pass_report(gathering, list(stored))
-    files, withheld = _openable(gathering, report, stored)
+    files, withheld, leavable = _openable(gathering, report, stored)
     planned = {item["path"] for entry in report["records"] for item in entry["declared_files"]
                if item["state"] == "to_be_created"}
     evidence = {"records": list(stored.values()), "pre_pass_report": report, "files": files,
                 "files_not_supplied": withheld, "size_limit_chars": DESIGN_CHARS,
                 "today": date.today().isoformat()}
     facts = {"records": stored, "opened": set(files), "planned": planned, "report": report,
-             "workspace": gathering.sources.workspace}
-    return PlanningCase(evidence, facts)
+             "workspace": gathering.sources.workspace, "leavable": leavable}
+    return PlanningCase(evidence, facts, shrink=_leave_out)
 
 
 def _strings(value: Any) -> list[str] | None:
@@ -254,4 +275,7 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
 # ====================================================================
 # - 2026-12-24 23:00 [python-coder]: Split from records. Sends only the tests that concern the
 #   records, opens no protected file, holds every claim to the sent files. (#DK-700a-5-x)
+# - 2026-12-28 [python-coder]: The case gets a shrink function that leaves out the largest
+#   test that only mentions a declared file, names it as not supplied and drops it from the
+#   opened files in place. (#DK-900d-1-iv)
 # ====================================================================

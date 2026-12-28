@@ -2153,8 +2153,8 @@
       ],
       "impl_summary": {
         "done": 3,
-        "in_progress": 2,
-        "not_started": 43,
+        "in_progress": 5,
+        "not_started": 40,
         "total": 48,
         "asof": "2026-12-28"
       }
@@ -3836,8 +3836,8 @@
       "impl_status": "in_progress",
       "impl_summary": {
         "done": 3,
-        "in_progress": 2,
-        "not_started": 43,
+        "in_progress": 5,
+        "not_started": 40,
         "total": 48,
         "asof": "2026-12-28"
       },

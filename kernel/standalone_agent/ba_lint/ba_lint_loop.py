@@ -38,6 +38,7 @@ from kernel.standalone_agent.graph.hooks import (
     DEFAULT_RIGHT, GraphConfiguration, HookContext, HookRejection, TrustedHook,
 )
 from kernel.standalone_agent.invocation import BaInput, build_invocation
+from kernel.standalone_agent.schemas import FLOW_FIELDS
 
 logger = logging.getLogger(__name__)
 
@@ -260,10 +261,13 @@ def run_ba_lint_loop(
             stopped-scope-breach or stopped-empty-diff, with the rounds run.
 
     Raises:
-        AdmissionError: If the assignment or evidence is invalid.
+        AdmissionError: If the assignment or evidence is invalid, or the assignment names no
+            flow with its nodes and mock data.
         ProviderUnavailableError: If the selected provider cannot run.
         OutputRejectedError: If publication is refused.
     """
+    if any(key not in assignment for key in FLOW_FIELDS):
+        fail_admission("The lint loop needs an assignment with flow, nodes and mock_data")
     settings = _Settings(assignment, workspace.resolve(), install_root.resolve(),
                          output_dir.resolve(), evidence_dir.resolve(), base, scope, provider)
     rounds = _load_rounds(settings.evidence_dir)
@@ -294,4 +298,6 @@ def run_ba_lint_loop(
 #   turned into a rejection when publication is refused, so replay cannot publish it. (#DK-700f-5)
 # - 2026-12-24 [python-coder]: A manifest present before a round, or one on resume whose repairs differ
 #   from the accepted round's, is refused; its presence alone proves nothing. (#DK-700f-5-v)
+# - 2026-12-28 [python-coder]: An assignment without a flow is refused before any call; the loop
+#   corrects flow drafts only. (#DK-900d-1-ii)
 # ====================================================================
