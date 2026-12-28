@@ -1,0 +1,233 @@
+id: DK-900d-1-iv
+title: The test designer's starting context is cut to its allowance by leaving out the tests that only mention a
+  declared file
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the test-design step of a planning run whose starting context, with the declared files
+    and every test that mentions one of them, is larger than the step's allowance,
+  When the step starts,
+  Then the tests that only mention a declared file are left out of it one by one, the largest first, until it fits, and no more than that takes,
+  And each test left out is named to the designer as not supplied,
+  And an answer that says it opened a test that was left out is refused, and nothing is written,
+  And the declared files, the tests the records name and the candidates for a pending reference file are never left out: when the context is over the allowance with these alone, the step stops as before, names both numbers, and no model is called,
+  And a context that fits its allowance is sent unchanged.
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/architecture/adrs/ADR-072-code-aware-test-designer-may-read-source.md
+    relationship: describes
+    status: exists
+    relevance: What the test designer may open and must name as opened.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-i.yaml
+    relationship: related
+    status: exists
+    relevance: A context over its allowance stops the step and is never cut without saying so.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/families/planning/design.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/case.py
+    state: existing
+  - path: kernel/standalone_agent/providers.py
+    state: existing
+  - path: unit_tests/standalone_agent/conftest.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    state: existing
+it_requirements:
+  - 'File to change: families/planning/design.py. Declared only to be read: families/planning/case.py and providers.py;
+    leave them out of the answer. conftest.py and _planning_store.py are helpers for the test writer.'
+  - 'PlanningCase.shrink exists: providers._fitted calls it while the prompt is over the allowance and takes None
+    for ''nothing more may be left out''. Give gather_design''s case such a function. gather_design keeps, in the
+    facts, the sent tests that came only from _mentioning, smallest first; the function takes the last one out.'
+  - The check after the call reads admitted.detail.facts, the case as admitted, not the smaller one. So the function
+    changes facts['opened'] in place (discard) and keeps the same facts object; the evidence is replaced by a copy
+    without the file and with its path added to files_not_supplied.
+  - DESIGN_CHARS (600,000 characters) stays the ceiling before the first measurement; it alone is far above the
+    allowance of 120,000 tokens, which claude counts as bytes / 2.
+  - No allowance in model_steps.json is changed.
+test_intent:
+  - clause: the tests that only mention a declared file are left out of it one by one, the largest first, until
+      it fits, and no more than that takes
+    needs_test: true
+    reason: In a trial of the reachability request the step measured 332,953 tokens against 120,000 and could not
+      start.
+  - clause: each test left out is named to the designer as not supplied
+    needs_test: true
+    reason: The designer must know that more tests exist than it was sent.
+  - clause: an answer that says it opened a test that was left out is refused, and nothing is written
+    needs_test: true
+    reason: Nothing may be claimed about a file that was not sent.
+  - clause: 'the declared files, the tests the records name and the candidates for a pending reference file are
+      never left out: when the context is over the allowance with these alone, the step stops as before, names both
+      numbers, and no model is called'
+    needs_test: true
+    reason: A design without the declared code would be a guess; stopping is right there.
+  - clause: a context that fits its allowance is sent unchanged
+    needs_test: true
+    reason: A small request must not lose tests it has room for.
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Independent of DK-900d-1-ii and DK-900d-1-iii, so it can be built beside them.
+  Seen in a trial of the request of gr-plan-37006868 with scripted answers: with fast_lane.py among the
+  declared files the run stops at author_test_design although everything before it has been paid.
+  The reviewer role has the same mechanism (families/review/reviewer.py, shrink_review).
+test_spec:
+  - name: test_the_largest_mentioning_tests_are_left_out_until_the_prompt_fits
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'A test-designer workspace with one declared file and three tests of different size that mention
+      it, none named by the record. run_provider with an Allowance between the prompt without the largest and the
+      full prompt: the evidence the offline author gets lacks exactly the largest test. An Allowance that needs
+      two of them gone leaves out exactly the two largest.'
+    proves_clause: the tests that only mention a declared file are left out of it one by one, the largest first,
+      until it fits, and no more than that takes
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - leave out the smallest test first
+      - leave out every mentioning test at once
+  - name: test_left_out_tests_are_named_as_not_supplied
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same case: files_not_supplied holds the left-out paths besides those it held before; files does
+      not.'
+    proves_clause: each test left out is named to the designer as not supplied
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - drop the test without naming it
+  - name: test_claiming_a_left_out_test_is_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Replace the design stage's stand-in with one that lists the left-out test under test_design_opened_files,
+      then one that names it as convention_test_file. Both raise OutputRejectedError; the output folder holds no
+      file.
+    proves_clause: an answer that says it opened a test that was left out is refused, and nothing is written
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - keep a left-out test among the opened files the check compares with
+  - name: test_declared_and_named_files_are_never_left_out
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Allowance below the prompt with only the declared file and the record''s convention_test_file:
+      ContextAllowanceExceeded with both numbers, the author is not called. One token more than that prompt needs:
+      it runs and both files are in the evidence.'
+    proves_clause: 'the declared files, the tests the records name and the candidates for a pending reference file
+      are never left out: when the context is over the allowance with these alone, the step stops as before, names
+      both numbers, and no model is called'
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - leave out a declared file when no other file is left
+      - leave out a test the record names
+  - name: test_a_prompt_within_its_allowance_is_sent_unchanged
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Allowance equal to the measured full prompt: files and files_not_supplied are the same as without
+      an allowance.'
+    proves_clause: a context that fits its allowance is sent unchanged
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - always leave out one test
+  - name: test_the_design_step_starts_through_the_public_entry
+    target_dir: unit_tests/standalone_agent/planning_roles/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'run_assignment, which the planning run calls, with provider scripted and an allowance below the
+      full prompt: completed, and the designed record''s test_design_opened_files lacks the left-out test.'
+    proves_clause: the tests that only mention a declared file are left out of it one by one, the largest first,
+      until it fits, and no more than that takes
+    code_file: kernel/standalone_agent/families/planning/design.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+    must_catch:
+      - never call the shrinking function
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/families/planning/design.py
+  - kernel/standalone_agent/families/planning/case.py
+  - kernel/standalone_agent/providers.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py
+  - unit_tests/standalone_agent/planning_roles/test_planning_roles_group.py
+file_findings:
+  - file: kernel/standalone_agent/families/planning/design.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: gather_design sends up to 600,000 characters and has no way to send less.
+    decision: null
+  - file: kernel/standalone_agent/families/planning/case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Defines shrink; only read.
+    decision: null
+  - file: kernel/standalone_agent/providers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: _fitted calls a case's shrink; only read.
+    decision: null
+  - file: unit_tests/standalone_agent/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test fixtures; only read.
+    decision: null
+  - file: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Test helpers; only read.
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/planning/design.py
+  - kernel/standalone_agent/families/planning/case.py
+  - kernel/standalone_agent/providers.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/planning_roles/_planning_store.py
