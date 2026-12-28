@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -62,12 +62,15 @@ it_requirements:
     Declared only to be read, leave them out of the answer: call_record.py. The files below tests/ and unit_tests/
     are helpers for the test writer. Make no new module.'
   - 'errors.py: OutputRejectedError gets the attribute damaged_json (str or None, default None), filled by read_answer
-    of ba/claude.py with the parser''s message, position and surrounding text when the answer holds a "{". No subclass:
-    the refusal tables in build_run/models.py and planning/models.py look up the exact type.'
+    of ba/claude.py with the parser''s message, position and surrounding text when the answer holds the start of a JSON
+    object (a "{" followed, after blanks, by a quote or by the end of the answer). A brace in prose is none. An answer
+    with a second object is unreadable JSON too and is repeated. No subclass: the refusal tables in build_run/models.py
+    and planning/models.py look up the exact type.'
   - 'The repeat belongs in runtime.run_model_step_once, which both routes use: after the failed call has its own
     record, the step is run once more with the same settings and the same wanted attempt number and a new call record.
     A repeat inside claude_host or the authors would hide a paid call behind one record.'
-  - 'model_step.py: the repeated step names one further state key, refused_answer, whose text says that the previous
+  - 'model_step.py: the repeated step names one further state key, refused_answer (before the key proposals, which
+    sets what follows apart as data), whose text says that the previous
     answer to this assignment could not be read, what was wrong, and that the complete answer is wanted again as
     valid JSON with quotes, backslashes and line breaks in file texts escaped. It is a copy; the recorded state
     of the run is not changed. A step that already has the key is not repeated. The damaged answer itself is not
@@ -111,6 +114,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-28'
+- reason: 'it_requirements made precise after the build run: only the start of a JSON object counts as damaged JSON, and the
+    fault note stands before the drafts. Criteria unchanged.'
+  date: '2026-12-28'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []

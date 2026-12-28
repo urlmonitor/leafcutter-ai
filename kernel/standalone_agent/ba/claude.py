@@ -16,6 +16,7 @@ ARCHITECTURE: Project admitted inputs to one JSON evidence payload. Accept only 
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -73,6 +74,9 @@ _REQUEST_KEYS = {"key", "under", "title", "given", "when", "then", "relates_to"}
 
 _BRACKETS = frozenset("{}[]")
 _AROUND = 40
+# The start of a JSON object: a "{" before a member name, or one the answer ends with. A brace
+# in prose ("{this}") is none.
+_OBJECT_START = re.compile(r"""\{\s*(?:["']|\Z)""")
 
 
 @dataclass(frozen=True)
@@ -131,7 +135,9 @@ def read_answer(raw: str, who: str = "Claude") -> Any:
         Any: The parsed answer.
 
     Raises:
-        OutputRejectedError: If the answer is no JSON, or holds more than one object.
+        OutputRejectedError: If the answer is no JSON, or holds more than one object. When the
+            answer holds the start of a JSON object, the refusal carries what was wrong in
+            damaged_json.
     """
     try:
         return json.loads(raw)
@@ -146,7 +152,8 @@ def read_answer(raw: str, who: str = "Claude") -> Any:
         else:
             if not _BRACKETS.intersection(raw[:start] + raw[end:]):
                 return data
-    fail_output_rejected(_refusal(who, error, raw))
+    message = _refusal(who, error, raw)
+    fail_output_rejected(message, message if _OBJECT_START.search(raw) else None)
 
 
 def _evidence(context: LiveContext, flow: FlowContext, parent: ParentMeta) -> str:
@@ -326,6 +333,9 @@ def author_request(context: LiveContext, detail: RequestDetail) -> tuple[list[Pr
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: read_answer() puts the parser's message, position and the text
+#   around it on the refusal of an answer that holds a JSON object, so the step can be asked again.
+#   (#DK-900b-2-v)
 # - 2026-12-28 [python-coder]: read_answer() is the one strict reader of a model answer: the whole
 #   text, else the one complete object with no bracket around it; no repair. (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: LiveContext carries the model to ask for. (#DK-900b-2-ii) (#DK-900b-2-iii)

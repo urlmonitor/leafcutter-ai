@@ -108,6 +108,9 @@ amended_by:
   - reason: 'Children DK-900b-2-iv (a refused answer is kept) and DK-900b-2-v (a damaged answer is asked for once more) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-28'
     by: orchestrator
+  - reason: 'Child DK-900b-2-vi (Claude is given the shape of the answer) added. Criteria unchanged.'
+    date: '2026-12-28'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-2-i
@@ -115,6 +118,7 @@ covered_by:
   - DK-900b-2-iii
   - DK-900b-2-iv
   - DK-900b-2-v
+  - DK-900b-2-vi
 implemented_by: []
 change_target: code
 risk_surface: cost
