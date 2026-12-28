@@ -68,7 +68,9 @@ def make_project(root: Path, modules: dict[str, str], durations: dict[str, float
     return root
 
 
-def run_pytest(root: Path, splits: int | None, group: int = 1, seed: int = 0):
+def run_pytest(
+    root: Path, splits: int | None, group: int = 1, seed: int = 0, *, expand_env: bool = False
+):
     """Run the CI command; return (exit code, tests that ran, output).
 
     ``splits=None`` leaves out ``--splits`` and ``--group``.
@@ -81,6 +83,8 @@ def run_pytest(root: Path, splits: int | None, group: int = 1, seed: int = 0):
         for option in ("--splits", "--group"):
             at = args.index(option)
             del args[at : at + 2]
+    if expand_env:  # what the runner's shell does with $RUNNER_TEMP
+        args = [os.path.expandvars(arg) for arg in args]
     log = root / f"ran-{splits}-{group}-{seed}.log"
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTEST_ADDOPTS")}
     env.update(RAN_LOG=str(log), PYTHONHASHSEED=str(seed), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")

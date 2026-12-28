@@ -611,9 +611,22 @@ jobs:
           python -m pytest tests/ unit_tests/ -q
           --continue-on-collection-errors
           -p scripts.ci.whole_module_split
+          "--shard-fingerprint=$RUNNER_TEMP/shard-fingerprint/shard-${{ matrix.group }}.json"
           --splits ${{ strategy.job-total }}
           --group ${{ matrix.group }}
           --durations-path .github/test_durations.json
+
+      - name: Upload the fingerprint of the collected list
+        # One artifact per shard: outputs of matrix legs overwrite each other.
+        # A re-run of failed shards keeps the other shards' artifacts from the
+        # first attempt and, with overwrite, replaces its own.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-fingerprint-${{ matrix.group }}
+          path: ${{ runner.temp }}/shard-fingerprint/shard-${{ matrix.group }}.json
+          if-no-files-found: warn
+          overwrite: true
 
   test:
     name: Test suite (pytest)
@@ -648,6 +661,23 @@ jobs:
               test "${{ needs.data-guards.result }}" = "success"
             fi
           fi
+
+      # Green shards are only the whole suite if all of them split the same
+      # list. Skipped on a DATA-ONLY PR, where no shard ran.
+      - uses: actions/checkout@v4
+        if: always() && needs.changes.outputs.code == 'true'
+
+      - name: Collect the shards' fingerprints
+        if: always() && needs.changes.outputs.code == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-fingerprint-*
+          path: ${{ runner.temp }}/shard-fingerprints
+          merge-multiple: true
+
+      - name: Fail unless every shard collected the same test list
+        if: always() && needs.changes.outputs.code == 'true'
+        run: python3 scripts/ci/compare_shard_fingerprints.py "$RUNNER_TEMP/shard-fingerprints"
 
   data-guards:
     name: Data guards (data-only PRs)
