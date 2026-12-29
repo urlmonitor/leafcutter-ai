@@ -61,7 +61,8 @@ STAGES: dict[str, Stage] = {
     "dataset": Stage(truth.gather_dataset, truth_checks.check_dataset, truth.stand_in_dataset),
     "mockup": Stage(truth.gather_mockup, truth_checks.check_mockup, truth.stand_in_mockup),
     "flow": Stage(truth.gather_flow, truth_checks.check_flow, truth.stand_in_flow),
-    "features": Stage(records.gather_features, records.check_features, records.stand_in_features),
+    "features": Stage(records.gather_features, records.check_features, records.stand_in_features,
+                      records.NOTE),
     "enrich": Stage(records.gather_enrich, records.check_enrich, records.stand_in_enrich),
     "design": Stage(design.gather_design, design.check_design, design.stand_in_design),
     "review": Stage(reviewer.gather_review, reviewer.check_review, reviewer.stand_in_review,
@@ -195,4 +196,6 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   inputs and reported anomalies. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: The two review roles are stages here; a stage may add to the
 #   live frame and recheck before publication. (#DK-700a-5)
+# - 2026-12-29 [python-coder]: The product-owner's live call says which levels it writes.
+#   (#DK-900d-1-v)
 # ====================================================================

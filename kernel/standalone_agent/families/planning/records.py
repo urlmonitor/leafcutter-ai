@@ -42,6 +42,16 @@ _DRAFT_FIELDS = frozenset({
     "documentation_triggers", "documentation_rationale", "roadmap_phase", "notes", "doc_links",
     "risk_surface", "parent", "covered_by", "implemented_by", "amended_by", "superseded_by",
 })
+#: The role text's records show these; a new draft may hold them only empty.
+_EMPTY_IN_A_DRAFT = ("delivers_to", "expects_from")
+#: Added to the product-owner's live call.
+NOTE = """This step writes only L0 and L1 requirement records, also when the request asks for a
+number of requirements: never add an L2 or deeper record to reach or fill that number. L2 and
+below are the business analyst's later step. Set status to "active" in every record.
+covered_by names only records of this same answer, so an L1 leaves it empty here.
+Propose at most one L1 in this step: name further features in the anomalies, do not write them.
+Leave documentation_triggers out here, and set priority to "medium" in every record.
+"""
 
 
 def _parsed(name: str, text: str) -> dict[str, Any]:
@@ -107,7 +117,8 @@ def _check_shape(facts: dict[str, Any], name: str, data: dict[str, Any]) -> None
 
 def _check_draft(name: str, data: dict[str, Any], proposed: set[str]) -> None:
     """A new record is a draft: it claims no work, approval, verification or history."""
-    foreign = sorted(set(data) - _DRAFT_FIELDS)
+    empty = {field for field in _EMPTY_IN_A_DRAFT if data.get(field) is None}
+    foreign = sorted(set(data) - _DRAFT_FIELDS - empty)
     if foreign:
         fail_output_rejected(f"{name}: fields a new draft may not set: {', '.join(foreign)}")
     rules = (
@@ -314,4 +325,7 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 #   (#DK-900b-2)
 # - 2026-12-25 [python-coder]: Criteria are sent for L0 records only and what is left out is
 #   named: one component's prompt measured 134,072 tokens. (#DK-900b-2)
+# - 2026-12-29 [python-coder]: A draft may hold empty contract fields, as the role text's records
+#   do, and the step says it writes L0 and L1 only: a first real draft was refused.
+#   (#DK-900d-1-v)
 # ====================================================================

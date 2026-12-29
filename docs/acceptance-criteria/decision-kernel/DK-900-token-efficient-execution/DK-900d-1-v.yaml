@@ -1,0 +1,173 @@
+id: DK-900d-1-v
+title: The product owner's first draft passes its check
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose product owner answers as its role text and its step tell it to,
+  When the check of new drafts reads that answer,
+  Then a draft whose delivers_to or expects_from is empty is accepted, and one that fills either is refused as before,
+  And the product owner is told with the step that this step writes only L0 and L1 records, also when the request asks for a number of requirements, and that L2 and below are the business analyst's later step,
+  And every example record in the product owner's role text passes that check.
+depends_on:
+  - DK-900d-1
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1.yaml
+    relationship: related
+    status: exists
+    relevance: The planning run and its steps.
+  - path: templates/agents/product-owner.md
+    relationship: related
+    status: exists
+    relevance: The role text the product owner is given.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/standalone_agent/families/planning/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: templates/agents/product-owner.md
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_run.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/_planning_store.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    state: existing
+it_requirements:
+  - 'records._check_draft: delivers_to and expects_from that are null are not foreign fields; any other value is refused as
+    today.'
+  - 'Give the features stage a note (Stage(..., note=...) in family.STAGES, the text in records.py): only L0 and L1 records,
+    also when the request names a number of requirements, L2 and below are the BA''s later step; status is ''active''.'
+  - 'templates/agents/product-owner.md, the few-shot records: ''status: draft'' becomes ''status: active'' (the store schema
+    has no status draft; req_status stays draft), and every record carries ''readiness: draft'' and a ''components'' list (the schema
+    requires one), and ''priority: medium'' (the store check of check_po requires it). Change nothing else in the role text; it already says its jurisdiction ends at L1.'
+  - 'The note also keeps the answer within what check_po and the next step take, for this run only (the role text keeps its 3-7 L1
+    and documentation_triggers for plan-feature): covered_by names only records of the same answer; at most one L1, further
+    features named in the anomalies; documentation_triggers left out (no documentation requirement exists at this stage);
+    priority medium.'
+  - 'Declared only to be read, leave them out of the answer: the files below unit_tests/. Not buildable by the build run,
+    which writes .py only: the role text makes this a fast lane build.'
+test_intent:
+  - clause: a draft whose delivers_to or expects_from is empty is accepted, and one that fills either is refused as before
+    needs_test: true
+    reason: gr-plan-44367959 was refused for two null fields that all role examples show.
+  - clause: the product owner is told with the step that this step writes only L0 and L1 records, also when the request asks
+      for a number of requirements, and that L2 and below are the business analyst's later step
+    needs_test: true
+    reason: The answer held five L2 records because the request asked for at most five requirements.
+  - clause: every example record in the product owner's role text passes that check
+    needs_test: true
+    reason: 'Every example shows status draft, which the schema check refuses: the next refusal of the same answer.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-29'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-29'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-plan-44367959 (first real product-owner step, 0.37 US dollars): refused for delivers_to and expects_from. The same
+  answer had status draft (not in the schema), five L2 records and documentation_triggers. A replay of its L0 and L1 record,
+  changed as the note asks, waits at the gate of po; the steps after that gate are not proven.
+test_spec:
+  - name: test_empty_contract_fields_are_accepted
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'New file unit_tests/standalone_agent/planning_roles/dk_900d_1_v/test_dk_900d_1_v_first_draft.py. Call
+      records.check_features with a stand-in admitted object (detail.facts: prefix ''BO'', ids set(), component ''build-orchestration'',
+      levels {}; schemas[''ac-store''] read from config/ac_store_schema.json). An L0 and L1 draft with delivers_to: null and
+      expects_from: null pass.'
+    proves_clause: a draft whose delivers_to or expects_from is empty is accepted, and one that fills either is refused as before
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+  - name: test_filled_contract_fields_are_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same file and call. A text, an object, an empty text, list or object and false, in delivers_to and in
+      expects_from, raise OutputRejectedError naming the field.'
+    proves_clause: a draft whose delivers_to or expects_from is empty is accepted, and one that fills either is refused as before
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - accept delivers_to and expects_from with any value
+  - name: test_the_product_owner_is_told_that_it_writes_l0_and_l1_only
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_v/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: Same file. Run the product-owner through the path unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+      uses with _planning_run.fake_claude; the recorded system text holds 'L2', 'business analyst' and 'number of requirements'
+      (case-folded), and the words on covered_by, at most one L1, the anomalies, documentation_triggers and priority.
+    proves_clause: the product owner is told with the step that this step writes only L0 and L1 records, also when the request
+      asks for a number of requirements, and that L2 and below are the business analyst's later step
+    code_file: kernel/standalone_agent/families/planning/family.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - leave the note out of the live call
+  - name: test_every_example_record_of_the_role_text_passes_the_check
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same file. Read templates/agents/product-owner.md, take every ```yaml block that holds an ''id:'' and a
+      ''level:'', and pass them all as one answer to records.check_features (facts as above): nothing is refused, and every one has priority medium.'
+    proves_clause: every example record in the product owner's role text passes that check
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+      - correct only some of the examples
+  - name: test_an_answer_like_the_refused_one_is_published
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_v/
+    framework: pytest
+    type: unit
+    angle: reachability
+    description: 'Same file. The product-owner run as above, with the fake reply holding an L0 and an L1 record shaped as
+      the examples of the role text (null delivers_to and expects_from): the run publishes both files.'
+    proves_clause: a draft whose delivers_to or expects_from is empty is accepted, and one that fills either is refused as
+      before
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+  - name: test_a_first_draft_shaped_as_the_role_text_waits_at_the_gate_of_po
+    target_dir: tests/kernel/integration/planning_run/first_draft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_dk_900d_1_v_reaches_the_gate.py. The real planning graph with the scripted provider; the product
+      owner''s answer is the L0 and first L1 example of the role text. The run waits at the gate of po.'
+    proves_clause: every example record in the product owner's role text passes that check
+    code_file: templates/agents/product-owner.md
+    convention_test_file: tests/kernel/integration/planning_run/no_flow/test_dk_900d_1_iii_no_flow.py
+    must_catch:
+      - leave priority out of the examples
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-29'
+test_design_opened_files:
+  - kernel/standalone_agent/families/planning/records.py
+  - kernel/standalone_agent/families/planning/family.py
+  - kernel/standalone_agent/families/planning/authors.py
+  - templates/agents/product-owner.md
+  - unit_tests/standalone_agent/planning_roles/_planning_run.py
