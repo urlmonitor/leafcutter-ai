@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -117,7 +117,7 @@ test_spec:
     description: 'Same file. SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py does (sup.scenario,
       then the wrapper around build_authors.scripted, then sup.start; pytestmark = pytest.mark.shared_layout_reader; build
       each run once per module). The stand-in''s first test draft has two files: the broken one and a second test file unit_tests/test_helper_x.py
-      (append it to the returned files and to payload[''tests'']). The second test-writer goal holds both paths and both texts.'
+      (append it to the returned files and to payload[''tests'']). The test writer''s admission takes only test files that name UXP-920a-1 and define a test function, so the second file does both. The second test-writer goal holds both paths and both texts.'
     proves_clause: the test writer is given, with the check's answer, the full text of every file of its latest test draft,
       each under its path, with its line breaks as they were
     code_file: kernel/graphs/build_run/author_steps.py
