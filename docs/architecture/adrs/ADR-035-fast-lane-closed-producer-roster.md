@@ -4,7 +4,7 @@ description: "Replaces the fast lane's hardcoded literal agentType strings with 
 type: "adr"
 status: "active"
 created: "2026-08-25"
-last_updated: "2026-08-25"
+last_updated: "2026-12-28"
 deciders:
   - BrainCandy
 components:
@@ -302,6 +302,27 @@ also inverts the store's own posture, where an absent field means unspecified, n
 **Rejected.** A file that changed is not a file that says anything. Diff-presence alone cannot
 distinguish a real document from a placeholder, which is the exact failure mode the fast lane
 exists to prevent. BrainCandy chose the more expensive option knowingly.
+
+## 4a. Amendment 1 (2026-12-28): the build run
+
+Decided by BrainCandy. Applies to the LangGraph build run only; every decision above stays in force
+for the fast lane.
+
+**Decision 1.** The build run holds its own closed list, in code (the role profiles of the standalone
+runner), not `config/fast_lane_roster.json`. Selection, refusal and the ban on falling back to
+`python-coder` hold unchanged, and there is no default producer.
+
+**Decision 2, documentation pages.** The content assertion derived from the criterion is replaced by
+the reviewer's judgement of the change against the criteria. The script re-reads the run's diff
+itself and checks the content as ADR-086 Amendment 1 rule 1.4 says; no producer's self-report counts.
+The declared output path is the requirement's one declared file, not a `doc_links` relationship.
+This is weaker than the decision above: a reviewer's judgement is not a repeatable assertion.
+
+**Decision 3, the preconditions.** For the build run they count as met as follows.
+1. Validated `assigned_agent`: the run refuses every value outside its closed list before any cost.
+   A registry cross-check of the field across the AC store is not part of this and is not claimed.
+2. Up-front refusal: the same refusal, before the claim and before the first model call.
+3. A lane that finishes one run end to end: the build run did (pull request #1682).
 
 ## 5. References
 
