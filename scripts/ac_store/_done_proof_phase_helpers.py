@@ -359,6 +359,22 @@ def _build_abs_path_map(test_files: list[Path]) -> dict[str, str]:
     return {str(f): str(Path(f).resolve()) for f in test_files}
 
 
+def nearest_in_repository(start: Path, relative: str) -> Path | None:
+    """The file *relative* in *start* or its nearest parent folder, never above the repository.
+
+    node finds an installed package this way, so one ``node_modules`` at the root of the
+    repository serves every package in it. Without a repository only *start* is looked at.
+    """
+    folders = [start, *start.parents]
+    top = next((i for i, folder in enumerate(folders) if (folder / ".git").exists()), 0)
+    return next((f / relative for f in folders[: top + 1] if (f / relative).is_file()), None)
+
+
+def _vitest_script(project: Path) -> Path:
+    """The ``.bin/vitest`` that serves *project*; its own (missing) one when there is none."""
+    return nearest_in_repository(project, "node_modules/.bin/vitest") or project / "node_modules/.bin/vitest"
+
+
 def _ensure_vitest_binary(vitest_bin: Path) -> None:
     """Raise when *vitest_bin* does not exist on disk.
 
@@ -385,11 +401,11 @@ def _build_vitest_command(
 ) -> list[str]:
     """Build the vitest CLI invocation for *test_files*.
 
-    BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change).
+    node runs the package's own entry file: Windows cannot start the shell script in ``.bin``,
+    and a ``.cmd`` file would change special characters (BO-2500e-7).
 
     Args:
-        vitest_bin: Resolved path to the vitest executable.
+        vitest_bin: ``node_modules/.bin/vitest``, started itself when there is no entry file.
         abs_by_original: ``{original-spelling: absolute-spelling}`` map from
             :func:`_build_abs_path_map`, used so every file argument is
             absolute regardless of the subprocess's ``cwd``.
@@ -399,7 +415,9 @@ def _build_vitest_command(
     Returns:
         The argv list to pass to ``subprocess.run``.
     """
-    cmd = [str(vitest_bin), "run", "--reporter=json"]
+    # yarn keeps the script beside the package and vitest itself at the root of the repository
+    entry = nearest_in_repository(vitest_bin.parents[2], "node_modules/vitest/vitest.mjs")
+    cmd = [*(["node", str(entry)] if entry else [str(vitest_bin)]), "run", "--reporter=json"]
     cmd.extend(abs_by_original[str(f)] for f in test_files)
     return cmd
 
@@ -407,10 +425,7 @@ def _build_vitest_command(
 def _execute_vitest(
     cmd: list[str], cwd: Path, timeout: float = 120, start: Callable | None = None
 ) -> subprocess.CompletedProcess | None:
-    """Launch the vitest subprocess and return its completed run.
-
-    BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change).
+    """Launch the vitest subprocess and return its completed run, read as UTF-8.
 
     Args:
         cmd: The argv list from :func:`_build_vitest_command`.
@@ -424,7 +439,7 @@ def _execute_vitest(
         fail-closed result, not raised).
 
     Raises:
-        JsRunnerUnavailable: When the vitest binary is missing
+        JsRunnerUnavailable: When node or the vitest binary is missing
             (``FileNotFoundError``) or the subprocess raises ``OSError`` at
             launch time.  A run that starts but reports failures is NOT this
             exception — that is a normal ``"FAILED"`` result.
@@ -436,17 +451,15 @@ def _execute_vitest(
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             cwd=str(cwd),
         )
     except FileNotFoundError as exc:
-        raise JsRunnerUnavailable(
-            f"vitest binary not invokable (FileNotFoundError): {exc}"
-        ) from exc
+        raise JsRunnerUnavailable(f"{cmd[0]} not invokable (FileNotFoundError): {exc}") from exc
     except OSError as exc:
-        raise JsRunnerUnavailable(
-            f"vitest OS error on launch: {exc}"
-        ) from exc
+        raise JsRunnerUnavailable(f"vitest OS error on launch: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
         print(
             f"WARNING: done_proof: vitest timed out after {timeout:g} s: {exc}",
@@ -781,7 +794,7 @@ def _classify_ts_outcomes(
 
 
 def _run_ts_test_phase(ts_linked: list[dict], proof_run: ProofRun | None = None) -> tuple[list[str], list[str]]:
-    """Run vitest on the AC's linked TS/TSX tests and classify outcomes.
+    """Run vitest on the AC's linked TS/TSX tests, once per web project, and classify outcomes.
 
     Only invoked when >= 1 linked ``.ts``/``.tsx`` test exists (BO-2500e-2 /
     BO-2500e-4-i) — an empty *ts_linked* is a no-op that never calls
@@ -803,10 +816,13 @@ def _run_ts_test_phase(ts_linked: list[dict], proof_run: ProofRun | None = None)
 
     if not ts_linked:
         return [], []
-    ts_files_unique = list({t["file"] for t in ts_linked})
-    project_dir = _discover_project_dir(ts_files_unique)
+    by_project: dict[Path, list[Path]] = {}
+    for file in dict.fromkeys(t["file"] for t in ts_linked):
+        by_project.setdefault(_discover_project_dir([file]), []).append(file)
     run_tests = run_vitest_and_parse if proof_run is None else proof_run.run_vitest
-    vitest_results = run_tests(ts_files_unique, project_dir=project_dir)
+    vitest_results: dict[str, str] = {}
+    for project_dir, files in by_project.items():
+        vitest_results.update(run_tests(files, project_dir=project_dir))
     return _classify_ts_outcomes(ts_linked, vitest_results)
 
 
@@ -881,6 +897,8 @@ def _build_failure_reason(
 #   linked tests under the default -m "not manual", so linked _MANUAL tests were refused as "not run". Now
 #   -m "manual or not manual" plus -k <linked names> runs only the linked ids. (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/19)
 # - 2026-12-25 23:44 [python-coder]: _execute_vitest takes a time limit and a process starter; the defaults are unchanged. (#fast-lane/TQ-500g-1-xxiv)
+# - 2026-12-28 22:00 [python-coder]: vitest is started with node on its entry file and read as UTF-8, so it runs on Windows. (#fast-lane/BO-2500e-7)
+# - 2026-12-29 02:00 [python-coder]: vitest is also found at the root of the repository, and each web project's tests run in that project. (#fast-lane/BO-2500e-7)
 # ================================================================================
 # - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
 # - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added VitestOutcomes, which tells a finished failure from an unfinished run. (#TICKETLESS reason=acd-600c-2-review-fix)

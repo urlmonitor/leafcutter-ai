@@ -6,7 +6,9 @@ BUSINESS CONTEXT: verify_green_and_coverage reuses done_proof helpers and
     verify_done_eligible to keep coverage semantics in sync with the
     done-proof gate. Commit staging is gated on BOTH conditions (all linked
     tests pass, and every AC id has a covering test); neither alone is
-    sufficient. Extracted verbatim from fast_lane.py (NO behaviour change)
+    sufficient. With TypeScript covering tests the web project's type check
+    must be clean too, because vitest does not check types (BO-2500e-8).
+    Extracted verbatim from fast_lane.py (NO behaviour change)
     as part of the 2026-09-14 file-size split — see fast_lane.py's own
     DECISION HISTORY for the full record.
 ARCHITECTURE: Exposed via the verify_green_and_coverage CLI subcommand
@@ -18,6 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from _fl_common import verify_done_eligible
+from _fl_type_check import type_errors
 
 
 def verify_green_and_coverage(
@@ -58,7 +61,7 @@ def verify_green_and_coverage(
         Dict with keys:
 
         ``green`` (bool)
-            True iff all linked tests pass.
+            True iff all linked tests were judged and pass and no type error is reported.
 
         ``coverage_ok`` (bool)
             True iff every id in *ac_ids* has >= 1 covering test.
@@ -68,11 +71,19 @@ def verify_green_and_coverage(
 
         ``failing_tests`` (list[str])
             pytest nodeids of tests that did not pass.
+
+        ``type_errors`` (list[str])
+            Only when a tsconfig.json governs a TypeScript covering test: the
+            compiler's first 20 lines, or why it did not run (``_fl_type_check``).
+
+        ``not_judged`` (list[str])
+            Only when vitest could not start: whose tests have no result, and why.
     """
     all_green = True
     coverage_ok = True
     uncovered_ac_ids: list[str] = []
     failing_tests: list[str] = []
+    not_judged: list[str] = []
     seen_failing: set[str] = set()
 
     for ac_id in ac_ids:
@@ -83,7 +94,10 @@ def verify_green_and_coverage(
         )
 
         verdict_failing_tests: list[str] = verdict.get("failing_tests", [])
-        if not verdict.get("eligible", False) and not verdict_failing_tests:
+        if verdict.get("not_judged"):  # covering tests exist, but nothing says that they pass
+            not_judged.append(verdict["not_judged"])
+            all_green = False
+        elif not verdict.get("eligible", False) and not verdict_failing_tests:
             # Ineligible with no failing_tests means no covering test exists
             # at all (leaf: "no linked test found"; composite: "no coverable
             # children" / "uncovered children: ..." — see done_proof).  An
@@ -98,12 +112,18 @@ def verify_green_and_coverage(
                 failing_tests.append(nodeid)
                 all_green = False
 
-    return {
+    answer = {
         "green": all_green,
         "coverage_ok": coverage_ok,
         "uncovered_ac_ids": uncovered_ac_ids,
         "failing_tests": failing_tests,
     }
+    if not_judged:
+        answer["not_judged"] = not_judged
+    errors = type_errors(ac_ids, test_root)
+    if errors is not None:
+        answer.update(green=all_green and not errors, type_errors=errors)
+    return answer
 
 
 # ====================================================================
@@ -113,4 +133,6 @@ def verify_green_and_coverage(
 #   from fast_lane.py (NO behaviour change) as part of the file-size split —
 #   see fast_lane.py's own DECISION HISTORY for the full record.
 #   (#TICKETLESS reason=fast-lane-file-size-split)
+# - 2026-12-28 22:00 [python-coder]: With TypeScript covering tests the check also needs a clean type check. (#fast-lane/BO-2500e-8)
+# - 2026-12-29 02:00 [python-coder]: Tests vitest could not judge are named and not green, never "uncovered". (#fast-lane/BO-2500e-7)
 # ====================================================================
