@@ -36,6 +36,8 @@ estimated_complexity: S
 declared_files:
   - path: scripts/build_orchestration/_fl_failure_text.py
     state: to_be_created
+  - path: scripts/build_orchestration/_fl_failure_plugin.py
+    state: to_be_created
   - path: scripts/build_orchestration/_fl_coverage.py
     state: existing
   - path: scripts/build_orchestration/fast_lane.py
@@ -46,12 +48,14 @@ declared_files:
     state: existing
 it_requirements:
   - 'The answer gains one additive key errors, only when a test failed: a list of {nodeid, error, test_line, raised_at,
-    signature}. error is cut to 600 characters. signature is the test line plus the first line of the error with paths
-    and object addresses masked; numbers are not masked.'
+    signature}. error is cut to 600 characters. signature is the test line, a short hash of the whole error text and the
+    first line of the error with paths and object addresses masked; numbers are not masked. The hash is taken before any
+    shortening and masks only what differs per run: scratch, home and project folders, object addresses and the contents
+    of an environ printout.'
   - 'Both checks start pytest with --tb=no (done_proof.py, done_proof_kind_support.py), so the text does not exist
     today. Do not change those two files: _fl_failure_text.py holds a decorator for verify_red_baseline and
-    verify_green_and_coverage and, in the same file, the pytest hooks that write the failures. The decorator hands the
-    file to the pytest child through PYTEST_ADDOPTS (-p) and PYTHONPATH.'
+    verify_green_and_coverage, and _fl_failure_plugin.py holds the pytest hooks that write the failures. The decorator
+    hands a copy of _fl_failure_plugin.py to the pytest child through PYTEST_ADDOPTS (-p) and PYTHONPATH.'
   - 'The hooks put PYTEST_ADDOPTS and PYTHONPATH back as they were as soon as pytest is configured, else every pytest
     that a test starts itself gets the plugin too. The decorator puts them back when the check ends, also after an error.'
   - 'Inside the pytest child the file imports nothing of this package. Files in scripts/build_orchestration are installed
@@ -61,7 +65,8 @@ it_requirements:
     shorter (at most 600, at least 150 characters each); every entry and its signature stay, however many
     tests fail, so many failures with long first lines can go above it.'
   - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/_fast_lane_test_support.py,
-    the set-up helpers for the test writer. Files to change: fast_lane.py, _fl_coverage.py and the new _fl_failure_text.py.'
+    the set-up helpers for the test writer. Files to change: fast_lane.py, _fl_coverage.py and the new
+    _fl_failure_text.py and _fl_failure_plugin.py.'
   - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py,
     the convention the new test file follows.'
 test_intent:

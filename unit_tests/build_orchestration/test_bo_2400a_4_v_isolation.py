@@ -20,7 +20,8 @@ from unit_tests.build_orchestration.test_bo_2400a_4_v import (
 )
 from unit_tests.build_orchestration._fast_lane_test_support import _write
 
-import _fl_failure_text  # noqa: E402  (on sys.path through the imports above)
+import _fl_failure_plugin  # noqa: E402  (on sys.path through the imports above)
+import _fl_failure_text  # noqa: E402
 
 _BOTH = (verify_green_and_coverage, verify_red_baseline)
 
@@ -187,8 +188,8 @@ def test_a_known_folder_inside_another_path_is_not_masked():
     folders = ["/root", "/app", "/tmp"]
     for one, two in (("missing data/tmp/a.json", "missing data/tmp/b.json"),
                      ("no module at src/app/models.py", "no module at src/app/views.py")):
-        assert _fl_failure_text._mask(one, folders) != _fl_failure_text._mask(two, folders)
-    assert _fl_failure_text._mask("cannot read '/app/a b/x' now", folders) == "cannot read <path> now"
+        assert _fl_failure_plugin._mask(one, folders) != _fl_failure_plugin._mask(two, folders)
+    assert _fl_failure_plugin._mask("cannot read '/app/a b/x' now", folders) == "cannot read <path> now"
 
 
 def test_a_check_without_a_failure_prints_no_message(tmp_path, capsys):

@@ -327,3 +327,21 @@ def test_a_quoted_path_with_a_space_does_not_change_the_signature(tmp_path):
     two = _sig(tmp_path, "two", line)
     assert one["signature"] == two["signature"]
     assert one["signature"].endswith("cannot open <path> now")
+
+
+def test_both_checks_give_one_failure_one_signature_without_pytest_settings(tmp_path, monkeypatch):
+    # covers: BO-2400a-4-v
+    # angle: seam
+    """The green check starts pytest in the folder of the tests, the red one in the caller's."""
+    body = ("def test_boom():\n"
+            f"    # covers: {AC}\n"
+            "    raise OSError(f'cannot read {__file__}.d/x.txt now')\n")
+    root = _tree(tmp_path, "a", {"part/test_boom.py": body})
+    monkeypatch.chdir(root.parent)
+    answers = [check(ac_ids=[AC], test_root=root.parent, ac_root=tmp_path / "ac")
+               for check in (verify_red_baseline, verify_green_and_coverage)]
+    assert all(len(answer.get("errors", [])) == 1 for answer in answers), answers
+    red, green = (answer["errors"][0] for answer in answers)
+    assert red["nodeid"] != green["nodeid"], "the two checks now agree; drop this set-up"
+    assert red["test_line"] == green["test_line"] == "tests/part/test_boom.py:3"
+    assert red["signature"] == green["signature"]

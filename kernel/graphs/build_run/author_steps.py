@@ -6,8 +6,10 @@ BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Only these steps cost anything. A ro
     this code checks the workspace again and writes exactly the proposed files.
 ARCHITECTURE: Each function takes (env, state) and returns a state update. A redraft first
     takes back the previous draft's files: the test writer may not replace an existing file.
+    DK-900b-1-iii: implement puts a kept draft back without a model call.
 """
 
+# criterion: DK-900b-1-iii
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -63,24 +65,39 @@ def _take_back(ledger: Ledger, node: str, paths: list[str]) -> None:
 
 
 def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Model step: the test writer proposes the tests; a redraft also gets the gate's answer."""
+    """Model step: the test writer proposes the tests; a redraft also gets the gate's answer.
+
+    Tests given back by the green gate are told that gate's answer, any other redraft the red
+    gate's; the kept code draft is taken back with the old tests.
+    """
     node = "write_failing_tests"
     attempt = state.get("test_attempt", 0) + 1
     ledger = _ledger(env, state)
     if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
         ledger.verify(node)
         if attempt > 1:
-            _take_back(ledger, node, state["test_files"])
-    keys = ("requirement", "red_gate_answer") if attempt > 1 else ("requirement",)
+            _take_back(ledger, node, [*state["test_files"], *state.get("kept_files", [])])
+    told = "code_gate_answer" if state.get("tests_back") else "red_gate_answer"
+    keys = ("requirement", told) if attempt > 1 else ("requirement",)
     payload = models.run(env, state, node, "test-writer", keys,
                          {**_assignment(state), "targets": state["declared"]}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["tests"]))
-    return {"test_attempt": attempt, "test_files": names}
+    return {"test_attempt": attempt, "test_files": names, "tests_back": False}
+
+
+def _put_back(env: RunEnv, state: BuildState, node: str) -> dict[str, Any]:
+    """Write the kept draft of the same attempt again; no model is called."""
+    attempt = state["code_attempt"]
+    names = _apply(env, state, node, attempt, list(state["kept_files"]))
+    return {"code_attempt": attempt, "kept_files": [],
+            "changed_files": sorted({*state["test_files"], *names})}
 
 
 def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Model step: the coder proposes the change; a redraft also gets the gate's answer."""
     node = "implement"
+    if state.get("kept_files"):
+        return _put_back(env, state, node)
     attempt = state.get("code_attempt", 0) + 1
     ledger = _ledger(env, state)
     if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
@@ -180,4 +197,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-25 12:00 [python-coder]: The four model steps of the build route. (#DK-900b-1)
 # - 2026-12-25 18:00 [python-coder]: A continued run reused the coder's first draft, so a
 #   failed gate could never pass. (#DK-900b-1)
+# - 2026-12-29 [python-coder]: Tests given back by the green gate; the coder's kept draft is
+#   put back without a model call. (#DK-900b-1-iii)
 # ====================================================================

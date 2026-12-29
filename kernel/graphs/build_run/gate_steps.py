@@ -4,14 +4,17 @@ GOAL: The red and green gates, the questions after a second failed gate and canc
 BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, redrafts the
     tests once with the gate's own answer and then asks a person: retry, redraft or cancel.
     A failed green gate, or a wrong version no test catches, does the same with the coder
-    (ADR-084 amendment 1, rules 9.1 and 9.3).
+    (ADR-084 amendment 1, rules 9.1 and 9.3). DK-900b-1-iii: a green gate that fails exactly
+    as the check before, after real code was drafted, gives the tests back once.
 ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
     unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
     run is continued. A library call proves nothing about who decided.
 """
 
+# criterion: DK-900b-1-iii
 from __future__ import annotations
 
+import ast
 from collections.abc import Mapping
 import json
 import logging
@@ -36,7 +39,7 @@ from kernel.graphs.build_run.state import (
     BuildState,
     RunEnv,
 )
-from kernel.graphs.build_run.tree import Ledger
+from kernel.graphs.build_run.tree import Ledger, git_result, read_bytes
 from kernel.interaction.core import RunFacts, WaitingPoint, admit, check_answer
 from kernel.persistence.base import NodeFailure
 
@@ -98,7 +101,77 @@ def gate_result(
     redraft = not passed and stage not in redrafted
     return {"gate_stage": stage, "gate_passed": passed, "gate_redraft": redraft,
             "redrafted": [*redrafted, stage] if redraft else redrafted,
+            "tests_back": False,
             "code_gate_answer": None if passed else dict(answer)}
+
+
+def _failed_names(answer: Mapping[str, Any]) -> list[str]:
+    """The tests that failed at a green check, or at a red one, old tests among them."""
+    if "failing_tests" in answer:
+        return list(answer["failing_tests"] or [])
+    others = [*(answer.get("preexisting") or []), *(answer.get("inconclusive") or [])]
+    return [entry["nodeid"] for entry in answer.get("red") or []] + [
+        entry["nodeid"] for entry in others if entry.get("outcome") in ("FAILED", "ERROR")]
+
+
+def _failures(answer: Mapping[str, Any] | None) -> list[tuple[str, str]] | None:
+    """Each failed test with its signature; None when there is none or one has no signature.
+
+    A test is told by its name without its file: the two checks may start pytest in different
+    folders and then spell the file differently. The signature names the file in one spelling.
+    """
+    if not answer:
+        return None
+    signed = {error["nodeid"]: error["signature"] for error in answer.get("errors") or []}
+    names = set(_failed_names(answer))
+    if not names or not names <= signed.keys():
+        return None
+    return sorted((name.partition("::")[2], signed[name]) for name in names)
+
+
+def _tree(text: str) -> str:
+    """The parsed syntax tree of a source as text; a source that does not parse is its text."""
+    try:
+        return ast.dump(ast.parse(text))
+    except (SyntaxError, ValueError):
+        return text
+
+
+def _drafted_files(state: BuildState) -> list[str]:
+    """The files the coder drafted: the changed ones that are not tests."""
+    tests = state.get("test_files", [])
+    return [name for name in state.get("changed_files", []) if name not in tests]
+
+
+def _more_than_comments(state: BuildState) -> bool:
+    """Whether a drafted file is new or its syntax tree differs from the committed one."""
+    root = Path(state["workspace"])
+    for path in _drafted_files(state):
+        done = git_result(root, "show", f"HEAD:{path}")
+        data = read_bytes(root / path)
+        if done.returncode != 0 or data is None:
+            return True
+        if _tree(data.decode("utf-8", errors="replace")) != _tree(done.stdout):
+            return True
+    return False
+
+
+def _last_check(state: BuildState) -> Mapping[str, Any] | None:
+    """The answer of the check before; None after a green check that passed."""
+    if not state.get("green_runs"):
+        return state.get("red_gate_answer")
+    return state.get("code_gate_answer") if state.get("gate_stage") == GREEN_GATE else None
+
+
+def _tests_go_back(state: BuildState, answer: Mapping[str, Any]) -> bool:
+    """Whether new code, more than comments, failed exactly as the check before; once a run."""
+    drafted = state.get("code_attempt", 0)
+    # A checkpoint of before this rule does not say what its green check judged: no new code.
+    judged = state.get("checked_attempt", drafted if state.get("green_runs") else 0)
+    if state.get("tests_redrafted") or drafted <= judged:
+        return False
+    now = _failures(answer)
+    return now is not None and now == _failures(_last_check(state)) and _more_than_comments(state)
 
 
 def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
@@ -109,7 +182,14 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     passed = answer.get("green") is True and answer.get("coverage_ok") is True
     runtime.record_step(env.store, env.run_id, GREEN_GATE, "code", attempt=number,
                         outcome="completed" if passed else "failed", output=answer)
-    return {"green_runs": number, **gate_result(state, GREEN_GATE, passed, answer)}
+    update = {"green_runs": number, "checked_attempt": state.get("code_attempt", 0),
+              **gate_result(state, GREEN_GATE, passed, answer)}
+    if not passed and _tests_go_back(state, answer):
+        # Once per run, and the coder keeps its own redraft.
+        update.update({"tests_back": True, "tests_redrafted": True, "gate_redraft": False,
+                       "redrafted": state.get("redrafted", []),
+                       "kept_files": _drafted_files(state)})
+    return update
 
 
 def pending_stage(values: Mapping[str, Any], waiting: tuple[str, ...]) -> str | None:
@@ -245,4 +325,6 @@ def record_decision(
 #   then a question. (#DK-900b-1)
 # - 2026-12-25 [python-coder]: The asking nodes are named for the answer entry. (#DK-900f-5)
 # - 2026-12-28 [python-coder]: The merge question is a pending stage. (#BO-4600i-1-vii)
+# - 2026-12-29 [python-coder]: A green gate failing as the check before gives the tests back
+#   once. (#DK-900b-1-iii)
 # ====================================================================
