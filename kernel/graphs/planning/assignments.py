@@ -66,13 +66,15 @@ def _parent(state: PlanningState, node: str) -> str:
 
 
 def _analyst(env: RunEnv, state: PlanningState, node: str) -> dict[str, Any]:
-    """Parent, flow, nodes and the flow's dataset."""
+    """Parent, flow, nodes and the flow's dataset; the parent alone without a flow."""
     produced = saved(state, _FLOWS, ".flow.json")
     flow = produced[0] if produced else state.get("flow")
     if not flow:
-        raise preflight.stop(node, "analyst_needs_a_flow", (
-            "the business analyst decomposes a product-truth flow and this run has none: name "
-            "a stored flow in the request, or plan a request that needs a new one"))
+        if preflight.authors_truth(state["stages"]):
+            raise preflight.stop(node, "analyst_needs_a_flow", (
+                "the business analyst decomposes a product-truth flow and this run has none: "
+                "name a stored flow in the request, or plan a request that needs a new one"))
+        return {"parent": _parent(state, node)}
     parent = _parent(state, node)
     selected = list(state.get("nodes") or []) if flow == state.get("flow") else []
     nodes = preflight.check_flow(env, state, node, str(flow), selected, parent)
@@ -127,6 +129,7 @@ def inputs(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: The analyst takes the parent alone when no flow is planned. (#DK-900d-1-iii)
 # - 2026-12-25 [python-coder]: One assignment per authoring role. The analyst takes one parent;
 #   several new L1s stop the run. (#DK-900d-1)
 # ====================================================================

@@ -112,7 +112,7 @@ def _check_analyst(env: RunEnv, state: PlanningState, stages: tuple[str, ...]) -
     if state.get("flow"):
         preflight.check_flow(env, state, "choose_stages", str(state["flow"]),
                              list(state.get("nodes") or []), preflight.known_parent(state))
-    elif "flow" not in stages:
+    elif "flow" not in stages and preflight.authors_truth(stages):
         raise preflight.stop("choose_stages", "analyst_needs_a_flow", (
             "the business analyst decomposes a product-truth flow and this run would have "
             "none: name a stored flow in the request, or plan a request that needs a new one"))
@@ -138,6 +138,7 @@ def choose_stages(env: RunEnv, state: PlanningState) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: A run with no product-truth stage needs no flow. (#DK-900d-1-iii)
 # - 2026-12-28 [python-coder]: Model settings are checked before triage is paid. (#DK-900b-2-ii) (#DK-900b-2-iii)
 # - 2026-12-25 [python-coder]: The steps before authoring. (#DK-900d-1)
 # - 2026-12-25 [python-coder]: Unclean stores and an unusable flow stop the run before a
