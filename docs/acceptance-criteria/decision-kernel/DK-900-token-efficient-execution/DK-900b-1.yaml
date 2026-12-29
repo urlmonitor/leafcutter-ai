@@ -137,11 +137,15 @@ amended_by:
   - reason: 'Child DK-900b-1-iii (tests that fail the same whatever the code does go back to the test writer once) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-28'
     by: orchestrator
+  - reason: 'Child DK-900b-1-iv (a test writer asked again is given its earlier test files) added. Criteria unchanged.'
+    date: '2026-12-29'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-1-i
   - DK-900b-1-ii
   - DK-900b-1-iii
+  - DK-900b-1-iv
 implemented_by: []
 change_target: code
 risk_surface: cost
