@@ -22,7 +22,6 @@ criteria: |
   And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
 depends_on:
   - DK-900b-2-v
-  - DK-900d-1
   - DK-900d-1-v
 doc_links:
   - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-v.yaml
@@ -97,6 +96,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-29'
+- reason: 'Dependency on DK-900d-1 removed: that parent waits for DK-900b-2, which waits for this record. DK-900d-1-v, which
+    is needed, stays. Criteria unchanged.'
+  date: '2026-12-29'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
