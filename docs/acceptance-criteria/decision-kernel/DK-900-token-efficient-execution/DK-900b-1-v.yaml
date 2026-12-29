@@ -1,0 +1,221 @@
+id: DK-900b-1-v
+title: A build run gives faulty tests back to the test writer up to three times
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run that has given its tests back to the test writer and whose red check passed the new tests,
+  When the green check then fails with the coder's draft put back unchanged,
+  Then the coder drafts again with the error texts if it still has its own redraft,
+  And else the test writer drafts the tests again and is told the error texts,
+  And new code that fails the same tests, each exactly as at the check before, gives the tests back as it does the first time,
+  And a run gives the tests back at most three times, after which a failed check goes where it goes today when nothing is given back,
+  And a return does not use up the coder's own redraft,
+  And a check that a person has run again on the same files sends nothing back,
+  And a run stopped before this change can be continued, and a return it has already made counts as one of the three.
+depends_on:
+  - DK-900b-1-iii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1-iii.yaml
+    relationship: related
+    status: exists
+    relevance: The one return this extends; two of its sentences change.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_old_run.py
+    state: existing
+it_requirements:
+  - 'State: test_returns (int) counts the returns; a checkpoint without it counts 1 when tests_redrafted is set, else 0. tests_unchecked
+    (bool) is set by a return and cleared by the next green check, so a check a person runs again is not taken for one.'
+  - 'green_gate, after gate_result: give the tests back when fewer than 3 returns were made and either _tests_go_back (new
+    code, the same failure) or the check is the first since a return, names at least one failing test and the coder has no
+    redraft left (gate_redraft false). A return sets the same keys as today.'
+  - 'No new node and no new edge: graph.py is unchanged, green_gate already leads to write_failing_tests. A failure of coverage
+    without a failing test goes as today.'
+  - 'Three existing tests state the limit of one and change with it: the ''once'' test of tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+    (two broken drafts no longer end at a question), and the earlier-code stand-ins of tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    and tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_old_run.py (they set tests_redrafted to suppress
+    the return; set test_returns 3 and also strip test_returns and tests_unchecked).'
+  - 'Declared only to be read, leave them out of the coder''s answer: every file below tests/. Files to change: gate_steps.py,
+    state.py. Make no new module.'
+test_intent:
+  - clause: the coder drafts again with the error texts if it still has its own redraft
+    needs_test: true
+    reason: A fault in the code must still reach the coder.
+  - clause: else the test writer drafts the tests again and is told the error texts
+    needs_test: true
+    reason: gr-build-64580138 asked a person although one more test draft would probably have solved it.
+  - clause: new code that fails the same tests, each exactly as at the check before, gives the tests back as it does the first
+      time
+    needs_test: true
+    reason: The second way back.
+  - clause: a run gives the tests back at most three times, after which a failed check goes where it goes today when nothing
+      is given back
+    needs_test: true
+    reason: No run may go round in circles.
+  - clause: a return does not use up the coder's own redraft
+    needs_test: true
+    reason: The coder must keep its chance.
+  - clause: a check that a person has run again on the same files sends nothing back
+    needs_test: true
+    reason: The person chose the same files again.
+  - clause: a run stopped before this change can be continued, and a return it has already made counts as one of the three
+    needs_test: true
+    reason: Stopped runs stay resumable.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-29'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-29'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-build-64580138: five of six tests passed from the first code draft; after the one return the second test draft
+  failed with a new cause and the run asked a person. The three rounds are the user's decision of 2026-12-25.
+  DK-900b-1-iii says 'at most once' and sends a differently failing check to the coder or a person; both sentences name
+  the exception.
+test_spec:
+  - name: test_the_tests_go_back_a_second_time_and_the_run_ends
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py. SET-UP as tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+      does (sup.scenario, its _drafts stand-in, sup.start; pytestmark = pytest.mark.shared_layout_reader). BROKEN is the good
+      red test file with ''"scripts/x.py"'' replaced by ''"missing/x.py"''; BROKEN2 the same with ''missing2/x.py''. Test
+      drafts [BROKEN, BROKEN2, GOOD]: status waiting_host; roles test-writer, python-coder, test-writer, python-coder, test-writer,
+      pr-reviewer, test-breaker.'
+    proves_clause: new code that fails the same tests, each exactly as at the check before, gives the tests back as it does
+      the first time
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - revert the fix
+      - drop the fails-exactly-as-before condition
+  - name: test_after_a_return_a_coder_with_its_redraft_left_drafts_first
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same run: after the first return the next model call is the coder''s and its goal holds ''missing2'' (the
+      error of the new tests).'
+    proves_clause: the coder drafts again with the error texts if it still has its own redraft
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - give the tests back again while the coder still has its redraft
+      - do not tell the coder the error texts
+  - name: test_three_returns_then_a_person_is_asked
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py does (sup.scenario,
+      its _drafts stand-in, sup.start; pytestmark = pytest.mark.shared_layout_reader). BROKEN is the good red test file with
+      ''"scripts/x.py"'' replaced by ''"missing/x.py"''; BROKEN2 the same with ''missing2/x.py''. Test drafts [BROKEN] (every
+      draft broken): status waiting_human at gate_green_gate; the test writer was called four times and the coder twice.'
+    proves_clause: a run gives the tests back at most three times, after which a failed check goes where it goes today when
+      nothing is given back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - revert the fix
+      - drop the fewer-than-three-returns condition
+      - count the returns per green check instead of per run
+      - the gate always allows
+  - name: test_without_a_coder_redraft_the_new_tests_go_back
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same run as the third entry: the third and fourth test-writer calls follow each other with no coder call
+      between, and the fourth goal holds ''FileNotFoundError''.'
+    proves_clause: else the test writer drafts the tests again and is told the error texts
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - revert the fix
+      - drop the coder-has-no-redraft condition
+      - drop the first-check-since-a-return condition
+  - name: test_a_return_keeps_the_coders_redraft
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same run as the third entry: the coder was called a second time after the first return and gave its redraft
+      there.'
+    proves_clause: a return does not use up the coder's own redraft
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - count a return as the coder's redraft
+  - name: test_a_retry_after_three_returns_calls_no_model
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Goes on with that run: resume_build_run with gate_green_gate retry: waiting_human at the same gate, no further
+      model call. A second case in the same file sets tests_unchecked false and one return made and shows that a retried check
+      gives nothing back.'
+    proves_clause: a check that a person has run again on the same files sends nothing back
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - treat a retried check as the first since a return
+  - name: test_a_return_made_before_this_change_counts
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, as test_a_run_begun_before_the_rule_goes_on_as_before_until_new_code_comes of tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py:
+      a state with tests_redrafted and without test_returns, then every draft broken: the run makes exactly two further returns
+      before it asks.'
+    proves_clause: a run stopped before this change can be continued, and a return it has already made counts as one of the
+      three
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - start the count at zero for a run that already returned once
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-29'
+test_design_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/standalone_agent/families/build_checks.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_iii_test_redraft.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+  - tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_old_run.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/test_redraft/conftest.py
