@@ -20,9 +20,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from _fl_common import verify_done_eligible
+from _fl_failure_text import with_failure_text  # BO-2400a-4-v
 from _fl_type_check import type_errors
 
 
+@with_failure_text  # BO-2400a-4-v: adds ``errors`` from the same single pytest run
 def verify_green_and_coverage(
     *,
     ac_ids: list[str],
@@ -78,6 +80,11 @@ def verify_green_and_coverage(
 
         ``not_judged`` (list[str])
             Only when vitest could not start: whose tests have no result, and why.
+
+        ``errors`` (list[dict])
+            Only when a Python test failed (BO-2400a-4-v): per failing test
+            ``{nodeid, error, test_line, raised_at, signature}``, taken from
+            the same single pytest run (``_fl_failure_text``).
     """
     all_green = True
     coverage_ok = True
@@ -135,4 +142,5 @@ def verify_green_and_coverage(
 #   (#TICKETLESS reason=fast-lane-file-size-split)
 # - 2026-12-28 22:00 [python-coder]: With TypeScript covering tests the check also needs a clean type check. (#fast-lane/BO-2500e-8)
 # - 2026-12-29 02:00 [python-coder]: Tests vitest could not judge are named and not green, never "uncovered". (#fast-lane/BO-2500e-7)
+# - 2026-12-29 10:00 [python-coder]: The answer gains errors for failing Python tests via the with_failure_text decorator. (#fast-lane/BO-2400a-4-v)
 # ====================================================================

@@ -120,6 +120,7 @@ from _fl_common import (
     verify_done_eligible,
 )
 from _fl_coverage import verify_green_and_coverage
+from _fl_failure_text import with_failure_text  # BO-2400a-4-v
 from _fl_lifecycle import (
     _update_ac_work_status,  # noqa: F401 — re-exported for `from fast_lane import _update_ac_work_status`
     check_no_stale_todo,
@@ -270,6 +271,7 @@ def resolve_connected_build_set(
     return _topo_order_build_set(build_set, id_index)
 
 
+@with_failure_text  # BO-2400a-4-v: adds ``errors`` from the same single pytest run
 def verify_red_baseline(
     *,
     ac_ids: list[str],
@@ -361,6 +363,11 @@ def verify_red_baseline(
             package, the reason is ``"project_package_not_importable"`` and an
             additive ``refusal`` names the interpreter and the package --
             never ``"no_red_outcome_among_new_tests"``.
+
+        ``errors`` (list[dict])
+            BO-2400a-4-v — additive, only when a Python test in ``red`` failed:
+            per test ``{nodeid, error, test_line, raised_at, signature}``,
+            from the same single pytest run (``_fl_failure_text``).
     """
     judge = resolve_project_python(test_root)
     verdict = _interpreter_unusable_verdict(judge) or _judge_red_baseline(ac_ids, test_root, base_ref, ac_root, judge)
@@ -737,4 +744,5 @@ if __name__ == "__main__":
 # - 2026-12-24 15:30 [python-coder]: mark_done closes finished parents
 #   (payload key parents); release puts them back (_fl_parent_rollup).
 #   (#TICKETLESS reason=acd-600c-3-ac-driven-no-ticket-file)
+# - 2026-12-29 10:00 [python-coder]: verify_red_baseline is wrapped by with_failure_text; its answer gains errors for red Python tests. (#fast-lane/BO-2400a-4-v)
 # ====================================================================

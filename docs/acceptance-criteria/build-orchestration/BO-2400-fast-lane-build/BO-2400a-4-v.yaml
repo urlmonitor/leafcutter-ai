@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -57,6 +57,9 @@ it_requirements:
   - 'Inside the pytest child the file imports nothing of this package. Files in scripts/build_orchestration are installed
     by folder, no list needs an entry.'
   - 'Vitest results (.ts, .tsx) get no text in this version.'
+  - 'All of errors together aims at under 20,000 characters of JSON, the same on both lanes: only the error texts get
+    shorter (at most 600, at least 150 characters each); every entry and its signature stay, however many
+    tests fail, so many failures with long first lines can go above it.'
   - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/_fast_lane_test_support.py,
     the set-up helpers for the test writer. Files to change: fast_lane.py, _fl_coverage.py and the new _fl_failure_text.py.'
   - 'Declared only to be read, leave it out of the answer: unit_tests/build_orchestration/test_bo2400a_3_amended_red_baseline.py,
