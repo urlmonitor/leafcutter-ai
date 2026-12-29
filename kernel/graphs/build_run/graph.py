@@ -6,6 +6,7 @@ BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Every edge reads typed state only; n
 ARCHITECTURE: One node per recorded step, so a checkpoint follows each of them.
 """
 
+# criterion: DK-900b-1-iii
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -67,9 +68,11 @@ def _after_decision(state: BuildState) -> str:
 
 
 def _after_code_gate(state: BuildState) -> str:
-    """Go on, give the coder its one redraft, or ask."""
+    """Go on, give the tests back once, give the coder its one redraft, or ask."""
     if state["gate_passed"]:
         return _CODE_GATES[state["gate_stage"]]
+    if state.get("tests_back"):
+        return "write_failing_tests"
     return "implement" if state["gate_redraft"] else "open_code_gate"
 
 
@@ -114,8 +117,9 @@ def build_graph(env: RunEnv) -> StateGraph:
         if first.__name__ not in _CODE_GATES:
             graph.add_edge(first.__name__, second.__name__)
     for gate, following in _CODE_GATES.items():
+        tests = ["write_failing_tests"] if gate == "green_gate" else []
         graph.add_conditional_edges(
-            gate, _after_code_gate, [following, "implement", "open_code_gate"])
+            gate, _after_code_gate, [following, "implement", *tests, "open_code_gate"])
     graph.add_edge("open_code_gate", "code_decision")
     graph.add_conditional_edges(
         "code_decision", _after_code_decision, [*_CODE_GATES, "implement", "cancel_run"])
@@ -136,4 +140,5 @@ def build_graph(env: RunEnv) -> StateGraph:
 # - 2026-12-25 [python-coder]: Every node records its step. (#BO-4600f-1)
 # - 2026-12-28 [python-coder]: The merge question after the watch. (#BO-4600i-1-vii)
 # - 2026-12-28 [python-coder]: Back to the watch while checks run again. (#BO-4600i-1-vii)
+# - 2026-12-29 [python-coder]: The green gate can give the tests back once. (#DK-900b-1-iii)
 # ====================================================================

@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -57,8 +57,9 @@ declared_files:
     state: existing
 it_requirements:
   - 'Fails exactly as before: the signatures (BO-2400a-4-v) of the green answer cover all of its failing_tests and equal
-    those of the check before, test by test: code_gate_answer when the coder has already redrafted after a failed green
-    check, else red_gate_answer. Without signatures on either side the run goes on as today.'
+    those of the check before, test by test: red_gate_answer before the first green check, code_gate_answer after a green
+    check that failed. After a green check that passed (a wrong version then sent the coder back) no test failed at the
+    check before, so nothing goes back. Without signatures on either side the run goes on as today.'
   - 'Drafted since the last check: the state keeps the code_attempt the last green check judged; only a higher one counts.
     A retry chosen by a person runs on the same code and would otherwise always look unchanged.'
   - 'More than comments: for at least one drafted file the parsed syntax tree (ast) differs from the committed one, or the
@@ -213,7 +214,8 @@ test_spec:
     type: integration
     angle: discrimination
     description: 'Own run, good test drafts. Coder draft 1 = f''# {_answers.AC_ID} note\n'' + _answers.BEFORE (comments
-      only); coder draft 2 = _answers.AFTER.replace(''"out-of-stock"'', ''"gone"'') (the sold-out test now fails
+      only); coder draft 2 = f''# {_answers.AC_ID}\n'' + _answers.AFTER.replace(''"out-of-stock"'', ''"gone"'') (admission refuses
+      a draft without that first line; the sold-out test now fails
       with another message, the stocked one passes). Assert: waiting_human at gate_green_gate; roles are test-writer,
       python-coder, python-coder; calls[2][''goal''] holds ''failing_tests'' and ''out-of-stock''.'
     proves_clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before
