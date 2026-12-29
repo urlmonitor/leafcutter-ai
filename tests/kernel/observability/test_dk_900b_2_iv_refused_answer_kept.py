@@ -94,7 +94,7 @@ def _failed_sized_step(tmp_path, install_root, monkeypatch, raised, **envelope):
 
 @pytest.mark.parametrize("envelope", [
     {"is_error": True, "result": "the model is not available"},
-    {"num_turns": 2, "result": _NO_KEYS},
+    {"num_turns": 5, "result": _NO_KEYS},
     {"modelUsage": {size.OPUS: {}}, "result": _NO_KEYS},
 ], ids=["reported-error", "unusable-result", "another-model"])
 def test_an_answer_refused_by_the_call_itself_is_kept(

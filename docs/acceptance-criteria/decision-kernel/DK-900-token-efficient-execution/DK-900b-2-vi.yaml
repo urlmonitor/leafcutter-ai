@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -53,9 +53,17 @@ declared_files:
     state: existing
   - path: kernel/standalone_agent/families/build_authors.py
     state: existing
+  - path: kernel/standalone_agent/families/build_case.py
+    state: existing
   - path: kernel/standalone_agent/families/planning/authors.py
     state: existing
   - path: kernel/standalone_agent/families/review/breaker.py
+    state: existing
+  - path: kernel/graphs/model_step.py
+    state: existing
+  - path: kernel/graphs/runtime.py
+    state: existing
+  - path: kernel/observability/call_record.py
     state: existing
   - path: unit_tests/standalone_agent/build_pair/_build_pair_support.py
     state: existing
@@ -72,7 +80,7 @@ declared_files:
   - path: unit_tests/standalone_agent/planning_roles/_planning_store.py
     state: existing
 it_requirements:
-  - 'Files to change: the six files under kernel/. Declared only to be read, leave them out of the answer: every
+  - 'Files to change: the ten files under kernel/. Declared only to be read, leave them out of the answer: every
     file below tests/ and unit_tests/. Make no new module.'
   - claude_host.run_claude and run_installed_role take an optional answer schema. Only with it the command gets
     --json-schema <schema>, --max-turns 3, --output-format stream-json and --verbose; the reply is the last line
@@ -80,16 +88,30 @@ it_requirements:
     stay as they are (the business analyst, whose tests expect one turn).
   - 'The schema is {"$schema": "http://json-schema.org/draft-07/schema#", type object, additionalProperties false,
     required [output, contents], output: the role''s output schema without its "$schema", contents: an object whose
-    values are strings}. Claude Code refuses a 2020-12 declaration. build_authors.live and planning/authors.live
-    build it.'
+    values are strings}. Claude Code refuses a 2020-12 declaration. build_case.answer_shape builds it for both
+    authors without naming a draft or provider; claude_model adds the draft-07 declaration.'
+  - The usage of a call adds up its requests, so the assignment's token budget (sized for one request) is
+    multiplied by the number of requests (the distinct ids of the model's messages in the stream, without
+    the CLI's own <synthetic> notices). num_turns does not tell, since a text answer adds no turn. Otherwise a corrected answer to a long prompt
+    would be paid for and then refused. The recorded context_tokens are those of the largest single request;
+    the usage stays the sum.
+  - 'Only a line feed separates the lines of the stream: a file text may hold other line separators unescaped.'
   - With a schema num_turns may be 1 to 4 (one request is reported as 2). permission_denials still refuses. --tools
     "" stays.
+  - 'Every answer of a call stays readable in the step''s record: refused_answer is the one that counts,
+    other_answers lists the rest in order, each with the tool''s error when it had one; a finished step keeps
+    other_answers too. An input the CLI could not parse is kept as its raw text.'
+  - 'Success without a structured answer: a valid last text counts. Otherwise, when the tool refused an answer, the
+    call is refused with the tool''s error and damaged_json unset (no answer of the shape arrived). With text only,
+    the one valid text counts, also before a closing remark; two different valid ones are refused; without a valid
+    one the last text holding an object goes to the authors'' checks, so DK-900b-2-v applies as before.'
+  - When the CLI ends with an unknown option, the refusal names the option and asks to update Claude Code.
   - A structured_output is handed to the caller as JSON text (ensure_ascii=False) and kept as the answer of the
     call, so the readers and checks of the authors stay. Without one, a successful reply's "result" text is handed
     on as today.
   - 'subtype error_max_turns or error_max_structured_output_retries with a schema raises OutputRejectedError, before
-    the exit code and the reported-error check. Kept as the answer: the input of the last StructuredOutput tool_use
-    (as JSON text), else the last assistant text; the message names the turn limit and the last tool error. damaged_json
+    the exit code and the reported-error check. Kept as the answer: a valid last text,
+    else the input of the last StructuredOutput tool_use (as JSON text), else the last assistant text; the message names the turn limit and the last tool error. damaged_json
     stays unset, so DK-900b-2-v does not repeat the call.'
   - claude_usage counts the output of a reply with subtype error_max_structured_output_retries as final, as it does
     for error_max_turns.
@@ -137,6 +159,7 @@ change_target: code
 risk_surface: contract_boundary
 notes: |
   Measured 2026-12-28 (nine calls, Claude Code 2.1.353): with the unchanged frame the model answered in text and the call failed at one turn; with a frame naming the tool three real calls gave a valid answer. Not shown: whether raw line breaks can damage a tool input, and answers as long as whole large source files.
+  Several answers and requests in one call: test_dk_900b_2_vi_several_answers.py beside the first test file, after a review on 2026-12-29.
   Not covered: the business analyst's answer, which has another shape and tests that expect one turn.
 test_spec:
   - name: test_the_shape_is_sent_and_the_structured_answer_is_used
@@ -260,10 +283,14 @@ test_design_authorship:
   step: test-designer
   date: '2026-12-28'
 test_design_opened_files:
+  - kernel/graphs/model_step.py
+  - kernel/graphs/runtime.py
+  - kernel/observability/call_record.py
   - kernel/standalone_agent/ba/claude_host.py
   - kernel/standalone_agent/ba/claude_model.py
   - kernel/standalone_agent/ba/claude_usage.py
   - kernel/standalone_agent/families/build_authors.py
+  - kernel/standalone_agent/families/build_case.py
   - kernel/standalone_agent/families/planning/authors.py
   - kernel/standalone_agent/families/review/breaker.py
   - unit_tests/standalone_agent/build_pair/_build_pair_support.py
@@ -297,6 +324,12 @@ file_findings:
     line_range: null
     found_in: null
     reason: It holds the frame and reads the answer of the test writer and coder
+    decision: null
+  - file: kernel/standalone_agent/families/build_case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the data and pure helpers both authors import
     decision: null
   - file: kernel/standalone_agent/families/planning/authors.py
     verdict: consistent
@@ -352,11 +385,33 @@ file_findings:
     found_in: null
     reason: Read-only test set-up helper or convention; nothing in it changes
     decision: null
+  - file: kernel/graphs/model_step.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It records the size of the step's context from the usage of its call
+    decision: null
+  - file: kernel/graphs/runtime.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It writes the record of a finished model step
+    decision: null
+  - file: kernel/observability/call_record.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It writes the record of a refused answer
+    decision: null
 file_findings_opened_files:
+  - kernel/graphs/model_step.py
+  - kernel/graphs/runtime.py
+  - kernel/observability/call_record.py
   - kernel/standalone_agent/ba/claude_host.py
   - kernel/standalone_agent/ba/claude_model.py
   - kernel/standalone_agent/ba/claude_usage.py
   - kernel/standalone_agent/families/build_authors.py
+  - kernel/standalone_agent/families/build_case.py
   - kernel/standalone_agent/families/planning/authors.py
   - kernel/standalone_agent/families/review/breaker.py
   - unit_tests/standalone_agent/build_pair/_build_pair_support.py

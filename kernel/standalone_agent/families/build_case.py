@@ -2,7 +2,8 @@
 MODULE: kernel.standalone_agent.families.build_case
 GOAL: The admitted material of one build assignment, as the authors and the checks see it.
 BUSINESS CONTEXT: DK-700a-5-xi. A build specialist works from supplied sources only.
-ARCHITECTURE: Data and one pure helper; shared by build_family and build_authors.
+ARCHITECTURE: Data and pure helpers; shared by build_family and build_authors. The planning
+    authors use ProposedFile and answer_shape too.
 """
 
 from __future__ import annotations
@@ -40,8 +41,27 @@ def designed_folders(design: list[dict[str, Any]]) -> tuple[str, ...]:
     return tuple(sorted({f"{folder}/" for folder in folders if folder}))
 
 
+def answer_shape(output_schema: dict[str, Any]) -> dict[str, Any]:
+    """Return the shape of a live answer: the role's output and the text of each file.
+
+    Args:
+        output_schema: The role's installed output schema.
+
+    Returns:
+        dict: Plain JSON Schema that names no provider and declares no draft.
+    """
+    return {
+        "type": "object", "additionalProperties": False, "required": ["output", "contents"],
+        "properties": {
+            "output": {key: value for key, value in output_schema.items() if key != "$schema"},
+            "contents": {"type": "object", "additionalProperties": {"type": "string"}},
+        },
+    }
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: answer_shape(), the one shape of a live answer. (#DK-900b-2-vi)
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
 # ====================================================================

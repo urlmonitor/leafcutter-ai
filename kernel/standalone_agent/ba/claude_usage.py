@@ -115,6 +115,34 @@ def _tokens(counts: dict[str, int | None]) -> _Tokens:
         "cache_read_tokens": counts.get("cache_read")}
 
 
+class InputTokens(TypedDict):
+    """The input of one request: its total and the two cache parts of it."""
+
+    input_tokens: int
+    cache_write_tokens: int
+    cache_read_tokens: int
+
+
+def largest_input(blocks: list[Any]) -> InputTokens | None:
+    """The input of the largest of several requests.
+
+    Args:
+        blocks: The `usage` block of each request's message.
+
+    Returns:
+        InputTokens: None for a single request, or when one of them did not report its input.
+    """
+    found: list[InputTokens] = []
+    for block in blocks:
+        counts = _tokens(_counts(block, 0, None)) if isinstance(block, dict) else None
+        if counts is None or counts["input_tokens"] is None:
+            return None
+        found.append({"input_tokens": counts["input_tokens"],
+                      "cache_write_tokens": counts["cache_write_tokens"] or 0,
+                      "cache_read_tokens": counts["cache_read_tokens"] or 0})
+    return max(found, key=lambda one: one["input_tokens"]) if len(found) > 1 else None
+
+
 def _added(blocks: list[dict[str, int | None]]) -> dict[str, int | None]:
     """Add the models' counts field by field; unknown as soon as one model's count is."""
     total: dict[str, int | None] = {}
@@ -127,12 +155,12 @@ def _added(blocks: list[dict[str, int | None]]) -> dict[str, int | None]:
 def _final(reply: dict[str, Any], exit_code: int) -> bool:
     """Say whether the reply's counts are the finished call's.
 
-    A successful reply is. Of the failed ones only the turn limit and the output token limit are
-    known to end a finished answer; every other may carry what a stream had counted when it broke.
+    A successful reply is. Of the failed ones only the turn limit, the limit of refused structured
+    answers and the output token limit are known to end a finished answer; every other may carry what a stream had counted when it broke.
     """
     if exit_code == 0 and reply.get("is_error") is False:
         return True
-    if reply.get("subtype") == "error_max_turns":
+    if reply.get("subtype") in ("error_max_turns", "error_max_structured_output_retries"):
         return True
     return reply.get("api_error_status") is None and bool(
         _OUTPUT_LIMIT.search(str(reply.get("result"))))
@@ -196,6 +224,8 @@ def read(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: largest_input() reads the requests of one call. (#DK-900b-2-vi)
+# - 2026-12-28 [python-coder]: A call that ran out of structured answers is finished. (#DK-900b-2-vi)
 # - 2026-12-26 [python-coder]: A failed reply's output is unknown unless a turn or output
 #   limit ended it; a failed reply of only zeros reports nothing. (#DK-900c-1-i)
 # - 2026-12-26 [python-coder]: New module. The counts cover every model of `modelUsage`; absent

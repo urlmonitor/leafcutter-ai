@@ -277,7 +277,8 @@ def run_model_step_once(
                     run_id, ran.invocation.id, agent=ran.role, provider=ran.provider,
                     usage=ran.result.usage, reason=ran.unknown_reason,
                     requested=settings.requested) if ran.result.usage else None,
-                output={"payload": ran.result.output_payload, "output_dir": str(output_dir)},
+                output={"payload": ran.result.output_payload, "output_dir": str(output_dir),
+                        **call_record.other_answers(ran.other_answers)},
                 requested_attempt=attempt))
         except Exception as exc:
             logger.warning("run %s: model step %s failed: %s", run_id, step.step_id, exc)
@@ -376,6 +377,7 @@ async def open_run_checkpoint(run_dir: Path, run_id: str) -> AsyncIterator[tuple
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: A finished step keeps its call's unused answers. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: A model step refused as damaged JSON is run once more here, after
 #   the failed call has its own record. (#DK-900b-2-v)
 # - 2026-12-28 [python-coder]: The step records the model it asked for. (#DK-900b-2-ii) (#DK-900b-2-iii)
