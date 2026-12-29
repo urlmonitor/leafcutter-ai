@@ -136,7 +136,7 @@ def test_result_that_cannot_be_stored_leaves_the_call_as_unknown(
     (lambda e: e["usage"].update(cache_read_input_tokens=900_000), 0, OutputRejectedError),
     (lambda e: e.pop("result"), 0, OutputRejectedError),
     (lambda e: e.update(subtype="error_max_turns", is_error=True, num_turns=2), 1,
-     ProviderUnavailableError),
+     OutputRejectedError),
 ], ids=["over-budget", "no-text", "max-turns"])
 def test_refused_reply_keeps_the_usage_it_reported(
         tmp_path, deployed, monkeypatch, change, code, raised):  # noqa: F811
@@ -306,5 +306,7 @@ def test_reader_that_meets_a_replace_tries_again(tmp_path, monkeypatch, reader):
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: A coder call may take three turns, and running out of them is a
+#   refused answer. (#DK-900b-2-vi)
 # - 2026-12-26 [python-coder]: Red-first tests of the review's points. (#DK-900c-1-i)
 # ====================================================================

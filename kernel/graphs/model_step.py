@@ -26,7 +26,7 @@ from functools import partial
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from kernel.contracts.base import sha256_hex, utc_now
 from kernel.contracts.capability import CapabilityResult, Usage
@@ -44,6 +44,7 @@ from kernel.persistence.base import (
 from kernel.observability import call_record
 from kernel.standalone_agent.ba.claude import DRAFTS_MARK
 from kernel.standalone_agent.ba.claude_host import traced_call
+from kernel.standalone_agent.ba.claude_usage import InputTokens
 from kernel.standalone_agent.errors import ContextAllowanceExceeded, OutputRejectedError
 from kernel.standalone_agent.providers import Allowance
 
@@ -55,6 +56,7 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 
+_InputName = Literal["input_tokens", "cache_write_tokens", "cache_read_tokens"]
 _ATTEMPTS = 5
 _REMEDY = (
     "step {step}: the starting context (role instructions and evidence included) "
@@ -133,6 +135,8 @@ class ModelStepResult:
     result: CapabilityResult
     unknown_reason: str | None = None
     """Which usage figures the answer left out, when it left out only some."""
+    other_answers: tuple[dict[str, str], ...] = ()
+    """The answers of the call that were not used."""
 
 
 def repeated_step(
@@ -242,11 +246,16 @@ def _own(usage: Usage, name: str) -> int | None:
     return count - sum(getattr(other, name) or 0 for other in usage.other_models or [])
 
 
-def _sizes(result: CapabilityResult) -> dict[str, int | None]:
-    """The provider-reported input total of the step and its three parts."""
+def _sizes(result: CapabilityResult, largest: InputTokens | None) -> dict[str, int | None]:
+    """The provider-reported input total of the step and its three parts.
+
+    Of a call that made several requests it is the largest one's: the usage adds them up, but
+    each request sent the context again.
+    """
+    names: tuple[_InputName, ...] = ("input_tokens", "cache_write_tokens", "cache_read_tokens")
     total, written, read = (
-        _total([_own(usage, name) for usage in result.usage])
-        for name in ("input_tokens", "cache_write_tokens", "cache_read_tokens"))
+        largest[name] if largest else _total([_own(usage, name) for usage in result.usage])
+        for name in names)
     new = None if total is None or written is None or read is None else total - written - read
     return {"context_tokens": total, "new_input_tokens": new,
             "cache_write_tokens": written, "cache_read_tokens": read}
@@ -333,9 +342,10 @@ def run_model_step(
             logger.warning("Run %s step %s failed: %s", run_id, step.step_id, exc)
             call_record.note_failed_call(
                 exc, agent=role, provider=settings.provider, started=trace.started,
-                reported=trace.usage, requested=settings.requested, answer=trace.answer)
+                reported=trace.usage, requested=settings.requested, answer=trace.answer,
+                others=trace.others)
             raise
-    sizes = _sizes(result)
+    sizes = _sizes(result, trace.largest)
     total = sizes["context_tokens"]
     over = total is not None and total > settings.allowance_tokens
     if over:
@@ -348,13 +358,16 @@ def run_model_step(
         state_keys_read=step.state_keys, context_budget_tokens=settings.allowance_tokens,
         precall_tokens=result.diagnostics["precall_tokens"],
         precall_provenance=result.diagnostics["precall_provenance"], over_allowance=over,
-        invocation=invocation, result=result, unknown_reason=trace.unreported, **sizes,
+        invocation=invocation, result=result, unknown_reason=trace.unreported,
+        other_answers=trace.others, **sizes,
     )
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: The context of a call with several requests is its largest
+#   request. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: repeated_step() builds the one repeat of a step whose answer was
 #   damaged JSON: one further state key, refused_answer, on a copy of the state. (#DK-900b-2-v)
 # - 2026-12-28 [python-coder]: A failed step hands the answer it got to its failed-call record.

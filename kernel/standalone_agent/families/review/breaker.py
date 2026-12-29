@@ -23,7 +23,8 @@ from kernel.standalone_agent.families.review import common
 NOTE = """
 This is a standalone run: you see the named files below and nothing else. Copy each `old` from
 the supplied file text so that it occurs exactly once, and change only files listed for that
-name. A name whose file is not supplied is could_not_prepare.
+name. A name whose file is not supplied is could_not_prepare. Your role describes one bare
+object as the reply: that object goes under "output", and "contents" is empty.
 """
 #: The writer's spellings of "the fix undone": such a name needs no entry.
 ALIASES = frozenset({"revert the fix", "the fix undone"})
@@ -132,5 +133,6 @@ def stand_in_breaker(case: PlanningCase) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-28 [python-coder]: The note says where the role's reply object goes. (#DK-900b-2-vi)
 # - 2026-12-25 [python-coder]: New module. (#DK-700a-5)
 # ====================================================================

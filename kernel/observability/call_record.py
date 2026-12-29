@@ -21,7 +21,8 @@ from kernel.observability import run_usage
 from kernel.persistence.base import RunStorePort, StepRun
 from kernel.persistence.step_run import CALL_STARTED
 
-__all__ = ["CallRecord", "already_recorded", "note_failed_call", "record_failed_call"]
+__all__ = ["CallRecord", "already_recorded", "note_failed_call", "other_answers",
+           "record_failed_call"]
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ class _FailedCall:
     requested: RequestedModel | None
     answer: str | None = None
     refusal: str | None = None
+    others: tuple[dict[str, str], ...] = ()
 
 
 class CallRecord:
@@ -115,9 +117,23 @@ def _storable(text: str) -> str:
     return text.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
+def other_answers(others: tuple[dict[str, str], ...]) -> dict[str, list[dict[str, str]]]:
+    """The part of a step's output that keeps the answers of its call that were not used.
+
+    Args:
+        others: Each answer as "answer", with "refused_because" when the provider refused it.
+
+    Returns:
+        dict: The key other_answers; empty when there are none.
+    """
+    kept = [{name: _storable(text) for name, text in other.items()} for other in others]
+    return {"other_answers": kept} if kept else {}
+
+
 def note_failed_call(
     exc: BaseException, *, agent: str, provider: str, started: bool, reported: Usage | None,
     requested: RequestedModel | None = None, answer: str | None = None,
+    others: tuple[dict[str, str], ...] = (),
 ) -> None:
     """Keep on the exception what a failed step's call cost, if there was a call.
 
@@ -130,6 +146,7 @@ def note_failed_call(
         requested: The model the call asked for; None when it asked for none.
         answer: The answer text exactly as it came; None when the model gave none. Only a
             lone surrogate, which cannot be stored, is kept as its escape.
+        others: The further answers of the same call, kept beside a refused one.
     """
     usage = list(getattr(exc, "usage", ())) or ([reported] if reported else [])
     if not usage and (started or answer is not None):
@@ -142,7 +159,7 @@ def note_failed_call(
     if answer is not None:
         answer, refusal = _storable(answer), _storable(str(exc))
     exc.__dict__[_CALL] = _FailedCall(
-        agent, provider, tuple(usage), reason, requested, answer, refusal)
+        agent, provider, tuple(usage), reason, requested, answer, refusal, others)
 
 
 def record_failed_call(record: CallRecord, exc: BaseException) -> None:
@@ -161,7 +178,8 @@ def record_failed_call(record: CallRecord, exc: BaseException) -> None:
         return
     step_id = new_id("inv")
     output = None if call.answer is None else {
-        "refused_answer": call.answer, "refused_because": call.refusal}
+        "refused_answer": call.answer, "refused_because": call.refusal,
+        **other_answers(call.others)}
     record.settle(StepRun(
         id=step_id, node_id=record.node_id, node_kind="model", outcome="failed",
         model_called=True, context_tokens=0, state_keys_read=[], usage=list(call.usage),
@@ -195,6 +213,7 @@ def already_recorded(exc: BaseException) -> bool:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: Every further answer of a call is kept as well. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: A failed step keeps the refused answer and the reason as its
 #   output; completed_step reads completed records only. (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: A lone surrogate is stored as its escape, so the storing error

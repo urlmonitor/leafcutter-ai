@@ -9,6 +9,8 @@ BUSINESS CONTEXT: DK-700a-2-ii completes the specialist under the same versioned
 ARCHITECTURE: Launch the native 'claude' executable without a shell, in an empty temporary
     directory with only the role instructions on disk, and send the assignment evidence over
     stdin. No tool is offered ('--tools ''); one turn only; never retried on failure. A caller
+    that hands over the shape of its answer gets it through Claude's StructuredOutput tool
+    within three turns; claude_model holds what differs then (DK-900b-2-vi). A caller
     that substitutes a recording for the process declares it with recorded_transport(), so the
     run is never labelled live evidence (DK-700d-3-ii).
 """
@@ -71,6 +73,10 @@ class CallTrace:
     """Which usage figures the answer left out; None when it left out none."""
     answer: str | None = None
     """The answer text exactly as it came, kept before any check can refuse it."""
+    others: tuple[dict[str, str], ...] = ()
+    """The further answers of a call that was given the shape of its answer."""
+    largest: claude_usage.InputTokens | None = None
+    """The input of the largest request of a call that made several."""
 
     def launching(self) -> None:
         """Say that the process is about to be launched."""
@@ -203,7 +209,7 @@ def _checked(reading: claude_usage.Reading, limit: int, traced: bool) -> Usage:
     return reading.usage
 
 
-def _result(stdout: str) -> dict[str, Any]:
+def _result(stdout: str, last_turn: int = 1) -> dict[str, Any]:
     """Parse and self-check Claude's one JSON CLI envelope before its payload is trusted."""
     try:
         payload = json.loads(stdout)
@@ -213,8 +219,8 @@ def _result(stdout: str) -> dict[str, Any]:
             or payload.get("is_error") is not False or payload.get("subtype") != "success"):
         fail_provider_unavailable("Claude did not complete successfully. Check CLI authentication and availability.")
     turns = payload.get("num_turns")
-    if payload.get("permission_denials") or type(turns) is not int or turns != 1:
-        fail_provider_unavailable("Claude requested tools or exceeded one turn")
+    if payload.get("permission_denials") or type(turns) is not int or not 1 <= turns <= last_turn:
+        fail_provider_unavailable("Claude requested tools or exceeded its turn limit")
     if not isinstance(payload.get("result"), str):
         fail_output_rejected("Claude returned no response text")
     return payload
@@ -241,9 +247,9 @@ def compose_instructions(frame: str, role_text: str) -> str:
 
 def run_installed_role(
     frame: str, role_text: str, evidence: str, *, seconds: float, tokens: int,
-    model: RequestedModel | None = None,
+    model: RequestedModel | None = None, answer_schema: dict[str, Any] | None = None,
 ) -> tuple[str, Usage]:
-    """Run one turn under an installed role prompt, wrapped in the caller's protocol frame.
+    """Run one call under an installed role prompt, wrapped in the caller's protocol frame.
 
     Args:
         frame: The caller's protocol, repeated before and after the role instructions.
@@ -252,6 +258,7 @@ def run_installed_role(
         seconds: The remaining time budget.
         tokens: The token budget.
         model: The model to ask for; None leaves the choice to the CLI.
+        answer_schema: The shape of the answer; None asks for text.
 
     Returns:
         tuple[str, Usage]: The response text and measured usage.
@@ -261,7 +268,7 @@ def run_installed_role(
     """
     return run_claude(
         compose_instructions(frame, role_text), evidence, seconds=seconds, tokens=tokens,
-        model=model)
+        model=model, answer_schema=answer_schema)
 
 
 def _never_launched(exc: OSError) -> bool:
@@ -271,9 +278,9 @@ def _never_launched(exc: OSError) -> bool:
 
 def run_claude(
     instructions: str, evidence: str, *, seconds: float, tokens: int,
-    model: RequestedModel | None = None,
+    model: RequestedModel | None = None, answer_schema: dict[str, Any] | None = None,
 ) -> tuple[str, Usage]:
-    """Run exactly one tool-free Claude Code turn. Only an explicit live selection reaches here.
+    """Run exactly one Claude Code call without tools. Only an explicit live selection reaches here.
 
     Args:
         instructions: The installed role's own instructions (frontmatter already stripped).
@@ -284,16 +291,19 @@ def run_claude(
             reject an over-budget reported usage.
         model: The model and effort to ask for, with the CLI's own model switching turned
             off and an answer of another model refused; None asks for nothing.
+        answer_schema: The shape of the answer, as plain JSON Schema. With it Claude answers
+            through its StructuredOutput tool within three turns; None is one turn of text.
 
     Returns:
-        tuple[str, Usage]: Claude's raw BA response text and the measured usage.
+        tuple[str, Usage]: Claude's raw answer, a structured one as JSON text, and the usage.
 
     Raises:
         ProviderUnavailableError: If the CLI is missing, fails to start, times out, exits
             non-zero, requests a tool, returns an unreadable or unsuccessful response, or
             another model than the requested one answered.
-        OutputRejectedError: If the budget is insufficient before the call, or the reported
-            usage exceeds the assignment's token budget.
+        OutputRejectedError: If the budget is insufficient before the call, the reported
+            usage exceeds the assignment's token budget, or no answer of the given shape came
+            within the turns.
     """
     exe = find_claude()
     if seconds <= 0 or len(instructions.encode()) + len(evidence.encode()) > 4 * tokens:
@@ -306,12 +316,12 @@ def run_claude(
             prompt = Path(cwd) / "role.md"
             prompt.write_text(instructions, encoding="utf-8")
             cmd = [
-                exe, "-p", "--output-format", "json", "--system-prompt-file", str(prompt),
+                exe, "-p", "--system-prompt-file", str(prompt),
                 "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
-                "--permission-mode", "dontAsk", "--no-session-persistence", "--max-turns", "1",
+                "--permission-mode", "dontAsk", "--no-session-persistence",
                 "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
             ]
-            cmd += claude_model.options(model)
+            cmd += claude_model.answer_options(answer_schema) + claude_model.options(model)
             trace.launching()
             try:
                 ran = subprocess.run(
@@ -327,22 +337,36 @@ def run_claude(
         fail_provider_unavailable("Claude exceeded the assignment time limit")
     except (OSError, UnicodeError) as exc:
         fail_provider_unavailable(f"Could not run Claude Code ({type(exc).__name__})")
-    reading = _measure(ran.stdout, round((monotonic() - start) * 1000), ran.returncode)
+    stdout, shaped = ran.stdout, None
+    if answer_schema is not None:
+        stdout, shaped = claude_model.read_stream(ran.stdout, answer_schema)
+    reading = _measure(stdout, round((monotonic() - start) * 1000), ran.returncode)
     _keep(trace, reading)
-    trace.answer = _answer_of(ran.stdout)
-    claude_model.refuse_reported_error(model, ran.stdout)
+    trace.answer = shaped.answer if shaped else _answer_of(stdout)
+    if shaped:
+        trace.others, trace.largest = shaped.others, shaped.largest
+        claude_model.refuse_unanswered(shaped, finished=False)
+    claude_model.refuse_reported_error(model, stdout)
     if ran.returncode:
+        claude_model.refuse_older_cli(ran.stderr)
         fail_provider_unavailable(f"Claude exited with code {ran.returncode}. Check CLI setup and authentication.")
-    reply = _result(ran.stdout)
+    reply = _result(stdout, claude_model.LAST_TURN if shaped else 1)
     if reading is None:  # _result has already refused an output that is no JSON object
         fail_provider_unavailable("Claude returned an unreadable CLI response")
     claude_model.refuse_other_model(model, reading.usage.model_id)
-    return reply["result"], _checked(reading, tokens, traced)
+    # The budget is sized for one request; the usage adds up every request of the call.
+    usage = _checked(reading, tokens * (shaped.requests if shaped else 1), traced)
+    if shaped:
+        claude_model.refuse_unanswered(shaped, finished=True)
+    return reply["result"], usage
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: The trace keeps every answer and the largest request. (#DK-900b-2-vi)
+# - 2026-12-28 [python-coder]: A caller may hand over the shape of its answer: up to three turns
+#   and a token budget per request. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: The trace keeps the answer text before any check can refuse it.
 #   (#DK-900b-2-iv)
 # - 2026-12-28 [python-coder]: A requested model is asked for and no other is accepted. (#DK-900b-2-ii) (#DK-900b-2-iii)
