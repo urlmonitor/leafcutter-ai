@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -43,6 +43,12 @@ estimated_complexity: M
 declared_files:
   - path: kernel/graphs/build_run/file_choice/__init__.py
     state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/git_read.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/record.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/snapshot.py
+    state: to_be_created
   - path: kernel/graphs/build_run/file_choice/search.py
     state: to_be_created
   - path: kernel/graphs/build_run/file_choice/measure.py
@@ -60,7 +66,7 @@ it_requirements:
     .toml .sh .ps1 .css .jsonl or none. Not below docs/analysis/, reports/, debugging/, .leafcutter/, .claude/,
     docs/retros. Never proposed (filtered from the result, but still usable as import seeds): tests (below unit_tests/,
     tests/, test-logs/; names holding /test_, *.test.ts(x), __tests__/), docs/acceptance-criteria/, changelogs/,
-    docs/product-truth/, docs/INDEX, tickets/, knowledge, INDEX.md, index.json, index.yaml, docs/known*, memory/.'
+    docs/product-truth/, docs/INDEX, tickets/, INDEX.md, index.json, index.yaml, docs/known*, memory/.'
   - 'Requirement text: every value of the record except declared_files, file_findings, file_findings_opened_files,
     test_design_opened_files, id, created, amended_by, covered_by, implemented_by, notes. Words: [A-Za-z][A-Za-z0-9_]*(-[A-Za-z0-9_]+)*,
     lower case, at least 3 characters, stop words dropped; names with _ or - also give their parts.'
@@ -72,10 +78,10 @@ it_requirements:
     their record together with at most 40 other files; (D) the declared files.'
   - 'Result: reciprocal rank fusion, score += weight/(20+rank) over the first 200 of each list, weights W 1, P 2,
     N 0.6, S 1.5, D 3; ties by path. The reason names the lists that found the file.'
-  - 'measure.py: python -m ...file_choice.measure --repo W --end SHA --since DATE. A case is a first-parent merge
+  - 'measure.py: python -m ...file_choice.measure --repo W --end SHA --since DATE. A case is a first-parent merge commit (a squash merge has one parent and does not count)
     in that range in which 1 to 5 requirements of level L2 or L3 became work_status done and 1 to 20 existing files
     not excluded above changed. Search each requirement at the merge''s first parent, merge the lists of one case
-    rank by rank, take 40, and print {cases, files, found, share}. Read each blob and tokenize it once across cases.'
+    rank by rank, take 40, and print {cases, files, found, share, skipped}; skipped counts the merges left out because a record in them cannot be read. Read each blob and tokenize it once across cases.'
 test_intent:
   - clause: it proposes at most 40 files that exist at that commit, best first, each with why it was proposed, and
       it calls no model and uses no network
@@ -129,10 +135,10 @@ test_spec:
     angle: criterion
     description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_i_file_search.py. SET-UP: a git repository
       in tmp_path made with subprocess git (init, config user, commit), holding pkg/widget.py (defines render_widget),
-      pkg/uses.py (from pkg.widget import render_widget), pkg/other.py, tests/test_widget.py, changelogs/x.md, docs/acceptance-criteria/c/AB-100a.yaml
+      pkg/uses.py (from pkg.widget import render_widget), pkg/other.py, tests/test_widget.py, changelogs/x.md, docs/acceptance-criteria/c/AB-100b-1.yaml
       (sibling; declared_files pkg/other.py) and AB-100b.yaml (criteria mention render_widget). Import kernel.graphs.build_run.file_choice.search
       and call propose(workspace, ac_id, rev=''HEAD'', limit=40). With socket.socket replaced by a raiser: a list
-      of {''path'',''reason''} dicts, at most 40 (also with 60 matching files), every path tracked at HEAD, every
+      of {''path'',''reason''} dicts, at most 40 (also with 60 matching files among at least 100 others, because a word in over 40 % of the files is ignored), every path tracked at HEAD, every
       reason non-empty; an untracked file is not proposed.'
     proves_clause: it proposes at most 40 files that exist at that commit, best first, each with why it was proposed,
       and it calls no model and uses no network
