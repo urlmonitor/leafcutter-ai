@@ -10,13 +10,14 @@ ARCHITECTURE: Asked when a run starts (where the request names a flow), when the
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from kernel.graphs.planning import workspace
+from kernel.graphs.planning import routing, workspace
 from kernel.graphs.planning.checks import scripts
 from kernel.graphs.planning.request import StageStop
 from kernel.graphs.planning.state import PlanningState, RunEnv
@@ -25,6 +26,20 @@ from kernel.graphs.planning.state import PlanningState, RunEnv
 def stop(node: str, code: str, remedy: str) -> StageStop:
     """A stop before the model call: the route has nothing the role can take."""
     return StageStop(node, kind="admission", code=code, remedy=remedy)
+
+
+def authors_truth(stages: Iterable[str]) -> bool:
+    """Return whether any of the chosen stages authors a product-truth artifact."""
+    return any(routing.STAGES[name].truth_need for name in stages)
+
+
+def parent_room(env: RunEnv, state: PlanningState, parent: str, node: str) -> str:
+    """One line on how many more L2 the parent feature takes."""
+    room = scripts.tree_limits(env, Path(state["workspace"]), ["--room", parent], node)
+    limit, children = room["limit"], room["children"]
+    free = max(limit - children, 0)
+    return (f"{parent} holds {children} of at most {limit} L2 children: at most {free} "
+            "new entries with an empty under.")
 
 
 def record(state: PlanningState, record_id: str) -> dict[str, Any]:
@@ -103,5 +118,6 @@ def check_flow(env: RunEnv, state: PlanningState, node: str, flow: str,
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: Product-truth stage rule and the parent's room line. (#DK-900d-1-iii)
 # - 2026-12-25 [python-coder]: Refusals before the authors are paid. (#DK-900d-1)
 # ====================================================================

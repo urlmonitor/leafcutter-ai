@@ -19,7 +19,7 @@ from typing import Any, cast
 import yaml
 
 from kernel.graphs import runtime
-from kernel.graphs.planning import assignments, models, routing, workspace
+from kernel.graphs.planning import assignments, models, preflight, routing, workspace
 from kernel.graphs.planning.request import StageStop
 from kernel.graphs.planning.state import PlanningState, RunEnv
 
@@ -186,7 +186,8 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
     """Model step: the stage's specialist proposes its files.
 
     A draft that failed its check is asked for again as a new attempt, with the findings; one
-    the person handed back, with the stage's drafts and the person's feedback.
+    the person handed back, with the stage's drafts and the person's feedback. An analyst
+    without a flow is also told the room under its parent.
     """
     node = f"author_{stage}"
     again = state.get("redraft") or {}
@@ -197,6 +198,9 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
     fields = {} if done else assignments.inputs(env, state, stage)
     keys: tuple[str, ...] = _AUTHOR_KEYS
     context: dict[str, Any] = dict(state)
+    if stage == "ba" and not done and not fields.get("flow"):
+        keys = (*keys, "parent_room")
+        context["parent_room"] = preflight.parent_room(env, state, fields["parent"], node)
     if state.get("feedback"):
         keys = (*keys, "feedback")
     if again.get("findings"):
@@ -216,6 +220,7 @@ def author(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: A flowless analyst is told the room under its parent. (#DK-900d-1-iii)
 # - 2026-12-27 [python-coder]: Each change is named by its path and ids, not by line hunks. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: Drafts are sent once, unescaped, as changes where an input holds them. (#DK-900d-3)
 # - 2026-12-27 [python-coder]: An edit starts from the drafts and the feedback. (#DK-900d-3)
