@@ -7,6 +7,7 @@ BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Only these steps cost anything. A ro
 ARCHITECTURE: Each function takes (env, state) and returns a state update. A redraft first
     takes back the previous draft's files: the test writer may not replace an existing file.
     DK-900b-1-iii: implement puts a kept draft back without a model call.
+    DK-900b-1-iv: a test writer asked again is given the text of its latest draft.
 """
 
 # criterion: DK-900b-1-iii
@@ -26,6 +27,8 @@ from kernel.standalone_agent.families.build_paths import is_permitted
 _FINDINGS = ("high_findings", "medium_findings")
 #: One record per preparer reply that could not be used; only these call for a new reply.
 REJECTED = "wrong_version_reply_rejected"
+_REPAIR_ASK = ("Repair what the answer above shows is faulty, leave the rest as it is "
+               "and give every file again, each in full.")
 
 
 def _ledger(env: RunEnv, state: BuildState) -> Ledger:
@@ -64,11 +67,25 @@ def _take_back(ledger: Ledger, node: str, paths: list[str]) -> None:
             f"the earlier draft was changed by someone else: {', '.join(left)}"))
 
 
+def _previous_tests(env: RunEnv, state: BuildState, node: str, attempt: int) -> str:
+    """One text: the request, then each file of the latest draft as '### <path>' and its text.
+
+    The drafts are read from the run's own folder; a file no longer there is left out.
+    """
+    parts = [_REPAIR_ASK]
+    for name in state.get("test_files", []):
+        data = read_bytes(models.draft_of(env, node, attempt - 1, name))
+        if data is not None:
+            parts.append(f"### {name}\n{data.decode('utf-8', errors='replace')}")
+    return "\n".join(parts)
+
+
 def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Model step: the test writer proposes the tests; a redraft also gets the gate's answer.
 
     Tests given back by the green gate are told that gate's answer, any other redraft the red
-    gate's; the kept code draft is taken back with the old tests.
+    gate's; the kept code draft is taken back with the old tests. A redraft is also given the
+    text of the previous draft's files.
     """
     node = "write_failing_tests"
     attempt = state.get("test_attempt", 0) + 1
@@ -78,8 +95,12 @@ def write_failing_tests(env: RunEnv, state: BuildState) -> dict[str, Any]:
         if attempt > 1:
             _take_back(ledger, node, [*state["test_files"], *state.get("kept_files", [])])
     told = "code_gate_answer" if state.get("tests_back") else "red_gate_answer"
-    keys = ("requirement", told) if attempt > 1 else ("requirement",)
-    payload = models.run(env, state, node, "test-writer", keys,
+    keys: tuple[str, ...] = ("requirement",)
+    seen: Mapping[str, Any] = state
+    if attempt > 1:
+        keys = ("requirement", told, "previous_tests")
+        seen = {**state, "previous_tests": _previous_tests(env, state, node, attempt)}
+    payload = models.run(env, seen, node, "test-writer", keys,
                          {**_assignment(state), "targets": state["declared"]}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["tests"]))
     return {"test_attempt": attempt, "test_files": names, "tests_back": False}
@@ -199,4 +220,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   failed gate could never pass. (#DK-900b-1)
 # - 2026-12-29 [python-coder]: Tests given back by the green gate; the coder's kept draft is
 #   put back without a model call. (#DK-900b-1-iii)
+# - 2026-12-29 [python-coder]: A test writer asked again is given the text of its latest
+#   draft files as previous_tests. (#DK-900b-1-iv)
 # ====================================================================
