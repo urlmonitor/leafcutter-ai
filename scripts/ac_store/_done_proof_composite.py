@@ -656,8 +656,9 @@ def _verify_composite_eligible(
         return {
             "eligible": False,
             "reason": f"JS runner unavailable for {ac_id}: {exc}",
+            "not_judged": f"the TypeScript tests of {ac_id} were not judged: {exc}",
             "passing_tests": py_passing,
-            "failing_tests": [],
+            "failing_tests": py_failing,
             "dangling_tags": dangling_tags,
             "unfinished_children": _children_owning_language(per_child_tests, ts=True),
         }

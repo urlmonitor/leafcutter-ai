@@ -7,7 +7,7 @@ component: build-orchestration
 level: L1
 status: active
 req_status: draft
-work_status: done
+work_status: in_progress
 readiness: draft
 priority: medium
 roadmap_phase: phase_1
@@ -22,13 +22,15 @@ criteria: |
   its Python half.
 depends_on:
   - BO-2500
-child_limit_override: 6
 doc_links: []
 delivers_to: null
 expects_from: null
 origin_agent: BrainCandy
 created: 2026-08-12
-amended_by: []
+amended_by:
+  - reason: 'Children BO-2500e-7 (web tests start on Windows) and BO-2500e-8 (type check with the green check) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
+    date: '2026-12-28'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - BO-2500e-1
@@ -37,6 +39,8 @@ covered_by:
   - BO-2500e-4
   - BO-2500e-5
   - BO-2500e-6
+  - BO-2500e-7
+  - BO-2500e-8
 child_limit_override: 8
 implemented_by: []
 documentation_triggers: [how-to, sequence-diagram]

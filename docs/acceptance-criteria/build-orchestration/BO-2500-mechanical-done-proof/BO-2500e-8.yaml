@@ -1,0 +1,201 @@
+id: BO-2500e-8
+title: The green check of front-end work also checks its types
+component: build-orchestration
+components:
+  - build_orchestration
+  - testing_quality
+level: L2
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement with covering tests written in TypeScript, in a web project that has a
+    tsconfig.json,
+  When the green check runs,
+  Then the project's TypeScript compiler checks the whole project without writing any file,
+  And the check is green only when the tests pass and the compiler reports no error,
+  And the answer carries the compiler's first 20 lines of errors, so the coder is sent them,
+  And when the compiler cannot be run or does not finish in time, the check is not green and
+    says why,
+  And a requirement without TypeScript tests gets the same answer as today.
+depends_on:
+  - BO-2500e-7
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-2500-mechanical-done-proof/BO-2500e.yaml
+    relationship: parent
+    status: exists
+    relevance: Parent capability.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_coverage.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_type_check.py
+    state: existing
+  - path: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    state: existing
+  - path: unit_tests/build_orchestration/_tq500f3i_fixtures.py
+    state: existing
+it_requirements:
+  - 'Files to change: scripts/build_orchestration/_fl_coverage.py and the new _fl_type_check.py beside it. The two files below unit_tests/ are read
+    only; leave them out of the answer.'
+  - 'TypeScript covering tags of the given ac_ids: done_proof._scan_test_root_for_covers_tags(test_root), keep tags
+    with ''ac_id'' among ac_ids and a ''file'' ending .ts or .tsx. Project of a tag: done_proof._discover_project_dir([Path(file)]).
+    Import both from done_proof the way _fl_common makes it importable.'
+  - 'Once per project that holds tsconfig.json: [''node'', <project>/node_modules/typescript/bin/tsc, ''--noEmit'',
+    ''--composite'', ''false'', ''--incremental'', ''false'', ''--declarationMap'', ''false'',
+    ''--emitDeclarationOnly'', ''false'', ''-p'', <project>/tsconfig.json], cwd project, utf-8 with errors=''replace'',
+    time limit 300 s. A missing tsc file, an OSError, a timeout or a non-zero exit is not green.'
+  - Add the key type_errors (list of strings, at most 20) only when a type check ran or was owed; set green False
+    on any entry. gate_steps.py already sends the whole answer of a failed green check to the coder; no build run
+    file changes.
+  - 'The compiler (node_modules/typescript/bin/tsc) and the tsconfig.json are the nearest ones from the package
+    folder up to the root of the repository. Projects named under "references" are read with --showConfig and
+    checked one by one; a check that covers no file of the web package is not green and says so.'
+test_intent:
+  - clause: the project's TypeScript compiler checks the whole project without writing any file
+    needs_test: true
+    reason: A written build file would be left in the workspace and block delivery.
+  - clause: the check is green only when the tests pass and the compiler reports no error
+    needs_test: true
+    reason: vitest does not check types, so a type error shows only after the pull request.
+  - clause: the answer carries the compiler's first 20 lines of errors, so the coder is sent them
+    needs_test: true
+    reason: The coder's one redraft needs the reason.
+  - clause: when the compiler cannot be run or does not finish in time, the check is not green and says why
+    needs_test: true
+    reason: A check that did not run must not pass.
+  - clause: a requirement without TypeScript tests gets the same answer as today
+    needs_test: true
+    reason: Python builds must not change.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Measured 2026-12-28: the type check of leafcutter-web on main passes in 14 s. The fast lane uses the same green check and gets the type check too. The done proof does not.
+test_spec:
+  - name: test_the_type_check_writes_nothing
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'New file unit_tests/build_orchestration/test_bo_2500e_8_type_check.py. SET-UP (follow it exactly):
+      tmp_path/''site'' holds package.json, tsconfig.json (''{}''), __tests__/a.test.ts with ''// covers: TQ-94001a-1''
+      inside an it(...) call, and node_modules/typescript/bin/tsc: a JavaScript stand-in (CommonJS) run by node
+      that writes process.argv.slice(2) to argv.json beside package.json and exits with the text and code of tsc.json.
+      The AC record is written with fx.write_ac_yaml as unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+      does. Replace the test run with monkeypatch.setattr(_fl_coverage, ''verify_done_eligible'', lambda ac_id,
+      **kw: {''eligible'': True, ''failing_tests'': []}). node must be on PATH; the test fails without it. After
+      verify_green_and_coverage, argv.json holds ''--noEmit'', ''--incremental'', ''false'', ''-p'' and the path
+      of tsconfig.json.'
+    proves_clause: the project's TypeScript compiler checks the whole project without writing any file
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - run the compiler without --incremental false
+  - name: test_green_needs_passing_tests_and_no_type_error
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same set-up. Cases: tests pass and tsc exits 0 gives green True; tests pass and tsc exits 2 gives
+      green False with coverage_ok True; a failing test and tsc exit 0 gives green False.'
+    proves_clause: the check is green only when the tests pass and the compiler reports no error
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - drop the failing-tests condition
+      - drop the type-check condition
+      - the gate always allows
+  - name: test_the_answer_names_the_first_twenty_error_lines
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same set-up; tsc prints 30 ''x.ts(n,1): error TS2322'' lines and exits 2: answer[''type_errors'']
+      is the first 20.'
+    proves_clause: the answer carries the compiler's first 20 lines of errors, so the coder is sent them
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - leave the compiler's messages out of the answer
+  - name: test_a_compiler_that_cannot_run_is_not_a_pass
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same set-up, parametrised: no node_modules/typescript; empty PATH; subprocess.run raising TimeoutExpired.
+      Each gives green False and a type_errors line naming the cause.'
+    proves_clause: when the compiler cannot be run or does not finish in time, the check is not green and says why
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    must_catch:
+      - treat a compiler that cannot run as no errors
+  - name: test_a_python_requirement_gets_todays_answer
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: seam
+    description: 'Only a .py covering test, no site: the answer has exactly the keys green, coverage_ok, uncovered_ac_ids,
+      failing_tests and no process is started.'
+    proves_clause: a requirement without TypeScript tests gets the same answer as today
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - name: test_green_check_cli_reports_a_type_error
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Same site in a tmp repository; spec covered by a stand-in vitest at node_modules/vitest/vitest.mjs
+      that reports ''passed''; run fast_lane.py verify_green_and_coverage --ac-ids --test-root --ac-root as a subprocess:
+      exit code is not 0 and the JSON holds green false and the TS2322 line.'
+    proves_clause: the check is green only when the tests pass and the compiler reports no error
+    code_file: scripts/build_orchestration/_fl_coverage.py
+    convention_test_file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py
+  - scripts/ac_store/done_proof.py
+  - scripts/ac_store/_done_proof_tag_scan.py
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/author_steps.py
+file_findings:
+  - file: scripts/build_orchestration/_fl_coverage.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the green check's one decision
+    decision: null
+  - file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: unit_tests/build_orchestration/_tq500f3i_fixtures.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - scripts/build_orchestration/_fl_coverage.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+  - unit_tests/build_orchestration/_tq500f3i_fixtures.py

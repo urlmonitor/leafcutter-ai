@@ -57,6 +57,7 @@ from done_proof import (
     _ensure_vitest_binary,
     _execute_vitest,
     _parse_vitest_stdout,
+    _vitest_script,
 )
 from test_enforcement import COVERS_TAG_RE
 
@@ -192,13 +193,13 @@ def _launch(project: Path, group: list[Path], name_pattern: str | None = None,
     *limit* and *start* (TQ-500g-1-xxiv) replace the launcher's time limit and process start.
     """
     names = ", ".join(str(f) for f in group)
-    if not (project / "node_modules").is_dir():
+    vitest_bin = _vitest_script(project)
+    if not vitest_bin.exists() and not (project / "node_modules").is_dir():
         return None, (
             f"vitest cannot judge {names}: {project / 'node_modules'} is missing. Install the "
             "project's JavaScript dependencies there (for example `pnpm install`), then re-run. "
             "The tests were not judged, so this says nothing about whether they are red."
         )
-    vitest_bin = project / "node_modules" / ".bin" / "vitest"
     abs_by_original = _build_abs_path_map(group)
     try:
         _ensure_vitest_binary(vitest_bin)

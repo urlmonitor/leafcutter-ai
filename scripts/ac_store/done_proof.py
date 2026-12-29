@@ -231,7 +231,7 @@ from _done_proof_phase_helpers import (
     _manual_opt_in_args, _resolve_pytest_run_cwd,  # BO-2900a-3, ticket 19
     _run_python_test_phase,
     _run_ts_test_phase,
-    _split_linked_tests_by_language,
+    _split_linked_tests_by_language, _vitest_script, nearest_in_repository,  # noqa: F401  # BO-2500e-7/-8
     is_covers_tag_waived,  # noqa: F401  # BP-100n-4-ii-ii: re-exported, see module docstring
 )
 # TQ-500f-3-iii: the ONE tag-to-test matcher; legacy names re-exported for direct callers
@@ -451,7 +451,7 @@ def run_vitest_and_parse(
     # path object they passed in.
     abs_by_original = _build_abs_path_map(test_files)
 
-    vitest_bin = project_dir_abs / "node_modules" / ".bin" / "vitest"
+    vitest_bin = _vitest_script(project_dir_abs)
     _ensure_vitest_binary(vitest_bin)
 
     cmd = _build_vitest_command(vitest_bin, abs_by_original, test_files)
@@ -928,6 +928,9 @@ def _verify_done_eligible(
         ``failing_tests`` (list[str])
             nodeids / file paths of covers-linked tests that were not passing.
 
+        ``not_judged`` (str)
+            Only when vitest could not start: why the TypeScript tests have no result.
+
         ``dangling_tags`` (list[dict])
             ``{"id": str, "location": str}`` entries for covers tags found
             anywhere in *test_root* that point at non-active or nonexistent ACs.
@@ -1007,11 +1010,10 @@ def _verify_done_eligible(
     except JsRunnerUnavailable as exc:
         return {
             "eligible": False,
-            "reason": (
-                f"JS runner unavailable for {ac_id}: {exc}"
-            ),
+            "reason": f"JS runner unavailable for {ac_id}: {exc}",
+            "not_judged": f"the TypeScript tests of {ac_id} were not judged: {exc}",
             "passing_tests": py_passing,
-            "failing_tests": [],
+            "failing_tests": py_failing,
             "dangling_tags": dangling_tags,
         }
 
