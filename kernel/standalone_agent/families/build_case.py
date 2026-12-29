@@ -25,6 +25,8 @@ class BuildCase:
     supplied_tests: dict[str, str]
     source_hash: str
     """Hash of the record, target and supplied-test texts this run was given."""
+    producer: str
+    """The id in profiles.PRODUCERS; it rules the proposal and is not part of the evidence."""
 
 
 @dataclass(frozen=True)
@@ -63,5 +65,6 @@ def answer_shape(output_schema: dict[str, Any]) -> dict[str, Any]:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-28 [python-coder]: answer_shape(), the one shape of a live answer. (#DK-900b-2-vi)
+# - 2026-12-29 [python-coder]: BuildCase carries its producer. (#BO-3500e-1)
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
 # ====================================================================

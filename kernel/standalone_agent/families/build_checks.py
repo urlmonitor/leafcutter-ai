@@ -7,8 +7,11 @@ BUSINESS CONTEXT: DK-700a-5-xi. The test-writer proposes only new test files and
     claims an unobserved run or writes into a protected location.
 ARCHITECTURE: Called by kernel.standalone_agent.runner.validate_candidate through
     families.build_family. Every role difference is read from the RoleProfile.
+    BO-3500e-1: whether a code file must parse as Python follows the case's producer; a
+    proposed test file is Python by its path rule.
 """
 
+# criterion: BO-3500e-1
 from __future__ import annotations
 
 import ast
@@ -16,6 +19,7 @@ import re
 from typing import Any
 
 from kernel.standalone_agent.errors import fail_output_rejected
+from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.admitted import AdmittedRun, Candidate
 from kernel.standalone_agent.families.build_case import BuildCase, designed_folders
 from kernel.standalone_agent.families.build_paths import (
@@ -70,15 +74,18 @@ def _check_path(admitted: AdmittedRun, name: str) -> None:
 
 
 def _check_content(admitted: AdmittedRun, name: str, text: object) -> None:
-    """Require parsable Python that is linked to the criterion."""
+    """Require content linked to the criterion; Python, by test or producer, must also parse."""
     ac = admitted.detail.ac
     if not isinstance(text, str) or not _names_criterion(text, ac):
         fail_output_rejected(f"Proposal {name} is not linked to {ac}")
-    try:
-        tree = parse_python(text)
-    except PARSE_ERRORS as exc:
-        fail_output_rejected(f"Proposal {name} is not valid Python: {type(exc).__name__}")
-    if admitted.profile.writes == "new-tests" and not defines_test(tree):
+    new_test = admitted.profile.writes == "new-tests"
+    tree = None
+    if new_test or ".py" in profiles.PRODUCERS[admitted.detail.producer]["suffixes"]:
+        try:
+            tree = parse_python(text)
+        except PARSE_ERRORS as exc:
+            fail_output_rejected(f"Proposal {name} is not valid Python: {type(exc).__name__}")
+    if new_test and (tree is None or not defines_test(tree)):
         fail_output_rejected(f"Proposal {name} defines no test")
 
 
@@ -113,4 +120,5 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 #   refused and parser resource errors are refusals. (#DK-700a-5-xi)
 # - 2026-12-24 21:00 [python-coder]: A test is any function named test*, as the runners
 #   collect it. (#DK-700a-5-xi)
+# - 2026-12-29 [python-coder]: The parse rule follows the case's producer. (#BO-3500e-1)
 # ====================================================================

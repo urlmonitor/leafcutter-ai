@@ -1,9 +1,9 @@
 """
 MODULE: kernel.standalone_agent.families.profiles
 GOAL: The one data table of roles this build can run: which contract each role speaks and
-    which path rules bound its proposals.
-BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi. One shared contract governs every role. A further
-    role of an existing family is one entry here, never another copy of a runner.
+    which path rules bound its proposals; and the one closed list of build producers.
+BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi / BO-3500e-1. One shared contract governs every role. A
+    further role of an existing family is one entry here, never another copy of a runner.
 ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
     kernel.standalone_agent.runner (admission, validation, publication) and in
     kernel.standalone_agent.providers (the authors). The role's rights are NOT listed here:
@@ -11,6 +11,7 @@ ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
     (kernel.standalone_agent.effective_rights).
 """
 
+# criterion: BO-3500e-1
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -126,6 +127,37 @@ PROFILES: dict[str, RoleProfile] = {
     ),
 }
 
+#: The one closed list of build producers: the author role (None: resolved later), whether it
+#: is switched on, the file suffixes it may write and the proof it owes ('tests' or 'page').
+PRODUCERS: dict[str, dict[str, Any]] = {
+    "python-coder": {"role": "python-coder", "enabled": True,
+                     "suffixes": (".py",), "proof": "tests"},
+    "frontend-coder": {"role": "frontend-coder", "enabled": False,
+                       "suffixes": (".ts", ".tsx", ".css"), "proof": "tests"},
+    "how-to-author": {"role": "how-to-author", "enabled": False,
+                      "suffixes": (".md",), "proof": "page"},
+    "reference-author": {"role": "reference-author", "enabled": False,
+                         "suffixes": (".md",), "proof": "page"},
+    "documentation-expert": {"role": None, "enabled": False,
+                             "suffixes": (".md",), "proof": "page"},
+}
+
+
+def producer_of(agent: object) -> dict[str, Any] | None:
+    """Return the producer entry of an assigned agent, or None when it is not on the list."""
+    return PRODUCERS.get(agent) if isinstance(agent, str) else None
+
+
+def producer_refusal(agent: object) -> str:
+    """Why no producer builds this agent's work, or '' when one does."""
+    entry = producer_of(agent)
+    if entry is None:
+        return (f"assigned to {agent!r}, which is not a producer on the list "
+                f"({', '.join(PRODUCERS)}); nothing is built")
+    if entry["enabled"] is not True:
+        return f"assigned to {agent}, a producer that is not switched on"
+    return ""
+
 
 def by_capability(capability_id: str) -> RoleProfile:
     """Return the profile that owns ``capability_id``.
@@ -149,4 +181,5 @@ def by_capability(capability_id: str) -> RoleProfile:
 # - 2026-12-24 23:00 [python-coder]: mock_data and mockups follow the classification; it-po also
 #   writes test_rationale. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: Added pr-reviewer and test-breaker. (#DK-700a-5)
+# - 2026-12-29 [python-coder]: PRODUCERS: the closed list of build producers. (#BO-3500e-1)
 # ====================================================================
