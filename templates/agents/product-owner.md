@@ -580,10 +580,13 @@ Right now I kick off a build and have no idea if it is stuck or making progress.
 id: BO-300
 title: "Know what your build is doing without guessing"
 component: build-orchestration
+components: [build_orchestration]
 level: L0
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Real-time visibility into build progress — no more guessing.
 
@@ -609,10 +612,13 @@ implemented_by: []
 id: BO-300a
 title: "See which step is running right now"
 component: build-orchestration
+components: [build_orchestration]
 level: L1
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Live status of the current build step — always visible.
 
@@ -634,10 +640,13 @@ implemented_by: []
 id: BO-300b
 title: "Know how far along you are"
 component: build-orchestration
+components: [build_orchestration]
 level: L1
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Progress indicator showing completed vs. remaining steps.
 
@@ -659,10 +668,13 @@ implemented_by: []
 id: BO-300c
 title: "Get told immediately when something fails"
 component: build-orchestration
+components: [build_orchestration]
 level: L1
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Instant failure notification — no silent errors.
 
@@ -684,10 +696,13 @@ implemented_by: []
 id: BO-300d
 title: "Review what happened after the build finishes"
 component: build-orchestration
+components: [build_orchestration]
 level: L1
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Post-build summary of every step, its outcome, and total duration.
 
@@ -709,10 +724,13 @@ implemented_by: []
 id: BO-300e
 title: "Understand why a step was skipped"
 component: build-orchestration
+components: [build_orchestration]
 level: L1
-status: draft
+status: active
 req_status: draft
 work_status: todo
+readiness: draft
+priority: medium
 criteria: |
   Clear explanation when a step is skipped — no mystery gaps.
 

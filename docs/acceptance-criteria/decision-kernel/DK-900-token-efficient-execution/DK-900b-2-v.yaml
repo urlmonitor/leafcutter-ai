@@ -17,7 +17,7 @@ criteria: |
   Then the same step is asked once more by itself, with the same assignment, model and allowance, and is told what was wrong and where,
   And when the second answer passes, the run goes on with it, and both calls are recorded with their own usage,
   And when the second answer is damaged too, the step stops as before and can be continued by a person, and no third call is made,
-  And an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for again,
+  And an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for again, except as DK-900b-2-vii says for planning authors,
   And no second call is made when the run has been cancelled meanwhile or the context with the added message is over the step's allowance.
 depends_on:
   - DK-900b-2-iv
@@ -96,7 +96,7 @@ test_intent:
     needs_test: true
     reason: An unlimited repeat would spend money without a person knowing.
   - clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked for
-      again
+      again, except as DK-900b-2-vii says for planning authors
     needs_test: true
     reason: A prose answer says something a person has to read; other refusals have their own handling.
   - clause: no second call is made when the run has been cancelled meanwhile or the context with the added message
@@ -117,6 +117,10 @@ amended_by:
 - reason: 'it_requirements made precise after the build run: only the start of a JSON object counts as damaged JSON, and the
     fault note stands before the drafts. Criteria unchanged.'
   date: '2026-12-28'
+  by: orchestrator
+- reason: 'Exception added for planning authors, whose refused files are given back once (DK-900b-2-vii). What this record
+    built stays as it is. The user approved the exception on 2026-12-29.'
+  date: '2026-12-29'
   by: orchestrator
 superseded_by: null
 covered_by: []
@@ -207,7 +211,7 @@ test_spec:
       1}) (both raise OutputRejectedError), and an envelope with ''is_error'': True and ''result'': ''boom'' (raises
       ProviderUnavailableError). Each: exactly one process start and one ''failed'' step run.'
     proves_clause: an answer that holds no JSON object at all, or that is refused for any other reason, is not asked
-      for again
+      for again, except as DK-900b-2-vii says for planning authors
     code_file: kernel/standalone_agent/ba/claude.py
     to_be_created: true
     convention_test_file: tests/kernel/observability/test_dk_900c_1_i_failed_calls.py
