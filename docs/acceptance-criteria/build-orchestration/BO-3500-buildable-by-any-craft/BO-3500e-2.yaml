@@ -1,0 +1,315 @@
+id: BO-3500e-2
+title: Front-end requirements are built by the front-end author with vitest tests
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given an approved requirement assigned to frontend-coder,
+  When it is built,
+  Then the test writer writes its tests as vitest tests in files ending .test.ts or .test.tsx,
+    in the folders the test design names, each test carrying the requirement id in a covers tag,
+  And frontend-coder writes only the declared web files and never a test file, a file below a
+    __tests__ folder included,
+  And a reply that breaks one of these rules is refused before anything is written,
+  And the red check, the green check with its type check and the wrong-version runs judge the
+    result as they judge Python work,
+  And when the web project's packages are not installed in the workspace, the run is refused
+    before anything is claimed and names the command to run,
+  And a Python requirement is built as before.
+depends_on:
+  - BO-3500e-1
+  - BO-2500e-7
+  - BO-2500e-8
+doc_links:
+  - path: docs/architecture/adrs/ADR-035-fast-lane-closed-producer-roster.md
+    relationship: related
+    status: exists
+    relevance: Closed producer list, refusal, proof per producer.
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: related
+    status: exists
+    relevance: Stages C and D of the build graph.
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/standalone_agent/families/profiles.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_paths.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_checks.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_family.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: docs/product-truth/schemas/standalone-build-assignment.schema.json
+    state: existing
+  - path: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+  - path: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    state: existing
+it_requirements:
+  - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/.'
+  - Switch frontend-coder on in profiles.PRODUCERS and add its role profile (build family, needs_supplied_tests,
+    output coder-output).
+  - 'build_paths: is_test_path is also True below __tests__/ and for *.test.ts(x), *.spec.ts(x); is_new_test_file
+    accepts *.test.ts(x) in a designed folder. Python answers do not change.'
+  - 'build_checks: a web test needs an it( or test( call and the id in its text; web files are not parsed. _check_has_test
+    accepts such a file as a supplied test.'
+  - 'Schemas: add frontend-coder to the role list of docs/product-truth/schemas/standalone-build-assignment.schema.json;
+    let docs/product-truth/schemas/standalone-testwriter-output.schema.json tests also end .ts or .tsx (the per-producer
+    checks still decide). The offline stand-in of build_authors writes a .test.ts file for a web case.'
+  - 'preflight: for proof ''tests'' with web files, the project is the nearest folder of a declared file holding
+    vitest.config.ts or package.json; node_modules/vitest and, with a tsconfig.json, node_modules/typescript must
+    exist.'
+  - 'Out of scope: screenshots, mockup comparison, whether a component is wired into a page. Neighbouring source
+    files are sent only once DK-900b-1-v lands.'
+test_intent:
+  - clause: the test writer writes its tests as vitest tests in files ending .test.ts or .test.tsx, in the folders
+      the test design names, each test carrying the requirement id in a covers tag
+    needs_test: true
+    reason: The project runs no other file name.
+  - clause: frontend-coder writes only the declared web files and never a test file, a file below a __tests__ folder
+      included
+    needs_test: true
+    reason: Today __tests__ is not seen as tests.
+  - clause: a reply that breaks one of these rules is refused before anything is written
+    needs_test: true
+    reason: The authors have no tools.
+  - clause: the red check, the green check with its type check and the wrong-version runs judge the result as they
+      judge Python work
+    needs_test: true
+    reason: The proof must be the same strength.
+  - clause: when the web project's packages are not installed in the workspace, the run is refused before anything
+      is claimed and names the command to run
+    needs_test: true
+    reason: A workspace gets no packages by itself.
+  - clause: a Python requirement is built as before
+    needs_test: true
+    reason: No change for Python.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Built by the fast lane: the build run cannot write the two .json schemas. Ids without a letter part are still refused (question to the user).
+test_spec:
+  - name: test_web_tests_are_accepted_only_with_the_right_name_folder_and_tag
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'New file tests/kernel/integration/build_run/producers/test_bo_3500e_2_frontend.py. Table of proposals
+      for the test writer: web/__tests__/a.test.ts with it(...) and ''// covers: ID'' passes; .spec.ts, another
+      folder, no it/test call and no tag are each refused.'
+    proves_clause: the test writer writes its tests as vitest tests in files ending .test.ts or .test.tsx, in the
+      folders the test design names, each test carrying the requirement id in a covers tag
+    code_file: kernel/standalone_agent/families/build_checks.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_the_coder_never_writes_a_test_file
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: is_test_path is True for web/__tests__/helpers.ts, a.test.tsx and a.spec.ts, False for web/src/a.ts;
+      a proposal of web/__tests__/badge.test.ts or an undeclared file by frontend-coder is refused.
+    proves_clause: frontend-coder writes only the declared web files and never a test file, a file below a __tests__
+      folder included
+    code_file: kernel/standalone_agent/families/build_paths.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the __tests__ condition
+      - drop the declared-targets condition
+      - the gate always allows
+  - name: test_a_refused_reply_writes_nothing
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Web set-up: the workspace of tests/kernel/integration/build_run/_support.py plus web/package.json,
+      web/tsconfig.json, web/vitest.config.ts and JavaScript stand-ins web/node_modules/vitest/vitest.mjs and web/node_modules/typescript/bin/tsc
+      as the tests of BO-2500e-7/-8 use them; assigned_agent frontend-coder, declared web/src/badge.ts, test design
+      target_dir web/__tests__/. A frontend-coder reply naming a .json file: the step stops with output_rejected
+      and the workspace is unchanged.'
+    proves_clause: a reply that breaks one of these rules is refused before anything is written
+    code_file: kernel/standalone_agent/families/build_family.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_web_build_passes_the_same_gates
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Web set-up: the workspace of tests/kernel/integration/build_run/_support.py plus web/package.json,
+      web/tsconfig.json, web/vitest.config.ts and JavaScript stand-ins web/node_modules/vitest/vitest.mjs and web/node_modules/typescript/bin/tsc
+      as the tests of BO-2500e-7/-8 use them; assigned_agent frontend-coder, declared web/src/badge.ts, test design
+      target_dir web/__tests__/. Start the build run with the model authors stood in (a red spec, then a fix): red_gate
+      passes, green_gate passes with no type_errors, wrong_version_check completes, one commit holds spec and source.'
+    proves_clause: the red check, the green check with its type check and the wrong-version runs judge the result
+      as they judge Python work
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_missing_packages_are_refused_before_the_claim
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Web set-up: the workspace of tests/kernel/integration/build_run/_support.py plus web/package.json,
+      web/tsconfig.json, web/vitest.config.ts and JavaScript stand-ins web/node_modules/vitest/vitest.mjs and web/node_modules/typescript/bin/tsc
+      as the tests of BO-2500e-7/-8 use them; assigned_agent frontend-coder, declared web/src/badge.ts, test design
+      target_dir web/__tests__/. without web/node_modules/vitest, and without typescript: failed before the claim,
+      project.calls == [], the remedy names ''npm ci''.'
+    proves_clause: when the web project's packages are not installed in the workspace, the run is refused before
+      anything is claimed and names the command to run
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - drop the vitest condition
+      - drop the typescript condition
+      - the gate always allows
+  - name: test_python_rules_are_unchanged
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: is_new_test_file and is_test_path answer as before for a table of Python paths; the coder frame
+      for python-coder is unchanged.
+    proves_clause: a Python requirement is built as before
+    code_file: kernel/standalone_agent/families/build_paths.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/standalone_agent/families/build_paths.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_authors.py
+  - kernel/graphs/build_run/preflight.py
+  - docs/product-truth/schemas/standalone-build-assignment.schema.json
+  - docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+file_findings:
+  - file: kernel/standalone_agent/families/profiles.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The producer is switched on here
+    decision: null
+  - file: kernel/standalone_agent/families/build_paths.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the rules for test paths
+    decision: null
+  - file: kernel/standalone_agent/families/build_checks.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the proposal checks
+    decision: null
+  - file: kernel/standalone_agent/families/build_family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads targets and supplied tests
+    decision: null
+  - file: kernel/standalone_agent/families/build_authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the frame and the offline author
+    decision: null
+  - file: kernel/graphs/build_run/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It refuses before the claim
+    decision: null
+  - file: docs/product-truth/schemas/standalone-build-assignment.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its role list holds two roles
+    decision: null
+  - file: docs/product-truth/schemas/standalone-testwriter-output.schema.json
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It allows only .py tests
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/standalone_agent/families/profiles.py
+  - kernel/standalone_agent/families/build_paths.py
+  - kernel/standalone_agent/families/build_checks.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_authors.py
+  - kernel/graphs/build_run/preflight.py
+  - docs/product-truth/schemas/standalone-build-assignment.schema.json
+  - docs/product-truth/schemas/standalone-testwriter-output.schema.json
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - unit_tests/build_orchestration/test_tq500f3vii_vitest_red_baseline.py

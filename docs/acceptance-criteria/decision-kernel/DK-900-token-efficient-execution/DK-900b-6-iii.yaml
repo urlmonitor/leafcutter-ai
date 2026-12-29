@@ -1,0 +1,288 @@
+id: DK-900b-6-iii
+title: The authors of a build run work from the chosen files
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose choice step has chosen files,
+  When the authors are sent their assignments,
+  Then the list in the requirement is only a hint: a requirement without declared_files is built,
+    and the choice may differ from the list,
+  And the authors are sent the files chosen to read, and the coder may change only the files
+    chosen to change or to create,
+  And a chosen path that does not exist or is protected is written by nobody,
+  And a file to change or create that the producer may not write stops the run before any test
+    is written and is named,
+  And an answer that cannot be used stops the run before any test is written.
+depends_on:
+  - DK-900b-6-ii
+  - BO-3500e-3
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b.yaml
+    relationship: parent
+    status: exists
+    relevance: Routine steps cost no model usage.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: related
+    status: exists
+    relevance: The build run; says exactly four model steps.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: kernel/graphs/build_run/author_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/state.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_case.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_family.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/graphs/build_run/file_choice/step.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/conftest.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+it_requirements:
+  - 'Declared only to be read, leave them out of the answer: every file below tests/ and unit_tests/.'
+  - The choice replaces declared and sources in the state; preflight no longer refuses a missing list. The declared-file
+    refusals of BO-3500e-1 no longer apply to the list; they apply to the choice.
+  - Read files go through the read-only field of BuildCase that BO-3500e-3 adds.
+  - A page requirement keeps its one declared page as the only file written; the choice only adds files to read.
+  - Amend ACD-1600c-4 (see notes).
+test_intent:
+  - clause: 'the list in the requirement is only a hint: a requirement without declared_files is built, and the
+      choice may differ from the list'
+    needs_test: true
+    reason: The planner's lists held 67 % of the files.
+  - clause: the authors are sent the files chosen to read, and the coder may change only the files chosen to change
+      or to create
+    needs_test: true
+    reason: The choice is the write scope.
+  - clause: a chosen path that does not exist or is protected is written by nobody
+    needs_test: true
+    reason: A model's path must not widen what may be written.
+  - clause: a file to change or create that the producer may not write stops the run before any test is written
+      and is named
+    needs_test: true
+    reason: Tests must not be paid for a build that cannot finish.
+  - clause: an answer that cannot be used stops the run before any test is written
+    needs_test: true
+    reason: Without a choice there is no write scope.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-28'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-28'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Proposed amendment of ACD-1600c-4, after its last clause: 'except that a build run treats the list as a hint and determines the files from the code at the time of the build'.
+test_spec:
+  - name: test_a_requirement_without_declared_files_is_built
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'New file tests/kernel/integration/build_run/file_choice/test_dk_900b_6_iii_authors.py. SET-UP
+      as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install, tmp_path,
+      changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. changes declared_files None: the run reaches commit. A choice differing from
+      the list is followed.'
+    proves_clause: 'the list in the requirement is only a hint: a requirement without declared_files is built, and
+      the choice may differ from the list'
+    code_file: kernel/graphs/build_run/preflight.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - revert the fix
+      - refuse a requirement without declared_files
+      - prefer the declared list over the choice
+  - name: test_the_coder_changes_only_the_chosen_files
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. The assignments hold the read files; a proposal for a read file or an unchosen
+      file is refused.'
+    proves_clause: the authors are sent the files chosen to read, and the coder may change only the files chosen
+      to change or to create
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - let the coder write a file chosen only to read
+      - do not send the read files
+      - the gate always allows
+  - name: test_a_refused_path_is_never_written
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. The choice holds a record of the AC store and ../x.py: neither is in any assignment''s
+      targets.'
+    proves_clause: a chosen path that does not exist or is protected is written by nobody
+    code_file: kernel/graphs/build_run/author_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+  - name: test_a_file_the_producer_may_not_write_stops_before_the_tests
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. change holds config/a.json, then .yml, then .js: stopped, the file named,
+      no write_failing_tests step.'
+    proves_clause: a file to change or create that the producer may not write stops the run before any test is written
+      and is named
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+    must_catch:
+      - drop the producer file-type condition
+      - the gate always allows
+  - name: test_an_unusable_choice_stops_before_the_tests
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. The answer is not JSON: stopped, no write_failing_tests step.'
+    proves_clause: an answer that cannot be used stops the run before any test is written
+    code_file: kernel/graphs/build_run/file_choice/step.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    to_be_created: true
+  - name: test_a_build_from_the_choice_runs_through
+    target_dir: tests/kernel/integration/build_run/file_choice/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'SET-UP as tests/kernel/integration/build_run/test_dk_900b_1_start.py does: project = sup.make_project(install,
+      tmp_path, changes={...}); sup.scenario(project, monkeypatch); outcome = sup.start(project). pytestmark = pytest.mark.shared_layout_reader.
+      with a stand-in chooser answer. A run whose chosen files differ from the list reaches commit with exactly
+      the chosen files changed.'
+    proves_clause: 'the list in the requirement is only a hint: a requirement without declared_files is built, and
+      the choice may differ from the list'
+    code_file: kernel/graphs/build_run/graph.py
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-28'
+test_design_opened_files:
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/standalone_agent/families/build_case.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/graphs/build_run/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It refuses a missing list today
+    decision: null
+  - file: kernel/graphs/build_run/author_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It passes the file lists to the authors
+    decision: null
+  - file: kernel/graphs/build_run/graph.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The choice decides the way on
+    decision: null
+  - file: kernel/graphs/build_run/state.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the file lists
+    decision: null
+  - file: kernel/standalone_agent/families/build_case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds what an author is sent
+    decision: null
+  - file: kernel/standalone_agent/families/build_family.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It reads the targets
+    decision: null
+  - file: kernel/standalone_agent/families/build_authors.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It sends the evidence
+    decision: null
+  - file: tests/kernel/integration/build_run/_support.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/_answers.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/conftest.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+  - file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Read-only set-up or convention file; nothing in it changes
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/author_steps.py
+  - kernel/graphs/build_run/graph.py
+  - kernel/graphs/build_run/state.py
+  - kernel/standalone_agent/families/build_case.py
+  - kernel/standalone_agent/families/build_family.py
+  - kernel/standalone_agent/families/build_authors.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/conftest.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
