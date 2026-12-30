@@ -1,7 +1,6 @@
 id: BO-2900b-3-i
 origin_agent: business-analyst
-title: Each new public function is judged on whether something calls it, not only
-  whether its file is imported
+title: "Each new public function is judged on whether something calls it, not only whether its file is imported"
 level: L3
 component: build-orchestration
 components:
@@ -11,36 +10,44 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-30'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
 change_target: code
-criteria: 'Given a change that adds the public functions breakdown, live_summary,
-  comparison and read_records in kernel/observability/run_usage.py, a file that is
-  imported somewhere in the product, and no call to any of the four functions anywhere
-  in the product,
-
+package_surface: false
+criteria: |-
+  Given a change that adds the public functions breakdown, live_summary, comparison and read_records in kernel/observability/run_usage.py, a file that is imported somewhere in the product, and no call to any of the four functions anywhere in the product,
   When the reachability check judges the change,
-
-  Then each of the four functions is reported separately as having no caller and receives
-  the verdict refused, a function in the same file that is called from product code
-  is not reported, so importing the file no longer clears its functions, and while
-  the check only reports the verdict is recorded and does not block the run.'
+  Then each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run.
 depends_on:
 - BO-2900b-3
 covered_by: []
 doc_links: []
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+declared_files:
+- path: scripts/build_orchestration/_fl_reach_check.py
+  state: to_be_created
+- path: scripts/build_orchestration/_fl_reach_functions.py
+  state: to_be_created
+- path: unit_tests/build_orchestration/test_fl_reach_functions.py
+  state: to_be_created
+it_requirements:
+- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
+- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
+- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
+- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
+- "Judged are public functions that are new since the merge base, one result per function."
+- "A function counts as called only if the calling code is itself reached from an entry point: a main guard, a program run by automation, a registered route or hook."
+- "Calls from tests, names in __all__, comments and strings do not count."
+- "Import aliases (from kernel.observability import run_usage as usage_records) and dotted imports are resolved."
+- "A call by a function that itself has no caller does not count."
+- "The known case is tested on a small copy in a temp repository, not on the live file."
 test_intent:
-- clause: each of the four functions is reported separately as having no caller and
-    receives the verdict refused, a function in the same file that is called from
-    product code is not reported, so importing the file no longer clears its functions,
-    and while the check only reports the verdict is recorded and does not block the
-    run.
+- clause: "each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run"
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."

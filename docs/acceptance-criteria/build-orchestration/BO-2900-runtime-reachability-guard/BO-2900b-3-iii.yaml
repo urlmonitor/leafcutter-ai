@@ -1,7 +1,6 @@
 id: BO-2900b-3-iii
 origin_agent: business-analyst
-title: A function deliberately built before its caller passes only when its requirement
-  names the requirement that will call it
+title: "A function deliberately built before its caller passes only when its requirement names the requirement that will call it"
 level: L3
 component: build-orchestration
 components:
@@ -11,35 +10,41 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-30'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
 change_target: code
-criteria: 'Given a new public function with no caller yet, whose requirement either
-  names another stored requirement as the one that will call it, or names none,
-
+package_surface: false
+criteria: |-
+  Given a new public function with no caller yet, whose requirement either names another stored requirement as the one that will call it, or names none,
   When the reachability check judges the function,
-
-  Then the function passes when its requirement names the calling requirement and
-  the answer shows that name, and the function receives the verdict refused when its
-  requirement names no calling requirement, the stated intent alone without a named
-  requirement does not pass it, and while the check only reports a refused verdict
-  is recorded and does not block the run.'
+  Then the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run.
 depends_on:
 - BO-2900b-3
 covered_by: []
 doc_links: []
 assigned_agent: python-coder
 estimated_complexity: S
+declared_files:
+- path: scripts/build_orchestration/_fl_reach_check.py
+  state: to_be_created
+- path: scripts/build_orchestration/_fl_reach_named_caller.py
+  state: to_be_created
+- path: unit_tests/build_orchestration/test_fl_reach_named_caller.py
+  state: to_be_created
+it_requirements:
+- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
+- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
+- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
+- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
+- "The calling requirement is named by ac_id in delivers_to of the requirement being built; no new field and no schema change."
+- "A named caller counts only if that record exists in the store, is active and is not the same record; otherwise the verdict is refused with the reason."
+- "Free text never counts as a named caller."
 test_intent:
-- clause: the function passes when its requirement names the calling requirement and
-    the answer shows that name, and the function receives the verdict refused when
-    its requirement names no calling requirement, the stated intent alone without
-    a named requirement does not pass it, and while the check only reports a refused
-    verdict is recorded and does not block the run.
+- clause: "the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run"
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."
