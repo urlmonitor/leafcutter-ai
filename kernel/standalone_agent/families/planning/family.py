@@ -28,7 +28,8 @@ from kernel.standalone_agent.families.build_paths import is_permitted, is_plain_
 from kernel.standalone_agent.families.planning import (
     decisions, design, guard, records, truth, truth_checks,
 )
-from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
+from kernel.standalone_agent.families.planning.case import FieldsForm, Gathering, PlanningCase
+from kernel.standalone_agent.families.planning.design_fields import answer as design_answer
 from kernel.standalone_agent.families.profiles import RoleProfile
 from kernel.standalone_agent.families.review import breaker, reviewer
 from kernel.standalone_agent.families.sources import Sources
@@ -54,6 +55,8 @@ class Stage(NamedTuple):
     """Added to the live protocol frame."""
     recheck: Callable[[Any], None] | None = None
     """Takes the admitted run before publication; refuses when what it judged has changed."""
+    form: FieldsForm | None = None
+    """For a role that answers with field contents; every other role returns file texts."""
 
 
 STAGES: dict[str, Stage] = {
@@ -65,8 +68,10 @@ STAGES: dict[str, Stage] = {
     "flow": Stage(truth.gather_flow, truth_checks.check_flow, truth.stand_in_flow),
     "features": Stage(records.gather_features, records.check_features, records.stand_in_features,
                       records.NOTE),
-    "enrich": Stage(records.gather_enrich, records.check_enrich, records.stand_in_enrich),
-    "design": Stage(design.gather_design, design.check_design, design.stand_in_design),
+    "enrich": Stage(records.gather_enrich, records.check_enrich, records.stand_in_enrich,
+                    records.ENRICH_NOTE),
+    "design": Stage(design.gather_design, design.check_design, design.stand_in_design,
+                    form=design_answer.FORM),
     "review": Stage(reviewer.gather_review, reviewer.check_review, reviewer.stand_in_review,
                     reviewer.NOTE, reviewer.recheck_review),
     "break": Stage(breaker.gather_breaker, breaker.check_breaker, breaker.stand_in_breaker,
@@ -129,8 +134,10 @@ def admit(
 
 
 def provider_inputs(admitted: AdmittedRun) -> tuple[Any, ...]:
-    """Return the planning family's arguments of run_provider."""
-    return (admitted.detail, admitted.live_context, admitted.schemas[admitted.profile.output_schema])
+    """Return the planning family's arguments of run_provider; last, the schema of the answer."""
+    form = STAGES[admitted.profile.stage].form
+    answer = form.shape(admitted.schemas) if form else admitted.schemas[admitted.profile.output_schema]
+    return (admitted.detail, admitted.live_context, answer)
 
 
 def _check_destination(admitted: AdmittedRun, name: str) -> None:
@@ -214,4 +221,5 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # - 2026-12-29 [python-coder]: A refusal by the check of a file-proposing role carries
 #   content_findings; destination, manifest and publication refusals do not. (#DK-900b-2-vii)
 # - 2026-12-30 [python-coder]: Nor does a check that could not be completed. (#DK-900b-2-vii)
+# - 2026-12-30 [python-coder]: A stage may name its own form of answer. (#DK-900d-2-v)
 # ====================================================================

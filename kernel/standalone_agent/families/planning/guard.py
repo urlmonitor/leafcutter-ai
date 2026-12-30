@@ -28,6 +28,10 @@ from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.paths import ensure_within_read_roots, resolve_in_workspace
 
 _DENY_SOURCE = "config/kernel_config.default.json"
+#: How much of an unreadable record a refusal repeats: characters before and after the place,
+#: and the longest word of the parser on it.
+_AROUND = 30
+_PROBLEM = 120
 #: Checker messages built from the proposal and the rule alone, never from a file's content.
 _SAFE_MESSAGES = (
     "missing io_contracts", "path is outside allowed roots", "path escapes",
@@ -169,15 +173,59 @@ class _ReplyLoader(yaml.SafeLoader):
                 None, None, "aliases are not accepted", self.peek_event().start_mark)
         return super().compose_node(parent, index)
 
+    def construct_object(self, node: Any, deep: bool = False) -> Any:
+        """Name the place of a value its type does not allow, such as the 31st of February."""
+        try:
+            return super().construct_object(node, deep=deep)
+        except (ValueError, TypeError) as exc:
+            kind = str(node.tag).rpartition(":")[2]
+            raise yaml.constructor.ConstructorError(
+                None, None, f"this is no valid {kind}", node.start_mark) from exc
+
+
+def _position(text: str, exc: Exception) -> int | None:
+    """Where in the text the author has to look, or None when the error names no place."""
+    if isinstance(exc, yaml.reader.ReaderError):
+        return int(exc.position)
+    mark, start = getattr(exc, "problem_mark", None), getattr(exc, "context_mark", None)
+    if mark is None:
+        return None
+    # An open quote or brace is noticed only where the text ends; its start is what to repair.
+    if start is not None and (mark.index >= len(text.rstrip())
+                              or "document separator" in str(getattr(exc, "problem", ""))):
+        mark = start
+    return int(mark.index)
+
+
+def _place(text: str, exc: Exception) -> str:
+    """Where a proposed record stops being readable and why, without repeating the record.
+
+    The author is not sent its refused answer again, so the few characters around the place are
+    named too; a line and column alone would point into a text it no longer has.
+    """
+    position = _position(text, exc)
+    if position is None:
+        return type(exc).__name__
+    start = text.rfind("\n", 0, position) + 1
+    line = text[start:].split("\n", 1)[0].rstrip("\r")
+    column = position - start
+    near = line[max(0, column - _AROUND):column + _AROUND]
+    problem = str(getattr(exc, "problem", None) or getattr(exc, "reason", None)
+                  or type(exc).__name__)[:_PROBLEM]
+    return (f"{problem} at line {text.count(chr(10), 0, position) + 1}, column {column + 1}"
+            f"{f', near {near!r}' if near else ''}. Quote a text that holds a colon, a comma, a "
+            "number sign, a brace or a quote")
+
 
 def reply_yaml(name: str, text: str) -> Any:
     """Parse one proposed record; dates read as text."""
     try:
         return store.normalised(yaml.load(text, Loader=_ReplyLoader))
-    except yaml.composer.ComposerError:
-        fail_output_rejected(f"{name} uses a YAML alias or anchor that is not accepted")
+    except yaml.composer.ComposerError as exc:
+        fail_output_rejected(
+            f"{name} uses a YAML alias or anchor that is not accepted: {_place(text, exc)}")
     except (yaml.YAMLError, ValueError, TypeError, RecursionError, MemoryError) as exc:
-        fail_output_rejected(f"{name} is not readable YAML: {type(exc).__name__}")
+        fail_output_rejected(f"{name} is not readable YAML: {_place(text, exc)}")
 
 
 # ====================================================================
@@ -186,4 +234,6 @@ def reply_yaml(name: str, text: str) -> Any:
 # - 2026-12-24 23:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-24 23:45 [python-coder]: A stored rendering that is not sent is remembered too.
 #   (#DK-700a-5-x)
+# - 2026-12-30 [python-coder]: Unreadable YAML is refused with line, column, problem and the
+#   characters around it. (#DK-900d-2-iv)
 # ====================================================================

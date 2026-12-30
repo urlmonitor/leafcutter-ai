@@ -15,7 +15,7 @@ ARCHITECTURE: Called at admission, before any provider starts. Every refusal is 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 import hashlib
 from typing import Any
 
@@ -45,7 +45,7 @@ _STATE: dict[str, Callable[[dict[str, Any]], bool]] = {
 }
 
 
-def _stored(gathering: Gathering, entry: dict[str, str]) -> dict[str, Any]:
+def _stored(gathering: Gathering, entry: dict[str, str]) -> tuple[str, dict[str, Any]]:
     """The one stored record a handoff entry names, at the handed content and state."""
     ac_id = entry["id"]
     matches = store.record_files(gathering.sources.workspace, f"{ac_id}.yaml")
@@ -62,17 +62,18 @@ def _stored(gathering: Gathering, entry: dict[str, str]) -> dict[str, Any]:
             "standalone run")
     if not _STATE[gathering.handoff_from](data):
         fail_admission(f"The handoff record {ac_id} is not as {gathering.handoff_from} leaves it")
-    return data
+    return text, data
 
 
-def records(gathering: Gathering) -> list[dict[str, Any]]:
-    """Return the handed-over records after checking each against the store.
+def stored(gathering: Gathering) -> list[tuple[str, dict[str, Any]]]:
+    """Return the handed-over records, each as its exact text and its content, after checking
+    each against the store.
 
     Args:
         gathering: The role, its inputs and the source reader.
 
     Returns:
-        list[dict]: The stored records, in the handed order.
+        list[tuple[str, dict]]: The stored records, in the handed order.
 
     Raises:
         AdmissionError: If the handoff is malformed, from another stage, or the store does
@@ -86,6 +87,32 @@ def records(gathering: Gathering) -> list[dict[str, Any]]:
     if len(set(ids)) != len(ids):
         fail_admission("The handoff names a record twice")
     return [_stored(gathering, entry) for entry in claim["records"]]
+
+
+def records(gathering: Gathering) -> list[dict[str, Any]]:
+    """The contents of the handed-over records, checked as `stored` checks them."""
+    return [data for _, data in stored(gathering)]
+
+
+def set_refusal(given: Collection[str], handed: Collection[str]) -> str | None:
+    """Say what is wrong with the set of records an answer holds, or None when it is complete.
+
+    The author is told what is missing and what is extra apart, and to return everything again:
+    told only what differs, one returned just the missing records and dropped the others.
+    """
+    missing = [name for name in handed if name not in given]
+    extra = [name for name in given if name not in handed]
+    if not missing and not extra:
+        return None
+    said = ["Exactly the handed records must be returned."]
+    if missing:
+        said.append(f"Missing: {', '.join(missing)}.")
+    if extra:
+        said.append(f"Extra: {', '.join(extra)}; splitting a record is not supported in a "
+                    "standalone run.")
+    said.append(f"Return the complete set again, all of: {', '.join(handed)}, also each record "
+                "you leave unchanged.")
+    return " ".join(said)
 
 
 def pre_pass_report(gathering: Gathering, ids: list[str]) -> dict[str, Any]:
@@ -111,4 +138,7 @@ def pre_pass_report(gathering: Gathering, ids: list[str]) -> dict[str, Any]:
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-24 23:00 [python-coder]: Test-free records may drop out of the pre-pass batch; an
 #   approved record is refused by name. (#DK-700a-5-x)
+# - 2026-12-30 [python-coder]: set_refusal names missing and extra records apart and asks for the
+#   whole set. (#DK-900d-2-iv)
+# - 2026-12-30 [python-coder]: stored() keeps each record's exact text. (#DK-900d-2-v)
 # ====================================================================

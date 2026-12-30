@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 
 import pytest
+import yaml
 
 from unit_tests.standalone_agent.planning_roles import _planning_checks as checks
 from unit_tests.standalone_agent.planning_roles import _planning_real as real
@@ -116,7 +117,7 @@ def test_a_findings_decision_is_named_as_not_supported(deployed, tmp_path, monke
     files = records(ws, st.DESIGNER, lambda d: d.update(
         file_findings=[finding], file_findings_opened_files=[CODE]))
     code, receipt, _, _ = run(deployed, ws, st.DESIGNER, files, monkeypatch, capsys)
-    assert_refused(code, receipt, 4, "decisions are not supported")
+    assert_refused(code, receipt, 4, "'decision' was unexpected")
 
 
 @pytest.mark.parametrize("change, word", [
@@ -185,6 +186,14 @@ def test_the_designer_fills_the_reference_file_of_a_marked_record(
     code, receipt, _, _ = run(
         deployed, ws, st.DESIGNER, records(ws, st.DESIGNER, edit), monkeypatch, capsys)
     assert code == expected, receipt
+    if expected == 0:
+        written = [yaml.safe_load(path.read_text(encoding="utf-8"))
+                   for path in (ws / "results").glob("*.yaml")]
+        filled = [data for data in written if "it_requirements" in data
+                  and "reference_file_path" in data["it_requirements"]]
+        assert [data["it_requirements"] for data in filled] == [
+            {**extra["it_requirements"], "reference_file_path": "src/shop/price.py"}]
+        assert all("hold_reason" not in data for data in written), "the marker is not cleared"
 
 
 def test_the_designer_is_sent_only_the_tests_that_concern_the_record(

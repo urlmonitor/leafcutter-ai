@@ -359,14 +359,14 @@ def test_a_repeat_after_a_refused_draft_is_told_the_room_again(project, monkeypa
     scenario(project, monkeypatch, route="behavioral", needs=_answers.NOTHING)
     finding = "RECORDED-CHECK-FINDING"
 
-    def refused(env: Any, root: Any, ids: Any, node: str) -> None:
+    real = scripts.check_limits
+
+    def refused_once(env: Any, root: Any, ids: Any, node: str) -> None:
+        monkeypatch.setattr(scripts, "check_limits", real)
         raise scripts.failed(node, "tree_limit_exceeded", finding, "")
 
-    with monkeypatch.context() as patch:
-        patch.setattr(scripts, "check_limits", refused)
-        stopped = start(project, flow=None, nodes=())
-    assert (stopped.status, project.record().failure.node) == ("failed", "check_ba")
-    outcome = graph().continue_planning_run(RUN_ID, install_root=project.install)
+    monkeypatch.setattr(scripts, "check_limits", refused_once)
+    outcome = start(project, flow=None, nodes=())
     assert outcome.status == "waiting_human", project.record().failure
     assert outcome.gate.stage == "ba"
     _assert_every_analyst_call_has_the_room(project, finding)

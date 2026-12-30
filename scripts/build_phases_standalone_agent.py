@@ -20,7 +20,8 @@ _REQUIRED = {
         "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
         "build_authors", "build_case", "build_pages", "build_paths", "sources")),
     *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
-        "__init__", "authors", "case", "decisions", "design", "existing", "family", "guard",
+        "__init__", "authors", "case", "decisions", "design", "design_fields/__init__",
+        "design_fields/answer", "design_fields/record_text", "existing", "family", "guard",
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
         "validators")),
     *(f"kernel/standalone_agent/families/review/{name}.py" for name in (

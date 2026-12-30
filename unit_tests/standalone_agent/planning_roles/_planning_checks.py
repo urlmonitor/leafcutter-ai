@@ -15,7 +15,7 @@ import jsonschema
 import yaml
 
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
-from unit_tests.standalone_agent.planning_roles._planning_run import published
+from unit_tests.standalone_agent.planning_roles._planning_run import published, reply
 
 _SCRIPTS = str(st.ROOT / "docs" / "product-truth" / "scripts")
 
@@ -105,6 +105,40 @@ def good_parts(workspace: Path, role: str) -> tuple[dict, dict[str, str]]:
         return good_decision(role), {}
     files = good_files(workspace, role)
     return {"files": list(files)}, files
+
+
+#: The fields the test designer answers with; code writes them into the record (DK-900d-2-v).
+_DESIGNED = ("test_spec", "test_design_opened_files", "file_findings", "file_findings_opened_files")
+
+
+def designer_reply(workspace: Path, files: dict[str, str]) -> str:
+    """The test designer's answer that asks for ``files``: per record what differs from the store.
+
+    A field the designer does not own stays in the answer under its name, so that a rule against
+    changing it still has something to refuse.
+    """
+    answer = []
+    for name, text in files.items():
+        ac_id, data = name.removesuffix(".yaml"), yaml.safe_load(text)
+        path = workspace / st.STORE / f"{ac_id}.yaml"
+        before = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        fields = {key: value for key, value in data.items()
+                  if key != "id" and (key not in before or before[key] != value)}
+        fields.pop("test_design_authorship", None)
+        needs = fields.get("it_requirements")
+        if isinstance(needs, dict) and "reference_file_path" in needs:
+            fields["reference_file_path"] = fields.pop("it_requirements")["reference_file_path"]
+        for finding in fields.get("file_findings", []):
+            if finding.get("decision") is None:
+                finding.pop("decision", None)
+        answer.append({"id": ac_id, **{key: [] for key in _DESIGNED}, **fields})
+    return json.dumps({"records": answer, "anomalies": []}, default=str)
+
+
+def reply_text(workspace: Path, role: str, parts: tuple[dict, dict[str, str]] | None = None) -> str:
+    """The text of one Claude reply of a role; the valid one unless ``parts`` are given."""
+    output, contents = parts or good_parts(workspace, role)
+    return designer_reply(workspace, contents) if role == st.DESIGNER else reply(output, contents)
 
 
 def _schema(name: str) -> dict:

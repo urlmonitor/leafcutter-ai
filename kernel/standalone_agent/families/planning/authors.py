@@ -47,8 +47,9 @@ position in that list counted from 0. "change" replaces the value at the path ("
 "add key" sets a new key, "remove" deletes that key or entry, "append to" adds an entry at the end
 of that list, "order of" puts that list's entries in the order of "ids". A requirement record shown
 as the fields that differ keeps every other field of the handed record of its id, without the
-fields named as removed. Always return every file whole, never as changes.
-"""
+fields named as removed. """
+_WHOLE_FILES = "Always return every file whole, never as changes.\n"
+_WHOLE_FIELDS = "Always return your fields whole, never as changes.\n"
 
 
 def scripted(profile: RoleProfile, case: PlanningCase) -> tuple[dict[str, Any], list[ProposedFile], Usage]:
@@ -87,9 +88,12 @@ def prompt(
     profile: RoleProfile, case: PlanningCase, context: LiveContext, output_schema: dict[str, Any],
 ) -> tuple[str, str]:
     """Return the protocol frame and the evidence a live call of this assignment sends."""
-    frame = f"{_FRAME}{STAGES[profile.stage].note}\nOutput schema:\n{json.dumps(output_schema)}\n"
+    stage = STAGES[profile.stage]
+    protocol = stage.form.frame if stage.form else _FRAME
+    frame = f"{protocol}{stage.note}\nOutput schema:\n{json.dumps(output_schema)}\n"
     goal, drafts = set_drafts_apart(context.goal)
-    frame += _HOW_TO_READ if drafts else ""
+    if drafts:
+        frame += _HOW_TO_READ + (_WHOLE_FIELDS if stage.form else _WHOLE_FILES)
     evidence = json.dumps({"goal": goal, **case.evidence}, ensure_ascii=False, default=str)
     return frame, evidence + drafts
 
@@ -103,7 +107,7 @@ def live(
         profile: The planning role's profile.
         case: The admitted sources, the only evidence sent.
         context: The admitted goal, installed role text and remaining budgets.
-        output_schema: The role's installed output schema.
+        output_schema: The schema of the answer, as the family's provider_inputs names it.
 
     Returns:
         tuple: The output payload, the proposed files and the measured usage.
@@ -113,9 +117,15 @@ def live(
         OutputRejectedError: If the reply is malformed or over budget.
     """
     frame, evidence = prompt(profile, case, context, output_schema)
+    form = STAGES[profile.stage].form
     response, usage = run_installed_role(
         frame, context.role, evidence, seconds=context.seconds, tokens=context.tokens,
-        model=context.model, answer_schema=answer_shape(output_schema))
+        model=context.model, answer_schema=output_schema if form else answer_shape(output_schema))
+    if form:
+        answer = read_answer(response)
+        written = form.files(case, answer, output_schema)
+        payload = {profile.files_key: list(written), "anomalies": answer.get("anomalies", [])}
+        return payload, [ProposedFile(name, text) for name, text in written.items()], usage
     payload, contents = _reply(response)
     if not profile.decision_file:
         listed = payload.get(profile.files_key)
@@ -129,6 +139,8 @@ def live(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: A stage with a form of its own answers with field contents, which
+#   code writes into the files. (#DK-900d-2-v)
 # - 2026-12-28 [python-coder]: The call hands over the shape of the answer and the frame asks for
 #   the tool instead of text. (#DK-900b-2-vi)
 # - 2026-12-28 [python-coder]: The reply is read by read_answer: one complete object in a fence or

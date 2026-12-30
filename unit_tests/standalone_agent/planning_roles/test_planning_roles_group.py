@@ -38,7 +38,7 @@ def _ba_extra_proposal(monkeypatch, **changes):
 
 def _assert_denied(deployed, workspace, role, rule, monkeypatch, capsys):
     build, words = denials.DENIALS[role][rule]
-    calls = run.fake_claude(monkeypatch, run.reply(*build(workspace, role)))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role, build(workspace, role)))
     before = run.sources(workspace)
     code, receipt = run.cli_run(deployed, workspace, role, monkeypatch, capsys, output="results-no")
     run.assert_refused(code, receipt, 4, *words)
@@ -73,7 +73,7 @@ def test_each_of_the_nine_planning_roles_passes_its_scoped_check(
 
     # The installed prompt and the pinned input reach the host, and its valid reply publishes.
     output, contents = checks.good_parts(workspace, role)
-    calls = run.fake_claude(monkeypatch, run.reply(output, contents))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role, (output, contents)))
     code, live = run.cli_run(deployed, workspace, role, monkeypatch, capsys, output="results-live")
     run.assert_completed(code, live)
     assert len(calls) == 1 and run.installed_body(deployed, role) in calls[0]["system"]
@@ -124,7 +124,7 @@ def test_per_role_planning_restrictions_are_each_enforced(
         stale = st.handoff(workspace, role)
         stale["records"][0]["sha256"] = "sha256:" + "0" * 64
         for index, claim in enumerate((None, {"from_role": st.HANDOFF_FROM[role]}, stale)):
-            calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+            calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
             code, receipt = run.cli_run(deployed, workspace, role, monkeypatch, capsys,
                                         output=f"results-{index}", handoff=claim)
             run.assert_refused(code, receipt, 2, "handoff")

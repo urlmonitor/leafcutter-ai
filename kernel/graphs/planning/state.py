@@ -63,6 +63,9 @@ class PlanningState(TypedDict, total=False):
     #: Which attempt the stage's author is at, after a failed check (findings) or a hand-back
     #: (no findings).
     redraft: dict[str, Any] | None
+    #: How often the run itself gave the drafts of a stage back to its author, per stage. Absent
+    #: in runs started before it did.
+    given_back: dict[str, int]
     check_findings: str
     interaction_id: str | None
     priority: str | None
@@ -86,6 +89,7 @@ class RunEnv:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: The run's own give-backs are counted. (#DK-900d-2-iv)
 # - 2026-12-27 [python-coder]: State of a handed-back gate. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: State of the planning graph. (#DK-900d-1)
 # ====================================================================

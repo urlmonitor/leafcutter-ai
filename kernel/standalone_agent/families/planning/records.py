@@ -55,6 +55,11 @@ covered_by names only records of this same answer, so an L1 leaves it empty here
 Propose at most one L1 in this step: name further features in the anomalies, do not write them.
 Leave documentation_triggers out here, and set priority to "medium" in every record.
 """
+#: Added to the it-po's live call.
+ENRICH_NOTE = """Return every handed record as a complete file, also one in which you change
+nothing: an answer that leaves one out is refused. Add no record: splitting a record is not
+supported here, name in the anomalies what should be split.
+"""
 
 
 def _parsed(name: str, text: str) -> dict[str, Any]:
@@ -262,12 +267,9 @@ def handed(
         OutputRejectedError: If the set of records, a field or the schema does not hold.
     """
     stored = admitted.detail.facts["records"]
-    expected = {f"{ac_id}.yaml" for ac_id in stored}
-    if set(files) != expected:
-        wrong = sorted(set(files) ^ expected)
-        fail_output_rejected(
-            f"Exactly the handed records must be returned: {', '.join(wrong)}; splitting a "
-            "record is not supported in a standalone run")
+    refusal = handoff.set_refusal([name.removesuffix(".yaml") for name in files], stored)
+    if refusal:
+        fail_output_rejected(refusal)
     own = admitted.profile.own_fields
     proposed = {}
     for name, text in files.items():
@@ -375,4 +377,5 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 #   that is no text crashed there. (#DK-900b-2-vii)
 # - 2026-12-30 [python-coder]: A covered_by that is no list of ids, and a list as id or level,
 #   are refused instead of crashing the check. (#DK-900b-2-vii)
+# - 2026-12-30 [python-coder]: The it-po is told to return unchanged records too. (#DK-900d-2-iv)
 # ====================================================================

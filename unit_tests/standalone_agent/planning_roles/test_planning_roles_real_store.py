@@ -161,18 +161,18 @@ def test_test_designer_designs_over_the_enriched_record(deployed, ws, monkeypatc
     st.put(ws / real.BA_RECORD, real.dumped(record))
     st.put(ws / st.PRE_PASS, json.dumps(real_pre_pass(ws)))
     designed = {
-        **record,
+        "id": real.BA_ID,
         "test_spec": [{"name": "test_schema_names_the_boundary", "target_dir": "unit_tests/ac/",
                        "framework": "pytest", "type": "unit", "angle": "criterion",
                        "proves_clause": "the outcome holds",
                        "code_file": "config/ac_store_schema.json"}],
-        "test_design_authorship": {"step": st.DESIGNER, "date": "2026-12-24"},
         "test_design_opened_files": ["config/ac_store_schema.json"],
+        "file_findings": [], "file_findings_opened_files": [],
     }
     code, receipt, _, _ = real.call(
         deployed, ws, st.DESIGNER,
         {"handoff": real.handoff(ws, st.ITPO, [real.BA_RECORD]), "pre_pass_report": st.PRE_PASS},
-        real.files_reply({f"{real.BA_ID}.yaml": real.dumped(designed)}), monkeypatch, capsys)
+        json.dumps({"records": [designed]}), monkeypatch, capsys)
     assert_completed(code, receipt)
 
 

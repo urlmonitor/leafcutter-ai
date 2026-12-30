@@ -21,11 +21,12 @@ def test_denied_proposal_is_refused_by_name_and_writes_nothing(
     workspace = st.build_workspace(tmp_path, role)
 
     # Positive control: the reply the denied one differs from in one respect is accepted.
-    run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+    run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
 
     build, words = denials.DENIALS[role][rule]
-    calls = run.fake_claude(monkeypatch, run.reply(*build(workspace, role)))
+    calls = run.fake_claude(
+        monkeypatch, checks.reply_text(workspace, role, build(workspace, role)))
     before, folders = run.sources(workspace), run.folders(workspace)
     code, receipt = run.cli_run(deployed, workspace, role, monkeypatch, capsys, output="results-no")
 
