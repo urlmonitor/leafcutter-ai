@@ -1,0 +1,157 @@
+id: ACD-2500c-1-ii
+title: A test may be planned in a new folder when the requirement's own file list announces a file there
+component: ac-driven-dev
+components:
+  - ac_driven_dev
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement whose test design names a test folder that does not exist yet,
+  When the requirement rule check runs,
+  Then the folder is accepted if the declared files list a file to be created directly in it,
+  And the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created,
+  And on a requirement without declared files the folder is refused as missing, also when the test entry says to be created.
+depends_on:
+  - ACD-2500c-1
+  - ACD-2500c-1-i
+  - ACD-1600c-4
+doc_links:
+  - path: docs/reference/requirement-rule-check.md
+    relationship: modifies
+    status: exists
+    relevance: The rule family "test design grounding" and its kind missing-dir.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_rc_design_grounding.py
+    state: existing
+  - path: unit_tests/ac_store/test_acd_2500c_1_ii.py
+    state: existing
+  - path: docs/reference/requirement-rule-check.md
+    state: existing
+it_requirements:
+  - 'Change only the kind missing-dir in scripts/ac_store/_rc_design_grounding.py. Declared files are read through
+    declared_files.get_declared_files, as for code_file.'
+  - 'Directly in the folder: the parent folder of the declared path equals target_dir, compared as written, without the
+    closing slash. Decided for the stricter reading: the test writer puts the test directly into target_dir, so a new file
+    in a subfolder means that list and design name different places. The one real case (gr-plan-37006868) has its file
+    directly in the folder.'
+  - 'A requirement without declared files keeps the refusal missing-dir, whatever the entry''s to_be_created says. This differs
+    from code_file (ACD-2500c-1-i), which is not evaluated there: that answer does not block, so a mistyped folder would pass.'
+  - The refusal says that the folder is not in the tree and that no declared file is to be created in it.
+test_intent:
+  - clause: the folder is accepted if the declared files list a file to be created directly in it
+    needs_test: true
+    reason: The refusal of such a folder made the author write a wrong folder into the design.
+  - clause: the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created
+    needs_test: true
+    reason: The check must go on catching mistyped folders.
+  - clause: on a requirement without declared files the folder is refused as missing, also when the test entry says to be created
+    needs_test: true
+    reason: Without a list nothing announces the folder, and a mistyped one must still be refused.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_a_folder_announced_by_a_declared_new_file_is_accepted
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The new folder of gr-plan-37006868, with and without closing slash, has no finding; with one letter wrong it is missing-dir.
+    proves_clause: the folder is accepted if the declared files list a file to be created directly in it
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - revert the fix
+  - name: test_a_new_file_elsewhere_does_not_announce_the_folder
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: The new file lies in a subfolder, or in a folder whose name only starts the same. Both are missing-dir.
+    proves_clause: the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - accept a new file anywhere below the folder
+      - compare only the beginning of the path
+  - name: test_the_entry_flag_alone_does_not_announce_the_folder
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The entry says to_be_created, the declared files name a new file somewhere else only.
+    proves_clause: the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - take the entry's own flag for an announcement
+      - accept every missing folder once any new file is declared
+  - name: test_a_file_declared_as_existing_does_not_announce_the_folder
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The file in the folder is declared with state existing.
+    proves_clause: the folder is refused as missing if they do not, for example because its name is mistyped, the new file lies in a subfolder, the file is declared as existing, or only the test entry itself says to be created
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - take a declared file for an announcement whatever its state
+  - name: test_without_declared_files_a_new_folder_is_refused
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Without declared files the folder is missing-dir, for an entry with and one without to_be_created.
+    proves_clause: on a requirement without declared files the folder is refused as missing, also when the test entry says to be created
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - pass every new folder in silence when no files are declared
+      - report not evaluated for a flagged entry without a file list
+  - name: test_acd_2500c_1_ii_reachable_from_entry_point
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    surface_invoked: python scripts/ac_store/requirement_rule_check.py --stage test-design, as a subprocess
+    description: The command of a planning run exits 0 for the announced folder and refuses it once the list no longer announces it.
+    proves_clause: the folder is accepted if the declared files list a file to be created directly in it
+    code_file: scripts/ac_store/_rc_design_grounding.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500c_1_i.py
+    must_catch:
+      - revert the fix
+test_design_authorship:
+  step: python-coder
+  date: '2026-12-30'
+test_design_opened_files:
+  - scripts/ac_store/_rc_design_grounding.py
+  - scripts/ac_store/declared_files.py
+  - unit_tests/ac_store/test_acd_2500c_1_i.py
+  - unit_tests/ac_store/_rule_check_fixtures.py
+notes: |
+  Seen in the planning run gr-plan-37006868 (BO-2900b-2-i, 2026-12-30). tests/kernel/integration/build_run is at its limit
+  of 15 files, so the record declares a new file in the new folder reachability below it. The design named that folder and
+  was refused. The author then wrote unit_tests/build_orchestration/ into the design, which contradicts the file list.
+
+  NOT PART OF THIS RECORD: the role text of the test designer (templates/agents/test-designer.md) still tells it to take
+  target_dir from the pre-pass report, and the pre-pass (design_prepass.py) offers unit_tests/reachability for that file,
+  not the announced folder.
