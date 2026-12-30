@@ -74,6 +74,9 @@ _REQUIRED = {
     "kernel/graphs/cli.py",
     # wait and result, which the command surface imports (DK-900e-3, DK-900e-5).
     *(f"kernel/graphs/following/{name}.py" for name in ("__init__", "look", "result", "wait")),
+    # index-status (DK-900e-2-iii).
+    "kernel/graphs/run_index/__init__.py",
+    "kernel/graphs/run_index/probe.py",
     "kernel/graphs/record_fields.py",
     # resume, and the run's locks that status and wait read (DK-900f-2).
     *(f"kernel/graphs/resuming/{name}.py" for name in (

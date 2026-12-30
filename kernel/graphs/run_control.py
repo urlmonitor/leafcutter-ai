@@ -37,6 +37,8 @@ _QUERY_TIMEOUT_SECONDS = 60
 COMMANDS: dict[str, dict[str, Any]] = {
     "list": {"help": "List every run of this project.", "arguments": []},
     "status": {"help": "Show one run.", "arguments": ["run_id"]},
+    "index-status": {"help": "Show whether the derived run index can be asked.",
+                     "arguments": []},
     "wait": {"help": "Wait until a run needs someone or stops.", "arguments": ["run_id"]},
     "result": {"help": "Show a run's outcome and steps.", "arguments": ["run_id"]},
     "resume": {"help": "Continue a stopped run from its last saved step.",
@@ -342,6 +344,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: index-status in the command table. (#DK-900e-2-iii)
 # - 2026-12-30 [frontend-coder]: The step records moved to run_list.step_records. (#BO-4600f-5)
 # - 2026-12-30 [frontend-coder]: A run signed off by hand. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: A run that waits for its pull request shows its watching, which
