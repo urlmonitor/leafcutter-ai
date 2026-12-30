@@ -43,6 +43,7 @@ class BuildState(TypedDict, total=False):
     requirement: dict[str, Any]
     #: Declared files of the requirement: all of them, and the ones that are not tests.
     declared: list[str]
+    #: For a page (BO-3500e-3) both hold its one page; such a run has no test_files.
     sources: list[str]
     test_files: list[str]
     test_attempt: int
@@ -121,4 +122,5 @@ class RunEnv:
 # - 2026-12-28 [python-coder]: State of the merge question. (#BO-4600i-1-vii)
 # - 2026-12-29 [python-coder]: State of the test redraft. (#DK-900b-1-iii)
 # - 2026-12-29 [python-coder]: Count of the returns of the tests. (#DK-900b-1-v)
+# - 2026-12-30 [python-coder]: What a page run leaves out. (#BO-3500e-3)
 # ====================================================================

@@ -9,11 +9,13 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
     DK-900b-1-iii: implement puts a kept draft back without a model call.
     DK-900b-1-iv: a test writer asked again is given the text of its latest draft.
     BO-3500e-1: implement asks the author role the producer list names; no key means python-coder.
+    BO-3500e-3: a page's author is the one of its folder, and it is given no tests.
 """
 
 # criterion: DK-900b-1-iii
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
+# criterion: BO-3500e-3
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -57,6 +59,8 @@ def _author_role(state: BuildState) -> str:
     if why:
         raise StageStop("implement", kind="admission", code="requirement_not_producible",
                         remedy=f"{state['ac_id']} is {why}", restartable=False)
+    if profiles.is_page(state["requirement"]):
+        return str(profiles.page_author(state["sources"][0]))
     return profiles.PRODUCERS[agent]["role"]
 
 
@@ -139,17 +143,20 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
         return _put_back(env, state, node)
     attempt = state.get("code_attempt", 0) + 1
     ledger = _ledger(env, state)
+    tests = state.get("test_files", [])
     if runtime.completed_step(env.store, env.run_id, node, attempt) is None:
         ledger.verify(node)
         if attempt > 1:
             _take_back(ledger, node, [name for name in state["changed_files"]
-                                      if name not in state["test_files"]])
-    keys = ("requirement", "test_files", *(("code_gate_answer",) if attempt > 1 else ()))
+                                      if name not in tests])
+    page = profiles.is_page(state["requirement"])
+    keys = ("requirement", *(() if page else ("test_files",)),
+            *(("code_gate_answer",) if attempt > 1 else ()))
     payload = models.run(env, state, node, _author_role(state), keys, {
         **_assignment(state), "targets": state["sources"],
-        "supplied_tests": state["test_files"]}, attempt=attempt)
+        **({} if page else {"supplied_tests": tests})}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["files"]))
-    return {"code_attempt": attempt, "changed_files": sorted({*state["test_files"], *names})}
+    return {"code_attempt": attempt, "changed_files": sorted({*tests, *names})}
 
 
 def review(env: RunEnv, state: BuildState) -> dict[str, Any]:
@@ -244,4 +251,5 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   without the agent (a run begun earlier) means python-coder. (#BO-3500e-1)
 # - 2026-12-30 [python-coder]: A saved agent that is no producer is refused by name instead of
 #   ending in a KeyError. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: implement asks a page's author without tests. (#BO-3500e-3)
 # ====================================================================

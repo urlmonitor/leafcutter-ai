@@ -20,6 +20,7 @@ from kernel.graphs.record_fields import run_name
 from kernel.graphs.run_list import steps as paths
 from kernel.persistence.base import RunRecord, RunRecordContended, RunStorePort
 from kernel.persistence.run_store import RunStoreCorrupt
+from kernel.standalone_agent.families import profiles
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ def _before(function: str, name: str, state: Mapping[str, Any],
         changes["branch"] = record.branch or state.get("branch")
     steps = record.steps
     if steps is None:
-        steps = paths.default_path(function)
+        steps = paths.default_path(
+            function, page=profiles.is_page(state.get("requirement") or {}))
         if steps is None:
             return changes
         changes["subject"] = record.subject or _subject(state)
@@ -149,4 +151,5 @@ def tracked(
 #   is recorded. (#BO-4600f-1) (#BO-4600f-2)
 # - 2026-12-25 [python-coder]: The runner records steps and criteria ids. (#BO-4600f-1)
 #   (#BO-4600f-2)
+# - 2026-12-30 [python-coder]: A page run has a shorter step list. (#BO-3500e-3)
 # ====================================================================

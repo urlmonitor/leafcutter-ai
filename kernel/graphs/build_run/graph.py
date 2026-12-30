@@ -4,9 +4,12 @@ GOAL: The build route graph: its nodes and the edges between them.
 BUSINESS CONTEXT: DK-900b-1 / DK-900b-1-ii. Every edge reads typed state only; no edge calls
     a model.
 ARCHITECTURE: One node per recorded step, so a checkpoint follows each of them.
+    BO-3500e-3: a page run takes the same nodes without those of the tests; its green gate is the
+    page check.
 """
 
 # criterion: DK-900b-1-iii
+# criterion: BO-3500e-3
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -21,8 +24,10 @@ from kernel.graphs.build_run import (
     gate_steps,
 )
 from kernel.graphs.build_run.merge_question import merge, question
+from kernel.graphs.build_run.pages import gate as page_gate
 from kernel.graphs.build_run.state import BuildState, RunEnv
 from kernel.graphs.run_list.tracking import tracked
+from kernel.standalone_agent.families import profiles
 
 _Step = Callable[[RunEnv, BuildState], dict[str, Any]]
 
@@ -37,6 +42,9 @@ _LINE: tuple[_Step, ...] = (
 _REDRAFTS_WITHOUT_ASKING = 1
 #: Each gate that can send the code back, with the step that follows it when it passes.
 _CODE_GATES = {"green_gate": "review", "wrong_version_check": "mark_done"}
+#: The nodes that run another function when the requirement is a page.
+_FOR_PAGES: dict[str, _Step] = {
+    "green_gate": page_gate.green_gate, "open_code_gate": page_gate.open_code_gate}
 
 
 class _Node(Protocol):
@@ -48,9 +56,21 @@ class _Node(Protocol):
 def _bound(env: RunEnv, step: _Step) -> _Node:
     """Return the node that runs a step for this drive."""
     def node(state: BuildState) -> dict[str, Any]:
-        return tracked(env.store, env.run_id, step.__name__, state, lambda: step(env, state))
+        page = profiles.is_page(state.get("requirement") or {})
+        chosen = _FOR_PAGES.get(step.__name__, step) if page else step
+        return tracked(env.store, env.run_id, step.__name__, state, lambda: chosen(env, state))
 
     return node
+
+
+def _after_context(state: BuildState) -> str:
+    """Tests first, or the page at once: a page has none."""
+    return "implement" if profiles.is_page(state["requirement"]) else "write_failing_tests"
+
+
+def _after_knowledge(state: BuildState) -> str:
+    """Wrong versions for the tests, or the done mark at once: a page has no tests to try."""
+    return "mark_done" if profiles.is_page(state["requirement"]) else "prepare_wrong_versions"
 
 
 def _after_red(state: BuildState) -> str:
@@ -105,7 +125,8 @@ def build_graph(env: RunEnv) -> StateGraph:
                  question.open_merge, merge.merge_decision, merge.merge_pull_request, *_LINE):
         graph.add_node(step.__name__, _bound(env, step))
     graph.add_edge(START, "assemble_context")
-    graph.add_edge("assemble_context", "write_failing_tests")
+    graph.add_conditional_edges(
+        "assemble_context", _after_context, ["write_failing_tests", "implement"])
     graph.add_edge("write_failing_tests", "red_gate")
     graph.add_conditional_edges(
         "red_gate", _after_red, ["implement", "write_failing_tests", "open_red_gate"])
@@ -114,8 +135,10 @@ def build_graph(env: RunEnv) -> StateGraph:
         "red_decision", _after_decision, ["red_gate", "write_failing_tests", "cancel_run"])
     graph.add_edge("cancel_run", END)
     for first, second in zip(_LINE, _LINE[1:], strict=False):
-        if first.__name__ not in _CODE_GATES:
+        if first.__name__ not in (*_CODE_GATES, "stage_knowledge"):
             graph.add_edge(first.__name__, second.__name__)
+    graph.add_conditional_edges(
+        "stage_knowledge", _after_knowledge, ["prepare_wrong_versions", "mark_done"])
     for gate, following in _CODE_GATES.items():
         tests = ["write_failing_tests"] if gate == "green_gate" else []
         graph.add_conditional_edges(
@@ -141,4 +164,6 @@ def build_graph(env: RunEnv) -> StateGraph:
 # - 2026-12-28 [python-coder]: The merge question after the watch. (#BO-4600i-1-vii)
 # - 2026-12-28 [python-coder]: Back to the watch while checks run again. (#BO-4600i-1-vii)
 # - 2026-12-29 [python-coder]: The green gate can give the tests back once. (#DK-900b-1-iii)
+# - 2026-12-30 [python-coder]: A page run leaves out the tests and the wrong versions. A run
+#   stopped before is refused, because the edges changed. (#BO-3500e-3)
 # ====================================================================

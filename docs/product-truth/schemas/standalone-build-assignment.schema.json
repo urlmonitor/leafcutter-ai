@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Proposed CLI assignment for a standalone build specialist (test-writer, python-coder or frontend-coder)",
+  "title": "Proposed CLI assignment for a standalone build specialist (test-writer, python-coder, frontend-coder, how-to-author or reference-author)",
   "description": "Proposed outer assignment for the build roles on the installed command-line runner. The command validates the selected role, takes the intersection of its installed grants, the caller grant and role_policy, and forwards only the inner selection (ac, component, criteria, targets and any supplied_tests) as the specialist input; role, goal, role_policy and limits stay at the command surface. A design awaiting implementation.",
   "type": "object",
   "additionalProperties": false,
@@ -20,7 +20,9 @@
       "enum": [
         "test-writer",
         "python-coder",
-        "frontend-coder"
+        "frontend-coder",
+        "how-to-author",
+        "reference-author"
       ]
     },
     "goal": {

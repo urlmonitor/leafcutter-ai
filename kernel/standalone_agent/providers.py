@@ -18,7 +18,8 @@ ARCHITECTURE: The scripted provider calls kernel.standalone_agent.ba.scripted de
     kernel.standalone_agent.families.build_authors), selected by the invocation's capability.
     A caller's allowance is checked here, on the complete prompt a live call would send
     (frame, role instructions, evidence), for every provider and before any author runs. A
-    planning stage may say what to leave out of an oversized prompt; it names what it left.
+    planning stage may say what to leave out of an oversized prompt; it names what it left. A
+    page author's linked files are left out in the same way, largest first (BO-3500e-3).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+import json
 import math
 from time import perf_counter
 from typing import Any
@@ -36,7 +38,7 @@ from kernel.contracts.enums import ResultStatus
 from kernel.contracts.work import CapabilityInvocation
 from kernel.standalone_agent.ba.claude import LiveContext, author, author_request, request_prompt
 from kernel.standalone_agent.ba.claude import prompt as ba_prompt
-from kernel.standalone_agent.families import build_authors
+from kernel.standalone_agent.families import build_authors, build_pages
 from kernel.standalone_agent.families.planning import authors as planning_authors
 from kernel.standalone_agent.ba.claude_host import compose_instructions, evidence_label
 from kernel.standalone_agent.ba.scripted import build_proposals, build_request_proposals
@@ -159,6 +161,13 @@ def _prompt_text(profile: RoleProfile, inputs: tuple[Any, ...]) -> str:
     return compose_instructions(frame, context.role) + evidence
 
 
+def _smaller(case: Any) -> Any:
+    """The case with less in it, or None when nothing more may be left out."""
+    if isinstance(case, BuildCase):
+        return build_pages.without_largest(case)
+    return case.shrink(case) if isinstance(case, PlanningCase) and case.shrink else None
+
+
 def _fitted(
     provider: str, profile: RoleProfile, inputs: tuple[Any, ...], allowance: Allowance,
 ) -> tuple[tuple[Any, ...], dict[str, Any]]:
@@ -172,9 +181,7 @@ def _fitted(
             tokens, provenance = check_allowance(
                 provider, _prompt_text(profile, inputs), allowance)
         except ContextAllowanceExceeded:
-            case = inputs[0]
-            smaller = (case.shrink(case)
-                       if isinstance(case, PlanningCase) and case.shrink else None)
+            smaller = _smaller(inputs[0])
             if smaller is None:
                 raise
             inputs = (smaller, *inputs[1:])
@@ -240,7 +247,10 @@ def _build(
         payload, files, usage = build_authors.live(profile, case, context, output_schema)
     else:
         payload, files, usage = build_authors.scripted(profile, case)
-    return payload, files, usage, {"source_ac": case.ac, "source_hash": case.source_hash}
+    source = {"source_ac": case.ac, "source_hash": case.source_hash}
+    if case.left_out_files:
+        source["left_out_files"] = json.dumps(case.left_out_files)  # a diagnostic is one value
+    return payload, files, usage, source
 
 
 def _planning(
@@ -335,4 +345,6 @@ def run_provider(
 #   capability; test-writer and python-coder run here too. (#DK-700a-5-xi)
 # - 2026-12-28 [python-coder]: The ba entry takes the inputs of an assignment without a flow too,
 #   and its prompt is measured against the allowance. (#DK-900d-1-ii)
+# - 2026-12-30 [python-coder]: A page author's linked files are left out until the prompt fits, and
+#   the result names them. (#BO-3500e-3)
 # ====================================================================

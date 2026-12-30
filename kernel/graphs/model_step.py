@@ -133,6 +133,13 @@ class ModelStepResult:
     other_answers: tuple[dict[str, str], ...] = ()
     """The answers of the call that were not used."""
 
+    @property
+    def further_output(self) -> dict[str, Any]:
+        """What the record of the step keeps beside the payload: such answers and left-out files."""
+        left_out = self.result.diagnostics.get("left_out_files")
+        return {**call_record.other_answers(self.other_answers),
+                **({"left_out_files": json.loads(str(left_out))} if left_out else {})}
+
 
 def _inert(text: str) -> str:
     """A value that cannot open a section: its "## " lines are indented, the drafts mark goes."""
@@ -333,6 +340,7 @@ def run_model_step(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: The record names the files a page author was not sent. (#BO-3500e-3)
 # - 2026-12-29 [python-coder]: repeated_step and its texts moved to model_step_repeat (file
 #   size); the name stays importable from here. (#DK-900b-2-vii)
 # - 2026-12-29 [python-coder]: The context of a call with several requests is its largest

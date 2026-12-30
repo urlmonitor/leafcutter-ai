@@ -8,7 +8,7 @@ ARCHITECTURE: Data and pure helpers; shared by build_family and build_authors. T
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -27,6 +27,12 @@ class BuildCase:
     """Hash of the record, target and supplied-test texts this run was given."""
     producer: str
     """The id in profiles.PRODUCERS; it rules the proposal and is not part of the evidence."""
+    linked_files: dict[str, str] = field(default_factory=dict)
+    """Page authors only: path to text of the files the record's doc_links name, to read only."""
+    left_out_files: dict[str, str] = field(default_factory=dict)
+    """Page authors only: path to the reason a linked file is not sent."""
+    page_facts: dict[str, Any] = field(default_factory=dict)
+    """Page authors only: the day and the project's component ids, for the frontmatter."""
 
 
 @dataclass(frozen=True)
@@ -66,5 +72,6 @@ def answer_shape(output_schema: dict[str, Any]) -> dict[str, Any]:
 # ====================================================================
 # - 2026-12-28 [python-coder]: answer_shape(), the one shape of a live answer. (#DK-900b-2-vi)
 # - 2026-12-29 [python-coder]: BuildCase carries its producer. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: The files a page author reads. (#BO-3500e-3)
 # - 2026-12-24 12:04 [python-coder]: New module. (#DK-700a-5-xi)
 # ====================================================================

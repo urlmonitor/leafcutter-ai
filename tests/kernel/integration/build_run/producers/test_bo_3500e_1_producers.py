@@ -20,7 +20,7 @@ pytestmark = pytest.mark.shared_layout_reader
 
 FIVE = {"python-coder", "frontend-coder", "how-to-author", "reference-author",
         "documentation-expert"}
-OFF = ("how-to-author", "reference-author", "documentation-expert")
+PAGES = ("how-to-author", "reference-author", "documentation-expert")
 
 
 def _refused_untouched(project, outcome, agent_text):
@@ -70,10 +70,11 @@ def test_an_unknown_or_missing_agent_is_refused_by_name_before_any_cost(
     assert "python-coder" in profiles.PRODUCERS
 
 
-@pytest.mark.parametrize("agent", OFF)
+@pytest.mark.parametrize("agent", sorted(FIVE))
 def test_a_producer_not_switched_on_is_refused(install, tmp_path, monkeypatch, agent):
     # covers: BO-3500e-1
     # angle: discrimination
+    monkeypatch.setitem(profiles.PRODUCERS[agent], "enabled", False)
     project = sup.make_project(install, tmp_path, changes={"assigned_agent": agent})
     sup.scenario(project, monkeypatch)
 
@@ -81,39 +82,38 @@ def test_a_producer_not_switched_on_is_refused(install, tmp_path, monkeypatch, a
 
     failure = _refused_untouched(project, outcome, agent)
     assert "not switched on" in failure.remedy
-    assert profiles.PRODUCERS[agent]["enabled"] is False
 
 
 def test_the_start_takes_the_role_to_check_and_to_ask_from_the_assigned_producer(
         install, tmp_path, monkeypatch):
     # covers: BO-3500e-1
     # angle: reachability
-    monkeypatch.setitem(profiles.PRODUCERS["how-to-author"], "enabled", True)
-    monkeypatch.setitem(profiles.PRODUCERS["how-to-author"], "suffixes", (".py",))
-    changes = {"assigned_agent": "how-to-author"}
+    monkeypatch.setitem(profiles.PRODUCERS, "marker-producer", {
+        "role": "marker-role", "enabled": True, "suffixes": (".py",), "proof": "tests"})
+    changes = {"assigned_agent": "marker-producer"}
 
     unrunnable = sup.make_project(install, tmp_path / "unrunnable", changes=changes)
     sup.scenario(unrunnable, monkeypatch)
-    assert "how-to-author" not in runner.SUPPORTED_ROLES
+    assert "marker-role" not in runner.SUPPORTED_ROLES
     assert sup.start(unrunnable).status == "failed"
     failure = unrunnable.record().failure
-    assert failure.code == "role_unavailable" and "how-to-author" in failure.remedy
+    assert failure.code == "role_unavailable" and "marker-role" in failure.remedy
     assert unrunnable.calls == []
 
     runnable = sup.make_project(install, tmp_path / "runnable", changes=changes)
     sup.scenario(runnable, monkeypatch)
-    monkeypatch.setattr(runner, "SUPPORTED_ROLES", (*runner.SUPPORTED_ROLES, "how-to-author"))
+    monkeypatch.setattr(runner, "SUPPORTED_ROLES", (*runner.SUPPORTED_ROLES, "marker-role"))
     asked, recorded = [], graph_node.run_assignment
 
     def as_python(assignment, **parameters):
         """No specialist ships for this producer: note who was asked, answer as Python."""
         asked.append(assignment["role"])
-        role = assignment["role"].replace("how-to-author", "python-coder")
+        role = assignment["role"].replace("marker-role", "python-coder")
         return recorded({**assignment, "role": role}, **parameters)
 
     monkeypatch.setattr(graph_node, "run_assignment", as_python)
     assert sup.start(runnable).status != "failed"
-    assert asked[:2] == ["test-writer", "how-to-author"]
+    assert asked[:2] == ["test-writer", "marker-role"]
 
 
 def test_the_list_holds_exactly_five_producers():
@@ -121,9 +121,8 @@ def test_the_list_holds_exactly_five_producers():
     # angle: criterion
     assert set(profiles.PRODUCERS) == FIVE
     on = {name for name, entry in profiles.PRODUCERS.items() if entry["enabled"] is True}
-    assert on == {"python-coder", "frontend-coder"}
-    for name in OFF:
-        assert profiles.PRODUCERS[name]["enabled"] is False
+    assert on == FIVE
+    assert {name for name in FIVE if profiles.is_page({"assigned_agent": name})} == set(PAGES)
 
 
 def test_a_file_the_producer_may_not_write_is_refused(install, tmp_path, monkeypatch):

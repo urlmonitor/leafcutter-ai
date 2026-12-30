@@ -18,7 +18,7 @@ _REQUIRED = {
     "kernel/standalone_agent/effective_rights.py",
     *(f"kernel/standalone_agent/families/{name}.py" for name in (
         "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
-        "build_authors", "build_case", "build_paths", "sources")),
+        "build_authors", "build_case", "build_pages", "build_paths", "sources")),
     *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
         "__init__", "authors", "case", "decisions", "design", "existing", "family", "guard",
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
@@ -237,3 +237,4 @@ def deploy_files(
 # - 2026-12-30 [python-coder]: Ship the repeat of a refused step. (#DK-900b-2-vii)
 # - 2026-12-30 10:00 [python-coder]: Ship the sign-off and step-record readers that the run
 #   command imports. (#BO-4600f-5)
+# - 2026-12-30 [python-coder]: Ship the rules of a page requirement. (#BO-3500e-3)

@@ -11,10 +11,13 @@ ARCHITECTURE: Called only by kernel.standalone_agent.runner. Every role differen
     BO-3500e-1: the case carries the record's producer; a record naming none belongs to the
     Python build pair. An agent off the list or switched off is refused by name.
     BO-3500e-2: supplied tests are of the producer's language.
+    BO-3500e-3: a page requirement takes only the author of its page's folder, and only that
+    author takes one; build_pages holds the rules.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
+# criterion: BO-3500e-3
 from __future__ import annotations
 
 from pathlib import Path
@@ -33,7 +36,8 @@ from kernel.standalone_agent.families.build_checks import (
 from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
 from kernel.standalone_agent.invocation import new_invocation
 from kernel.standalone_agent.paths import ensure_within_read_roots
-from kernel.standalone_agent.families import profiles
+from kernel.standalone_agent.families import build_pages, profiles
+from kernel.standalone_agent.families.planning.case import Gathering
 from kernel.standalone_agent.families.profiles import RoleProfile
 from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.read_budget import ReadLedger
@@ -90,6 +94,26 @@ def _producer(record: dict[str, Any]) -> str:
     if why:
         fail_admission(f"{record['id']} is {why}. No provider started.")
     return agent
+
+
+def _check_page(workspace: Path, role: str, record: dict[str, Any], targets: list[str]) -> None:
+    """A page is written by the author of its folder, as the one target; code by no page author."""
+    if not profiles.is_page(record):
+        if profiles.PROFILES[role].page_folder:
+            fail_admission(f"{role} writes pages, and {record['id']} is assigned to "
+                           f"{record.get('assigned_agent') or _PAIR_PRODUCER}")
+        return
+    refused = build_pages.refusal(workspace, record)
+    if refused:
+        fail_admission(f"{record['id']} ({record['assigned_agent']}): {refused[1]}. "
+                       "No provider started.")
+    declared = build_pages.declared_paths(record)
+    if profiles.page_author(declared[0]) != role:
+        fail_admission(f"{record['id']} ({record['assigned_agent']}) is built by "
+                       f"{profiles.page_author(declared[0])}, not {role}: {declared[0]}")
+    if targets != declared:
+        fail_admission(f"Only the declared page {declared[0]} may be the target, "
+                       f"not {', '.join(targets)}")
 
 
 def _target_texts(sources: Sources, targets: list[str], producer: str) -> dict[str, str]:
@@ -181,13 +205,23 @@ def admit(
     record_text, record = _record(sources, ac_id)
     _check_record(record, payload)
     producer = _producer(record)
+    _check_page(workspace, data["role"], record, payload["targets"])
     spec = _design(record, ac_id) if profile.needs_design else []
     supplied = _supplied(sources, profile, list(payload.get("supplied_tests", [])), producer)
     targets = _target_texts(sources, payload["targets"], producer)
     given = {"record": record_text, "targets": targets, "supplied_tests": supplied}
+    linked: dict[str, str] = {}
+    left_out: dict[str, str] = {}
+    facts: dict[str, Any] = {}
+    if profile.page_folder:
+        linked, left_out = build_pages.linked_files(
+            Gathering(data["role"], payload, sources, install_root), record, *targets)
+        given["linked_files"] = linked
+        facts = build_pages.page_facts(workspace)
     case = BuildCase(
         ac=ac_id, criteria=payload["criteria"], design=spec, targets=targets,
-        supplied_tests=supplied, producer=producer,
+        supplied_tests=supplied, producer=producer, linked_files=linked, left_out_files=left_out,
+        page_facts=facts,
         source_hash="sha256:" + sha256_hex(canonical_json(given)),
     )
     invocation = new_invocation(
@@ -220,4 +254,5 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 # - 2026-12-29 [python-coder]: The record's producer rules the target suffixes and rides in the
 #   case; an unlisted or switched-off agent is refused by name. (#BO-3500e-1)
 # - 2026-12-30 [python-coder]: frontend-coder is supplied vitest tests. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: A page author, its one page and the linked files. (#BO-3500e-3)
 # ====================================================================

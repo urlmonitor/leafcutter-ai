@@ -70,6 +70,9 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/merge_question/merge.py",
     "kernel/graphs/build_run/merge_question/question.py",
     "kernel/graphs/build_run/models.py",
+    "kernel/graphs/build_run/pages/__init__.py",
+    "kernel/graphs/build_run/pages/admission.py",
+    "kernel/graphs/build_run/pages/gate.py",
     "kernel/graphs/build_run/preflight.py",
     "kernel/graphs/build_run/request.py",
     "kernel/graphs/build_run/scripts.py",
@@ -386,3 +389,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-30 [DK-900b-2-vii] Carry the repeat of a refused step. (#DK-900b-2-vii)
 # 2026-12-30 [BO-3500e-2] Carry the schema reader: the start check reads the accepted ids.
 # (#BO-3500e-2)
+# 2026-12-30 [BO-3500e-3] Carry the page gate of a build run. (#BO-3500e-3)

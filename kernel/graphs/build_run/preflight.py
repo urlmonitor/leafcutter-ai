@@ -8,10 +8,12 @@ ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
     BO-3500e-1: the author, its files and its roles come from profiles.PRODUCERS.
     BO-3500e-2: a web project's packages are looked for where the fast lane's vitest and type
     checks look: in the project's folder and those above it, up to the workspace.
+    BO-3500e-3: what a page needs instead of a test design is asked in pages.admission.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
+# criterion: BO-3500e-3
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,6 +27,7 @@ from typing import Any
 import yaml
 
 from kernel.graphs.build_run import scripts, tree
+from kernel.graphs.build_run.pages import admission
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, RunEnv
 from kernel.graphs.model_step import load_step_settings
@@ -91,7 +94,7 @@ def _state_of(ac_id: str, record: dict[str, Any]) -> None:
         (record.get("readiness") != "approved", "requirement_not_approved",
          f"{ac_id} has readiness {record.get('readiness')!r}; only an approved one is built"),
         (bool(why), "requirement_not_producible", f"{ac_id} is {why}"),
-        (not record.get("test_spec"), "requirement_without_test_design",
+        (not record.get("test_spec") and not profiles.is_page(record), "requirement_without_test_design",
          f"{ac_id} has no test design (test_spec)"),
         (not str(record.get("criteria") or "").strip(), "requirement_unreadable",
          f"{ac_id} has no criteria"),
@@ -252,10 +255,12 @@ def _children_proven(env: RunEnv, workspace: Path, ac_id: str, record_path: str,
             "one is not done with a test that covers it; finish that first"))
 
 
-def _roles(agent: str) -> None:
-    """Refuse when one of the four roles cannot run on its own in this install."""
-    author = profiles.PRODUCERS[agent]["role"]
-    needed = (ROLES[0], author, *ROLES[2:])
+def _roles(record: dict[str, Any], sources: list[str]) -> None:
+    """Refuse when a role of the run (four, two for a page) cannot run on its own in this install."""
+    author = profiles.PRODUCERS[record["assigned_agent"]]["role"]
+    needed: tuple[str | None, ...] = (ROLES[0], author, *ROLES[2:])
+    if profiles.is_page(record):
+        needed = (profiles.page_author(sources[0]), ROLES[2])
     missing = [role for role in needed if role not in runner.SUPPORTED_ROLES]
     if missing:
         raise _refuse("role_unavailable", (
@@ -331,13 +336,19 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
     branch = tree.current_branch(workspace, _NODE)
     record_path, record = _record(workspace, ac_id)
     _state_of(ac_id, record)
-    declared, sources = _targets(workspace, ac_id, record)
+    page = profiles.is_page(record)
+    if page:
+        declared = sources = [admission.declared_page(_NODE, workspace, ac_id, record)]
+    else:
+        declared, sources = _targets(workspace, ac_id, record)
     _web_packages(workspace, ac_id, record, declared)
     _install(env, settings_file)
     _id_supported(env, ac_id)
     _prerequisites(env, workspace, ac_id, record)
-    _roles(record["assigned_agent"])
+    _roles(record, sources)
     _clean(workspace, record, declared)
+    if page:
+        admission.reachable(env, _NODE, workspace, ac_id, sources[0])
     if tree.git_result(workspace, "merge-base", "HEAD", "origin/main").returncode != 0:
         raise _refuse("no_default_branch_ref", (
             "HEAD has no common commit with origin/main, which the gates compare against"),
@@ -348,7 +359,8 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
             f"{branch} holds {ahead} commit(s) origin/main does not have; the pull request "
             "would carry them, so build on a branch without them"), "workspace")
     _children_proven(env, workspace, ac_id, record_path, record)
-    kept = {name: record[name] for name in _KEPT if name in record}
+    names = (*_KEPT, *(admission.KEPT if page else ()))
+    kept = {name: record[name] for name in names if name in record}
     return Facts(branch, record_path, json.loads(json.dumps(kept, default=str)), declared,
                  sources)
 
@@ -368,4 +380,6 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 # - 2026-12-30 [python-coder]: A web build without installed packages is refused. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: So are a missing node, a design of another framework and an id
 #   the authors do not take, all found out after the claim before. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: A page needs its waiver and one declared page instead of a test
+#   design, and something that links to it. (#BO-3500e-3)
 # ====================================================================
