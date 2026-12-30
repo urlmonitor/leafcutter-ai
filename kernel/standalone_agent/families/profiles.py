@@ -2,7 +2,7 @@
 MODULE: kernel.standalone_agent.families.profiles
 GOAL: The one data table of roles this build can run: which contract each role speaks and
     which path rules bound its proposals; and the one closed list of build producers.
-BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi / BO-3500e-1. One shared contract governs every role. A
+BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi / BO-3500e-1 / BO-3500e-2. One shared contract governs every role. A
     further role of an existing family is one entry here, never another copy of a runner.
 ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
     kernel.standalone_agent.runner (admission, validation, publication) and in
@@ -12,6 +12,7 @@ ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
 """
 
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -125,6 +126,12 @@ PROFILES: dict[str, RoleProfile] = {
         output_schema="coder-output", evidence_key="evidence", writes="targets",
         needs_supplied_tests=True,
     ),
+    "frontend-coder": RoleProfile(
+        family="build", capability_id="build.propose-web-code",
+        assignment_schema="build-assignment", input_schema="build-input",
+        output_schema="coder-output", evidence_key="evidence", writes="targets",
+        needs_supplied_tests=True,
+    ),
 }
 
 #: The one closed list of build producers: the author role (None: resolved later), whether it
@@ -132,7 +139,7 @@ PROFILES: dict[str, RoleProfile] = {
 PRODUCERS: dict[str, dict[str, Any]] = {
     "python-coder": {"role": "python-coder", "enabled": True,
                      "suffixes": (".py",), "proof": "tests"},
-    "frontend-coder": {"role": "frontend-coder", "enabled": False,
+    "frontend-coder": {"role": "frontend-coder", "enabled": True,
                        "suffixes": (".ts", ".tsx", ".css"), "proof": "tests"},
     "how-to-author": {"role": "how-to-author", "enabled": False,
                       "suffixes": (".md",), "proof": "page"},
@@ -182,4 +189,5 @@ def by_capability(capability_id: str) -> RoleProfile:
 #   writes test_rationale. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: Added pr-reviewer and test-breaker. (#DK-700a-5)
 # - 2026-12-29 [python-coder]: PRODUCERS: the closed list of build producers. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: frontend-coder is a build role and switched on. (#BO-3500e-2)
 # ====================================================================

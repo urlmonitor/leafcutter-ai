@@ -141,8 +141,10 @@ def _failures(answer: Mapping[str, Any] | None) -> list[tuple[str, str]] | None:
     return sorted((name.partition("::")[2], signed[name]) for name in names)
 
 
-def _tree(text: str) -> str:
-    """The parsed syntax tree of a source as text; a source that does not parse is its text."""
+def _tree(path: str, text: str) -> str:
+    """The syntax tree of a Python source as text; any other or unreadable source is its text."""
+    if not path.endswith(".py"):
+        return text
     try:
         return ast.dump(ast.parse(text))
     except (SyntaxError, ValueError):
@@ -163,7 +165,7 @@ def _more_than_comments(state: BuildState) -> bool:
         data = read_bytes(root / path)
         if done.returncode != 0 or data is None:
             return True
-        if _tree(data.decode("utf-8", errors="replace")) != _tree(done.stdout):
+        if _tree(path, data.decode("utf-8", errors="replace")) != _tree(path, done.stdout):
             return True
     return False
 
@@ -370,6 +372,7 @@ def record_decision(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: A web draft is compared as text. (#BO-3500e-2)
 # - 2026-12-25 12:00 [python-coder]: Gates and the red-gate failure question. (#DK-900b-1-ii)
 # - 2026-12-25 18:00 [python-coder]: A failed green gate had no way out: one coder redraft,
 #   then a question. (#DK-900b-1)

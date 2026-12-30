@@ -496,9 +496,9 @@ def _build_raw_results_from_json(data: dict) -> dict[str, str]:
     """Build an absolute-path → outcome map from vitest's parsed JSON output.
 
     BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change). Vitest/Jest JSON reporter uses
-    ``testFilePath`` or ``name`` for the file path and ``status`` for the
-    per-suite outcome (``"passed"`` | ``"failed"``).
+    refactor). Vitest/Jest JSON reporter uses ``testFilePath`` or ``name`` for the
+    file path, ``status`` for the per-suite outcome (``"passed"`` | ``"failed"``)
+    and ``assertionResults`` for the status of each test.
 
     Args:
         data: The JSON object parsed by :func:`_parse_vitest_stdout`.
@@ -506,24 +506,26 @@ def _build_raw_results_from_json(data: dict) -> dict[str, str]:
     Returns:
         Dict mapping resolved absolute file path strings to ``"PASSED"`` or
         ``"FAILED"``.  A file-level status other than ``"passed"`` is mapped
-        to ``"FAILED"`` (fail-closed); an entry with no discoverable file
-        path is skipped entirely.
+        to ``"FAILED"`` (fail-closed), and so is a file with a test that did not
+        run; an entry with no discoverable file path is skipped entirely.
     """
     raw_results: dict[str, str] = {}
     for item in data.get("testResults", []):
-        file_path = (
-            item.get("testFilePath")
-            or item.get("file")
-            or item.get("name")
-            or ""
-        )
+        file_path = item.get("testFilePath") or item.get("file") or item.get("name") or ""
         if not file_path:
             continue
         status = str(item.get("status", "failed")).lower()
+        # Vitest calls a file passed although tests in it were skipped or are still to do.
+        idle = [f"{test.get('fullName') or test.get('title')} ({test['status']})"
+                for test in item.get("assertionResults") or []
+                if str(test.get("status")).lower() in ("skipped", "pending", "todo", "disabled")]
+        if idle:
+            print(f"WARNING: done_proof: {file_path} is no proof, tests did not run: "
+                  f"{', '.join(idle)}", file=sys.stderr)
         # Vitest reports absolute paths; normalise so lookups match the absolute
         # forms computed above regardless of how the caller spelled them.
         raw_results[str(Path(file_path).resolve())] = (
-            "PASSED" if status == "passed" else "FAILED"
+            "PASSED" if status == "passed" and not idle else "FAILED"
         )
     return raw_results
 
@@ -898,6 +900,7 @@ def _build_failure_reason(
 #   -m "manual or not manual" plus -k <linked names> runs only the linked ids. (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/19)
 # - 2026-12-25 23:44 [python-coder]: _execute_vitest takes a time limit and a process starter; the defaults are unchanged. (#fast-lane/TQ-500g-1-xxiv)
 # - 2026-12-28 22:00 [python-coder]: vitest is started with node on its entry file and read as UTF-8, so it runs on Windows. (#fast-lane/BO-2500e-7)
+# - 2026-12-30 [python-coder]: A vitest file with a skipped, pending or todo test is no proof; the output names the test. (#fast-lane/BO-3500e-2)
 # - 2026-12-29 02:00 [python-coder]: vitest is also found at the root of the repository, and each web project's tests run in that project. (#fast-lane/BO-2500e-7)
 # ================================================================================
 # - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)

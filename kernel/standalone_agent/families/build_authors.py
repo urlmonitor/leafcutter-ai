@@ -9,9 +9,11 @@ ARCHITECTURE: Returns (output payload, proposed files); kernel.standalone_agent.
     validates both before anything is published. The live path goes through
     kernel.standalone_agent.ba.claude_host.run_installed_role.
     BO-3500e-1: the sentence on what to write comes from the case's producer.
+    BO-3500e-2: a test writer of a web case is told the vitest rules its proposal is held to.
 """
 
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 import json
@@ -27,6 +29,7 @@ from kernel.standalone_agent.ba.claude_model import ANSWER_BY_TOOL
 from kernel.standalone_agent.families.build_case import (
     BuildCase, ProposedFile, answer_shape, designed_folders,
 )
+from kernel.standalone_agent.families.build_checks import writes_python
 from kernel.standalone_agent.families.build_paths import is_test_path
 from kernel.standalone_agent.errors import fail_output_rejected, usage_kept
 from kernel.standalone_agent.families import profiles
@@ -49,16 +52,27 @@ have "available": false, "report": null and "summary": null. No markdown or comm
 
 
 def _write_rule(case: BuildCase) -> str:
-    """The sentence on what to write, from the suffixes of the case's producer."""
-    suffixes = profiles.PRODUCERS[case.producer]["suffixes"]
-    if suffixes == (".py",):
+    """The sentence on what to write, from the case's producer; only a test writer has a design."""
+    if writes_python(case.producer):
         return "Write Python only"
-    return f"Write only {', '.join(suffixes)} files"
+    if case.design:
+        return (
+            "Write only vitest tests, in files ending .test.ts or .test.tsx inside the target_dir "
+            "folders of the design; give each test, an it(...) or test(...) call, the name of "
+            f"its design entry as its title and the comment line // covers: {case.ac} as the "
+            "first line of its body; use only plain it(...), test(...) and describe(...) calls, "
+            "imported by these names from vitest, with a fixed text as title and then the function "
+            "written in place: no .skip, .only, .todo, .fails, .each or other modifier, no type "
+            "argument, no options object, no other name for them, no variable or parameter "
+            "with one of these names, and never skip from inside a test, because every test must run")
+    return f"Write only {', '.join(profiles.PRODUCERS[case.producer]['suffixes'])} files"
 
 
 def _unobserved(tests: list[str]) -> dict[str, Any]:
     """The evidence of a run that was never made."""
-    return {"available": False, "command": "python -m pytest " + " ".join(tests),
+    python = all(name.endswith(".py") for name in tests)
+    runner = "python -m pytest " if python else "npx vitest run "
+    return {"available": False, "command": runner + " ".join(tests),
             "report": None, "summary": None}
 
 
@@ -80,11 +94,32 @@ def _stub_tests(case: BuildCase) -> dict[str, str]:
     return files
 
 
+def _stub_web_tests(case: BuildCase) -> dict[str, str]:
+    """The same for a web case: one failing vitest file per designed folder."""
+    slug = re.sub(r"[^a-z0-9]+", "-", case.ac.lower())
+    files = {}
+    for folder in designed_folders(case.design) or ("__tests__/",):
+        names = [item["name"] for item in case.design
+                 if designed_folders([item]) in ((folder,), ())]
+        files[f"{folder}{slug}.test.ts"] = 'import { it } from "vitest";\n' + "".join(
+            f"\nit({json.dumps(name)}, () => {{\n  // covers: {case.ac}\n"
+            '  throw new Error("offline stand-in: assertion not yet written");\n});\n'
+            for name in names)
+    return files
+
+
+def _note(name: str, text: str) -> str:
+    """One comment line in the language of the named file."""
+    if name.endswith(".css"):
+        return f"/* {text} */\n"
+    return f"{'#' if name.endswith('.py') else '//'} {text}\n"
+
+
 def _stub_code(case: BuildCase) -> dict[str, str]:
     """Each non-test target's current text plus a marker naming the criterion."""
-    note = f"# {case.ac}: offline stand-in proposal; no behaviour was changed or verified.\n"
+    note = f"{case.ac}: offline stand-in proposal; no behaviour was changed or verified."
     return {
-        name: (text if not text or text.endswith("\n") else text + "\n") + note
+        name: (text if not text or text.endswith("\n") else text + "\n") + _note(name, note)
         for name, text in case.targets.items() if not is_test_path(name)
     }
 
@@ -100,7 +135,8 @@ def scripted(profile: RoleProfile, case: BuildCase) -> tuple[dict[str, Any], lis
         tuple: The output payload, the proposed files and zero-call usage.
     """
     started = perf_counter()
-    files = _stub_tests(case) if profile.writes == "new-tests" else _stub_code(case)
+    stub_tests = _stub_tests if writes_python(case.producer) else _stub_web_tests
+    files = stub_tests(case) if profile.writes == "new-tests" else _stub_code(case)
     payload: dict[str, Any] = {profile.files_key: list(files)}
     if profile.needs_supplied_tests:
         payload["consumed_tests"] = list(case.supplied_tests)
@@ -193,4 +229,5 @@ def live(
 # - 2026-12-25 18:00 [python-coder]: A refused reply keeps its usage. (#DK-900b-1)
 # - 2026-12-29 [python-coder]: The 'Write Python only' sentence comes from the case's producer;
 #   the python-coder frame is byte-identical. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: The frame and the offline stand-in of a web case. (#BO-3500e-2)
 # ====================================================================

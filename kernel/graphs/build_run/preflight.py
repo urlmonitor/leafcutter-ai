@@ -6,15 +6,20 @@ BUSINESS CONTEXT: DK-900b-1. A refusal costs nothing and names its reason with a
 ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
     select_connected, run as a process with --exclude-structural-parent as the fast lane does.
     BO-3500e-1: the author, its files and its roles come from profiles.PRODUCERS.
+    BO-3500e-2: a web project's packages are looked for where the fast lane's vitest and type
+    checks look: in the project's folder and those above it, up to the workspace.
 """
 
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
+import shutil
 from typing import Any
 
 import yaml
@@ -24,8 +29,10 @@ from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, RunEnv
 from kernel.graphs.model_step import load_step_settings
 from kernel.standalone_agent import runner
+from kernel.standalone_agent.errors import AdmissionError
 from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
+from kernel.standalone_agent.schemas import load_schema
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +42,8 @@ _STEPS = ("write_failing_tests", "implement", "review", "prepare_wrong_versions"
 _KEPT = ("id", "title", "component", "criteria", "test_spec", "declared_files",
          "it_requirements", "depends_on", "assigned_agent")
 _NODE = "start"
+_VITEST = ("node_modules/vitest/vitest.mjs", "node_modules/.bin/vitest")
+_TYPESCRIPT = "node_modules/typescript/bin/tsc"
 
 
 @dataclass(frozen=True)
@@ -106,6 +115,77 @@ def _targets(workspace: Path, ac_id: str, record: dict[str, Any]) -> tuple[list[
             f"{ac_id} must declare {'/'.join(suffixes)} files the producer {agent} may "
             f"write; refused: {', '.join(refused) or 'no non-test file is declared'}"))
     return declared, sources
+
+
+def _nearest(workspace: Path, start: Path, names: tuple[str, ...]) -> Path | None:
+    """The nearest folder from ``start`` up to the workspace that holds one of the files."""
+    folders = [start, *start.parents]
+    inside = folders[: folders.index(workspace) + 1] if workspace in folders else []
+    return next((folder for folder in inside
+                 if any((folder / name).is_file() for name in names)), None)
+
+
+def _named_packages(workspace: Path, project: Path) -> list[str]:
+    """The folders of the packages the project's package.json names."""
+    home = _nearest(workspace, project, ("package.json",))
+    if home is None:
+        return []
+    try:
+        content = json.loads((home / "package.json").read_text(encoding="utf-8"))
+        names = {*(content.get("dependencies") or {}), *(content.get("devDependencies") or {})}
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        logger.warning("cannot read %s: %s", home / "package.json", exc)
+        raise _refuse("web_project_unreadable",
+                      f"{home / 'package.json'} cannot be read: {exc}", "workspace") from exc
+    return [f"node_modules/{name}" for name in sorted(names)]
+
+
+def _web_design(ac_id: str, record: dict[str, Any]) -> None:
+    """Refuse a design entry of another test framework: only vitest tests are written and run."""
+    others = [f"{item.get('name')!r} ({item['framework']})" for item in record["test_spec"]
+              if isinstance(item, dict) and item.get("framework")
+              and str(item["framework"]).strip().lower() != "vitest"]
+    if others:
+        raise _refuse("requirement_not_producible", (
+            f"the test design of {ac_id} names tests that are not vitest tests, and the run "
+            f"could not write or run them: {', '.join(others)}"))
+
+
+def _web_packages(workspace: Path, ac_id: str, record: dict[str, Any],
+                  declared: list[str]) -> None:
+    """Refuse a web build whose tests or type check could not start: packages do not come along.
+
+    Looked at are the web projects of the declared files and of the designed test folders.
+    """
+    entry = profiles.PRODUCERS[record["assigned_agent"]]
+    if entry["proof"] != "tests" or ".py" in entry["suffixes"]:
+        return
+    _web_design(ac_id, record)
+    if shutil.which("node") is None:
+        raise _refuse("node_missing", (
+            "node is not found on PATH, so no vitest test can run; install Node.js, then start "
+            "the build again"), "workspace")
+    folders = {PurePosixPath(path).parent.as_posix() for path in declared} | {
+        str(item.get("target_dir") or "").strip("/")
+        for item in record["test_spec"] if isinstance(item, dict) and item.get("target_dir")}
+    for folder in sorted(folders):
+        project = _nearest(workspace, workspace / folder, ("vitest.config.ts", "package.json"))
+        if project is None:
+            raise _refuse("web_project_missing", (
+                f"no folder from {folder} upwards holds a vitest.config.ts or package.json, so "
+                "its vitest tests cannot run"), "workspace")
+        needed = list(_VITEST)
+        if _nearest(workspace, project, ("tsconfig.json",)) is not None:
+            needed.append(_TYPESCRIPT)
+        missing = [name for name in needed if _nearest(workspace, project, (name,)) is None]
+        missing += [name for name in _named_packages(workspace, project)
+                    if _nearest(workspace, project, (f"{name}/package.json",)) is None]
+        if missing:
+            place = project.relative_to(workspace).as_posix()
+            raise _refuse("web_packages_missing", (
+                f"the packages of the web project {place} are not installed in this workspace "
+                f"({', '.join(missing)} missing); run `npm ci` in {project}, then start the "
+                "build again"), "workspace")
 
 
 def _prerequisites(env: RunEnv, workspace: Path, ac_id: str, record: dict[str, Any]) -> None:
@@ -197,6 +277,19 @@ def _install(env: RunEnv, settings_file: Path | None) -> None:
                       f"the model step settings cannot be read: {exc}") from exc
 
 
+def _id_supported(env: RunEnv, ac_id: str) -> None:
+    """Refuse an id the build authors' assignment does not take; it was found out after the claim."""
+    try:
+        schema = load_schema(env.install_root, "build-assignment")
+    except AdmissionError as exc:
+        logger.warning("the build assignment schema is unusable: %s", exc)
+        raise _refuse("install_incomplete", str(exc)) from exc
+    if re.search(schema["properties"]["ac"]["pattern"], ac_id) is None:
+        raise _refuse("requirement_id_not_supported", (
+            f"a build run cannot build {ac_id} yet: the test writer and the coder take only ids "
+            "with a letter part after the number, such as AB-100a or AB-100a-1"))
+
+
 def _clean(workspace: Path, record: dict[str, Any], declared: list[str]) -> None:
     """Refuse any uncommitted change and any commit the default branch does not have.
 
@@ -239,7 +332,9 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
     record_path, record = _record(workspace, ac_id)
     _state_of(ac_id, record)
     declared, sources = _targets(workspace, ac_id, record)
+    _web_packages(workspace, ac_id, record, declared)
     _install(env, settings_file)
+    _id_supported(env, ac_id)
     _prerequisites(env, workspace, ac_id, record)
     _roles(record["assigned_agent"])
     _clean(workspace, record, declared)
@@ -270,4 +365,7 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 #   run's folder. (#ACD-600c-3)
 # - 2026-12-29 [python-coder]: The author, file suffixes and roles come from the closed list of
 #   producers; an unlisted or switched-off one is refused by name. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: A web build without installed packages is refused. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: So are a missing node, a design of another framework and an id
+#   the authors do not take, all found out after the claim before. (#BO-3500e-2)
 # ====================================================================

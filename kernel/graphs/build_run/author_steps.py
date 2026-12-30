@@ -13,6 +13,7 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
 
 # criterion: DK-900b-1-iii
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -46,8 +47,16 @@ def _assignment(state: BuildState) -> dict[str, Any]:
 
 
 def _author_role(state: BuildState) -> str:
-    """The author role of the requirement's producer; a state without the key is python-coder."""
+    """The author role of the requirement's producer; a state without the key is python-coder.
+
+    Raises:
+        StageStop: If the saved agent is no producer that is switched on.
+    """
     agent = state["requirement"].get("assigned_agent", "python-coder")
+    why = profiles.producer_refusal(agent)
+    if why:
+        raise StageStop("implement", kind="admission", code="requirement_not_producible",
+                        remedy=f"{state['ac_id']} is {why}", restartable=False)
     return profiles.PRODUCERS[agent]["role"]
 
 
@@ -233,4 +242,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   draft files as previous_tests. (#DK-900b-1-iv)
 # - 2026-12-29 [python-coder]: implement reads the author role from the producer list; a state
 #   without the agent (a run begun earlier) means python-coder. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: A saved agent that is no producer is refused by name instead of
+#   ending in a KeyError. (#BO-3500e-2)
 # ====================================================================

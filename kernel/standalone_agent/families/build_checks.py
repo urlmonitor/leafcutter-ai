@@ -7,11 +7,14 @@ BUSINESS CONTEXT: DK-700a-5-xi. The test-writer proposes only new test files and
     claims an unobserved run or writes into a protected location.
 ARCHITECTURE: Called by kernel.standalone_agent.runner.validate_candidate through
     families.build_family. Every role difference is read from the RoleProfile.
-    BO-3500e-1: whether a code file must parse as Python follows the case's producer; a
-    proposed test file is Python by its path rule.
+    BO-3500e-1: whether a file must parse as Python follows the case's producer.
+    BO-3500e-2: web files are not parsed. Every test call of a proposed vitest file carries
+    the criterion's covers tag, because the wrong-version runs find a test by it, and has the
+    plain form, because vitest counts a file as passed whose tests are skipped.
 """
 
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 import ast
@@ -28,6 +31,35 @@ from kernel.standalone_agent.families.build_paths import (
 
 #: What the Python parser raises on text it cannot (or cannot afford to) read.
 PARSE_ERRORS = (SyntaxError, ValueError, RecursionError, MemoryError)
+#: Comments, strings and patterns of a web file; what looks like a test call in one is none.
+_WEB_TEXTS = re.compile(
+    r"""(?P<note>//[^\n]*|/\*.*?\*/)
+    |"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`
+    |(?:(?<=[(,=:\[!&|?{;])|(?<==>)|(?<=\breturn))\s*
+        /(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/""", re.DOTALL | re.VERBOSE)
+_WEB_TEST_CALL = re.compile(r"(?<![\w$.])(?:it|test)(?:\s*\.\s*\w+)*\s*\(")
+#: The import of vitest a proposed test may have: names or types in braces, no test word renamed.
+_WEB_IMPORT = re.compile(
+    r"""\bimport\s*(?:type\s*)?\{(?![^}]*\b(?:it|test|describe|suite)\s+as\b)[^}]*\}\s*from\s*(["'])vitest\1""")
+_WEB_WORD = r"(?<![\w$.])(?:it|test|describe|suite)(?![\w$])"
+#: Ways to a test that is skipped, focused, expected to fail, repeated or reached by another name.
+_WEB_DETOUR = re.compile(rf"""
+    {_WEB_WORD}\s*[!?]?\s*\.\s*[a-z_$]             # it.skip, it?.skip
+    |{_WEB_WORD}\s*(?:\?\.)?\s*\[                  # it["skip"]
+    |{_WEB_WORD}\s*<(?!/)[^\n=]*>\s*\(             # it<Extra>(
+    |[=(\[,:?]\s*{_WEB_WORD}\s*(?:[;,)\]}}\n]|$)   # const check = it
+    |\bglobalThis\s*\??\.\s*(?:it|test|describe|suite)(?![\w$])
+    |\.\s*(?:it|test|describe|suite)\s*\.\s*(?:skip|only|todo|fails|each|for|runIf)  # any.it.skip
+    |\.\s*vitest(?![\w$])""", re.VERBOSE)
+#: A variable or parameter that has the name of a test call, which reads like a detour.
+_WEB_VARIABLE = re.compile(rf"""
+    \b(?:const|let|var)\s+(?P<variable>{_WEB_WORD})
+    |(?P<bare>{_WEB_WORD})\s*=>
+    |\(\s*(?:[^()]*,\s*)?(?P<parameter>{_WEB_WORD})[^()]*\)\s*(?::[^=;(){{}}]*)?=>
+    |\bfunction\b[^()]*\(\s*(?:[^()]*,\s*)?(?P<argument>{_WEB_WORD})[^()]*\)""", re.VERBOSE)
+_WEB_SUITE_CALL = re.compile(r"(?<![\w$.])(?:it|test|describe|suite)\s*\(")
+#: What follows the bracket of a plain call once strings are blanked: a title, then a function.
+_WEB_PLAIN = re.compile(r"\s*,\s*(?:async\b\s*)?(?:\(|function\b|[\w$]+\s*=>)")
 
 
 def parse_python(text: str) -> ast.Module:
@@ -45,6 +77,88 @@ def defines_test(tree: ast.Module) -> bool:
         for node in ast.walk(tree))
 
 
+def _blank(found: re.Match[str]) -> str:
+    """The match as spaces, so every other character keeps its place and line."""
+    return re.sub(r"[^\n]", " ", found[0])
+
+
+def _without_notes(text: str) -> str:
+    """A web file's text with its comments blanked."""
+    return _WEB_TEXTS.sub(lambda found: _blank(found) if found["note"] else found[0], text)
+
+
+def web_test_calls(text: str) -> list[int]:
+    """Return where each it(...) / test(...) call of a web file starts."""
+    return [call.start() for call in _WEB_TEST_CALL.finditer(_WEB_TEXTS.sub(_blank, text))]
+
+
+def _not_plain(text: str) -> str | None:
+    """The first line of a web test that may hide a test from the runner and why, or None.
+
+    A text rule: a test in a loop over nothing or behind a false condition is not seen.
+    """
+    spoken = _WEB_IMPORT.sub(_blank, _without_notes(text))
+    code = _WEB_TEXTS.sub(_blank, spoken)
+    places = [found.start() for found in _WEB_DETOUR.finditer(code)]
+    places += [found.start() for found in re.finditer(r"""(["'`])vitest\1""", spoken)]
+    for call in _WEB_SUITE_CALL.finditer(code):
+        plain = _WEB_PLAIN.match(code, call.end())
+        if plain is None or "${" in spoken[call.end():plain.end()]:
+            places.append(call.start())
+    if not places:
+        return None
+    place = min(places)
+    why = ("only plain it(...), test(...) and describe(...) calls are allowed, with a fixed text "
+           "as title and then the function in place; no .skip, .only, .todo, .fails or .each, no "
+           "options object and no other name for them")
+    named = next((found for found in _WEB_VARIABLE.finditer(code)
+                  if found.start() <= place), None)
+    if named is not None and named.lastgroup:
+        place = named.start(named.lastgroup)
+        why = (f"'{named[named.lastgroup]}' names a variable or parameter, which cannot be told "
+               "from the plain test call of that name; rename it")
+    return f"line {text.count(chr(10), 0, place) + 1}: {why}"
+
+
+def _call_end(code: str, start: int) -> int:
+    """Where the call that starts at ``start`` is closed, in text without strings and comments."""
+    depth = 0
+    for bracket in re.finditer(r"[()]", code[start:]):
+        depth += 1 if bracket[0] == "(" else -1
+        if depth == 0:
+            return start + bracket.end()
+    return len(code)
+
+
+def _with_comment_above(text: str, start: int) -> int:
+    """Where the ``//`` lines directly above the call at ``start`` begin, or its own line."""
+    line = text.rfind("\n", 0, start) + 1
+    while line:
+        above = text.rfind("\n", 0, line - 1) + 1
+        if not text[above:line].lstrip().startswith("//"):
+            break
+        line = above
+    return line
+
+
+def _untagged_web_test(text: str, ac: str) -> bool:
+    """True when a test call has no ``// covers:`` tag of the criterion in or directly above it."""
+    code = _WEB_TEXTS.sub(_blank, text)
+    noted = _WEB_TEXTS.sub(lambda found: found[0] if found["note"] else _blank(found), text)
+    calls = web_test_calls(text)
+    starts = [_with_comment_above(text, call) for call in calls]
+    ends = [min(_call_end(code, call), following)
+            for call, following in zip(calls, [*starts[1:], len(text)], strict=True)]
+    tag = re.compile(rf"//\s*covers:(?:\s*[\w-]+\s*,)*\s*{re.escape(ac)}(?![^\s,])")
+    return any(tag.search(noted[start:end]) is None
+               for start, end in zip(starts, ends, strict=True))
+
+
+def writes_python(producer: str) -> bool:
+    """True when the producer's files, its tests among them, are Python."""
+    return ".py" in profiles.PRODUCERS[producer]["suffixes"]
+
+
 def _names_criterion(text: str, ac: str) -> bool:
     """True when the text names exactly this criterion id, not a longer one containing it."""
     pattern = rf"(?<![A-Za-z0-9_-]){re.escape(ac)}(?![A-Za-z0-9_]|-[A-Za-z0-9])"
@@ -55,7 +169,8 @@ def _in_scope(admitted: AdmittedRun, name: str) -> None:
     """Refuse a proposed path outside this role's write scope."""
     case: BuildCase = admitted.detail
     if admitted.profile.writes == "new-tests":
-        if not is_new_test_file(name, designed_folders(case.design)):
+        if name.endswith(".py") is not writes_python(case.producer) or not is_new_test_file(
+                name, designed_folders(case.design)):
             fail_output_rejected(f"Only designed test files may be proposed, not {name}")
         if name not in case.targets and (admitted.workspace / name).exists():
             fail_output_rejected(f"An existing file outside the targets may not change: {name}")
@@ -73,19 +188,32 @@ def _check_path(admitted: AdmittedRun, name: str) -> None:
     _in_scope(admitted, name)
 
 
+def _check_web_test(name: str, text: str, ac: str) -> None:
+    """Require plain, tagged vitest tests, so that each one runs and is found by the gates."""
+    fault = _not_plain(text)
+    if fault is not None:
+        fail_output_rejected(f"Proposal {name}, {fault}")
+    if not web_test_calls(text):
+        fail_output_rejected(f"Proposal {name} defines no vitest test")
+    if _untagged_web_test(text, ac):
+        fail_output_rejected(f"Proposal {name} has a test without the tag '// covers: {ac}'")
+
+
 def _check_content(admitted: AdmittedRun, name: str, text: object) -> None:
-    """Require content linked to the criterion; Python, by test or producer, must also parse."""
+    """Require content linked to the criterion and, by the producer, valid Python or vitest."""
     ac = admitted.detail.ac
     if not isinstance(text, str) or not _names_criterion(text, ac):
         fail_output_rejected(f"Proposal {name} is not linked to {ac}")
     new_test = admitted.profile.writes == "new-tests"
-    tree = None
-    if new_test or ".py" in profiles.PRODUCERS[admitted.detail.producer]["suffixes"]:
-        try:
-            tree = parse_python(text)
-        except PARSE_ERRORS as exc:
-            fail_output_rejected(f"Proposal {name} is not valid Python: {type(exc).__name__}")
-    if new_test and (tree is None or not defines_test(tree)):
+    if not writes_python(admitted.detail.producer):
+        if new_test:
+            _check_web_test(name, text, ac)
+        return
+    try:
+        tree = parse_python(text)
+    except PARSE_ERRORS as exc:
+        fail_output_rejected(f"Proposal {name} is not valid Python: {type(exc).__name__}")
+    if new_test and not defines_test(tree):
         fail_output_rejected(f"Proposal {name} defines no test")
 
 
@@ -121,4 +249,10 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 # - 2026-12-24 21:00 [python-coder]: A test is any function named test*, as the runners
 #   collect it. (#DK-700a-5-xi)
 # - 2026-12-29 [python-coder]: The parse rule follows the case's producer. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: The rules of a vitest file; a proposed test is of the producer's
+#   language. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: A review found that skipped vitest tests passed every gate: only
+#   plain calls are accepted, and a tag counts only in or directly above its test. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: A type import of vitest is allowed; a variable named like a test
+#   call is refused by its name. (#BO-3500e-2)
 # ====================================================================
