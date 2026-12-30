@@ -38,6 +38,9 @@ MERGE = "scripts/merge_pr.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
           SYNC_ANSWER, OPEN_PR, MERGE)
 _SECONDS = 3900
+# The wrong-version step's overall limit, and the longer wait for its answer (DK-900b-1-vi).
+_WV_LIMIT_SECONDS = 14400
+_WV_WAIT_SECONDS = 14700
 _TAIL = 1200
 
 
@@ -47,12 +50,16 @@ def call(
 ) -> runtime.CodeStepAnswer:
     """Run one install script; a script that does not run or end stops the step."""
     path = env.install_root / script
+    seconds = _SECONDS
+    if script == WV_GATE:
+        arguments = [*arguments, "--limit-seconds", str(_WV_LIMIT_SECONDS)]
+        seconds = _WV_WAIT_SECONDS
     try:
         if stdin is None:
-            return runtime.run_code_step(path, list(arguments), cwd=cwd, timeout=_SECONDS)
+            return runtime.run_code_step(path, list(arguments), cwd=cwd, timeout=seconds)
         done = subprocess.run(
             [sys.executable, "-B", "-X", "utf8", str(path), *arguments], cwd=cwd, input=stdin,
-            capture_output=True, encoding="utf-8", errors="replace", timeout=_SECONDS,
+            capture_output=True, encoding="utf-8", errors="replace", timeout=seconds,
             check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("%s did not run: %s", script, exc)
@@ -85,4 +92,5 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # ====================================================================
 # - 2026-12-25 12:00 [python-coder]: One way to run a shared step script. (#DK-900b-1)
 # - 2026-12-28 [python-coder]: The shared merge step. (#BO-4600i-1-vii)
+# - 2026-12-29 [python-coder]: The wrong-version step gets four hours. (#DK-900b-1-vi)
 # ====================================================================
