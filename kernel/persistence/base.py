@@ -21,6 +21,7 @@ from pydantic import (
     Field,
     SerializerFunctionWrapHandler,
     model_serializer,
+    model_validator,
 )
 
 from kernel.contracts.base import KernelModel, utc_now
@@ -29,6 +30,7 @@ from kernel.contracts.interaction import HostWorkRequest, HumanQuestion, Interac
 from kernel.contracts.run import MAX_EXAMPLE_RUNS, CapabilityGap, RunEvent
 from kernel.contracts.task import Actor
 from kernel.observability.tracer import TraceState
+from kernel.persistence.relay import Relay, require_matching
 from kernel.persistence.run_view_fields import VIEW_FIELDS, RunViewFields
 from kernel.persistence.step_run import StepRun, StepServed
 
@@ -105,8 +107,9 @@ class StatusChange(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    by: Literal["person", "runner"]
-    channel: Channel | None
+    by: Literal["person", "session", "runner"]
+    """`session`: an agent session passed the person's answer on."""
+    channel: Channel | Literal["relayed"] | None
     at: datetime
     why: str
 
@@ -196,6 +199,22 @@ class SubmissionRecord(KernelModel):
     """Channel the entry point verified; None for kernel runs and entries written before."""
     answerer: Actor | None = None
     """The person who answered, set only for the atlas and terminal channels."""
+    relay: Relay | None = None
+    """Who passed the answer on and the person's words; set only for the channel `relayed`."""
+
+    @model_validator(mode="after")
+    def _not_mixed_up(self) -> SubmissionRecord:
+        """Keep a passed-on answer from reading as a person's own, and the other way round."""
+        require_matching(self.channel, self.relay, verified=self.answerer is not None)
+        return self
+
+    @model_serializer(mode="wrap")
+    def _omit_relay(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave an absent relay block out, so older readers accept the entry."""
+        data = handler(self)
+        if data.get("relay") is None:
+            data.pop("relay", None)
+        return data
 
 
 class StoredInteraction(NamedTuple):
@@ -389,4 +408,6 @@ def aggregate_gaps(observations: list[CapabilityGap]) -> list[CapabilityGap]:
 #   re-exported by service.py so persistence never imports the service layer.
 #   (#KernelBootstrapV0/P1)
 # - 2026-12-25 [python-coder]: RunRecord carries the run list's fields. (#BO-4600f-1)
+# - 2026-12-30 [python-coder]: A ledger entry may hold who passed the answer on.
+#   (#DK-900f-1-v)
 # ====================================================================

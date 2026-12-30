@@ -1,6 +1,6 @@
 ---
 title: "How to answer or cancel a waiting run"
-description: "Answer a run's question or cancel a waiting run from your own terminal with leafcutter answer, the way in for Atlas, what each refusal means and what this protection does not cover."
+description: "Answer a run's question or cancel a waiting run from your own terminal with leafcutter answer, have an agent session pass your answer on, the way in for Atlas, what each refusal means and what this protection does not cover."
 type: how-to
 status: active
 created: 2026-12-25
@@ -10,9 +10,11 @@ components:
 related_docs:
   - docs/how-to/run-the-decision-kernel.md
   - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  - docs/architecture/adrs/amendments/ADR-085/amendment-3-passed-on-answers.md
 related_code:
   - kernel/graphs/answering/commands.py
   - kernel/graphs/answering/operations.py
+  - kernel/graphs/answering/relaying.py
   - kernel/interaction/channel_proof.py
   - kernel/graphs/planning/answer.py
   - kernel/graphs/build_run/answer.py
@@ -108,8 +110,10 @@ process was killed with `process_alive: false`.
 `resume` refuses a run that says it waits. For one that waits although its question is answered,
 give the same answer again from Atlas, or call `continue_planning_run` in
 `kernel/graphs/plan_feature.py` (`continue_build_run` in `kernel/graphs/build_run/api.py` for a
-build run): `leafcutter answer` no longer lists an answered question, and `leafcutter submit` needs
-a proof.
+build run). An agent session can also start it by passing the same answer on again with
+`leafcutter relay` ([below](#have-an-agent-session-pass-your-answer-on)); the recorded answer stays
+as it is. `leafcutter answer` no longer lists an answered question, and `leafcutter submit` needs a
+proof.
 
 ## Answer a build run
 
@@ -153,6 +157,61 @@ The table above for planning runs applies too, and so does `leafcutter resume <r
 a recorded answer, finishes a question the process died while asking, and repeats no finished
 commit, push, pull request, changelog entry or model call.
 
+## Have an agent session pass your answer on
+
+When you have no terminal, tell a Claude Code or Codex session your decision in the chat. The
+session passes it on, for one question per call. In Bash:
+
+```bash
+leafcutter relay <run-id> <interaction-id> <state-revision> <<'JSON'
+{"answer": {"choice_id": "approve", "free_text": "priority: high"},
+ "words": "Ja, passt so, Priorit\u00e4t hoch.",
+ "said_at": "2026-12-30T14:05:00+01:00"}
+JSON
+```
+
+In PowerShell:
+
+```powershell
+@'
+{"answer": {"choice_id": "approve", "free_text": "priority: high"},
+ "words": "Ja, passt so, Priorit\u00e4t hoch.",
+ "said_at": "2026-12-30T14:05:00+01:00"}
+'@ | leafcutter relay <run-id> <interaction-id> <state-revision>
+```
+
+**Write every character outside ASCII as a JSON escape**, as `\u00e4` for `ä` above (an emoji takes
+two: `\ud83d\udc4d`). That works from every shell, and the real characters are recorded. Windows
+PowerShell 5.1 otherwise sends `f?r` or `fÃ¼r` for `für`; the command cannot tell that from what you
+said and would record it for good.
+
+- The ids, the revision and the choices stand in `pending_interactions` of
+  `leafcutter status <run-id>`.
+- `answer` is what `submit` takes: a choice with its text, or `free_text` alone.
+- `words` is what you said, word for word, at most 4000 characters. `said_at` is when you said it, to
+  the second and with its offset.
+- Words you said before the question was asked count too, except for a merge: `merge` needs words
+  said after that merge question was asked, and new ones each time it is asked again.
+
+The run goes on as after your answer at the terminal, and at the merge question that includes the
+merge. The answer is recorded with the channel `relayed`, you as the one who decided, the kind of
+session, your words and their time. `list`, `status` and `result` show all of it under
+`relayed_answers` for good.
+
+What is refused, besides the refusals above; nothing is recorded then:
+
+- `person_words_missing`: no words of yours.
+- `said_at_invalid`: no time, one without an offset or one in the future.
+- `words_before_question`: `merge` with words older than the merge question. `asked_at` says when it
+  was asked.
+- `relay_text_damaged`: the input is not UTF-8 or holds a replaced character (U+FFFD). Use escapes.
+- `relay_invalid`: not exactly one answer, an unknown field or words that are too long.
+- `cancel_not_relayed`: a gate's `cancel`. Cancelling a run cannot be passed on either.
+- `not_an_agent_session`: called outside an agent session. Use `leafcutter answer`.
+- `run_not_answerable_here`: a decision run.
+
+An older install that shares the run folder lists a run with such an answer as unreadable. Update it.
+
 ## The way in for Atlas
 
 ```
@@ -184,3 +243,7 @@ project, a workspace or the run folder. `HOME`, `APPDATA` and `XDG_CONFIG_HOME` 
 
 This stops mistakes and honest agents. It does not stop a hostile program running under the same
 account: such a program can read the key, so it can make a proof (ADR-085 section 3.7).
+
+A passed-on answer is a record, not a proof. Nothing checks that you said the words: a dishonest agent
+could invent them, and an honest one could misread you. Compare `words` in `relayed_answers` with what
+you said (ADR-085 section 9).

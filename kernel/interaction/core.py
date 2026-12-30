@@ -40,11 +40,14 @@ from kernel.contracts import (
 from kernel.contracts.payloads import HumanAnswerPayload
 from kernel.persistence.base import RunStorePort, SubmissionRecord
 from kernel.persistence.fsutil import UnsafePathComponent
+from kernel.persistence.relay import RELAYED, Relay
 
 logger = logging.getLogger(__name__)
 
 #: The verified channels through which a person answers (ADR-085 3.1).
 PERSON_CHANNELS = frozenset({"atlas", "terminal"})
+#: Those, and the channel of a person's answer an agent session passed on (Amendment 3).
+ANSWER_CHANNELS = PERSON_CHANNELS | {RELAYED}
 
 
 class RejectionCode(StrEnum):
@@ -215,12 +218,12 @@ def _route_problem(raw: Mapping[str, Any], waiting: WaitingPoint, facts: RunFact
 
 
 def _channel_problem(waiting: WaitingPoint, channel: str) -> Verdict | None:
-    """Refuse a person's answer without a verified person channel (ADR-085 3.2).
+    """Refuse a person's answer that no verified person channel brought and no session passed on.
 
     Only `channel`, set by the entry point, counts. What the submission says about itself
     (submitter, relay, a `channel` field of its own) never changes this verdict.
     """
-    if waiting.required_actor_kind != ActorKind.HUMAN.value or channel in PERSON_CHANNELS:
+    if waiting.required_actor_kind != ActorKind.HUMAN.value or channel in ANSWER_CHANNELS:
         return None
     return reject(RejectionCode.CHANNEL_UNVERIFIED,
                   "the answer did not arrive through a verified person channel", channel=channel)
@@ -354,13 +357,13 @@ def _stored(run_store: RunStorePort, run_id: str, interaction_id: str) -> Submis
 
 def _write(run_store: RunStorePort, run_id: str, verdict: Verdict,
            submission: InteractionSubmission, channel: str | None,
-           clock: Callable[[], datetime]) -> Admission:
+           clock: Callable[[], datetime], relay: Relay | None) -> Admission:
     """Write the accepted answer; first write wins, a later different answer is refused."""
     person = channel in PERSON_CHANNELS and submission.actor.kind is ActorKind.HUMAN
     record = SubmissionRecord(
         run_id=run_id, interaction_id=submission.interaction_id,
         sha256=submission_hash(submission), submission=submission, channel=channel,
-        answerer=submission.actor if person else None, accepted_at=clock())
+        answerer=submission.actor if person else None, accepted_at=clock(), relay=relay)
     try:
         created = run_store.record_submission(record)
     except OSError:
@@ -375,7 +378,8 @@ def _write(run_store: RunStorePort, run_id: str, verdict: Verdict,
 
 
 def admit(run_store: RunStorePort, run_id: str, raw: object, check: Callable[[], Verdict], *,
-          channel: str | None = None, clock: Callable[[], datetime] = utc_now) -> Admission:
+          channel: str | None = None, clock: Callable[[], datetime] = utc_now,
+          relay: Relay | None = None) -> Admission:
     """Decide one submission and record it if it is the first accepted answer.
 
     Args:
@@ -385,6 +389,7 @@ def admit(run_store: RunStorePort, run_id: str, raw: object, check: Callable[[],
         check: Runs the check against the waiting point; only called for an unanswered one.
         channel: The verified channel to record, if the caller has one.
         clock: Source of the recorded time.
+        relay: Who passed the answer on and the person's words, for the channel `relayed` only.
 
     Returns:
         Admission: The refusal, or the ledger entry. RunNotFound propagates.
@@ -399,7 +404,7 @@ def admit(run_store: RunStorePort, run_id: str, raw: object, check: Callable[[],
     verdict = check()
     if not verdict.ok or verdict.submission is None:
         return Admission(verdict)
-    return _write(run_store, run_id, verdict, verdict.submission, channel, clock)
+    return _write(run_store, run_id, verdict, verdict.submission, channel, clock, relay)
 
 
 def submit_answer(run_store: RunStorePort, run_id: str, raw: object, *, waiting: WaitingPoint,
@@ -445,6 +450,7 @@ def submit_answer(run_store: RunStorePort, run_id: str, raw: object, *, waiting:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: The channel `relayed`, beside the person channels. (#DK-900f-1-v)
 # - 2026-12-24 12:15 [python-coder]: Check and ledger write moved here from the two adapters. (#DK-900f-5/core)
 #   A None channel (kernel adapter only) skips the person-channel rule: kernel runs stay as they are
 #   until the installed skill sends people to Atlas or the terminal.

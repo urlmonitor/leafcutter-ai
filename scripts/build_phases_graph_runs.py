@@ -54,6 +54,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/answering/continuation.py",
     "kernel/graphs/answering/dialogue.py",
     "kernel/graphs/answering/operations.py",
+    "kernel/graphs/answering/relaying.py",
     "kernel/graphs/answering/waiting.py",
     "kernel/graphs/build_run/__init__.py",
     "kernel/graphs/build_run/answer.py",
@@ -131,6 +132,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/run_list/__init__.py",
     "kernel/graphs/run_list/criteria.py",
     "kernel/graphs/run_list/priority.py",
+    "kernel/graphs/run_list/relayed.py",
     "kernel/graphs/run_list/sign_off.py",
     "kernel/graphs/run_list/step_records.py",
     "kernel/graphs/run_list/steps.py",
@@ -155,6 +157,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/persistence/fsutil.py",
     "kernel/persistence/recorded_cancel.py",
     "kernel/persistence/run_store.py",
+    "kernel/persistence/relay.py",
     "kernel/persistence/run_view_fields.py",
     "kernel/persistence/step_run.py",
     "kernel/standalone_agent/__init__.py",
@@ -380,6 +383,7 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 
 # DECISION HISTORY
+# 2026-12-30 [DK-900f-1-v] Carry the passing on of an answer. (#DK-900f-1-v)
 # 2026-12-25 [DK-900g-1] Carry the graph runs in their own phase and guard the carried set and
 # the two graph pins before anything is written. The list is explicit so that a new module is a
 # visible one-line change. (#DK-900g-1)

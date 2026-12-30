@@ -1,11 +1,11 @@
 """
 MODULE: kernel.graphs.answering.commands
-GOAL: The arguments of `answer`, `submit` and `cancel`.
+GOAL: The arguments of `answer`, `submit`, `relay` and `cancel`.
 BUSINESS CONTEXT: DK-900f-1. Atlas and the terminal reach the same two operations; no option
-    switches a check off.
+    switches a check off. `relay` is for an agent session (DK-900f-1-v).
 ARCHITECTURE: Builds the operations context from what kernel.graphs.cli passes. The console,
     the config folder and the clock are Python-only parameters for tests; no option, variable
-    or file of an install can set them. `submit` reads its answer object from stdin.
+    or file of an install can set them. `submit` and `relay` read one JSON object from stdin.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from typing import Any
 
 from kernel.contracts.base import utc_now
 from kernel.graphs import run_control
-from kernel.graphs.answering import dialogue, operations
+from kernel.graphs.answering import dialogue, operations, relaying
 from kernel.graphs.routes import ROUTES, Route
 from kernel.graphs.run_control import Refusal
 from kernel.interaction import channel_proof
@@ -30,9 +30,10 @@ from kernel.persistence.run_store import RunStoreCorrupt
 
 logger = logging.getLogger(__name__)
 
-ANSWER_COMMANDS = ("answer", "submit", "cancel")
+ANSWER_COMMANDS = ("answer", "submit", "relay", "cancel")
 _OPTIONS = ("--channel", "--proof")
-_POSITIONAL = {"answer": 0, "submit": 3, "cancel": 1}
+_POSITIONAL = {"answer": 0, "submit": 3, "relay": 3, "cancel": 1}
+_WITHOUT_OPTIONS = ("answer", "relay")
 
 
 def _parse(name: str, argv: Sequence[str]) -> tuple[list[str], operations.Claim]:
@@ -43,7 +44,7 @@ def _parse(name: str, argv: Sequence[str]) -> tuple[list[str], operations.Claim]
     usage = f"'{name}' takes: {' '.join(run_control.COMMANDS[name]['arguments']) or 'no argument'}."
     if (len(words) != count or any(w.startswith("-") for w in words) or len(rest) % 2
             or len(options) * 2 != len(rest) or not set(options) <= set(_OPTIONS)
-            or (name == "answer" and rest)
+            or (name in _WITHOUT_OPTIONS and rest)
             or options.get("--channel", "atlas") not in ("atlas", "terminal")):
         raise Refusal("usage", usage)
     return words, operations.Claim(options.get("--channel"), options.get("--proof"))
@@ -58,15 +59,22 @@ def _stdin_object() -> object:
         return None
 
 
-def _submit(ctx: operations.Context, words: list[str], claim: operations.Claim
-            ) -> dict[str, Any]:
-    """Serve `submit <run-id> <interaction-id> <state-revision>`."""
+def _question(words: list[str]) -> tuple[str, str, int]:
+    """Read <run-id> <interaction-id> <state-revision>, or refuse."""
     run_id, interaction_id, revision = words
     if not (revision.isascii() and revision.isdigit() and len(revision) < 10):
         text = "The state revision is a whole number."
         raise Refusal("usage", text)
-    return operations.submit(
-        ctx, run_id, interaction_id, int(revision), _stdin_object(), claim)
+    return run_id, interaction_id, int(revision)
+
+
+def _stdin_bytes() -> bytes:
+    """Return what stdin holds, or nothing if it cannot be read."""
+    try:
+        return sys.stdin.buffer.read()
+    except OSError as exc:
+        logger.warning("cannot read stdin: %s", type(exc).__name__)
+        return b""
 
 
 def run(
@@ -75,7 +83,7 @@ def run(
     console: dialogue.Console | None, config_dir: Path | None,
     clock: Callable[[], datetime] | None,
 ) -> dict[str, Any]:
-    """Serve one of the three answering commands.
+    """Serve one of the answering commands.
 
     Raises:
         Refusal: If the command cannot be served.
@@ -103,11 +111,14 @@ def _served(
         return dialogue.answer(ctx, console or dialogue.RealConsole())
     if name == "cancel":
         return operations.cancel(ctx, words[0], claim)
-    return _submit(ctx, words, claim)
+    if name == "relay":
+        return relaying.relay(ctx, *_question(words), _stdin_bytes())
+    return operations.submit(ctx, *_question(words), _stdin_object(), claim)
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: relay. (#DK-900f-1-v)
 # - 2026-12-25 [python-coder]: answer, submit and cancel. (#DK-900f-1)
 # ====================================================================

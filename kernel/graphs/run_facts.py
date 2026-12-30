@@ -23,7 +23,7 @@ from kernel.graphs.record_fields import (
     tables,
     work_words,
 )
-from kernel.persistence.base import RunRecord
+from kernel.persistence.base import RunRecord, SubmissionRecord
 from kernel.persistence.run_store import FileRunStore
 
 _WAITING = ("waiting_human", "waiting_host")
@@ -37,6 +37,8 @@ class RunFacts:
     events: list[RunEvent]
     packets: dict[str, Packet]
     accepted: dict[str, datetime]
+    relayed: tuple[SubmissionRecord, ...] = ()
+    """The answers an agent session passed on."""
 
     @property
     def is_decision(self) -> bool:
@@ -71,13 +73,16 @@ def load(store: FileRunStore, run_id: str) -> RunFacts:
         OSError: If a file cannot be read.
     """
     record = store.get_run(run_id)
-    packets, accepted = {}, {}
+    packets, accepted, relayed = {}, {}, []
     for packet, answered in store.list_interactions(run_id):
         packets[packet.id] = packet
         entry = store.get_submission(run_id, packet.id) if answered else None
         if entry is not None:
             accepted[packet.id] = entry.accepted_at
-    return RunFacts(record, store.read_events_strict(run_id), packets, accepted)
+            if entry.relay is not None:
+                relayed.append(entry)
+    return RunFacts(
+        record, store.read_events_strict(run_id), packets, accepted, tuple(relayed))
 
 
 def iso(moment: datetime) -> str:
@@ -173,6 +178,7 @@ def failed_reason(store: FileRunStore, facts: RunFacts) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: The answers a session passed on. (#DK-900f-1-v)
 # - 2026-12-24 [python-coder]: State, waiting party, times and reason of a decision run, read
 #   from the run's files. (#DK-900e-2-iv)
 # ====================================================================

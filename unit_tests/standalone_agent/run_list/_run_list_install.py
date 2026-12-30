@@ -35,7 +35,8 @@ def declared_log_root(deployed: Path, log_root: Path):
 
 
 def launch(deployed: Path, args: list[str], cwd: Path, *, python: str = sys.executable,
-           extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+           extra_env: dict[str, str] | None = None,
+           stdin: str | None = None) -> subprocess.CompletedProcess:
     """Run the installed launcher bin/leafcutter as a subprocess."""
     launcher = deployed / "bin" / ("leafcutter.cmd" if os.name == "nt" else "leafcutter")
     assert launcher.is_file(), f"Missing installed launcher {launcher.name}"
@@ -48,5 +49,5 @@ def launch(deployed: Path, args: list[str], cwd: Path, *, python: str = sys.exec
     env["LEAFCUTTER_PYTHON"] = python
     env["PYTHONUTF8"] = "1"
     env.update(extra_env or {})
-    return subprocess.run([str(launcher), *args], cwd=cwd, env=env, encoding="utf-8",
+    return subprocess.run([str(launcher), *args], cwd=cwd, env=env, encoding="utf-8", input=stdin,
                           errors="replace", capture_output=True, timeout=120)
