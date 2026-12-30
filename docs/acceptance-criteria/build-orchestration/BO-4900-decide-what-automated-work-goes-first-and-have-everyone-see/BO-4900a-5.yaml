@@ -1,0 +1,59 @@
+id: BO-4900a-5
+origin_agent: business-analyst
+title: An agent session can ask for the next entry that can be started and gets the
+  entries it passed over with what they wait for
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the stored order holds planned work A at place 1 that names a requirement
+  whose depends_on lists the requirement of entry C which is not done, planned work
+  B at place 2 that is a planning request without a requirement, planned work C at
+  place 3, and a run wf_9e362833-4f2 at place 4 that is working,
+
+  When an agent session asks for the next entry that can be started,
+
+  Then the answer names B as the next entry and lists A as passed over with the statement
+  that it waits for the id of the requirement of C; planned work that names a requirement
+  waits for each requirement in that record''s depends_on that is not done, and the
+  answer names those ids; a planning request without a requirement waits for nothing;
+  no field for waiting is stored; only planned work that has not started can be the
+  next entry, so a run that already works, waits for a person or has stopped is never
+  named as next and is not listed as passed over, and wf_9e362833-4f2 appears in neither;
+  when every not-started planned entry waits for a requirement that is not done the
+  answer names no entry and lists each with what it waits for; when no planned work
+  has not started the answer says there is nothing to start; and no entry is started,
+  no state changes and the order stays the same after the question.'
+depends_on:
+- BO-4900a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the answer names B as the next entry and lists A as passed over with the
+    statement that it waits for the id of the requirement of C; planned work that
+    names a requirement waits for each requirement in that record's depends_on that
+    is not done, and the answer names those ids; a planning request without a requirement
+    waits for nothing; no field for waiting is stored; only planned work that has
+    not started can be the next entry, so a run that already works, waits for a person
+    or has stopped is never named as next and is not listed as passed over, and wf_9e362833-4f2
+    appears in neither; when every not-started planned entry waits for a requirement
+    that is not done the answer names no entry and lists each with what it waits for;
+    when no planned work has not started the answer says there is nothing to start;
+    and no entry is started, no state changes and the order stays the same after the
+    question.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4900a, BO-4600f-4.'

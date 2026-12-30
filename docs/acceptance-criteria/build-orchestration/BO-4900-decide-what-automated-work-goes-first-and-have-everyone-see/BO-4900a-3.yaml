@@ -1,0 +1,52 @@
+id: BO-4900a-3
+origin_agent: business-analyst
+title: The person moves an entry up, down or to a place on the board and in the terminal,
+  and an agent cannot change a place the person set
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the stored order holds entries A at place 1, B at place 2 and C at
+  place 3, and the person has set the place of B,
+
+  When the person moves C up one place on the board, then moves A to place 3 with
+  the terminal command, and later an agent proposes place 1 for B, and an agent adds
+  planned work D with a proposed place 2,
+
+  Then after the person''s first move the order reads A, C, B and after the second
+  move it reads C, B, A, with the new place numbers on the board and in the terminal,
+  so a move by the person may shift every other entry, also one whose place the person
+  has set; the agent''s proposal for B is refused and B keeps its place with the answer
+  saying that the person set it; the agent''s planned work D is added and its proposed
+  place is recorded as a proposal only; a place beyond the last entry or below 1 is
+  refused with an error naming the valid range; and no requirement priority changes
+  and no pull request is needed for any of these moves.'
+depends_on:
+- BO-4900a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: after the person's first move the order reads A, C, B and after the second
+    move it reads C, B, A, with the new place numbers on the board and in the terminal,
+    so a move by the person may shift every other entry, also one whose place the
+    person has set; the agent's proposal for B is refused and B keeps its place with
+    the answer saying that the person set it; the agent's planned work D is added
+    and its proposed place is recorded as a proposal only; a place beyond the last
+    entry or below 1 is refused with an error naming the valid range; and no requirement
+    priority changes and no pull request is needed for any of these moves.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4900a, BO-4600f-2.'

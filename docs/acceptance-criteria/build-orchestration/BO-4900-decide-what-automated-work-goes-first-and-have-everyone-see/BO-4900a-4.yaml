@@ -1,0 +1,45 @@
+id: BO-4900a-4
+origin_agent: business-analyst
+title: Entries nobody has placed stand behind the placed ones by priority, then by
+  age
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the person has placed entry B at place 1, and nobody has placed the
+  entries X with priority medium started 2026-12-20, Y with priority high started
+  2026-12-22 and Z with priority high started 2026-12-21,
+
+  When any caller asks for the project order,
+
+  Then B stands at place 1 and the unplaced entries follow as Z at place 2, Y at place
+  3 and X at place 4: highest priority first (critical, high, medium, low), and within
+  one priority the earlier start first, which is the rule of the existing run list;
+  a not-started planned entry that has no priority is placed behind the entries with
+  a priority and ordered by the time it was added.'
+depends_on:
+- BO-4900a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: 'B stands at place 1 and the unplaced entries follow as Z at place 2, Y
+    at place 3 and X at place 4: highest priority first (critical, high, medium, low),
+    and within one priority the earlier start first, which is the rule of the existing
+    run list; a not-started planned entry that has no priority is placed behind the
+    entries with a priority and ordered by the time it was added.'
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4900a, BO-4600f-2.'

@@ -1,0 +1,47 @@
+id: BO-4900a-1
+origin_agent: business-analyst
+title: One stored project order holds unfinished runs and not-started planned work,
+  shared by board, terminal and agent session
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the project has the unfinished runs wf_9e362833-4f2 and pf-20261222-4d1a
+  and a planning request titled "Add export to run board" that has not started,
+
+  When the Atlas board, a terminal command and an agent session each ask for the project
+  order,
+
+  Then all three receive the same single list of three entries, each with its place
+  number, its title, and a kind of run or planned work, and planned work is marked
+  as not started; a planned entry must carry a nonempty title, and a requirement or
+  planning request without a title is refused with an error naming the missing title;
+  finished runs are not in the list; no requirement priority and no criteria file
+  is changed.'
+depends_on:
+- BO-4900a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: all three receive the same single list of three entries, each with its place
+    number, its title, and a kind of run or planned work, and planned work is marked
+    as not started; a planned entry must carry a nonempty title, and a requirement
+    or planning request without a title is refused with an error naming the missing
+    title; finished runs are not in the list; no requirement priority and no criteria
+    file is changed.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4900a, BO-4600f-2.'

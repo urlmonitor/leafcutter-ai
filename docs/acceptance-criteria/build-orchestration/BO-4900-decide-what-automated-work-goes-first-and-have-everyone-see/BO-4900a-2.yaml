@@ -1,0 +1,46 @@
+id: BO-4900a-2
+origin_agent: business-analyst
+title: The Atlas run board shows the stored order with place numbers and marks planned
+  work as not started
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given the stored order holds wf_9e362833-4f2 at place 1, the planning request
+  "Add export to run board" at place 2 as not started, and pf-20261222-4d1a at place
+  3,
+
+  When the person opens the Atlas run screen,
+
+  Then the unfinished section lists the entries in that order with the place numbers
+  1, 2 and 3 beside them, the planned entry carries the marker not started and no
+  state, step count or workspace of a run, the finished runs follow in their own section
+  without place numbers, and the existing columns for state, progress, what it waits
+  for, workspace, branch and priority still read as the run list gives them.'
+depends_on:
+- BO-4900a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the unfinished section lists the entries in that order with the place numbers
+    1, 2 and 3 beside them, the planned entry carries the marker not started and no
+    state, step count or workspace of a run, the finished runs follow in their own
+    section without place numbers, and the existing columns for state, progress, what
+    it waits for, workspace, branch and priority still read as the run list gives
+    them.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4900a, BO-4600f-4.'
