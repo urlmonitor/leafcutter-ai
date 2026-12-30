@@ -4,7 +4,7 @@ description: "Answer a run's question or cancel a waiting run from your own term
 type: how-to
 status: active
 created: 2026-12-25
-last_updated: 2026-12-27
+last_updated: 2026-12-30
 components:
   - decision_kernel
 related_docs:
@@ -113,14 +113,19 @@ a proof.
 
 ## Answer a build run
 
-An accepted answer continues the same `build-feature` run by itself. A build run asks after a gate
-failed a second time; every one of these gates takes `retry`, `redraft` or `cancel`.
+An accepted answer continues the same `build-feature` run by itself. A build run asks when a gate
+still fails after the run's own attempts; every one of these gates takes `retry`, `redraft` or
+`cancel`.
 
 | Gate | `retry` | `redraft` |
 |---|---|---|
 | red gate | the same test files are checked again, without a model call | the test writer drafts the tests again |
 | green gate | the gate runs again | the coder drafts the code again |
-| wrong-version check | the runs are repeated | the coder drafts the code again |
+| wrong-version check | the runs are repeated on the same files and nothing is sent back | the coder drafts the code again |
+
+When a wrong version survives the wrong-version check, the run first gives the tests back to the
+test writer, without asking you. It does so at most three times a run, for all reasons together,
+and only then asks at this gate. The red gate can ask earlier, when the new tests are not red.
 
 `cancel` ends the run, removes its own files and releases the claim. A file of the run that you
 changed meanwhile is left in place; in the requirement record only the claim line is set back to

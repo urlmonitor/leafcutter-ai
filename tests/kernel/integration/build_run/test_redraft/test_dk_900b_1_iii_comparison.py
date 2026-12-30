@@ -77,7 +77,7 @@ def test_a_test_that_failed_before_and_passes_now_keeps_the_tests(drafted, red):
 def test_a_green_check_that_passed_before_is_the_last_check(drafted):
     # covers: DK-900b-1-iii
     # angle: boundary
-    """A wrong version no test caught sent the coder back; its new draft broke the code."""
+    """A person had the coder draft again at the wrong-version question; the draft broke the code."""
     assert not _back(drafted, _green(SOLD, STOCKED), code_attempt=2, green_runs=1,
                      checked_attempt=1, gate_stage="wrong_version_check",
                      redrafted=["wrong_version_check"], code_gate_answer={"survivors": ["x"]})

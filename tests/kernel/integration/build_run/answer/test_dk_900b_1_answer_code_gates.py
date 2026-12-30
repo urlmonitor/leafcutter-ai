@@ -57,8 +57,10 @@ def test_redraft_at_the_wrong_version_gate_redrafts_the_code_and_asks_again(wait
     assert run.worker_roles() == ["python-coder", "pr-reviewer"], "no second preparer reply"
     assert "survivors" in run.worker_calls()[0]["assignment"]["goal"]
     assert run.question() != run.interaction_id
-    for node in ("write_failing_tests", "red_gate", "changelog_entry", "stage_knowledge"):
-        assert run.node_ids().count(node) == 1, node
+    # DK-900b-1-vii: the run gave its tests back three times before it asked.
+    for node, times in (("write_failing_tests", 4), ("red_gate", 4), ("changelog_entry", 1),
+                        ("stage_knowledge", 1)):
+        assert run.node_ids().count(node) == times, node
     run.assert_nothing_delivered()
 
 

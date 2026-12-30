@@ -3,15 +3,18 @@ MODULE: kernel.graphs.build_run.gate_steps
 GOAL: The red and green gates, the questions after a second failed gate and cancelling.
 BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, redrafts the
     tests once with the gate's own answer and then asks a person: retry, redraft or cancel.
-    A failed green gate, or a wrong version no test catches, does the same with the coder
-    (ADR-084 amendment 1, rules 9.1 and 9.3). DK-900b-1-iii and DK-900b-1-v: a green gate that
-    fails as the check before gives the tests back, at most three times in a run.
+    A failed green gate does the same with the coder (ADR-084 amendment 1, rules 9.1 and 9.3).
+    DK-900b-1-iii and DK-900b-1-v: a green gate that fails as the check before gives the tests
+    back. DK-900b-1-vii: so does a wrong version no test catches. A run gives its tests back at
+    most three times for all reasons together; after that a surviving wrong version asks.
 ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
     unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
-    run is continued. A library call proves nothing about who decided.
+    run is continued. A library call proves nothing about who decided. Survivors reach the test
+    writer through implement and green_gate: a new edge would refuse every stopped run.
 """
 
 # criterion: DK-900b-1-v
+# criterion: DK-900b-1-vii
 from __future__ import annotations
 
 import ast
@@ -98,8 +101,15 @@ def red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
 def gate_result(
     state: BuildState, stage: str, passed: bool, answer: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """The state update of a gate that can send the code back: once on its own, then ask."""
+    """The state update of a gate that sends the code, or for a survivor the tests, back."""
     redrafted = state.get("redrafted", [])
+    if stage == WRONG_CHECK and not passed:
+        # Not when a person ran the check again on the same files. implement puts the kept
+        # draft back, then green_gate gives the tests back.
+        back = _returns(state) < MAX_RETURNS and not _wrong_check_failed(state)
+        return {"gate_stage": stage, "gate_passed": False, "gate_redraft": back,
+                "tests_back": False, "code_gate_answer": dict(answer),
+                **({"kept_files": _drafted_files(state)} if back else {})}
     redraft = not passed and stage not in redrafted
     return {"gate_stage": stage, "gate_passed": passed, "gate_redraft": redraft,
             "redrafted": [*redrafted, stage] if redraft else redrafted,
@@ -194,9 +204,30 @@ def _give_back(state: BuildState, answer: Mapping[str, Any], redraft_left: bool)
     return _tests_go_back(state, answer) or _new_tests_fail(state, answer, redraft_left)
 
 
+def _return_of_tests(state: BuildState) -> dict[str, Any]:
+    """The state update that gives the tests back and keeps the coder's draft."""
+    return {"tests_back": True, "tests_redrafted": True, "tests_unchecked": True,
+            "test_returns": _returns(state) + 1, "kept_files": _drafted_files(state)}
+
+
+def _wrong_check_failed(state: BuildState) -> bool:
+    """Whether the last gate that ran is a wrong-version check that failed."""
+    return state.get("gate_stage") == WRONG_CHECK and state.get("gate_passed") is False
+
+
+def _survivors_wait(state: BuildState) -> bool:
+    """Whether the kept draft was put back only to reach the test writer."""
+    # The failed check stays in the state until a green check ran: without tests_unchecked
+    # the new tests would go back unchecked again and again.
+    return (_wrong_check_failed(state) and not state.get("tests_unchecked")
+            and state.get("checked_attempt") == state.get("code_attempt"))
+
+
 def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Code step: every covering test passes and the requirement is covered."""
+    """Code step: every covering test passes, or survivors give the tests back unchecked."""
     Ledger(env.run_dir, Path(state["workspace"])).verify(GREEN_GATE)
+    if _survivors_wait(state):
+        return _return_of_tests(state)
     number = state.get("green_runs", 0) + 1
     answer = _gate(env, state, GREEN_GATE, "verify_green_and_coverage")
     passed = answer.get("green") is True and answer.get("coverage_ok") is True
@@ -206,10 +237,8 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
               **gate_result(state, GREEN_GATE, passed, answer), "tests_unchecked": False}
     if not passed and _give_back(state, answer, update["gate_redraft"]):
         # At most three times per run, and the coder keeps its own redraft.
-        update.update({"tests_back": True, "tests_redrafted": True, "gate_redraft": False,
-                       "test_returns": _returns(state) + 1, "tests_unchecked": True,
-                       "redrafted": state.get("redrafted", []),
-                       "kept_files": _drafted_files(state)})
+        update.update({**_return_of_tests(state), "gate_redraft": False,
+                       "redrafted": state.get("redrafted", [])})
     return update
 
 
@@ -247,7 +276,7 @@ def _ask(
 
 
 def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Gate step: ask after the coder's redraft did not get past the gate either."""
+    """Gate step: ask when the run may not send the code or the tests back once more."""
     stage = state["gate_stage"]
     node, code, what = _CODE_GATES[stage]
     return _ask(
@@ -349,4 +378,6 @@ def record_decision(
 # - 2026-12-29 [python-coder]: A green gate failing as the check before gives the tests back
 #   once. (#DK-900b-1-iii)
 # - 2026-12-29 [python-coder]: The tests go back up to three times a run. (#DK-900b-1-v)
+# - 2026-12-30 [python-coder]: A surviving wrong version gives the tests back; the coder's
+#   redraft could not make a weak test stronger. (#DK-900b-1-vii)
 # ====================================================================
