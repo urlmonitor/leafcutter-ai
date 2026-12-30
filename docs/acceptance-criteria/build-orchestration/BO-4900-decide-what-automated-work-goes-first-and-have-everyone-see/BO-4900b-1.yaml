@@ -1,0 +1,324 @@
+id: BO-4900b-1
+title: What an entry needs first always stands before it, by itself
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the person has placed A at place 1, X at place 2 and B at place 3, and the requirement of A lists the requirement of B, which is not done, in its depends_on,
+  When any caller asks for the project order,
+  Then the order reads B, A, X,
+  And A says that B has to come first and which requirement asks for it,
+  And a requirement that is done holds nothing back,
+  And the parent of a requirement is not something it waits for,
+  And a requirement that is not done and that no entry works on is named as well and moves nothing,
+  And what a critical entry needs goes to the front together with it,
+  And when the person moves an entry in front of something it needs, what it needs moves along and the answer says so,
+  And when the person moves an entry behind one that needs it, the move is refused with an error naming the one that needs it,
+  And entries that need each other in a circle do not move each other, every entry stays listed, and the answer names the entries of the circle.
+depends_on:
+  - BO-4900a-1
+  - BO-4900a-3
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-3.yaml
+    relationship: related
+    status: exists
+    relevance: The move that this record extends.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-4.yaml
+    relationship: related
+    status: exists
+    relevance: The order before this rule is applied.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/needs.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/stored_order.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/order_command.py
+    state: to_be_created
+  - path: tests/kernel/integration/run_list/test_bo_4900b_1_needs.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/criteria.py
+    state: existing
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+it_requirements:
+  - 'stored_order.py and order_command.py are created by BO-4900a-1 and extended here; they are marked to_be_created only
+    because they do not exist yet when this record is stored. New product code, about 140 lines: needs.py about 80 (new, plain
+    functions without file access), criteria.py about 25, stored_order.py about 30, order_command.py and the two build_phases
+    files a few.'
+  - 'criteria.py: CriteriaReader.needs_records(ac_ids) returns {id: {"work_status", "depends_on", "covered_by"}} from committed
+    content of the main line (source(None, [])), for these ids and for the ids in their depends_on, with one reading process;
+    the walk through the folders in _Store is shared, not copied. Only the blocks of these three top-level keys are cut out
+    of the file and given to yaml.safe_load: whole records are long, and a list call may need hundreds. A record that is not
+    there or cannot be read is left out and logged.'
+  - The requirements of an entry are the requirement of a planned entry, or ac_ids and subject_ids of a run. Only unfinished
+    runs and planned work are asked about, and git only when one of them names a requirement. A repository that cannot be
+    read gives no needs, logged; the list still answers and priority_reason already says why.
+  - 'An entry needs each id in depends_on of its own requirements that are not done, except: ids that are its own, ids whose
+    record says done, and ancestors. An ancestor of X is an id whose covered_by names X, or one that X begins with where the
+    next character is "-", or a letter after a digit (BO-4900, BO-4900a and BO-4900a-1 are ancestors of BO-4900a-1-i; BO-4900a-1-i
+    is none of BO-4900a-1-ii). An id without a readable record counts as not done. Planned work whose own requirement has
+    no readable record needs that id itself.'
+  - 'Every entry of order and list that needs something gets needs_first: [{"id": entry id or null, "requirement": id or null,
+    "set_by": "requirement"}], one item per needed entry that works on the id, in the order of the places, then the ids no
+    entry works on, with id null. Only direct needs are named. The key is missing when there are none, because existing tests
+    compare entries as they are.'
+  - 'The rule comes last, on the order that BO-4900a-4 gives: go through it from the first place on and put in front of each
+    entry everything it needs that has not come yet, needs of needs first. Needs between two entries that reach each other
+    (a circle) are left out of this. For BO-4900a-4 the leading entries that are needed by a critical one count as critical,
+    so that a new critical entry never gets between them.'
+  - A circle adds one sentence to order_problem that names the entries by title and id. It is no error, and order and move
+    still work.
+  - 'Move: the entry is put in at the wanted place, then the rule is applied, and this order is stored as BO-4900a-3 says.
+    "up" means in front of the nearest entry before it that it does not need, and place 1 when there is none. If something
+    the entry needs stands behind the wanted place, the answer gets "note": one sentence naming what stays in front of the
+    entry. If after the move an entry that needs the moved one (over any number of steps, circles aside) would stand before
+    it, the move is refused with the code needed_first and a text that names this entry; nothing is written.'
+  - Nothing is written to a requirement record, and needs are worked out for each answer and never stored.
+  - Add needs to the run_list names in scripts/build_phases_graph_runs.py and scripts/build_phases_standalone_agent.py. Its
+    line in config/package_boundary.json comes with BO-4900a-1. Only the text of COMMANDS changes in run_control.py, which
+    is near its 400 lines.
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+test_intent:
+  - clause: the order reads B, A, X
+    needs_test: true
+    reason: If the needed work stays behind, the first entry of the order cannot be done.
+  - clause: A says that B has to come first and which requirement asks for it
+    needs_test: true
+    reason: Without the reason the person sees an entry jump and does not know why.
+  - clause: a requirement that is done holds nothing back
+    needs_test: true
+    reason: Finished work that still pulls or blocks would freeze the order for ever.
+  - clause: the parent of a requirement is not something it waits for
+    needs_test: true
+    reason: A parent is only done after its children, so the child would wait for ever.
+  - clause: a requirement that is not done and that no entry works on is named as well and moves nothing
+    needs_test: true
+    reason: Hidden, it would look as if the entry could start.
+  - clause: what a critical entry needs goes to the front together with it
+    needs_test: true
+    reason: Critical work that waits for something further back is not first at all.
+  - clause: when the person moves an entry in front of something it needs, what it needs moves along and the answer says so
+    needs_test: true
+    reason: A move that drops what is needed leaves an order that cannot be worked off; a silent change confuses.
+  - clause: when the person moves an entry behind one that needs it, the move is refused with an error naming the one that
+      needs it
+    needs_test: true
+    reason: A move that seems to work and changes nothing would mislead.
+  - clause: entries that need each other in a circle do not move each other, every entry stays listed, and the answer names
+      the entries of the circle
+    needs_test: true
+    reason: Two records written by hand can name each other, and that must not cost the whole list.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4900a-2
+    contract: needs_first on the entries of runs and planned in leafcutter list, only when there is something.
+expects_from:
+  - ac_id: BO-4900a-3
+    contract: stored_order.change and the command order move.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  At the limit of what one build should hold (about 140 lines of product code). If it grows, cut off the two outcomes about moves into a record of their own.
+  unit tests of existing behaviour that must stay green: tests/kernel/integration/run_priority/test_dk_900e_2_run_list_scale.py allows 10 git processes for one list call.
+  Known limit: only entries that name the needed id itself are moved. When a requirement depends on a parent whose children are in the order, the parent is named and nothing moves.
+  Known limit: the main line is read as the last fetch left it.
+test_spec:
+  - name: test_needed_work_stands_before_what_needs_it
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_bo_4900b_1_needs.py, used by all entries; make_install, write_run, call, ok and snapshot of
+      tests.kernel.run_list_support, make_repo, commit, git and write_ranked of tests.kernel.run_priority_support; monkeypatch.delenv(name,
+      raising=False) for both names in run_control.HOST_CLI_MARKERS, because the tests may themselves run inside an agent
+      session. Helper _records(project, {id: {fields}}) writes docs/acceptance-criteria/ui_experience/<id>.yaml with id, title,
+      status active, priority medium and the given fields, commits, and runs git update-ref refs/remotes/origin/main HEAD.
+      Helper _case: runs A (ac_ids ["UXP-1-1"]), X (["UXP-1-2"]) and B (["UXP-1-3"]) stand in placed in this order (by_person
+      true, critical false), all requirements todo, UXP-1-1 with depends_on ["UXP-1-3"]. Assert: order and list give B, A,
+      X at the places 1, 2, 3, and run_order.json keeps its bytes. With UXP-1-3 depending on UXP-1-2 as well, order reads
+      X, B, A.'
+    proves_clause: the order reads B, A, X
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - pull up only direct needs and not what these need in turn
+  - name: test_the_entry_names_what_has_to_come_first
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. _case. Assert: needs_first of A is [{"id": B, "requirement": "UXP-1-3", "set_by": "requirement"}]
+      in order and in list; B and X do not have the key.'
+    proves_clause: A says that B has to come first and which requirement asks for it
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - name: test_done_work_holds_nothing_back
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. _case, then UXP-1-3 is committed as done. Assert: order reads A, X, B and no entry has needs_first.
+      Before the commit it read B, A, X.'
+    proves_clause: a requirement that is done holds nothing back
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - keep a requirement that is done as something to wait for
+  - name: test_a_parent_is_not_waited_for
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file. planned-1 names UXP-1-1-i with depends_on ["UXP-1", "UXP-1-1", "UXP-7", "UXP-1-1-ii"]; all are
+      todo, and UXP-7 has covered_by ["UXP-1-1-i"]. Assert: the requirements in needs_first of planned-1 are exactly ["UXP-1-1-ii"].'
+    proves_clause: the parent of a requirement is not something it waits for
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - count the parent of the requirement as something to wait for
+      - take a sibling whose id starts alike for the parent
+  - name: test_needed_work_outside_the_order_is_named
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. planned-1 names UXP-1-1 with depends_on ["UXP-1-3", "UXP-9-9"]; UXP-1-3 is in_progress and no
+      entry works on it, UXP-9-9 has no file; planned-2 stands behind it. Assert: needs_first holds both with id null and
+      set_by requirement, and the order is planned-1, planned-2.'
+    proves_clause: a requirement that is not done and that no entry works on is named as well and moves nothing
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - leave out needed work that is not in the order
+  - name: test_critical_work_brings_what_it_needs_to_the_front
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. Runs A and D stand in placed (low, by_person true); C is an unplaced critical run whose requirement
+      depends on that of N, an unplaced low run. Assert: order reads N, C, A, D. A second critical run C2 that started later
+      gives N, C, C2, A, D.'
+    proves_clause: what a critical entry needs goes to the front together with it
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - pull needed work in front of the critical entry only and not of the placed ones
+  - name: test_a_move_takes_along_what_is_needed
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. Runs X, Y, B, A stand in this order, A needs B. The person moves A to place 1. Assert: the answer
+      and a new order read B, A, X, Y, and note contains the name of B. From X, B, A (new case) move A up gives B, A, X. In
+      a third case B, A, a move of A up exits 0, leaves the order and has a note.'
+    proves_clause: when the person moves an entry in front of something it needs, what it needs moves along and the answer
+      says so
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - move the entry alone and leave what it needs behind
+      - let up stop at the entry it needs without moving anything
+  - name: test_a_move_behind_work_that_needs_it_is_refused
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. Order B, A, X where A needs B. ["order", "move", B, "down"] and ["order", "move", B, "3"]: exit
+      code 2, code needed_first, the name of A in the text, run_order.json keeps its bytes. Moving X to 1 then succeeds.'
+    proves_clause: when the person moves an entry behind one that needs it, the move is refused with an error naming the one
+      that needs it
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - accept the move and leave the order unchanged
+  - name: test_a_circle_does_not_break_the_order
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. Runs A, X, B, C in this order; A needs B and B needs A, C needs B. Assert: order exits 0 and
+      reads A, X, B, C; order_problem of list contains the names of A and B and not that of C or X; moving C to place 1 gives
+      B, C, A, X.'
+    proves_clause: entries that need each other in a circle do not move each other, every entry stays listed, and the answer
+      names the entries of the circle
+    code_file: kernel/graphs/run_list/needs.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - run for ever when two entries need each other
+      - drop the entries of a circle from the list
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/run_control.py
+  - kernel/graphs/run_list/criteria.py
+  - kernel/graphs/run_list/priority.py
+  - scripts/build_orchestration/_fl_selection.py
+  - tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/integration/run_priority/test_dk_900e_2_run_list_scale.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+file_findings:
+  - file: kernel/graphs/run_list/criteria.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Reads committed content of the main line with one git process, but hands out only the priority so far; 323 of
+      400 lines.
+    decision: null
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: COMMANDS holds the argument text of every command; 377 of 400 lines.
+    decision: null
+  - file: scripts/build_phases_graph_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names every file of kernel/graphs/run_list; 398 of 400 lines until BO-4900a-1 shortens it.
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the run_list modules one by one for the standalone install.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/run_control.py
+  - kernel/graphs/run_list/criteria.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py

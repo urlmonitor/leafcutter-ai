@@ -1,0 +1,31 @@
+id: BO-4900
+title: "Decide what automated work goes first, and have everyone see the same order"
+component: build-orchestration
+components: [build_orchestration]
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  One order for your automated work, set by you and visible to everyone.
+
+  You decide which work goes through first, and that order is the one you and
+  your agents work from. It no longer has to be agreed in chat or guessed from
+  priorities that are nearly all the same. Work that is planned but has not
+  started is part of the order, so you see what is coming as well as what is
+  running. Changing the order never changes the priority of any requirement.
+depends_on: [BO-4600]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-30
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: [BO-4900a, BO-4900b]
+implemented_by: []

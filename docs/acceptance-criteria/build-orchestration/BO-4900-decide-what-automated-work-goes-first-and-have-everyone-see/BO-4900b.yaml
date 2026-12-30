@@ -1,0 +1,31 @@
+id: BO-4900b
+title: "What has to happen first always stands first, and you see why"
+component: build-orchestration
+components: [build_orchestration]
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Work that other work depends on stands in front of it, without you sorting it.
+
+  When something can only be done after something else, the order puts the other
+  one first by itself, and the board names it. If you move work up, what it needs
+  moves along. You can also say yourself that one thing comes before another,
+  because it matters more or because the other builds on it, and take that back.
+  Finished work holds nothing back. No requirement is changed by any of this.
+depends_on: [BO-4900]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-30
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: [BO-4900b-1, BO-4900b-2, BO-4900b-3]
+implemented_by: []

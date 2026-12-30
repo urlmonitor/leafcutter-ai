@@ -1,5 +1,5 @@
 /**
- * BO-4600f-4 - the run screen as a whole: no control over priority or order,
+ * BO-4600f-4 - the run screen as a whole: no control over the priority,
  * the real page over the run command's answer, and the 30 second wait.
  *
  * covers: BO-4600f-4
@@ -31,17 +31,34 @@ afterEach(() => {
   endInstall(stub);
 });
 
+const CONTROLS =
+  "button, input, select, textarea, [contenteditable], " +
+  ["button", "combobox", "listbox", "textbox", "checkbox", "radio", "slider", "spinbutton", "menu", "menuitem"]
+    .map((role) => `[role="${role}"]`)
+    .join(", ");
+
+/** Controls that speak of the priority or offer a level; those for the order (BO-4900a-6) may be there. */
+function priorityControls(container: HTMLElement): string[] {
+  return [...container.querySelectorAll<HTMLElement>(CONTROLS)]
+    .map((el) => {
+      const labels = [...((el as HTMLInputElement).labels ?? [])].map((label) => label.textContent);
+      const named = (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => id && document.getElementById(id)?.textContent);
+      const own = ["aria-label", "title", "name", "placeholder", "value"].map((name) => el.getAttribute(name));
+      const options = [...el.querySelectorAll("option")].map((option) => option.value);
+      return [el.textContent, ...labels, ...named, ...own, ...options].filter(Boolean).join(" ");
+    })
+    .filter((words) => /priorit|\b(critical|high|medium|low)\b/i.test(words));
+}
+
 describe("BO-4600f-4: the run screen as a whole", () => {
-  it("test_run_screen_offers_no_control_over_priority_or_order", async () => {
+  it("test_run_screen_offers_no_control_over_priority", async () => {
     // covers: BO-4600f-4
     // angle: criterion
     serveReal(stub);
     const { container } = await openRunScreen();
     expect(runLinks(container), "control: the rows are there").toHaveLength(DELIVERED.length);
-    for (const role of ["button", "combobox", "listbox", "textbox", "checkbox", "radio", "slider", "spinbutton", "menu"]) {
-      expect(screen.queryAllByRole(role), role).toHaveLength(0);
-    }
-    expect(container.querySelectorAll('input, select, textarea, [draggable="true"], [aria-sort]')).toHaveLength(0);
+    expect(textOf(container), "control: priorities are shown").toMatch(/\bPriority high\b/);
+    expect(priorityControls(container)).toEqual([]);
     for (const header of screen.queryAllByRole("columnheader")) {
       expect(header.querySelector("a, button"), "no clickable column header").toBeNull();
     }

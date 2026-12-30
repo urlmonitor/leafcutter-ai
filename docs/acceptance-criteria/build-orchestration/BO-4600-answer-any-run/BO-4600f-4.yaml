@@ -24,7 +24,7 @@ criteria: |
     ACs, a run in which steps failed shows how many, and any other run shows neither,
   And a marker such as restartable stands beside the state and never in its place,
   And a run with no priority reads "none" and a run without a workspace says so,
-  And the screen offers no way to change a priority or the order,
+  And the screen offers no way to change a priority,
   And the screen says that it lists runs and is not the plan board.
 depends_on:
   - BO-4600f
@@ -96,9 +96,9 @@ test_intent:
   - clause: a run with no priority reads "none" and a run without a workspace says so
     needs_test: true
     reason: An empty cell would leave open whether the value is none or missing.
-  - clause: the screen offers no way to change a priority or the order
+  - clause: the screen offers no way to change a priority
     needs_test: true
-    reason: A control for priority or order would offer a write path that does not exist.
+    reason: The priority belongs to the requirement; a control here would offer a write path that does not exist.
   - clause: the screen says that it lists runs and is not the plan board
     needs_test: false
     reason: The sentence is fixed text without any logic behind it.
@@ -133,6 +133,10 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-23'
+  - reason: 'clause narrowed from "a priority or the order" to "a priority": the board gets controls for the order (BO-4900a-6, BO-4900b-3; ADR-085 Amendment 4); decided by the user'
+    date: '2026-12-30'
+    by: main-session
+    directed_by: user
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -232,14 +236,14 @@ test_spec:
     code_file: leafcutter-web/components/runs/run-row.tsx
     to_be_created: true
     convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx
-  - name: test_run_screen_offers_no_control_over_priority_or_order
+  - name: test_run_screen_offers_no_control_over_priority
     target_dir: leafcutter-web/__tests__/
     framework: vitest
     type: component
     angle: criterion
-    description: No button, select, input, draggable element or clickable column header that changes priority or
-      order. Rests on leafcutter-web/components/runs/run-list.tsx, which does not exist yet (not opened).
-    proves_clause: the screen offers no way to change a priority or the order
+    description: No button, select, input or other control that names the priority or offers one of its levels, no
+      clickable column header, and opening the screen only reads. Rests on leafcutter-web/components/runs/run-list.tsx, which does not exist yet (not opened).
+    proves_clause: the screen offers no way to change a priority
     code_file: leafcutter-web/components/runs/run-list.tsx
     to_be_created: true
     convention_test_file: leafcutter-web/__tests__/uxp-617-1/uxp-617-1.test.tsx

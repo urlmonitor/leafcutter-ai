@@ -1,6 +1,6 @@
 ---
 title: "ADR-085: Atlas Is Where a Person Starts, Follows and Answers Leafcutter Runs"
-description: "Atlas gains a localhost-only run-control surface that reads each LangGraph run's pending interrupt() payloads straight from the run store and takes a person's answers, so no LLM session spends tokens relaying questions and approvals. An answer counts as a person's only when it arrives through a person channel (Atlas or an interactive terminal command) that the graph verifies and records, not because the submission declares itself human. Amendment 2 (2026-12-25) adds §8: giving a run input and sending work back. Amendment 3 (2026-12-30) adds §9: a session may pass a person's answer on, recorded as passed on."
+description: "Atlas gains a localhost-only run-control surface that reads each LangGraph run's pending interrupt() payloads straight from the run store and takes a person's answers, so no LLM session spends tokens relaying questions and approvals. An answer counts as a person's only when it arrives through a person channel (Atlas or an interactive terminal command) that the graph verifies and records, not because the submission declares itself human. Amendment 2 (2026-12-25) adds §8: giving a run input and sending work back. Amendment 3 (2026-12-30) adds §9: a session may pass a person's answer on, recorded as passed on. Amendment 4 (2026-12-30) adds §10: the board may change the order of work without a paired browser."
 type: "adr"
 status: "active"
 created: "2026-12-21"
@@ -16,6 +16,7 @@ related_docs:
   - docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
   - docs/architecture/adrs/amendments/ADR-085/amendment-2-input-and-send-back.md
   - docs/architecture/adrs/amendments/ADR-085/amendment-3-passed-on-answers.md
+  - docs/architecture/adrs/amendments/ADR-085/amendment-4-order-of-work-without-pairing.md
   - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/architecture/adrs/ADR-078-plan-feature-pause-resume-runtime.md
   - docs/architecture/adrs/ADR-060-source-of-truth-and-approval-authority.md
@@ -53,6 +54,7 @@ related_code:
 | **Amended** | 2026-12-22 — Amendment 1 (adds §6 pause and resume, §7 archive: a person pauses a running run between nodes and resumes it through `leafcutter resume`; a paused run is waiting for a person with a `paused` marker and keeps its workspace; a person archives a finished run, which the runner hides from default lists and never deletes; Accepted). See [Amendment 1](amendments/ADR-085/amendment-1-pause-and-archive-runs.md). |
 | **Amended** | 2026-12-25 — Amendment 2 (adds §8, input and send-back from Atlas, the terminal or a chat session: both go through the runner's command; a person's carry a channel proof; a session's always count as an agent's, within the three rounds; neither is ever an answer; Accepted). See [Amendment 2](amendments/ADR-085/amendment-2-input-and-send-back.md). |
 | **Amended** | 2026-12-30 — Amendment 3 (adds §9, passed-on answers: a chat session may pass a person's answer on to a graph run with the person's own words; it is recorded under the channel `relayed`, a record and not a proof; cancelling stays the person's; Accepted). See [Amendment 3](amendments/ADR-085/amendment-3-passed-on-answers.md). |
+| **Amended** | 2026-12-30 — Amendment 4 (adds §10, the order of work: a person may move entries of the order and set or take back their own "this before that" links in Atlas without the session cookie; the Origin and Host checks stay; starting, answering, cancelling and continuing keep the pairing; Accepted). See [Amendment 4](amendments/ADR-085/amendment-4-order-of-work-without-pairing.md). |
 
 Everything §1-§5 requires is **planned**. Only code cited with a file and line exists today.
 
@@ -249,6 +251,11 @@ Added by [Amendment 2](amendments/ADR-085/amendment-2-input-and-send-back.md), w
 
 Added by [Amendment 3](amendments/ADR-085/amendment-3-passed-on-answers.md), which also widens
 §2.3, §3.1, §3.2, §5.2 and §5.3. Where the two differ, the amendment applies.
+
+### 10. The order of work (planned)
+
+Added by [Amendment 4](amendments/ADR-085/amendment-4-order-of-work-without-pairing.md), which also widens
+§1.2, §3.5 and §4.2. Where the two differ, the amendment applies.
 
 ## Consequences
 
