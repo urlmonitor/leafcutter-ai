@@ -119,7 +119,7 @@ def check_dataset(admitted: Any, files: dict[str, str]) -> list[str]:
         "datasets": _by_component({**stored, **proposed}), "proposed": list(proposed)},
         fail_output_rejected)
     if errors:
-        fail_output_rejected("; ".join(errors))
+        fail_output_rejected("\n".join(errors))  # one line each: the repeat cuts by line
     for name, data in proposed.items():
         if name in stored:
             if name not in facts["shown_datasets"]:
@@ -318,7 +318,7 @@ def check_flow(admitted: Any, files: dict[str, str]) -> None:
         "flows": flows, "datasets": datasets, "mockups": {**shown, **facts["mockups"]},
         "ac_ids": facts["ac_ids"], "root": str(facts["sources"].workspace)}, fail_output_rejected)
     if errors:
-        fail_output_rejected("; ".join(guard.safe_errors(errors)))
+        fail_output_rejected("\n".join(guard.safe_errors(errors)))
     for flow_id, flow in flows.items():
         _every_new_step_proven(flow, stored[flow_id])
 
@@ -333,4 +333,6 @@ def check_flow(admitted: Any, files: dict[str, str]) -> None:
 #   (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: A stored dataset not shown in full may not be replaced, like a
 #   flow that was not shown. (#DK-900b-2)
+# - 2026-12-30 [python-coder]: Store check findings are refused one per line, so a cut of one
+#   line does not drop the other findings. (#DK-900b-2-vii)
 # ====================================================================

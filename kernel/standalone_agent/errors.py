@@ -36,11 +36,14 @@ class OutputRejectedError(StandaloneAgentError):
     Raised before any file is written; the whole batch is rejected atomically. ``usage`` is
     what the call cost when a provider had already answered. ``damaged_json`` says what was
     wrong (the parser's message, the position and the text around it) when the answer held a
-    JSON object but could not be read; it is None for every other refusal.
+    JSON object but could not be read; it is None for every other refusal. ``content_findings``
+    holds the reasons when a role's own check refused the proposed files for what they hold;
+    it is None for every other refusal, and "" where such a check could not be completed.
     """
 
     usage: Sequence[Any] = ()
     damaged_json: str | None = None
+    content_findings: str | None = None
 
 
 @contextmanager
@@ -108,6 +111,8 @@ def fail_output_rejected(message: str, damaged_json: str | None = None) -> NoRet
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-29 [python-coder]: OutputRejectedError keeps content_findings, the reasons a
+#   role's check refused proposed files for what they hold. (#DK-900b-2-vii)
 # - 2026-12-28 [python-coder]: OutputRejectedError keeps damaged_json, what was wrong with an
 #   unreadable answer, without a subclass. (#DK-900b-2-v)
 # - 2026-12-25 18:00 [python-coder]: A refused answer keeps what it cost. (#DK-900b-1)

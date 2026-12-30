@@ -255,6 +255,7 @@
                 "graphs/routes.py": "portable",
                 "graphs/worker.py": "portable",
                 "graphs/model_step.py": "portable",
+        "graphs/model_step_repeat.py": "portable",
                 "graphs/model_step_settings.py": "portable",
                 "graphs/model_steps.json": "portable",
                 "graphs/run_facts.py": "portable",
