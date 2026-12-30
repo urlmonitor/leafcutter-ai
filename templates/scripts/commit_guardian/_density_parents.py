@@ -72,8 +72,8 @@ def get_merge_parent_files() -> list[list[str]]:
             result = subprocess.run(
                 ["git", "ls-tree", "-r", sha, "--name-only"],
                 capture_output=True,
-                text=True,
                 encoding="utf-8",
+                errors="surrogateescape",
                 check=True,
             )
         except (subprocess.CalledProcessError, OSError) as exc:

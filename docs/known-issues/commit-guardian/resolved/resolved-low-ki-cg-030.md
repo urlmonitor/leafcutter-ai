@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-08-18'
+last_updated: '2026-12-30'
 components:
   - commit_guardian
 related_docs:
@@ -16,15 +16,17 @@ related_docs:
 # KI-CG-030 — Staged paths with non-ASCII characters are silently unattributed
 
 > One known issue, split out of `docs/known-issues/commit-guardian.md` on
-> 2026-09-14. Index: [commit-guardian.md](../commit-guardian.md).
+> 2026-09-14. Index: [commit-guardian.md](../../commit-guardian.md).
 > Filename severity is the three-level index bucket (`low`); the
 > original grading is the `**Severity:**` line below, unchanged.
 
 - **Severity:** low in this repository, **medium in a consumer project with non-ASCII
   filenames**
-- **Status:** open — the instance is on unmerged PR #495 (`_commit_disposition.py`), but the
-  **precedent it was copied from is on `main` and live**: `check_ac_schema.py` uses the same
-  unsafe form at three call sites
+- **Status:** RESOLVED 2026-12-30 by `GE-120e-1-vi`. `run_hook.py` starts every check with
+  `core.quotePath=false` and UTF-8, so the call sites below get the real names and stay as they
+  are. Two cases remain: names with a double quote, a backslash or a control character stay
+  quoted, and so do all names while the working copy holds one that is not UTF-8 (the runner
+  then says so). Tests: `unit_tests/portability/ge_120e_1/test_ge_120e_1_vi_file_names.py`.
 - **Occurrences:** 1
 - **First seen:** 2026-08-19 · **Last seen:** 2026-08-26 (precedent re-verified against
   `37655862`)

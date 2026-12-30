@@ -133,7 +133,8 @@ def _get_staged_diff() -> str:
         result = subprocess.run(
             ["git", "diff", "--cached"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",  # one staged file in another encoding must not end the scan
             check=True,
         )
         return result.stdout
@@ -304,4 +305,7 @@ if __name__ == "__main__":
 #   brought to the merge author. A plain commit is unchanged; a derivation
 #   that cannot be computed emits could-not-check and never widens to the
 #   unscoped diff. Same fix as check-folder-density / check-file-size.
+# - 2026-12-30 [python-coder/GE-120e-1-vi]: The staged diff is read as UTF-8 and
+#   a byte that is not UTF-8 is replaced. run_hook.py now gives every check
+#   UTF-8, so a strict read would end here at one staged file in latin-1.
 # ===========================================================================

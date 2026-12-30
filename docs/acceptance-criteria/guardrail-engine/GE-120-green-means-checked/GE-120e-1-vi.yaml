@@ -1,0 +1,265 @@
+id: GE-120e-1-vi
+title: The commit checks also judge a file whose name holds letters outside ASCII, such as über.md
+component: guardrail-engine
+components:
+  - commit_guardian
+  - git_vcs_operations
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a repository and a computer with their default settings for git and for text encoding,
+  And a commit with a staged file whose name holds a letter outside ASCII, such as über.md,
+  When the commit checks run on that commit,
+  Then a key in that file refuses the commit and the report names the file, as for a file named plain.md,
+  And the other checks find that file under its real name, so an over-long docs/über.md is refused as docs/plain.md is,
+  And a change that a fixing check makes to such a file is staged, and a change that a judging check leaves in it is undone, as for any other file,
+  And git settings the caller hands over in the environment still reach the checks,
+  And a staged file that is not UTF-8 does not stop the presence-only check from judging the rest of the commit.
+depends_on:
+  - GE-120e-1
+doc_links:
+  - path: docs/architecture/components/commit-guardian.md
+    relationship: describes
+    status: exists
+  - path: docs/architecture/adrs/ADR-038-commit-guardian-shared-change-set-derivation.md
+    relationship: related
+    status: exists
+    relevance: Which change a check judges; this record is about reading its file names.
+  - path: docs/known-issues/commit-guardian/open-low-ki-cg-20260927-subprocess-text-decode-uses-locale-codec-repo-wide.md
+    relationship: related
+    status: exists
+    relevance: The second half of the cause, git output read in the computer's own encoding.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: templates/scripts/commit_guardian/run_hook.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_presence_only_assertions.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_pattern_refs.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_ac_schema.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_adr_coverage.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_infra_docs.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_package_surface_declaration.py
+    state: existing
+  - path: templates/scripts/commit_guardian/doc_validators.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_agent_spawn_consistency.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_agent_verification_consistency.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_adr_git.py
+    state: existing
+  - path: templates/scripts/commit_guardian/_density_parents.py
+    state: existing
+  - path: templates/scripts/commit_guardian/check_done_proof.py
+    state: existing
+  - path: templates/scripts/commit_guardian/hooks/check_files_touched_reconciliation.py
+    state: existing
+  - path: unit_tests/portability/ge_120e_1/test_ge_120e_1_vi_file_names.py
+    state: to_be_created
+  - path: unit_tests/commit_guardian/test_ge_120g_1.py
+    state: existing
+it_requirements:
+  - 'Files to change: the declared files below templates/scripts/commit_guardian/. Make no new module. Declared only to be read,
+    leave them out of the coder''s answer: every file below unit_tests/.'
+  - 'Cause. git writes a name with a byte outside ASCII as "\303\274ber.md" unless core.quotePath is false or -z is given.
+    The checks split that output into lines, look for a file with the quoted name, do not find it and pass. With the name
+    unquoted, Python still reads it in the computer''s encoding (cp1252 on Windows), so both halves are needed.'
+  - 'run_hook, the environment of every check: add PYTHONUTF8=1 (also over another value of the caller) and the git
+    setting core.quotePath=false through GIT_CONFIG_COUNT, GIT_CONFIG_KEY_<n> and GIT_CONFIG_VALUE_<n>. Append it after the
+    entries the caller already has; without a count start at 0; leave a count that is not a number as it is and add nothing.'
+  - 'The checks read names strictly as UTF-8. While the status or git ls-files -z holds a name that is not UTF-8 (possible on
+    Linux), leave git''s quoting on and print one line on stderr that names it; otherwise that name ends some checks and makes
+    others pass the whole commit. Take the status from the snapshot before the check, not from another call.'
+  - 'run_hook._status_snapshot, which decides what is staged or undone after a check: call git status with -z and read it in
+    Python''s file system encoding (UTF-8, except on Linux with another locale) with errors="surrogateescape", so that git gets
+    the same bytes back. Entries end with a NUL character; a rename or copy
+    has its old name as a second entry, which is skipped. The keys stay plain paths, which _revert_paths and _stage_paths
+    hand to git. This also covers names with a space, which git status quotes too. Both hand them over with
+    GIT_LITERAL_PATHSPECS=1, or a name with square brackets would match other files.'
+  - 'check_presence_only_assertions._get_staged_diff reads the whole staged diff strictly. With PYTHONUTF8=1 one staged file in
+    another encoding would end the check on Windows, as it does on Linux today: read it as UTF-8 with errors="replace".'
+  - 'The other checks get readable names from the environment. Two kinds of reading change, or a check would get weaker than
+    before: file content read through git (check_ac_pattern_refs, check_ac_schema, check_adr_coverage, check_infra_docs,
+    check_package_surface_declaration, doc_validators, check_agent_spawn_consistency, check_agent_verification_consistency)
+    takes errors="replace", and names of other revisions (_adr_git, _density_parents, check_done_proof,
+    check_files_touched_reconciliation) take errors="surrogateescape". Their verdicts on names in ASCII stay.'
+  - 'Edit the templates only (ADR-001). After the run changed them, build.py must run in the workspace, or
+    check-build-drift refuses the commit; see the notes.'
+test_intent:
+  - clause: a key in that file refuses the commit and the report names the file, as for a file named plain.md
+    needs_test: true
+    reason: Today the key is committed.
+  - clause: the other checks find that file under its real name, so an over-long docs/über.md is refused as docs/plain.md is
+    needs_test: true
+    reason: A repair of the secrets check alone would leave the others blind.
+  - clause: a change that a fixing check makes to such a file is staged, and a change that a judging check leaves in it is
+      undone, as for any other file
+    needs_test: true
+    reason: Once the checks see such files they also change them, and the runner reads the names from git itself.
+  - clause: git settings the caller hands over in the environment still reach the checks
+    needs_test: true
+    reason: Commit routes hand over settings this way; replacing them would change how git behaves in the checks.
+  - clause: a staged file that is not UTF-8 does not stop the presence-only check from judging the rest of the commit
+    needs_test: true
+    reason: The new encoding would otherwise make this one check weaker on Windows.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: safety
+notes: |
+  Decided by the user on 2026-12-30.
+  Reproduced on 2026-12-30 with pre-commit 4.6.2 on Windows, git defaults: a staged plain.md with a key was refused, the same
+  text as über.md passed the secrets check; an over-long docs/plain.md was refused, docs/über.md passed.
+
+  CHECKS WITH THE SAME FAULT. Measured, each with one staged file under both names; the file outside ASCII was skipped by
+  check_secrets, check_doc_length, check_file_size, check_complexity, check_sql_complexity, check_doc_frontmatter,
+  check_root_files, check_documentation, check_doc_coverage, check_description_field, check_agent_registry,
+  check_mermaid_complexity, check_glossary_coverage, check_test_fixture_bloat and transform_doc_index. Many further
+  checks read their file list the same way. The change in run_hook.py covers all of them.
+
+  WHY IN run_hook.py and not with -z in each check: about 50 places read names this way, and the next check would bring the
+  fault back. A trial change on 2026-12-30 gave the same verdict for both names in all 15 checks.
+
+  OUT OF SCOPE: names that hold a double quote, a backslash or a control character (git quotes them in any case); a check
+  started by hand without run_hook.py; the other places of KI-CG-20260927.
+
+  HAND STEP IN A BUILD RUN: the run commits with the installed checks, and check-build-drift compares the templates with the last
+  build. The run will therefore stop at its commit step. Run build.py in the workspace and resume the run.
+
+  PLACEMENT: beside GE-120e-1-iv, the same cause for the text of a diff.
+test_spec:
+  - name: test_a_key_in_a_file_with_a_name_outside_ascii_refuses_the_commit
+    target_dir: unit_tests/portability/ge_120e_1/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file unit_tests/portability/ge_120e_1/test_ge_120e_1_vi_file_names.py, used by all entries. SET-UP: a git
+      repository in tmp_path with templates/scripts/commit_guardian copied to .leafcutter/scripts/commit_guardian and
+      templates/skills/security-scanner copied to .leafcutter/skills/security-scanner (shutil.copytree, without
+      __pycache__), a .gitignore with .leafcutter/ and a .pre-commit-config.yaml with one local hook: language system, entry python
+      .leafcutter/scripts/commit_guardian/run_hook.py .leafcutter/scripts/commit_guardian/<check>, pass_filenames false,
+      always_run true (as _build_fixture_repo of unit_tests/commit_guardian/test_ge_120g_1.py). git config user.name and
+      user.email are set. Every process gets os.environ without PYTHONUTF8 and without any GIT_CONFIG name, and its output is read
+      as UTF-8 with errors="replace". Files are written with write_bytes. THIS TEST: check_secrets.py, pre-commit install,
+      then a real git commit; parametrized with the stems "plain" and "\u00fcber". The staged <stem>.md holds "AKIA" +
+      "QWERTYUIOPASDFGH", put together from two strings so that this test file holds no key. Assert: the commit fails, git rev-parse
+      --verify HEAD fails (nothing was committed) and the output names <stem>.md.'
+    proves_clause: a key in that file refuses the commit and the report names the file, as for a file named plain.md
+    code_file: templates/scripts/commit_guardian/run_hook.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_ge_120g_1.py
+    must_catch:
+      - revert the fix
+      - leave git's quoting of names switched on
+  - name: test_the_doc_length_check_finds_a_file_with_a_name_outside_ascii
+    target_dir: unit_tests/portability/ge_120e_1/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same set-up without a commit: run sys.executable .leafcutter/scripts/commit_guardian/run_hook.py
+      .leafcutter/scripts/commit_guardian/check_doc_length.py in the repository, with PYTHONUTF8=0 in the environment and, not on
+      Windows, LC_ALL=C and PYTHONCOERCECLOCALE=0, so that the computer''s encoding is not UTF-8 there either. Staged:
+      docs/<stem>.md with "# T\n" + "line of text\n\n" * 900, stems as above. Assert: exit code 1 and docs/<stem>.md in the
+      output. With LC_ALL=C the output may hold the name escaped, so off Windows assert only the exit code for "\u00fcber".'
+    proves_clause: the other checks find that file under its real name, so an over-long docs/über.md is refused as
+      docs/plain.md is
+    code_file: templates/scripts/commit_guardian/run_hook.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_ge_120g_1.py
+    must_catch:
+      - let the checks read git's output in the computer's own encoding
+  - name: test_a_checks_change_to_such_a_file_is_staged_or_undone
+    target_dir: unit_tests/portability/ge_120e_1/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same set-up, run_hook.py as in the entry above but with the plain environment of the set-up. A small script
+      written into .leafcutter/scripts/commit_guardian appends "fixed\n" to every docs/*.md, with encoding utf-8 and newline
+      "\n". As transform_fixture.py it is a fixing check, as check_fixture.py a judging one (run_hook tells them by the name).
+      Staged: docs/<stem>.md with "text\n", stems "plain", "\u00fcber" and "with space"; core.autocrlf false. Assert for
+      transform_fixture.py: the file and git show :docs/<stem>.md are both "text\nfixed\n"; for check_fixture.py: both are
+      "text\n".'
+    proves_clause: a change that a fixing check makes to such a file is staged, and a change that a judging check leaves in it
+      is undone, as for any other file
+    code_file: templates/scripts/commit_guardian/run_hook.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_ge_120g_1.py
+    must_catch:
+      - read the working-copy status in the computer's own encoding
+      - read the working-copy status without -z
+  - name: test_git_settings_of_the_caller_still_reach_the_checks
+    target_dir: unit_tests/portability/ge_120e_1/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same set-up. A script check_shows.py in .leafcutter/scripts/commit_guardian prints what git config --get
+      leafcutter.kept and git config --get core.quotepath answer. Run it through run_hook.py with GIT_CONFIG_COUNT=1,
+      GIT_CONFIG_KEY_0=leafcutter.kept and GIT_CONFIG_VALUE_0=yes. Assert: the words printed are yes and false.'
+    proves_clause: git settings the caller hands over in the environment still reach the checks
+    code_file: templates/scripts/commit_guardian/run_hook.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_ge_120g_1.py
+    must_catch:
+      - put the new git setting in place of the caller's settings
+  - name: test_a_file_that_is_not_utf8_does_not_stop_the_presence_only_check
+    target_dir: unit_tests/portability/ge_120e_1/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same set-up, check_presence_only_assertions.py through run_hook.py. Staged: docs/old.md with the bytes
+      b"caf\xe9 \x9d\n"; templates/scripts/commit_guardian/a.py with "def word():\n    return 1\n"; unit_tests/test_a.py whose
+      one test reads that file and asserts that the text ''word('' is in it. Directly above the line of this test file that holds the planted
+      assertion stands the comment "# presence-only: text the test plants in its own repository", or the commit of this file would be
+      refused. Assert: exit code 1 and unit_tests/test_a.py in the output.'
+    proves_clause: a staged file that is not UTF-8 does not stop the presence-only check from judging the rest of the commit
+    code_file: templates/scripts/commit_guardian/check_presence_only_assertions.py
+    to_be_created: true
+    convention_test_file: unit_tests/commit_guardian/test_ge_120g_1.py
+    must_catch:
+      - stop at a byte that is not UTF-8
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - templates/scripts/commit_guardian/run_hook.py
+  - templates/scripts/commit_guardian/check_secrets.py
+  - templates/scripts/commit_guardian/check_doc_length.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py
+  - unit_tests/commit_guardian/test_ge_120g_1.py
+  - unit_tests/commit_guardian/test_presence_only_merge_aware.py
+file_findings:
+  - file: templates/scripts/commit_guardian/run_hook.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Every check of the commit is started here with the environment _hook_env builds.
+    decision: null
+  - file: templates/scripts/commit_guardian/check_presence_only_assertions.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It is the one check that reads the whole staged diff strictly and would get weaker by the new encoding.
+    decision: null
+file_findings_opened_files:
+  - templates/scripts/commit_guardian/run_hook.py
+  - templates/scripts/commit_guardian/check_presence_only_assertions.py

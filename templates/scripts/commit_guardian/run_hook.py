@@ -147,6 +147,70 @@ def _find_main_venv_python() -> str | None:
     return None
 
 
+def _git_output(*args: str) -> bytes:
+    """Return the raw output of one git command; empty, and reported, when git cannot start."""
+    try:
+        return subprocess.run(["git", *args], capture_output=True, check=False).stdout
+    except OSError as exc:
+        print(f"run_hook: could not run git {args[0]}: {exc}", file=sys.stderr)
+        return b""
+
+
+def _git_status() -> bytes:
+    """Return the raw working-tree status: NUL-separated entries, names unquoted."""
+    return _git_output("status", "--porcelain=v1", "-z", "--untracked-files=all")
+
+
+def _name_not_utf8(status: bytes) -> bytes | None:
+    """Return the first file name that is not valid UTF-8.
+
+    Args:
+        status: The raw status, which holds every changed, deleted and
+            untracked name; ``git ls-files`` holds the others.
+
+    Returns:
+        bytes | None: The name, or None when every name is UTF-8.
+    """
+    for listing in (status, _git_output("ls-files", "-z")):
+        try:
+            listing.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            entry = listing[listing.rfind(b"\0", 0, exc.start) + 1 :].split(b"\0")[0]
+            return entry[3:] if listing is status and entry[2:3] == b" " else entry
+    return None
+
+
+def _unquote_names(env: dict[str, str], status: bytes) -> None:
+    """Make git show a check every file name as it is (GE-120e-1-vi).
+
+    By default git writes a name with a letter outside ASCII as
+    ``"\\303\\274ber.md"``. A check then looks for a file that does not exist
+    and passes. ``core.quotePath=false`` is appended to the settings the
+    caller hands over; a count git itself refuses is left alone.
+
+    The checks read names strictly as UTF-8. One name in another encoding
+    (possible on Linux) would end a check, or make it wave the whole commit
+    through, so git's quoting then stays on, and a line says so.
+
+    Args:
+        env: The environment of the check, changed in place.
+        status: The raw status taken before the check.
+    """
+    count = env.get("GIT_CONFIG_COUNT") or "0"
+    if not count.isdecimal():
+        return
+    name = _name_not_utf8(status)
+    if name is not None:
+        print(
+            f"run_hook: files with names outside ASCII are not checked: {repr(name)[1:]} is not UTF-8; rename it.",
+            file=sys.stderr,
+        )
+        return
+    env[f"GIT_CONFIG_KEY_{int(count)}"] = "core.quotePath"
+    env[f"GIT_CONFIG_VALUE_{int(count)}"] = "false"
+    env["GIT_CONFIG_COUNT"] = str(int(count) + 1)
+
+
 def _hook_env() -> dict[str, str]:
     """Build the environment for the delegated hook process.
 
@@ -163,12 +227,16 @@ def _hook_env() -> dict[str, str]:
     this hook" no matter what the hook itself decided. The hook's own verdict
     becomes irrelevant, and an ordinary commit is refused.
 
+    Sets ``PYTHONUTF8=1`` so a check reads git's output as UTF-8 and not in
+    the computer's own encoding (GE-120e-1-vi); see ``_unquote_names``.
+
     Returns:
         dict[str, str]: A copy of the current environment with bytecode
-        writing disabled for the child process.
+        writing disabled and UTF-8 for Python.
     """
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUTF8"] = "1"
     return env
 
 
@@ -302,30 +370,32 @@ def _is_fixing_role(target: str, tiers: dict[str, str]) -> bool:
     return "transform" in target.lower()
 
 
-def _status_snapshot() -> dict[str, str]:
-    """Return ``{path: status_code}`` from a full working-tree status.
+def _status_snapshot(status: bytes) -> dict[str, str]:
+    """Return ``{path: status_code}`` from a raw working-tree status.
 
     Used to isolate exactly what a delegated check's own run changes, by
     diffing a snapshot before the check runs against one taken after.
 
+    The names are read the way Python hands them back to git and to the file system: UTF-8, except on a
+    POSIX computer whose locale says otherwise, where only that encoding
+    returns the same bytes. A byte that does not fit is kept, not refused.
+
+    Args:
+        status: The output of ``_git_status()``.
+
     Returns:
-        dict[str, str]: Two-character porcelain status code per path.
+        dict[str, str]: Two-character porcelain status code per path; for a
+        rename or copy, the new path.
         Empty when git is unavailable or reports an error.
     """
-    try:
-        result = subprocess.run(
-            ["git", "status", "--porcelain=v1", "--untracked-files=all"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        print(f"run_hook: could not snapshot working-tree status: {exc}", file=sys.stderr)
-        return {}
     snapshot: dict[str, str] = {}
-    for line in result.stdout.splitlines():
-        if len(line) >= 4:
-            snapshot[line[3:]] = line[:2]
+    entries = iter(status.decode(sys.getfilesystemencoding(), "surrogateescape").split("\0"))
+    for entry in entries:
+        code, path = entry[:2], entry[3:]
+        if path:
+            snapshot[path] = code
+        if "R" in code or "C" in code:
+            next(entries, None)  # the old name, an entry of its own
     return snapshot
 
 
@@ -341,6 +411,15 @@ def _diverged_paths(before: dict[str, str], after: dict[str, str]) -> list[str]:
     """
     paths = set(before) | set(after)
     return sorted(p for p in paths if before.get(p) != after.get(p))
+
+
+def _git_on_paths(command: str, paths: list[str]) -> None:
+    """Run ``git <command> -- <paths>``; a path is a name, never a pattern with ``[ ] * ?``."""
+    env = {**os.environ, "GIT_LITERAL_PATHSPECS": "1"}
+    try:
+        subprocess.run(["git", command, "--", *paths], env=env, capture_output=True, check=False)
+    except OSError as exc:
+        print(f"run_hook: git {command} failed for {paths}: {exc}", file=sys.stderr)
 
 
 def _revert_paths(paths: list[str], after: dict[str, str]) -> None:
@@ -361,7 +440,7 @@ def _revert_paths(paths: list[str], after: dict[str, str]) -> None:
             if code.startswith("??"):
                 Path(path).unlink(missing_ok=True)
             else:
-                subprocess.run(["git", "checkout", "--", path], capture_output=True, check=False)
+                _git_on_paths("checkout", [path])
         except OSError as exc:
             print(f"run_hook: failed to revert '{path}': {exc}", file=sys.stderr)
 
@@ -372,12 +451,8 @@ def _stage_paths(paths: list[str]) -> None:
     Args:
         paths: Paths the fixing check added or altered.
     """
-    if not paths:
-        return
-    try:
-        subprocess.run(["git", "add", "--", *paths], capture_output=True, check=False)
-    except OSError as exc:
-        print(f"run_hook: failed to stage {paths}: {exc}", file=sys.stderr)
+    if paths:
+        _git_on_paths("add", paths)
 
 
 def _run_delegated_check(
@@ -404,14 +479,16 @@ def _run_delegated_check(
     """
     fixing = _is_fixing_role(target, _load_manifest_tiers())
 
-    before = _status_snapshot()
+    status = _git_status()
+    before = _status_snapshot(status)
+    _unquote_names(env, status)
     try:
         result = subprocess.run(cmd, env=env)
     except OSError as exc:
         print(f"run_hook: failed to launch '{launch_label}': {exc}", file=sys.stderr)
         check_outcome.emit_not_run(target, check_outcome.NOT_RUN_REASON_COULD_NOT_START)
         return 1
-    after = _status_snapshot()
+    after = _status_snapshot(_git_status())
 
     changed = _diverged_paths(before, after)
     if changed:
@@ -576,5 +653,21 @@ DECISION HISTORY
   (_revert_paths); a fixing check's alterations are staged (_stage_paths) so its
   fix lands in the same ordinary commit instead of tripping pre-commit's own
   "files were modified by this hook" refusal on the first attempt.
+- 2026-12-30 [python-coder/GE-120e-1-vi]: A staged über.md with a key passed:
+  git quoted the name and the checks did not find the file. Every check now
+  gets core.quotePath=false (_unquote_names) and PYTHONUTF8=1 (_hook_env),
+  because about 50 places read names this way and the next check would bring
+  the fault back. The snapshots read `git status -z`, so a change to such a
+  file, or to one with a space in its name, is staged or undone as well.
+  Quoting stays on, with a line on stderr, while the working copy holds a
+  name that is not UTF-8: without it six checks waved such a commit through
+  and others crashed. Checks that list names of other revisions read them
+  with errors="surrogateescape". `git add` and `git checkout` take a path
+  literally: "my[ab].md" also staged or undid "myb.md".
+  Checks that read a file's content through git replace a byte that is not
+  UTF-8: on Windows cp1252 took nearly every byte, and with a strict UTF-8
+  read some of them would have waved a file in latin-1 through.
+  _status_snapshot() reads `git status -z`, so a change to such a file, or to
+  one with a space in its name, is staged or undone as well.
 ====================================================================
 """

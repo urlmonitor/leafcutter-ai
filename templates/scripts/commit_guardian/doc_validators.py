@@ -10,6 +10,7 @@ PARENT_DIAGRAM: docs/architecture/L2_data_pipeline_macro.md
 
 import re
 import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -142,7 +143,7 @@ def verify_decision_history(filepath: str, content: str, file_type: str = "sql")
 
     # Check if it was updated when the file was modified
     try:
-        result = subprocess.run(["git", "show", f"HEAD:{filepath}"], capture_output=True, text=True)
+        result = subprocess.run(["git", "show", f"HEAD:{filepath}"], capture_output=True, text=True, errors="replace")
         if result.returncode == 0:
             head_content = result.stdout
             if "DECISION HISTORY" in head_content.upper():
@@ -153,8 +154,8 @@ def verify_decision_history(filepath: str, content: str, file_type: str = "sql")
                         "   FIX: Append a new entry describing what you changed and why.\n"
                         "   Example: - 2026-04-29 18:00 [Author]: Switched from X to Y because Z."
                     )
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"doc_validators: cannot read HEAD:{filepath}: {exc}", file=sys.stderr)
 
     return True, ""
 
@@ -377,7 +378,7 @@ def _get_added_dh_lines(file_path: str) -> list[str]:
     try:
         result = subprocess.run(
             ["git", "diff", "--cached", "HEAD", "--", file_path],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, errors="replace", timeout=10,
         )
         if result.returncode != 0 or not result.stdout:
             return []

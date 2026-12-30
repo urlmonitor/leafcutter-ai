@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: 2026-08-18
-last_updated: '2026-12-24'
+last_updated: '2026-12-30'
 components:
   - commit_guardian
 related_docs:
@@ -73,7 +73,7 @@ Severity in the **filename** is a three-level index bucket (`blocker` / `high` /
 
 Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) and are no longer listed as open. They are kept, not deleted.
 
-**Open: 90** (0 blocker, 35 high, 55 low) · **Resolved: 33** (recounted from the directory 2026-12-26 after KI-CG-20261221-ac-limits-path-separator-blind-on-windows was resolved. Earlier count: recounted from the directory 2026-12-24 after KI-CG-20260914-contract-guard-crashes-on-diff-bytes and KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change were resolved. Earlier count: recounted from the directory 2026-12-24 after KI-CG-20261224-ac-commit-checks-take-most-of-the-commit-time-limit was filed. Earlier count: recounted from the directory 2026-12-23, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings and KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals were both filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
+**Open: 89** (0 blocker, 35 high, 54 low) · **Resolved: 34** (recounted from the directory 2026-12-30 after KI-CG-030 was resolved. Earlier count: recounted from the directory 2026-12-26 after KI-CG-20261221-ac-limits-path-separator-blind-on-windows was resolved. Earlier count: recounted from the directory 2026-12-24 after KI-CG-20260914-contract-guard-crashes-on-diff-bytes and KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change were resolved. Earlier count: recounted from the directory 2026-12-24 after KI-CG-20261224-ac-commit-checks-take-most-of-the-commit-time-limit was filed. Earlier count: recounted from the directory 2026-12-23, after KI-CG-20261222-contract-shrinking-reads-test-names-inside-strings and KI-CG-20261222-contract-shrinking-merge-rejudges-branch-test-removals were both filed. Earlier count: recounted from the directory 2026-12-22, after KI-CG-20261222-complexity-routes-unreadable-to-restructuring and KI-CG-20261221-ac-limits-path-separator-blind-on-windows were filed)
 
 ## Open
 
@@ -126,7 +126,6 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 | `low` | KI-CG-027 — `main()` derives the project root from `Path.cwd()` while the canonical resolver sits unused beside it | [open-low-ki-cg-027.md](commit-guardian/open-low-ki-cg-027.md) |
 | `low` | KI-CG-028 — The diagrams root is hardcoded while its sibling architecture roots are configurable | [open-low-ki-cg-028.md](commit-guardian/open-low-ki-cg-028.md) |
 | `low` | KI-CG-029 — `repair_work_item_duplicates.py` has no CLI, so a destructive repair can only be invoked from a test | [open-low-ki-cg-029.md](commit-guardian/open-low-ki-cg-029.md) |
-| `low` | KI-CG-030 — Staged paths with non-ASCII characters are silently unattributed | [open-low-ki-cg-030.md](commit-guardian/open-low-ki-cg-030.md) |
 | `low` | KI-CG-031 — `scan_decisions` and `scan_diagrams` fail silently while their sibling scanner logs | [open-low-ki-cg-031.md](commit-guardian/open-low-ki-cg-031.md) |
 | `low` | KI-CG-032 — The uniqueness pass's YAML fast path fabricates an id claim for records a full parse rejects | [open-low-ki-cg-032.md](commit-guardian/open-low-ki-cg-032.md) |
 | `low` | KI-CG-033 — Placeholder marker detection flags markdown emphasis as a list bullet, and its false-positive cost was measured on one marker and claimed for all six | [open-low-ki-cg-033.md](commit-guardian/open-low-ki-cg-033.md) |
@@ -166,6 +165,7 @@ Fixed issues move to [`commit-guardian/resolved/`](commit-guardian/resolved/) an
 
 | Severity | Issue | File |
 |---|---|---|
+| `low` | KI-CG-030 — staged paths with letters outside ASCII came back quoted, so the checks did not find the file and passed — RESOLVED 2026-12-30 (GE-120e-1-vi) | [resolved-low-ki-cg-030.md](commit-guardian/resolved/resolved-low-ki-cg-030.md) |
 | `low` | KI-CG-20261221-ac-limits-path-separator-blind-on-windows — the AC tree-limits hook compared backslash paths with git's forward-slash paths and checked nothing on Windows — RESOLVED 2026-12-26 (ACS-100c-1-i) | [resolved-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md](commit-guardian/resolved/resolved-low-ki-cg-20261221-ac-limits-path-separator-blind-on-windows.md) |
 | `high` | KI-CG-20260914-contract-guard-crashes-on-diff-bytes — `check-contract-shrinking` read the staged diff in the console code page and crashed on Windows — RESOLVED 2026-12-24 (GE-120e-1-iv, GE-120e-1-v) | [resolved-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md](commit-guardian/resolved/resolved-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md) |
 | `low` | KI-CG-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change — the shared change-set source used a failed `git diff --cached` as an empty change — RESOLVED 2026-12-24 (GE-120e-1-v) | [resolved-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md](commit-guardian/resolved/resolved-low-ki-cg-20261116-authored-change-treats-a-failed-git-diff-as-an-empty-change.md) |
