@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-21'
-last_updated: '2026-12-23'
+last_updated: '2026-12-26'
 components:
   - commit_guardian
 related_docs:
@@ -16,12 +16,12 @@ related_docs:
 
 # KI-CG-20261221-ac-limits-path-separator-blind-on-windows — the AC tree-limits hook checks nothing on Windows
 
-> Index: [commit-guardian.md](../commit-guardian.md).
+> Index: [commit-guardian.md](../../commit-guardian.md).
 > Filename severity is the three-level index bucket (`low`); the
 > original grading is the `**Severity:**` line below.
 
 - **Severity:** medium. The guard does nothing on Windows and says nothing about it. An AC tree over its cap passes the local commit hook and fails only later, in Linux CI. CI is the backstop, so the work does not land wrong, but the refusal arrives after the commit and push instead of at them.
-- **Status:** open, no AC.
+- **Status:** RESOLVED 2026-12-26 by `ACS-100c-1-i`: paths are compared with forward slashes on both sides, and the hook says on stderr when it checked none of the staged AC files. Test: `TestStagedPathMatching` in `unit_tests/commit_guardian/test_ac_limits_staged_path_matching.py`. The text below describes the code before the fix.
 - **Occurrences:** 2 · **First seen:** 2026-12-21 · **Last seen:** 2026-12-23
 - **Where:** `scripts/commit_guardian/check_ac_limits.py:744`, in `main()`. The same line is in the template `templates/scripts/commit_guardian/check_ac_limits.py:744` and in the deployed copy `.leafcutter/scripts/commit_guardian/check_ac_limits.py`, which `.pre-commit-config.yaml:328` runs. This is the tree-limits checker, not the ticket checker `hooks/check_ac_limits.py` (see `KI-CG-20261116-ticket-ac-limits-override-passes-silently`).
 

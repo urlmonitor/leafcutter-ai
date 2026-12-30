@@ -1725,8 +1725,8 @@ if (!commitOk) {
   }, { knowledge_routing: knowledgeRouting }, "Roll");
 }
 
-// ACD-600c-3: null means the commit reply did not report them, which is not the same as none.
-const parentFields = { closed_parents: commitResult.parents?.closed ?? null, open_parents: commitResult.parents?.not_closed ?? null };
+// What every result after the commit carries. ACD-600c-3: null parents mean the commit reply did not report them, not none.
+const committedFields = { worktree_path: worktreePath, branch, ac_ids: acIds, knowledge_routing: knowledgeRouting, closed_parents: commitResult.parents?.closed ?? null, open_parents: commitResult.parents?.not_closed ?? null, parents_error: commitResult.parents?.error ?? null };
 
 // Phase 5b — Catch up with origin/main through the shared step (BO-4500d-6-ii): one call, one reading, one halt.
 // Placed after the commit (the step refuses a dirty tree) and before anything is sent to origin.
@@ -1735,7 +1735,7 @@ const catchUpMaker = await resolveRepoAnchoredMakerPath("Catch-up", "{{config.ou
 const catchUpScripts = catchUpMaker.ok ? catchUpMaker.path.replace(/\/worktree\.py$/, "") : "";
 const catchUpReply = `${worktreePath}/.git/leafcutter-sync-with-main-reply.json`;
 const catchUpLog = `${worktreePath}/.git/leafcutter-sync-with-main.log`;
-const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", worktree_path: worktreePath, branch, ac_ids: acIds, classification: "halt", knowledge_routing: knowledgeRouting, ...parentFields, ...extra });
+const catchUpHalt = (message, extra) => ({ status: "blocked", message, failing_phase: "catch-up", classification: "halt", ...committedFields, ...extra });
 const catchUpRun = catchUpMaker.ok ? shellStepReply(await shellStepDispatch(
   `python3 ${makerQuote(catchUpScripts + "/sync_with_main.py")} --workspace ${makerQuote(worktreePath)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`,
   "catch-up-step", "Catch-up"), "the catch-up step") : catchUpMaker;
@@ -1836,11 +1836,7 @@ if (!prResult || prResult.status !== "ok") {
       `Branch ${branch} is ready — open the PR manually. ` +
       `Detail: ${JSON.stringify(prResult)}`,
     failing_phase: "pull-request",
-    worktree_path: worktreePath,
-    branch,
-    ac_ids: acIds,
-    knowledge_routing: knowledgeRouting,
-    ...parentFields,
+    ...committedFields,
   };
 }
 
@@ -1862,15 +1858,11 @@ return {
     `${acIds.length} AC(s) in dependency order, gates green (red-baseline, ` +
     `green+coverage, review), committed on ${branch}, PR opened.`,
   target_ac: targetAc,
-  worktree_path: worktreePath,
-  branch,
-  ac_ids: acIds,
   tests_written: (testWriterResult && testWriterResult.tests_written) || [],
   files_modified: (coderResult && coderResult.files_modified) || [],
   review_medium_findings: reviewMediumFindings,
   review_low_suppressed_count: reviewLowSuppressedCount,
-  knowledge_routing: knowledgeRouting,
-  ...parentFields,
+  ...committedFields,
   wrong_version_outcome: wvVerdict.outcome === undefined ? null : wvVerdict.outcome,
   changelog_required: changelogRequired,
   changelog_entry_path:

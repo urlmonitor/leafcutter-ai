@@ -144,8 +144,8 @@ reaches `main` in the same pull request as its last child.
 
 - A result that reaches the commit lists `closed_parents` and `open_parents` (with
   each `reason`); `null` means the commit step did not report them.
-- An open parent, or an error while closing, does not fail the run. The result does
-  not carry that error: if a parent is in neither list,
+- An open parent or closing error does not fail the run; the result has the error
+  as `parents_error`. If a parent is in neither list,
   [check for closable parents](done-proof-enforcement.md#closing-finished-parents).
 - A run that releases its claims before the commit puts closed parents back. Check
   any named in `unrestored_parents`, and follow `restore_error` if set.
