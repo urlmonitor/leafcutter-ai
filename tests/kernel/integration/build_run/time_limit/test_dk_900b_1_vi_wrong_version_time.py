@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import subprocess
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -21,7 +21,7 @@ STDIN = '{"changes": []}'
 
 
 def _env(folder: Path) -> RunEnv:
-    return RunEnv(run_id="gr-build-test", install_root=folder, store=None, run_dir=folder)
+    return RunEnv(run_id="gr-build-test", install_root=folder, store=cast(Any, None), run_dir=folder)
 
 
 @pytest.fixture
