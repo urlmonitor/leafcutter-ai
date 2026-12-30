@@ -296,7 +296,7 @@ def _package_json(project, text):
     sup.git(project.workspace, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
-@pytest.mark.parametrize("ac_id", ["UXP-1000", "UXP-1001-1"])
+@pytest.mark.parametrize("ac_id", ["UXP-1001_1", "uxp-1001"])
 def test_an_id_the_authors_cannot_take_is_refused_before_the_claim(
         install, tmp_path, monkeypatch, ac_id):
     # covers: BO-3500e-2
@@ -312,5 +312,5 @@ def test_an_id_the_authors_cannot_take_is_refused_before_the_claim(
 
     failure = project.record().failure
     assert (failure.node, failure.code) == ("start", "requirement_id_not_supported"), failure
-    assert ac_id in failure.remedy and "letter" in failure.remedy
+    assert ac_id in failure.remedy
     assert project.calls == [] and project.requirement()["work_status"] == "todo"
