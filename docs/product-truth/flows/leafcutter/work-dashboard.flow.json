@@ -342,8 +342,8 @@
         "workflow_run/queue_position: integer|null (required)",
         "workflow_run/started_via: null|string (required)"
       ],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-30",
+      "impl_status": "in_progress"
     },
     {
       "id": "roll-up-status",
@@ -5550,8 +5550,8 @@
       },
       "consumes": [],
       "produces": [],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-30",
+      "impl_status": "done"
     },
     {
       "id": "no-priority",
@@ -5878,8 +5878,8 @@
         "workflow_run/controls/resume/enabled: boolean (required)"
       ],
       "produces": [],
-      "impl_asof": "2026-12-22",
-      "impl_status": "not_started"
+      "impl_asof": "2026-12-30",
+      "impl_status": "in_progress"
     },
     {
       "id": "failed-part",
@@ -10166,10 +10166,10 @@
     }
   ],
   "impl_summary": {
-    "done": 3,
-    "in_progress": 5,
-    "not_started": 40,
+    "done": 4,
+    "in_progress": 7,
+    "not_started": 37,
     "total": 48,
-    "asof": "2026-12-28"
+    "asof": "2026-12-30"
   }
 }
