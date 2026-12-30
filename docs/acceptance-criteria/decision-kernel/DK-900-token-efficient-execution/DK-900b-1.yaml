@@ -150,6 +150,7 @@ covered_by:
   - DK-900b-1-iii
   - DK-900b-1-iv
   - DK-900b-1-v
+  - DK-900b-1-vi
 implemented_by: []
 change_target: code
 risk_surface: cost
