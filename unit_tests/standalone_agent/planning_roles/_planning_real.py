@@ -14,6 +14,7 @@ import shutil
 
 import yaml
 
+from unit_tests.standalone_agent.planning_roles import _planning_checks as checks
 from unit_tests.standalone_agent.planning_roles import _planning_run as run
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
 
@@ -196,4 +197,5 @@ def shop_call(deployed: Path, ws: Path, role: str, files: dict[str, str], monkey
               **kwargs):
     """One run over the plant-shop consumer with ``files`` as the answer."""
     inputs = kwargs.pop("inputs", None) or shop_inputs(ws, role)
-    return call(deployed, ws, role, inputs, files_reply(files), monkeypatch, capsys, **kwargs)
+    answer = checks.reply_text(ws, role, ({"files": list(files)}, files))
+    return call(deployed, ws, role, inputs, answer, monkeypatch, capsys, **kwargs)

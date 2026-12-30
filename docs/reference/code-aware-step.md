@@ -4,7 +4,7 @@ description: "Lookup reference for the code-aware test design step: the determin
 type: reference
 status: active
 created: 2026-10-14
-last_updated: 2026-10-14
+last_updated: 2026-12-30
 components:
   - ac_store
   - ac_driven_dev
@@ -70,6 +70,17 @@ stdout is exactly one JSON document; every path is repo-root-relative POSIX with
 ### Determinism and failure
 
 Two runs on the same batch and tree give byte-identical stdout: LF only, sorted keys, records sorted by id, lists sorted by path, no timestamps. Any error (an unknown id, an unreadable record, a bad flag) prints nothing on stdout, a message on stderr, and exits non-zero (`1` failure, `2` usage). The workflow treats "no report" as batch failure and does not dispatch the agent.
+
+---
+
+## How the design reaches the record
+
+| Route | The agent answers with | Who writes the record |
+|---|---|---|
+| `plan-feature.js` | field-targeted edits of the record files | the agent |
+| planning run (`leafcutter run plan-feature`) and standalone run | the contents of its fields as structured data, for every handed record | code (`kernel/standalone_agent/families/planning/design_fields/`) |
+
+In a planning run the answer holds, per record id, `test_spec`, `test_design_opened_files`, `file_findings` without `decision`, `file_findings_opened_files` and, for a record that awaits its reference file, `reference_file_path`. The form of the entries is taken from `config/ac_store_schema.json`. Code sets `test_design_authorship` with the date, keeps every finding the technical planner decided (a different verdict in the answer is logged, not stored), clears `hold_reason` when the reference file is filled, sets only that one value in `it_requirements` and leaves every other byte of the record as it is. A remark on or indented below a field of this step goes when the field is replaced. A record whose layout cannot be edited in place is written anew from its data. Every new text is read back first; one that would say something else is refused. An answer of another form, or one that leaves out, adds or repeats a record, is refused and asked for once more; a missing record is never filled in.
 
 ---
 

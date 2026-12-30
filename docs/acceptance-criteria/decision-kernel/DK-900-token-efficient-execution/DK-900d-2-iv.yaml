@@ -1,0 +1,424 @@
+id: DK-900d-2-iv
+title: A planning run gives refused drafts back to their author by itself, at most two times per stage
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run in which the check after an author step refuses the drafts,
+  When the run goes on,
+  Then the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage,
+  And after those two times the run stops as before, and each leafcutter resume then asks the author once more,
+  And every refused attempt is recorded with its findings,
+  And a person's text and the draft handed back with it reach the author again at every attempt,
+  And the count survives a restart of the process,
+  And only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not,
+  And an it-po or test designer whose answer leaves out or adds records is told the missing and the added ones apart and to return the whole handed set, and both are told so with the first call,
+  And an author whose record is no readable YAML is told the line, the column and the problem, for an open quote or bracket where it begins, without the record being repeated.
+depends_on:
+  - DK-900d-2
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1-i.yaml
+    relationship: related
+    status: exists
+    relevance: Plans configurable repair rounds with a failure gate after them. This record is the small first version of the rounds, without setting and gate.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vii.yaml
+    relationship: related
+    status: exists
+    relevance: An answer refused before the check step is asked for once more; the whole-set refusal travels that way.
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: describes
+    status: exists
+    relevance: What a person does when a planning run stops.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/planning/drive.py
+    state: existing
+  - path: kernel/graphs/planning/checks/scripts.py
+    state: existing
+  - path: scripts/ac_store/requirement_rule_check.py
+    state: existing
+  - path: scripts/ac_store/_rc_report.py
+    state: existing
+  - path: scripts/ac_store/_rc_records.py
+    state: existing
+  - path: scripts/ac_store/_rc_declared.py
+    state: existing
+  - path: kernel/graphs/planning/state.py
+    state: existing
+  - path: kernel/graphs/plan_feature.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/handoff.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/guard.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    state: existing
+it_requirements:
+  - 'drive.py: the loop stands around the graph, not in it. No node and no edge is added: the route fingerprint of a waiting run
+    would no longer match and resume would refuse it.'
+  - 'drive._VERDICTS names the codes that are a verdict on the draft: rule_check_failed, product_truth_invalid,
+    tree_limit_exceeded, proposes_stored_id, analyst_takes_one_parent. Every other code of a check_<stage> node is no verdict.
+    One predicate serves the loop and leafcutter resume.'
+  - 'An exit code does not tell a refused draft from a broken script. The validator states a verdict in FAIL lines with exit code 1, the
+    generator never does. The rule check states it in a finding on a record; a finding on its own source or on git, one with
+    detail kind check-error (a crashed rule, a damaged surface map, a file the system does not
+    hand out) and a report without a finding are rule_check_unanswered.'
+  - 'The count stands in the checkpoint as given_back, per stage, written in the same update as the next attempt. A key that is
+    absent counts as zero, so runs started before this go on. leafcutter resume does not count.'
+  - 'A refused attempt is a failed step run of check_<stage> with output {code, findings, author_attempt}.'
+  - 'handoff.set_refusal is the one text about an incomplete set, used by the it-po and the test designer. Code never adds a
+    missing record: a skipped record would look finished.'
+  - 'guard.reply_yaml: the refusal names the place and at most 30 characters on either side of it, because the refused answer
+    is not sent again.'
+test_intent:
+  - clause: the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage
+    needs_test: true
+    reason: In gr-plan-44367959 a person had to type leafcutter resume for each of two errors the author could repair.
+  - clause: after those two times the run stops as before, and each leafcutter resume then asks the author once more
+    needs_test: true
+    reason: Without a limit a draft that never passes costs calls without end.
+  - clause: every refused attempt is recorded with its findings
+    needs_test: true
+    reason: A repaired error would otherwise leave no trace.
+  - clause: a person's text and the draft handed back with it reach the author again at every attempt
+    needs_test: true
+    reason: The author would answer the check and forget what the person asked for.
+  - clause: the count survives a restart of the process
+    needs_test: true
+    reason: A count in memory starts at zero after every restart and pays again.
+  - clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    needs_test: true
+    reason: Nothing is known to be wrong with the draft, so the call would be paid for nothing. A crashed script used to count as a refusal and its traceback went to the author.
+  - clause: an it-po or test designer whose answer leaves out or adds records is told the missing and the added ones apart and to return the whole handed set, and both are told so with the first call
+    needs_test: true
+    reason: In gr-plan-81825066 the it-po returned one of five records, was told only the four other names and then returned just those four.
+  - clause: an author whose record is no readable YAML is told the line, the column and the problem, for an open quote or bracket where it begins, without the record being repeated
+    needs_test: true
+    reason: gr-plan-15436938 stopped at author_itpo; the author was told only "ScannerError" for a colon in column 480 of a copied clause.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen on 2026-12-30: gr-plan-44367959 stopped at check_itpo (a declared file belongs to another agent) and at
+  check_test_design (two declared files without a finding); gr-plan-81825066 stopped at author_itpo after two answers with
+  different parts of the handed set.
+
+  gr-plan-15436938 (the same day) stopped at author_itpo three times: unreadable YAML, and a stored field changed while copying
+  the whole record. Naming the place helps with the first; the it-po still writes whole records, as DK-900d-2-v covers the test
+  designer only.
+
+  SMALL FIRST VERSION. DK-900d-1-i (approved, not built) plans a setting for the number of rounds and a gate after them; it can
+  build on this loop and replace the fixed two.
+test_spec:
+  - name: test_the_real_rule_check_gives_a_bad_draft_back_and_the_run_reaches_its_gate
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Start and drive a whole run with the scripted provider; the first product-owner draft breaks the real rule check, the second is good. The run waits at the gate of po and nobody resumed it.
+    proves_clause: the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - revert the fix
+      - ask the author again without the findings
+  - name: test_every_author_stage_gets_its_findings_back
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For mock data, product owner, business analyst, it-po and test designer the check refuses one draft; the author's second goal holds the finding and the run waits at the gate.
+    proves_clause: the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - give back only the drafts of one stage
+  - name: test_the_count_is_kept_per_stage
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Two refusals at po and two at ba; the run waits at the gate of ba.
+    proves_clause: the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - count over the whole run instead of per stage
+  - name: test_the_run_stops_after_two_times_and_resume_asks_once_more
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Four refusals in a row. Three author calls, then failed at check_po and restartable; one resume makes one more call and fails, the next one reaches the gate.
+    proves_clause: after those two times the run stops as before, and each leafcutter resume then asks the author once more
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - drop the limit
+      - give a draft back three times
+      - start the count anew with every resume
+  - name: test_every_refused_attempt_is_recorded_with_its_findings
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: Three refusals; the run folder holds three failed step runs of check_po, each with its own findings and the author's attempt.
+    proves_clause: every refused attempt is recorded with its findings
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - record only the last refusal
+  - name: test_a_persons_text_and_the_handed_back_draft_reach_every_attempt
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: A person hands the po drafts back with a text, then two revisions are refused; all three revising goals hold the text and the drafts.
+    proves_clause: a person's text and the draft handed back with it reach the author again at every attempt
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/edit/test_dk_900d_3_revision_prompt.py
+    must_catch:
+      - clear the feedback when a draft is given back
+  - name: test_the_count_survives_a_process_that_dies
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The process dies while the author is asked again; continue_planning_run then gives the draft back only once more.
+    proves_clause: the count survives a restart of the process
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - keep the count in memory
+  - name: test_a_check_that_could_not_answer_costs_no_author_call
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The check ends as rule_check_unanswered or tree_limit_check_failed; the run fails with that code after one author call.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - give every failed check back
+  - name: test_a_cancelled_run_asks_no_author_again
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The run is cancelled while the check runs; no further author call is made.
+    proves_clause: the run itself gives the findings to that author and checks the new drafts, in every author stage and at most two times per stage
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/answer/test_dk_900f_2_iii_reports.py
+  - name: test_a_missing_record_is_named_as_missing_and_the_whole_set_is_wanted
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_iv/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: For it-po and test designer an answer without one record is refused; the refusal names it as missing, lists all handed names for the next answer and says nothing of splitting.
+    proves_clause: an it-po or test designer whose answer leaves out or adds records is told the missing and the added ones apart and to return the whole handed set, and both are told so with the first call
+    code_file: kernel/standalone_agent/families/planning/handoff.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+      - fill a missing record in from the store
+      - name only the missing records for the next answer
+  - name: test_an_extra_record_is_named_as_extra_with_the_word_on_splitting
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_iv/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The same with one added record; the refusal names it as extra, says that splitting is not supported and does not list it for the next answer.
+    proves_clause: an it-po or test designer whose answer leaves out or adds records is told the missing and the added ones apart and to return the whole handed set, and both are told so with the first call
+    code_file: kernel/standalone_agent/families/planning/handoff.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+  - name: test_the_first_call_already_asks_for_records_left_unchanged
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_iv/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The system text of the first call of both roles says that every handed record is returned and that an answer that leaves one out is refused.
+    proves_clause: an it-po or test designer whose answer leaves out or adds records is told the missing and the added ones apart and to return the whole handed set, and both are told so with the first call
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - leave the note out of the live call
+  - name: test_unreadable_yaml_is_refused_with_line_column_and_problem
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_iv/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: An it-po record with an unquoted colon far into a long line, an open quote and an open brace; the refusal names line, column and problem, stays under 400 characters and repeats neither the start of the line nor other fields.
+    proves_clause: an author whose record is no readable YAML is told the line, the column and the problem, for an open quote or bracket where it begins, without the record being repeated
+    code_file: kernel/standalone_agent/families/planning/guard.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+      - repeat the whole line
+  - name: test_an_it_po_with_unreadable_yaml_is_told_the_place_in_the_same_run
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: In a whole run the it-po's first answer over a stubbed claude is unreadable; the second call holds the place and the run waits at the gate.
+    proves_clause: an author whose record is no readable YAML is told the line, the column and the problem, for an open quote or bracket where it begins, without the record being repeated
+    code_file: kernel/standalone_agent/families/planning/guard.py
+    convention_test_file: tests/kernel/integration/planning_run/asked_again/test_dk_900b_2_vii_content_asked_again.py
+    must_catch:
+      - revert the fix
+  - name: test_a_truth_script_that_breaks_costs_no_author_call
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The project's generator or validator really crashes, or the validator reports INCOMPLETE; one author call and product_truth_check_unanswered.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/checks/scripts.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - take every exit code as a refusal
+  - name: test_a_finding_of_the_validator_goes_back_without_a_local_path
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: A validator prints a FAIL line with whole paths and then crashes; the author gets the finding, no path of the machine and no traceback.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/checks/scripts.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - send the words of the script unchanged
+  - name: test_a_rule_that_crashes_on_a_record_costs_no_author_call
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: The real rule check runs with one more rule that raises; the run stops as rule_check_unanswered after one author call.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/checks/scripts.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - take a crashed rule for a finding on the record
+  - name: test_a_rule_source_that_cannot_be_read_costs_no_author_call
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: docs/components.json is damaged; the run stops as rule_check_unanswered after one author call.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/checks/scripts.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - take a finding without a record for a verdict
+  - name: test_only_a_named_verdict_is_given_back
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Each verdict code is given back; product_truth_generate_failed and a code nobody named are not.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - give back only rule_check_failed
+      - give every failed check back
+  - name: test_the_count_and_the_new_attempt_are_one_checkpoint
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: No checkpoint of a run with two give-backs holds the new attempt without its count.
+    proves_clause: the count survives a restart of the process
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - write the count after the attempt
+  - name: test_a_later_stage_is_recorded_from_its_first_attempt
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: After two refusals at po the first refusal at ba is recorded as attempt 1.
+    proves_clause: every refused attempt is recorded with its findings
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - take the attempt of an earlier stage
+  - name: test_the_place_is_where_the_author_has_to_repair
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_iv/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'A control character, an impossible date, an unknown tag, an alias, an open quote and an open bracket; each refusal names the line and column to repair.'
+    proves_clause: an author whose record is no readable YAML is told the line, the column and the problem, for an open quote or bracket where it begins, without the record being repeated
+    code_file: kernel/standalone_agent/families/planning/guard.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - name the end of the file for an open quote
+  - name: test_a_damaged_surface_map_costs_no_author_call
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: The real rule check cannot read its surface map and says so on every record; the run stops as rule_check_unanswered after one it-po call.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: scripts/ac_store/_rc_declared.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+    must_catch:
+      - report the damaged map without its mark
+  - name: test_a_new_run_starts_beside_the_failed_one_that_cannot_be_cancelled
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: With the real commands and processes a check breaks for good; cancel is refused, resume asks no author, and a new run of the same request in the same workspace reaches its gate.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: kernel/graphs/planning/drive.py
+    convention_test_file: tests/kernel/integration/planning_run/review/test_review_redraft.py
+  - name: test_a_record_file_that_cannot_be_opened_is_a_check_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A file the system does not hand out is marked check-error, broken YAML is not.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: scripts/ac_store/_rc_records.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500a_3_i.py
+    must_catch:
+      - report both alike
+  - name: test_a_repair_the_system_refuses_is_a_check_error
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A repair refused by the system is marked check-error, one refused for the layout is not.
+    proves_clause: only a verdict on the draft is given to an author, without a traceback or a local path, and a check that broke or could not give an answer is not
+    code_file: scripts/ac_store/requirement_rule_check.py
+    convention_test_file: unit_tests/ac_store/test_acd_2500a_3_i.py
+    must_catch:
+      - report both alike

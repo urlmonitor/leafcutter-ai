@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -166,7 +167,7 @@ def test_route_writes_no_second_row_for_a_recorded_call(
         from kernel.graphs.planning import drive
         from kernel.graphs.planning.request import StageStop
         from kernel.graphs.planning.state import RunEnv
-        record_failure = drive._fail
+        record_failure = partial(drive._fail, values={})
     stop = StageStop("implement", kind="provider_unavailable", code="provider_unavailable",
                      remedy="timed out")
     stop.__cause__ = cause

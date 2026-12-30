@@ -31,13 +31,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from _rc_report import DISPOSITION_FAILED, FAMILY_RECORD_READABLE, Finding
+from _rc_report import CHECK_ERROR, DISPOSITION_FAILED, FAMILY_RECORD_READABLE, Finding
 
 _REGISTRY_FILE = "index.yaml"
 _SUFFIXES = (".yaml", ".yml")
@@ -100,7 +100,10 @@ def load_one(path: Path, repo_root: Path) -> Record | Finding:
             path, repo_root, f"record could not be read: YAML syntax error ({problem})",
             mark.line + 1 if mark is not None else None,
         )
-    except (OSError, UnicodeDecodeError) as exc:
+    except OSError as exc:
+        found = _unreadable(path, repo_root, f"record could not be read: {exc}", None)
+        return replace(found, detail=CHECK_ERROR)
+    except UnicodeDecodeError as exc:
         return _unreadable(path, repo_root, f"record could not be read: {exc}", None)
     if not isinstance(data, dict) or not data.get("id"):
         return _unreadable(path, repo_root, "record could not be read: not a requirement record (no top-level id)", None)

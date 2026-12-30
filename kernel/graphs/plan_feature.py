@@ -146,7 +146,8 @@ def continue_planning_run(run_id: str, *, install_root: Path) -> PlanningOutcome
     before its status was written is settled: at a gate it waits there again.
 
     After a draft failed its content check, the step repeated is its author: one new attempt per
-    call, with the findings in its goal and a usage record of its own.
+    call, with the findings in its goal and a usage record of its own. The run has then already
+    asked the author again as often as it does by itself (drive.GIVE_BACKS).
 
     Args:
         run_id: A run with a checkpoint, failed and restartable, or still "running" while no
@@ -232,4 +233,5 @@ def read_planning_state(run_id: str, *, install_root: Path) -> Mapping[str, Any]
 # - 2026-12-26 [python-coder]: A start records the route fingerprint. (#DK-900f-2)
 # - 2026-12-27 [python-coder]: A run cancelled meanwhile is refused. (#DK-900f-2-iii)
 # - 2026-12-27 [python-coder]: A start records its workspace. (#BO-4600f-3)
+# - 2026-12-30 [python-coder]: Says when continuing asks the author again. (#DK-900d-2-iv)
 # ====================================================================

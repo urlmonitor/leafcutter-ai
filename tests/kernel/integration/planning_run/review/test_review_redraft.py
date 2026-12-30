@@ -29,6 +29,7 @@ def test_a_draft_that_failed_its_check_is_drafted_again_once_per_call(project, m
     findings = project.record().failure.remedy
     assert project.record().failure.node == "check_po"
     roles = project.roles()
+    assert roles[-3:] == ["product-owner"] * 3, "the run itself gave the draft back twice"
 
     assert _continue(project).status == "failed", "the same bad draft again"
     assert project.roles() == [*roles, "product-owner"]
@@ -39,10 +40,10 @@ def test_a_draft_that_failed_its_check_is_drafted_again_once_per_call(project, m
     assert (outcome.status, outcome.gate.stage) == ("waiting_human", "po")
     assert project.roles() == [*roles, "product-owner", "product-owner"]
     assert findings[:200] in project.calls[-1]["goal"]
-    assert findings[:200] not in project.calls[len(roles) - 1]["goal"], "the first attempt"
+    assert findings[:200] not in project.calls[len(roles) - 3]["goal"], "the first attempt"
     authored = [step for step in project.steps() if step.node_id == "author_po"]
-    assert [step.requested_attempt for step in authored] == [1, 2, 3]
-    assert len({step.id for step in authored}) == 3
+    assert [step.requested_attempt for step in authored] == [1, 2, 3, 4, 5]
+    assert len({step.id for step in authored}) == 5
     assert outcome.usage_total["calls"] == len(project.roles())
     assert project.model_steps().count("author_mockdata") == 1
 

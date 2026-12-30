@@ -22,7 +22,7 @@ FILE_ROLES = [*st.TRUTH_ROLES, *st.RECORD_ROLES]
 def _ready(deployed, tmp_path, role, monkeypatch, capsys):
     """A workspace where ``role`` has just completed once; returns it with the call log."""
     workspace = st.build_workspace(tmp_path, role)
-    calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
     calls.clear()
     return workspace, calls
@@ -72,7 +72,7 @@ def test_rights_revoked_during_the_provider_call_stop_publication(
             data["roles"][role]["tools"] = "Skill"
             catalog.write_text(json.dumps(data), encoding="utf-8", newline="\n")
 
-        calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)),
+        calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role),
                                 during=revoke)
         code, receipt = run.cli_run(deployed, workspace, role, monkeypatch, capsys,
                                     output="results-no")
@@ -134,7 +134,8 @@ def test_aliased_or_escaping_proposal_name_is_refused(
     first = next(iter(contents))
     for name in _bad_names(role):
         renamed = {name if key == first else key: text for key, text in contents.items()}
-        calls = run.fake_claude(monkeypatch, run.reply({"files": list(renamed)}, renamed))
+        calls = run.fake_claude(
+            monkeypatch, checks.reply_text(workspace, role, ({"files": list(renamed)}, renamed)))
         folders = run.folders(workspace)
         code, receipt = run.cli_run(deployed, workspace, role, monkeypatch, capsys,
                                     output="results-no")

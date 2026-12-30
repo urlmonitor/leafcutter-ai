@@ -78,6 +78,7 @@ def test_a_refused_revision_is_drafted_again_with_the_feedback_and_the_draft(
         project, monkeypatch):
     # covers: DK-900d-3
     # angle: failure
+    """The run gives the refused revision back by itself (DK-900d-2-iv)."""
     from kernel.graphs.planning.checks import step
     from kernel.graphs.planning.request import StageStop
 
@@ -86,13 +87,11 @@ def test_a_refused_revision_is_drafted_again_with_the_feedback_and_the_draft(
 
     def refuse_once(env: Any, root: Any, stage: str, node: str) -> None:
         monkeypatch.setattr(step.scripts, "check_rules", real)
-        raise StageStop(node, kind="check_failed", code="made_up", remedy="FINDING-MARK")
+        raise StageStop(node, kind="check_failed", code="rule_check_failed", remedy="FINDING-MARK")
 
     monkeypatch.setattr(step.scripts, "check_rules", refuse_once)
-    stopped = _hand_back(project, first, "edit")
-    assert stopped.status == "failed", stopped.status
 
-    again = sup.graph().continue_planning_run(first.run_id, install_root=project.install)
+    again = _hand_back(project, first, "edit")
 
     assert (again.status, again.gate and again.gate.stage) == ("waiting_human", "po")
     goal = project.calls[-1]["goal"]

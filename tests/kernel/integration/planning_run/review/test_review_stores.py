@@ -100,7 +100,11 @@ def test_a_failed_check_leaves_a_persons_edits_alone(project, monkeypatch):
 
     outcome = sup.answer(project, outcome)
 
-    assert project.record().failure.code == "rule_check_failed"
+    # The author asked again reads the store, now with the person's unfinished file, and stops.
+    assert outcome.status == "failed"
+    assert "rule_check_failed" in [
+        step.output["code"] for step in project.steps()
+        if step.node_id == "check_po" and step.outcome == "failed"]
     assert "two hours" in record.read_text(encoding="utf-8") and new.exists()
     assert not (project.store().run_dir(sup.RUN_ID) / "t").exists(), "removed on failure too"
 

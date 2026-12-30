@@ -4,12 +4,16 @@ GOAL: Run the store's own generator, validator, rule check and tree limits and t
     findings into a failed check.
 BUSINESS CONTEXT: DK-900d-1. The rules stay where the repository keeps them.
 ARCHITECTURE: Each runs as its own process on the root it is given. DK-900d-1-i replaces
-    `failed` by a repair round and a failure gate.
+    `failed` by a repair round and a failure gate. An exit code alone never says whether the
+    draft was refused or the script broke, so only findings a script states count as a verdict:
+    the validator's FAIL lines and the rule check's findings on a record. What is a verdict goes
+    to an author and loses every local path; the rest is for a person and keeps them.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 from kernel.graphs import runtime
@@ -22,6 +26,12 @@ VALIDATOR = f"{workspace.TRUTH_ROOT}/scripts/validate_product_truth.py"
 _RULE_CHECK = "scripts/ac_store/requirement_rule_check.py"
 _HOOKS = "scripts/commit_guardian"
 _WORDS = 1500
+#: The exit code of a truth script that has checked and refuses.
+_REFUSED = 1
+#: Absolute paths of this machine outside the checked folder; the last part stays readable.
+_LOCAL = re.compile(
+    r"(?:\b[A-Za-z]:[\\/]+|(?<![\w./])/(?:home|Users|root|tmp|var|opt|usr|mnt|private)/)"
+    r"(?:[^\s'\";,|<>\\/]+[\\/]+)*")
 
 
 def failed(node: str, code: str, remedy: str, answer: str) -> StageStop:
@@ -30,8 +40,22 @@ def failed(node: str, code: str, remedy: str, answer: str) -> StageStop:
                      step_answer=answer)
 
 
+def _for_the_author(words: str, root: Path) -> str:
+    """The words of a verdict without a path of this machine; paths below ``root`` get relative."""
+    for folder in (root, Path.home()):
+        for spelled in (str(folder).replace("\\", "\\\\"), str(folder), folder.as_posix()):
+            words = re.sub(re.escape(spelled) + r"[\\/]*", "", words)
+    return _LOCAL.sub("", words)
+
+
 def run_truth_script(root: Path, node: str, relative: str, code: str) -> None:
-    """Run one of the store's own product-truth scripts, where the project has it."""
+    """Run one of the store's own product-truth scripts, where the project has it.
+
+    Raises:
+        StageStop: With ``code`` when the script states findings. The generator states none, so
+            its failure, every other one without a FAIL line and every exit code but 1 (2 says
+            that the script cannot run) is ``product_truth_check_unanswered``.
+    """
     script = root / relative
     if not script.is_file():
         return
@@ -39,8 +63,23 @@ def run_truth_script(root: Path, node: str, relative: str, code: str) -> None:
     if answer.exit_code != 0:
         output = answer.stdout + answer.stderr
         found = [line for line in output.splitlines() if line.startswith("FAIL")]
-        words = "; ".join(found) or output.strip()[-600:]
-        raise failed(node, code, f"{script.name} failed: {words}", output)
+        if found and answer.exit_code == _REFUSED:
+            words = _for_the_author("; ".join(found), root)
+            raise failed(node, code, f"{script.name} failed: {words}", output)
+        raise failed(node, "product_truth_check_unanswered",
+                     f"{script.name} gave no answer: {output.strip()[-600:]}", output)
+
+
+def _judges_a_record(finding: dict[str, Any]) -> bool:
+    """True for a finding on a record; false when the check says that it could not judge.
+
+    The rule check reports both as failed: an unreadable schema or a git failure names no record,
+    and a rule that crashed on one is marked check-error.
+    """
+    detail = finding.get("detail")
+    if isinstance(detail, dict) and detail.get("kind") == "check-error":
+        return False
+    return bool(finding.get("record_id")) or str(finding.get("file")).endswith((".yaml", ".yml"))
 
 
 def check_rules(env: RunEnv, root: Path, rule_stage: str, node: str) -> None:
@@ -53,15 +92,16 @@ def check_rules(env: RunEnv, root: Path, rule_stage: str, node: str) -> None:
     if (answer.exit_code == 0 and report.get("verdict") == "passed"
             and report.get("records_checked", 0) > 0):
         return
-    if not report:  # the check itself broke: nothing is wrong with the draft that we know of
-        raise failed(node, "rule_check_unanswered",
-                     f"the AC store check gave no answer: {answer.stderr.strip()[-600:]}",
-                     answer.stdout or answer.stderr)
+    blocking = [item for item in report.get("findings", [])
+                if item.get("disposition") in ("failed", "needs a decision")]
+    unjudged = [item for item in blocking if not _judges_a_record(item)]
     findings = "; ".join(f"{item.get('file')}: {item.get('message')}"
-                         for item in report.get("findings", [])
-                         if item.get("disposition") in ("failed", "needs a decision"))
+                         for item in unjudged or blocking)
+    if unjudged or not blocking:  # the check itself broke: no new draft would pass it
+        raise failed(node, "rule_check_unanswered", "the AC store check gave no answer: "
+                     f"{findings or answer.stderr.strip()[-600:]}", answer.stdout or answer.stderr)
     raise failed(node, "rule_check_failed",
-                 f"the AC store check failed: {findings or answer.stderr.strip()[-600:]}",
+                 f"the AC store check failed: {_for_the_author(findings, root)}",
                  answer.stdout or answer.stderr)
 
 
@@ -91,4 +131,6 @@ def check_limits(env: RunEnv, root: Path, ids: list[str], node: str) -> None:
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-25 [python-coder]: Moved out of the check step. (#DK-900d-1)
+# - 2026-12-30 [python-coder]: A script that broke is told apart from a refused draft, and a
+#   verdict names no local path. (#DK-900d-2-iv)
 # ====================================================================

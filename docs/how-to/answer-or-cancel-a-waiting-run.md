@@ -94,6 +94,31 @@ your text is kept.
 The covered gate takes no `edit`. A question asked before these choices existed keeps the choices
 it was asked with; the run's later gates offer `edit`.
 
+## When a check refuses a draft
+
+After an author step the run checks the drafts. When the check refuses them, the run gives the
+findings back to the author by itself, at most two times per stage. You are not asked and have
+nothing to do. Your text of an `edit` or `redraft` and the drafts go along each time. Each of these
+is a paid model call and counts in the run's usage; the refused attempts stand with their findings
+in the run folder, as failed runs of the step `check_<stage>`.
+
+If the third draft of a stage is refused too, the run stops as `failed`, restartable. Read the
+failure first. `leafcutter resume <run-id>` asks the author once more, with the findings, and stops
+again if that draft is refused.
+
+Only a verdict on the draft goes to the author, without the paths of your machine. A check that broke
+or could not give an answer stops the run at once; `resume` repeats the check alone. You see it by the
+code `rule_check_unanswered`, `product_truth_check_unanswered` or `tree_limit_check_failed`. Repair what
+the failure names first, for example a missing package or a damaged `docs/components.json`.
+
+If the draft itself makes the script crash, `resume` ends the same way each time, and a failed run cannot
+be cancelled. Start a new run instead: `leafcutter run plan-feature` with the same request, also in the
+same workspace. It gets its own id, begins with the first step and asks and pays for every stage again.
+The failed run stays in the list; leave it and do not `resume` it any more. The new run does not take
+over what the failed one had already saved: those records stay committed on the branch, and the new run
+can draft the same content a second time under new ids. Take the failed run's stage commits back with
+`git revert` first, or start in a new workspace.
+
 ## If a planning run stops after your answer
 
 | The run shows | What happened | What to do |

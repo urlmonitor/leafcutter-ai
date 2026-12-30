@@ -36,10 +36,23 @@ class Gathering:
     handoff_from: str = ""
 
 
+@dataclass(frozen=True)
+class FieldsForm:
+    """How a role answers that returns the contents of its fields instead of file texts."""
+
+    shape: Callable[[dict[str, Any]], dict[str, Any]]
+    """Takes the admitted schemas by name; answers the shape of the whole reply."""
+    frame: str
+    """The live protocol frame, in place of the one for file texts."""
+    files: Callable[[PlanningCase, Any, dict[str, Any]], dict[str, str]]
+    """Takes the case, the reply and its shape; answers the proposed files or refuses."""
+
+
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-24 21:00 [python-coder]: New module. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: A role may say how its oversized case is made smaller.
 #   (#DK-900b-2)
+# - 2026-12-30 [python-coder]: FieldsForm, an answer of field contents. (#DK-900d-2-v)
 # ====================================================================

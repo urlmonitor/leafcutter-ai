@@ -1,0 +1,306 @@
+id: DK-900d-2-v
+title: The test designer of a planning run answers with the contents of its fields and code writes them into the records
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run at its test design step,
+  When the test designer answers,
+  Then its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text,
+  And code writes these fields into the record files and leaves every other byte of a record as it is, of it_requirements only the reference_file_path being set,
+  And code sets the authorship mark with its date, and every finding the technical planner decided stays with its decision, a different or missing one in the answer being logged,
+  And words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields,
+  And an answer of another form, with a field of another role or without one of the handed records is refused with the place and asked for once more, and nothing is filled in for it,
+  And the role text and the test design step of plan-feature.js stay as they are.
+depends_on:
+  - DK-900d-2
+  - DK-900b-2-vi
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vi.yaml
+    relationship: related
+    status: exists
+    relevance: A live call hands over the shape of the answer.
+  - path: docs/architecture/adrs/ADR-072-code-aware-test-designer-may-read-source.md
+    relationship: related
+    status: exists
+    relevance: The code-aware step and the fields it owns.
+  - path: docs/reference/code-aware-step.md
+    relationship: describes
+    status: exists
+    relevance: What the step writes on both routes.
+  - path: templates/agents/test-designer.md
+    relationship: related
+    status: exists
+    relevance: The role text both routes use; not changed.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/families/planning/design_fields/answer.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    state: to_be_created
+  - path: kernel/standalone_agent/families/planning/design.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/case.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/handoff.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: docs/reference/code-aware-step.md
+    state: existing
+it_requirements:
+  - 'The shape of the answer is built from the installed requirement schema (ac-store): test_spec, test_design_opened_files,
+    file_findings without decision, file_findings_opened_files, optionally reference_file_path, per record id. No second schema file.'
+  - 'The result of the step stays {files, anomalies} against standalone-planning-output, so the graph and the checks after it do
+    not change. The scripted stand-in writes through the same code.'
+  - 'A record whose layout cannot be edited in place is written anew from its data, with a line in the log. Both texts are read
+    back before they are used.'
+  - 'Of a file with a decided finding a new verdict consistent or absent is logged and not stored; a further finding that needs
+    a decision of its own is stored beside the decided one.'
+  - 'What differs from plan-feature.js stands in the frame of this step only; templates/agents/test-designer.md is not touched.'
+test_intent:
+  - clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    needs_test: true
+    reason: 'Six paid calls (4.11 dollars) of gr-plan-44367959 gave no result, among others for the unquoted {verdict: describes, does not implement}.'
+  - clause: code writes these fields into the record files and leaves every other byte of a record as it is, of it_requirements only the reference_file_path being set
+    needs_test: true
+    reason: A reflowed record hides at the gate what was changed.
+  - clause: code sets the authorship mark with its date, and every finding the technical planner decided stays with its decision, a different or missing one in the answer being logged
+    needs_test: true
+    reason: The answer has no place for either, so code has to keep them.
+  - clause: words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields
+    needs_test: true
+    reason: These are the words that broke the YAML.
+  - clause: an answer of another form, with a field of another role or without one of the handed records is refused with the place and asked for once more, and nothing is filled in for it
+    needs_test: true
+    reason: A record that was skipped would look finished.
+  - clause: the role text and the test design step of plan-feature.js stay as they are
+    needs_test: false
+    reason: Neither file is touched; the tests of the old route in unit_tests/ac_driven_dev already hold them.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-plan-44367959 on 2026-12-30: author_test_design was refused six times. The five records of its second attempt are
+  41,083 characters as whole YAML files and 25,161 as the owned fields in JSON, so the answer becomes shorter.
+
+  A remark on or indented below an owned field goes when that field is replaced, because it stood on the old contents. Remarks
+  at the start of a line and all remarks of other fields stay.
+
+  Not solved here: a declared file below docs/product-truth is never sent to the test designer, while the rule check wants a
+  finding on it. Such a record cannot pass this step.
+test_spec:
+  - name: test_the_gate_shows_records_that_differ_only_in_the_designers_fields
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Start and drive a whole run; the test designer's step uses a stubbed claude that answers with fields. The run waits at the gate of test_design and every drafted record begins with the stored bytes.
+    proves_clause: code writes these fields into the record files and leaves every other byte of a record as it is, of it_requirements only the reference_file_path being set
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/asked_again/test_dk_900b_2_vii_content_asked_again.py
+    must_catch:
+      - revert the fix
+  - name: test_a_forgotten_finding_goes_back_to_the_designer
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: In a whole run with the real rule check the first answer holds no finding for a declared file; the findings of the check reach the second call.
+    proves_clause: an answer of another form, with a field of another role or without one of the handed records is refused with the place and asked for once more, and nothing is filled in for it
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/asked_again/test_dk_900b_2_vii_content_asked_again.py
+    must_catch:
+      - store no field when the findings are empty
+  - name: test_every_other_byte_of_the_record_stays
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: A record with comments, odd quotes and a folded text, with LF and with CRLF, with and without earlier values of the fields; the published file without the owned fields equals the stored one without them.
+    proves_clause: code writes these fields into the record files and leaves every other byte of a record as it is, of it_requirements only the reference_file_path being set
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - load the record and dump it whole
+      - write LF into a record with CRLF
+      - replace a field up to the next one with the remarks between them
+  - name: test_the_call_asks_for_fields_and_not_for_file_texts
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The --json-schema of the call holds records and anomalies, per record only the owned fields and no decision; the frame says never to return YAML.
+    proves_clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+  - name: test_code_sets_the_authorship_mark_and_the_day
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The published record carries step test-designer and today's date although the answer holds neither.
+    proves_clause: code sets the authorship mark with its date, and every finding the technical planner decided stays with its decision, a different or missing one in the answer being logged
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+  - name: test_a_decided_finding_stays_decided
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: The stored record holds a decided finding and the answer gives the same verdict on that file again; the decision is still there.
+    proves_clause: code sets the authorship mark with its date, and every finding the technical planner decided stays with its decision, a different or missing one in the answer being logged
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - drop the decision of a stored finding
+  - name: test_words_that_broke_the_models_own_yaml_arrive_as_they_are
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'A verdict with a comma and a reason, a description and a must_catch name with comma, colon, braces, number sign, quotes and a line break read back unchanged.'
+    proves_clause: words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - revert the fix
+  - name: test_an_answer_of_another_form_is_refused_with_the_place
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: A field of another role, a decision, an unknown verdict, YAML text as test_spec and a record named twice are refused, each by name, and nothing is published.
+    proves_clause: an answer of another form, with a field of another role or without one of the handed records is refused with the place and asked for once more, and nothing is filled in for it
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - take the answer without checking its form
+  - name: test_a_record_left_out_is_asked_for_and_never_filled_in
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: In a whole run the first answer leaves one record out; the second call names it as missing and lists the whole set.
+    proves_clause: an answer of another form, with a field of another role or without one of the handed records is refused with the place and asked for once more, and nothing is filled in for it
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/planning_run/asked_again/test_dk_900b_2_vii_content_asked_again.py
+    must_catch:
+      - fill a missing record in from the store
+  - name: test_every_decided_finding_stays_and_a_difference_is_logged
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'A record holds two decided findings on one file; the answer contradicts them, leaves one or both out, repeats them or adds another. Both stay, their opened file too, and a difference is logged.'
+    proves_clause: code sets the authorship mark with its date, and every finding the technical planner decided stays with its decision, a different or missing one in the answer being logged
+    code_file: kernel/standalone_agent/families/planning/design_fields/answer.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - drop a decided finding the answer does not repeat
+  - name: test_filling_the_reference_file_changes_that_value_alone
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: real_artifact
+    description: it_requirements holds a remark, a flow map and odd spaces, with LF and CRLF; only reference_file_path is added and the marker is cleared, another hold_reason refuses the answer.
+    proves_clause: code writes these fields into the record files and leaves every other byte of a record as it is, of it_requirements only the reference_file_path being set
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - write the whole of it_requirements anew
+      - do not write the reference file
+      - never clear the marker
+      - clear every hold_reason
+  - name: test_the_line_break_that_yaml_loses_arrives
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: A text with U+0085 and U+2028 is read back unchanged, edited in place and written anew.
+    proves_clause: words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - write the text without escapes
+  - name: test_a_field_that_cannot_be_read_back_is_refused_by_name
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: A value that the written text would not return is refused with the field's name.
+    proves_clause: words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - use the record written anew unread
+  - name: test_an_edit_that_would_say_something_else_is_not_used
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: The text says another thing than the caller read; the edited text is not used.
+    proves_clause: words with commas, colons, quotes or line breaks arrive in the record as they were answered, and a record that would not be read back so is refused with the names of the fields
+    code_file: kernel/standalone_agent/families/planning/design_fields/record_text.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - use the edited text unread
+  - name: test_a_draft_handed_back_is_wanted_as_whole_fields_not_as_files
+    target_dir: tests/kernel/integration/planning_run/gives_back/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: A person hands the design back; the second call asks for whole fields and not for whole files.
+    proves_clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    code_file: kernel/standalone_agent/families/planning/authors.py
+    convention_test_file: tests/kernel/integration/planning_run/edit/test_dk_900d_3_revision_prompt.py
+    must_catch:
+      - ask for whole files
+  - name: test_what_the_designer_noted_reaches_the_person
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_2_v/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: An anomaly in the answer is printed with the result.
+    proves_clause: its answer holds only the contents of the fields it owns, as structured data whose form the call hands over, and no YAML text
+    code_file: kernel/standalone_agent/families/planning/authors.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_record_findings.py
+    must_catch:
+      - drop the anomalies

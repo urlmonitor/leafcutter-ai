@@ -99,7 +99,7 @@ def test_handoff_the_store_does_not_bear_out_is_refused_before_any_provider(
     # covers: DK-700a-5-x
     # angle: discrimination
     workspace = st.build_workspace(tmp_path, role)
-    good = run.reply(*checks.good_parts(workspace, role))
+    good = checks.reply_text(workspace, role)
     calls = run.fake_claude(monkeypatch, good)
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
     calls.clear()
@@ -123,7 +123,7 @@ def test_a_role_without_a_handoff_rule_takes_no_handoff(
     # covers: DK-700a-5-x
     # angle: boundary
     workspace = st.build_workspace(tmp_path, role)
-    calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
     calls.clear()
     borrowed = st.handoff(workspace, st.ITPO)
@@ -142,7 +142,7 @@ def test_missing_upstream_result_is_refused_before_any_provider(
     # covers: DK-700a-5-x
     # angle: failure
     workspace = st.build_workspace(tmp_path, role)
-    calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
     calls.clear()
     absent = {"classification": "upstream/absent.json", "mock_data": "plant-shop/absent",
@@ -160,7 +160,7 @@ def test_a_classification_that_does_not_dispatch_the_role_is_refused(
     # covers: DK-700a-5-x
     # angle: failure
     workspace = st.build_workspace(tmp_path, role)
-    calls = run.fake_claude(monkeypatch, run.reply(*checks.good_parts(workspace, role)))
+    calls = run.fake_claude(monkeypatch, checks.reply_text(workspace, role))
     run.assert_completed(*run.cli_run(deployed, workspace, role, monkeypatch, capsys))
     calls.clear()
     nothing = {**st.classification(), "outcome": "none", "dispatch": [], "expected": {

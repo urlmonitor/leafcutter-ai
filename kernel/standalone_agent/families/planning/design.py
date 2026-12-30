@@ -24,9 +24,10 @@ from kernel.standalone_agent.errors import fail_output_rejected
 from kernel.standalone_agent.families.build_paths import is_permitted
 from kernel.standalone_agent.families.planning import guard, handoff, records
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
+from kernel.standalone_agent.families.planning.design_fields import answer as design_answer
 
-_DESIGNER = "test-designer"
-_PENDING = "reference file pending"
+_DESIGNER = design_answer.DESIGNER
+_PENDING = design_answer.PENDING
 _ABSENT = "absent, not to-be-created"
 #: Most characters of source and test files sent to the designer.
 DESIGN_CHARS = 600_000
@@ -125,7 +126,8 @@ def _leave_out(case: PlanningCase) -> PlanningCase | None:
 
 def gather_design(gathering: Gathering) -> PlanningCase:
     """The handed-over records, the checked pre-pass and the files the design may open."""
-    stored = {data["id"]: data for data in handoff.records(gathering)}
+    handed = handoff.stored(gathering)
+    stored = {data["id"]: data for _, data in handed}
     report = handoff.pre_pass_report(gathering, list(stored))
     files, withheld, leavable = _openable(gathering, report, stored)
     planned = {item["path"] for entry in report["records"] for item in entry["declared_files"]
@@ -133,8 +135,9 @@ def gather_design(gathering: Gathering) -> PlanningCase:
     evidence = {"records": list(stored.values()), "pre_pass_report": report, "files": files,
                 "files_not_supplied": withheld, "size_limit_chars": DESIGN_CHARS,
                 "today": date.today().isoformat()}
-    facts = {"records": stored, "opened": set(files), "planned": planned, "report": report,
-             "workspace": gathering.sources.workspace, "leavable": leavable}
+    facts = {"records": stored, "texts": {data["id"]: text for text, data in handed},
+             "opened": set(files), "planned": planned,
+             "report": report, "workspace": gathering.sources.workspace, "leavable": leavable}
     return PlanningCase(evidence, facts, shrink=_leave_out)
 
 
@@ -245,7 +248,7 @@ def check_design(admitted: Any, files: dict[str, str]) -> None:
 def _designed(
     facts: dict[str, Any], data: dict[str, Any], folders: list[str], code: list[str],
 ) -> dict[str, Any]:
-    """One record with a placeholder test per needed clause."""
+    """The answer for one record: a placeholder test per needed clause and no findings."""
     slug = re.sub(r"[^a-z0-9]+", "_", data["id"].lower())
     clauses = [e["clause"] for e in data.get("test_intent", []) if e.get("needs_test")]
     spec = [{
@@ -253,8 +256,13 @@ def _designed(
         "target_dir": (folders or ["unit_tests"])[0] + "/", "angle": "criterion",
         "proves_clause": clause, **({"code_file": code[0]} if code else {}),
     } for number, clause in enumerate(clauses, 1)]
-    return {**data, "test_spec": spec, "test_design_opened_files": sorted(facts["opened"]),
-            "test_design_authorship": {"step": _DESIGNER, "date": date.today().isoformat()}}
+    return {"id": data["id"], "test_spec": spec,
+            "test_design_opened_files": sorted(facts["opened"])}
+
+
+def _undesigned(data: dict[str, Any]) -> dict[str, Any]:
+    """The answer for a record the designer writes nothing for."""
+    return {"id": data["id"], "test_spec": [], "test_design_opened_files": []}
 
 
 def stand_in_design(case: PlanningCase) -> dict[str, str]:
@@ -264,8 +272,8 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
     code = sorted(facts["planned"] | {p for p in opened if "test_" not in p}) or opened
     folders = {entry["id"]: [f["path"] for f in entry["test_dirs"]]
                for entry in facts["report"]["records"]}
-    return records.dumped([
-        data if ac_id not in folders or data.get("test_required") is False
+    return design_answer.written(case, [
+        _undesigned(data) if ac_id not in folders or data.get("test_required") is False
         else _designed(facts, data, folders[ac_id], code)
         for ac_id, data in facts["records"].items()])
 
@@ -278,4 +286,6 @@ def stand_in_design(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-28 [python-coder]: The case gets a shrink function that leaves out the largest
 #   test that only mentions a declared file, names it as not supplied and drops it from the
 #   opened files in place. (#DK-900d-1-iv)
+# - 2026-12-30 [python-coder]: The role answers with its fields only; the case keeps the exact
+#   text of each record and design_fields writes into it. (#DK-900d-2-v)
 # ====================================================================
