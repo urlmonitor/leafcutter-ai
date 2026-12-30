@@ -10,7 +10,7 @@ ARCHITECTURE: The state holds plain JSON values only. requirement, red_gate_answ
     must be on disk before the write it describes.
 """
 
-# criterion: DK-900b-1-iii
+# criterion: DK-900b-1-v
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -70,6 +70,11 @@ class BuildState(TypedDict, total=False):
     tests_back: bool
     tests_redrafted: bool
     kept_files: list[str]
+    #: DK-900b-1-v: the returns made (a checkpoint without it counts 1 when tests_redrafted
+    #: is set, else 0) and whether no green check ran since the last return, so a check a
+    #: person runs again is not taken for one.
+    test_returns: int
+    tests_unchecked: bool
     findings: list[str]
     review_attempt: int
     wrong_version_reply: dict[str, Any] | None
@@ -115,4 +120,5 @@ class RunEnv:
 # - 2026-12-26 [python-coder]: The pull request the merge watch reads. (#DK-900b-1-i)
 # - 2026-12-28 [python-coder]: State of the merge question. (#BO-4600i-1-vii)
 # - 2026-12-29 [python-coder]: State of the test redraft. (#DK-900b-1-iii)
+# - 2026-12-29 [python-coder]: Count of the returns of the tests. (#DK-900b-1-v)
 # ====================================================================

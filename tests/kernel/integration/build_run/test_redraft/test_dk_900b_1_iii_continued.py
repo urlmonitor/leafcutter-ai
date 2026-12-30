@@ -114,9 +114,10 @@ def test_a_run_begun_before_the_rule_goes_on_as_before_until_new_code_comes(
     from kernel.graphs.build_run import gate_steps, graph
 
     def green_gate(env, state):  # as the earlier code left the state
-        update = gate_steps.green_gate(env, {**state, "tests_redrafted": True})
+        update = gate_steps.green_gate(env, {**state, "test_returns": 3})
         return {name: value for name, value in update.items()
-                if name not in ("checked_attempt", "tests_back", "tests_redrafted", "kept_files")}
+                if name not in ("checked_attempt", "tests_back", "tests_redrafted", "kept_files",
+                                "test_returns", "tests_unchecked")}
 
     sup.scenario(project, monkeypatch)
     _drafts(monkeypatch, [BROKEN, GOOD])
