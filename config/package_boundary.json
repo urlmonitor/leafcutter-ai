@@ -262,6 +262,8 @@
                 "graphs/run_list/__init__.py": "portable",
                 "graphs/run_list/criteria.py": "portable",
                 "graphs/run_list/priority.py": "portable",
+                "graphs/run_list/sign_off.py": "portable",
+                "graphs/run_list/step_records.py": "portable",
                 "graphs/run_list/steps.py": "portable",
                 "graphs/run_list/tracking.py": "portable",
                 "graphs/run_list/view.py": "portable",

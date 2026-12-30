@@ -138,6 +138,7 @@ def _section(listed: Listed) -> str:
     failure = listed.record.failure
     restartable = failure is not None and failure.restartable
     ended = status in ("completed", "cancelled") or (status == "failed" and not restartable)
+    ended = ended or "signed_off" in listed.entry
     return "finished" if ended else "queue"
 
 
@@ -183,6 +184,7 @@ def arranged(project: Path, runs: Sequence[Listed]) -> list[dict[str, Any]]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A run signed off by hand is finished. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: The run's own workspace folder is read; a partial find says so.
 #   (#BO-4600f-2)
 # - 2026-12-25 [python-coder]: Priority, place and the one order function. (#BO-4600f-2)

@@ -42,12 +42,18 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-23'
+- reason: 'child BO-4600f-5 added: runs a person signed off by hand stand with the finished
+    runs, labelled as such.'
+  date: '2026-12-30'
+  by: frontend-coder
+  directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600f-1
   - BO-4600f-2
   - BO-4600f-3
   - BO-4600f-4
+  - BO-4600f-5
 implemented_by: []
 documentation_triggers: []
 documentation_rationale: "The Stage 1 how-to under BO-4600g (reading the run screen, from the list down to a nested step) covers this list; a second guide would repeat it."

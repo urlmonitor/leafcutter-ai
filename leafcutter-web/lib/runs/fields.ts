@@ -35,6 +35,15 @@ export interface RunWorkspace {
   stateReason: string | null;
 }
 
+/** A person's sign-off of a run (BO-4600f-5). The run's own state stays beside it. */
+export interface RunSignOff {
+  markedAt: string;
+  reason: string;
+  requirement: string | null;
+  pullRequest: string | null;
+  commit: string | null;
+}
+
 export const isObject = (v: unknown): v is Fields => v !== null && typeof v === "object" && !Array.isArray(v);
 export const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -80,6 +89,22 @@ export function toFailure(value: unknown): RunFailure | null {
     provider: str(value.provider),
     remedy: str(value.remedy),
     restartable: typeof value.restartable === "boolean" ? value.restartable : null,
+  };
+}
+
+export function toSignOff(value: unknown): RunSignOff | null {
+  if (!isObject(value)) return null;
+  // The same rule as the run command's: a blank text says nothing.
+  const said = (v: unknown) => (str(v)?.trim() ? str(v) : null);
+  const markedAt = said(value.marked_at);
+  const reason = said(value.reason);
+  if (!markedAt || !reason) return null;
+  return {
+    markedAt,
+    reason,
+    requirement: str(value.requirement),
+    pullRequest: str(value.pull_request),
+    commit: str(value.commit),
   };
 }
 

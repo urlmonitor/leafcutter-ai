@@ -84,6 +84,11 @@ def held(path: Path, timeout: float = _PROBE_SECONDS) -> bool:
         return True
 
 
+def busy(folder: Path) -> bool:
+    """Say whether a process has the run or is being started for it."""
+    return any(held(folder / name) for name in _LOCKS)
+
+
 def is_route_run(record: RunRecord) -> bool:
     """Say whether a run is one a process of a route drives (a decision run is not)."""
     return bool(record.route) or record.run_kind in ROUTE_KINDS
@@ -143,6 +148,7 @@ def own_run(run_dir: Path) -> Iterator[None]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: busy: any of the run's locks is held. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: One liveness rule over the run's locks. (#DK-900f-2)
 #   (#DK-900f-2-i)
 # - 2026-12-26 [python-coder]: start.child is read too; a run without a request and without a
