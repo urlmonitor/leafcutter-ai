@@ -31,7 +31,6 @@ from pathlib import Path
 PREFIX = "fl_ft_"  # module name of the plugin copy; only that copy activates
 FILE_ENV = "FL_FAILURE_TEXT_FILE"
 SAVED_ENV = "FL_FAILURE_TEXT_SAVED"
-MAX_ERROR = 600
 _ADDR = re.compile(r"0x[0-9a-fA-F]+")
 _KNOWN = "<known>"  # stands for a folder that differs between runs or machines
 _TAIL = r"""[^\s'\"<>()\[\],;]*"""
@@ -47,6 +46,9 @@ _OBJECT_AT = re.compile(r"\bat 0x[0-9a-fA-F]+")  # an address in a repr, not a h
 _TEMP_NAME = re.compile(
     r"(<scratch>[\\/]+(?:[\w-]*[_-])?)"
     r"(?:tmp[a-z0-9_]{8}|(?=[a-z_]*[0-9])(?=[0-9_]*[a-z])[a-z0-9_]{8})(?![\w-])")
+#: About one such name in twelve holds no digit. After a prefix ending in "-" any 8 characters
+#: count as random, unless a file ending such as ".json" follows (a file somebody named).
+_DASHED_NAME = re.compile(r"(<scratch>[\\/]+[\w-]*-)[a-z0-9_]{8}(?![\w-]|\.\w)")
 _state: dict = {"file": None}
 
 
@@ -156,6 +158,7 @@ def _digest(text: str, folders: list[tuple[str, str]]) -> str:
              if token in ("<basetemp>", "<project>")]
     text = _hide_folders(_hide_folders(_OBJECT_AT.sub("at 0xADDR", text), folders), inner)
     text = _TEMP_NAME.sub(r"\1<random>", text)
+    text = _DASHED_NAME.sub(r"\1<random>", text)
     return hashlib.sha256(text.encode("utf-8", "backslashreplace")).hexdigest()[:12]
 
 
@@ -224,7 +227,7 @@ def _build_record(node, excinfo, nodeid: str) -> dict:
     return {
         "shown": _shown(node.config, nodeid),
         "text": {
-            "error": text[:MAX_ERROR],
+            "error": text,  # whole: the parent shortens it
             "test_line": test_line,
             "raised_at": raised_at,
             "signature": f"{test_line} #{digest} {first}",
@@ -257,4 +260,5 @@ if __name__.startswith(PREFIX):
 # - 2026-12-29 10:00 [python-coder]: The plugin half of _fl_failure_text.py. (#fast-lane/BO-2400a-4-v)
 # - 2026-12-29 16:00 [python-coder]: Lines and masks are relative to the repository, not to pytest's rootdir: in a project without pytest settings the red and the green check gave one failure two signatures. (#DK-900b-1-iii)
 # - 2026-12-29 20:00 [python-coder]: Moved here from _fl_failure_text.py. The signature also holds a hash of the whole text: its first line alone, with all paths masked, was equal for failures that differ. (#fast-lane/BO-2400a-4-v)
+# - 2026-12-30 [python-coder]: The record holds the whole text, and a random name without a digit is masked after a "-" prefix. (#fast-lane/BO-2400a-4-vi)
 # ====================================================================

@@ -277,6 +277,14 @@ def _ask(
     return {"interaction_id": packet.id, "decision": None}
 
 
+# criterion: BO-2400a-4-vi
+def _first_reason(answer: Mapping[str, Any]) -> str:
+    """The first failing test and its error text, ahead of the cut answer; "" without one."""
+    for error in answer.get("errors") or []:
+        return f"First failing test {error['nodeid']}: {error['error']}\nGate answer: "
+    return ""
+
+
 def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Gate step: ask when the run may not send the code or the tests back once more."""
     stage = state["gate_stage"]
@@ -286,6 +294,7 @@ def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
         number=state.get("green_runs", 0) + state.get("check_runs", 0),
         answer=state["code_gate_answer"] or {}, consequences=_CODE_CONSEQUENCES,
         question=(f"The {node} failed again for {state['ac_id']}: {what}. "
+                  f"{_first_reason(state['code_gate_answer'] or {})}"
                   f"{json.dumps(state['code_gate_answer'])[:1500]} "
                   "Retry the gate, redraft the code or cancel?"))
 
@@ -381,6 +390,8 @@ def record_decision(
 # - 2026-12-29 [python-coder]: A green gate failing as the check before gives the tests back
 #   once. (#DK-900b-1-iii)
 # - 2026-12-29 [python-coder]: The tests go back up to three times a run. (#DK-900b-1-v)
+# - 2026-12-30 [python-coder]: The code gate's question names why the first test failed.
+#   (#BO-2400a-4-vi)
 # - 2026-12-30 [python-coder]: A surviving wrong version gives the tests back; the coder's
 #   redraft could not make a weak test stronger. (#DK-900b-1-vii)
 # ====================================================================
