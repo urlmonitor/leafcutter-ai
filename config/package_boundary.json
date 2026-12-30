@@ -280,6 +280,8 @@
                 "graphs/resuming/launch.py": "portable",
                 "graphs/resuming/liveness.py": "portable",
                 "graphs/resuming/workspace.py": "portable",
+                "graphs/run_index/__init__.py": "portable",
+                "graphs/run_index/probe.py": "portable",
                 "graphs/run_control.py": "portable",
                 "graphs/run_states.json": "portable",
                 "graphs/run_workspaces.py": "portable",

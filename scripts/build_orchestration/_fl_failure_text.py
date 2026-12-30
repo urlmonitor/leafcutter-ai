@@ -32,11 +32,12 @@ import uuid
 from pathlib import Path
 
 import _fl_failure_plugin
-from _fl_failure_plugin import FILE_ENV, MAX_ERROR, PREFIX, SAVED_ENV, put_env
+from _fl_failure_plugin import FILE_ENV, PREFIX, SAVED_ENV, put_env
 
 # BO-2400a-4-v
 _MANAGED = ("PYTEST_ADDOPTS", "PYTHONPATH", FILE_ENV, SAVED_ENV)
 _FAILURES = "failures.jsonl"
+MAX_ERROR = 600
 _MIN_ERROR = 150
 _ERRORS_BUDGET = 20_000  # characters of JSON for all of ``errors``: an agent copies the reply
 _LOAD_TIMEOUT_SECONDS = 60
@@ -153,11 +154,25 @@ def _names_of(answer: dict) -> list[str]:
         e["nodeid"] for e in others if e.get("outcome") in ("FAILED", "ERROR")]
 
 
+def _shorten(text: str, limit: int) -> str:
+    """*text* in at most *limit* characters: its start and, twice as long, its end.
+
+    The reason often stands at the end; a mark says how much was left out between.
+    """
+    if len(text) <= limit:
+        return text
+    mark = " [... {} characters left out ...] "
+    head = limit // 3
+    over = len(text) - limit
+    tail = limit - head - len(mark.format(over + len(mark.format(over))))  # exactly *limit*
+    return text[:head] + mark.format(len(text) - head - tail) + text[-tail:]
+
+
 def _within_budget(errors: list[dict]) -> list[dict]:
     """Shorten the error texts evenly until all of *errors* fits; nothing else is touched."""
     cut = errors
     for limit in range(MAX_ERROR, _MIN_ERROR - 1, -10):
-        cut = [{**e, "error": e["error"][:limit]} for e in errors]
+        cut = [{**e, "error": _shorten(e["error"], limit)} for e in errors]
         if len(json.dumps(cut)) < _ERRORS_BUDGET:
             break
     return cut
@@ -211,4 +226,5 @@ def with_failure_text(check):
 # - 2026-12-29 12:00 [python-coder]: Review fixes: unique plugin copy in an own folder, load check before use, environment restored at import and only where unchanged, known folders masked literally, environ reprs cut. (#fast-lane/BO-2400a-4-v)
 # - 2026-12-29 14:00 [python-coder]: Size budget for all of errors; only the braces of environ cut; folders masked where a path starts; load check without pipes. (#fast-lane/BO-2400a-4-v)
 # - 2026-12-29 20:00 [python-coder]: The plugin half is a file of its own; failed old and inconclusive tests of the red check get their entry, too. (#fast-lane/BO-2400a-4-v)
+# - 2026-12-30 [python-coder]: A long error keeps its start and its end; the reason often stands last. (#fast-lane/BO-2400a-4-vi)
 # ====================================================================

@@ -126,6 +126,8 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_facts.py",
     "kernel/graphs/run_history.py",
+    "kernel/graphs/run_index/__init__.py",
+    "kernel/graphs/run_index/probe.py",
     "kernel/graphs/run_list/__init__.py",
     "kernel/graphs/run_list/criteria.py",
     "kernel/graphs/run_list/priority.py",

@@ -1,0 +1,147 @@
+id: BO-2400a-4-vi
+title: The reason of a failing test is seen also when it ends a long error text
+component: build-orchestration
+components:
+  - build_orchestration
+  - testing_quality
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a covering test fails with an error text far longer than the answer gives,
+    whose last line says what is wrong,
+  When the red check or the green check of the fast lane answers,
+  Then the error in the answer shows the start and the end of the text,
+  And a visible mark says how many characters were left out between them,
+  And the question a build run asks after a second failed green check holds the
+    error of the first failing test,
+  And two runs of one failure get the same signature, whatever random name the
+    temp folder of the run has.
+depends_on:
+  - BO-2400a-4-v
+doc_links:
+  - path: docs/architecture/components/build-orchestration.md
+    relationship: describes
+    status: exists
+    relevance: The gates of the fast lane.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/_fl_failure_text.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_failure_plugin.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: unit_tests/build_orchestration/test_bo_2400a_4_vi.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_bo_2400a_4_vi_gate_question.py
+    state: existing
+it_requirements:
+  - 'A text above the limit keeps about one third as start and two thirds as end (200 and 400 of 600). The limits of
+    BO-2400a-4-v stay: at most 600, at least 150 characters each, all of errors aiming under 20,000. The text is
+    shortened once, from the whole text, so it holds one mark.'
+  - 'The question after a second failed green check gives the first entry of errors in front of the cut JSON, set off
+    from it; an answer without errors is asked about as before.'
+  - 'In the hash of the signature, 8 characters of a-z, 0-9 and _ after a prefix ending in "-", directly in the temp
+    folder and not followed by a file ending, count as a random name, with or without a digit.'
+  - 'No verdict changes.'
+test_intent:
+  - clause: the error in the answer shows the start and the end of the text
+    needs_test: true
+    reason: In gr-build-81779219 the line naming the one missing entry was cut off and the coder redrafted blindly.
+  - clause: a visible mark says how many characters were left out between them
+    needs_test: true
+    reason: Without it two unrelated parts read as one sentence.
+  - clause: the question a build run asks after a second failed green check holds the error of the first failing test
+    needs_test: true
+    reason: The question cuts its JSON after 1500 characters, and many test names fill them.
+  - clause: two runs of one failure get the same signature, whatever random name the temp folder of the run has
+    needs_test: true
+    reason: In gr-build-81779219 the three folder names without a digit (pld_uiro, dvwltxlp, edtafuak) each got a
+      signature of their own, all others one shared signature.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+test_spec:
+  - name: test_a_long_error_keeps_its_start_and_its_end
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Real green and red check on a work tree whose test fails with a long text ending in the reason.
+    proves_clause: the error in the answer shows the start and the end of the text
+    must_catch:
+      - cut the error text from the front only
+  - name: test_many_long_errors_keep_their_ends_within_the_size_limit
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 40 failing tests, so the size limit shortens each error further.
+    proves_clause: a visible mark says how many characters were left out between them
+    must_catch:
+      - let the size limit cut from the front again
+  - name: test_a_short_error_is_given_as_it_is
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A text within the limit has no mark.
+  - name: test_a_random_folder_name_without_a_digit_does_not_change_the_signature
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: The folder names of gr-build-81779219, one with a digit and two without.
+    proves_clause: two runs of one failure get the same signature, whatever random name the temp folder of the run has
+    must_catch:
+      - take a temp folder name for random only when it holds a digit
+  - name: test_a_random_folder_name_that_ends_a_sentence_does_not_change_the_signature
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A folder name without a digit that is followed by a full stop.
+    must_catch:
+      - keep a random name that a full stop follows
+  - name: test_an_ordinary_name_in_the_temp_folder_still_tells_failures_apart
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Eight-letter names without a prefix, and file names, stay part of the signature.
+    must_catch:
+      - take every 8 letters in the temp folder for a random name
+  - name: test_the_reason_of_the_first_failing_test_stands_in_the_question
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: The code gate's question for 40 failing tests whose names alone fill the cut JSON.
+    proves_clause: the question a build run asks after a second failed green check holds the error of the first failing test
+    must_catch:
+      - give only the cut JSON in the question
+  - name: test_an_answer_without_error_texts_is_asked_about_as_before
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: Without errors the question is word for word the old one.
+notes: |
+  Seen in the build run gr-build-81779219 (2026-12-30).
