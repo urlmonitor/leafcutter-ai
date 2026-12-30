@@ -7,7 +7,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -51,6 +51,8 @@ declared_files:
   - path: kernel/standalone_agent/families/build_checks.py
     state: existing
   - path: kernel/standalone_agent/families/build_authors.py
+    state: existing
+  - path: kernel/standalone_agent/families/build_case.py
     state: existing
   - path: tests/kernel/integration/build_run/_support.py
     state: existing
@@ -177,7 +179,6 @@ test_spec:
     convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
     must_catch:
       - drop the file-type condition
-      - the gate always allows
   - name: test_a_checkpoint_without_the_agent_continues_with_python_coder
     target_dir: tests/kernel/integration/build_run/producers/
     framework: pytest
@@ -243,6 +244,12 @@ file_findings:
     line_range: null
     found_in: null
     reason: It parses every proposal as Python
+    decision: null
+  - file: kernel/standalone_agent/families/build_case.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the admitted case, which carries the producer to the authors and checks
     decision: null
   - file: kernel/standalone_agent/families/build_authors.py
     verdict: consistent

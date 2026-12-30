@@ -8,9 +8,11 @@ ARCHITECTURE: Each function takes (env, state) and returns a state update. A red
     takes back the previous draft's files: the test writer may not replace an existing file.
     DK-900b-1-iii: implement puts a kept draft back without a model call.
     DK-900b-1-iv: a test writer asked again is given the text of its latest draft.
+    BO-3500e-1: implement asks the author role the producer list names; no key means python-coder.
 """
 
 # criterion: DK-900b-1-iii
+# criterion: BO-3500e-1
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -22,6 +24,7 @@ from kernel.graphs.build_run import models, scripts
 from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import AC_ROOT, BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, read_bytes
+from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.build_paths import is_permitted
 
 _FINDINGS = ("high_findings", "medium_findings")
@@ -40,6 +43,12 @@ def _assignment(state: BuildState) -> dict[str, Any]:
     requirement = state["requirement"]
     return {"ac": state["ac_id"], "component": requirement["component"],
             "criteria": requirement["criteria"]}
+
+
+def _author_role(state: BuildState) -> str:
+    """The author role of the requirement's producer; a state without the key is python-coder."""
+    agent = state["requirement"].get("assigned_agent", "python-coder")
+    return profiles.PRODUCERS[agent]["role"]
 
 
 def _apply(env: RunEnv, state: BuildState, node: str, attempt: int,
@@ -115,7 +124,7 @@ def _put_back(env: RunEnv, state: BuildState, node: str) -> dict[str, Any]:
 
 
 def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
-    """Model step: the coder proposes the change; a redraft also gets the gate's answer."""
+    """Model step: the producer's author proposes the change; a redraft also gets the gate's answer."""
     node = "implement"
     if state.get("kept_files"):
         return _put_back(env, state, node)
@@ -127,7 +136,7 @@ def implement(env: RunEnv, state: BuildState) -> dict[str, Any]:
             _take_back(ledger, node, [name for name in state["changed_files"]
                                       if name not in state["test_files"]])
     keys = ("requirement", "test_files", *(("code_gate_answer",) if attempt > 1 else ()))
-    payload = models.run(env, state, node, "python-coder", keys, {
+    payload = models.run(env, state, node, _author_role(state), keys, {
         **_assignment(state), "targets": state["sources"],
         "supplied_tests": state["test_files"]}, attempt=attempt)
     names = _apply(env, state, node, attempt, list(payload["files"]))
@@ -222,4 +231,6 @@ def prepare_wrong_versions(env: RunEnv, state: BuildState) -> dict[str, Any]:
 #   put back without a model call. (#DK-900b-1-iii)
 # - 2026-12-29 [python-coder]: A test writer asked again is given the text of its latest
 #   draft files as previous_tests. (#DK-900b-1-iv)
+# - 2026-12-29 [python-coder]: implement reads the author role from the producer list; a state
+#   without the agent (a run begun earlier) means python-coder. (#BO-3500e-1)
 # ====================================================================

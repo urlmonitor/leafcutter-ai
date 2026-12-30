@@ -8,8 +8,11 @@ BUSINESS CONTEXT: DK-700a-5-xi. The test-writer refuses without a test design, n
 ARCHITECTURE: Called only by kernel.standalone_agent.runner. Every role difference is read
     from the RoleProfile. All sources are read once at admission, inside the caller's read
     area and against its read budget; kernel.standalone_agent.families.build_authors sees only those.
+    BO-3500e-1: the case carries the record's producer; a record naming none belongs to the
+    Python build pair. An agent off the list or switched off is refused by name.
 """
 
+# criterion: BO-3500e-1
 from __future__ import annotations
 
 from pathlib import Path
@@ -28,6 +31,7 @@ from kernel.standalone_agent.families.build_checks import (
 from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
 from kernel.standalone_agent.invocation import new_invocation
 from kernel.standalone_agent.paths import ensure_within_read_roots
+from kernel.standalone_agent.families import profiles
 from kernel.standalone_agent.families.profiles import RoleProfile
 from kernel.standalone_agent.families.sources import Sources
 from kernel.standalone_agent.read_budget import ReadLedger
@@ -38,6 +42,8 @@ __all__ = ["EXTRA_SCHEMAS", "admit", "check", "provider_inputs", "publish"]
 EXTRA_SCHEMAS: tuple[str, ...] = ()
 _AC_ROOT = "docs/acceptance-criteria"
 _INPUT_FIELDS = ("ac", "component", "criteria", "targets", "supplied_tests")
+#: The producer of a record that names no agent: the build pair of DK-700a-5-xi is Python.
+_PAIR_PRODUCER = "python-coder"
 
 
 def _record(sources: Sources, ac_id: str) -> tuple[str, dict[str, Any]]:
@@ -73,11 +79,24 @@ def _check_record(record: dict[str, Any], payload: dict[str, Any]) -> None:
         fail_admission(f"The assignment's criteria do not match the record of {payload['ac']}")
 
 
-def _target_texts(sources: Sources, targets: list[str]) -> dict[str, str]:
+def _producer(record: dict[str, Any]) -> str:
+    """The producer the record names, refused by name unless listed and switched on."""
+    agent = record.get("assigned_agent")
+    if agent is None:
+        return _PAIR_PRODUCER
+    why = profiles.producer_refusal(agent)
+    if why:
+        fail_admission(f"{record['id']} is {why}. No provider started.")
+    return agent
+
+
+def _target_texts(sources: Sources, targets: list[str], producer: str) -> dict[str, str]:
     """Check every target, then read those that exist; a new target is empty."""
+    suffixes = profiles.PRODUCERS[producer]["suffixes"]
     for target in targets:
-        if not target.endswith(".py") or not is_permitted(sources.workspace, target):
-            fail_admission(f"Target {target!r} is not a permitted Python source path")
+        if not target.endswith(suffixes) or not is_permitted(sources.workspace, target):
+            fail_admission(f"Target {target!r} is not a path the producer {producer} may write "
+                           f"({'/'.join(suffixes)} files outside protected folders)")
         ensure_within_read_roots(
             sources.workspace, sources.workspace / target, sources.read_roots, label="target")
     return {
@@ -149,13 +168,14 @@ def admit(
     ac_id = payload["ac"]
     record_text, record = _record(sources, ac_id)
     _check_record(record, payload)
+    producer = _producer(record)
     spec = _design(record, ac_id) if profile.needs_design else []
     supplied = _supplied(sources, profile, list(payload.get("supplied_tests", [])))
-    targets = _target_texts(sources, payload["targets"])
+    targets = _target_texts(sources, payload["targets"], producer)
     given = {"record": record_text, "targets": targets, "supplied_tests": supplied}
     case = BuildCase(
         ac=ac_id, criteria=payload["criteria"], design=spec, targets=targets,
-        supplied_tests=supplied,
+        supplied_tests=supplied, producer=producer,
         source_hash="sha256:" + sha256_hex(canonical_json(given)),
     )
     invocation = new_invocation(
@@ -185,4 +205,6 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   (#DK-700a-5-xi)
 # - 2026-12-24 12:04 [python-coder]: New module. The second role family: proposal-only test and code
 #   patches, with every role difference read from its profile. (#DK-700a-5-xi)
+# - 2026-12-29 [python-coder]: The record's producer rules the target suffixes and rides in the
+#   case; an unlisted or switched-off agent is refused by name. (#BO-3500e-1)
 # ====================================================================
