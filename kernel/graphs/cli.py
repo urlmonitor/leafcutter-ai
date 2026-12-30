@@ -6,7 +6,8 @@ BUSINESS CONTEXT: DK-900e-2, DK-900e-1. The same operation returns the same obje
 ARCHITECTURE: Built from the one command table of kernel.graphs.run_control. Exit codes: 0 the
     command was served, 2 it was refused with {reason: {code, text}}. `run` is served by
     kernel.graphs.worker, `answer`, `submit` and `cancel` by kernel.graphs.answering, `wait` and
-    `result` by kernel.graphs.following, `resume` by kernel.graphs.resuming. Only a
+    `result` by kernel.graphs.following, `resume` by kernel.graphs.resuming, `index-status` by
+    kernel.graphs.run_index (an unavailable index is still served: exit 0). Only a
     Python caller can pass routes, a worker command, a console, a config folder or a clock; no
     option, variable or file of an install can.
 """
@@ -27,6 +28,7 @@ from kernel.graphs.resuming import command as resuming
 from kernel.graphs.routes import Route
 from kernel.graphs.run_control import COMMANDS, Refusal
 
+# criterion: DK-900e-2-iii
 _EXIT_SUCCESS = 0
 _EXIT_REFUSED = 2
 
@@ -49,6 +51,10 @@ def _run(
         raise Refusal("usage", f"'{name}' takes: {' '.join(wanted) or 'no argument'}.")
     if name == "list":
         return run_control.list_runs(install_root)
+    if name == "index-status":
+        from kernel.graphs.run_index.probe import index_status  # noqa: PLC0415  (lazy by design)
+
+        return index_status(install_root)
     if name == "resume":
         return resuming.resume(install_root, argv[1], routes, worker_command)
     if name in following.COMMANDS:
@@ -90,6 +96,7 @@ def main(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: index-status. (#DK-900e-2-iii)
 # - 2026-12-26 [python-coder]: resume. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: wait and result. (#DK-900e-3) (#DK-900e-5)
 # - 2026-12-25 [python-coder]: answer, submit and cancel. (#DK-900f-1)
