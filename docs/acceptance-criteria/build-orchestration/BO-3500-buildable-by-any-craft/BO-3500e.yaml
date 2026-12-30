@@ -7,7 +7,7 @@ components:
 level: L1
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -32,11 +32,15 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-28'
+- reason: 'Child BO-3500e-4 (ids without a letter part) added; reopened until it is built. Criteria unchanged.'
+  date: '2026-12-30'
+  by: orchestrator
 superseded_by: null
 covered_by:
   - BO-3500e-1
   - BO-3500e-2
   - BO-3500e-3
+  - BO-3500e-4
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

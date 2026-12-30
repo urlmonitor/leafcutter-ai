@@ -19,7 +19,7 @@ criteria: |
   And the red check judges the new tests on the unchanged code, as it does every test draft,
   And when it passes, the coder's latest draft is put back without a model call and the green check runs again,
   And this happens at most once in a run, except as DK-900b-1-v says, does not use up the coder's own redraft, and is recorded neither as work sent back by an agent nor as one of its three rounds,
-  And when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v says,
+  And when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v and DK-900b-1-viii say,
   And a check that a person has run again on the same files sends nothing back,
   And when the red check refuses the new tests, the run asks a person as before.
 depends_on:
@@ -88,7 +88,7 @@ test_intent:
       by an agent nor as one of its three rounds
     needs_test: true
     reason: Without a limit the run could go round in circles without anyone being asked.
-  - clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v says
+  - clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v and DK-900b-1-viii say
     needs_test: true
     reason: Tests that found a fault in the code must not be rewritten.
   - clause: a check that a person has run again on the same files sends nothing back
@@ -120,6 +120,11 @@ amended_by:
   date: '2026-12-29'
   by: orchestrator
 - reason: 'One it_requirement changed: a surviving wrong version no longer sends the coder back, it gives the tests back (DK-900b-1-vii). Criteria unchanged.'
+  date: '2026-12-30'
+  by: orchestrator
+- reason: 'One exception added to the sentence on a test that failed differently or now passes: when the tests that still fail
+    fail as before, they go back once the coder has used its redraft (DK-900b-1-viii, decided by the user on 2026-12-30).
+    What this record built stays until that record is built.'
   date: '2026-12-30'
   by: orchestrator
 superseded_by: null
@@ -225,7 +230,7 @@ test_spec:
       a draft without that first line; the sold-out test now fails
       with another message, the stocked one passes). Assert: waiting_human at gate_green_gate; roles are test-writer,
       python-coder, python-coder; calls[2][''goal''] holds ''failing_tests'' and ''out-of-stock''.'
-    proves_clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v says
+    proves_clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v and DK-900b-1-viii say
     code_file: kernel/graphs/build_run/gate_steps.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py
@@ -244,7 +249,7 @@ test_spec:
       python-coder, test-writer, pr-reviewer, test-breaker (the coder first, because one test now passes; then the tests);
       calls[2][''goal''] and calls[3][''goal''] hold ''FileNotFoundError''; the outcomes of the green_gate steps are
       failed, failed, completed; status waiting_host.'
-    proves_clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v says
+    proves_clause: when a test failed differently or one that failed before now passes, or the draft changed nothing but comments, the coder drafts again if it still has its own redraft and is told the error texts, else the run asks a person as before, except as DK-900b-1-v and DK-900b-1-viii say
     code_file: kernel/graphs/build_run/gate_steps.py
     to_be_created: true
     convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_review.py

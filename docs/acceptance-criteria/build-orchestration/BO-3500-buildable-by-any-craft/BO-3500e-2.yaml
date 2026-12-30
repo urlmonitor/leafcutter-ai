@@ -117,13 +117,16 @@ amended_by:
   agent: llm-expert
   date: '2026-12-30'
   reason: "test_spec must_catch corrected (TQ-500f-2-iv): 'the gate always allows' removed from the coder entry (it also stood at the package check); the refusal of a test file got its own 'drop the is_test_path condition' with a set-up where only that rule refuses. Criteria and readiness unchanged."
+- reason: 'The open question in the notes is answered: ids without a letter part are to be built too (BO-3500e-4). Criteria unchanged.'
+  date: '2026-12-30'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary
 notes: |
-  Built by the fast lane: the build run cannot write the two .json schemas. Ids without a letter part are still refused (question to the user).
+  Built by the fast lane: the build run cannot write the two .json schemas. Ids without a letter part are still refused until BO-3500e-4 is built (decided by the user on 2026-12-30).
 test_spec:
   - name: test_web_tests_are_accepted_only_with_the_right_name_folder_and_tag
     target_dir: tests/kernel/integration/build_run/producers/
