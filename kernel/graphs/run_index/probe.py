@@ -12,7 +12,6 @@ ARCHITECTURE: The only run-control code that contacts Neo4j (ADR-084 A2.2 to A2.
 # criterion: DK-900e-2-iii
 from __future__ import annotations
 
-import importlib
 import json
 import logging
 import os
@@ -91,6 +90,13 @@ def _without_login(configured: str) -> tuple[str, str]:
     return scheme + host + rest, scheme if "@" in rest else scheme + host
 
 
+def _load_driver() -> object:
+    """Import the optional driver; only a configured index that listens needs it."""
+    import neo4j
+
+    return neo4j
+
+
 def _connect(address: str) -> None:
     """Open and close one connection to the address."""
     parts = urlsplit(address)
@@ -127,13 +133,15 @@ def index_status(install_root: Path) -> dict[str, Any]:
 
     if _fault(lambda: _connect(address), _CONNECT_SECONDS):
         return _unavailable("unreachable", "not reachable")
-    fault = _fault(lambda: importlib.import_module("neo4j"), _IMPORT_SECONDS)
+    fault = _fault(_load_driver, _IMPORT_SECONDS)
     if isinstance(fault, ImportError):
         return _unavailable("driver_missing", "the neo4j driver is not installed")
 
     def _ask() -> None:
         """Let the driver talk to the server once; its own limits only end a given-up thread."""
-        with importlib.import_module("neo4j").GraphDatabase.driver(
+        from neo4j import GraphDatabase
+
+        with GraphDatabase.driver(
                 address, auth=login, connection_timeout=2 * _DRIVER_SECONDS,
                 connection_acquisition_timeout=2 * _DRIVER_SECONDS) as driver:
             driver.verify_connectivity()
