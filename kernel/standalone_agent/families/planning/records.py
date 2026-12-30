@@ -10,6 +10,7 @@ ARCHITECTURE: One gather / check / stand-in triple per role, listed in family.ST
     repository's requirement schema. Which fields a role may write is its profile's data.
 """
 
+# criterion: DK-900d-2-vi
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -54,11 +55,6 @@ below are the business analyst's later step. Set status to "active" in every rec
 covered_by names only records of this same answer, so an L1 leaves it empty here.
 Propose at most one L1 in this step: name further features in the anomalies, do not write them.
 Leave documentation_triggers out here, and set priority to "medium" in every record.
-"""
-#: Added to the it-po's live call.
-ENRICH_NOTE = """Return every handed record as a complete file, also one in which you change
-nothing: an answer that leaves one out is refused. Add no record: splitting a record is not
-supported here, name in the anomalies what should be split.
 """
 
 
@@ -224,10 +220,12 @@ def _agents(gathering: Gathering) -> list[dict[str, Any]]:
 
 
 def gather_enrich(gathering: Gathering) -> PlanningCase:
-    """The handed-over records and the agents that may build them."""
-    stored = {data["id"]: data for data in handoff.records(gathering)}
+    """The handed-over records, their exact texts and the agents that may build them."""
+    pairs = handoff.stored(gathering)
+    stored = {data["id"]: data for _, data in pairs}
+    texts = {data["id"]: text for text, data in pairs}
     return PlanningCase({"records": list(stored.values()), "agents": _agents(gathering)},
-                        {"records": stored})
+                        {"records": stored, "texts": texts})
 
 
 def _same(left: Any, right: Any) -> bool:
@@ -378,4 +376,6 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-30 [python-coder]: A covered_by that is no list of ids, and a list as id or level,
 #   are refused instead of crashing the check. (#DK-900b-2-vii)
 # - 2026-12-30 [python-coder]: The it-po is told to return unchanged records too. (#DK-900d-2-iv)
+# - 2026-12-30 [python-coder]: gather_enrich keeps each record's text; ENRICH_NOTE is gone, the
+#   form says it. (#DK-900d-2-vi)
 # ====================================================================

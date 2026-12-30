@@ -9,6 +9,7 @@ ARCHITECTURE: Called only by kernel.standalone_agent.runner. The whole answer is
     nothing.
 """
 
+# criterion: DK-900d-2-vi
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -26,7 +27,7 @@ from kernel.standalone_agent.errors import (
 from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, Candidate
 from kernel.standalone_agent.families.build_paths import is_permitted, is_plain_relative
 from kernel.standalone_agent.families.planning import (
-    decisions, design, guard, records, truth, truth_checks,
+    decisions, design, enrich_answer, guard, records, truth, truth_checks,
 )
 from kernel.standalone_agent.families.planning.case import FieldsForm, Gathering, PlanningCase
 from kernel.standalone_agent.families.planning.design_fields import answer as design_answer
@@ -69,7 +70,7 @@ STAGES: dict[str, Stage] = {
     "features": Stage(records.gather_features, records.check_features, records.stand_in_features,
                       records.NOTE),
     "enrich": Stage(records.gather_enrich, records.check_enrich, records.stand_in_enrich,
-                    records.ENRICH_NOTE),
+                    form=enrich_answer.FORM),
     "design": Stage(design.gather_design, design.check_design, design.stand_in_design,
                     form=design_answer.FORM),
     "review": Stage(reviewer.gather_review, reviewer.check_review, reviewer.stand_in_review,
@@ -222,4 +223,5 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   content_findings; destination, manifest and publication refusals do not. (#DK-900b-2-vii)
 # - 2026-12-30 [python-coder]: Nor does a check that could not be completed. (#DK-900b-2-vii)
 # - 2026-12-30 [python-coder]: A stage may name its own form of answer. (#DK-900d-2-v)
+# - 2026-12-30 [python-coder]: The it-po's stage answers with field contents. (#DK-900d-2-vi)
 # ====================================================================
