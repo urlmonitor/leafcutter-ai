@@ -177,6 +177,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/standalone_agent/providers.py",
     "kernel/standalone_agent/read_budget.py",
     "kernel/standalone_agent/runner.py",
+    "kernel/standalone_agent/schemas.py",
 )
 _PHASE = "build_graph_runs_runtime"
 _REQUIREMENTS = "templates/bin/requirements-standalone-graph.txt"
@@ -383,3 +384,5 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-26 [DK-900c-1] Carry the step record and the usage records. (#DK-900c-1)
 # 2026-12-26 [DK-900e-1-iii] Carry the watching of a pull request. (#DK-900e-1-iii)
 # 2026-12-30 [DK-900b-2-vii] Carry the repeat of a refused step. (#DK-900b-2-vii)
+# 2026-12-30 [BO-3500e-2] Carry the schema reader: the start check reads the accepted ids.
+# (#BO-3500e-2)

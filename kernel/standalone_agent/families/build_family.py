@@ -1,6 +1,6 @@
 """
 MODULE: kernel.standalone_agent.families.build_family
-GOAL: Admit and publish (checks in build_checks) one build specialist's proposal (test-writer, python-coder).
+GOAL: Admit and publish (checks in build_checks) one build specialist's proposal (test-writer, a coder).
 BUSINESS CONTEXT: DK-700a-5-xi. The test-writer refuses without a test design, never proposes
     production code and never claims an unobserved red run; the python-coder refuses without a
     supplied test, never edits a test and stays inside its targets. A standalone proposal
@@ -10,9 +10,11 @@ ARCHITECTURE: Called only by kernel.standalone_agent.runner. Every role differen
     area and against its read budget; kernel.standalone_agent.families.build_authors sees only those.
     BO-3500e-1: the case carries the record's producer; a record naming none belongs to the
     Python build pair. An agent off the list or switched off is refused by name.
+    BO-3500e-2: supplied tests are of the producer's language.
 """
 
 # criterion: BO-3500e-1
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 from pathlib import Path
@@ -26,7 +28,7 @@ from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, C
 from kernel.standalone_agent.errors import fail_admission
 from kernel.standalone_agent.families.build_case import BuildCase
 from kernel.standalone_agent.families.build_checks import (
-    PARSE_ERRORS, check, defines_test, parse_python,
+    PARSE_ERRORS, check, defines_test, parse_python, web_test_calls, writes_python,
 )
 from kernel.standalone_agent.families.build_paths import is_permitted, is_test_path
 from kernel.standalone_agent.invocation import new_invocation
@@ -105,11 +107,19 @@ def _target_texts(sources: Sources, targets: list[str], producer: str) -> dict[s
     }
 
 
-def _check_has_test(texts: dict[str, str]) -> None:
-    """Every supplied file must be Python; at least one of them must define a test.
+def _check_has_test(texts: dict[str, str], producer: str) -> None:
+    """Every supplied file must be of the producer's language; one at least must define a test.
 
     The others are support files (helpers, conftest.py) the tests need.
     """
+    if not writes_python(producer):
+        suffixes = profiles.PRODUCERS[producer]["suffixes"]
+        for name in texts:
+            if not name.endswith(suffixes):
+                fail_admission(f"Supplied test '{name}' is not a {'/'.join(suffixes)} file")
+        if not any(web_test_calls(text) for text in texts.values()):
+            fail_admission("No supplied test file defines a vitest test. No provider started.")
+        return
     found = False
     for name, text in texts.items():
         try:
@@ -121,7 +131,9 @@ def _check_has_test(texts: dict[str, str]) -> None:
         fail_admission("No supplied test file defines a test. No provider started.")
 
 
-def _supplied(sources: Sources, profile: RoleProfile, supplied: list[str]) -> dict[str, str]:
+def _supplied(
+    sources: Sources, profile: RoleProfile, supplied: list[str], producer: str,
+) -> dict[str, str]:
     """Check the role's prerequisite on supplied tests and read them."""
     if not profile.needs_supplied_tests:
         if supplied:
@@ -133,7 +145,7 @@ def _supplied(sources: Sources, profile: RoleProfile, supplied: list[str]) -> di
         if not is_permitted(sources.workspace, name) or not is_test_path(name):
             fail_admission(f"Supplied test {name!r} is not a test file path")
     texts = {name: sources.read(name, "supplied test") for name in supplied}
-    _check_has_test(texts)
+    _check_has_test(texts, producer)
     return texts
 
 
@@ -170,7 +182,7 @@ def admit(
     _check_record(record, payload)
     producer = _producer(record)
     spec = _design(record, ac_id) if profile.needs_design else []
-    supplied = _supplied(sources, profile, list(payload.get("supplied_tests", [])))
+    supplied = _supplied(sources, profile, list(payload.get("supplied_tests", [])), producer)
     targets = _target_texts(sources, payload["targets"], producer)
     given = {"record": record_text, "targets": targets, "supplied_tests": supplied}
     case = BuildCase(
@@ -207,4 +219,5 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   patches, with every role difference read from its profile. (#DK-700a-5-xi)
 # - 2026-12-29 [python-coder]: The record's producer rules the target suffixes and rides in the
 #   case; an unlisted or switched-off agent is refused by name. (#BO-3500e-1)
+# - 2026-12-30 [python-coder]: frontend-coder is supplied vitest tests. (#BO-3500e-2)
 # ====================================================================

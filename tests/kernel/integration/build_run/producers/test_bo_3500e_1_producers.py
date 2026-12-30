@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from kernel.graphs.build_run import author_steps
+from kernel.graphs.build_run.request import StageStop
 from kernel.standalone_agent import graph_node, runner
 from kernel.standalone_agent.errors import AdmissionError, OutputRejectedError
 from kernel.standalone_agent.families import build_authors, build_checks, profiles
@@ -19,7 +20,7 @@ pytestmark = pytest.mark.shared_layout_reader
 
 FIVE = {"python-coder", "frontend-coder", "how-to-author", "reference-author",
         "documentation-expert"}
-OFF = ("frontend-coder", "how-to-author", "reference-author", "documentation-expert")
+OFF = ("how-to-author", "reference-author", "documentation-expert")
 
 
 def _refused_untouched(project, outcome, agent_text):
@@ -87,32 +88,32 @@ def test_the_start_takes_the_role_to_check_and_to_ask_from_the_assigned_producer
         install, tmp_path, monkeypatch):
     # covers: BO-3500e-1
     # angle: reachability
-    monkeypatch.setitem(profiles.PRODUCERS["frontend-coder"], "enabled", True)
-    monkeypatch.setitem(profiles.PRODUCERS["frontend-coder"], "suffixes", (".py",))
-    changes = {"assigned_agent": "frontend-coder"}
+    monkeypatch.setitem(profiles.PRODUCERS["how-to-author"], "enabled", True)
+    monkeypatch.setitem(profiles.PRODUCERS["how-to-author"], "suffixes", (".py",))
+    changes = {"assigned_agent": "how-to-author"}
 
     unrunnable = sup.make_project(install, tmp_path / "unrunnable", changes=changes)
     sup.scenario(unrunnable, monkeypatch)
-    assert "frontend-coder" not in runner.SUPPORTED_ROLES
+    assert "how-to-author" not in runner.SUPPORTED_ROLES
     assert sup.start(unrunnable).status == "failed"
     failure = unrunnable.record().failure
-    assert failure.code == "role_unavailable" and "frontend-coder" in failure.remedy
+    assert failure.code == "role_unavailable" and "how-to-author" in failure.remedy
     assert unrunnable.calls == []
 
     runnable = sup.make_project(install, tmp_path / "runnable", changes=changes)
     sup.scenario(runnable, monkeypatch)
-    monkeypatch.setattr(runner, "SUPPORTED_ROLES", (*runner.SUPPORTED_ROLES, "frontend-coder"))
+    monkeypatch.setattr(runner, "SUPPORTED_ROLES", (*runner.SUPPORTED_ROLES, "how-to-author"))
     asked, recorded = [], graph_node.run_assignment
 
     def as_python(assignment, **parameters):
-        """No specialist ships for the second producer: note who was asked, answer as Python."""
+        """No specialist ships for this producer: note who was asked, answer as Python."""
         asked.append(assignment["role"])
-        role = assignment["role"].replace("frontend-coder", "python-coder")
+        role = assignment["role"].replace("how-to-author", "python-coder")
         return recorded({**assignment, "role": role}, **parameters)
 
     monkeypatch.setattr(graph_node, "run_assignment", as_python)
     assert sup.start(runnable).status != "failed"
-    assert asked[:2] == ["test-writer", "frontend-coder"]
+    assert asked[:2] == ["test-writer", "how-to-author"]
 
 
 def test_the_list_holds_exactly_five_producers():
@@ -120,7 +121,7 @@ def test_the_list_holds_exactly_five_producers():
     # angle: criterion
     assert set(profiles.PRODUCERS) == FIVE
     on = {name for name, entry in profiles.PRODUCERS.items() if entry["enabled"] is True}
-    assert on == {"python-coder"}
+    assert on == {"python-coder", "frontend-coder"}
     for name in OFF:
         assert profiles.PRODUCERS[name]["enabled"] is False
 
@@ -184,8 +185,10 @@ def test_a_checkpoint_without_the_agent_continues_with_python_coder(monkeypatch)
 def test_a_saved_agent_off_the_list_does_not_become_python_coder(monkeypatch, agent):
     # covers: BO-3500e-1
     # angle: discrimination
-    with pytest.raises(KeyError):
+    with pytest.raises(StageStop) as stopped:
         _implement(monkeypatch, agent)
+    assert stopped.value.code == "requirement_not_producible"
+    assert repr(agent) in stopped.value.remedy
 
 
 def test_a_python_build_is_reachable_through_the_start(install, tmp_path, monkeypatch):
@@ -216,7 +219,7 @@ def _admit(project, target):
 
 @pytest.mark.parametrize("agent, target", [
     ("sql-coder", _answers.SOURCE_PATH), ("llm-expert", _answers.SOURCE_PATH),
-    ("frontend-coder", "web/badge.ts"), ("how-to-author", "docs/how-to/x.md")])
+    ("reference-author", "docs/reference/x.md"), ("how-to-author", "docs/how-to/x.md")])
 def test_admission_refuses_an_agent_that_is_not_a_switched_on_producer(
         install, tmp_path, agent, target):
     # covers: BO-3500e-1
@@ -226,10 +229,9 @@ def test_admission_refuses_an_agent_that_is_not_a_switched_on_producer(
         _admit(project, target)
 
 
-def test_admission_takes_the_producer_from_the_record(install, tmp_path, monkeypatch):
+def test_admission_takes_the_producer_from_the_record(install, tmp_path):
     # covers: BO-3500e-1
     # angle: criterion
-    monkeypatch.setitem(profiles.PRODUCERS["frontend-coder"], "enabled", True)
     project = sup.make_project(install, tmp_path, changes={"assigned_agent": "frontend-coder"})
     assert _admit(project, "web/badge.ts").detail.producer == "frontend-coder"
 
@@ -260,7 +262,9 @@ def test_the_parse_rule_follows_the_producer_not_the_file_name():
         _content("python-coder", "web/badge.ts", text)
     _content("frontend-coder", "scripts/badge.py", text)
     proof = f"# {_answers.AC_ID}\ndef test_badge():\n    pass\n"
-    _content("frontend-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
+    _content("python-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
+    with pytest.raises(OutputRejectedError, match="vitest"):
+        _content("frontend-coder", "unit_tests/test_badge.py", proof, writes="new-tests")
 
 
 @pytest.mark.parametrize("producer, target, rule", [

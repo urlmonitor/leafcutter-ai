@@ -4,16 +4,25 @@ GOAL: The path rules of the build specialists: which spelling is acceptable at a
     counts as a test file and which locations are never writable.
 BUSINESS CONTEXT: DK-700a-5-xi. No wording of a path may reach a test or a protected file:
     an alias (trailing dot or space, short name, link, control character) is refused.
+    BO-3500e-2: vitest files and everything below __tests__ are tests too.
 ARCHITECTURE: The string rules are pure; resolves_as_written() asks the file system which
     file a path really names. Used at admission and again on every proposed destination.
 """
 
+# criterion: BO-3500e-2
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 import unicodedata
 
 _TEST_FOLDERS = frozenset({"tests", "unit_tests", "test"})
+_WEB_TEST_FOLDER = "__tests__"
+#: The file names a web project's vitest runs; .spec files are tests, but none is proposed.
+_WEB_TESTS = (".test.ts", ".test.tsx")
+_WEB_SPECS = (".spec.ts", ".spec.tsx")
+#: What steers a web project's tests, as conftest.py does for pytest.
+_WEB_MOCK_FOLDER = "__mocks__"
+_WEB_SETUPS = ("vitest.setup.", "vitest.config.", "vitest.workspace.", "vite.config.")
 _PROTECTED_ROOTS = ("docs/acceptance-criteria", "docs/product-truth")
 _PROTECTED_PARTS = frozenset({".leafcutter", ".git"})
 _UNSAFE_CHARACTERS = frozenset('\\:<>"|?*')
@@ -72,18 +81,28 @@ def is_test_path(path: str) -> bool:
     folders = pure.parts[:-1]
     if _TEST_FOLDERS & set(folders) or any(folder.endswith("_tests") for folder in folders):
         return True
+    if {_WEB_TEST_FOLDER, _WEB_MOCK_FOLDER} & set(folders) or name.startswith(_WEB_SETUPS):
+        return True
+    if name.endswith((*_WEB_TESTS, *_WEB_SPECS)):
+        return True
     return (name in ("conftest.py", "tests.py") or name.startswith("test_")
             or name.endswith("_test.py"))
 
 
 def is_new_test_file(path: str, designed_folders: tuple[str, ...]) -> bool:
-    """True for a test_*.py file in a test folder, inside the designed folders if any."""
+    """True for a new test inside the designed folders, or in a test folder if none is designed.
+
+    A test_*.py file must lie in a test folder in any case; a *.test.ts(x) file may also lie in
+    a designed folder of another name.
+    """
     pure = PurePosixPath(path)
+    folders = set(pure.parts[:-1])
+    designed = any(path.startswith(folder) for folder in designed_folders)
+    if pure.name.endswith(_WEB_TESTS) and not pure.name.startswith("."):
+        return designed or (not designed_folders and _WEB_TEST_FOLDER in folders)
     if not (pure.name.startswith("test_") and pure.suffix == ".py"):
         return False
-    if not _TEST_FOLDERS & set(pure.parts[:-1]):
-        return False
-    return not designed_folders or any(path.startswith(folder) for folder in designed_folders)
+    return bool(_TEST_FOLDERS & folders) and (designed or not designed_folders)
 
 
 # ====================================================================
@@ -94,4 +113,6 @@ def is_new_test_file(path: str, designed_folders: tuple[str, ...]) -> bool:
 #   that spelling, so no alias reaches a test or protected file. (#DK-700a-5-xi)
 # - 2026-12-24 21:00 [python-coder]: Windows device names are refused on every platform;
 #   tests.py and *_tests folders belong to the test suite. (#DK-700a-5-xi)
+# - 2026-12-30 [python-coder]: vitest file names and the __tests__ folder. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: vitest's set-up files and __mocks__ too. (#BO-3500e-2)
 # ====================================================================
