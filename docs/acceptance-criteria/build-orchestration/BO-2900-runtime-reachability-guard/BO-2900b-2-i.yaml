@@ -1,27 +1,27 @@
 id: BO-2900b-2-i
 origin_agent: business-analyst
-title: "Both build routes give the check the real test folders, and an empty judgement set after a code change is refused"
+title: Both build routes give the check the real test folders, and an empty judgement set after a code change is refused
 level: L3
 component: build-orchestration
 components:
 - build_orchestration
 - build_pipeline
 status: active
-priority: medium
+priority: high
 work_status: todo
 req_status: draft
-readiness: reviewed
+readiness: approved
 created: '2026-12-30'
 implemented_by: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
 superseded_by: null
 risk_surface: internal
 change_target: code
 package_surface: false
-criteria: |-
-  Given a change that adds code in the product, and a build run on either route, the LangGraph build run or the fast lane, that has the repository's real test folders available,
-  When the reachability check is called by that route,
-  Then the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run.
+criteria: "Given a change that adds code in the product, and a build run on either route, the LangGraph build run or the fast lane, that has the repository's real test folders available,\nWhen the reachability check is called by that route,\nThen the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run."
 depends_on:
 - BO-2900b-2
 covered_by: []
@@ -42,17 +42,91 @@ declared_files:
 - path: tests/kernel/integration/build_run/reachability/test_reachability_in_green_gate.py
   state: to_be_created
 it_requirements:
-- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
-- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
-- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
-- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
-- "Test files are found per file with is_test_path of scripts/build_orchestration/_wvr_paths.py, never by treating the passed test root (the whole workspace on both routes) as a test folder."
-- "Changed files are those since the merge base with origin/main, including uncommitted and untracked ones."
-- "The key reachability is left out only when no product code changed or the folder is no git repository, so today's exact answers stay."
-- "Code changed but nothing left to judge gives the verdict refused with that reason."
-- "One test calls the check as each route does, and one test goes through the real green gate step of the build run."
+- The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer.
+- 'Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it.'
+- What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate.
+- Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created.
+- Test files are found per file with is_test_path of scripts/build_orchestration/_wvr_paths.py, never by treating the passed test root (the whole workspace on both routes) as a test folder.
+- Changed files are those since the merge base with origin/main, including uncommitted and untracked ones.
+- The key reachability is left out only when no product code changed or the folder is no git repository, so today's exact answers stay.
+- Code changed but nothing left to judge gives the verdict refused with that reason.
+- One test calls the check as each route does, and one test goes through the real green gate step of the build run.
 test_intent:
-- clause: "the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run"
+- clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+test_spec:
+- name: test_test_files_found_per_file_not_by_workspace_root
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: A temp git repo has a changed product file and a real test file; the passed test root is the whole workspace. The changed product file stays in the check input and only the real test file is treated as a test.
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_inputs.py
+  to_be_created: true
+  must_catch:
+  - revert the fix
+  - treat the passed test root as the test folder
+- name: test_nothing_left_to_judge_after_code_change_is_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'Code changed, but every changed file is filtered out so nothing is left to judge; the verdict is refused with a reason naming that no file was left to judge, never passed. Concern kept here: this fixture must leave the judgement set empty by construction, not by a missing file.'
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_check.py
+  to_be_created: true
+  must_catch:
+  - drop the nothing left to judge condition
+  - the gate always allows
+- name: test_no_code_change_leaves_reachability_key_out
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: 'A temp git repo where no product code changed: nothing is left to judge but code did not change, so the answer has no reachability key and is not refused.'
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_check.py
+  to_be_created: true
+  must_catch:
+  - drop the code changed condition
+- name: test_refused_verdict_does_not_change_green_gate_answer
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A refused reachability verdict appears under the reachability key while green, coverage_ok and uncovered_ac_ids keep their values.
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_coverage.py
+- name: test_reachability_is_reached_through_verify_green_and_coverage
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: Calling verify_green_and_coverage as each build route does, with the whole workspace as test_root, in a temp git repo with changed code returns an answer holding the reachability key.
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_coverage.py
+- name: test_green_gate_step_of_build_run_returns_reachability_key
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Through the real green gate step of the LangGraph build run, a run whose change adds product code gets the key reachability in the answer of its green gate, and the gate''s verdict (green, coverage_ok, uncovered_ac_ids) stays the same as without the check. Concern kept here: the declared file for this test is tests/kernel/integration/build_run/reachability/test_reachability_in_green_gate.py; that folder is not yet in the tree, so target_dir names the existing test folder.'
+  proves_clause: the check receives the real test folders rather than the whole workspace, so the changed files are not removed from its input, and a call that leaves nothing to judge although code changed gets the verdict refused and never passed, naming that no file was left to judge, and while the check only reports this verdict is recorded in the answer and does not block the run
+  code_file: scripts/build_orchestration/_fl_coverage.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+- scripts/build_orchestration/_fl_coverage.py
+file_findings:
+- file: scripts/build_orchestration/_fl_coverage.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It defines verify_green_and_coverage, the shared green gate both build routes call and the hook point named for the reachability key.
+  decision: null
+file_findings_opened_files:
+- scripts/build_orchestration/_fl_coverage.py

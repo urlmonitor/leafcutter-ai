@@ -1,27 +1,27 @@
 id: BO-2900b-3-i
 origin_agent: business-analyst
-title: "Each new public function is judged on whether something calls it, not only whether its file is imported"
+title: Each new public function is judged on whether something calls it, not only whether its file is imported
 level: L3
 component: build-orchestration
 components:
 - build_orchestration
 - build_pipeline
 status: active
-priority: medium
+priority: high
 work_status: todo
 req_status: draft
-readiness: reviewed
+readiness: approved
 created: '2026-12-30'
 implemented_by: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
 superseded_by: null
 risk_surface: internal
 change_target: code
 package_surface: false
-criteria: |-
-  Given a change that adds the public functions breakdown, live_summary, comparison and read_records in kernel/observability/run_usage.py, a file that is imported somewhere in the product, and no call to any of the four functions anywhere in the product,
-  When the reachability check judges the change,
-  Then each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run.
+criteria: "Given a change that adds the public functions breakdown, live_summary, comparison and read_records in kernel/observability/run_usage.py, a file that is imported somewhere in the product, and no call to any of the four functions anywhere in the product,\nWhen the reachability check judges the change,\nThen each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run."
 depends_on:
 - BO-2900b-3
 covered_by: []
@@ -36,18 +36,71 @@ declared_files:
 - path: unit_tests/build_orchestration/test_fl_reach_functions.py
   state: to_be_created
 it_requirements:
-- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
-- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
-- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
-- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
-- "Judged are public functions that are new since the merge base, one result per function."
-- "A function counts as called only if the calling code is itself reached from an entry point: a main guard, a program run by automation, a registered route or hook."
-- "Calls from tests, names in __all__, comments and strings do not count."
-- "Import aliases (from kernel.observability import run_usage as usage_records) and dotted imports are resolved."
-- "A call by a function that itself has no caller does not count."
-- "The known case is tested on a small copy in a temp repository, not on the live file."
+- The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer.
+- 'Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it.'
+- What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate.
+- Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created.
+- Judged are public functions that are new since the merge base, one result per function.
+- 'A function counts as called only if the calling code is itself reached from an entry point: a main guard, a program run by automation, a registered route or hook.'
+- Calls from tests, names in __all__, comments and strings do not count.
+- Import aliases (from kernel.observability import run_usage as usage_records) and dotted imports are resolved.
+- A call by a function that itself has no caller does not count.
+- The known case is tested on a small copy in a temp repository, not on the live file.
 test_intent:
-- clause: "each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run"
+- clause: each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+test_spec:
+- name: test_four_uncalled_functions_are_each_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: A small copy of run_usage.py in a temp repo has breakdown, live_summary, comparison and read_records, the file is imported elsewhere, and no function is called. Each of the four gets its own refused result with no caller found.
+  proves_clause: each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_functions.py
+  to_be_created: true
+  must_catch:
+  - revert the fix
+  - treat an imported file as clearing all its functions
+  - report one result for the whole file instead of one per function
+- name: test_called_function_in_same_file_is_not_reported
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: The same temp copy also has a public function called from a product entry point; only that function is not reported, the other four stay refused.
+  proves_clause: each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_functions.py
+  to_be_created: true
+  must_catch:
+  - refuse every function in a changed file
+- name: test_calls_from_tests_all_and_comments_do_not_count
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: The only mentions of a new function are a test call, an __all__ entry, a comment and a string; it is still refused. A caller that has no caller itself does not clear it either.
+  proves_clause: each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_functions.py
+  to_be_created: true
+  must_catch:
+  - count calls from tests as callers
+  - count names in __all__ as callers
+  - count a call by an unreached function as a caller
+- name: test_reachability_verdict_for_uncalled_function_reaches_green_gate_answer
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: verify_green_and_coverage run in a temp git repo that adds an uncalled public function returns a reachability entry with a refused verdict, while green and coverage_ok are unchanged.
+  proves_clause: each of the four functions is reported separately as having no caller and receives the verdict refused, a function in the same file that is called from product code is not reported, so importing the file no longer clears its functions, and while the check only reports the verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_coverage.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+- scripts/build_orchestration/_fl_coverage.py
+file_findings: []
+file_findings_opened_files: []

@@ -1,27 +1,27 @@
 id: BO-2900b-3-iii
 origin_agent: business-analyst
-title: "A function deliberately built before its caller passes only when its requirement names the requirement that will call it"
+title: A function deliberately built before its caller passes only when its requirement names the requirement that will call it
 level: L3
 component: build-orchestration
 components:
 - build_orchestration
 - build_pipeline
 status: active
-priority: medium
+priority: high
 work_status: todo
 req_status: draft
-readiness: reviewed
+readiness: approved
 created: '2026-12-30'
 implemented_by: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
 superseded_by: null
 risk_surface: internal
 change_target: code
 package_surface: false
-criteria: |-
-  Given a new public function with no caller yet, whose requirement either names another stored requirement as the one that will call it, or names none,
-  When the reachability check judges the function,
-  Then the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run.
+criteria: "Given a new public function with no caller yet, whose requirement either names another stored requirement as the one that will call it, or names none,\nWhen the reachability check judges the function,\nThen the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run."
 depends_on:
 - BO-2900b-3
 covered_by: []
@@ -36,15 +36,89 @@ declared_files:
 - path: unit_tests/build_orchestration/test_fl_reach_named_caller.py
   state: to_be_created
 it_requirements:
-- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
-- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
-- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
-- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
-- "The calling requirement is named by ac_id in delivers_to of the requirement being built; no new field and no schema change."
-- "A named caller counts only if that record exists in the store, is active and is not the same record; otherwise the verdict is refused with the reason."
-- "Free text never counts as a named caller."
+- The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer.
+- 'Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it.'
+- What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate.
+- Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created.
+- The calling requirement is named by ac_id in delivers_to of the requirement being built; no new field and no schema change.
+- A named caller counts only if that record exists in the store, is active and is not the same record; otherwise the verdict is refused with the reason.
+- Free text never counts as a named caller.
 test_intent:
-- clause: "the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run"
+- clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+test_spec:
+- name: test_named_active_existing_caller_passes_and_name_is_shown
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: An uncalled new function whose requirement lists an existing, active, different record in delivers_to passes, and the answer shows that record's ac_id.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_named_caller.py
+  to_be_created: true
+- name: test_no_named_caller_is_refused_and_free_text_does_not_count
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: An uncalled new function whose requirement has an empty delivers_to, or only free text such as 'will be called later', is refused.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_named_caller.py
+  to_be_created: true
+  must_catch:
+  - drop the named calling requirement condition
+  - accept free text as a named caller
+  - the gate always allows
+- name: test_named_caller_missing_from_store_is_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: delivers_to names an ac_id that is active in form but has no record in the store; only the existence condition is missing, so the verdict is refused with the reason.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_named_caller.py
+  to_be_created: true
+  must_catch:
+  - drop the exists in the store condition
+  - the gate always allows
+- name: test_named_caller_not_active_is_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: delivers_to names an existing record that is not active; only the active condition is missing, so the verdict is refused with the reason.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_named_caller.py
+  to_be_created: true
+  must_catch:
+  - drop the active condition
+  - the gate always allows
+- name: test_named_caller_same_record_is_refused
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: discrimination
+  description: delivers_to names the requirement's own id; that record exists and is active, only the different-record condition is missing, so the verdict is refused with the reason.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_reach_named_caller.py
+  to_be_created: true
+  must_catch:
+  - drop the not the same record condition
+  - the gate always allows
+- name: test_named_caller_verdict_is_reachable_through_verify_green_and_coverage
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: verify_green_and_coverage in a temp git repo with an uncalled function and a valid named caller returns a reachability answer that passes it and shows the caller's name; green stays unchanged.
+  proves_clause: the function passes when its requirement names the calling requirement and the answer shows that name, and the function receives the verdict refused when its requirement names no calling requirement, the stated intent alone without a named requirement does not pass it, and while the check only reports a refused verdict is recorded and does not block the run
+  code_file: scripts/build_orchestration/_fl_coverage.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+- scripts/build_orchestration/_fl_coverage.py
+file_findings: []
+file_findings_opened_files: []

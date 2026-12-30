@@ -1,27 +1,27 @@
 id: BO-2900b-3-ii
 origin_agent: business-analyst
-title: "The answer names the chain from a product entry point to the function with file and line, or says no caller was found"
+title: The answer names the chain from a product entry point to the function with file and line, or says no caller was found
 level: L3
 component: build-orchestration
 components:
 - build_orchestration
 - build_pipeline
 status: active
-priority: medium
+priority: high
 work_status: todo
 req_status: draft
-readiness: reviewed
+readiness: approved
 created: '2026-12-30'
 implemented_by: []
-amended_by: []
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
 superseded_by: null
 risk_surface: internal
 change_target: code
 package_surface: false
-criteria: |-
-  Given a new public function that is called by a helper which is in turn called from an entry point of the product, and a second new public function that nothing calls,
-  When the reachability check answers for each of the two functions,
-  Then the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain.
+criteria: "Given a new public function that is called by a helper which is in turn called from an entry point of the product, and a second new public function that nothing calls,\nWhen the reachability check answers for each of the two functions,\nThen the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain."
 depends_on:
 - BO-2900b-3
 covered_by: []
@@ -38,16 +38,59 @@ declared_files:
 - path: unit_tests/build_orchestration/test_fl_reach_chain.py
   state: to_be_created
 it_requirements:
-- "The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer."
-- "Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it."
-- "What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate."
-- "Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created."
-- "The chain uses the same call graph as the verdict, so both never disagree."
-- "The shortest chain is shown, and equal ones are shown in a fixed order."
-- "Paths are repo-relative with forward slashes."
-- "Cycles end the search."
+- The new check hangs on verify_green_and_coverage in scripts/build_orchestration/_fl_coverage.py, which the LangGraph build run and the fast lane both call; its result is an extra key reachability in that answer.
+- 'Report only: green, coverage_ok, uncovered_ac_ids and the exit code never change because of it.'
+- What cannot be decided or read is reported as not judged with its reason, never as passed; an error in the check never breaks the green gate.
+- Code files are at most 400 lines, every product file is parsed at most once per call, and no new package is created.
+- The chain uses the same call graph as the verdict, so both never disagree.
+- The shortest chain is shown, and equal ones are shown in a fixed order.
+- Paths are repo-relative with forward slashes.
+- Cycles end the search.
 test_intent:
-- clause: "the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain"
+- clause: the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain
   needs_test: true
   reason: The requested requirement has an observable outcome.
-notes: "Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1."
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
+test_spec:
+- name: test_chain_lists_entry_point_helper_function_with_file_and_line
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: In a temp repo an entry point (main guard) calls a helper that calls a new public function. The answer lists the steps entry point, helper, function in order, each with a repo-relative forward-slash file and a line number.
+  proves_clause: the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain
+  code_file: scripts/build_orchestration/_fl_reach_chain.py
+  to_be_created: true
+- name: test_uncalled_function_states_no_caller_and_empty_chain
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: A second new public function that nothing calls gets an answer stating that no caller was found, with an empty chain.
+  proves_clause: the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain
+  code_file: scripts/build_orchestration/_fl_reach_chain.py
+  to_be_created: true
+- name: test_shortest_chain_in_fixed_order_and_cycles_end
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: criterion
+  description: Two chains of different length and two of equal length give the shortest chain, equal ones in a fixed order; a call cycle ends the search without hanging.
+  proves_clause: the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain
+  code_file: scripts/build_orchestration/_fl_reach_chain.py
+  to_be_created: true
+- name: test_chain_is_reachable_through_verify_green_and_coverage
+  target_dir: unit_tests/build_orchestration/
+  framework: pytest
+  type: unit
+  angle: reachability
+  description: verify_green_and_coverage in a temp git repo with both functions returns a reachability answer whose first function has a chain and whose second states no caller found.
+  proves_clause: the answer for the first lists the chain from the entry point to the function, one step per call, each step with its file and line, and the answer for the second states that no caller was found and lists no chain
+  code_file: scripts/build_orchestration/_fl_coverage.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+- scripts/build_orchestration/_fl_coverage.py
+file_findings: []
+file_findings_opened_files: []
