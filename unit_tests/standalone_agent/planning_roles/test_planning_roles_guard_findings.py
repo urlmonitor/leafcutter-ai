@@ -11,7 +11,7 @@ from unit_tests.standalone_agent.planning_roles import _planning_checks as check
 from unit_tests.standalone_agent.planning_roles import _planning_real as real
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
 from unit_tests.standalone_agent.planning_roles._planning_run import (
-    assert_refused, published,
+    assert_refused, cli_run, published,
 )
 
 A = st.L2_IDS[0]
@@ -124,15 +124,40 @@ def test_a_validator_that_crashes_after_the_answer_is_a_rejected_output(
     assert "Traceback" not in receipt["error"]
 
 
-def test_an_aliased_reply_is_refused(deployed, tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("role", checks.yaml_roles())
+def test_an_aliased_reply_is_refused(deployed, tmp_path, monkeypatch, capsys, role):
     # covers: DK-700a-5-x
     # angle: discrimination
+    ws = real.shop(tmp_path, role)
+    files = checks.good_files(ws, role)
+    name = next(iter(files))
+    files[name] += "package_surface: &again\n  declared: false\ndelivers_to: *again\n"
+    code, receipt, _, _ = run(deployed, ws, role, monkeypatch, capsys, files)
+    assert_refused(code, receipt, 4, "alias")
+
+
+@pytest.mark.parametrize("change, said", [
+    ({"criteria": "Given x,\nThen y."}, "stored fields were changed: criteria"),
+    ({"test_spec": []}, "fields this role may not write: test_spec"),
+    ({"readiness": "approved"}, "readiness may only become reviewed"),
+])
+def test_the_planners_written_files_are_judged_whoever_wrote_them(
+    deployed, tmp_path, monkeypatch, capsys, change, said,
+):
+    # covers: DK-700a-5-x
+    # angle: discrimination
+    """Through the offline stand-in, which hands over files whatever form a live answer has."""
+    from kernel.standalone_agent.families.planning import family
+
     ws = real.shop(tmp_path, st.ITPO)
     files = checks.good_files(ws, st.ITPO)
     name = f"{A}.yaml"
-    files[name] += "package_surface: &again\n  declared: false\ndelivers_to: *again\n"
-    code, receipt, _, _ = run(deployed, ws, st.ITPO, monkeypatch, capsys, files)
-    assert_refused(code, receipt, 4, "alias")
+    files[name] = real.dumped({**checks.proposed_records(ws, st.ITPO)[name], **change})
+    stage = family.STAGES["enrich"]._replace(stand_in=lambda case: files)
+    monkeypatch.setitem(family.STAGES, "enrich", stage)
+    code, receipt = cli_run(deployed, ws, st.ITPO, monkeypatch, capsys, provider="scripted")
+    assert_refused(code, receipt, 4, said)
+    nothing_written(ws)
 
 
 def test_the_time_limit_is_checked_again_before_publishing(

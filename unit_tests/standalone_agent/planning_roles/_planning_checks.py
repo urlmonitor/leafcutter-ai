@@ -135,9 +135,44 @@ def designer_reply(workspace: Path, files: dict[str, str]) -> str:
     return json.dumps({"records": answer, "anomalies": []}, default=str)
 
 
+def _planner_writes_fields() -> bool:
+    """True when the installed it-po answers with its fields (DK-900d-2-vi), not with files."""
+    from kernel.standalone_agent.families.planning import family
+
+    return family.STAGES["enrich"].form is not None
+
+
+def yaml_roles() -> list[str]:
+    """The roles below test that write their records' YAML themselves."""
+    return [st.OWNER] if _planner_writes_fields() else [st.OWNER, st.ITPO]
+
+
+def planner_reply(workspace: Path, files: dict[str, str]) -> str:
+    """The technical planner's answer that asks for ``files``: per record what differs.
+
+    A field the planner does not own, and a readiness other than the one code sets, stay in the
+    answer, so that the rules against them still have something to refuse.
+    """
+    answer = []
+    for name, text in files.items():
+        ac_id, data = name.removesuffix(".yaml"), yaml.safe_load(text)
+        stored = [path for path in (workspace / "docs/acceptance-criteria").rglob("*.yaml")
+                  if path.stem == ac_id]
+        before = yaml.safe_load(stored[0].read_text(encoding="utf-8")) if stored else {}
+        assert set(before) <= set(data), f"{ac_id}: a removed field cannot be asked for"
+        fields = {key: value for key, value in data.items()
+                  if key != "id" and (key not in before or before[key] != value)}
+        if fields.get("readiness") == "reviewed":
+            del fields["readiness"]
+        answer.append({"id": ac_id, **fields})
+    return json.dumps({"records": answer, "anomalies": []}, default=str)
+
+
 def reply_text(workspace: Path, role: str, parts: tuple[dict, dict[str, str]] | None = None) -> str:
     """The text of one Claude reply of a role; the valid one unless ``parts`` are given."""
     output, contents = parts or good_parts(workspace, role)
+    if role == st.ITPO and _planner_writes_fields():
+        return planner_reply(workspace, contents)
     return designer_reply(workspace, contents) if role == st.DESIGNER else reply(output, contents)
 
 
