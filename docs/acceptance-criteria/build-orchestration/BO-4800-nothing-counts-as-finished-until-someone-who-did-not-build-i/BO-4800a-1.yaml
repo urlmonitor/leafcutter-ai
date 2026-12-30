@@ -1,0 +1,41 @@
+id: BO-4800a-1
+origin_agent: business-analyst
+title: Acceptance runs after catch-up with main and before requirements are marked
+  done, or records why it was skipped
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given A build run has caught the built work up with main and no requirement
+  is yet marked done and no pull request is open,
+
+  When the run reaches the final acceptance step and the diff changed something runnable,
+  shipped or visible,
+
+  Then the acceptance runs before any requirement is marked done and before the pull
+  request is opened, and when nothing runnable, shipped or visible changed the run
+  records that the acceptance was skipped together with the reason.'
+depends_on:
+- BO-4800a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the acceptance runs before any requirement is marked done and before the
+    pull request is opened, and when nothing runnable, shipped or visible changed
+    the run records that the acceptance was skipped together with the reason.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4800a, BO-1300, BO-1400, BP-1100c.'

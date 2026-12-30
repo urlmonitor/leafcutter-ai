@@ -1,0 +1,41 @@
+id: BO-4800a-3
+origin_agent: business-analyst
+title: An independent tester answers each requirement clause from real evidence as
+  shown, not shown or could not check
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given Evidence has been collected by running the real command through its
+  real entry point, including its real output, and a tester that did not build the
+  work is assigned,
+
+  When the tester compares each clause of the requirement with that evidence,
+
+  Then every clause receives exactly one answer, shown, not shown or could not check,
+  with the evidence it rests on, and a clause with no matching evidence is answered
+  could not check and never shown.'
+depends_on:
+- BO-4800a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: every clause receives exactly one answer, shown, not shown or could not
+    check, with the evidence it rests on, and a clause with no matching evidence is
+    answered could not check and never shown.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4800a, BO-1300, BP-1100c, ACD-1800f.'

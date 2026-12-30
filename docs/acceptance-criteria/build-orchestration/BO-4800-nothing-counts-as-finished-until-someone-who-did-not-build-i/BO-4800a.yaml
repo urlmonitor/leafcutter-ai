@@ -20,6 +20,6 @@ origin_agent: Hendrik
 created: 2026-12-29
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by: [BO-4800a-1, BO-4800a-2, BO-4800a-3, BO-4800a-4, BO-4800a-5]
 implemented_by: []
 roadmap_phase: phase_langgraph_migration

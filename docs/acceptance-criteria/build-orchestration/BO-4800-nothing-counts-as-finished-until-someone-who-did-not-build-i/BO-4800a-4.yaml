@@ -1,0 +1,50 @@
+id: BO-4800a-4
+origin_agent: business-analyst
+title: Defects go back to the coder for up to three rounds, unchecked and unproven
+  clauses go to the person, taste matters are listed
+level: L2
+component: build-orchestration
+components:
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given The tester has answered the clauses and may have noted matters of
+  taste,
+
+  When a clause is answered not shown because of a clear defect, a clause is answered
+  not shown without a clear defect, a clause is answered could not check, a matter
+  of taste is noted, or the coder has fixed a defect,
+
+  Then a clear defect is sent back to the coder for a fix for at most three rounds,
+  after which the run waits for the person, and after each fix the changed code passes
+  the run''s normal checks again (tests, review, wrong versions) before the acceptance
+  tries it again, a clause answered not shown without a clear defect goes to the person
+  and is never counted as a pass, any could not check clause is never counted as a
+  pass and goes to the person, and matters of taste are added to a list that does
+  not stop the run.'
+depends_on:
+- BO-4800a
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: a clear defect is sent back to the coder for a fix for at most three rounds,
+    after which the run waits for the person, and after each fix the changed code
+    passes the run's normal checks again (tests, review, wrong versions) before the
+    acceptance tries it again, a clause answered not shown without a clear defect
+    goes to the person and is never counted as a pass, any could not check clause
+    is never counted as a pass and goes to the person, and matters of taste are added
+    to a list that does not stop the run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-4800a, BO-1300, BP-1100c.'
