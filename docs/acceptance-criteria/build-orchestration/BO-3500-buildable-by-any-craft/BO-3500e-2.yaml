@@ -113,6 +113,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-28'
+- action: amended
+  agent: llm-expert
+  date: '2026-12-30'
+  reason: "test_spec must_catch corrected (TQ-500f-2-iv): 'the gate always allows' removed from the coder entry (it also stood at the package check); the refusal of a test file got its own 'drop the is_test_path condition' with a set-up where only that rule refuses. Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -138,8 +142,10 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: is_test_path is True for web/__tests__/helpers.ts, a.test.tsx and a.spec.ts, False for web/src/a.ts;
-      a proposal of web/__tests__/badge.test.ts or an undeclared file by frontend-coder is refused.
+    description: 'is_test_path is True for web/__tests__/helpers.ts, a.test.tsx and a.spec.ts, False for web/src/a.ts.
+      The proposal check of a frontend-coder assignment whose targets are web/src/badge.ts and web/__tests__/badge.test.ts
+      (both declared, so only the test-file rule can refuse the second): a proposal of web/__tests__/badge.test.ts
+      is refused. A proposal of web/src/other.ts, not a target and not a test file, is refused too.'
     proves_clause: frontend-coder writes only the declared web files and never a test file, a file below a __tests__
       folder included
     code_file: kernel/standalone_agent/families/build_paths.py
@@ -147,7 +153,7 @@ test_spec:
     must_catch:
       - drop the __tests__ condition
       - drop the declared-targets condition
-      - the gate always allows
+      - drop the is_test_path condition
   - name: test_a_refused_reply_writes_nothing
     target_dir: tests/kernel/integration/build_run/producers/
     framework: pytest

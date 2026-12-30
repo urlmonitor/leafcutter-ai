@@ -78,9 +78,9 @@ Every kind takes the spec keys `record` (an AC id) and `store` (the sandbox-rela
 
 **Reads:** the `must_catch` names of each `test_spec` entry. Spec keys: `exact` (names matched with the wrong-version runner's own key, so "revert the fix" and "the fix undone" are one name), `tokens` (each must appear as contiguous words in its own distinct non-exact name; `-`, `_` and spaces all separate words) and `variants` (other word sequences that count for a token).
 
-**Passes when:** one single entry names every `exact` name and gives every token a name of its own.
+**Passes when:** the entries of one clause (the same `proves_clause`) together name every `exact` name and give every token a name of its own. They may sit in one entry or be spread over several; a name repeated in two entries counts once. An entry without `proves_clause` stands alone.
 
-**Fails when:** no entry names them all; the detail lists what the closest entry still lacks.
+**Fails when:** no clause's entries name them all; the detail lists what the closest clause still lacks.
 
 **Passing example:** row `bug-fix` has `exact` `["revert the fix"]` and token `retry_due`; the entry with `must_catch` `["revert the fix", "drop the retry_due condition"]` passes.
 
