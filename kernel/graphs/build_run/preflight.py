@@ -9,11 +9,13 @@ ARCHITECTURE: Reads only. Prerequisites and the leaf rule are the fast lane's
     BO-3500e-2: a web project's packages are looked for where the fast lane's vitest and type
     checks look: in the project's folder and those above it, up to the workspace.
     BO-3500e-3: what a page needs instead of a test design is asked in pages.admission.
+    BO-3500e-4: an id the authors do not take is refused by the form of a requirement id.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
 # criterion: BO-3500e-3
+# criterion: BO-3500e-4
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -291,8 +293,8 @@ def _id_supported(env: RunEnv, ac_id: str) -> None:
         raise _refuse("install_incomplete", str(exc)) from exc
     if re.search(schema["properties"]["ac"]["pattern"], ac_id) is None:
         raise _refuse("requirement_id_not_supported", (
-            f"a build run cannot build {ac_id} yet: the test writer and the coder take only ids "
-            "with a letter part after the number, such as AB-100a or AB-100a-1"))
+            f"a build run cannot build {ac_id}: it does not have the form of a requirement "
+            "id, such as AB-100, AB-100a or AB-100a-1"))
 
 
 def _clean(workspace: Path, record: dict[str, Any], declared: list[str]) -> None:
@@ -382,4 +384,6 @@ def check(env: RunEnv, ac_id: str, workspace: Path, settings_file: Path | None) 
 #   the authors do not take, all found out after the claim before. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: A page needs its waiver and one declared page instead of a test
 #   design, and something that links to it. (#BO-3500e-3)
+# - 2026-12-30 [python-coder]: The id refusal names the id and the form of a requirement id
+#   instead of asking for a letter part. (#BO-3500e-4)
 # ====================================================================

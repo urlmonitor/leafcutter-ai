@@ -6,10 +6,12 @@ BUSINESS CONTEXT: DK-700e-2-i (install-relative schema resolution): a relocated 
     must resolve its own deployed schemas/agents/entrypoint; a missing or corrupt asset must
     block admission (exit 2) and name itself so the failure is diagnosable without a checkout.
     DK-900d-1-ii lets a business-analyst assignment name no flow at all.
+    BO-3500e-4: a build run takes every id the requirement store takes.
 ARCHITECTURE: install_root is the only base used to resolve schema and role-definition paths;
     kernel.standalone_agent.runner calls these helpers before building any invocation.
 """
 
+# criterion: BO-3500e-4
 from __future__ import annotations
 
 import copy
@@ -55,6 +57,9 @@ FLOW_FIELDS = ("flow", "nodes", "mock_data")
 #: The schemas whose flow fields may be absent together.
 _FLOWLESS_NAMES = ("cli-assignment", "ba-input")
 
+#: The schemas whose requirement id also takes the form of the requirement store's id.
+_STORE_ID_NAMES = ("build-assignment", "build-input")
+
 
 def _required_asset(install_root: Path, relative: str) -> Path:
     """Return the install-relative asset path, or block admission naming it as missing."""
@@ -64,8 +69,21 @@ def _required_asset(install_root: Path, relative: str) -> Path:
     return path
 
 
+def _widen_ac_pattern(install_root: Path, schema: dict[str, Any]) -> None:
+    """Let the schema's `ac` also take every id the installed ac-store schema takes."""
+    store = load_schema(install_root, "ac-store")
+    store_pattern = store.get("properties", {}).get("id", {}).get("pattern")
+    ac = schema.get("properties", {}).get("ac")
+    if not isinstance(store_pattern, str) or not isinstance(ac, dict) or "pattern" not in ac:
+        fail_admission("Installed schemas lack the requirement id pattern. No provider started.")
+    ac["pattern"] = f"(?:{ac['pattern']})|(?:{store_pattern})"
+
+
 def load_schema(install_root: Path, name: str) -> dict[str, Any]:
     """Load one of the installed JSON schemas this runner depends on.
+
+    For the build assignment and the build input, the pattern of `ac` also takes the
+    id form of the installed requirement store schema.
 
     Args:
         install_root: The deployed .leafcutter install root (never the source checkout).
@@ -86,6 +104,8 @@ def load_schema(install_root: Path, name: str) -> dict[str, Any]:
         jsonschema.validators.validator_for(schema).check_schema(schema)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, jsonschema.SchemaError) as exc:
         fail_admission(f"Installed schema '{path.name}' is unreadable or corrupt: {exc}")
+    if name in _STORE_ID_NAMES:
+        _widen_ac_pattern(install_root, schema)
     return schema
 
 
@@ -183,4 +203,6 @@ def load_role_definition(install_root: Path, role: str, *, relative: str | None 
 #   (#DK-700a-2-ii)
 # - 2026-12-28 [python-coder]: FLOW_FIELDS, and validate_against derives the flow-less contract
 #   of cli-assignment and ba-input from the installed schema. (#DK-900d-1-ii)
+# - 2026-12-30 [python-coder]: The `ac` pattern of the build assignment and input also takes
+#   the id pattern of the ac-store schema, written down once there. (#BO-3500e-4)
 # ====================================================================
