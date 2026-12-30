@@ -14,7 +14,9 @@ ARCHITECTURE: Every spec carries ``record`` (an AC id) and ``store`` (the sandbo
     non-mapping record fails the kind with a detail naming the record, never a harness error.
     Names come only from ``must_catch``; blank and non-string items are ignored. ``exact`` names
     match by key; each ``tokens`` entry matches as contiguous words (-, _ and whitespace alike) in
-    its own distinct non-exact name; all required names must sit in ONE test entry.
+    its own distinct non-exact name; all required names must sit in the entries of ONE clause (entries
+    with the same ``proves_clause``; an entry without one stands alone), as one test per gate
+    condition is a correct design (TQ-500f-2-iv).
 """
 
 from __future__ import annotations
@@ -95,8 +97,19 @@ def unmatched_tokens(tokens: list[str], pool: list[str], variants: dict[str, lis
     return [tok for t, tok in enumerate(tokens) if t not in placed]
 
 
+def by_clause(data: dict) -> list[dict]:
+    """The must_catch names of each clause's entries as one list per clause, each name once."""
+    groups: dict[str, dict[str, str]] = {}
+    for position, entry in enumerate(entries(data)):
+        clause = entry.get("proves_clause")
+        key = (words(clause) if isinstance(clause, str) else "") or f"#{position}"
+        for name in names_of(entry):
+            groups.setdefault(key, {}).setdefault(wrong_version_key(name), name)
+    return [{"must_catch": list(names.values())} for names in groups.values()]
+
+
 def missing_in(entry: dict, spec: dict) -> list[str]:
-    """The required literals (as written in the spec) this one entry does not name."""
+    """The required literals (as written in the spec) this one must_catch list does not name."""
     exact = spec.get("exact", [])
     names = names_of(entry)
     have = {wrong_version_key(n) for n in names}
@@ -134,16 +147,16 @@ def states_judgement(ctx: RowContext, spec: dict) -> dict:
 
 
 def names_wrong_versions(ctx: RowContext, spec: dict) -> dict:
-    """One test entry names every required wrong version (the exact names and a distinct name per token)."""
+    """The entries of one clause name every required wrong version (the exact names and a distinct name per token)."""
     data, why = load(ctx, spec)
     if data is None:
         return {"passed": False, "detail": why}
     required = [*spec.get("exact", []), *spec.get("tokens", [])]
-    best = min((missing_in(e, spec) for e in entries(data)), key=len, default=required)
+    best = min((missing_in(e, spec) for e in by_clause(data)), key=len, default=required)
     if not best:
-        return {"passed": True, "detail": "one test entry names every required wrong version"}
+        return {"passed": True, "detail": "the entries of one clause name every required wrong version"}
     listed = "; ".join(repr(m) for m in best)
-    return {"passed": False, "detail": f"{spec['record']}: no test entry names every required wrong version; still missing: {listed}"}
+    return {"passed": False, "detail": f"{spec['record']}: no clause's entries name every required wrong version; still missing: {listed}"}
 
 
 def states_neither(ctx: RowContext, spec: dict) -> dict:

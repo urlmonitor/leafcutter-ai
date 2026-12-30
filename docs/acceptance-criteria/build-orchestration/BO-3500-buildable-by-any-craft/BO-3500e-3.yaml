@@ -142,6 +142,10 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-28'
+- action: amended
+  agent: llm-expert
+  date: '2026-12-30'
+  reason: "test_spec must_catch corrected (TQ-500f-2-iv): 'the gate always allows' removed from the waiver refusal (it also stood at the page check). Criteria and readiness unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -272,7 +276,6 @@ test_spec:
       - drop the test_required condition
       - drop the test_rationale condition
       - drop the one-page condition
-      - the gate always allows
 test_design_authorship:
   step: test-designer
   date: '2026-12-28'

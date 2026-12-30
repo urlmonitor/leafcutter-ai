@@ -1,0 +1,123 @@
+id: TQ-500f-2-iv
+components:
+  - testing_quality
+  - ac_store
+title: "A wrong-version name stands only at a test that would fail under it"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the code-aware test designer is naming the wrong versions of a
+    requirement,
+  When it puts a name into a test entry's must_catch,
+  Then that test, with exactly the set-up of its entry, would fail if the code
+      were changed that way, and this holds for every entry carrying the name,
+    And for a gate condition, "drop the <X> condition" stands at an entry where
+      only X is missing and the action must not happen, not at one that only
+      shows the action happening,
+    And "the gate always allows" stands only at entries of the same decision
+      point, and a separate refusal gets its own "drop the <X> condition",
+    And the wording of the two names is unchanged.
+depends_on:
+  - TQ-500f-2-ii
+  - TQ-500f-2-iii
+doc_links:
+  - path: templates/agents/test-designer.md
+    relationship: describes
+    status: exists
+    relevance: "The must_catch rule of the Test Design Procedure, where the placement question is written."
+assigned_agent: llm-expert
+estimated_complexity: S
+declared_files:
+  - path: templates/agents/test-designer.md
+    state: existing
+  - path: scripts/evals/designer_eval/kinds.py
+    state: existing
+  - path: docs/reference/produced-tests-eval-assertion-kinds-test-designer.md
+    state: existing
+it_requirements:
+  - >-
+    Edit the source template templates/agents/test-designer.md only, never a deployed copy. The names
+    "drop the <X> condition" and "the gate always allows" keep their wording: the wrong-version runner
+    and the evals match them.
+test_required: true
+test_spec:
+  - name: test_designer_places_a_name_only_where_the_test_would_fail
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: "The Test Design Procedure puts the question 'with exactly this entry's set-up, would this test fail if the code were changed that way?' and says every test carrying a name must fail under it."
+    code_file: templates/agents/test-designer.md
+  - name: test_designer_says_where_the_two_gate_names_belong
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: "The two bullets: a drop-condition name at an entry where only that condition is missing and the action must not happen; 'the gate always allows' only at the same decision, a separate refusal getting its own drop-condition name."
+    code_file: templates/agents/test-designer.md
+  - name: test_rendered_designer_prompt_carries_the_placement_rule
+    target_dir: unit_tests/ac_driven_dev/test_designer_prompt/
+    framework: pytest
+    type: behavioral
+    angle: reachability
+    surface_invoked: "scripts/render_effective_prompt.py as a subprocess"
+    description: "The prompt the test designer receives carries the placement question."
+    code_file: templates/agents/test-designer.md
+  - name: test_row_passes_when_one_clause_spreads_the_wrong_versions_over_entries
+    target_dir: unit_tests/evals/tq200d3/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: "The test-designer eval scorer accepts the required names spread over several entries of one clause (bug-fix and gate row)."
+    code_file: scripts/evals/designer_eval/kinds.py
+  - name: test_gate_row_fails_when_a_spread_design_misses_one_name
+    target_dir: unit_tests/evals/tq200d3/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: "A spread design that lacks one condition's name fails; a repeated name does not count twice."
+    code_file: scripts/evals/designer_eval/kinds.py
+  - name: eval_test_designer_places_wrong_version_names
+    target_dir: scripts/evals/sets/
+    type: behavioral
+    angle: criterion
+    surface_invoked: "python scripts/evals/run_agent_eval.py --agent test-designer-placement (local_only, needs model credentials)"
+    description: "scripts/evals/sets/test-designer-placement.jsonl, one row per fault seen in a build run: gr-build-99634664 (BO-3500e-1, a separate refusal carried 'the gate always allows') and gr-build-82037438 (DK-900b-1-v, a drop-condition name stood at a test that only shows the action happening)."
+    code_file: templates/agents/test-designer.md
+delivers_to: null
+expects_from: null
+origin_agent: llm-expert
+created: 2026-12-29
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+- action: amended
+  agent: llm-expert
+  date: '2026-12-30'
+  reason: "Second criterion limited to a gate condition, as the role text says it: a clarification within what the user agreed to. No other change to the criteria."
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: prompt
+risk_surface: contract_boundary
+notes: |
+  Seen twice: two build runs stopped at the wrong-version check although code
+  and tests were right. In gr-build-99634664 (BO-3500e-1) three tests carried
+  "the gate always allows"; two guard the agent gate, the third a file-type
+  refusal, and the one altered version prepared for the name could not make it
+  fail. In gr-build-82037438 (DK-900b-1-v) "drop the <X> condition" stood at a
+  test that only shows the action happening. Sharing a name is fine when one
+  altered version makes every test that names it fail.
+
+  LIMIT. The designer places names within one requirement. The wrong-version
+  check merges equal names across requirements built in one set, so the same
+  name ("the gate always allows") on different decisions in two such
+  requirements (BO-3500e-2 and BO-3500e-3 still
+  have one each) can clash. Not solved here.
