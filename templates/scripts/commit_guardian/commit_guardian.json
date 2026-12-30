@@ -1075,6 +1075,20 @@
         "_comment": "ACS-500e-1-i: Blocks commits when a staged AC YAML file's depends_on field would create a circular dependency chain. Builds the full depends_on graph from the AC store (overlaying staged changes), runs DFS cycle detection, and reports the full cycle path (e.g. 'Circular dependency detected: PTN-010 -> PTN-020 -> PTN-010'). Fail-open on unexpected errors."
       },
       {
+        "id": "check-ac-dangling-refs",
+        "tier": "judgment",
+        "name": "Check AC Dangling References (ACS-100a-6)",
+        "entry": "python {{config.output_root}}/scripts/commit_guardian/run_hook.py {{config.output_root}}/scripts/commit_guardian/check_ac_dangling_refs.py",
+        "language": "system",
+        "stages": [
+          "pre-commit"
+        ],
+        "pass_filenames": false,
+        "always_run": true,
+        "change_set_source": "self_derived",
+        "_comment": "ACS-100a-6: refuses a change that leaves a depends_on or expects_from.ac_id reference without its record, judged on the whole staged AC store. always_run and no files key, because a change that only deletes records must run it. Reports could_not_check and exits non-zero when git or a record cannot be read."
+      },
+      {
         "id": "check-ac-pattern-refs",
         "tier": "judgment",
         "name": "Check AC implements_pattern References (ACS-500a-3 / ACS-500d-1-i)",
