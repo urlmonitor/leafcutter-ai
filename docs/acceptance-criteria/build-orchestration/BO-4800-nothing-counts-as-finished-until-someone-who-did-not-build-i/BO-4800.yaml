@@ -1,0 +1,25 @@
+id: BO-4800
+title: "Nothing counts as finished until someone who did not build it has really used it"
+component: build-orchestration
+components: [build_orchestration]
+level: L0
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Finished means someone other than the builder has tried it for real.
+
+  Passing checks show that work does what its builder thought to test. They do not show that it works when a different person uses it the way it is really delivered. After this goal, built work is tried by an independent party using the real thing and real results. Anything that could not be tried is put in front of you, never counted as fine. You see what was tried and what was skipped.
+depends_on: []
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik
+created: 2026-12-29
+amended_by: []
+superseded_by: null
+covered_by: [BO-4800a]
+implemented_by: []
+roadmap_phase: phase_langgraph_migration

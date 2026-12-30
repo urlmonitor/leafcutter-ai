@@ -1,0 +1,25 @@
+id: BO-4800a
+title: "A fresh, independent tester tries the finished work before the pull request opens"
+component: build-orchestration
+components: [build_orchestration]
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  One final acceptance by a tester who did not build the work.
+
+  When something runnable, shipped or visible has changed, a tester who did not build it tries it for real. Each clause of the requirement is answered as shown, not shown, or could not check. A clear defect goes back to the builder for up to three rounds, and anything that could not be checked comes to you. You see what was tried, the evidence, and what was skipped.
+depends_on: [BO-4800]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: Hendrik
+created: 2026-12-29
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+roadmap_phase: phase_langgraph_migration
