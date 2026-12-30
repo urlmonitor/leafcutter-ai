@@ -1,0 +1,30 @@
+id: BO-4900a
+title: "Put your unfinished runs in the order you want and see it on the run board"
+component: build-orchestration
+components: [build_orchestration]
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+criteria: |
+  Your own order for unfinished runs, shown with place numbers on the run board.
+
+  You move a run up, down or to a place on the board, and the board keeps that
+  order for the whole project. The order also holds planned work that has not
+  started, marked as not started. An agent works from the same order but never
+  changes a place you have set. This extends the run list from BO-4600f-2 and
+  BO-4600f-4, which today sorts by priority. Moving a run changes only the
+  order, never a requirement's priority, and needs no pull request. Previewing
+  a changed requirement priority (BO-4700d) stays a separate later step.
+depends_on: [BO-4900, BO-4600f]
+doc_links: []
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-30
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
