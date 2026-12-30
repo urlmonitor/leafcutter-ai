@@ -1,0 +1,46 @@
+id: BO-2900b-3-i
+origin_agent: business-analyst
+title: Each new public function is judged on whether something calls it, not only
+  whether its file is imported
+level: L3
+component: build-orchestration
+components:
+- build_orchestration
+- build_pipeline
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given a change that adds the public functions breakdown, live_summary,
+  comparison and read_records in kernel/observability/run_usage.py, a file that is
+  imported somewhere in the product, and no call to any of the four functions anywhere
+  in the product,
+
+  When the reachability check judges the change,
+
+  Then each of the four functions is reported separately as having no caller and receives
+  the verdict refused, a function in the same file that is called from product code
+  is not reported, so importing the file no longer clears its functions, and while
+  the check only reports the verdict is recorded and does not block the run.'
+depends_on:
+- BO-2900b-3
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: each of the four functions is reported separately as having no caller and
+    receives the verdict refused, a function in the same file that is called from
+    product code is not reported, so importing the file no longer clears its functions,
+    and while the check only reports the verdict is recorded and does not block the
+    run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'

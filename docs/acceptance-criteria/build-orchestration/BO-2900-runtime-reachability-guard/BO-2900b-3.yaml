@@ -99,7 +99,7 @@ origin_agent: BrainCandy
 created: 2026-08-13
 amended_by: []
 superseded_by: null
-covered_by: []
+covered_by: [BO-2900b-3-i, BO-2900b-3-ii, BO-2900b-3-iii]
 implemented_by: []
 change_target: pipeline
 risk_surface: contract_boundary

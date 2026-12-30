@@ -1,0 +1,46 @@
+id: BO-2900b-2-i
+origin_agent: business-analyst
+title: Both build routes give the check the real test folders, and an empty judgement
+  set after a code change is refused
+level: L3
+component: build-orchestration
+components:
+- build_orchestration
+- build_pipeline
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-30'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given a change that adds code in the product, and a build run on either
+  route, the LangGraph build run or the fast lane, that has the repository''s real
+  test folders available,
+
+  When the reachability check is called by that route,
+
+  Then the check receives the real test folders rather than the whole workspace, so
+  the changed files are not removed from its input, and a call that leaves nothing
+  to judge although code changed gets the verdict refused and never passed, naming
+  that no file was left to judge, and while the check only reports this verdict is
+  recorded in the answer and does not block the run.'
+depends_on:
+- BO-2900b-2
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the check receives the real test folders rather than the whole workspace,
+    so the changed files are not removed from its input, and a call that leaves nothing
+    to judge although code changed gets the verdict refused and never passed, naming
+    that no file was left to judge, and while the check only reports this verdict
+    is recorded in the answer and does not block the run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: BO-2900b, BO-2900a-3, BO-2900b-1.'
