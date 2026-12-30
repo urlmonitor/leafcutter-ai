@@ -1,0 +1,303 @@
+id: TQ-100c-2-iii
+title: The covering tests of a reopened requirement are judged together, with the same verdict each has alone
+component: testing-quality
+components:
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement that went from done to not done and has many covering tests,
+  When the linkage integrity check looks for covering tests that fail now,
+  Then it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side,
+  And a test counts as not failing without a run of its own only when a joint run shows a pass for it and ends with exit status 0,
+  And a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included,
+  And after a joint run in which tests fail, only those tests are judged alone and the others of the file run together once more,
+  And a joint run that breaks off, times out or cannot start proves nothing, and each of its tests is judged alone.
+depends_on:
+  - TQ-100c-2-ii
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c-2-ii.yaml
+    relationship: related
+    status: exists
+    relevance: The rule this check enforces; its verdicts stay as they are.
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c-3.yaml
+    relationship: related
+    status: exists
+    relevance: The blocking check on the real tree, whose test has a limit of 900 s.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/_linkage_downgrade.py
+    state: existing
+  - path: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    state: existing
+it_requirements:
+  - 'File to change: scripts/ac_store/_linkage_downgrade.py. failing_tests(test_root, records) keeps its name, arguments and
+    the order of its answer; _FIXTURE_PLUGINS and _plugin_args stay in this module, because existing tests replace them there.'
+  - 'A test run alone is judged exactly as before: exit status 0 or 5 is not failing, everything else is, with _TEST_TIMEOUT.'
+  - 'Group by test file, not by folder: the tests themselves are slow (the 38 tests of DK-900b-1 in one folder need about
+    five minutes in one process), a failing test then costs only a second run of its file, and no conftest, pytest.ini or
+    second file of the same name reaches the tests of another file.'
+  - 'Run the files side by side with threads, at most four and never more than there are processors. Runs of a single test
+    follow one after the other, so that load does not push a test over its time limit.'
+  - 'A joint run may take the time limit of a single run once per test, at most 450 s: the largest file of DK-900b-1 needs
+    about 215 s on four processors, and one hanging test must not use up the 900 s.'
+  - 'Read the results of a joint run from a JUnit report in a temporary folder, not from its printed text. A test with
+    parameters passes only when all its results do. The passes of a run with exit status 1 are not believed but run again: a
+    failing teardown of a module is reported at the last test only, but fails every test that runs alone.'
+  - 'The time outside the tests is the time of the whole process, measured around it, less the time of all results in the
+    report. Added to the time of a test with all its parameters it says what a run of its own would need. The joint run gets
+    -o junit_duration_report=call, so set-up and teardown of every fixture count as outside: with the default they are
+    booked to the first and the last test only, although every test needs a shared fixture when it runs alone.'
+  - 'A command line too long for Windows raises OSError when the process starts; judging alone covers that, so no length is counted.'
+test_required: true
+test_intent:
+  - clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    needs_test: true
+    reason: One process per test took over 900 s for the 55 tests of DK-900b-1 (CI on PR 1717).
+  - clause: a test counts as not failing without a run of its own only when a joint run shows a pass for it and ends with exit status 0
+    needs_test: true
+    reason: The check must not let a broken shipped feature through.
+  - clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    needs_test: true
+    reason: Exit status 0 of a joint run says nothing about a test that did not run in it.
+  - clause: after a joint run in which tests fail, only those tests are judged alone and the others of the file run together once more
+    needs_test: true
+    reason: One failing test must not bring the old running time back.
+  - clause: a joint run that breaks off, times out or cannot start proves nothing, and each of its tests is judged alone
+    needs_test: true
+    reason: A run without an outcome must neither pass nor fail its tests.
+test_spec:
+  - name: test_passing_tests_of_one_file_run_in_one_process
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Two files with six and three passing tests. Nothing is reported and one pytest process is started per file.
+    proves_clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run every covering test in a process of its own
+  - name: test_tests_of_different_files_never_share_a_process
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Two folders with a file of the same name; the conftest of one marks every test of its process as an expected
+      failure. The failing test of the other folder is reported and no process gets tests of both files.
+    proves_clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run the tests of all files in one process
+  - name: test_files_run_side_by_side
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Two files, each with a test that waits up to 20 s for a sign from the other. Nothing is reported.
+    proves_clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run the files one after the other
+  - name: test_every_kind_of_outcome_is_judged_as_when_run_alone
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Pass, fail, skip, expected failure, strict unexpected pass, one failing parameter and a failing fixture, then
+      also a missing test and a file that cannot be imported. The answer for all equals the answers for each one alone.
+    proves_clause: a test counts as not failing without a run of its own only when a joint run shows a pass for it and ends with exit status 0
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - take a joint run that proves nothing for a clean one
+  - name: test_only_a_pass_in_the_joint_run_counts
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: A test with two parameters. The second fails alone but, among other tests, skips, becomes an expected failure
+      or ends the process with status 0. The test is reported each time.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - take exit status 0 of a joint run for a pass of every test
+      - take a skipped test of a joint run for passed
+      - take a test with parameters for passed when one of its results is a pass
+  - name: test_a_test_left_out_of_the_joint_run_is_judged_alone
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A conftest drops the failing test from every run of several tests. It is reported.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - take a test without a result in the joint run for passed
+      - take exit status 0 of a joint run for a pass of every test
+  - name: test_a_test_slower_than_the_limit_of_a_single_run_is_judged_alone
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: With a limit of 10 s for a single run, a test of 12 s passes in the joint run and is reported.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - drop the time check of a test in the joint run
+  - name: test_time_outside_the_tests_counts_for_each_of_them
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A file that needs 6 s to import, or to end, with three empty tests and a limit of 5 s. All three are reported.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - leave the time outside the tests out of the count
+  - name: test_time_of_shared_fixtures_counts_for_each_test
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A module fixture needs 4 s before and 4 s after its three empty tests, the limit is 6 s. All three are reported.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - count the time of a shared fixture only for the test that shows it
+  - name: test_a_pass_close_to_the_limit_is_not_believed
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Runs that only write a report. With 75 s per test one joint run is enough; with 90 s, or two parameters of 45 s, each test runs alone.
+    proves_clause: a test that is skipped or has no result in the joint run is judged alone, as today, and so is one that would need more than three quarters of the time limit in a run of its own, counting all time the joint run spent outside the test functions, fixtures included
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - believe a pass up to the whole time limit
+      - hold each parameter of a test against the limit by itself
+  - name: test_passes_of_a_run_that_broke_off_are_not_used
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: Runs that only write a report. The joint run ends with exit status 2, 3, 4 or 5 and shows passes; each test runs alone and no second joint run starts.
+    proves_clause: a joint run that breaks off, times out or cannot start proves nothing, and each of its tests is judged alone
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - use the passes of a joint run whatever its exit status
+  - name: test_joint_runs_are_limited_in_time_and_number
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Eight files. A run gets 110 s per test but never more than 450 s, and at most four run at once, never more than processors.
+    proves_clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run any number of files at once
+      - drop the limit of 450 s
+  - name: test_one_failing_test_among_many_costs_two_more_processes
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: One of twelve tests fails, by its assertion or by its fixture. Exactly it is reported, after three processes with 12, 1 and 11 tests.
+    proves_clause: after a joint run in which tests fail, only those tests are judged alone and the others of the file run together once more
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run every covering test in a process of its own
+      - judge every test alone after a joint run that is not clean
+      - take a test with a broken fixture for passed in the joint run
+      - believe the passes of a joint run in which another test fails
+  - name: test_an_error_after_the_last_test_counts_for_every_test_it_would_hit_alone
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: The teardown of a module with three tests fails; two tests of another file pass. All three are reported, the two are not.
+    proves_clause: a test counts as not failing without a run of its own only when a joint run shows a pass for it and ends with exit status 0
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - believe the passes of a joint run in which another test fails
+  - name: test_a_joint_run_without_an_outcome_proves_nothing
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: Every run of several tests times out, or cannot start because its command line is too long. The one failing test
+      of five is reported and each of the five ran alone.
+    proves_clause: a joint run that breaks off, times out or cannot start proves nothing, and each of its tests is judged alone
+    code_file: scripts/ac_store/_linkage_downgrade.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - take a joint run that proves nothing for a clean one
+  - name: test_the_check_reports_the_one_failing_test_of_a_reopened_requirement
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: python -m scripts.ac_store.linkage_integrity_check as a subprocess
+    description: A requirement goes from done to todo in a git repository. Its four covering tests in one file note their process id; the check
+      ends with 0 and all four ids are the same. Then one test breaks; the check ends with 1 and names only it.
+    proves_clause: it runs the covering tests of one file together in one process, different files in different ones, and up to four files side by side
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_ii_downgrade.py
+    must_catch:
+      - run every covering test in a process of its own
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Asked for by the user on 2026-12-30: reopening a well-tested, finished requirement must not break CI by timeout.
+  Known limits, each of which only the single run this record saves would show:
+  - A test that fails alone but passes after other tests of its file is no longer reported. The test suite runs the tests of
+    a file in one process as well, so there it passes too.
+  - A test that passes only while another covering file runs beside it, because the two wait for each other, is no longer
+    reported either.
+  - One covering test pytest cannot find ends the joint run of its file with exit status 4, so every test of that file is
+    judged alone. TQ-100c-2-iv leaves this only for the 26 tags it lists as still blocking.

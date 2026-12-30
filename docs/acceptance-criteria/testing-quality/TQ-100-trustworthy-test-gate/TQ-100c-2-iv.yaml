@@ -1,0 +1,175 @@
+id: TQ-100c-2-iv
+title: A covering test inside a class is judged by its own result when its requirement is reopened
+component: testing-quality
+components:
+  - testing_quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a requirement that went from done to not done and has covering tests inside unittest or pytest classes,
+  When the linkage integrity check looks for covering tests that fail now,
+  Then a test inside a class, nested classes included, is run and judged with its classes in front of its name, as pytest addresses it, when its tag stands in the test or in the comment block right above it,
+  And of tests with the same name, each is judged by its own result, told apart by the line its tag stands on,
+  And a class test that really fails is still reported and still blocks,
+  And a test outside a class is judged as before, and the reported text names each test as before,
+  And a tag still counts as failing when it stands elsewhere, or when pytest would not run exactly its test under that name or another class in the same file names the test's class as its base.
+depends_on:
+  - TQ-100c-2-ii
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c-2-ii.yaml
+    relationship: related
+    status: exists
+    relevance: The rule this check enforces.
+  - path: docs/acceptance-criteria/testing-quality/TQ-100-trustworthy-test-gate/TQ-100c-2-iii.yaml
+    relationship: related
+    status: exists
+    relevance: Runs the tests of a file together; that helps files with classes only once their tests are found.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/ac_store/linkage_integrity_check.py
+    state: existing
+  - path: unit_tests/ac_store/test_tq_100c_2_iv_class_tests.py
+    state: existing
+it_requirements:
+  - 'File to change: scripts/ac_store/linkage_integrity_check.py. records_from_test_root puts the class chain in front of the
+    function name of each record. test_id keeps the bare name.'
+  - 'Nothing the check calls failing today may vanish unless pytest really ran the test the tag belongs to and that run did not
+    fail. So add the classes only where that is certain, else keep the bare name, which pytest does not find.'
+  - 'Not certain is: the tag stands outside every test (above a class or a decorator the reader gives it to the test before);
+    the class stands in a block or function; the class, the test or the name is bound twice; another class in the file
+    inherits from the class. Read each file once.'
+  - 'covers_tag_identity.py does not fit: it takes the class from the name first and looks at the line only for equal names.'
+  - 'Do not change the tag reader _done_proof_tag_scan.py: many callers compare its bare name.'
+test_required: true
+test_intent:
+  - clause: a test inside a class, nested classes included, is run and judged with its classes in front of its name, as pytest addresses it, when its tag stands in the test or in the comment block right above it
+    needs_test: true
+    reason: Without its class pytest does not find the test, and the check called every such test failing.
+  - clause: of tests with the same name, each is judged by its own result, told apart by the line its tag stands on
+    needs_test: true
+    reason: A healthy test must not answer for a failing one of the same name.
+  - clause: a class test that really fails is still reported and still blocks
+    needs_test: true
+    reason: The check must not let a broken shipped feature through.
+  - clause: a test outside a class is judged as before, and the reported text names each test as before
+    needs_test: true
+    reason: Tests outside a class worked and must go on working.
+  - clause: a tag still counts as failing when it stands elsewhere, or when pytest would not run exactly its test under that name or another class in the same file names the test's class as its base
+    needs_test: true
+    reason: Another, healthy test must not answer for a failing one. Seen with ACS-300j-1, whose tag stands above its class.
+test_spec:
+  - name: test_equal_names_in_several_classes_are_judged_each_by_its_own_result
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The same name in a class, in a class nested in it, in a second class with the tag above the method, and in the module. The nested one and the one in the second class fail; exactly these two are reported.
+    proves_clause: of tests with the same name, each is judged by its own result, told apart by the line its tag stands on
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - take the first definition of a name whatever the line
+      - name only the innermost class
+      - name only the outermost class
+  - name: test_a_failing_test_in_a_class_is_still_reported
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: A unittest class and a pytest class, each with a healthy and a failing test. Exactly the two failing ones are reported.
+    proves_clause: a class test that really fails is still reported and still blocks
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - leave out every test inside a class
+  - name: test_a_test_outside_a_class_is_read_and_named_as_before
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: One test in the module and one in a class. The first keeps its bare name; the reported id is file, line and bare name for both.
+    proves_clause: a test outside a class is judged as before, and the reported text names each test as before
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - give every test a class
+      - put the class into the reported id
+  - name: test_a_test_pytest_does_not_collect_still_blocks
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: A covering test in a base class pytest does not collect and one in its subclass. Only the first is reported.
+    proves_clause: a tag still counts as failing when it stands elsewhere, or when pytest would not run exactly its test under that name or another class in the same file names the test's class as its base
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - leave out tests whose class pytest does not collect
+  - name: test_a_tag_whose_own_test_is_not_certain_still_blocks
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: Twelve files with one tag each, whose own test fails while another one, which the reader or pytest takes for it,
+      passes. The tag stands above a class, between a class and its decorator, above a decorator or in a helper; the class
+      stands in an if block or is made in a function; class, method or name is there twice; another class inherits the test;
+      a test that is switched off hides an inherited one. The tag is reported each time.
+    proves_clause: a tag still counts as failing when it stands elsewhere, or when pytest would not run exactly its test under that name or another class in the same file names the test's class as its base
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - give a tag that stands outside a test to the test before it
+      - take a test or class in a block for certain
+      - ignore that a name is bound twice
+      - ignore that another class inherits the test
+  - name: test_reopening_a_requirement_with_class_tests_blocks_only_while_one_fails
+    target_dir: unit_tests/ac_store/
+    framework: pytest
+    type: integration
+    angle: reachability
+    surface_invoked: python -m scripts.ac_store.linkage_integrity_check as a subprocess
+    description: A requirement with two tests in a unittest class and one in a pytest class goes from done to todo in a git repository. The check ends with 0; when one of the tests breaks, it ends with 1 and names only that one.
+    proves_clause: a test inside a class, nested classes included, is run and judged with its classes in front of its name, as pytest addresses it, when its tag stands in the test or in the comment block right above it
+    code_file: scripts/ac_store/linkage_integrity_check.py
+    to_be_created: true
+    convention_test_file: unit_tests/ac_store/test_tq_100c_2_iii_together.py
+    must_catch:
+      - leave the class out
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Asked for by the user on 2026-12-30. About half of all Python covers tags (6502 of 13350) sit in classes; reopening any of
+  the 1390 requirements with such a test turned CI red, however healthy the tests were.
+  Of 13361 tags in Python files 6859 are on tests outside a class and judged as before. 6476 get their classes; for each of
+  them pytest's own collection showed on 2026-12-30 that the name leads to the test the tag stands on.
+  Known remainder, which blocks as before and lets nothing through:
+  - 21 tags in 15 requirements stand outside every test, most of them above a class: ACD-200c, ACD-200c-1, ACS-300j-1,
+    BO-1700f-1, BP-812, INF-600b, INF-600b-1-i, INF-600l-1-i, INF-600l-1-ii, KM-500b-3, KM-500c-1, KM-500c-2, TQ-100b-1,
+    TQ-100b-1-ii, TQ-100b-1-iii. Moving the tag into the test helps.
+  - 5 tags in 4 requirements are on tests another class inherits: ACS-100c-1, DK-900e-2, DK-900f-2-ii, DK-900f-2-iii. The
+    last three stand in a base class pytest does not collect by itself.
+  Known limit: the test is run in its own class. A failure that shows only in a subclass is not reported when that subclass
+  stands in another file, or names its base through an alias or type(). No tagged class was found imported and inherited in
+  another file on 2026-12-30.
