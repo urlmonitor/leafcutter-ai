@@ -81,6 +81,7 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/following/result.py",
     "kernel/graphs/following/wait.py",
     "kernel/graphs/model_step.py",
+    "kernel/graphs/model_step_repeat.py",
     "kernel/graphs/model_step_settings.py",
     "kernel/graphs/model_steps.json",
     "kernel/graphs/plan_feature.py",
@@ -381,3 +382,4 @@ def check_graph_run_closure(package_root: Path) -> int:
 # 2026-12-26 [DK-900b-1-i] Carry the reading of the pull request. (#DK-900b-1-i)
 # 2026-12-26 [DK-900c-1] Carry the step record and the usage records. (#DK-900c-1)
 # 2026-12-26 [DK-900e-1-iii] Carry the watching of a pull request. (#DK-900e-1-iii)
+# 2026-12-30 [DK-900b-2-vii] Carry the repeat of a refused step. (#DK-900b-2-vii)

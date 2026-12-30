@@ -87,6 +87,7 @@ _REQUIRED = {
         "__init__", "block", "gh_call", "pull_request", "reported", "settings", "wake", "watcher")),
     # Model steps of a route graph and their shipped defaults (DK-900b-2).
     "kernel/graphs/model_step.py",
+    "kernel/graphs/model_step_repeat.py",
     "kernel/graphs/model_step_settings.py",
     "kernel/graphs/model_steps.json",
     "kernel/graphs/run_facts.py",
@@ -233,5 +234,6 @@ def deploy_files(
 #   rights modules. (#DK-700a-5-xi)
 # - 2026-12-24 23:00 [python-coder]: Ship the model-step modules and their defaults.
 #   (#DK-900b-2)
+# - 2026-12-30 [python-coder]: Ship the repeat of a refused step. (#DK-900b-2-vii)
 # - 2026-12-30 10:00 [python-coder]: Ship the sign-off and step-record readers that the run
 #   command imports. (#BO-4600f-5)

@@ -20,7 +20,9 @@ from typing import Any, NamedTuple
 
 from kernel.contracts.base import canonical_json, sha256_hex
 from kernel.standalone_agent import output, schemas
-from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
+from kernel.standalone_agent.errors import (
+    OutputRejectedError, fail_admission, fail_output_rejected,
+)
 from kernel.standalone_agent.families.admitted import AdmittedRun, Assignment, Candidate
 from kernel.standalone_agent.families.build_paths import is_permitted, is_plain_relative
 from kernel.standalone_agent.families.planning import (
@@ -140,12 +142,23 @@ def _check_destination(admitted: AdmittedRun, name: str) -> None:
         fail_output_rejected(f"Forbidden destination: {destination!r}")
 
 
+def _check_content(stage: Stage, admitted: AdmittedRun, files: dict[str, Any]) -> list[str] | None:
+    """Run the role's own check; a refusal of it is about what the files hold, unless it says not."""
+    try:
+        return stage.check(admitted, files)
+    except OutputRejectedError as exc:
+        if exc.content_findings is None:  # "" is a check that did not complete (validators)
+            exc.content_findings = str(exc) or "the files were refused"
+        raise
+
+
 def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) -> None:
     """Check the whole answer before any write.
 
     Raises:
         OutputRejectedError: If a role that only decides proposes a file, the manifest
-            disagrees with the files, a path is not permitted or the role's own rules fail.
+            disagrees with the files, a path is not permitted or the role's own rules fail;
+            only the last carries content_findings.
     """
     stage = STAGES[admitted.profile.stage]
     files = {item.filename: item.data for item in candidate.proposals}
@@ -161,7 +174,7 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
         _check_destination(admitted, name)
         if not isinstance(text, str):
             fail_output_rejected(f"Proposal {name} has no text")
-    anomalies = stage.check(admitted, files)
+    anomalies = _check_content(stage, admitted, files)
     payload = candidate.result.output_payload
     if anomalies and payload is not None:
         payload["anomalies"] = [*anomalies]
@@ -198,4 +211,7 @@ def publish(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]
 #   live frame and recheck before publication. (#DK-700a-5)
 # - 2026-12-29 [python-coder]: The product-owner's live call says which levels it writes.
 #   (#DK-900d-1-v)
+# - 2026-12-29 [python-coder]: A refusal by the check of a file-proposing role carries
+#   content_findings; destination, manifest and publication refusals do not. (#DK-900b-2-vii)
+# - 2026-12-30 [python-coder]: Nor does a check that could not be completed. (#DK-900b-2-vii)
 # ====================================================================

@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -41,11 +41,21 @@ declared_files:
     state: existing
   - path: kernel/standalone_agent/families/planning/records.py
     state: existing
+  - path: kernel/standalone_agent/families/planning/validators.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/truth_checks.py
+    state: existing
   - path: kernel/graphs/model_step.py
     state: existing
   - path: kernel/graphs/model_step_repeat.py
     state: to_be_created
   - path: kernel/graphs/runtime.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: config/package_boundary.json
     state: existing
   - path: tests/kernel/integration/planning_run/_support.py
     state: existing
@@ -65,6 +75,11 @@ it_requirements:
     and keep the name importable from model_step.'
   - records.check_features collects the reasons of every record and rule (already stored, level and id, draft fields and claims,
     schema, parent) and refuses once with all of them. A file that cannot be read as a record is refused at once.
+  - 'The new module is carried by both deploy phases (GRAPH_RUN_FILES in scripts/build_phases_graph_runs.py and the list
+    beside model_step.py in scripts/build_phases_standalone_agent.py) and classified in config/package_boundary.json, or
+    the build stops at the closure guard and the installed copy cannot import model_step.'
+  - 'A check that could not be completed (validator missing, not started, over its time limit, failed or without a readable
+    answer) is not a content refusal. The reasons sent with the repeat are cut per line and in total and say so.'
   - 'Declared only to be read, leave them out of the answer: kernel/graphs/runtime.py and the files below tests/.'
 test_intent:
   - clause: the same step is asked once more by itself, with the same assignment, model and allowance, and is told the reason
@@ -100,6 +115,21 @@ amended_by:
     is needed, stays. Criteria unchanged.'
   date: '2026-12-29'
   by: orchestrator
+- action: amended
+  by: orchestrator
+  date: '2026-12-30'
+  reason: 'Built by hand. The two deploy phases and config/package_boundary.json added to declared_files and
+    it_requirements. test_spec: new subfolder, answer shape and the classify call. Criteria unchanged.'
+- action: amended
+  by: orchestrator
+  date: '2026-12-30'
+  reason: 'After review: validators.py added to declared_files; it_requirements say that a check that could not be completed
+    is not repeated and that the reasons are bounded. Criteria unchanged.'
+- action: amended
+  by: orchestrator
+  date: '2026-12-30'
+  reason: 'After the second review: truth_checks.py added to declared_files (store check findings are refused one per line).
+    Criteria unchanged.'
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -110,14 +140,16 @@ notes: |
   planning authors; DK-900b-2-v names the exception. Build after DK-900d-1-v (same files).
 test_spec:
   - name: test_a_refused_draft_is_asked_for_once_more_with_the_reason
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: discrimination
-    description: 'New file tests/kernel/integration/planning_run/test_dk_900b_2_vii_content_asked_again.py. SET-UP as tests/kernel/integration/planning_run/test_dk_900b_2_v_planning_asks_again.py
-      does (claude_host stubbed with one envelope per call, provider claude in project.settings, support.start). Call 1 is
-      the triage answer as the harness''s route needs, then the product owner answers a record with a foreign field, then
-      a valid one: the second product-owner input holds ''## refused_answer'' and the field''s name, with the same model argument.'
+    description: 'New file tests/kernel/integration/planning_run/asked_again/test_dk_900b_2_vii_content_asked_again.py
+      (planning_run already holds as many files as a folder may). SET-UP: claude_host stubbed with one envelope per call,
+      provider claude in project.settings, support.start, as test_dk_900b_2_v_planning_asks_again.py does. Every answer
+      has the planning roles'' shape {"output": ..., "contents": {filename: text}}. Call 1 is triage and call 2 is classify
+      (nothing needed), so the product owner is calls 3 and 4. It answers a record with a foreign field, then a valid one:
+      call 4 holds ''## refused_answer'' and the field''s name, with the same model argument.'
     proves_clause: the same step is asked once more by itself, with the same assignment, model and allowance, and is told
       the reason of the refusal
     code_file: kernel/graphs/model_step_repeat.py
@@ -127,7 +159,7 @@ test_spec:
       - ask again without telling the reason
     to_be_created: true
   - name: test_the_product_owner_is_told_every_reason
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: criterion
@@ -139,7 +171,7 @@ test_spec:
     must_catch:
       - report only the first reason
   - name: test_the_second_answer_is_used_and_both_calls_are_recorded
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: reachability
@@ -152,7 +184,7 @@ test_spec:
       - record only the second call
     to_be_created: true
   - name: test_a_second_refusal_stops_without_a_third_call
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: discrimination
@@ -165,7 +197,7 @@ test_spec:
       - the gate always allows
     to_be_created: true
   - name: test_a_refusal_not_about_the_content_is_not_asked_again
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: discrimination
@@ -178,7 +210,7 @@ test_spec:
       - drop the refused-by-the-content-check condition
       - the gate always allows
   - name: test_no_repeat_when_cancelled_or_over_the_allowance
-    target_dir: tests/kernel/integration/planning_run/
+    target_dir: tests/kernel/integration/planning_run/asked_again/
     framework: pytest
     type: integration
     angle: boundary

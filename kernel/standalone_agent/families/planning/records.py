@@ -12,6 +12,7 @@ ARCHITECTURE: One gather / check / stand-in triple per role, listed in family.ST
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 import json
 import re
@@ -21,7 +22,9 @@ from typing import Any
 import jsonschema
 import yaml
 
-from kernel.standalone_agent.errors import fail_admission, fail_output_rejected
+from kernel.standalone_agent.errors import (
+    OutputRejectedError, fail_admission, fail_output_rejected,
+)
 from kernel.standalone_agent.families.planning import guard, handoff, store
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 
@@ -59,6 +62,8 @@ def _parsed(name: str, text: str) -> dict[str, Any]:
     data = guard.reply_yaml(name, text)
     if not isinstance(data, dict) or not all(isinstance(key, str) for key in data):
         fail_output_rejected(f"{name} is not a record")
+    if isinstance(data.get("id"), (list, dict)):  # it cannot be looked up
+        fail_output_rejected(f"{name}: the id is not text")
     if name != f"{data.get('id')}.yaml":
         fail_output_rejected(f"{name} is not named after its record id")
     return data
@@ -107,7 +112,7 @@ def gather_features(gathering: Gathering) -> PlanningCase:
 def _check_shape(facts: dict[str, Any], name: str, data: dict[str, Any]) -> None:
     """A new feature record is an L0 or L1 of this component with an id of that level."""
     shape = {"L0": rf"{facts['prefix']}-\d+", "L1": rf"{facts['prefix']}-\d+[a-z]+"}
-    if data.get("level") not in shape:
+    if not isinstance(data.get("level"), str) or data["level"] not in shape:
         fail_output_rejected(f"{name}: level {data.get('level')} is not L0 or L1")
     if not re.fullmatch(shape[data["level"]], str(data.get("id"))):
         fail_output_rejected(f"{name}: the id does not fit a level {data['level']} record")
@@ -115,12 +120,19 @@ def _check_shape(facts: dict[str, Any], name: str, data: dict[str, Any]) -> None
         fail_output_rejected(f"{name} belongs to another component")
 
 
+def _names_only(listed: Any, proposed: set[str]) -> bool:
+    """No value, or a list naming only records of the same answer."""
+    return not listed or (isinstance(listed, list)
+                         and all(isinstance(i, str) and i in proposed for i in listed))
+
+
 def _check_draft(name: str, data: dict[str, Any], proposed: set[str]) -> None:
     """A new record is a draft: it claims no work, approval, verification or history."""
     empty = {field for field in _EMPTY_IN_A_DRAFT if data.get(field) is None}
     foreign = sorted(set(data) - _DRAFT_FIELDS - empty)
+    problems = []
     if foreign:
-        fail_output_rejected(f"{name}: fields a new draft may not set: {', '.join(foreign)}")
+        problems.append(f"{name}: fields a new draft may not set: {', '.join(foreign)}")
     rules = (
         ("readiness", data.get("readiness") == "draft"),
         ("work_status", data.get("work_status", "todo") == "todo"),
@@ -129,11 +141,13 @@ def _check_draft(name: str, data: dict[str, Any], proposed: set[str]) -> None:
         ("superseded_by", data.get("superseded_by") is None),
         ("implemented_by", not data.get("implemented_by")),
         ("amended_by", not data.get("amended_by")),
-        ("covered_by", set(data.get("covered_by") or []) <= proposed),
+        ("covered_by", _names_only(data.get("covered_by"), proposed)),
     )
     broken = [field for field, holds in rules if not holds]
     if broken:
-        fail_output_rejected(f"{name} claims what a new draft may not: {', '.join(broken)}")
+        problems.append(f"{name} claims what a new draft may not: {', '.join(broken)}")
+    if problems:
+        fail_output_rejected("; ".join(problems))
 
 
 def _check_parent(ac_id: str, data: dict[str, Any], goals: set[str]) -> None:
@@ -145,25 +159,52 @@ def _check_parent(ac_id: str, data: dict[str, Any], goals: set[str]) -> None:
         fail_output_rejected(f"{ac_id} must depend on its L0 {goal}, stored or proposed")
 
 
-def check_features(admitted: Any, files: dict[str, str]) -> None:
-    """Only new L0/L1 drafts, schema-valid, each L1 under its own L0."""
-    facts = admitted.detail.facts
-    proposed = {}
+def _noted(reasons: list[str], check: Callable[..., None], *args: Any) -> None:
+    """Run one check and keep its refusal instead of stopping at it."""
+    try:
+        check(*args)
+    except OutputRejectedError as exc:
+        reasons.append(str(exc))
+
+
+def _parsed_new(facts: dict[str, Any], files: dict[str, str], reasons: list[str]) -> dict[str, Any]:
+    """The proposed records by id; one that cannot be read is refused at once."""
+    proposed: dict[str, Any] = {}
     for name, text in files.items():
         data = _parsed(name, text)
         if data.get("id") in facts["ids"]:
-            fail_output_rejected(f"{data['id']} is already stored and may not be proposed")
+            reasons.append(f"{data['id']} is already stored and may not be proposed")
+            continue
         proposed[data["id"]] = data
+    return proposed
+
+
+def check_features(admitted: Any, files: dict[str, str]) -> None:
+    """Only new L0/L1 drafts, schema-valid, each L1 under its own L0.
+
+    Every reason found in every record is collected and refused at once; a file that cannot
+    be read as a record is refused as soon as it is met.
+    """
+    facts = admitted.detail.facts
+    reasons: list[str] = []
+    proposed = _parsed_new(facts, files, reasons)
+    misshapen = set()
     for ac_id, data in proposed.items():
         name = f"{ac_id}.yaml"
-        _check_shape(facts, name, data)
-        _check_draft(name, data, set(proposed))
-        _valid(admitted, name, data)
+        found = len(reasons)
+        _noted(reasons, _check_shape, facts, name, data)
+        if len(reasons) > found:
+            misshapen.add(ac_id)
+        _noted(reasons, _check_draft, name, data, set(proposed))
+        _noted(reasons, _valid, admitted, name, data)
     goals = {i for i, level in facts["levels"].items() if level == "L0"}
-    goals |= {i for i, data in proposed.items() if data["level"] == "L0"}
+    goals |= {i for i, data in proposed.items() if data.get("level") == "L0"}
     for ac_id, data in proposed.items():
-        if data["level"] == "L1":
-            _check_parent(ac_id, data, goals)
+        # A record of the wrong shape may have no id to derive a goal from.
+        if data.get("level") == "L1" and ac_id not in misshapen:
+            _noted(reasons, _check_parent, ac_id, data, goals)
+    if reasons:
+        fail_output_rejected("\n".join(reasons))
 
 
 def _agents(gathering: Gathering) -> list[dict[str, Any]]:
@@ -328,4 +369,10 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-29 [python-coder]: A draft may hold empty contract fields, as the role text's records
 #   do, and the step says it writes L0 and L1 only: a first real draft was refused.
 #   (#DK-900d-1-v)
+# - 2026-12-29 [python-coder]: check_features refuses once with the reasons of every record and
+#   rule, so the product-owner is told them all. (#DK-900b-2-vii)
+# - 2026-12-30 [python-coder]: A record of the wrong shape is not asked about its parent; an id
+#   that is no text crashed there. (#DK-900b-2-vii)
+# - 2026-12-30 [python-coder]: A covered_by that is no list of ids, and a list as id or level,
+#   are refused instead of crashing the check. (#DK-900b-2-vii)
 # ====================================================================

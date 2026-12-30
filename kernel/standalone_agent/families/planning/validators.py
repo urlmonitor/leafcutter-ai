@@ -8,7 +8,8 @@ ARCHITECTURE: The product-truth modules are flat scripts, so they run through
     truth_validator.py. They are installed at docs/product-truth below the install, so the
     package root they put on sys.path is the install. No shell and no PYTHON* environment; the
     only variable argument is an install or workspace path and schema-checked record ids. A
-    checker that cannot run refuses, with the caller's own refusal class and no traceback.
+    checker that cannot run refuses, with the caller's own refusal class and no traceback; that
+    refusal is marked as not about the content of any proposed file.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import subprocess
 import sys
 from typing import Any, NoReturn
 
-from kernel.standalone_agent.errors import fail_admission
+from kernel.standalone_agent.errors import OutputRejectedError, fail_admission
 
 logger = logging.getLogger(__name__)
 
@@ -33,13 +34,22 @@ _SECONDS = 300
 Refusal = Callable[[str], NoReturn]
 
 
+def _incomplete(fail: Refusal, message: str) -> NoReturn:
+    """Refuse because the check did not complete; that is no fault of any proposed file."""
+    try:
+        fail(message)
+    except OutputRejectedError as exc:
+        exc.content_findings = ""  # not None: nobody may take the message for a finding
+        raise
+
+
 def _run(
     install_root: Path, script: Path, arguments: list[str], stdin: str = "",
     fail: Refusal = fail_admission,
 ) -> str:
     """Run one shipped script and return its standard output, or refuse."""
     if not script.is_file():
-        fail(f"Missing installed validator '{script.name}'")
+        _incomplete(fail, f"Missing installed validator '{script.name}'")
     command = [sys.executable, "-E", "-B", "-X", "utf8", str(script), *arguments]
     try:
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -48,13 +58,13 @@ def _run(
                 out, err = process.communicate(stdin.encode("utf-8"), timeout=_SECONDS)
             except subprocess.TimeoutExpired:
                 process.kill()
-                fail(f"Validator {script.name} exceeded its time limit")
+                _incomplete(fail, f"Validator {script.name} exceeded its time limit")
     except OSError as exc:
-        fail(f"Validator {script.name} could not start: {type(exc).__name__}")
+        _incomplete(fail, f"Validator {script.name} could not start: {type(exc).__name__}")
     if process.returncode:
         logger.warning("Validator %s failed: %s", script.name,
                        err.decode("utf-8", "replace")[-2000:])
-        fail(f"Validator {script.name} failed (exit {process.returncode})")
+        _incomplete(fail, f"Validator {script.name} failed (exit {process.returncode})")
     return out.decode("utf-8", "replace")
 
 
@@ -89,7 +99,7 @@ def script_errors(
     try:
         errors = json.loads(out)["errors"]
     except (ValueError, KeyError, TypeError, RecursionError):
-        fail(f"The {check} check gave no readable answer")
+        _incomplete(fail, f"The {check} check gave no readable answer")
     return [str(error) for error in errors]
 
 
@@ -112,4 +122,6 @@ def pre_pass(install_root: Path, workspace: Path, ids: list[str]) -> Any:
 #   install; a crash after the provider ran is a rejected output. (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: script_errors also runs the review roles' reply check.
 #   (#DK-700a-5)
+# - 2026-12-30 [python-coder]: A check that did not complete is marked as not about the files'
+#   content, so the author is not asked again for it. (#DK-900b-2-vii)
 # ====================================================================
