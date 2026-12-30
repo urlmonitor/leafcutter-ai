@@ -17,6 +17,7 @@ from kernel.standalone_agent.families import build_authors
 from tests.kernel.integration.build_run import _answers
 from tests.kernel.integration.build_run import _support as sup
 from tests.kernel.integration.build_run.producers import _page_support as pages
+from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout
 
 pytestmark = pytest.mark.shared_layout_reader
 
@@ -155,7 +156,7 @@ def test_a_refused_page_leaves_nothing_in_the_repository(tmp_path, linked):
     sup.git(root, "config", "core.splitIndex", "true")
     if linked:
         root = tmp_path / "linked"
-        sup.git(main, "worktree", "add", "-q", str(root), "-b", "other")
+        link_checkout(main, ["-q", "-b", "other", str(root)])
     sup._put(root / pages.PAGE, LEAKS[0])
 
     def held():
