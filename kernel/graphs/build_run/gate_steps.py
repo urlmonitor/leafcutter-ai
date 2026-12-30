@@ -4,14 +4,14 @@ GOAL: The red and green gates, the questions after a second failed gate and canc
 BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, redrafts the
     tests once with the gate's own answer and then asks a person: retry, redraft or cancel.
     A failed green gate, or a wrong version no test catches, does the same with the coder
-    (ADR-084 amendment 1, rules 9.1 and 9.3). DK-900b-1-iii: a green gate that fails exactly
-    as the check before, after real code was drafted, gives the tests back once.
+    (ADR-084 amendment 1, rules 9.1 and 9.3). DK-900b-1-iii and DK-900b-1-v: a green gate that
+    fails as the check before gives the tests back, at most three times in a run.
 ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
     unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
     run is continued. A library call proves nothing about who decided.
 """
 
-# criterion: DK-900b-1-iii
+# criterion: DK-900b-1-v
 from __future__ import annotations
 
 import ast
@@ -55,6 +55,8 @@ GATE_ID = gate_id(RED_GATE)
 RED_ASKING, CODE_ASKING = "red_decision", "code_decision"
 #: The nodes that write a question; a run that died in one has not asked it to its end.
 ASKING_NODES = ("open_red_gate", "open_code_gate", "open_merge")
+#: How many times a run may give its tests back to the test writer.
+MAX_RETURNS = 3
 _SENDER = "library-caller"
 _CONSEQUENCES = {
     "retry": "The same test files are checked again; no model is called.",
@@ -163,15 +165,33 @@ def _last_check(state: BuildState) -> Mapping[str, Any] | None:
     return state.get("code_gate_answer") if state.get("gate_stage") == GREEN_GATE else None
 
 
+def _returns(state: BuildState) -> int:
+    """The returns made so far; a checkpoint of before counts one when it redrafted tests."""
+    return int(state.get("test_returns", 1 if state.get("tests_redrafted") else 0))
+
+
 def _tests_go_back(state: BuildState, answer: Mapping[str, Any]) -> bool:
-    """Whether new code, more than comments, failed exactly as the check before; once a run."""
+    """Whether new code, more than comments, failed exactly as the check before."""
     drafted = state.get("code_attempt", 0)
     # A checkpoint of before this rule does not say what its green check judged: no new code.
     judged = state.get("checked_attempt", drafted if state.get("green_runs") else 0)
-    if state.get("tests_redrafted") or drafted <= judged:
+    if drafted <= judged:
         return False
     now = _failures(answer)
     return now is not None and now == _failures(_last_check(state)) and _more_than_comments(state)
+
+
+def _new_tests_fail(state: BuildState, answer: Mapping[str, Any], redraft_left: bool) -> bool:
+    """Whether the first check since a return fails a test and the coder has no redraft."""
+    return bool(state.get("tests_unchecked")) and not redraft_left and bool(
+        _failed_names(answer))
+
+
+def _give_back(state: BuildState, answer: Mapping[str, Any], redraft_left: bool) -> bool:
+    """Whether the failed green check gives the tests back: fewer than three returns so far."""
+    if _returns(state) >= MAX_RETURNS:
+        return False
+    return _tests_go_back(state, answer) or _new_tests_fail(state, answer, redraft_left)
 
 
 def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
@@ -183,10 +203,11 @@ def green_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     runtime.record_step(env.store, env.run_id, GREEN_GATE, "code", attempt=number,
                         outcome="completed" if passed else "failed", output=answer)
     update = {"green_runs": number, "checked_attempt": state.get("code_attempt", 0),
-              **gate_result(state, GREEN_GATE, passed, answer)}
-    if not passed and _tests_go_back(state, answer):
-        # Once per run, and the coder keeps its own redraft.
+              **gate_result(state, GREEN_GATE, passed, answer), "tests_unchecked": False}
+    if not passed and _give_back(state, answer, update["gate_redraft"]):
+        # At most three times per run, and the coder keeps its own redraft.
         update.update({"tests_back": True, "tests_redrafted": True, "gate_redraft": False,
+                       "test_returns": _returns(state) + 1, "tests_unchecked": True,
                        "redrafted": state.get("redrafted", []),
                        "kept_files": _drafted_files(state)})
     return update
@@ -327,4 +348,5 @@ def record_decision(
 # - 2026-12-28 [python-coder]: The merge question is a pending stage. (#BO-4600i-1-vii)
 # - 2026-12-29 [python-coder]: A green gate failing as the check before gives the tests back
 #   once. (#DK-900b-1-iii)
+# - 2026-12-29 [python-coder]: The tests go back up to three times a run. (#DK-900b-1-v)
 # ====================================================================

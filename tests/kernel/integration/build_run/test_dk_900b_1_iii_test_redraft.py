@@ -128,14 +128,13 @@ def test_the_test_redraft_is_reached_from_start_build_run(install, tmp_path_fact
 def test_it_happens_once_and_leaves_the_coders_own_redraft(install, tmp_path_factory):
     # covers: DK-900b-1-iii
     # angle: discrimination
+    """DK-900b-1-v raised the limit to three: a second broken draft no longer asks."""
     project, outcome, _ = _built("once", install, tmp_path_factory, tests=[BROKEN, BROKEN])
 
-    assert outcome.status == "waiting_human", project.record().failure
-    assert outcome.gate.gate_id == GREEN_GATE
-    assert _roles(project) == ["test-writer", "python-coder", "test-writer", "python-coder"]
-    nodes = project.nodes()
-    first = nodes.index("open_gate_green_gate")
-    assert [s for s in project.steps()[:first] if s.node_kind == "gate"] == []
+    assert outcome.status == "waiting_host", project.record().failure
+    assert _roles(project) == ["test-writer", "python-coder", "test-writer", "python-coder",
+                               "test-writer", "pr-reviewer", "test-breaker"]
+    assert [s for s in project.steps() if s.node_kind == "gate"] == []
 
 
 def test_comment_only_and_differently_failing_drafts_go_back_to_the_coder(

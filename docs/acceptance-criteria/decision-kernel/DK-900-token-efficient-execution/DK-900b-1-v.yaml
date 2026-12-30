@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -120,7 +120,6 @@ test_spec:
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
     must_catch:
       - revert the fix
-      - drop the fails-exactly-as-before condition
   - name: test_after_a_return_a_coder_with_its_redraft_left_drafts_first
     target_dir: tests/kernel/integration/build_run/test_redraft/
     framework: pytest
@@ -133,7 +132,23 @@ test_spec:
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
     must_catch:
       - give the tests back again while the coder still has its redraft
+      - drop the coder-has-no-redraft condition
       - do not tell the coder the error texts
+  - name: test_new_code_that_fails_differently_after_a_return_asks_a_person
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Test drafts [BROKEN, the good red test file], code drafts that answer ''gone'' then ''sold'' for
+      a sold-out plant: one return, the coder redraft fails another way, and the run waits at gate_green_gate after the roles
+      test-writer, python-coder, test-writer, python-coder.'
+    proves_clause: new code that fails the same tests, each exactly as at the check before, gives the tests back as it does
+      the first time
+    code_file: kernel/graphs/build_run/gate_steps.py
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
+    must_catch:
+      - drop the fails-exactly-as-before condition
+      - drop the first-check-since-a-return condition
   - name: test_three_returns_then_a_person_is_asked
     target_dir: tests/kernel/integration/build_run/test_redraft/
     framework: pytest
@@ -157,21 +172,19 @@ test_spec:
     framework: pytest
     type: integration
     angle: discrimination
-    description: 'Same run as the third entry: the third and fourth test-writer calls follow each other with no coder call
+    description: 'Same run as test_three_returns_then_a_person_is_asked: the third and fourth test-writer calls follow each other with no coder call
       between, and the fourth goal holds ''FileNotFoundError''.'
     proves_clause: else the test writer drafts the tests again and is told the error texts
     code_file: kernel/graphs/build_run/gate_steps.py
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py
     must_catch:
       - revert the fix
-      - drop the coder-has-no-redraft condition
-      - drop the first-check-since-a-return condition
   - name: test_a_return_keeps_the_coders_redraft
     target_dir: tests/kernel/integration/build_run/test_redraft/
     framework: pytest
     type: integration
     angle: criterion
-    description: 'Same run as the third entry: the coder was called a second time after the first return and gave its redraft
+    description: 'Same run as test_three_returns_then_a_person_is_asked: the coder was called a second time after the first return and gave its redraft
       there.'
     proves_clause: a return does not use up the coder's own redraft
     code_file: kernel/graphs/build_run/gate_steps.py
@@ -184,8 +197,8 @@ test_spec:
     type: integration
     angle: boundary
     description: 'Goes on with that run: resume_build_run with gate_green_gate retry: waiting_human at the same gate, no further
-      model call. A second case in the same file sets tests_unchecked false and one return made and shows that a retried check
-      gives nothing back.'
+      model call. A second case in the same file retries the check of the run of
+      test_new_code_that_fails_differently_after_a_return_asks_a_person (one return made) and shows that it gives nothing back.'
     proves_clause: a check that a person has run again on the same files sends nothing back
     code_file: kernel/graphs/build_run/gate_steps.py
     convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_iii_continued.py

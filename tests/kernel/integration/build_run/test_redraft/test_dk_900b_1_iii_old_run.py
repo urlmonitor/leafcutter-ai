@@ -11,7 +11,8 @@ from tests.kernel.integration.build_run.answer import _support as ans
 
 pytestmark = pytest.mark.shared_layout_reader
 
-_NEW_KEYS = ("checked_attempt", "tests_back", "tests_redrafted", "kept_files")
+_NEW_KEYS = ("checked_attempt", "tests_back", "tests_redrafted", "kept_files", "test_returns",
+             "tests_unchecked")
 
 
 def test_only_the_green_gate_leads_back_to_the_test_writer():
@@ -39,7 +40,7 @@ def test_a_run_started_on_the_earlier_route_can_still_be_cancelled(
     from kernel.graphs.run_control import Refusal
 
     def green_gate(env, state):  # as the earlier code left the state
-        update = gate_steps.green_gate(env, {**state, "tests_redrafted": True})
+        update = gate_steps.green_gate(env, {**state, "test_returns": 3})
         return {name: value for name, value in update.items() if name not in _NEW_KEYS}
 
     with monkeypatch.context() as before:
