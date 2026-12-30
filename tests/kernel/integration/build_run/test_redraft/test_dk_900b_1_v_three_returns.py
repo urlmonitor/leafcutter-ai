@@ -96,9 +96,10 @@ def _every(install, factory):
 
 
 def _differently(install, factory):
-    """One return, then a coder redraft that fails another way than the kept draft."""
+    """One return, then a coder redraft that fails another way than the kept draft. Its length
+    differs too: Python reuses a compiled file of the same size and second."""
     codes = [{_answers.SOURCE_PATH: CODE.replace('"out-of-stock"', word)}
-             for word in ('"gone"', '"sold"')]
+             for word in ('"gone"', '"sold-off"')]
     return _run("differently", install, factory, [BROKEN, GOOD], codes)
 
 

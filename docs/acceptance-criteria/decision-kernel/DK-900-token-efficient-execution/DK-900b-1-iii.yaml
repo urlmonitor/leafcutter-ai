@@ -58,8 +58,8 @@ declared_files:
 it_requirements:
   - 'Fails exactly as before: the signatures (BO-2400a-4-v) of the green answer cover all of its failing_tests and equal
     those of the check before, test by test: red_gate_answer before the first green check, code_gate_answer after a green
-    check that failed. After a green check that passed (a wrong version then sent the coder back) no test failed at the
-    check before, so nothing goes back. Without signatures on either side the run goes on as today.'
+    check that failed. After a green check that passed (a person then had the coder draft again at the
+    wrong-version question, DK-900b-1-vii) no test failed at the check before, so nothing goes back. Without signatures on either side the run goes on as today.'
   - 'Drafted since the last check: the state keeps the code_attempt the last green check judged; only a higher one counts.
     A retry chosen by a person runs on the same code and would otherwise always look unchanged.'
   - 'More than comments: for at least one drafted file the parsed syntax tree (ast) differs from the committed one, or the
@@ -118,6 +118,9 @@ amended_by:
 - reason: 'Exception added in two sentences: tests may go back up to three times, also when they fail differently after a
     return (DK-900b-1-v). What this record built stays until that record is built. The user approved it on 2026-12-29.'
   date: '2026-12-29'
+  by: orchestrator
+- reason: 'One it_requirement changed: a surviving wrong version no longer sends the coder back, it gives the tests back (DK-900b-1-vii). Criteria unchanged.'
+  date: '2026-12-30'
   by: orchestrator
 superseded_by: null
 covered_by: []

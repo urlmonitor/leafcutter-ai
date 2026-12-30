@@ -188,9 +188,10 @@ def test_a_surviving_wrong_version_redrafts_the_code_once_and_then_asks(
 
     assert waiting.status == "waiting_human", project.record().failure
     assert waiting.gate.gate_id == WRONG_GATE
-    assert (_roles(project).count("python-coder"), _roles(project).count("test-breaker")) == (
-        2, 1)
-    assert "survivors" in [c for c in project.calls if c["role"] == "python-coder"][1]["goal"]
+    roles = _roles(project)  # DK-900b-1-vii: the tests go back three times, the coder is not asked
+    assert [roles.count(role) for role in ("test-writer", "python-coder", "test-breaker")] == [
+        4, 1, 1]
+    assert "survivors" in [c for c in project.calls if c["role"] == "test-writer"][1]["goal"]
 
 
 def test_a_commit_a_person_makes_during_the_catch_up_is_not_pushed(project, monkeypatch):
