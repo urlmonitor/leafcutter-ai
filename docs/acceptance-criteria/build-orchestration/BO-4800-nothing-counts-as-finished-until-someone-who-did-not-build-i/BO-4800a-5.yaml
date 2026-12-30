@@ -9,28 +9,48 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-30'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
 change_target: code
-criteria: 'Given The acceptance has finished, was skipped, or is waiting for the person,
-
+criteria: |-
+  Given The acceptance has finished, was skipped, or is waiting for the person,
   When the run presents its result to the person,
-
-  Then the person sees what was tried, the evidence for each clause answer, the list
-  of taste matters, and every check that was skipped with its reason.'
+  Then the person sees what was tried, the evidence for each clause answer, the list of taste matters, and every check that was skipped with its reason.
 depends_on:
 - BO-4800a
 covered_by: []
 doc_links: []
 assigned_agent: python-coder
 estimated_complexity: S
+package_surface: false
+declared_files:
+- path: kernel/graphs/build_run/acceptance/report.py
+  state: to_be_created
+- path: kernel/graphs/build_run/acceptance/step.py
+  state: to_be_created
+- path: kernel/graphs/build_run/delivery_steps.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+- path: tests/kernel/integration/build_run/acceptance/test_report.py
+  state: to_be_created
+it_requirements:
+- The same report stands in the question to the person and in the pull request text.
+- Missing evidence is named in the report and never left out.
+- Each new kernel file is registered in scripts/build_phases_graph_runs.py and config/package_boundary.json.
+- Each code file stays at most 400 lines.
 test_intent:
-- clause: the person sees what was tried, the evidence for each clause answer, the
-    list of taste matters, and every check that was skipped with its reason.
+- clause: the person sees what was tried, the evidence for each clause answer, the list of taste matters, and every check that was skipped with its reason
   needs_test: true
-  reason: The requested requirement has an observable outcome.
+  reason: A report that drops evidence or a skipped check would hide unproven work from the person, so its content is behaviour to prove.
+delivers_to: null
+expects_from:
+  ac_id: BO-4800a-4
+  contract: 'Acceptance outcome {rounds_used: int, status: "accepted" | "waiting_for_person", person_items: list of {clause, reason, evidence}, taste_list: list of string}, plus the skip reason from the acceptance decision when the acceptance was skipped'
 notes: 'Repairs or overlaps: BO-4800a, BO-1300, BO-2100, ACD-1800f.'

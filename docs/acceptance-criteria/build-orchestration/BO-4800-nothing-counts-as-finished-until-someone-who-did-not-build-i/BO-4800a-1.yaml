@@ -1,7 +1,6 @@
 id: BO-4800a-1
 origin_agent: business-analyst
-title: Acceptance runs after catch-up with main and before requirements are marked
-  done, or records why it was skipped
+title: Acceptance runs after catch-up with main and before requirements are marked done, or records why it was skipped
 level: L2
 component: build-orchestration
 components:
@@ -10,32 +9,68 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-30'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
 change_target: code
-criteria: 'Given A build run has caught the built work up with main and no requirement
-  is yet marked done and no pull request is open,
-
-  When the run reaches the final acceptance step and the diff changed something runnable,
-  shipped or visible,
-
-  Then the acceptance runs before any requirement is marked done and before the pull
-  request is opened, and when nothing runnable, shipped or visible changed the run
-  records that the acceptance was skipped together with the reason.'
+criteria: |-
+  Given A build run has caught the built work up with main and no requirement is yet marked done and no pull request is open,
+  When the run reaches the final acceptance step and the diff changed something runnable, shipped or visible,
+  Then the acceptance runs before any requirement is marked done and before the pull request is opened, and when nothing runnable, shipped or visible changed the run records that the acceptance was skipped together with the reason.
 depends_on:
 - BO-4800a
 covered_by: []
 doc_links: []
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: M
+package_surface: false
+declared_files:
+- path: kernel/graphs/build_run/acceptance/__init__.py
+  state: to_be_created
+- path: kernel/graphs/build_run/acceptance/decision.py
+  state: to_be_created
+- path: kernel/graphs/build_run/acceptance/step.py
+  state: to_be_created
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/delivery_steps.py
+  state: existing
+- path: kernel/graphs/build_run/finish_steps.py
+  state: existing
+- path: kernel/graphs/run_list/steps.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+- path: tests/kernel/integration/build_run/acceptance/__init__.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/acceptance/test_order.py
+  state: to_be_created
+- path: tests/kernel/integration/build_run/_support.py
+  state: existing
+- path: tests/kernel/integration/build_run/answer/_support.py
+  state: existing
+- path: tests/kernel/integration/run_wait/test_dk_900e_5_result.py
+  state: existing
+it_requirements:
+- The step order is wrong_version_check, commit, catch_up_with_main, acceptance, mark_done, second commit of the done mark, push.
+- The second commit carries its own mark, because a commit is recognised today by run id only.
+- Code decides from the diff whether the acceptance runs; the skip and its reason are recorded.
+- The three existing tests change only in the step order.
+- Each new kernel file is registered in scripts/build_phases_graph_runs.py and config/package_boundary.json.
+- Each code file stays at most 400 lines.
 test_intent:
-- clause: the acceptance runs before any requirement is marked done and before the
-    pull request is opened, and when nothing runnable, shipped or visible changed
-    the run records that the acceptance was skipped together with the reason.
+- clause: the acceptance runs before any requirement is marked done and before the pull request is opened, and when nothing runnable, shipped or visible changed the run records that the acceptance was skipped together with the reason
   needs_test: true
-  reason: The requested requirement has an observable outcome.
+  reason: The ordering before done-marking and the pull request, and the recorded skip reason, are run behaviour that a wrong gate would silently break.
+delivers_to:
+  agent: python-coder
+  contract: 'Acceptance decision for the run: {mode: "run" | "skipped", skip_reason: string | null (non-null when mode is skipped), changed_kinds: list of "runnable" | "shipped" | "visible"}, recorded in the run state before any requirement is marked done'
+expects_from: null
 notes: 'Repairs or overlaps: BO-4800a, BO-1300, BO-1400, BP-1100c.'

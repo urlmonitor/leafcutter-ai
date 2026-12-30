@@ -1,7 +1,6 @@
 id: BO-4800a-4
 origin_agent: business-analyst
-title: Defects go back to the coder for up to three rounds, unchecked and unproven
-  clauses go to the person, taste matters are listed
+title: Defects go back to the coder for up to three rounds, unchecked and unproven clauses go to the person, taste matters are listed
 level: L2
 component: build-orchestration
 components:
@@ -10,41 +9,76 @@ status: active
 priority: medium
 work_status: todo
 req_status: draft
-readiness: draft
+readiness: reviewed
 created: '2026-12-30'
 implemented_by: []
 amended_by: []
 superseded_by: null
 risk_surface: internal
 change_target: code
-criteria: 'Given The tester has answered the clauses and may have noted matters of
-  taste,
-
-  When a clause is answered not shown because of a clear defect, a clause is answered
-  not shown without a clear defect, a clause is answered could not check, a matter
-  of taste is noted, or the coder has fixed a defect,
-
-  Then a clear defect is sent back to the coder for a fix for at most three rounds,
-  after which the run waits for the person, and after each fix the changed code passes
-  the run''s normal checks again (tests, review, wrong versions) before the acceptance
-  tries it again, a clause answered not shown without a clear defect goes to the person
-  and is never counted as a pass, any could not check clause is never counted as a
-  pass and goes to the person, and matters of taste are added to a list that does
-  not stop the run.'
+criteria: |-
+  Given The tester has answered the clauses and may have noted matters of taste,
+  When a clause is answered not shown because of a clear defect, a clause is answered not shown without a clear defect, a clause is answered could not check, a matter of taste is noted, or the coder has fixed a defect,
+  Then a clear defect is sent back to the coder for a fix for at most three rounds, after which the run waits for the person, and after each fix the changed code passes the run's normal checks again (tests, review, wrong versions) before the acceptance tries it again, a clause answered not shown without a clear defect goes to the person and is never counted as a pass, any could not check clause is never counted as a pass and goes to the person, and matters of taste are added to a list that does not stop the run.
 depends_on:
 - BO-4800a
 covered_by: []
-doc_links: []
+doc_links:
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  relationship: modifies
+  status: exists
 assigned_agent: python-coder
-estimated_complexity: S
+estimated_complexity: L
+package_surface: false
+declared_files:
+- path: kernel/graphs/build_run/acceptance/rounds.py
+  state: to_be_created
+- path: kernel/graphs/build_run/acceptance/question.py
+  state: to_be_created
+- path: kernel/graphs/build_run/acceptance/step.py
+  state: to_be_created
+- path: kernel/graphs/build_run/graph.py
+  state: existing
+- path: kernel/graphs/build_run/state.py
+  state: existing
+- path: kernel/graphs/build_run/author_steps.py
+  state: existing
+- path: kernel/graphs/build_run/finish_steps.py
+  state: existing
+- path: kernel/graphs/build_run/gate_steps.py
+  state: existing
+- path: kernel/graphs/build_run/answer.py
+  state: existing
+- path: kernel/graphs/build_run/drive.py
+  state: existing
+- path: kernel/graphs/routes.py
+  state: existing
+- path: kernel/graphs/run_list/steps.py
+  state: existing
+- path: scripts/build_phases_graph_runs.py
+  state: existing
+- path: config/package_boundary.json
+  state: existing
+- path: docs/how-to/answer-or-cancel-a-waiting-run.md
+  state: existing
+- path: tests/kernel/integration/build_run/acceptance/test_rounds.py
+  state: to_be_created
+it_requirements:
+- A step repeated in a round gets a numbered attempt, otherwise it is skipped as completed.
+- From round 2 on, changes are compared with the commit before the run's first commit, not with HEAD.
+- Rounds survive a restart of the run.
+- kernel/graphs/build_run/gate_steps.py is nearly at 400 lines, so new code goes into the acceptance package and not into that file.
+- One compact entry in scripts/build_phases_graph_runs.py, which is about 390 lines, covers all acceptance files.
+- Each new kernel file is registered in scripts/build_phases_graph_runs.py and config/package_boundary.json.
+- Each code file stays at most 400 lines.
 test_intent:
-- clause: a clear defect is sent back to the coder for a fix for at most three rounds,
-    after which the run waits for the person, and after each fix the changed code
-    passes the run's normal checks again (tests, review, wrong versions) before the
-    acceptance tries it again, a clause answered not shown without a clear defect
-    goes to the person and is never counted as a pass, any could not check clause
-    is never counted as a pass and goes to the person, and matters of taste are added
-    to a list that does not stop the run.
+- clause: a clear defect is sent back to the coder for a fix for at most three rounds, after which the run waits for the person, and after each fix the changed code passes the run's normal checks again (tests, review, wrong versions) before the acceptance tries it again, a clause answered not shown without a clear defect goes to the person and is never counted as a pass, any could not check clause is never counted as a pass and goes to the person, and matters of taste are added to a list that does not stop the run
   needs_test: true
-  reason: The requested requirement has an observable outcome.
+  reason: The round limit, the never-a-pass rules and the non-blocking taste list decide whether the run stops or finishes, so a wrong branch would let unproven work through.
+delivers_to:
+  agent: python-coder
+  contract: 'Acceptance outcome: {rounds_used: int (0-3), status: "accepted" | "waiting_for_person", person_items: list of {clause: string, reason: "defect_after_three_rounds" | "not_shown_without_clear_defect" | "could_not_check", evidence: string | null}, taste_list: list of string}'
+expects_from:
+  ac_id: BO-4800a-3
+  contract: 'Per-clause answers: list of {clause, answer: "shown" | "not shown" | "could not check", evidence: string | null, clear_defect: bool | null, taste_notes: list of string}'
 notes: 'Repairs or overlaps: BO-4800a, BO-1300, BP-1100c.'
