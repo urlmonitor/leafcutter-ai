@@ -5,8 +5,10 @@ BUSINESS CONTEXT: DK-900b-1-ii. A failed red gate holds back every later step, r
     tests once with the gate's own answer and then asks a person: retry, redraft or cancel.
     A failed green gate does the same with the coder (ADR-084 amendment 1, rules 9.1 and 9.3).
     DK-900b-1-iii and DK-900b-1-v: a green gate that fails as the check before gives the tests
-    back. DK-900b-1-vii: so does a wrong version no test catches. A run gives its tests back at
-    most three times for all reasons together; after that a surviving wrong version asks.
+    back. DK-900b-1-vii: so does a wrong version no test catches. DK-900b-1-viii: so does new
+    code that fixes some tests and leaves the rest failing as before, once the coder has used
+    its own redraft. A run gives its tests back at most three times for all reasons together;
+    after that a surviving wrong version asks.
 ARCHITECTURE: The gates are the fast lane's own commands and their answers are recorded
     unchanged. Asking and waiting are two nodes, because the waiting node runs again when the
     run is continued. A library call proves nothing about who decided. Survivors reach the test
@@ -15,6 +17,7 @@ ARCHITECTURE: The gates are the fast lane's own commands and their answers are r
 
 # criterion: DK-900b-1-v
 # criterion: DK-900b-1-vii
+# criterion: DK-900b-1-viii
 from __future__ import annotations
 
 import ast
@@ -182,15 +185,21 @@ def _returns(state: BuildState) -> int:
     return int(state.get("test_returns", 1 if state.get("tests_redrafted") else 0))
 
 
-def _tests_go_back(state: BuildState, answer: Mapping[str, Any]) -> bool:
-    """Whether new code, more than comments, failed exactly as the check before."""
+def _tests_go_back(state: BuildState, answer: Mapping[str, Any], progress: bool = False) -> bool:
+    """Whether new code, more than comments, failed as the check before.
+
+    Exactly as before; with progress also when some tests now pass and the rest fail as before.
+    """
     drafted = state.get("code_attempt", 0)
     # A checkpoint of before this rule does not say what its green check judged: no new code.
     judged = state.get("checked_attempt", drafted if state.get("green_runs") else 0)
     if drafted <= judged:
         return False
-    now = _failures(answer)
-    return now is not None and now == _failures(_last_check(state)) and _more_than_comments(state)
+    now, before = _failures(answer), _failures(_last_check(state))
+    if now is None or before is None:
+        return False
+    same = set(now) <= set(before) if progress else now == before
+    return same and _more_than_comments(state)
 
 
 def _new_tests_fail(state: BuildState, answer: Mapping[str, Any], redraft_left: bool) -> bool:
@@ -200,10 +209,14 @@ def _new_tests_fail(state: BuildState, answer: Mapping[str, Any], redraft_left: 
 
 
 def _give_back(state: BuildState, answer: Mapping[str, Any], redraft_left: bool) -> bool:
-    """Whether the failed green check gives the tests back: fewer than three returns so far."""
+    """Whether the failed green check gives the tests back: fewer than three returns so far.
+
+    Without a redraft left of the coder, progress on the failing tests gives them back too.
+    """
     if _returns(state) >= MAX_RETURNS:
         return False
-    return _tests_go_back(state, answer) or _new_tests_fail(state, answer, redraft_left)
+    return (_tests_go_back(state, answer, progress=not redraft_left)
+            or _new_tests_fail(state, answer, redraft_left))
 
 
 def _return_of_tests(state: BuildState) -> dict[str, Any]:
@@ -394,4 +407,6 @@ def record_decision(
 #   (#BO-2400a-4-vi)
 # - 2026-12-30 [python-coder]: A surviving wrong version gives the tests back; the coder's
 #   redraft could not make a weak test stronger. (#DK-900b-1-vii)
+# - 2026-12-30 [python-coder]: Progress with the rest failing as before gives the tests back
+#   once the coder's redraft is used. (#DK-900b-1-viii)
 # ====================================================================
