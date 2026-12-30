@@ -11,27 +11,29 @@ from unit_tests.standalone_agent.planning_roles import _planning_real as real
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
 from unit_tests.standalone_agent.planning_roles._planning_run import assert_refused
 
-A = st.L2_IDS[0]
+#: One record of the valid answer of each role that writes YAML itself.
+RECORD = {st.OWNER: "PLT-200.yaml", st.ITPO: f"{st.L2_IDS[0]}.yaml"}
 #: The unquoted clause that stopped gr-plan-15436938: a colon far into a long line.
 LONG = "FAR-AWAY " + "the other records are still checked and " * 11 + "the level is named: L9"
 
 
+@pytest.mark.parametrize("role", checks.yaml_roles())
 @pytest.mark.parametrize("line, problem, near", [
     (f"notes: {LONG}", "mapping values are not allowed here", "level is named: L9"),
     ("notes: \"never closed", "found unexpected end of stream", ""),
     ("notes: {verdict: a, b", "expected ',' or '}'", ""),
 ], ids=["colon", "open-quote", "open-brace"])
 def test_unreadable_yaml_is_refused_with_line_column_and_problem(
-    deployed, tmp_path, monkeypatch, capsys, line, problem, near,
+    deployed, tmp_path, monkeypatch, capsys, role, line, problem, near,
 ):
     # covers: DK-900d-2-iv
     # angle: discrimination
-    ws = real.shop(tmp_path, st.ITPO)
-    files = checks.good_files(ws, st.ITPO)
-    name = f"{A}.yaml"
+    ws = real.shop(tmp_path, role)
+    files = checks.good_files(ws, role)
+    name = RECORD[role]
     files[name] += f"{line}\n"
 
-    code, receipt, _, err = real.shop_call(deployed, ws, st.ITPO, files, monkeypatch, capsys)
+    code, receipt, _, err = real.shop_call(deployed, ws, role, files, monkeypatch, capsys)
 
     assert_refused(code, receipt, 4, f"{name} is not readable YAML")
     said = receipt["error"]
@@ -46,6 +48,7 @@ def test_unreadable_yaml_is_refused_with_line_column_and_problem(
     assert len(said) < 400
 
 
+@pytest.mark.parametrize("role", checks.yaml_roles())
 @pytest.mark.parametrize("line, after, column, problem", [
     ("notes: a\x07b", "", 9, "special characters are not allowed"),
     ("notes: 2026-02-31", "", 8, "this is no valid timestamp"),
@@ -55,17 +58,17 @@ def test_unreadable_yaml_is_refused_with_line_column_and_problem(
     ("notes: [never closed", "\n\n", 8, "expected ',' or ']'"),
 ], ids=["control-character", "date", "tag", "alias", "open-quote", "open-bracket"])
 def test_the_place_is_where_the_author_has_to_repair(
-    deployed, tmp_path, monkeypatch, capsys, line, after, column, problem,
+    deployed, tmp_path, monkeypatch, capsys, role, line, after, column, problem,
 ):
     # covers: DK-900d-2-iv
     # angle: discrimination
-    ws = real.shop(tmp_path, st.ITPO)
-    files = checks.good_files(ws, st.ITPO)
-    name = f"{A}.yaml"
+    ws = real.shop(tmp_path, role)
+    files = checks.good_files(ws, role)
+    name = RECORD[role]
     number = files[name].count("\n") + 1
     files[name] += f"{line}\n{after}"
 
-    code, receipt, _, _ = real.shop_call(deployed, ws, st.ITPO, files, monkeypatch, capsys)
+    code, receipt, _, _ = real.shop_call(deployed, ws, role, files, monkeypatch, capsys)
 
     assert_refused(code, receipt, 4, f"at line {number}, column {column}")
     assert problem in receipt["error"]

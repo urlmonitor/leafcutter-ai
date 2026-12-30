@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+import yaml
 
 from kernel.standalone_agent.ba import claude_host
 from tests.kernel.integration.planning_run import _support as sup
@@ -19,6 +20,7 @@ from tests.kernel.integration.planning_run.asked_again import _stub as stub
 from tests.kernel.integration.planning_run.edit.test_dk_900d_3_other_gates import (
     FEEDBACK, _at_gate, _hand_back,
 )
+from unit_tests.standalone_agent.planning_roles import _planning_checks as checks
 
 pytestmark = pytest.mark.shared_layout_reader
 
@@ -212,21 +214,32 @@ def test_a_cancelled_run_asks_no_author_again(project, monkeypatch):
     assert outcome.status == "cancelled" and len(_asked(project)) == 1
 
 
-def test_an_it_po_with_unreadable_yaml_is_told_the_place_in_the_same_run(project, monkeypatch):
-    # covers: DK-900d-2-iv
-    # angle: reachability
-    """gr-plan-15436938 with a stubbed claude in the it-po's step: only the exception was named."""
+def _yaml_files(stage: str, sent: dict[str, Any]) -> dict[str, str]:
+    """A valid answer of the stage's author, who writes the YAML of its records itself."""
     from kernel.standalone_agent.families.planning import family
 
+    if stage == "po":
+        return {"UXP-1000.yaml": yaml.safe_dump(stub.record("UXP-1000", "L0"), sort_keys=False)}
+    records = {record["id"]: record for record in sent["records"]}
+    return family.STAGES["enrich"].stand_in(
+        cast(Any, SimpleNamespace(facts={"records": records})))
+
+
+@pytest.mark.parametrize(
+    "stage", [stage for stage in ("po", "itpo") if AUTHORS[stage] in checks.yaml_roles()])
+def test_an_it_po_with_unreadable_yaml_is_told_the_place_in_the_same_run(
+        project, monkeypatch, stage):
+    # covers: DK-900d-2-iv
+    # angle: reachability
+    """gr-plan-15436938 with a stubbed claude: only the exception was named. The it-po is asked
+    as long as it writes YAML itself, the product owner in any case."""
     calls: list[dict[str, Any]] = []
     line = "notes: the level is named: L9"
 
     def run(argv: Any, **kwargs: Any) -> Any:
         calls.append(json.loads(kwargs["input"]))
         assert len(calls) < 5, "the step is asked again and again"
-        records = {record["id"]: record for record in calls[-1]["records"]}
-        case = cast(Any, SimpleNamespace(facts={"records": records}))
-        files = family.STAGES["enrich"].stand_in(case)
+        files = _yaml_files(stage, calls[-1])
         if len(calls) == 1:
             files[next(iter(files))] += f"{line}\n"
         reply = stub.reply({"files": list(files), "anomalies": []}, files)
@@ -238,10 +251,10 @@ def test_an_it_po_with_unreadable_yaml_is_told_the_place_in_the_same_run(project
         run=run, TimeoutExpired=subprocess.TimeoutExpired))
     project.settings.write_text(json.dumps({
         "default": {"provider": "scripted", "model_tier": "tier-under-test"},
-        "steps": {"author_itpo": {"provider": "claude", "model_tier": "smart"}},
+        "steps": {f"author_{stage}": {"provider": "claude", "model_tier": "smart"}},
     }), encoding="utf-8")
 
-    outcome = sup.advance_to(project, sup.start(project), "itpo")
+    outcome = sup.advance_to(project, sup.start(project), stage)
 
     assert (outcome.status, len(calls)) == ("waiting_human", 2)
     told = calls[1]["goal"].split("## refused_answer", 1)[1]

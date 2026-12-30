@@ -148,6 +148,9 @@ amended_by:
   - reason: 'Children DK-900d-2-iv (refused drafts go back to their author) and DK-900d-2-v (the test designer answers with field contents) added. Criteria unchanged.'
     date: '2026-12-30'
     by: python-coder
+  - reason: 'Child DK-900d-2-vi (the technical planner answers with field contents) added. Criteria unchanged.'
+    date: '2026-12-30'
+    by: python-coder
 superseded_by: null
 covered_by:
   - DK-900d-2-i
@@ -155,6 +158,7 @@ covered_by:
   - DK-900d-2-iii
   - DK-900d-2-iv
   - DK-900d-2-v
+  - DK-900d-2-vi
 implemented_by: []
 declares_side_effect: true
 change_target: code

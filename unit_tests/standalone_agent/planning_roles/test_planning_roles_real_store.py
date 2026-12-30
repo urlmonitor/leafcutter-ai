@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from unit_tests.standalone_agent.planning_roles import _planning_checks as checks
 from unit_tests.standalone_agent.planning_roles import _planning_real as real
 from unit_tests.standalone_agent.planning_roles import _planning_store as st
 from unit_tests.standalone_agent.planning_roles._planning_run import assert_completed, published
@@ -147,7 +148,9 @@ def test_it_po_enriches_a_stored_record_with_doc_links_and_null_contracts(
     # angle: criterion
     code, receipt, calls, _ = real.call(
         deployed, ws, st.ITPO, {"handoff": real.handoff(ws, st.BA, [real.BA_RECORD])},
-        real.files_reply({f"{real.BA_ID}.yaml": real.dumped(real.enriched(ws))}),
+        checks.reply_text(ws, st.ITPO, (
+            {"files": [f"{real.BA_ID}.yaml"]},
+            {f"{real.BA_ID}.yaml": real.dumped(real.enriched(ws))})),
         monkeypatch, capsys)
     assert_completed(code, receipt)
     assert any(agent["id"] == "python-coder" for agent in real.sent(calls)["agents"])
