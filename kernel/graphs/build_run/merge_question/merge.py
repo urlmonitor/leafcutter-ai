@@ -27,7 +27,7 @@ from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import MERGE_STAGE, BuildState, RunEnv
 from kernel.graphs.build_run.tree import write_bytes
 from kernel.graphs.pr_watch import pull_request
-from kernel.interaction.core import PERSON_CHANNELS
+from kernel.interaction.core import ANSWER_CHANNELS
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +37,9 @@ _CALLED = "merge-called"
 
 
 def person_answer(env: RunEnv, interaction_id: str) -> Mapping[str, Any] | None:
-    """The response a person gave to this question through a verified channel, or None."""
+    """The response a person gave to this question, themselves or passed on, or None."""
     entry = env.store.get_submission(env.run_id, interaction_id)
-    if entry is None or entry.channel not in PERSON_CHANNELS:
+    if entry is None or entry.channel not in ANSWER_CHANNELS:
         return None
     return entry.submission.model_dump(mode="json")["response"]
 
@@ -197,4 +197,6 @@ def merge_pull_request(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-28 [python-coder]: The answer to the merge question. (#BO-4600i-1-vii)
 # - 2026-12-28 [python-coder]: An unconfirmed call was recorded as nothing merged, and a
 #   question was asked while checks ran again. (#BO-4600i-1-vii)
+# - 2026-12-30 [python-coder]: An answer a session passed on counts as the person's.
+#   (#DK-900f-1-v)
 # ====================================================================

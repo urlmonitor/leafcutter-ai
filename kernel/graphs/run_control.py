@@ -24,7 +24,7 @@ from kernel.graphs import run_facts
 from kernel.graphs.record_fields import DECISION, tables
 from kernel.graphs.resuming import liveness
 from kernel.graphs.run_history import history
-from kernel.graphs.run_list import priority, sign_off, view
+from kernel.graphs.run_list import priority, relayed, sign_off, view
 from kernel.graphs.run_list.step_records import recorded_steps
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
 from kernel.persistence.base import RunRecord
@@ -50,6 +50,8 @@ COMMANDS: dict[str, dict[str, Any]] = {
     "submit": {"help": "Submit a proven answer (JSON on stdin).", "arguments": [
         "<run-id>", "<interaction-id>", "<state-revision>", "[--channel atlas|terminal]",
         "[--proof HEX]"]},
+    "relay": {"help": "Pass the person's answer on, from an agent session (JSON on stdin).",
+              "arguments": ["<run-id>", "<interaction-id>", "<state-revision>"]},
     "cancel": {"help": "Cancel a waiting run.", "arguments": [
         "<run-id>", "[--channel atlas|terminal]", "[--proof HEX]"]},
 }
@@ -202,7 +204,7 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
                       process_alive=liveness.alive(store, record))
         return sign_off.marked(store, record, _entry(
             record.run_id, **fields, status=state, reason=_reason(record, state),
-            last_change_at=run_facts.iso(record.updated_at)))
+            last_change_at=run_facts.iso(record.updated_at), **relayed.shown(facts)))
     stand = run_facts.standing(facts)
     block = run_facts.waiting_on(stand.awaited) if stand.awaited else None
     fields.update(
@@ -344,6 +346,7 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: relay, and the answers a session passed on. (#DK-900f-1-v)
 # - 2026-12-30 [python-coder]: index-status in the command table. (#DK-900e-2-iii)
 # - 2026-12-30 [frontend-coder]: The step records moved to run_list.step_records. (#BO-4600f-5)
 # - 2026-12-30 [frontend-coder]: A run signed off by hand. (#BO-4600f-5)

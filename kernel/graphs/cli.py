@@ -5,9 +5,9 @@ BUSINESS CONTEXT: DK-900e-2, DK-900e-1. The same operation returns the same obje
     caller.
 ARCHITECTURE: Built from the one command table of kernel.graphs.run_control. Exit codes: 0 the
     command was served, 2 it was refused with {reason: {code, text}}. `run` is served by
-    kernel.graphs.worker, `answer`, `submit` and `cancel` by kernel.graphs.answering, `wait` and
-    `result` by kernel.graphs.following, `resume` by kernel.graphs.resuming, `index-status` by
-    kernel.graphs.run_index (an unavailable index is still served: exit 0). Only a
+    kernel.graphs.worker, `answer`, `submit`, `relay` and `cancel` by kernel.graphs.answering,
+    `wait` and `result` by kernel.graphs.following, `resume` by kernel.graphs.resuming,
+    `index-status` by kernel.graphs.run_index (an unavailable index is still served: exit 0). Only a
     Python caller can pass routes, a worker command, a console, a config folder or a clock; no
     option, variable or file of an install can.
 """

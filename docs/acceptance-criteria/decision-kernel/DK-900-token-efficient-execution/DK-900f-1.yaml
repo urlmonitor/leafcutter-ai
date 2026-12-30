@@ -143,6 +143,7 @@ covered_by:
 - DK-900f-1-ii
 - DK-900f-1-iii
 - DK-900f-1-iv
+- DK-900f-1-v
 implemented_by: []
 change_target: code
 risk_surface: auth

@@ -170,7 +170,7 @@ class Project:
         assert self.resumes(run_id) == [] and not list(self.pid_dir.glob("*.pid"))
 
     # -- the command ---------------------------------------------------
-    def call(self, *args: str, console: Person | None = None, stdin: str = "",
+    def call(self, *args: str, console: Person | None = None, stdin: str | bytes = "",
              at: str | None = None) -> Answered:
         """Run cli.main in this process with the test seams."""
         from kernel.graphs import cli
@@ -184,8 +184,9 @@ class Project:
         if at is not None:
             moment = datetime.fromisoformat(at.replace("Z", "+00:00"))
             seam["clock"] = lambda: moment
+        data = stdin if isinstance(stdin, bytes) else stdin.encode("utf-8")
         self.monkeypatch.setattr(
-            sys, "stdin", io.TextIOWrapper(io.BytesIO(stdin.encode("utf-8")), encoding="utf-8"))
+            sys, "stdin", io.TextIOWrapper(io.BytesIO(data), encoding="utf-8"))
         self.capsys.readouterr()
         if args and args[0] in ("list", "status", "run"):
             seam = {k: v for k, v in seam.items() if k in ("routes", "worker_command")}

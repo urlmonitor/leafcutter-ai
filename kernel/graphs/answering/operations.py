@@ -1,8 +1,8 @@
 """
 MODULE: kernel.graphs.answering.operations
-GOAL: The one answer operation and the one cancel operation, for Atlas and the terminal alike.
-BUSINESS CONTEXT: DK-900f-1 and -i, -iii, -iv / ADR-085 section 3. Only a proof made with the
-    install's key makes a person channel. The first recorded answer wins; a refusal changes
+GOAL: The one answer operation and the one cancel operation, for every way in alike.
+BUSINESS CONTEXT: DK-900f-1 and -i, -iii, -iv, -v / ADR-085 section 3. Only a proof made with
+    the install's key makes a person channel. The first recorded answer wins; a refusal changes
     nothing in the run except the note of a refused channel.
 ARCHITECTURE: Answers are checked and recorded by kernel.interaction.core alone. A per-run
     answer.lock makes record-and-continue and cancel one step each. Decision runs are refused
@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from kernel.contracts import ActorKind, schema_ids
 from kernel.contracts.enums import RunStatus
@@ -42,8 +42,15 @@ from kernel.interaction.core import (
     admit,
     check_answer,
 )
-from kernel.persistence.base import CancelInfo, Channel, RunRecordContended, StatusChange
+from kernel.persistence.base import (
+    CancelInfo,
+    Channel,
+    RunRecordContended,
+    StatusChange,
+    SubmissionRecord,
+)
 from kernel.persistence.fsutil import LOCK_TIMEOUT_S, file_lock
+from kernel.persistence.relay import Relay
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
@@ -66,6 +73,15 @@ class Context:
     config_dir: Path
     clock: Callable[[], datetime]
     environ: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class _Origin:
+    """Who a status change came from, as the run's record names it."""
+
+    by: Literal["person", "session"]
+    channel: Channel | Literal["relayed"] | None
+    why: str
 
 
 @dataclass(frozen=True)
@@ -231,8 +247,8 @@ def _route_accepts(ctx: Context, facts: run_facts.RunFacts, response: dict[str, 
         raise Refusal("answer_refused", str(exc)) from exc
 
 
-def _change(ctx: Context, run_id: str, allowed: tuple[RunStatus, ...], channel: Channel,
-            why: str, changes: Mapping[str, Any]) -> RunStatus | None:
+def _change(ctx: Context, run_id: str, allowed: tuple[RunStatus, ...], origin: _Origin,
+            changes: Mapping[str, Any]) -> RunStatus | None:
     """Write a status the person gave the run.
 
     Returns None once written, else the status judged in the last attempt, which did not
@@ -243,7 +259,7 @@ def _change(ctx: Context, run_id: str, allowed: tuple[RunStatus, ...], channel: 
         if record.status not in allowed or record.cancel is not None:
             return record.status
         at = ctx.clock()
-        change = StatusChange(by="person", channel=channel, at=at, why=why)
+        change = StatusChange(by=origin.by, channel=origin.channel, at=at, why=origin.why)
         updated = record.model_copy(
             update={**changes, "updated_at": at, "last_status_change": change})
         if ctx.store.compare_and_update(updated, record.state_revision):
@@ -251,7 +267,7 @@ def _change(ctx: Context, run_id: str, allowed: tuple[RunStatus, ...], channel: 
     raise RunRecordContended(run_id)
 
 
-def _person_channel(channel: str) -> Channel:
+def _person_channel(channel: str | None) -> Channel:
     """Narrow a verified channel to the two person channels."""
     return "atlas" if channel == "atlas" else "terminal"
 
@@ -273,11 +289,21 @@ def _answering(ctx: Context, run_id: str) -> Iterator[None]:
         raise Refusal("run_still_running", text) from exc
 
 
-def _go_on(ctx: Context, run_id: str, interaction_id: str, channel: Channel) -> None:
+def _origin(entry: SubmissionRecord) -> _Origin:
+    """Return who gave the recorded answer, whichever command carries it out."""
+    if entry.relay is not None:
+        why = (f"a {entry.relay.passed_on_by} session passed on the person's words: "
+               f"\u201c{entry.relay.words}\u201d")
+        return _Origin("session", "relayed", why)
+    known = _person_channel(entry.channel) if entry.channel in PERSON_CHANNELS else None
+    return _Origin("person", known, "the person answered")
+
+
+def _go_on(ctx: Context, run_id: str, interaction_id: str, origin: _Origin) -> None:
     """Say a waiting run runs again and start its process, held so that it never reads as dead."""
     try:
         with launch.starting(ctx.store.run_dir(run_id)):
-            if _change(ctx, run_id, (RunStatus.WAITING_HUMAN,), channel, "the person answered",
+            if _change(ctx, run_id, (RunStatus.WAITING_HUMAN,), origin,
                        {"status": RunStatus.RUNNING, "failure": None}) is None:
                 worker.start_continuation(
                     ctx.store, run_id, interaction_id, ctx.install_root, ctx.worker_command,
@@ -287,6 +313,56 @@ def _go_on(ctx: Context, run_id: str, interaction_id: str, channel: Channel) -> 
         text = (f"The answer is recorded, but run {run_id} is still being started by another "
                 "command; give the same answer again if it stays waiting.")
         raise Refusal("run_still_running", text) from exc
+
+
+def require_open(ctx: Context, run_id: str) -> None:
+    """Refuse a run that takes no answer here, whatever the answer is.
+
+    Raises:
+        Refusal: run_not_found, run_unreadable, run_not_answerable_here or run_signed_off.
+    """
+    if sign_off.of(ctx.store, load_run(ctx.store, run_id).record):
+        raise Refusal("run_signed_off", sign_off.closed_text(run_id))
+
+
+def accept(ctx: Context, run_id: str, interaction_id: str, revision: int, response: object,
+           channel: str, relay: Relay | None = None) -> dict[str, Any]:
+    """Check an answer, record it once and continue the run with it in its own process.
+
+    Args:
+        ctx: The command's context.
+        run_id: The waiting run.
+        interaction_id: The question.
+        revision: The state revision the answer was written against.
+        response: The answer object.
+        channel: The channel the caller established.
+        relay: Who passed the answer on and the person's words, for the channel `relayed`.
+
+    Returns:
+        dict: {run_id, interaction_id, accepted, replayed, channel, recorded_at} of the recorded
+            answer, and its relay block if it was passed on.
+
+    Raises:
+        Refusal: With the core's code or one of this command's; no answer is recorded then.
+    """
+    raw = _raw(run_id, interaction_id, revision, response)
+    with _answering(ctx, run_id):
+        admission = admit(ctx.store, run_id, raw,
+                          lambda: _checked(ctx, run_id, raw, channel),
+                          channel=channel, clock=ctx.clock, relay=relay)
+        entry = admission.entry
+        if entry is None:
+            raise _refusal(admission.verdict)
+        # The same answer again starts a run that died between the ledger and its status; an
+        # answer to an earlier question must not.
+        unstarted = admission.created or interaction_id == newest_question(
+            load_run(ctx.store, run_id))
+        if unstarted:
+            _go_on(ctx, run_id, interaction_id, _origin(entry))
+    passed_on = {"relay": entry.relay.model_dump(mode="json")} if entry.relay else {}
+    return {"run_id": run_id, "interaction_id": interaction_id, "accepted": True,
+            "replayed": not admission.created, "channel": entry.channel,
+            "recorded_at": entry.accepted_at.isoformat(), **passed_on}
 
 
 def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, response: object,
@@ -302,33 +378,16 @@ def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, respon
         claim: The channel and proof the caller offers.
 
     Returns:
-        dict: {run_id, interaction_id, accepted, replayed, channel, recorded_at}.
+        dict: What `accept` returns.
 
     Raises:
         Refusal: With the core's code or one of this command's; no answer is recorded then.
     """
-    if sign_off.of(ctx.store, load_run(ctx.store, run_id).record):
-        raise Refusal("run_signed_off", sign_off.closed_text(run_id))
+    require_open(ctx, run_id)
     channel = _verified(ctx, run_id, interaction_id, revision, claim, response)
     if channel not in PERSON_CHANNELS:
         raise _refuse_channel(ctx, run_id, interaction_id, revision, response, channel)
-    raw = _raw(run_id, interaction_id, revision, response)
-    with _answering(ctx, run_id):
-        admission = admit(ctx.store, run_id, raw,
-                          lambda: _checked(ctx, run_id, raw, channel),
-                          channel=channel, clock=ctx.clock)
-        entry = admission.entry
-        if entry is None:
-            raise _refusal(admission.verdict)
-        # The same answer again starts a run that died between the ledger and its status; an
-        # answer to an earlier question must not.
-        unstarted = admission.created or interaction_id == newest_question(
-            load_run(ctx.store, run_id))
-        if unstarted:
-            _go_on(ctx, run_id, interaction_id, _person_channel(channel))
-    return {"run_id": run_id, "interaction_id": interaction_id, "accepted": True,
-            "replayed": not admission.created, "channel": entry.channel,
-            "recorded_at": entry.accepted_at.isoformat()}
+    return accept(ctx, run_id, interaction_id, revision, response, channel)
 
 
 def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
@@ -350,7 +409,8 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
     verified = _person_channel(channel)
     with _answering(ctx, run_id):
         info = CancelInfo(by=person()["id"], at=ctx.clock(), channel=verified)
-        judged = _change(ctx, run_id, _CANCELLABLE, verified, "the person cancelled the run",
+        judged = _change(ctx, run_id, _CANCELLABLE,
+                         _Origin("person", verified, "the person cancelled the run"),
                          {"status": RunStatus.CANCELLED, "cancel": info})
         if judged is not None:
             text = f"Run {run_id} is {judged.value}; only a run that waits can be cancelled."
@@ -361,6 +421,8 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [python-coder]: `accept` is shared with a passed-on answer; the status change
+#   names who the recorded answer came from. (#DK-900f-1-v)
 # - 2026-12-30 [frontend-coder]: No answer to a signed-off run. (#BO-4600f-5)
 # - 2026-12-25 [python-coder]: One answer and one cancel operation over the interaction core.
 #   The channel is verified before the answer is parsed. (#DK-900f-1) (#DK-900f-1-iv)
