@@ -26,6 +26,7 @@ from kernel.contracts.enums import RunStatus
 from kernel.graphs.resuming import liveness
 from kernel.graphs.resuming.failure import record_worker_failure
 from kernel.graphs.routes import ROUTES
+from kernel.graphs.run_list import sign_off
 from kernel.persistence.base import RunRecord, RunRecordContended
 from kernel.persistence.run_store import FileRunStore
 
@@ -42,6 +43,11 @@ def waits(record: RunRecord) -> bool:
     """Say whether this run waits for its pull request and nobody has cancelled it."""
     return (record.run_kind == "build" and record.status is RunStatus.WAITING_HOST
             and record.cancel is None)
+
+
+def awaited(run_dir: Path, record: RunRecord) -> bool:
+    """Say whether this run is to be watched and woken: a signed-off run is neither."""
+    return waits(record) and sign_off.read(run_dir, record.run_id) is None
 
 
 class CannotWake(Exception):
@@ -106,7 +112,7 @@ def _hand_over(store: FileRunStore, run_id: str, event: dict[str, Any], install:
                build_run: ModuleType) -> tuple[bool, str | None]:
     """Do the wake-up as the run's process; the caller holds process.lock."""
     before = store.get_run(run_id)
-    if not waits(before):
+    if not awaited(store.run_dir(run_id), before):
         return False, None
     lost = _lost_checkpoint(store.run_dir(run_id))
     if lost:
@@ -155,6 +161,7 @@ def wake(store: FileRunStore, run_id: str, event: dict[str, Any],
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run is not woken. (#BO-4600f-5)
 # - 2026-12-27 [python-coder]: The woken run counts as alive, so `resume` cannot drive it a
 #   second time. (#DK-900e-1-iii) (#DK-900f-2)
 # - 2026-12-27 [python-coder]: A wake-up tried again for a busy run or a file error left no

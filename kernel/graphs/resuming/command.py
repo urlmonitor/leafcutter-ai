@@ -25,6 +25,7 @@ from kernel.graphs import run_control, run_facts, worker
 from kernel.graphs.resuming import continuation, launch, liveness, workspace
 from kernel.graphs.routes import ROUTES, Route, route_fingerprint
 from kernel.graphs.run_control import Refusal
+from kernel.graphs.run_list import sign_off
 from kernel.persistence.base import RunRecord, RunRecordContended, StatusChange
 from kernel.persistence.fsutil import file_lock
 from kernel.persistence.run_store import FileRunStore, RunStoreCorrupt
@@ -71,6 +72,12 @@ def _require_stopped(store: FileRunStore, record: RunRecord) -> None:
             f"ended as {status.value} and cannot be continued; `leafcutter result {run_id}` "
             "shows why, and `leafcutter run` starts a new one")
     raise Refusal(code, f"Run {run_id} {text}.")
+
+
+def _require_open(store: FileRunStore, record: RunRecord, *, own_lock: bool = False) -> None:
+    """Refuse a run a person signed off by hand."""
+    if sign_off.of(store, record, own_lock=own_lock):
+        raise Refusal("run_signed_off", sign_off.closed_text(record.run_id))
 
 
 def _require_no_process(store: FileRunStore, record: RunRecord) -> None:
@@ -223,11 +230,13 @@ def resume(
             text = (f"Run {run_id} is a decision run; continue it with "
                     "`python -m kernel resume`.")
             raise Refusal("not_a_route_run", text)
+        _require_open(store, facts.record)
         _require_stopped(store, facts.record)
         with launch.starting(store.run_dir(run_id), _START_WAIT_SECONDS):
             record = store.get_run(run_id)
             _require_stopped(store, record)
             _require_no_process(store, record)
+            _require_open(store, record, own_lock=True)
             _require_same_route(registry, store, record)
             _require_workspace(store, record)
             _start(store, run_id, install_root, worker_command)
@@ -243,6 +252,7 @@ def resume(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run is not continued. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: The `resume` command. (#DK-900f-2) (#DK-900f-2-i)
 # - 2026-12-26 [python-coder]: A starting process counts as one; a start that fails leaves a
 #   failed run failed. (#DK-900f-2) (#DK-900f-2-i)

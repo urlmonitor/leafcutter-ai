@@ -17,6 +17,7 @@ from typing import Any
 
 from kernel.graphs import run_control
 from kernel.graphs.following.look import UNREADABLE_ERRORS, Look, look, unreadable
+from kernel.graphs.run_list import sign_off
 from kernel.persistence.base import RunRecord
 from kernel.persistence.run_store import FileRunStore
 
@@ -70,13 +71,15 @@ def read_result(install_root: Path, run_id: str) -> dict[str, Any]:
     """
     store = run_control.open_run_store(install_root, run_id)
     seen, steps = _read(store, run_id)
-    return {"run_id": run_id, "outcome": seen.state, "steps": steps,
-            "failure": _failure(store, seen.facts.record), "reason": seen.reason}
+    answer = {"run_id": run_id, "outcome": seen.state, "steps": steps,
+              "failure": _failure(store, seen.facts.record), "reason": seen.reason}
+    return sign_off.closed(answer, sign_off.of(store, seen.facts.record))
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run is reported as such. (#BO-4600f-5)
 # - 2026-12-25 [python-coder]: A refused read is tried again; a decision run has null steps and
 #   carries its reason. (#DK-900e-5)
 # - 2026-12-25 [python-coder]: The result without usage figures. (#DK-900e-5)

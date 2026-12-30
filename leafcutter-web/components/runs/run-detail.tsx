@@ -12,7 +12,7 @@ import { PriorityBadge, PriorityReason, Progress } from "@/components/runs/run-c
 import { RunFailureBlock } from "@/components/runs/run-failure";
 import { LabelledTime, StateBadge, Timestamp, Waiting } from "@/components/runs/run-row";
 import { cn } from "@/lib/utils";
-import type { RunDetail as Detail, RunStep, RunWorkspace, StatusChange } from "@/lib/data/runs";
+import type { RunDetail as Detail, RunSignOff, RunStep, RunWorkspace, StatusChange } from "@/lib/data/runs";
 
 const ACTOR_WORD: Record<string, string> = {
   human: "person",
@@ -123,6 +123,36 @@ function LastChange({ change }: { change: StatusChange | null }) {
   );
 }
 
+function SignOff({ signOff, status }: { signOff: RunSignOff; status: string | null }) {
+  const proof = [
+    ["Requirement", signOff.requirement],
+    ["Pull request", signOff.pullRequest],
+    ["Commit", signOff.commit],
+  ].filter((row): row is [string, string] => row[1] !== null);
+  return (
+    <Panel>
+      <h2 className="eyebrow mb-3">Signed off by hand</h2>
+      <div className="space-y-2 text-sm">
+        <p className="whitespace-pre-wrap break-words text-foreground">{signOff.reason}</p>
+        {proof.length > 0 && (
+          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
+            {proof.map(([name, value]) => (
+              <React.Fragment key={name}>
+                <dt className="text-muted-foreground">{name}</dt>
+                <dd className="break-all font-mono text-xs text-foreground/80">{value}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Marked <Timestamp at={signOff.markedAt} />. The run did not finish by itself; its recorded state stays{" "}
+          <code className="font-mono text-foreground">{status ?? "not given"}</code>
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
 export function RunDetail({ run }: { run: Detail }) {
   const kind = run.runKind ?? run.route;
   // The failure block already holds a reason that only repeats its remedy.
@@ -154,7 +184,7 @@ export function RunDetail({ run }: { run: Detail }) {
         </div>
         {(run.progress || run.headlineSubgraph === "unavailable") && (
           <div className="mt-3 max-w-xs">
-            <Progress progress={run.progress} status={run.status} countLine={run.headlineSubgraph} />
+            <Progress progress={run.progress} status={run.signOff ? null : run.status} countLine={run.headlineSubgraph} />
           </div>
         )}
         <div className="mt-3 space-y-1 break-words">
@@ -165,6 +195,7 @@ export function RunDetail({ run }: { run: Detail }) {
       </header>
 
       <div className="space-y-5">
+        {run.signOff && <SignOff signOff={run.signOff} status={run.status} />}
         {run.failure && <RunFailureBlock failure={run.failure} steps={run.steps} />}
         {run.openQuestion && (
           <section

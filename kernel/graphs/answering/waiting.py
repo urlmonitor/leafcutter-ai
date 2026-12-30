@@ -19,6 +19,7 @@ from kernel.contracts.interaction import HumanQuestion
 from kernel.graphs import run_facts
 from kernel.graphs.answering.continuation import RouteCannotContinue, answer_entry
 from kernel.graphs.routes import Route
+from kernel.graphs.run_list import sign_off
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,7 @@ def waiting_questions(store: FileRunStore, registry: Mapping[str, Route]) -> lis
                            type(exc).__name__)
             continue
         found = open_questions(facts)
-        if not found:
+        if not found or sign_off.of(store, facts.record):
             continue
         answerable = _can_continue(facts, registry)
         questions += [_listed(facts, packet, answerable) for packet in found]
@@ -89,6 +90,7 @@ def waiting_questions(store: FileRunStore, registry: Mapping[str, Route]) -> lis
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run asks nothing. (#BO-4600f-5)
 # - 2026-12-25 [python-coder]: The waiting questions of all runs. (#DK-900f-1)
 # - 2026-12-25 [python-coder]: The newest question of a run. (#DK-900d-2)
 # ====================================================================

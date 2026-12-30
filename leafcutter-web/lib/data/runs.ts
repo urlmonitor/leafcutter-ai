@@ -16,16 +16,18 @@ import {
   toFailure,
   toFigure,
   toProgress,
+  toSignOff,
   toWorkspaces,
   type Fields,
   type Figure,
   type RunCountLine,
   type RunFailure,
   type RunProgress,
+  type RunSignOff,
   type RunWorkspace,
 } from "@/lib/runs/fields";
 
-export type { RunCountLine, RunFailure, RunProgress, RunWorkspace };
+export type { RunCountLine, RunFailure, RunProgress, RunSignOff, RunWorkspace };
 
 export interface RunWaiting {
   /** Whom and what, in the command's own words (decision runs). */
@@ -67,6 +69,8 @@ export interface Run {
   failedLeafCount: number | null;
   /** `undefined` when the answer does not say; null when unusable; `[]` when the run uses none. */
   workspaces: RunWorkspace[] | null | undefined;
+  /** Set when a person signed the run off by hand; it then waits for nobody. */
+  signOff: RunSignOff | null;
 }
 
 export type RunList = { ok: true; runs: Run[] } | { ok: false; cause: string };
@@ -104,6 +108,7 @@ function toRun(entry: unknown): Run {
   const runId = str(fields.run_id) ?? "";
   const unreadable = isUnreadable(fields) || runId === "";
   const status = str(fields.status);
+  const signOff = toSignOff(fields.signed_off);
   return {
     runId,
     linkable: isSafeRunId(runId),
@@ -115,7 +120,7 @@ function toRun(entry: unknown): Run {
     startedAt: str(fields.started_at),
     lastChangeAt: str(fields.last_change_at),
     reason: runId === "" ? "The run list gave an entry without a run id." : reasonText(fields.reason),
-    waiting: !unreadable && isWaiting(status) ? waitingFromEntry(fields) : null,
+    waiting: !unreadable && !signOff && isWaiting(status) ? waitingFromEntry(fields) : null,
     progress: toFigure(fields.progress, toProgress),
     headlineSubgraph: toFigure(fields.headline_subgraph, toCountLine),
     branch: str(fields.branch),
@@ -127,6 +132,7 @@ function toRun(entry: unknown): Run {
     failure: toFailure(fields.failure),
     failedLeafCount: num(fields.failed_leaf_count),
     workspaces: toWorkspaces(fields.workspaces),
+    signOff,
   };
 }
 
@@ -178,7 +184,7 @@ async function waitingFromStatus(runId: string, listed: string | null, deadline:
 }
 
 async function addWaiting(runs: Run[]): Promise<void> {
-  const silent = runs.filter((r) => !r.unreadable && isWaiting(r.status) && !r.waiting);
+  const silent = runs.filter((r) => !r.unreadable && !r.signOff && isWaiting(r.status) && !r.waiting);
   for (const run of silent.filter((r) => !r.linkable)) {
     run.waiting = unknownWaiting("Its id has characters that are not passed to the run command.");
   }
@@ -281,16 +287,16 @@ function toDetail(answer: Fields): RunDetail {
     const text = str(e.text);
     return text ? { at: str(e.at), text } : null;
   });
-  const openQuestion = pendingOf(answer, run.status).question;
+  const openQuestion = run.signOff ? null : pendingOf(answer, run.status).question;
   return {
     ...run,
-    waiting: isWaiting(run.status) ? (waitingFromEntry(answer) ?? waitingFromAnswer(answer, run.status)) : null,
+    waiting: !run.signOff && isWaiting(run.status) ? (waitingFromEntry(answer) ?? waitingFromAnswer(answer, run.status)) : null,
     decision,
     steps: !decision && steps?.length ? steps : null,
     history: history?.length ? history : null,
     lastChange: toStatusChange(answer.last_status_change),
     openQuestion,
-    questionMissing: decision && run.status === "waiting_human" && !openQuestion,
+    questionMissing: decision && !run.signOff && run.status === "waiting_human" && !openQuestion,
     answerNotes: answerNotes(answer.where_to_answer),
   };
 }

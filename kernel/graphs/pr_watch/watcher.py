@@ -33,7 +33,7 @@ from typing import Any
 from kernel.contracts.base import utc_now
 from kernel.graphs import run_control, runtime
 from kernel.graphs.pr_watch import pull_request, reported, settings
-from kernel.graphs.pr_watch.wake import CannotWake, waits, wake
+from kernel.graphs.pr_watch.wake import CannotWake, awaited, wake
 from kernel.graphs.resuming import launch
 from kernel.persistence.base import RunNotFound
 from kernel.persistence.fsutil import atomic_write_bytes, file_lock
@@ -219,9 +219,9 @@ def watch(
         state.pop("stopped", None)
         while True:
             try:
-                if waits(store.get_run(run_id)):
+                if awaited(run_dir, store.get_run(run_id)):
                     _look(store, run_id, install, state, call_timeout_seconds)
-                if not waits(store.get_run(run_id)):
+                if not awaited(run_dir, store.get_run(run_id)):
                     logger.info("run %s no longer waits for its pull request", run_id)
                     return
             except CannotWake as exc:
@@ -264,7 +264,8 @@ def start_for_waiting_run(run_id: str, *, install_root: Path) -> None:
     The next `list` or `status` shows such a run as not watched and tries again.
     """
     try:
-        if waits(run_control.open_store(install_root).get_run(run_id)):
+        store = run_control.open_store(install_root)
+        if awaited(store.run_dir(run_id), store.get_run(run_id)):
             start_watching(run_id, install_root=install_root)
     except (run_control.Refusal, OSError, ValueError, LookupError,
             subprocess.SubprocessError) as exc:
@@ -288,6 +289,7 @@ def main(args: list[str], *, install_root: Path) -> int:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run is not watched. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: One detached watching per waiting build run. (#DK-900e-1-iii)
 # - 2026-12-26 [python-coder]: A watching that could not wake the run kept the lock; a wake-up
 #   that failed early left no trace; a damaged watch.json crashed it. (#DK-900e-1-iii)

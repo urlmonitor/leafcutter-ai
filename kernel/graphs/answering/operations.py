@@ -30,6 +30,7 @@ from kernel.graphs.answering.continuation import RouteCannotContinue, answer_ent
 from kernel.graphs.answering.waiting import newest_question, open_questions
 from kernel.graphs.resuming import launch, liveness
 from kernel.graphs.routes import Route
+from kernel.graphs.run_list import sign_off
 from kernel.graphs.run_control import HOST_CLI_MARKERS, Refusal
 from kernel.interaction import channel_proof, os_user
 from kernel.interaction.core import (
@@ -306,7 +307,8 @@ def submit(ctx: Context, run_id: str, interaction_id: str, revision: int, respon
     Raises:
         Refusal: With the core's code or one of this command's; no answer is recorded then.
     """
-    load_run(ctx.store, run_id)
+    if sign_off.of(ctx.store, load_run(ctx.store, run_id).record):
+        raise Refusal("run_signed_off", sign_off.closed_text(run_id))
     channel = _verified(ctx, run_id, interaction_id, revision, claim, response)
     if channel not in PERSON_CHANNELS:
         raise _refuse_channel(ctx, run_id, interaction_id, revision, response, channel)
@@ -359,6 +361,7 @@ def cancel(ctx: Context, run_id: str, claim: Claim) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: No answer to a signed-off run. (#BO-4600f-5)
 # - 2026-12-25 [python-coder]: One answer and one cancel operation over the interaction core.
 #   The channel is verified before the answer is parsed. (#DK-900f-1) (#DK-900f-1-iv)
 # - 2026-12-25 [python-coder]: A repeated answer starts a run that still waits on it.

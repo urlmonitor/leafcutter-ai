@@ -21,6 +21,7 @@ from typing import Any
 from kernel.graphs import run_control
 from kernel.graphs.following.look import UNREADABLE_ERRORS, Look, addressee, look, unreadable
 from kernel.graphs.resuming import liveness
+from kernel.graphs.run_list import sign_off
 from kernel.persistence.run_store import FileRunStore
 
 logger = logging.getLogger(__name__)
@@ -53,9 +54,11 @@ def _wake_up(
     if seen.state == "failed":
         failure = run_control.failure_block(store, seen.facts.record)
     reason = dict(_NOT_CONTINUED) if seen.answer_on_its_way else seen.reason
-    return {"run_id": run_id, "status": seen.state, "pending_interactions": pending,
-            "where_to_answer": where, "failure": failure, "reason": reason,
-            "process_alive": process_alive}
+    answer = {"run_id": run_id, "status": seen.state, "pending_interactions": pending,
+              "where_to_answer": where, "failure": failure, "reason": reason,
+              "process_alive": process_alive}
+    signed = sign_off.of(store, seen.facts.record)
+    return sign_off.closed(answer, signed)
 
 
 def wait_for_stop(install_root: Path, run_id: str) -> dict[str, Any]:
@@ -95,6 +98,7 @@ def wait_for_stop(install_root: Path, run_id: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: A signed-off run is reported as such. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: A wait ends when the run's process is gone. (#DK-900f-2)
 # - 2026-12-25 [python-coder]: A never continued run is reported after 15 looks and says why.
 #   (#DK-900e-3)

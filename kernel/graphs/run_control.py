@@ -12,7 +12,6 @@ ARCHITECTURE: Reads run-store files only (never checkpoints.sqlite, never LangGr
 
 from __future__ import annotations
 
-import json
 import logging
 import subprocess
 import sys
@@ -25,12 +24,11 @@ from kernel.graphs import run_facts
 from kernel.graphs.record_fields import DECISION, tables
 from kernel.graphs.resuming import liveness
 from kernel.graphs.run_history import history
-from kernel.graphs.run_list import priority, view
+from kernel.graphs.run_list import priority, sign_off, view
+from kernel.graphs.run_list.step_records import recorded_steps
 from kernel.graphs.run_workspaces import MakerStates, describe_workspaces, first_branch
 from kernel.persistence.base import RunRecord
-from kernel.persistence.fsutil import read_text_or_none
 from kernel.persistence.run_store import FileRunStore
-from kernel.persistence.step_run import CALL_STARTED
 
 logger = logging.getLogger(__name__)
 
@@ -200,8 +198,9 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
         state = _state_of(record)
         fields.update(view.route_fields(record, state),
                       process_alive=liveness.alive(store, record))
-        return _entry(record.run_id, **fields, status=state, reason=_reason(record, state),
-                      last_change_at=run_facts.iso(record.updated_at))
+        return sign_off.marked(store, record, _entry(
+            record.run_id, **fields, status=state, reason=_reason(record, state),
+            last_change_at=run_facts.iso(record.updated_at)))
     stand = run_facts.standing(facts)
     block = run_facts.waiting_on(stand.awaited) if stand.awaited else None
     fields.update(
@@ -209,7 +208,7 @@ def _summary(store: FileRunStore, facts: run_facts.RunFacts,
         waiting_for=run_facts.waiting_line(block) if block else None,
         last_change_at=run_facts.iso(stand.changed_at),
         reason=run_facts.failed_reason(store, facts) if stand.status == "failed" else None)
-    return _entry(record.run_id, **fields)
+    return sign_off.marked(store, record, _entry(record.run_id, **fields))
 
 
 def _unreadable(store: FileRunStore, run_id: str, exc: Exception) -> dict[str, Any]:
@@ -264,33 +263,6 @@ def _run_dirs(store: FileRunStore) -> list[str]:
     except OSError as exc:
         logger.warning("cannot list runs: %s", exc)
         raise Refusal("run_root_unreadable", f"The runs cannot be listed: {exc}") from exc
-
-
-def _step(path: Path) -> dict[str, Any] | None:
-    """Read one step-run record; an unreadable one has no outcome, a removed one is None."""
-    node_id = path.parent.parent.name
-    try:
-        text = read_text_or_none(path)
-        if text is None:
-            return None
-        data = json.loads(text)
-        return {"node_id": data["node_id"], "node_kind": data.get("node_kind"),
-                "attempt": path.parent.name, "outcome": data["outcome"],
-                "seq": data.get("seq", 0)}
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        logger.warning("cannot read step record %s: %s", path, exc)
-        return {"node_id": node_id, "node_kind": None, "attempt": path.parent.name,
-                "outcome": None}
-
-
-def recorded_steps(run_dir: Path) -> list[dict[str, Any]]:
-    """Return the step-run records of a run in the order they were written."""
-    paths = sorted(run_dir.glob("*/attempt-*/result.json"),
-                   key=lambda p: (p.stat().st_mtime_ns, p.as_posix()))
-    found = [step for path in paths if (step := _step(path)) is not None]
-    steps = sorted(found, key=lambda step: step.get("seq", 0))
-    return [{key: value for key, value in step.items() if key != "seq"} for step in steps
-            if step["outcome"] != CALL_STARTED]  # a launched call without a result is no step
 
 
 def _pending(store: FileRunStore, run_id: str) -> list[dict[str, Any]]:
@@ -359,17 +331,19 @@ def run_status(install_root: Path, run_id: str) -> dict[str, Any]:
         for item in detail["pending_interactions"])
     dead = answer["process_alive"] is False
     command = _resume_command(store, facts.record, dead=dead)
-    return {**answer, **detail, "failure": view.failure_block(facts.record),
+    return sign_off.settled({**answer, **detail, "failure": view.failure_block(facts.record),
             "watch": _watch(store, facts.record, install_root, []),
             "resume_command": command, "can_continue": command is not None,
             "last_status_change": _last_change(facts.record),
             "where_to_answer": where_to_answer(
-                install_root, run_id, decision=facts.is_decision) if waits else None}
+                install_root, run_id, decision=facts.is_decision) if waits else None})
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: The step records moved to run_list.step_records. (#BO-4600f-5)
+# - 2026-12-30 [frontend-coder]: A run signed off by hand. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: A run that waits for its pull request shows its watching, which
 #   list and status start again. (#DK-900e-1-iii) (#DK-900e-1-iv)
 # - 2026-12-26 [python-coder]: No resume_command for a run that resume refuses. (#DK-900f-2)

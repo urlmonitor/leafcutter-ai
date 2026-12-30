@@ -22,6 +22,7 @@ from typing import Any
 
 from kernel.graphs import run_control
 from kernel.graphs.pr_watch import watcher
+from kernel.graphs.pr_watch.wake import awaited
 from kernel.persistence.base import RunRecord
 from kernel.persistence.fsutil import file_lock
 
@@ -61,7 +62,7 @@ def watch_block(
         install_root: The deployed .leafcutter install root.
         started: The runs this request has started a watching for; the run is added.
     """
-    if not watcher.waits(record):
+    if not awaited(run_dir, record):
         return None
     saved = watcher.read_state(run_dir)
     last = saved.get("last_look_at")
@@ -89,6 +90,7 @@ def watch_block(
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-30 [frontend-coder]: No watch block for a signed-off run. (#BO-4600f-5)
 # - 2026-12-26 [python-coder]: List and status show the watching and start it again.
 #   (#DK-900e-1-iv)
 # - 2026-12-26 [python-coder]: One request starts at most five; none without LangGraph.

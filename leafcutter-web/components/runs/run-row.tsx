@@ -30,7 +30,7 @@ const STATE_TONE: Record<string, Tone> = {
   failed: tone("var(--destructive)", "text-destructive", "bg-destructive/10", "border-destructive/30", "bg-destructive"),
 };
 
-export function StateBadge({ run }: { run: Pick<Run, "status" | "unreadable"> }) {
+export function StateBadge({ run }: { run: Pick<Run, "status" | "unreadable"> & { signOff?: Run["signOff"] } }) {
   if (run.unreadable) {
     return (
       <Badge tone={STATE_TONE.failed} dot>
@@ -38,6 +38,8 @@ export function StateBadge({ run }: { run: Pick<Run, "status" | "unreadable"> })
       </Badge>
     );
   }
+  // Neutral on purpose: it must not read as a run that completed.
+  if (run.signOff) return <Badge dot>Signed off by hand</Badge>;
   return (
     <Badge tone={run.status ? STATE_TONE[run.status] : undefined} dot>
       {run.status ?? "state not given"}
@@ -174,10 +176,11 @@ export function RunRow({ run }: { run: Run }) {
       </div>
       <div className="col-start-2 flex flex-wrap items-center gap-1.5 xl:col-start-auto xl:flex-col xl:items-start">
         <StateBadge run={run} />
-        <Markers run={run} />
+        {/* A signed-off run's old failure is history: the run page keeps it. */}
+        {!run.signOff && <Markers run={run} />}
       </div>
       <div className="col-start-2 min-w-0 xl:col-start-auto">
-        <Progress progress={run.progress} status={run.status} countLine={run.headlineSubgraph} />
+        <Progress progress={run.progress} status={run.signOff ? null : run.status} countLine={run.headlineSubgraph} />
         {!run.progress && !run.headlineSubgraph && (
           <span aria-hidden className="hidden text-xs text-muted-foreground xl:inline">
             —
@@ -186,7 +189,7 @@ export function RunRow({ run }: { run: Run }) {
       </div>
       <div className="col-start-2 min-w-0 space-y-1 break-words xl:col-start-auto">
         {run.waiting && <Waiting waiting={run.waiting} />}
-        {run.reason && (
+        {run.reason && !run.signOff && (
           // Cut only where the run page, behind the row link, shows it in full.
           <p className={cn("text-sm text-foreground/80", run.linkable && "line-clamp-3")}>
             {run.reason}
