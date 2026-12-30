@@ -91,9 +91,10 @@ _REQUIRED = {
     "kernel/graphs/model_steps.json",
     "kernel/graphs/run_facts.py",
     "kernel/graphs/run_history.py",
-    # What the run list shows of a run, and how the runner records it (BO-4600f-1, f-2).
+    # What the run list shows of a run, and how the runner records it (BO-4600f-1, f-2, f-5).
     *(f"kernel/graphs/run_list/{name}.py" for name in (
-        "__init__", "criteria", "priority", "steps", "tracking", "view")),
+        "__init__", "criteria", "priority", "sign_off", "step_records", "steps", "tracking",
+        "view")),
     "kernel/graphs/run_control.py",
     "kernel/graphs/run_states.json",
     "kernel/graphs/run_workspaces.py",
@@ -232,3 +233,5 @@ def deploy_files(
 #   rights modules. (#DK-700a-5-xi)
 # - 2026-12-24 23:00 [python-coder]: Ship the model-step modules and their defaults.
 #   (#DK-900b-2)
+# - 2026-12-30 10:00 [python-coder]: Ship the sign-off and step-record readers that the run
+#   command imports. (#BO-4600f-5)
