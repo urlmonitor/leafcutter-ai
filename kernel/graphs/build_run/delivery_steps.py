@@ -26,6 +26,7 @@ from kernel.graphs.build_run.request import StageStop
 from kernel.graphs.build_run.state import BuildState, RunEnv
 from kernel.graphs.build_run.tree import Ledger, git, git_result, head, status, write_bytes
 from kernel.graphs.pr_watch import pull_request, settings
+from kernel.standalone_agent.families import profiles
 
 logger = logging.getLogger(__name__)
 
@@ -175,14 +176,23 @@ def catch_up_with_main(env: RunEnv, state: BuildState) -> dict[str, Any]:
     return {}
 
 
-def _body(env: RunEnv, state: BuildState) -> str:
+def _proof(env: RunEnv, state: BuildState) -> str:
+    """What the run's checks showed, in one sentence."""
+    if profiles.is_page(state["requirement"]):
+        return ("The page check passed: the page changed, holds more than headings and template "
+                "text, its relative links resolve and a maintained page or requirement links to "
+                "it. A page has no tests, so none was written or run.")
     checked = [step.output for step in env.store.read_step_runs(env.run_id)
                if step.node_id == "wrong_version_check" and step.outcome == "completed"]
     applied = ((checked[-1] if checked else {}).get("verdict") or {}).get("applicable") is True
     runs = ("wrong-version runs passed" if applied
             else "no wrong version applied, so none was run")
+    return f"Red gate and green gate passed; {runs}."
+
+
+def _body(env: RunEnv, state: BuildState) -> str:
     lines = [f"Build of {state['ac_id']} (run {env.run_id}).", "",
-             f"Red gate and green gate passed; {runs}.", "", "Files:",
+             _proof(env, state), "", "Files:",
              *(f"- {name}" for name in state["changed_files"])]
     if state.get("findings"):
         lines += ["", "Review findings of medium confidence:",
@@ -281,4 +291,5 @@ def watch_merge(env: RunEnv, state: BuildState) -> dict[str, Any]:
 # - 2026-12-28 [python-coder]: Finished checks lead to the merge question. (#BO-4600i-1-vii)
 # - 2026-12-28 [python-coder]: The pull request says what the done mark could not do.
 #   (#ACD-600c-3)
+# - 2026-12-30 [python-coder]: The pull request of a page names the page check. (#BO-3500e-3)
 # ====================================================================

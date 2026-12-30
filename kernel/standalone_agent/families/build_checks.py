@@ -11,10 +11,12 @@ ARCHITECTURE: Called by kernel.standalone_agent.runner.validate_candidate throug
     BO-3500e-2: web files are not parsed. Every test call of a proposed vitest file carries
     the criterion's covers tag, because the wrong-version runs find a test by it, and has the
     plain form, because vitest counts a file as passed whose tests are skipped.
+    BO-3500e-3: a page is prose: it is not parsed and need not name the criterion.
 """
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
+# criterion: BO-3500e-3
 from __future__ import annotations
 
 import ast
@@ -159,6 +161,11 @@ def writes_python(producer: str) -> bool:
     return ".py" in profiles.PRODUCERS[producer]["suffixes"]
 
 
+def writes_page(producer: str) -> bool:
+    """True when the producer owes a documentation page instead of tested code."""
+    return profiles.PRODUCERS[producer]["proof"] == "page"
+
+
 def _names_criterion(text: str, ac: str) -> bool:
     """True when the text names exactly this criterion id, not a longer one containing it."""
     pattern = rf"(?<![A-Za-z0-9_-]){re.escape(ac)}(?![A-Za-z0-9_]|-[A-Za-z0-9])"
@@ -174,6 +181,9 @@ def _in_scope(admitted: AdmittedRun, name: str) -> None:
             fail_output_rejected(f"Only designed test files may be proposed, not {name}")
         if name not in case.targets and (admitted.workspace / name).exists():
             fail_output_rejected(f"An existing file outside the targets may not change: {name}")
+    elif writes_page(case.producer):
+        if name not in case.targets:
+            fail_output_rejected(f"Only the declared page may be written, not {name}")
     elif name not in case.targets or is_test_path(name):
         fail_output_rejected(f"Only the assigned non-test targets may change, not {name}")
 
@@ -202,6 +212,10 @@ def _check_web_test(name: str, text: str, ac: str) -> None:
 def _check_content(admitted: AdmittedRun, name: str, text: object) -> None:
     """Require content linked to the criterion and, by the producer, valid Python or vitest."""
     ac = admitted.detail.ac
+    if writes_page(admitted.detail.producer):
+        if not isinstance(text, str) or not text.strip():
+            fail_output_rejected(f"Proposal {name} is empty")
+        return
     if not isinstance(text, str) or not _names_criterion(text, ac):
         fail_output_rejected(f"Proposal {name} is not linked to {ac}")
     new_test = admitted.profile.writes == "new-tests"
@@ -255,4 +269,5 @@ def check(admitted: AdmittedRun, candidate: Candidate, result_files: list[str]) 
 #   plain calls are accepted, and a tag counts only in or directly above its test. (#BO-3500e-2)
 # - 2026-12-30 [python-coder]: A type import of vitest is allowed; a variable named like a test
 #   call is refused by its name. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: The rules of a page proposal. (#BO-3500e-3)
 # ====================================================================

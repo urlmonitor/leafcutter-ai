@@ -16,7 +16,7 @@ NAMES = [f"unit_tests/test_a_rather_long_name_of_a_test_file.py::test_number_{n}
 def _question(monkeypatch: pytest.MonkeyPatch, answer: dict) -> str:
     """The question the run would wait at for this answer of the green check."""
     asked: dict[str, Any] = {}
-    monkeypatch.setattr(gate_steps, "_ask", lambda env, state, **kwargs: asked.update(kwargs) or {})
+    monkeypatch.setattr(gate_steps, "ask", lambda env, state, **kwargs: asked.update(kwargs) or {})
     state: Any = {"gate_stage": "green_gate", "ac_id": "UXP-920a-1", "green_runs": 2,
                   "code_gate_answer": answer}
     gate_steps.open_code_gate(cast(Any, None), state)

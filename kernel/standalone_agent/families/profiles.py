@@ -2,7 +2,7 @@
 MODULE: kernel.standalone_agent.families.profiles
 GOAL: The one data table of roles this build can run: which contract each role speaks and
     which path rules bound its proposals; and the one closed list of build producers.
-BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi / BO-3500e-1 / BO-3500e-2. One shared contract governs every role. A
+BUSINESS CONTEXT: DK-700a-5 / DK-700a-5-xi / BO-3500e-1 / BO-3500e-2 / BO-3500e-3. One shared contract governs every role. A
     further role of an existing family is one entry here, never another copy of a runner.
 ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
     kernel.standalone_agent.runner (admission, validation, publication) and in
@@ -13,8 +13,10 @@ ARCHITECTURE: Data only, no I/O. ``family`` selects the adapter in
 
 # criterion: BO-3500e-1
 # criterion: BO-3500e-2
+# criterion: BO-3500e-3
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,6 +38,8 @@ class RoleProfile:
     """Build family only: 'new-tests' (the designed test folders) or 'targets'."""
     needs_design: bool = False
     needs_supplied_tests: bool = False
+    page_folder: str = ""
+    """Build family only: the folder of a page author's pages ('' for a role that writes code)."""
     inputs: tuple[str, ...] = ()
     """Planning family only: the assignment fields the role always takes."""
     optional: tuple[str, ...] = ()
@@ -69,6 +73,16 @@ def _planning(stage: str, output: str, inputs: tuple[str, ...], **rules: Any) ->
         family="planning", capability_id=f"planning.{stage}",
         assignment_schema="planning-assignment", input_schema="planning-input",
         output_schema=output, stage=stage, inputs=inputs, **rules,
+    )
+
+
+def _page_author(kind: str, folder: str) -> RoleProfile:
+    """One author of documentation pages: it writes the one declared page of its folder."""
+    return RoleProfile(
+        family="build", capability_id=f"build.propose-{kind}",
+        assignment_schema="build-assignment", input_schema="build-input",
+        output_schema="coder-output", evidence_key="evidence", writes="targets",
+        page_folder=folder,
     )
 
 
@@ -132,20 +146,22 @@ PROFILES: dict[str, RoleProfile] = {
         output_schema="coder-output", evidence_key="evidence", writes="targets",
         needs_supplied_tests=True,
     ),
+    "how-to-author": _page_author("how-to", "docs/how-to/"),
+    "reference-author": _page_author("reference", "docs/reference/"),
 }
 
-#: The one closed list of build producers: the author role (None: resolved later), whether it
-#: is switched on, the file suffixes it may write and the proof it owes ('tests' or 'page').
+#: The one closed list of build producers: the author role (a page's author follows its
+#: folder instead, see page_author), whether it is switched on, the file suffixes it may write and the proof it owes ('tests' or 'page').
 PRODUCERS: dict[str, dict[str, Any]] = {
     "python-coder": {"role": "python-coder", "enabled": True,
                      "suffixes": (".py",), "proof": "tests"},
     "frontend-coder": {"role": "frontend-coder", "enabled": True,
                        "suffixes": (".ts", ".tsx", ".css"), "proof": "tests"},
-    "how-to-author": {"role": "how-to-author", "enabled": False,
+    "how-to-author": {"role": "how-to-author", "enabled": True,
                       "suffixes": (".md",), "proof": "page"},
-    "reference-author": {"role": "reference-author", "enabled": False,
+    "reference-author": {"role": "reference-author", "enabled": True,
                          "suffixes": (".md",), "proof": "page"},
-    "documentation-expert": {"role": None, "enabled": False,
+    "documentation-expert": {"role": None, "enabled": True,
                              "suffixes": (".md",), "proof": "page"},
 }
 
@@ -164,6 +180,18 @@ def producer_refusal(agent: object) -> str:
     if entry["enabled"] is not True:
         return f"assigned to {agent}, a producer that is not switched on"
     return ""
+
+
+def is_page(requirement: Mapping[str, Any]) -> bool:
+    """Whether the requirement's producer owes a checked page instead of tests."""
+    entry = producer_of(requirement.get("assigned_agent"))
+    return entry is not None and entry["proof"] == "page"
+
+
+def page_author(path: str) -> str | None:
+    """Return the author role of the folder a page lies in, or None outside those folders."""
+    return next((role for role, profile in PROFILES.items()
+                 if profile.page_folder and path.startswith(profile.page_folder)), None)
 
 
 def by_capability(capability_id: str) -> RoleProfile:
@@ -190,4 +218,6 @@ def by_capability(capability_id: str) -> RoleProfile:
 # - 2026-12-25 [python-coder]: Added pr-reviewer and test-breaker. (#DK-700a-5)
 # - 2026-12-29 [python-coder]: PRODUCERS: the closed list of build producers. (#BO-3500e-1)
 # - 2026-12-30 [python-coder]: frontend-coder is a build role and switched on. (#BO-3500e-2)
+# - 2026-12-30 [python-coder]: The two page authors; the page producers are switched on and the
+#   folder of the page names the author. (#BO-3500e-3)
 # ====================================================================

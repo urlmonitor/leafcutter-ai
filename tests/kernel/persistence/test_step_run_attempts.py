@@ -34,7 +34,7 @@ class StepRunAttempts(unittest.TestCase):
         store = _store()
         ran = SimpleNamespace(
             invocation=SimpleNamespace(id="inv-1"), context_tokens=5, precall_tokens=5,
-            other_answers=(),
+            further_output={},
             state_keys_read=("request",),
             result=SimpleNamespace(usage=[], output_payload={"files": []}))
         with mock.patch.object(runtime, "run_model_step", return_value=ran) as called:

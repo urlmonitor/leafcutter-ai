@@ -278,7 +278,7 @@ def run_model_step_once(
                     usage=ran.result.usage, reason=ran.unknown_reason,
                     requested=settings.requested) if ran.result.usage else None,
                 output={"payload": ran.result.output_payload, "output_dir": str(output_dir),
-                        **call_record.other_answers(ran.other_answers)},
+                        **ran.further_output},
                 requested_attempt=attempt))
         except Exception as exc:
             logger.warning("run %s: model step %s failed: %s", run_id, step.step_id, exc)

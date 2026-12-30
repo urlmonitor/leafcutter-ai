@@ -253,7 +253,7 @@ def pending_stage(values: Mapping[str, Any], waiting: tuple[str, ...]) -> str | 
     return str(values["gate_stage"]) if waiting == (CODE_ASKING,) else None
 
 
-def _ask(
+def ask(
     env: RunEnv, state: BuildState, *, stage: str, node: str, number: int, code: str,
     question: str, consequences: Mapping[str, str], answer: Mapping[str, Any],
 ) -> dict[str, Any]:
@@ -289,7 +289,7 @@ def open_code_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Gate step: ask when the run may not send the code or the tests back once more."""
     stage = state["gate_stage"]
     node, code, what = _CODE_GATES[stage]
-    return _ask(
+    return ask(
         env, state, stage=stage, node=node, code=code,
         number=state.get("green_runs", 0) + state.get("check_runs", 0),
         answer=state["code_gate_answer"] or {}, consequences=_CODE_CONSEQUENCES,
@@ -303,7 +303,7 @@ def open_red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     """Gate step: ask after the redrafted tests were not red either."""
     answer = state["red_gate_answer"] or {}
     reason = str(answer.get("reason") or "red_gate_failed")
-    return _ask(
+    return ask(
         env, state, stage=RED_GATE, node="red-gate", code=reason, number=state["red_runs"],
         answer=answer, consequences=_CONSEQUENCES,
         question=(f"The red gate failed again for {state['ac_id']}: {reason}. Test files of the "

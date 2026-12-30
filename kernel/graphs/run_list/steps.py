@@ -60,6 +60,11 @@ _BUILD = (
     "changelog_entry", "stage_knowledge", "prepare_wrong_versions", "wrong_version_check",
     "mark_done", "commit", "catch_up_with_main", "push", "watch_merge")
 
+#: A page has no tests (BO-3500e-3): the steps its run leaves out, and what its check is called.
+_NO_PAGE_STEPS = ("write_failing_tests", "red_gate", "prepare_wrong_versions",
+                  "wrong_version_check")
+_PAGE_CHECK = "Check the page"
+
 #: Graph functions that are not a step of their own: function -> step.
 _JOINED = {
     "route": "triage", "choose_stages": "classify", "approve": "approve_acs",
@@ -111,13 +116,25 @@ def _stage_steps(stages: Sequence[str]) -> list[RunStep]:
     return [_step(name) for name in names]
 
 
-def default_path(first_function: str) -> list[RunStep] | None:
-    """Return the default path of the route that starts with this function, else None."""
+def _page_steps() -> list[RunStep]:
+    """Return the steps of a build run that writes a documentation page."""
+    steps = [_step(name) for name in _BUILD if name not in _NO_PAGE_STEPS]
+    return [step.model_copy(update={"label": _PAGE_CHECK}) if step.id == "green_gate" else step
+            for step in steps]
+
+
+def default_path(first_function: str, *, page: bool = False) -> list[RunStep] | None:
+    """Return the default path of the route that starts with this function, else None.
+
+    Args:
+        first_function: The name of the route's first graph function.
+        page: Whether the build run writes a documentation page instead of tested code.
+    """
     if first_function == "start_run":
         head = [_step(name) for name in ("start_run", "triage", "classify")]
         return head + _stage_steps(_DEFAULT_STAGES)
     if first_function == "assemble_context":
-        return [_step(name) for name in _BUILD]
+        return _page_steps() if page else [_step(name) for name in _BUILD]
     return None
 
 
@@ -176,4 +193,5 @@ def settled(steps: Sequence[RunStep], status: RunStatus) -> list[RunStep]:
 #   is not done; plain labels. (#BO-4600f-1)
 # - 2026-12-25 [python-coder]: Step lists of the planning and build routes. (#BO-4600f-1)
 # - 2026-12-28 [python-coder]: The steps of the merge question. (#BO-4600i-1-vii)
+# - 2026-12-30 [python-coder]: The steps of a page run. (#BO-3500e-3)
 # ====================================================================
