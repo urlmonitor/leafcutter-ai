@@ -113,6 +113,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-31'
+- reason: 'Test design only: it asked for an __init__.py and a conftest.py, which a test writer may not write and the tests do not need. Build run gr-build-65588715 stopped on it. Criteria unchanged.'
+  date: '2026-12-31'
+  by: orchestrator
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -134,8 +137,8 @@ test_spec:
     framework: pytest
     type: integration
     angle: reachability
-    description: 'New file tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py, used by all entries; beside it an
-      __init__.py and a conftest.py that imports the fixtures install and project from _support, like ../test_redraft/conftest.py.
+    description: 'New file tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py, used by all entries, and the only
+      file to write; the fixtures install and project come from ../conftest.py.
       pytestmark = pytest.mark.shared_layout_reader. Fixture old_tests: project plus two committed tests in unit_tests/ (commit, then
       update-ref refs/remotes/origin/main HEAD) that put scripts/ on sys.path and import availability from x: test_old_badge.py
       (availability(0) == "in-stock", true only before the change) and test_old_red.py (availability(5) == "sold", never true). sup.scenario,
