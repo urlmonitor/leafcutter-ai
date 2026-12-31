@@ -7,9 +7,11 @@ BUSINESS CONTEXT: DK-900d-2-v. Six paid calls were refused because the role wrot
     owns, and a record it leaves out is refused, never filled in.
 ARCHITECTURE: The shape is built from the installed requirement schema, so a test entry has one
     definition. design.check_design judges the written files as before. The role text also
-    serves plan-feature.js, so everything that differs is said in FRAME.
+    serves plan-feature.js, so everything that differs is said in FRAME. enrich_answer uses
+    the form check (check_form) and bare of this module.
 """
 
+# criterion: DK-900d-2-vi
 from __future__ import annotations
 
 import logging
@@ -55,18 +57,18 @@ and return the complete fields of every record again.
 """
 
 
-def _bare(schema: Any) -> Any:
+def bare(schema: Any) -> Any:
     """A copy of a schema without its explaining texts; a property called description stays."""
     if isinstance(schema, dict):
-        return {key: _bare(value) for key, value in schema.items()
+        return {key: bare(value) for key, value in schema.items()
                 if not (key == "description" and isinstance(value, str))}
-    return [_bare(item) for item in schema] if isinstance(schema, list) else schema
+    return [bare(item) for item in schema] if isinstance(schema, list) else schema
 
 
 def _list_of(schema: dict[str, Any]) -> dict[str, Any]:
     """The list form of a stored field; an empty list says that nothing is written for it."""
     forms = [form for form in schema.get("oneOf", [schema]) if form.get("type") == "array"]
-    return {key: value for key, value in _bare(forms[0]).items() if key != "minItems"}
+    return {key: value for key, value in bare(forms[0]).items() if key != "minItems"}
 
 
 def shape(schemas: dict[str, Any]) -> dict[str, Any]:
@@ -100,7 +102,7 @@ def _ids(answer: Any) -> list[str]:
             if isinstance(entry, dict) and "id" in entry]
 
 
-def _check_form(case: PlanningCase, answer: Any, expected: dict[str, Any]) -> None:
+def check_form(case: PlanningCase, answer: Any, expected: dict[str, Any]) -> None:
     """The answer has its shape and names every handed record exactly once; all that is wrong
     is said at once, because the step is asked only once more."""
     faults = [f"{fault.json_path}: {fault.message[:300]}"
@@ -197,7 +199,7 @@ def files(case: PlanningCase, answer: Any, expected: dict[str, Any]) -> dict[str
         OutputRejectedError: If the answer has another form or misses, adds or repeats a
             record; it carries content_findings.
     """
-    _check_form(case, answer, expected)
+    check_form(case, answer, expected)
     return written(case, answer["records"])
 
 
@@ -208,4 +210,6 @@ FORM = FieldsForm(shape, FRAME, files)
 # DECISION HISTORY
 # ====================================================================
 # - 2026-12-30 [python-coder]: New module. (#DK-900d-2-v)
+# - 2026-12-30 [python-coder]: bare and check_form are public: enrich_answer uses them.
+#   (#DK-900d-2-vi)
 # ====================================================================

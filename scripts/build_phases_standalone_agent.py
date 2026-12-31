@@ -6,6 +6,7 @@ ARCHITECTURE: Deploy the contracts and standalone packages, their schemas and la
     The existing agent phase owns the compiled business analyst definition. The run list and
     status files are listed one by one, so a missing one fails the build by name.
 """
+# criterion: DK-900d-2-vi
 from __future__ import annotations
 
 import shutil
@@ -21,7 +22,8 @@ _REQUIRED = {
         "build_authors", "build_case", "build_pages", "build_paths", "sources")),
     *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
         "__init__", "authors", "case", "decisions", "design", "design_fields/__init__",
-        "design_fields/answer", "design_fields/record_text", "existing", "family", "guard",
+        "design_fields/answer", "design_fields/record_text", "enrich_answer", "existing",
+        "family", "guard",
         "handoff", "records", "store", "truth", "truth_checks", "truth_validator",
         "validators")),
     *(f"kernel/standalone_agent/families/review/{name}.py" for name in (
@@ -245,3 +247,4 @@ def deploy_files(
 #   command imports. (#BO-4600f-5)
 # - 2026-12-30 [python-coder]: Ship the passing on of an answer. (#DK-900f-1-v)
 # - 2026-12-30 [python-coder]: Ship the rules of a page requirement. (#BO-3500e-3)
+# - 2026-12-30 [python-coder]: Ship enrich_answer, the it-po's answer form. (#DK-900d-2-vi)

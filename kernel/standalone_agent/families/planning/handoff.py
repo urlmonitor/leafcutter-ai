@@ -13,6 +13,7 @@ ARCHITECTURE: Called at admission, before any provider starts. Every refusal is 
     AdmissionError whose message names the handoff or the pre_pass report.
 """
 
+# criterion: DK-900d-2-vi
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
@@ -89,11 +90,6 @@ def stored(gathering: Gathering) -> list[tuple[str, dict[str, Any]]]:
     return [_stored(gathering, entry) for entry in claim["records"]]
 
 
-def records(gathering: Gathering) -> list[dict[str, Any]]:
-    """The contents of the handed-over records, checked as `stored` checks them."""
-    return [data for _, data in stored(gathering)]
-
-
 def set_refusal(given: Collection[str], handed: Collection[str]) -> str | None:
     """Say what is wrong with the set of records an answer holds, or None when it is complete.
 
@@ -141,4 +137,5 @@ def pre_pass_report(gathering: Gathering, ids: list[str]) -> dict[str, Any]:
 # - 2026-12-30 [python-coder]: set_refusal names missing and extra records apart and asks for the
 #   whole set. (#DK-900d-2-iv)
 # - 2026-12-30 [python-coder]: stored() keeps each record's exact text. (#DK-900d-2-v)
+# - 2026-12-30 [python-coder]: records() is removed: it had no caller left. (#DK-900d-2-vi)
 # ====================================================================
