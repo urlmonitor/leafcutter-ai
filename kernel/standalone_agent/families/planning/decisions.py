@@ -89,7 +89,7 @@ def _named_in(name: str, anomalies: list[str]) -> bool:
 
 def _check_names(facts: dict[str, Any], answer: dict[str, Any]) -> None:
     """The request is echoed; component and extended artifact are known, and a new entity is
-    announced in the anomalies."""
+    announced in the anomalies. The extended artifact is judged only when one is drafted."""
     if answer["request"] != facts["request"]:
         fail_output_rejected("The answer restates another request")
     component = store.component_key(answer["component"])
@@ -101,6 +101,8 @@ def _check_names(facts: dict[str, Any], answer: dict[str, Any]) -> None:
     if facts["entities"] and unannounced:
         fail_output_rejected(
             f"Entities not in the registry and not named in anomalies: {', '.join(unannounced)}")
+    if answer["outcome"] == "none":
+        return  # nothing is drafted, so 'decision' and 'extends' say nothing
     extends = answer.get("extends")
     if answer["decision"] == "create" and extends is not None:
         fail_output_rejected("A 'create' decision extends nothing")
@@ -139,4 +141,6 @@ def stand_in_classify(case: PlanningCase) -> dict[str, Any]:
 #   (#DK-700a-5-x)
 # - 2026-12-25 [python-coder]: Both roles are sent only what their instructions read; whole
 #   records made the first real triage start with 102,540 tokens. (#DK-900d-1)
+# - 2026-12-31 [python-coder]: 'decision' and 'extends' are not judged when the outcome is
+#   'none'; a run stopped on an 'extend' that named nothing to draft. (#DK-900d-1-ix)
 # ====================================================================
