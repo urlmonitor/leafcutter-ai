@@ -7,7 +7,7 @@ components:
 level: L2
 status: active
 req_status: draft
-work_status: done
+work_status: todo
 readiness: approved
 priority: high
 roadmap_phase: phase_langgraph_migration
@@ -149,6 +149,9 @@ amended_by:
   - reason: 'Child DK-900b-1-viii (tests go back when some pass and the rest fails as before) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
     date: '2026-12-30'
     by: orchestrator
+  - reason: 'Children DK-900b-1-ix (a lint finding in a drafted file goes back to its author) and DK-900b-1-x (no start when a folder would hold more files than the commit allows) added. Reopened: a parent is done only when all its children are. Criteria unchanged.'
+    date: '2026-12-30'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900b-1-i
@@ -159,6 +162,8 @@ covered_by:
   - DK-900b-1-vi
   - DK-900b-1-vii
   - DK-900b-1-viii
+  - DK-900b-1-ix
+  - DK-900b-1-x
 implemented_by: []
 change_target: code
 risk_surface: cost

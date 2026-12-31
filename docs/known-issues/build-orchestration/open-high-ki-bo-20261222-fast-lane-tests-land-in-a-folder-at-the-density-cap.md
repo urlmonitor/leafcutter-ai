@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-12-22'
-last_updated: '2026-12-23'
+last_updated: '2026-12-30'
 components:
   - build_orchestration
 related_docs:
@@ -23,7 +23,8 @@ related_docs:
 - **Severity:** high. The halt comes at the last step, after the tests, the code, review, the
   changelog and the wrong-version gate have all passed and `mark_done` has run. The lane then rolls
   every claimed AC back to `todo` and opens no PR. Nothing wrong is committed.
-- **Status:** open, no AC.
+- **Status:** open. `DK-900b-1-x` covers build runs, which will not start then. No AC for the fast
+  lane or for the pre-pass that offers full folders.
 - **Occurrences:** 4 lane commits refused, all on branch `ac/tq-700-run-tests` (PR #1528),
   2026-12-21/22:
   - `wf_89ad81b5-ea8` (`TQ-700a-1`): `test_tq_700a_1_deployed.py`; finished by hand in `fb1a99f13`.
@@ -36,7 +37,7 @@ related_docs:
   unit_tests/ac_store/" (`TQ-700d-3` `d52753a04`, `d-2` `363f08b65`, `a-4` `eba9935cc`, `a-3`
   `704512865`, `a-2` `5b7b81cfa`, `e-3` `90f158443`, `d-1` `ff147ebb8`). Those runs would have
   hit this at commit.
-- **First seen:** 2026-12-21 · **Last seen:** 2026-12-23
+- **First seen:** 2026-12-21 · **Last seen:** 2026-12-30
 - **Where** (at `origin/main` `5a3a0429c`):
   - `scripts/ac_store/design_prepass.py:131-144` — `named_test_dirs()`: the pre-pass `test_dirs`
     are the existing `test_spec` target_dirs plus `<test-root>/<parent dir name>` for every
@@ -69,6 +70,15 @@ as well: at authoring (`79fb5c70e`, PR #1541) `DK-700f-5.yaml` declared
 (counted at `897075e09^1`), so any new file in either was refused. Nothing in the technical
 planner's `declared_files`, the test design or the lane plans a sub-folder for a set of new
 modules up front. **Not verified:** which of the two folders was at 17 and which at 21.
+
+## Occurrence 2026-12-30: four build runs
+
+Build runs meet the same limit. The drafts of `gr-build-05292260`, `-22004979`, `-75970005` and
+`-81779219` were put to the check at the commit each run started from: the new test file was the 16th
+in `tests/kernel/integration/planning_run/`, `tests/kernel/integration/` or
+`unit_tests/standalone_agent/`. When the designs were written, the folder was already full for two of
+the four; for the other two it filled up before the build. So a hint in the pre-pass (fix direction 1)
+helps, and a check at the start of a build is needed as well.
 
 ## Symptom
 
