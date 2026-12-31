@@ -3,7 +3,7 @@
 Tests for ACS-1800f-2: the ``parent`` part of a landed answer.
 
 The first three tests come from the code-aware test design; the later ones pin the answer's
-shape and the cases where ``parent`` stays null.
+shape and how a parent id that has no record is reported.
 
 Each test runs the real writer command as a subprocess:
 
@@ -21,8 +21,10 @@ The writer answers the key ``parent`` for a landed change as follows:
 - ``outcome "not_determinable"``, null id and path and a reason sentence, for a record that
   is not L0, has no explicit parent, and whose id yields no parent through
   derive_parent_id (ACD-1401);
-- ``None`` for a record with an explicit parent, or one that is not L0 and whose id yields a
-  parent (the outcome ``found`` belongs to ACS-1800f-1).
+- ``outcome "not_determinable"`` with ``id`` set to the parent looked for, for a record whose
+  explicit parent, or whose id-derived parent, has no record in the store. Since ACS-1800f-1
+  (merged 2026-12-31) a parent that has a record answers ``found``; before it these cases
+  answered ``parent: null``.
 """
 
 from __future__ import annotations
@@ -92,6 +94,8 @@ def test_l0_record_answers_parent_outcome_top_level(tmp_path, ending):
     assert answer["outcome"] == "landed", answer
     assert process.returncode == 0, (process.returncode, answer)
     assert _parent_outcome(answer) == "top_level", answer["parent"]
+    # No parent to stage: the commit step's list holds the changed record alone.
+    assert len(answer["stage"]) == 1 and answer["stage"][0].endswith("/ACS-1800.yaml"), answer["stage"]
 
 
 @pytest.mark.parametrize("ending", LINE_ENDINGS)
@@ -182,30 +186,41 @@ def test_not_determinable_parent_object_has_four_keys_and_a_reason_sentence(tmp_
     ("ac_id", "field", "value"),
     [("ACS-1800", "readiness", "reviewed"), ("ACD-1401", "priority", "high")],
 )
-def test_record_with_explicit_parent_answers_parent_null(tmp_path, ac_id, field, value, ending):
+def test_record_with_a_missing_explicit_parent_is_not_determinable_naming_it(tmp_path, ac_id, field, value, ending):
     # covers: ACS-1800f-2
     # angle: discrimination
-    """ACS-1800f-2: a record that names its parent gets parent null, neither other outcome.
+    """ACS-1800f-2: a record that names a parent with no record is neither top_level nor parentless.
 
     The frozen real bytes get one ``parent`` line written by yaml.safe_dump. Without that line
-    ACS-1800 answers top_level and ACD-1401 not_determinable, so only the explicit-parent
-    guard can keep ``parent`` null.
+    ACS-1800 answers top_level and ACD-1401 the no-parent not_determinable (id null), so only
+    the explicit field can make the answer name ACS-1700 (ACS-1800f-1-i: the field wins).
     """
     parent_line = yaml.safe_dump({"parent": "ACS-1700"}).encode("utf-8")
     make_store(tmp_path, {ac_id: variant(frozen(ac_id) + parent_line, ending)})
 
-    assert _landed_parent(tmp_path, ac_id, field, value) is None
+    parent = _landed_parent(tmp_path, ac_id, field, value)
+
+    assert isinstance(parent, dict), parent
+    assert parent["outcome"] == "not_determinable", parent
+    assert parent["id"] == "ACS-1700", parent
+    assert parent["path"] is None, parent
+    assert "ACS-1700" in (parent["reason"] or ""), parent
 
 
 @pytest.mark.parametrize("ending", LINE_ENDINGS)
-def test_record_whose_id_gives_the_parent_answers_parent_null(tmp_path, ending):
+def test_record_whose_id_gives_a_missing_parent_is_not_determinable_naming_it(tmp_path, ending):
     # covers: ACS-1800f-2
     # angle: discrimination
-    """ACS-1800f-2: a non-L0 record whose id yields a parent gets parent null.
+    """ACS-1800f-2: a non-L0 record whose id yields a parent with no record is not top_level.
 
-    The frozen real ACS-200e is level L2, has no parent key, and its id yields ACS-200. It
-    must be neither top_level nor not_determinable until ACS-1800f-1 adds found.
+    The frozen real ACS-200e is level L2, has no parent key, and its id yields ACS-200, which
+    is not in the store. The answer names ACS-200 as the parent looked for, not found.
     """
     make_store(tmp_path, {"ACS-200e": variant(frozen("ACS-200e"), ending)})
 
-    assert _landed_parent(tmp_path, "ACS-200e", "readiness", "reviewed") is None
+    parent = _landed_parent(tmp_path, "ACS-200e", "readiness", "reviewed")
+
+    assert isinstance(parent, dict), parent
+    assert parent["outcome"] == "not_determinable", parent
+    assert parent["id"] == "ACS-200", parent
+    assert parent["path"] is None, parent
