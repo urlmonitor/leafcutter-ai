@@ -1,0 +1,195 @@
+id: BO-4900b-3
+title: The person says on the board that one entry comes before another, and takes it back there
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the board shows A at place 1, B at place 2 and C at place 3 and a finished run,
+  When the person says on the row of C that it comes before A,
+  Then the board shows C, A, B, and A names C as what it needs first,
+  And the person can take this back on the row of A, while what a requirement asks for offers no such control,
+  And a refused change alters nothing on the board and shows the reason the run command gives,
+  And the finished run offers no such control and is not offered as a choice.
+depends_on:
+  - BO-4900a-6
+  - BO-4900b-2
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-6.yaml
+    relationship: related
+    status: exists
+    relevance: The controls for moves, and the check of the request.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900b-2.yaml
+    relationship: related
+    status: exists
+    relevance: The commands behind the controls.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: Section 10 (Amendment 4) allows the links without a paired browser too.
+assigned_agent: frontend-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: leafcutter-web/components/runs/link-controls.tsx
+    state: to_be_created
+  - path: leafcutter-web/app/runs/actions.ts
+    state: to_be_created
+  - path: leafcutter-web/components/runs/needs-first.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/planned-row.tsx
+    state: to_be_created
+  - path: leafcutter-web/__tests__/bo-4900b-3/bo-4900b-3.test.tsx
+    state: to_be_created
+  - path: leafcutter-web/components/runs/run-list.tsx
+    state: existing
+  - path: leafcutter-web/components/runs/run-row.tsx
+    state: existing
+  - path: leafcutter-web/lib/run-control/run-command.ts
+    state: existing
+it_requirements:
+  - 'actions.ts, needs-first.tsx and planned-row.tsx are created by earlier records and extended here. New product code, about
+    110 lines: link-controls.tsx (60), actions.ts (20), needs-first.tsx (15), and a few lines in run-command.ts, run-list.tsx,
+    run-row.tsx and planned-row.tsx.'
+  - 'link-controls.tsx (client): each entry of the unfinished section gets the select "Put <title> before" with the titles
+    of the other unfinished entries and the button "Set". After success router.refresh(); nothing is reordered before the
+    new answer is there. A refusal is shown beside the entry with role="alert".'
+  - 'needs-first.tsx: an item with setBy person gets the button "Remove: <needed title> before <title>"; one with a requirement
+    has no button.'
+  - 'actions.ts: linkEntries(first, then) and unlinkEntries(first, then) call leafcutter order link|unlink <first> before
+    <then>, with the check of the request and of the ids that moveEntry has. run-command.ts allows these two calls in addition
+    and nothing else.'
+  - The controls lie above the link that covers the whole row and can be used with the keyboard alone.
+  - 'Every test title is fixed text in a plain it(...) call, and each test has the line "// covers: BO-4900b-3".'
+test_intent:
+  - clause: the board shows C, A, B, and A names C as what it needs first
+    needs_test: true
+    reason: The board must show the order the command gives, not its own guess.
+  - clause: the person can take this back on the row of A, while what a requirement asks for offers no such control
+    needs_test: true
+    reason: A rule set by mistake must go away where it is seen, and one of a requirement must not look removable.
+  - clause: a refused change alters nothing on the board and shows the reason the run command gives
+    needs_test: true
+    reason: A refusal that is not shown looks like a change that worked.
+  - clause: the finished run offers no such control and is not offered as a choice
+    needs_test: true
+    reason: A finished run has no place, so it can neither come first nor wait.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4900b-2
+    contract: leafcutter order link|unlink <first> before <then>, and set_by in needs_first.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  The workspace of the build run needs npm ci in leafcutter-web before the start, otherwise the run is refused.
+test_spec:
+  - name: test_saying_before_shows_the_new_order
+    target_dir: leafcutter-web/__tests__/bo-4900b-3/
+    framework: vitest
+    type: component
+    angle: reachability
+    description: 'New file leafcutter-web/__tests__/bo-4900b-3/bo-4900b-3.test.tsx, used by all entries; mocks, helpers and
+      list answer as in leafcutter-web/__tests__/bo-4900a-6/bo-4900a-6.test.tsx: run A, planned work B (planned-1), run C
+      and the finished run FINALIZE, headers with host localhost:4319 and origin http://localhost:4319. Choose A in "Put <name
+      of C> before" and click "Set": stub.calls() holds ["order", "link", <id of C>, "before", <id of A>] once, and refresh
+      was called. The list reply is set to C, A, B with needs_first of A naming C and set_by person, and the screen is opened
+      again: the rows stand C, A, B, and that of A contains "Needs first" and the name of C.'
+    proves_clause: the board shows C, A, B, and A names C as what it needs first
+    code_file: leafcutter-web/components/runs/link-controls.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - send the two entries in the wrong order
+  - name: test_only_the_persons_own_rule_can_be_removed
+    target_dir: leafcutter-web/__tests__/bo-4900b-3/
+    framework: vitest
+    type: component
+    angle: discrimination
+    description: Same file. A has needs_first C (set_by person) and planned-1 (requirement UXP-1-9, set_by requirement). The
+      row of A has exactly one button whose name starts with "Remove"; a click calls ["order", "unlink", <id of C>, "before",
+      <id of A>].
+    proves_clause: the person can take this back on the row of A, while what a requirement asks for offers no such control
+    code_file: leafcutter-web/components/runs/needs-first.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - offer to remove what a requirement asks for
+  - name: test_a_refused_link_shows_the_reason
+    target_dir: leafcutter-web/__tests__/bo-4900b-3/
+    framework: vitest
+    type: component
+    angle: failure
+    description: 'Same file. The link answers with exitCode 2 and {reason: {code: "order_circle", text: "These entries would
+      need each other: Alpha, Gamma."}}. An element with role alert contains this text, refresh was not called, the rows still
+      stand A, B, C. With origin https://evil.example there is no order call at all.'
+    proves_clause: a refused change alters nothing on the board and shows the reason the run command gives
+    code_file: leafcutter-web/app/runs/actions.ts
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - report a refused link as set
+  - name: test_a_finished_run_takes_no_part
+    target_dir: leafcutter-web/__tests__/bo-4900b-3/
+    framework: vitest
+    type: component
+    angle: boundary
+    description: Same file. The row of FINALIZE has no select and no button; the options of the select of A are exactly the
+      titles of B and C.
+    proves_clause: the finished run offers no such control and is not offered as a choice
+    code_file: leafcutter-web/components/runs/run-list.tsx
+    to_be_created: true
+    convention_test_file: leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+    must_catch:
+      - offer the entry itself or a finished run as a choice
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4-page.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/bo-4600f-4.test.tsx
+  - leafcutter-web/__tests__/bo-4600f-4/real-runs.ts
+  - leafcutter-web/__tests__/bo-4600g-3/support.tsx
+  - leafcutter-web/__tests__/helpers/stub-run-command.ts
+  - leafcutter-web/app/runs/page.tsx
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/components/runs/run-row.tsx
+  - leafcutter-web/lib/run-control/run-command.ts
+file_findings:
+  - file: leafcutter-web/components/runs/run-list.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Groups the rows by section, so it knows which ones are unfinished.
+    decision: null
+  - file: leafcutter-web/components/runs/run-row.tsx
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Its link covers the whole row, so controls must lie above it.
+    decision: null
+  - file: leafcutter-web/lib/run-control/run-command.ts
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Has one list of allowed calls; every call goes through here.
+    decision: null
+file_findings_opened_files:
+  - leafcutter-web/components/runs/run-list.tsx
+  - leafcutter-web/components/runs/run-row.tsx
+  - leafcutter-web/lib/run-control/run-command.ts
