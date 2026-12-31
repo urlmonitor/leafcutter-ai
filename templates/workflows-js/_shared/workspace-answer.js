@@ -284,10 +284,12 @@ async function workspaceMade(phaseName, flags, stepLabel) {
   return maker.ok ? workspaceAcceptAnswer(await workspaceDispatch(makerCommand(maker, "ensure", flags), phaseName, stepLabel)) : workspaceUnresolved(maker);
 }
 
-// The maker's `remove` command for a workspace; throws when the maker's location is unknown (the caller logs it).
-async function workspaceRemoveCommand(path) {
+// The maker's `remove` command for a workspace the run obtained, in the NAME form only: the kind and slug the
+// run's own workspace step used, no location, no --force (the maker ignores it; loss needs a discard token).
+// Throws when the maker's location is unknown (the caller logs it). BO-4300g-2-i, BO-4400g-4.
+async function workspaceRemoveByName(kind, slug) {
   if (!makerPathFound) throw new Error("the workspace maker's location was never resolved in this run");
-  return makerCommand(makerPathFound, "remove", { path: path, force: true });
+  return makerCommand(makerPathFound, "remove", { kind: kind, slug: slug });
 }
 
 // The ONLY way a workflow asks for a workspace: one shell-executor dispatch of the maker command.

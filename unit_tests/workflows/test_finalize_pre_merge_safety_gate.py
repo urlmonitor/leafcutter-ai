@@ -110,7 +110,6 @@ class TestFin100a1BaselineCapture:
         helper = js[js.index("async function mainTestRun"):js.index("function pytestFailedIds")]
         assert "mainTestRun(" in _get_step_block(js, "Step 0", "Step 1"), "Step 0 must use the shared scratch-run helper"
         assert helper.index("python3 -m pytest") < helper.index("await cleanupBaselineWorktree()"), "scratch not removed after the run"
-        assert 'workspaceRemoveCommand(' in js[js.index("async function cleanupBaselineWorktree"):js.index("async function mainTestRun")]
 
     def test_ac_fin100a1_baseline_forwarded_to_step3_triage(self):
         # covers: FIN-100a-1

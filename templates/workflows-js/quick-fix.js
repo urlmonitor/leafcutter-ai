@@ -294,7 +294,9 @@ Branch:        ${activeBranch}
 
 Note: an isolated worktree may legitimately carry unrelated build-output drift. Only the
 target file being dirty is a blocker.`,
-  { label: 'guard-checks', phase: 'Guards', schema: GUARD_SCHEMA }
+  // BO-4300g-2-i: a read-only state check (git branch, git status) goes to the state-investigating agent, never to the
+  // engine's general agent (no agentType = every tool, removal included).
+  { label: 'guard-checks', phase: 'Guards', schema: GUARD_SCHEMA, agentType: 'status-checker' }
 )
 
 const guardBlock = blockedOnFailure(guardResult, 'Guards', 'Guard check agent')
@@ -382,7 +384,8 @@ Work entirely inside: ${worktreeRoot}
    nothing. Fix anything it reports before returning status="ok".
 
 Return ac_id, ac_path, parent_ac_path, component_id, ac_title.`,
-  { label: 'ac-creation', phase: 'AC Creation', schema: AC_CREATION_SCHEMA }
+  // BO-4300g-2-i: AC authoring is the business-analyst's charter (Read, Write, Edit, Bash); it cannot remove a workspace.
+  { label: 'ac-creation', phase: 'AC Creation', schema: AC_CREATION_SCHEMA, agentType: 'business-analyst' }
 )
 
 const acBlock = blockedOnFailure(acResult, 'AC Creation', 'AC creation agent')
@@ -584,7 +587,7 @@ phase('Fix')
 /* BP-600e-1-i: snapshot dirty paths BEFORE dispatching the coder. Unavailable
    (agent failure, no dirty_paths) degrades to an empty baseline — today's
    three-artifact exclusion below, never a halt on everything. */
-const baselineResult = await agent(`Snapshot dirty paths BEFORE any fix, in ${worktreeRoot}: run git -C "${worktreeRoot}" status --porcelain and list every shown path (staged/unstaged/untracked) as dirty_paths[]. Never block — return status="ok", dirty_paths=[] if clean or the command fails.`, { label: 'baseline-dirty-snapshot', phase: 'Fix', schema: BASELINE_SCHEMA })
+const baselineResult = await agent(`Snapshot dirty paths BEFORE any fix, in ${worktreeRoot}: run git -C "${worktreeRoot}" status --porcelain and list every shown path (staged/unstaged/untracked) as dirty_paths[]. Never block — return status="ok", dirty_paths=[] if clean or the command fails.`, { agentType: 'status-checker', label: 'baseline-dirty-snapshot', phase: 'Fix', schema: BASELINE_SCHEMA })
 const fixResult = await agent(
   `Apply a targeted fix for this bug. MODIFY ONLY THE TARGET FILE.
 
@@ -791,7 +794,7 @@ fix reverted. Name ${scratchDir}/quickfix-${ac_id}-fixed.bak as the file that ho
 
 Set status="ok" only when red_without_fix=true AND green_with_fix_restored=true AND
 fix_restored=true.` + scratchEnvNote,
-  { label: 'mutation-proof', phase: 'Green Phase', schema: MUTATION_SCHEMA }
+  { label: 'mutation-proof', phase: 'Green Phase', schema: MUTATION_SCHEMA, agentType: 'test-runner' }
 )
 
 function mutationProofBlock(haltReason, message) {
@@ -994,7 +997,7 @@ Run single, simple commands only.
    Return the new PR URL as pr_url with pr_opened=true.
 
 Do not merge the PR. That is the user's decision.`,
-  { label: 'push-and-pr', phase: 'Close', schema: PUSH_SCHEMA }
+  { label: 'push-and-pr', phase: 'Close', schema: PUSH_SCHEMA, agentType: 'pull-request' }
 )
 
 const pushBlock = blockedOnFailure(pushResult, 'Close', 'Close-phase agent',

@@ -571,6 +571,7 @@ let baselineRunAt = null;    // ISO string | null
 const baselineSlug = ("finalize-baseline-" + String((args && args.baseline_ts) || "baseline"))
   .toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
 let baselineWorktreePath = null;
+let baselineWorktreeSlug = null; // the slug the scratch copy was obtained with: the name its removal is asked by
 // BO-4300e-4: the outcome of clearing the scratch copy (the maker's `remove` answer) -- part of finalize's own result.
 let scratchClearing = null;
 
@@ -578,9 +579,12 @@ let scratchClearing = null;
 async function cleanupBaselineWorktree() {
   if (!baselineWorktreePath) return;
   const path = baselineWorktreePath;
+  const slug = baselineWorktreeSlug;
   baselineWorktreePath = null;
+  baselineWorktreeSlug = null;
   try {
-    const removal = shellStepReply(await shellStepDispatch(await workspaceRemoveCommand(path), "cleanup-baseline-worktree", "Cleanup"), "cleanup-baseline-worktree");
+    // BO-4300g-2-i: the scratch copy is cleared by the name it was obtained with (kind scratch + slug), never by location.
+    const removal = shellStepReply(await shellStepDispatch(await workspaceRemoveByName("scratch", slug), "cleanup-baseline-worktree", "Cleanup"), "cleanup-baseline-worktree");
     if (!removal.ok) log("[finalize-feature][WARNING] baseline workspace " + path + " was not removed: " + removal.reason + " -- " + removal.received);
     scratchClearing = workspaceRemovalRecord(path, removal);
   } catch (err) {
@@ -601,6 +605,7 @@ async function mainTestRun(slug, testIds, phaseName, stepLabel) {
   }
   const root = made.workspace_path;
   baselineWorktreePath = root;
+  baselineWorktreeSlug = slug;
   const sha = typeof made.answer.base_commit === "string" ? made.answer.base_commit : null;
   // Deploy shims first (build parity with Step 3); pytest runs only when the deploy succeeded.
   const deploy = shellStepReply(await shellStepDispatch(
