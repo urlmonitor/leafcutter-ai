@@ -1,13 +1,16 @@
 ---
 agent_id: pull-request
 title: 'Agent Card: pull-request'
-description: 'Confirmation-gated PR creation agent. Reads recent commits on the current
-  branch, drafts a title (<=70 chars) and body (Summary + Test plan), shows the draft
-  to the user, and waits for an explicit "yes" before pushing the branch and running
-  gh pr create. Spawns conflict-resolver on any merge conflict detected before the
-  push, then retries once after resolution. Use when: user types /pull-request; is
-  in the commit->push->PR flow via /commit-push-pr; or asks to "open a PR", "create
-  a pull request", or "push and open a PR for this branch".'
+description: 'Review-delivery agent that runs the shared review step. Takes a workspace,
+  a title and a description file (drafts and writes the title and description following
+  the project''s PR writing standards when none is given), runs open_pr.py once and
+  relays the step''s answer unchanged in a {status, review_answer, earlier_answers}
+  envelope. Inside a route''s dispatch it never stops for confirmation; when a person
+  calls it directly it shows the draft and waits for an explicit yes first. Spawns
+  conflict-resolver once when the step reports a rejected push, then makes one fresh
+  call of the step. Use when: user types /pull-request; is in the commit->push->PR
+  flow via /commit-push-pr; asks to "open a PR" or "create a pull request"; or a build
+  route dispatches the review phase.'
 type: card
 status: active
 created: 2026-08-13
@@ -16,14 +19,7 @@ last_updated: '2026-08-13'
 ---
 # pull-request
 
-**Confirmation-gated PR creation agent. Reads recent commits on the current
-branch, drafts a title (<=70 chars) and body (Summary + Test plan), shows
-the draft to the user, and waits for an explicit "yes" before pushing the
-branch and running gh pr create. Spawns conflict-resolver on any merge
-conflict detected before the push, then retries once after resolution.
-Use when: user types /pull-request; is in the commit->push->PR flow via
-/commit-push-pr; or asks to "open a PR", "create a pull request", or
-"push and open a PR for this branch".**
+**Review-delivery agent that runs the shared review step. Takes a workspace, a title and a description file (drafts and writes the title and description following the project's PR writing standards when none is given), runs open_pr.py once and relays the step's answer unchanged in a {status, review_answer, earlier_answers} envelope. Inside a route's dispatch it never stops for confirmation; when a person calls it directly it shows the draft and waits for an explicit yes first. Spawns conflict-resolver once when the step reports a rejected push, then makes one fresh call of the step. Use when: user types /pull-request; is in the commit->push->PR flow via /commit-push-pr; asks to "open a PR" or "create a pull request"; or a build route dispatches the review phase.**
 
 | Field | Value |
 |-------|-------|
@@ -81,13 +77,16 @@ flowchart TD
 
 | Name | Type | Description |
 |------|------|-------------|
-| `ticket_path` | file_path | Absolute path to the ticket markdown file |
+| `workspace` | directory_path | Absolute path of the workspace (git work tree) whose current branch is delivered |
+| `title_file` | file_path | Path of a caller-written title file; when absent this agent writes one |
+| `body_file` | file_path | Path of a caller-written description file; when absent this agent writes one |
+| `ticket_path` | file_path | Absolute path to the ticket markdown file (supervised path) |
 
 ### Outputs
 
 | Name | Type | Description |
 |------|------|-------------|
-| `sign_off_comment` | sign_off_comment | Sign-off comment with status: ok | blocker | handoff |
+| `sign_off_comment` | sign_off_comment | Reply envelope {status: ok | blocker, review_answer, earlier_answers} and, with a ticket_path, a sign-off comment with the same status |
 
 ### Mutates (Side Effects)
 
@@ -128,7 +127,5 @@ flowchart TD
 
 | Pattern | Trigger | Behavior | Related Agent |
 |---------|---------|----------|---------------|
-| Stop-and-Ask | condition requiring user decision or out-of-scope action | Do not
-proceed to drafting, pushing, or PR creation. | `None` |
-| Conditional Behavior | the output is empty (no remotes configured) | stop immediately | `None` |
-| Conditional Behavior | invoked with a `ticket_path` | write a `(status: blocker)` comment to the | `None` |
+| Conditional Behavior | the dispatch does not carry the route marker line | show the draft and run the step only after an explicit yes | `None` |
+| Conditional Behavior | the dispatch carries the route marker line | never stop for confirmation | `None` |
