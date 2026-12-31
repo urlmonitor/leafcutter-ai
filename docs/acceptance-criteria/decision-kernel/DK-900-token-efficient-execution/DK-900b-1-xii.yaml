@@ -1,0 +1,309 @@
+id: DK-900b-1-xii
+title: A build run runs the existing tests that use its changed code and names the broken ones
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose code makes the tests of its own requirement pass,
+  When its green gate has passed,
+  Then the run also runs the existing tests that use the changed code and names the ones that broke in its pull request, each with its error,
+  And the tests that name what the change took away are run first, because the time limit may leave out the last ones,
+  And when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke,
+  And the pull request also says how many had failed before and names the files that were not run or cannot run on this machine,
+  And whatever these tests show, or when they cannot be run at all, the run goes on as before and calls no further model,
+  And a test counts as using a file when it imports it itself, through test helpers or through at most two other files of the product,
+  And the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so.
+depends_on:
+  - DK-900b-1-xi
+  - DK-900b-6-i
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-1.yaml
+    relationship: parent
+    status: exists
+    relevance: The build run and its sixteen steps, which stay as they are.
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-6-i.yaml
+    relationship: related
+    status: exists
+    relevance: The file search, whose knowledge of who imports whom is used here.
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/graphs/build_run/existing_tests/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/file_choice/snapshot.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+it_requirements:
+  - 'Before the run, by hand: config-before-xii.patch (four lines in config/package_boundary.json, which a python-coder cannot write). Declared
+    only to be read, leave them out of the coder''s answer: every file below tests/.'
+  - 'No new step, edge or state key: a new one would refuse every stopped run, and DK-900b-1 counts sixteen steps. The work is done inside
+    green_gate.'
+  - 'New module kernel/graphs/build_run/existing_tests/__init__.py (about 190 lines). using(importers, changed, steps) gives each test file
+    with the number of product files in between; a file in a test folder that holds no tests is a helper and is no step.
+    ranked(snap, found, lines) puts them in order: the sum of log(number of files / number of files with the word) over the words
+    (snapshot.words_of) that the lines and the test share, the highest first, then the nearer one, then by path. The lines are the ones
+    the change takes away ("git diff -U0 HEAD -- <files>"), or the new ones when it only adds.'
+  - 'Same module: observe(env, root, changed) loads the snapshot of HEAD (so the run''s own new tests are not in it) with
+    file_choice.git_read.BlobReader and file_choice.snapshot.load_snapshot, calls the script with the names as JSON on standard input and
+    returns its answer; when it names broken tests and files not run, the ones of these that beside(importers, broken, left) finds get one
+    second call, and the two answers are put together; STEPS = 2. beside orders them by the share of the test files of their helper that
+    broke (the highest share of their helpers counts), equal ones as in left. No file found: {"files": 0} without a call. A StageStop or GitReadError
+    becomes {"error": <text>} and a warning in the log, never a stop. The first call gets --limit-seconds 600, the second 300; when the
+    seconds of the kept answers add up to 1800 or more, a new draft gets {"error": <text>} without a call. An answer is kept as
+    env.work("existing-tests-<hash of the changed files and their content>.json") and read from there. in_words(answer) gives the lines of the
+    pull request, at most 20 names of a kind and then how many more.'
+  - 'file_choice/snapshot.py: a cached property importers (for each file the files importing it); neighbours is built from it and keeps its
+    result. A public is_test_side(path): the file lies in one of _TEST_DIRS.'
+  - 'gate_steps.py, green_gate: when the gate passed, before record_step, answer["existing_tests"] = existing_tests.observe(env, <workspace>,
+    _drafted_files(state)). gate_steps.py is over the size it should have; add no more than these lines there.'
+  - 'delivery_steps.py, _body: after the sentence of _proof the lines of in_words for the last green_gate step that has existing_tests;
+    a page run has none and says nothing.'
+  - 'scripts.py: EXISTING_TESTS = "scripts/build_orchestration/existing_tests.py", also in NEEDED. scripts/build_phases_graph_runs.py: add
+    existing_tests/__init__.py and, unless DK-900b-6-ii has done it, file_choice/__init__.py, git_read.py and snapshot.py, all below
+    kernel/graphs/build_run/; without them an installed run ends with an import error.'
+  - 'Add a DECISION HISTORY entry to each changed file and "# criterion: DK-900b-1-xii" to the new module.'
+test_intent:
+  - clause: the run also runs the existing tests that use the changed code and names the ones that broke in its pull request, each with its error
+    needs_test: true
+    reason: Two requirements ended green while existing tests broke.
+  - clause: whatever these tests show, or when they cannot be run at all, the run goes on as before and calls no further model
+    needs_test: true
+    reason: Nobody can repair an existing test inside a run yet, so a stop would only cost.
+  - clause: a test counts as using a file when it imports it itself, through test helpers or through at most two other files of the product
+    needs_test: true
+    reason: The 44 broken tests of DK-900d-2-vi are all within two; further away hardly a test ever breaks.
+  - clause: the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so
+    needs_test: true
+    reason: The green gate runs again after every return of the tests; each run of the existing ones takes minutes.
+  - clause: the tests that name what the change took away are run first, because the time limit may leave out the last ones
+    needs_test: true
+    reason: In BO-3500e-4 the broken file was number 27 of 161 by name, after half an hour, and number 1 in this order.
+  - clause: when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke
+    needs_test: true
+    reason: In DK-900d-2-vi one helper file carried most of the 44; the first run named 20 of them, both together all.
+  - clause: the pull request also says how many had failed before and names the files that were not run or cannot run on this machine
+    needs_test: true
+    reason: What was not tested must not read as tested.
+delivers_to: null
+expects_from: null
+origin_agent: it-po
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Decided with the user on 2026-12-30: the first step only looks. It shows over some runs how often existing tests break, before an agent
+  may touch one (DK-900b-1-xiv, -xv). No agent gets a new right.
+  Measured on 2026-12-30/31 on Linux, one test file after another, with a trial version of this record. BO-3500e-4: 161 files at one step
+  (243 at two), about 70 minutes for all; within the limit 19 files ran in 11.7 minutes and exactly the 2 broken cases were named.
+  DK-900d-2-vi: 385 files within two steps, about 96 minutes for all; the first run alone named 20 of the 44 broken cases (5 of 10 files) in
+  13 minutes, with the second run all 44 in 19 minutes. Left out and named as not run: 142 and 322 files. The order of the
+  second run was chosen after looking at DK-900d-2-vi, so another change may do worse. Not measured: Windows, a live build run.
+  Known limit: a test that reads a file by its path or starts a program does not import it and is not found. The checks on GitHub run
+  everything, as before.
+test_spec:
+  - name: test_a_broken_existing_test_is_named_in_the_pull_request
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/existing_tests/test_dk_900b_1_xii_run.py, used by all entries; beside it an
+      __init__.py and a conftest.py that imports the fixtures install and project from _support, like ../test_redraft/conftest.py.
+      pytestmark = pytest.mark.shared_layout_reader. Fixture old_tests: project plus two committed tests in unit_tests/ (commit, then
+      update-ref refs/remotes/origin/main HEAD) that put scripts/ on sys.path and import availability from x: test_old_badge.py
+      (availability(0) == "in-stock", true only before the change) and test_old_red.py (availability(5) == "sold", never true). sup.scenario,
+      sup.start: status waiting_host; output["existing_tests"] of green_gate has files 2, failing_tests exactly the badge test and
+      failed_before exactly the red one; the roles called are _answers.ROLES. The pull request text (runs/<id>/work/pr-body.md below
+      project.log_root) holds "Fails since this change: " with the badge test and an error behind it and "1 failed already before it".'
+    proves_clause: the run also runs the existing tests that use the changed code and names the ones that broke in its pull request, each with its error
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - let a broken existing test fail the green gate
+  - name: test_a_check_that_does_not_run_is_named_and_the_run_goes_on
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file. scripts.call replaced by one that gives the script of EXISTING_TESTS an option it does not know and passes every other
+      call on: status waiting_host, and the pull request text holds "Existing tests that use the changed code: not run, ".'
+    proves_clause: whatever these tests show, or when they cannot be run at all, the run goes on as before and calls no further model
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - stop the run when the existing tests cannot be run
+  - name: test_the_same_draft_is_looked_at_once
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file, with old_tests and a scripts.call that records the names it is sent. observe is called for the code as finished, for the
+      same code again and for the code with one more empty line: the script is asked exactly twice, each time for test_old_badge.py and
+      test_old_red.py.'
+    proves_clause: the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - run the existing tests again for the same draft
+      - keep the answer of another draft
+  - name: test_the_time_of_all_drafts_together_is_limited
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, with old_tests and a scripts.call that answers "seconds": 900 each time. Three different drafts: the script is asked for the
+      first two only, each with 600 as its limit, and the third answer holds error with "used up".'
+    proves_clause: the same draft of the code is not tested a second time, and once the drafts of a run have used up half an hour a further draft is not tested and the pull request says so
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - give every draft the full time again
+  - name: test_tests_that_name_what_was_changed_come_first
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same file, with old_tests and its snapshot of HEAD. ranked() for the two old tests: with the line return "sold" the red test comes
+      first although it is further away; with return "in-stock" and equal distance the badge test; without a line the nearer one.'
+    proves_clause: the tests that name what the change took away are run first, because the time limit may leave out the last ones
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - put the tests in the order of their names only
+      - ignore the distance when two tests share the same words
+  - name: test_far_tests_are_left_out_and_helpers_are_no_step
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Same file. using() with a small table: a.py is imported by a test, by a helper in tests/ that another test imports (and by a second
+      helper behind it), and by b.py; b.py by a test and by c.py; c.py by a test. With 0 steps the three tests that reach a.py directly or
+      through helpers, each with 0; with 1 step also the test of b.py, with 1; never the test of c.py.'
+    proves_clause: a test counts as using a file when it imports it itself, through test helpers or through at most two other files of the product
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - follow the imports without a limit
+      - count a helper of the tests as a step
+  - name: test_tests_beside_a_broken_one_get_a_second_run
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file, with old_tests, a committed helper unit_tests/_help.py that imports availability from x, and test_one.py and test_two.py
+      that import it from there. scripts.call answers the first call with test_one broken and the three others not run, the second with
+      test_two broken: the second call is sent exactly test_two.py, failing_tests holds both, not_run the two old tests.'
+    proves_clause: when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - run every file that was left out a second time
+      - lose the broken tests of the second run
+  - name: test_the_helper_with_the_most_broken_tests_comes_first
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'Same file. beside() with a small table: _most.py is imported by two tests of which one broke, _few.py by four of which one broke, a
+      product file by the broken one and one more. Left are two tests of _few.py, the one of the product file and the other one of _most.py, in
+      this order: the answer is the one of _most.py, then the two of _few.py, and not the one of the product file.'
+    proves_clause: when a test breaks, the tests not run yet that use the same test helpers are run as well within a second limit, first those of the helper of whose tests the largest share broke
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - keep the general order among the neighbours of a broken test
+  - name: test_a_long_list_is_cut_and_says_how_many_are_missing
+    target_dir: tests/kernel/integration/build_run/existing_tests/
+    framework: pytest
+    type: unit
+    angle: boundary
+    description: 'Same file. in_words with 25 broken tests and one file not run: 20 broken ones are named, one line says "5 more", and the file not
+      run is named.'
+    proves_clause: the pull request also says how many had failed before and names the files that were not run or cannot run on this machine
+    code_file: kernel/graphs/build_run/existing_tests/__init__.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_redraft/test_dk_900b_1_v_three_returns.py
+    must_catch:
+      - cut a long list without saying so
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/delivery_steps.py
+  - kernel/graphs/build_run/scripts.py
+  - kernel/graphs/build_run/file_choice/snapshot.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_support.py
+file_findings:
+  - file: kernel/graphs/build_run/gate_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: green_gate runs only the tests of the requirement; its answer is recorded as the output of the step.
+    decision: null
+  - file: kernel/graphs/build_run/delivery_steps.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Builds the text of the pull request from the state and the recorded steps.
+    decision: null
+  - file: kernel/graphs/build_run/scripts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the install scripts a run calls; call() already hands on a standard input.
+    decision: null
+  - file: kernel/graphs/build_run/file_choice/snapshot.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Knows who imports whom, but only in both directions at once.
+    decision: null
+  - file: scripts/build_phases_graph_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The closed list of installed run modules; the package file_choice is not on it yet.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/gate_steps.py
+  - kernel/graphs/build_run/delivery_steps.py
+  - kernel/graphs/build_run/scripts.py
+  - kernel/graphs/build_run/file_choice/snapshot.py
+  - scripts/build_phases_graph_runs.py
