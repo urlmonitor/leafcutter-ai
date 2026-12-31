@@ -54,9 +54,15 @@ DECISION HISTORY:
     whose id yields no parent through the deployed sibling ``ac_parent_id.derive_parent_id``
     (read only, rule not copied); every other case keeps ``parent`` null until ACS-1800f-1.
     (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
+  - 2026-12-31 [ACS-1800f-1, f-1-i, f-4]: ``parent_report`` is replaced by
+    ``answers.parent_object`` (explicit parent field first, else ``derive_parent_id``; adds
+    ``found``), taken from the record as it will be, after the authority check, for
+    ``already_set`` and ``landed`` alike; a landed answer also carries ``stage`` from
+    ``answers.stage_list``. The writer still stages nothing.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
 """
 
-# Criterion: ACS-1800f-2
+# Criterion: ACS-1800f
 
 from __future__ import annotations
 
@@ -86,7 +92,6 @@ from _ac_record_text import (
     same as _same,
     storable,
 )
-from ac_parent_id import derive_parent_id  # ACS-1800f-2: the one id-to-parent rule, only read
 
 logger = logging.getLogger(__name__)
 
@@ -166,6 +171,14 @@ def _locate(store: Path, ac_id: str) -> Path:
         names = ", ".join(p.relative_to(store).as_posix() for p in hits)
         raise Refusal("refused_duplicate_id", f"the id {ac_id} is carried by more than one file: {names}")
     return hits[0]
+
+
+def _find_parent(store: Path, parent_id: str) -> tuple[str | None, str]:
+    """Locate the parent's file by loaded id (read only, no lock); (store-relative path, reason)."""
+    try:
+        return _locate(store, parent_id).relative_to(store).as_posix(), ""
+    except Refusal as refusal:
+        return None, f"{refusal.outcome}: {refusal.reason}"
 
 
 def _enum_of(prop: dict[str, Any]) -> list[Any] | None:
@@ -313,20 +326,20 @@ def _change_locked(req: _Request, path: Path, store: Path, gate: done.Gate | Non
     # The authority check runs on the value the record will hold, for a replaced and for an
     # inserted key alike, before anything is written (ACS-1800d).
     authority.authorize(ac_id, field, expected, _loaded_record(old_text), req.evidence, req.protected)
+    expected_record = {**_loaded_record(old_text), field: expected}
+    # ACS-1800f: the parent of the record as it will be (read only; never written, locked or staged).
+    parent = answers.parent_object(ac_id, expected_record, partial(_find_parent, store))
     if new_text is None:
         return answers.build(mode, ac_id, field, "already_set", where=req.where,
-                             parts={"value_before": before, "value_after": before})
+                             parts={"value_before": before, "value_after": before, "parent": parent})
     candidate = _candidate_text(new_text.encode("utf-8"))
     check_candidate(old_text, candidate, field, expected)
     guard.swap_in(path, original, candidate.encode("utf-8"))
     guard.at_stage(guard.STAGE_AFTER_SWAP, path)
-    expected_record = {**_loaded_record(old_text), field: expected}
     after = _read_back(path, field, before, expected_record)
-    # ACS-1800f-2: the parent outcome of the record as changed (null where ACS-1800f-1 owns it).
-    parent = answers.parent_report(expected_record, ac_id, derive_parent_id(ac_id))
     return answers.build(mode, ac_id, field, "landed", where=req.where, parts={
-        "value_before": before, "value_after": after, "parent": parent,
-        "verdict": gate.verdict if gate is not None else None})
+        "value_before": before, "value_after": after, "verdict": gate.verdict if gate is not None else None,
+        "parent": parent, "stage": answers.stage_list(req.where["store_root"], req.where["record_path"], parent)})
 
 
 def _edit(req: _Request, wait: float) -> dict[str, Any]:

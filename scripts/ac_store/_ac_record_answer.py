@@ -13,10 +13,11 @@ ARCHITECTURE: ``OUTCOMES`` is the closed set (the reference document reads it fr
     timestamp; an outcome outside the set is never passed on, it becomes ``internal_error``.
     ``from_exception`` turns an unexpected exception into that answer (type and message in the
     reason, one ERROR line on stderr, no traceback). ``emit`` writes the finished document in a
-    single call to standard output and returns ``exit_status``. ``parent_report`` builds the
-    ``parent`` part of a landed answer from the record as changed and the parent the caller
-    derived from the id (``PARENT_OUTCOMES`` is the fixed set of its outcome strings). Used by
-    ac_record.py for the module entry and the command entry alike.
+    single call to standard output and returns ``exit_status``. ``parent_object`` builds the
+    ``parent`` part of a landed or already_set answer from the record as it will be
+    (``PARENT_OUTCOMES`` is the fixed set of its outcome strings); ``stage_list`` names the files
+    the commit step stages for a landed change. Used by ac_record.py for the module entry and
+    the command entry alike.
 
 DECISION HISTORY:
   - 2026-12-23 [python-coder/ACS-1800c-2]: Created. Outcomes the writer used before the closed
@@ -24,21 +25,37 @@ DECISION HISTORY:
     ``refused_unreadable_record``, ``failed_io`` as ``failed_write``, and
     ``refused_schema_unreadable`` as ``internal_error`` (an install fault, not a request fault).
     (#TICKETLESS reason=acs-1800e-ac-driven-no-ticket-file)
+  - 2026-12-23 [python-coder/ACS-1800f-1,ACS-1800f-4]: ``parent_object`` names the parent record
+    (derived by the store's one ``ac_parent_id.derive_parent_id``) and ``stage_list`` names the
+    files to stage, only for a landed change; the writer itself never stages or edits the parent.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
   - 2026-12-28 [python-coder/ACS-1800f-2]: Added ``PARENT_OUTCOMES`` and ``parent_report``:
     ``top_level`` only for a level L0 record with no explicit parent; ``not_determinable`` for
     a non-L0 record with no explicit parent whose id yields no parent; ``None`` (parent stays
     null) for every other case, which ACS-1800f-1 owns. The parent object holds exactly
     outcome, id, path and reason. (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
+  - 2026-12-31 [python-coder/ACS-1800f-1-i,ACS-1800f-3]: ``parent_object`` lets an explicit ``parent``
+    field on the record win over the id-derived parent (a missing explicit parent record is
+    not_determinable naming the explicit id, never a fallback), and a bare id with no derivable parent
+    that is not L0 states that the id yields no parent and the record does not declare itself top-level.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
+  - 2026-12-31 [merge of origin/main]: ``parent_report`` (the interim ACS-1800f-2 subset, built in
+    parallel on main) is folded into ``parent_object``, which now covers ``found`` and the explicit
+    field. Kept from it: ``PARENT_OUTCOMES``, a ``top_level`` reason of null, and a
+    ``not_determinable`` reason that is one sentence ending in a full stop.
+    (#TICKETLESS reason=acs-1800f-ac-driven-no-ticket-file)
 """
 
-# Criterion: ACS-1800f-2
+# Criterion: ACS-1800f
 
 from __future__ import annotations
 
 import json
 import logging
 import sys
-from typing import Any, TextIO
+from typing import Any, Callable, TextIO
+
+import ac_parent_id
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +78,52 @@ _ALIASES = {
 }
 # The answer parts a refusal or the writer may supply; anything else a refusal carries is dropped.
 _PARTS = ("value_before", "value_after", "differing_fields", "allowed_values", "verdict", "parent", "stage")
-# ACS-1800f-2: the three fixed parent outcome strings; ``found`` is reported once ACS-1800f-1 lands.
+# ACS-1800f-1/-2: the three fixed parent outcome strings, never collapsed.
 PARENT_OUTCOMES = ("found", "top_level", "not_determinable")
 _TOP_LEVEL_LEVEL = "L0"
+
+
+def _parent_part(outcome: str, parent_id: str | None, path: str | None, reason: str | None) -> dict[str, Any]:
+    """The parent part: exactly the keys outcome, id, path and reason."""
+    return {"outcome": outcome, "id": parent_id, "path": path, "reason": reason}
+
+
+def parent_object(ac_id: str, record: dict[str, Any],
+                  find: Callable[[str], tuple[str | None, str]]) -> dict[str, Any]:
+    """The ``parent`` part of an answer: {outcome, id, path, reason}, three outcomes never collapsed.
+
+    The parent id is the record's explicit ``parent`` field when set (ACS-1800f-1-i), otherwise
+    ``ac_parent_id.derive_parent_id``. ``found`` (that id's file located by *find*, which returns
+    (store-relative path, reason)); ``top_level`` (an L0 record with no parent id; reason null);
+    ``not_determinable`` (no parent id below L0, or the parent file cannot be located
+    unambiguously; ``id`` then names the parent looked for). Reads only; the parent is never
+    written, locked or staged here (ACS-1800f-1).
+    """
+    explicit = record.get("parent")
+    explicit = explicit if isinstance(explicit, str) and explicit else None
+    parent_id = explicit or ac_parent_id.derive_parent_id(ac_id)
+    if parent_id is None:
+        if record.get("level") == _TOP_LEVEL_LEVEL:
+            return _parent_part("top_level", None, None, None)
+        return _parent_part("not_determinable", None, None, (
+            f"The parent of {ac_id} cannot be determined: the id {ac_id} yields no parent and "
+            "the record does not declare itself top-level (L0)."))
+    path, reason = find(parent_id)
+    if path is None:
+        # The id names the parent that was looked for and not located; a missing explicit parent
+        # never falls back to the derived one (ACS-1800f-1-i, KI-ACS-20261025).
+        return _parent_part("not_determinable", parent_id, None,
+                            f"the explicit parent {explicit} has no record: {reason}" if explicit else reason)
+    source = "its explicit parent field" if explicit else "its id"
+    return _parent_part("found", parent_id, path, f"parent of {ac_id} taken from {source}")
+
+
+def stage_list(store_root: str, record_path: str, parent: dict[str, Any]) -> list[str]:
+    """Repository-relative files the commit step stages for a landed change: the record, then a found parent."""
+    files = [f"{store_root}/{record_path}"]
+    if parent.get("outcome") == "found":
+        files.append(f"{store_root}/{parent['path']}")
+    return files
 
 
 def exit_status(outcome: str) -> int:
@@ -71,30 +131,6 @@ def exit_status(outcome: str) -> int:
     if outcome in SUCCESS:
         return 0
     return EXIT_STATUS.get(outcome, 2 if outcome.startswith("refused_") else 1)
-
-
-def _parent_object(outcome: str, reason: str | None = None) -> dict[str, Any]:
-    """The parent part: exactly the keys outcome, id, path and reason (id and path null here)."""
-    return {"outcome": outcome, "id": None, "path": None, "reason": reason}
-
-
-def parent_report(record: dict[str, Any], ac_id: Any, derived_parent: str | None) -> dict[str, Any] | None:
-    """Return the parent part of a landed answer, or None where the parent stays null (ACS-1800f-1).
-
-    *record* is the record as changed; *derived_parent* is what the id yields as parent.
-    ``top_level`` is reported only for a level L0 record with no explicit parent; a non-L0
-    record with no explicit parent and no derived parent is ``not_determinable``.
-    """
-    # Assumption: an explicit parent is a top-level ``parent`` key whose value is neither null nor empty.
-    if record.get("parent") not in (None, ""):
-        return None
-    if record.get("level") == _TOP_LEVEL_LEVEL:
-        return _parent_object("top_level")
-    if derived_parent is None:
-        return _parent_object("not_determinable", (
-            f"The parent of {ac_id} cannot be determined: the record is not level L0, "
-            "has no parent key, and its id yields no parent."))
-    return None
 
 
 def _closed(outcome: str, reason: str | None) -> tuple[str, str | None]:

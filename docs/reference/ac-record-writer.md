@@ -4,7 +4,7 @@ description: "Lookup for the AC-record writer (scripts/ac_store/ac_record.py): t
 type: reference
 status: active
 created: 2026-12-23
-last_updated: 2026-12-28
+last_updated: 2026-12-31
 components:
   - ac_store
 related_docs:
@@ -110,15 +110,15 @@ Every answer carries all fifteen keys, in this order. A key that does not apply 
 | `differing_fields` | list of strings | `[]` | Fields whose on-disk value differs from the intended one. |
 | `allowed_values` | list or null | `null` | The schema enum, for `refused_value_not_allowed`. |
 | `verdict` | object or null | `null` | The done verdict `{eligible, reason, unfinished_children}`, for a done request. |
-| `parent` | object or null | `null` | The parent part of a `landed` answer: `top_level` or `not_determinable` (see Parent and Stage). |
-| `stage` | list | `[]` | Always `[]`; not built yet (see Parent and Stage). |
+| `parent` | object or null | `null` | `{outcome, id, path, reason}` for `landed` and `already_set`; see Parent and Stage. |
+| `stage` | list of strings | `[]` | For `landed` only: the repository-relative files the commit step stages; see Parent and Stage. |
 
 Refusals carry `store_root` and `record_path` as `null` when raised before the store or record is found: input, field, value and enum refusals come before the store lookup.
 
 ### Example
 
 ```json
-{"schema": "ac_record.answer.v1", "outcome": "landed", "operation": "set_field", "id": "ACS-9-1", "field": "notes", "store_root": "docs/acceptance-criteria", "record_path": "demo/ACS-9-1.yaml", "value_before": "old", "value_after": "new", "reason": null, "differing_fields": [], "allowed_values": null, "verdict": null, "parent": null, "stage": []}
+{"schema": "ac_record.answer.v1", "outcome": "landed", "operation": "set_field", "id": "ACS-9-1", "field": "notes", "store_root": "docs/acceptance-criteria", "record_path": "demo/ACS-9-1.yaml", "value_before": "old", "value_after": "new", "reason": null, "differing_fields": [], "allowed_values": null, "verdict": null, "parent": {"outcome": "found", "id": "ACS-9", "path": "demo/ACS-9.yaml", "reason": "parent of ACS-9-1 taken from its id"}, "stage": ["docs/acceptance-criteria/demo/ACS-9-1.yaml", "docs/acceptance-criteria/demo/ACS-9.yaml"]}
 ```
 
 ---
@@ -196,42 +196,28 @@ The oracle runs in a child process (`<interpreter> -E -s`) with an allowlist env
 
 ## Parent and Stage
 
-The writer computes `parent` only for a `landed` change, from the record as changed. In every other outcome, `already_set` included, `parent` is `null`. `stage` is `[]` in every outcome.
+A `landed` or `already_set` answer names the record's parent in `parent`, an object with exactly the four keys `outcome`, `id`, `path` and `reason`, taken from the record as it will be after the change. Every other answer carries `parent: null`. The writer only reads the parent: it never writes, locks, stages or commits it.
 
-An answered `parent` is an object with exactly four keys.
+The parent id is the record's explicit `parent` field when that is a non-empty string, otherwise `ac_parent_id.derive_parent_id(id)`. A missing explicit parent never falls back to the id-derived one.
 
-| Key | Type | `top_level` | `not_determinable` |
-|---|---|---|---|
-| `outcome` | string | `"top_level"` | `"not_determinable"` |
-| `id` | null | `null` | `null` |
-| `path` | null | `null` | `null` |
-| `reason` | string or null | `null` | `"The parent of <id> cannot be determined: the record is not level L0, has no parent key, and its id yields no parent."` |
-
-The rows apply in order; the first matching row decides. A record names its parent when its `parent` key holds a value other than `null` or `""`. The id gives a parent when `derive_parent_id` returns one.
-
-| Record as changed | `parent` | Example id |
-|---|---|---|
-| Names its parent (any level) | `null` | — |
-| Level `L0`, names no parent (whatever the id yields) | `top_level` object | `ACS-1800` |
-| Other level or no level, names no parent, id gives a parent | `null` | `ACS-1800c-4` |
-| Other level or no level, names no parent, id gives none | `not_determinable` object | `ACD-1401` |
+| `parent.outcome` | When | `id` | `path` | `reason` |
+|---|---|---|---|---|
+| `found` | The parent id's record is located in the store. | The parent id. | Store-relative path of the parent file. | Where the id came from: "parent of <id> taken from its id" or "… from its explicit parent field". |
+| `top_level` | No parent id, and the record's `level` is `L0`. | `null` | `null` | `null` |
+| `not_determinable` | No parent id below `L0` (or with no `level`). | `null` | `null` | "The parent of <id> cannot be determined: the id <id> yields no parent and the record does not declare itself top-level (L0)." |
+| `not_determinable` | The parent id's record is missing or ambiguous. | The parent id looked for. | `null` | The cause; for an explicit parent it begins "the explicit parent <parent id> has no record". |
 
 ```json
 {"outcome": "top_level", "id": null, "path": null, "reason": null}
 ```
 
 ```json
-{"outcome": "not_determinable", "id": null, "path": null, "reason": "The parent of ACD-1401 cannot be determined: the record is not level L0, has no parent key, and its id yields no parent."}
+{"outcome": "not_determinable", "id": null, "path": null, "reason": "The parent of ACD-1401 cannot be determined: the id ACD-1401 yields no parent and the record does not declare itself top-level (L0)."}
 ```
 
-`top_level` and `not_determinable` are values of `parent.outcome`, not writer outcome names.
+These are values of `parent.outcome`, not outcome names of the answer.
 
-### Not Built
-
-| Part | Specified in | Current behaviour |
-|---|---|---|
-| `parent.outcome` `found` (the parent record looked up by id, with its id and store-relative path) | ACS-1800f-1 | Never answered; `parent` is `null` where the record names its parent or the id gives one. |
-| `stage` (repository-relative paths of the changed record and its parent, on `landed`) | ACS-1800f-1 | Always `[]`. |
+`stage` is filled only on `landed`: the repository-relative path of the changed record (`<store_root>/<record_path>`), followed by the parent's path when `parent.outcome` is `found`. It is the list the commit step should stage together; the writer itself runs no `git add` or `git commit`. The sequence from request to staging is drawn in [the change sequence diagram](../architecture/diagrams/c3-048-ac-record-writer-change-sequence.md).
 
 ---
 
@@ -241,7 +227,7 @@ The rows apply in order; the first matching row decides. A record names its pare
 - [work_status state diagram](../architecture/diagrams/c3-045-ac-record-writer-work-status-states.md) — transitions and the done guard.
 - `docs/acceptance-criteria/ac-store/ACS-1800-honest-record-changes/ACS-1800c-4.yaml` — the criterion this page answers.
 - `scripts/ac_store/ac_record.py` — entries, options, addressing and the locked change.
-- `scripts/ac_store/_ac_record_answer.py` — the outcome set, exit statuses, the fifteen answer keys and the parent part (`parent_report`).
+- `scripts/ac_store/_ac_record_answer.py` — the outcome set, exit statuses, the fifteen answer keys, the parent part (`parent_object`) and the stage list (`stage_list`).
 - `scripts/ac_store/ac_parent_id.py` — `derive_parent_id`, the parent an id gives.
 - `scripts/ac_store/_ac_record_authority.py` — the protected-field list loader and the grant check.
 - `scripts/ac_store/_ac_record_done.py` — the done gate and oracle child.
