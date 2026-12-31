@@ -92,7 +92,8 @@ def test_each_model_step_starts_from_recorded_state_keys_only(project, monkeypat
     for name in authors:
         keys = set(models[name].state_keys_read)
         assert {"request", "classification"} <= keys, (name, keys)
-        assert keys <= {"request", "classification", "saved_artifacts"}, (name, keys)
+        found = {"file_proposals"} if name == "author_itpo" else set()  # by code (DK-900d-1-vii)
+        assert keys <= {"request", "classification", "saved_artifacts", *found}, (name, keys)
     for name in authors[1:]:
         assert "saved_artifacts" in models[name].state_keys_read, name
     for name, sent in zip(sup.MODEL_STEPS, project.calls, strict=True):

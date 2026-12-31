@@ -67,6 +67,10 @@ class PlanningState(TypedDict, total=False):
     #: in runs started before it did.
     given_back: dict[str, int]
     check_findings: str
+    #: What the last author, or the triage, noted besides its answer ("anomalies"), and why its
+    #: drafts cannot be approved ('' when they can). Absent in runs that got no answer since.
+    notes: list[str]
+    unsettled: str
     interaction_id: str | None
     priority: str | None
     cancelled: bool
@@ -89,6 +93,7 @@ class RunEnv:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: Notes and unsettled drafts. (#DK-900d-2-vii) (#DK-900d-1-viii)
 # - 2026-12-30 [python-coder]: The run's own give-backs are counted. (#DK-900d-2-iv)
 # - 2026-12-27 [python-coder]: State of a handed-back gate. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: State of the planning graph. (#DK-900d-1)

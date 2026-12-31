@@ -1,0 +1,218 @@
+id: DK-900d-1-viii
+title: 'A requirement whose change edits files and names none stops at the technical planner, and a person is asked'
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose technical planner (it-po) answers for the handed requirements,
+  When an answer is checked,
+  Then a requirement whose change edits or creates code or documentation and that names no files is refused with its id and the way out,
+  And a file declared as existing that is not in the workspace is refused with the id, the path and the way out,
+  And the planner is asked once more by itself and is told that message,
+  And a second answer that still lacks the files does not end the run, but waits for a person at the gate of the planner with the drafts and the reason, before the test designer is called,
+  And that gate offers to hand the draft back or to cancel and takes no approval,
+  And the files the person names bring the run on to the test designer,
+  And a draft that also declares a file no author may write is refused for both and does not wait for a person,
+  And a requirement that names its files, or whose change edits no files of the project, is taken as before.
+depends_on:
+  - DK-900d-1-vi
+  - DK-900d-1-vii
+  - DK-900b-2-vii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900b-2-vii.yaml
+    relationship: related
+    status: exists
+    relevance: 'The one repeat of a refused answer, which is used here.'
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-3.yaml
+    relationship: related
+    status: exists
+    relevance: 'The hand-back at a gate.'
+  - path: docs/reference/technical-planner-role.md
+    relationship: related
+    status: exists
+    relevance: 'Section 2.2b of the role asks for the files; it is not changed.'
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: related
+    status: exists
+    relevance: 'Says what the gate without an approval takes.'
+assigned_agent: python-coder
+estimated_complexity: M
+declared_files:
+  - path: kernel/standalone_agent/families/declared_files.py
+    state: to_be_created
+  - path: kernel/standalone_agent/errors.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/records.py
+    state: existing
+  - path: kernel/standalone_agent/families/planning/family.py
+    state: existing
+  - path: kernel/graphs/planning/models.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/planning/checks/step.py
+    state: existing
+  - path: kernel/graphs/planning/gate_steps.py
+    state: existing
+  - path: kernel/graphs/planning/state.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    state: existing
+  - path: tests/kernel/integration/planning_run/planner_files/test_dk_900d_1_viii_files_missing.py
+    state: to_be_created
+  - path: unit_tests/standalone_agent/planning_roles/dk_900d_1_viii/test_dk_900d_1_viii_names_its_files.py
+    state: to_be_created
+  - path: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    state: existing
+  - path: unit_tests/standalone_agent/planning_roles/test_planning_roles_real_store.py
+    state: existing
+it_requirements:
+  - 'Files are needed when change_target holds code, schema, ui, pipeline, config, prompt or docs. infrastructure, model and dependency may lie outside the project and are not refused. Without change_target the builder decides: a build producer needs files.'
+  - 'check_enrich refuses with errors.fail_unsettled, after every other check. The refusal keeps the checked files and the notes, so that the second one can be shown to a person (models._for_a_person). Every other second refusal stops the step as before.'
+  - 'The nodes and edges of the route stay as they are; the state gets the keys notes and unsettled. A run that waits since before can go on.'
+  - 'The drafts of an unsettled answer are not run through the store checks: they cannot be approved.'
+test_intent:
+  - clause: 'a requirement whose change edits or creates code or documentation and that names no files is refused with its id and the way out'
+    needs_test: true
+    reason: 'The test designer cannot ground a design without files; a run failed there after paid calls.'
+  - clause: 'a file declared as existing that is not in the workspace is refused with the id, the path and the way out'
+    needs_test: true
+    reason: 'An invented path passes every later check until the build.'
+  - clause: 'the planner is asked once more by itself and is told that message'
+    needs_test: true
+    reason: 'The planner can often mend it once it knows what is missing.'
+  - clause: 'a second answer that still lacks the files does not end the run, but waits for a person at the gate of the planner with the drafts and the reason, before the test designer is called'
+    needs_test: true
+    reason: 'Only a person can supply what the evidence does not hold.'
+  - clause: 'that gate offers to hand the draft back or to cancel and takes no approval'
+    needs_test: true
+    reason: 'An approval would send the same gap to the test designer.'
+  - clause: 'the files the person names bring the run on to the test designer'
+    needs_test: true
+    reason: 'A question without a way on would be a dead end.'
+  - clause: 'a draft that also declares a file no author may write is refused for both and does not wait for a person'
+    needs_test: true
+    reason: 'Naming more files does not make a forbidden one writable; DK-900d-1-vi refuses it.'
+  - clause: 'a requirement that names its files, or whose change edits no files of the project, is taken as before'
+    needs_test: true
+    reason: 'A check that refuses everything would stop every planning run.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in gr-plan-98801153: both answers of the planner lacked the files and said so in the notes, the check passed them, the
+  gate showed nothing of it, and the test designer was refused twice.
+  Known limit: a planner gate that already waits since before this change can still be approved without files.
+  Known limit: when the first answer was refused for another reason and the second lacks only the files, the person is asked
+  too; the planner is not asked a third time.
+test_spec:
+  - name: test_a_record_that_changes_files_and_names_none_is_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_viii/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: 'The check over real records, one per kind of change; the message names the id and to_be_created.'
+    proves_clause: 'a requirement whose change edits or creates code or documentation and that names no files is refused with its id and the way out'
+    code_file: kernel/standalone_agent/families/declared_files.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_guard_findings.py
+    must_catch:
+      - 'accept a record without files'
+      - 'require files of code only and not of documentation'
+  - name: test_a_file_declared_as_existing_that_is_not_there_is_refused
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_viii/
+    framework: pytest
+    type: unit
+    angle: failure
+    description: 'A path that is not in the workspace, and one that leaves it.'
+    proves_clause: 'a file declared as existing that is not in the workspace is refused with the id, the path and the way out'
+    code_file: kernel/standalone_agent/families/declared_files.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_guard_findings.py
+    must_catch:
+      - 'accept every path declared as existing'
+  - name: test_the_planner_is_asked_once_more_with_the_record_and_the_way_out
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'First answer without files, and first answer with an absent file; the second call holds the message and the run waits at an ordinary gate.'
+    proves_clause: 'the planner is asked once more by itself and is told that message'
+    code_file: kernel/standalone_agent/families/planning/records.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'check the files without refusing the answer'
+  - name: test_a_second_answer_without_files_waits_for_a_person
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Two such answers: two calls, the run waits at the planner gate, the question holds id and reason, no call of the test designer.'
+    proves_clause: 'a second answer that still lacks the files does not end the run, but waits for a person at the gate of the planner with the drafts and the reason, before the test designer is called'
+    code_file: kernel/graphs/planning/models.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'end the run at the second refusal'
+  - name: test_the_waiting_gate_takes_no_approval
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'The choices lack approve, and an approve is refused and leaves the run waiting.'
+    proves_clause: 'that gate offers to hand the draft back or to cancel and takes no approval'
+    code_file: kernel/graphs/planning/gate_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'offer approve although files are missing'
+  - name: test_the_files_a_person_names_bring_the_run_to_the_test_designer
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'The gate is answered with edit and a path; the revised draft names it, is approved and the test designer is called.'
+    proves_clause: 'the files the person names bring the run on to the test designer'
+    code_file: kernel/graphs/planning/author_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'keep the reason after a draft that names its files'
+  - name: test_a_draft_with_a_forbidden_file_does_not_wait_for_a_person
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Both answers declare a new conftest.py in one record and no files in the other: the refusal holds both messages, the run ends at the planner after two calls and no gate opens.'
+    proves_clause: 'a draft that also declares a file no author may write is refused for both and does not wait for a person'
+    code_file: kernel/standalone_agent/families/declared_files.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'ask a person although a declared file is forbidden'
+      - 'tell only the forbidden file and not the missing ones'
+  - name: test_a_record_that_needs_no_further_file_is_taken
+    target_dir: unit_tests/standalone_agent/planning_roles/dk_900d_1_viii/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: 'A record with files, one to be created, and one whose change is a dependency.'
+    proves_clause: 'a requirement that names its files, or whose change edits no files of the project, is taken as before'
+    code_file: kernel/standalone_agent/families/declared_files.py
+    convention_test_file: unit_tests/standalone_agent/planning_roles/test_planning_roles_guard_findings.py
+    must_catch:
+      - 'refuse every record without files'

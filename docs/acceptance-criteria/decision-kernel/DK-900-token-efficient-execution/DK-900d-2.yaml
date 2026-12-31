@@ -151,6 +151,9 @@ amended_by:
   - reason: 'Child DK-900d-2-vi (the technical planner answers with field contents) added. Criteria unchanged.'
     date: '2026-12-30'
     by: python-coder
+  - reason: 'Child DK-900d-2-vii (the question of a gate shows the notes of the drafting role) added. Criteria unchanged.'
+    date: '2026-12-31'
+    by: smart-bug-resolver
 superseded_by: null
 covered_by:
   - DK-900d-2-i
@@ -159,6 +162,7 @@ covered_by:
   - DK-900d-2-iv
   - DK-900d-2-v
   - DK-900d-2-vi
+  - DK-900d-2-vii
 implemented_by: []
 declares_side_effect: true
 change_target: code

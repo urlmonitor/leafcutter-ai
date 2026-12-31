@@ -20,6 +20,7 @@ import yaml
 
 from kernel.standalone_agent.ba import claude_host
 from kernel.standalone_agent.families.profiles import PROFILES
+from tests.kernel.integration.planning_run import _answers
 from tests.kernel.integration.planning_run import _support as sup
 from tests.kernel.integration.planning_run.asked_again import _stub as stub
 from unit_tests.standalone_agent.planning_roles import _planning_real as real
@@ -38,6 +39,7 @@ def _entry(record: dict) -> dict:
         "id": record["id"],
         "assigned_agent": "python-coder",
         "change_target": ["code"],
+        "declared_files": [{"path": _answers.SOURCE_FILE, "state": "existing"}],
         "estimated_complexity": "S",
         "delivers_to": None,
         "expects_from": None,
@@ -221,24 +223,24 @@ def test_a_record_without_a_builder_is_not_given_one(project, monkeypatch):
     assert "assigned_agent is missing" in calls[1]["goal"]
 
 
-def test_a_record_named_by_its_id_alone_keeps_its_text_and_is_reviewed(project, monkeypatch):
+def test_a_record_named_by_its_id_alone_keeps_its_text_and_is_reviewed(
+        install, tmp_path, monkeypatch, capsys):
     # covers: DK-900d-2-vi
     # angle: criterion
-    named: list[str] = []
+    ws = real.shop(tmp_path, st.ITPO)
+    for ac_id in st.L2_IDS:  # the planning fields, the files included, are already stored
+        st.write_record(ws, st.record(ac_id, "L2", "PLT-100a", st.BA, **st.planned_fields()))
+    stored = {i: (ws / st.STORE / f"{i}.yaml").read_bytes() for i in st.L2_IDS}
+    answer = {"records": [{"id": ac_id} for ac_id in st.L2_IDS], "anomalies": []}
 
-    def id_alone(answer: dict, number: int) -> None:
-        named.append(answer["records"][0]["id"])
-        answer["records"][0] = {"id": answer["records"][0]["id"]}
+    code, receipt, _, _ = real.call(install, ws, st.ITPO, real.shop_inputs(ws, st.ITPO),
+                                    json.dumps(answer), monkeypatch, capsys)
 
-    outcome, calls = _to_the_planner(project, monkeypatch, id_alone)
-
-    assert (outcome.status, len(calls)) == ("waiting_human", 1), project.record().failure
-    ac_id = named[0]
-    (path,) = project.records()[ac_id]
-    stored = path.read_bytes()
-    drafted = (project.workspace / outcome.gate.draft_dir / f"{ac_id}.yaml").read_bytes()
-    assert drafted != stored
-    assert drafted == stored.replace(b"readiness: draft", b"readiness: reviewed", 1)
+    assert code == 0, receipt
+    for ac_id, before in stored.items():
+        drafted = (ws / "results" / f"{ac_id}.yaml").read_bytes()
+        assert drafted != before
+        assert drafted == before.replace(b"readiness: draft", b"readiness: reviewed", 1)
 
 
 def test_the_installed_planning_family_starts(install):

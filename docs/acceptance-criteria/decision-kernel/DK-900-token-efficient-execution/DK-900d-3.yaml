@@ -97,6 +97,9 @@ amended_by:
   - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): an over-allowance edit step is now an M3 restartable stop (§9.3, §9.7) as DK-900b-2-i defines; an exhausted edit budget keeps the gate open offering approve / redraft / cancel and never ends the run (§9.8). Criteria clause, it_requirements, test_intent, test_spec and notes updated; roadmap_phase set to phase_langgraph_migration.'
     date: '2026-12-22'
     by: adr-alignment
+  - reason: 'Exception by DK-900d-1-viii: a planner gate whose drafts lack their files offers hand back and cancel, no approval. Criteria unchanged.'
+    date: '2026-12-31'
+    by: smart-bug-resolver
 superseded_by: null
 covered_by: []
 implemented_by: []

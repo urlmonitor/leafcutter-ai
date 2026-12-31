@@ -1,0 +1,156 @@
+id: DK-900d-2-vii
+title: 'The question of a planning gate shows the notes of the role that drafted'
+component: decision-kernel
+components:
+  - decision_kernel
+  - ac_driven_dev
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a planning run whose drafting role returned notes (anomalies) besides its drafts,
+  When the run waits at the gate of that stage,
+  Then the question shows the notes as plain text, one line each, under the name of the role,
+  And a note that is too long is shortened and says so,
+  And when the notes are too many the question says how many are left out and where all of them stand,
+  And the question of a request found covered shows the notes of the triage,
+  And the notes of an earlier stage are not shown again, and the question of a role without notes reads as before,
+  And a gate that waits because files are missing shows the notes as well.
+depends_on:
+  - DK-900d-2-vi
+  - DK-900d-1-viii
+doc_links:
+  - path: docs/acceptance-criteria/decision-kernel/DK-900-token-efficient-execution/DK-900d-1-viii.yaml
+    relationship: related
+    status: exists
+    relevance: 'The gate that waits because files are missing.'
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: related
+    status: exists
+    relevance: 'Says what the question shows.'
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/planning/gate_steps.py
+    state: existing
+  - path: kernel/graphs/planning/author_steps.py
+    state: existing
+  - path: kernel/graphs/planning/start_steps.py
+    state: existing
+  - path: kernel/graphs/planning/state.py
+    state: existing
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    state: existing
+  - path: tests/kernel/integration/planning_run/planner_files/test_dk_900d_2_vii_gate_notes.py
+    state: to_be_created
+it_requirements:
+  - 'gate_steps._notes: at most 500 characters per note and 3000 for all; line breaks and repeated blanks become one blank.'
+  - 'The notes are kept in the state key notes, which every author step and the triage set anew. The business analyst returns none, so its gate shows none.'
+test_intent:
+  - clause: 'the question shows the notes as plain text, one line each, under the name of the role'
+    needs_test: true
+    reason: 'The planner had said what was missing, and nobody who approved saw it.'
+  - clause: 'a note that is too long is shortened and says so'
+    needs_test: true
+    reason: 'A cut that is not marked looks like the whole note.'
+  - clause: 'when the notes are too many the question says how many are left out and where all of them stand'
+    needs_test: true
+    reason: 'A question has to stay readable.'
+  - clause: 'the question of a request found covered shows the notes of the triage'
+    needs_test: true
+    reason: 'The triage is asked about there and returns notes too.'
+  - clause: 'the notes of an earlier stage are not shown again, and the question of a role without notes reads as before'
+    needs_test: true
+    reason: 'Notes of another role under the wrong name mislead.'
+  - clause: 'a gate that waits because files are missing shows the notes as well'
+    needs_test: true
+    reason: 'There they say which file the planner looked for.'
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  Seen in gr-plan-98801153: the planner's notes said that no file could be named from the evidence; the question listed
+  only the files of the draft.
+test_spec:
+  - name: test_the_question_shows_the_planners_notes_as_plain_lines
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'A run is driven to the planner gate; two notes, one with line breaks.'
+    proves_clause: 'the question shows the notes as plain text, one line each, under the name of the role'
+    code_file: kernel/graphs/planning/gate_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'leave the notes out of the question'
+      - 'keep the line breaks of a note'
+  - name: test_one_long_note_is_shortened_and_says_so
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'One note over the limit.'
+    proves_clause: 'a note that is too long is shortened and says so'
+    code_file: kernel/graphs/planning/gate_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'cut a long note without a mark'
+  - name: test_too_many_notes_are_cut_and_the_rest_is_counted
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'More notes than fit; shown plus left out is the number of notes.'
+    proves_clause: 'when the notes are too many the question says how many are left out and where all of them stand'
+    code_file: kernel/graphs/planning/gate_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'show every note without a limit'
+      - 'drop the notes that do not fit in silence'
+  - name: test_the_covered_gate_shows_the_notes_of_the_triage_and_no_later_gate_does
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'The triage finds the request covered and has a note.'
+    proves_clause: 'the question of a request found covered shows the notes of the triage'
+    code_file: kernel/graphs/planning/start_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'do not keep the notes of the triage'
+  - name: test_the_covered_gate_shows_the_notes_of_the_triage_and_no_later_gate_does
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same test: after force, the question of the next stage holds neither the note nor a heading for notes.'
+    proves_clause: 'the notes of an earlier stage are not shown again, and the question of a role without notes reads as before'
+    code_file: kernel/graphs/planning/author_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'carry the notes on to the next gate'
+  - name: test_a_requirement_held_for_its_files_shows_the_notes_too
+    target_dir: tests/kernel/integration/planning_run/planner_files/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Two answers without files and with a note.'
+    proves_clause: 'a gate that waits because files are missing shows the notes as well'
+    code_file: kernel/graphs/planning/gate_steps.py
+    convention_test_file: tests/kernel/integration/planning_run/gives_back/test_dk_900d_2_vi_planner_fields.py
+    must_catch:
+      - 'leave the notes out where files are missing'

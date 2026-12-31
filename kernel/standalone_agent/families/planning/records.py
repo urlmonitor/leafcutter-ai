@@ -12,6 +12,7 @@ ARCHITECTURE: One gather / check / stand-in triple per role, listed in family.ST
 
 # criterion: DK-900d-2-vi
 # criterion: DK-900d-1-vi
+# criterion: DK-900d-1-viii
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -27,7 +28,7 @@ import yaml
 from kernel.standalone_agent.errors import (
     OutputRejectedError, fail_admission, fail_output_rejected,
 )
-from kernel.standalone_agent.families.build_demands import declared_faults
+from kernel.standalone_agent.families import declared_files
 from kernel.standalone_agent.families.planning import guard, handoff, store
 from kernel.standalone_agent.families.planning.case import Gathering, PlanningCase
 
@@ -290,12 +291,12 @@ def handed(
 
 
 def check_enrich(admitted: Any, files: dict[str, str]) -> None:
-    """Each handed record gains its builder and its test intent or why it needs no test.
+    """Each handed record gains its builder, its files and its test intent or why it needs none.
 
-    A new file it declares that no author of a build run may write is refused (build_demands).
+    Which files a record must name, and which it may not, is said in declared_files.
     """
-    unwritable = []
-    for ac_id, data in handed(admitted, files).items():
+    proposed = handed(admitted, files)
+    for ac_id, data in proposed.items():
         before = admitted.detail.facts["records"][ac_id]
         if not data.get("assigned_agent"):
             fail_output_rejected(f"{ac_id}: assigned_agent is missing")
@@ -305,9 +306,7 @@ def check_enrich(admitted: Any, files: dict[str, str]) -> None:
             fail_output_rejected(f"{ac_id}: test_rationale is missing for test_required false")
         if data.get("hold_reason") not in (before.get("hold_reason"), "reference file pending"):
             fail_output_rejected(f"{ac_id}: hold_reason may only mark a pending reference file")
-        unwritable += [f"{ac_id}: {fault}" for fault in declared_faults(admitted.workspace, data)]
-    if unwritable:
-        fail_output_rejected("\n".join(unwritable))
+    declared_files.check(admitted.workspace, proposed, files)
 
 
 def dumped(records: list[dict[str, Any]]) -> dict[str, str]:
@@ -350,6 +349,7 @@ def _planned(data: dict[str, Any]) -> dict[str, Any]:
     """One record with placeholder planning fields where it has none."""
     added = {
         "assigned_agent": "python-coder", "change_target": ["code"], "test_required": True,
+        "declared_files": [{"path": "src/offline_stand_in.py", "state": "to_be_created"}],
         "estimated_complexity": "S",
         "test_intent": [{"clause": clause, "needs_test": True, "reason": "Offline stand-in."}
                         for clause in _clauses(str(data.get("criteria", "")))],
@@ -388,4 +388,5 @@ def stand_in_enrich(case: PlanningCase) -> dict[str, str]:
 # - 2026-12-30 [python-coder]: gather_enrich keeps each record's text; ENRICH_NOTE is gone, the
 #   form says it. (#DK-900d-2-vi)
 # - 2026-12-31 [python-coder]: A declared new file nobody may write is refused. (#DK-900d-1-vi)
+# - 2026-12-31 [python-coder]: A record that changes files names them. (#DK-900d-1-viii)
 # ====================================================================

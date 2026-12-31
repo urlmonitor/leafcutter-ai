@@ -64,8 +64,9 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/build_run/done_mark/__init__.py",
     "kernel/graphs/build_run/done_mark/rehearsal.py",
     "kernel/graphs/build_run/drive.py",
-    *(f"kernel/graphs/build_run/{name}.py" for name in ("existing_test_runs/__init__",
-        "file_choice/__init__", "file_choice/git_read", "file_choice/snapshot")),
+    "kernel/graphs/build_run/existing_test_runs/__init__.py",
+    *(f"kernel/graphs/build_run/file_choice/{name}.py" for name in (
+        "__init__", "git_read", "record", "search", "snapshot")),
     "kernel/graphs/build_run/finish_steps.py",
     "kernel/graphs/build_run/gate_steps.py",
     "kernel/graphs/build_run/graph.py",
@@ -95,14 +96,11 @@ GRAPH_RUN_FILES: tuple[str, ...] = (
     "kernel/graphs/planning/answer.py",
     "kernel/graphs/planning/assignments.py",
     "kernel/graphs/planning/author_steps.py",
-    "kernel/graphs/planning/checks/__init__.py",
-    "kernel/graphs/planning/checks/derived.py",
-    "kernel/graphs/planning/checks/index.py",
-    "kernel/graphs/planning/checks/scripts.py",
-    "kernel/graphs/planning/checks/step.py",
-    "kernel/graphs/planning/checks/tree_limits.py",
-    "kernel/graphs/planning/checks/trial_copy.py",
+    *(f"kernel/graphs/planning/checks/{name}.py" for name in (
+        "__init__", "derived", "index", "scripts", "step", "tree_limits", "trial_copy")),
     "kernel/graphs/planning/drive.py",
+    "kernel/graphs/planning/evidence/__init__.py",
+    "kernel/graphs/planning/evidence/file_proposals.py",
     "kernel/graphs/planning/gate_steps.py",
     "kernel/graphs/planning/graph.py",
     "kernel/graphs/planning/models.py",
@@ -387,6 +385,7 @@ def check_graph_run_closure(package_root: Path) -> int:
 
 # DECISION HISTORY
 # 2026-12-31 [DK-900b-1-xii] Carry the existing-tests run and the file search. (#DK-900b-1-xii)
+# 2026-12-31 [DK-900d-1-vii] Carry the file search and the file proposals. (#DK-900d-1-vii)
 # 2026-12-30 [DK-900f-1-v] Carry the passing on of an answer. (#DK-900f-1-v)
 # 2026-12-25 [DK-900g-1] Carry the graph runs in their own phase and guard the carried set and
 # the two graph pins before anything is written. The list is explicit so that a new module is a

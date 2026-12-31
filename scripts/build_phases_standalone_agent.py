@@ -20,7 +20,7 @@ _REQUIRED = {
     *(f"kernel/standalone_agent/families/{name}.py" for name in (
         "__init__", "admitted", "profiles", "ba_family", "build_family", "build_checks",
         "build_authors", "build_case", "build_demands", "build_pages", "build_paths",
-        "sources")),
+        "declared_files", "sources")),
     *(f"kernel/standalone_agent/families/planning/{name}.py" for name in (
         "__init__", "authors", "case", "decisions", "design", "design_fields/__init__",
         "design_fields/answer", "design_fields/record_text", "enrich_answer", "existing",
@@ -251,3 +251,5 @@ def deploy_files(
 # - 2026-12-30 [python-coder]: Ship the rules of a page requirement. (#BO-3500e-3)
 # - 2026-12-30 [python-coder]: Ship enrich_answer, the it-po's answer form. (#DK-900d-2-vi)
 # - 2026-12-31 [python-coder]: Ship build_demands, what no author may write. (#DK-900d-1-vi)
+# - 2026-12-31 [python-coder]: Ship declared_files, which requirement names its files.
+#   (#DK-900d-1-viii)

@@ -146,11 +146,13 @@ def test_it_po_enriches_a_stored_record_with_doc_links_and_null_contracts(
 ):
     # covers: DK-700a-5-x
     # angle: criterion
+    record = real.enriched(ws)
+    record["declared_files"] = [{"path": "config/ac_store_schema.json", "state": "existing"}]
     code, receipt, calls, _ = real.call(
         deployed, ws, st.ITPO, {"handoff": real.handoff(ws, st.BA, [real.BA_RECORD])},
         checks.reply_text(ws, st.ITPO, (
             {"files": [f"{real.BA_ID}.yaml"]},
-            {f"{real.BA_ID}.yaml": real.dumped(real.enriched(ws))})),
+            {f"{real.BA_ID}.yaml": real.dumped(record)})),
         monkeypatch, capsys)
     assert_completed(code, receipt)
     assert any(agent["id"] == "python-coder" for agent in real.sent(calls)["agents"])

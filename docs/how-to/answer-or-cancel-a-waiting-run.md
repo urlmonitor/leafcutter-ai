@@ -58,8 +58,18 @@ An accepted answer continues the same `plan-feature` run by itself. What a gate 
 | Gate | Type |
 |---|---|
 | a stage (mock data, mockup, flow, PO, BA, IT PO) | `approve`, `edit -- <what to change>` or `cancel` |
+| the IT PO stage, when a requirement lacks its files | `edit -- <the files>` (later `redraft -- <the files>`) or `cancel` |
 | the last stage (test design) | `approve -- priority: high` (`critical`, `high`, `medium` or `low`), `edit -- <what to change>` or `cancel` |
 | a request triage found covered | `force` or `cancel` |
+
+When the role that drafted left notes, the question shows them below the files, for example what it
+could not find. A long note is shortened and says so; when there are too many, the question says how
+many are left out. The record of the step in the run folder holds them all.
+
+The technical planner (IT PO) has to name the files each requirement changes. If its answer names
+none, or an existing file that is not there, it is asked once more by itself. If that answer has the
+same fault, the run waits at the IT PO gate and the question says which requirement it is. There is
+no `approve` then: name the files with `edit`, and the planner drafts again.
 
 An answer the run cannot take is refused and nothing is recorded. Correct it and answer again.
 

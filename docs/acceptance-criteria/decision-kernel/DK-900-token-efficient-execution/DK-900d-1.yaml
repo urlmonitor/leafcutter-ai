@@ -139,6 +139,9 @@ amended_by:
   - reason: 'Child DK-900d-1-vi (a requirement that needs a file no author may write is refused) added. The parent stays open: it is done only when all its children are. Criteria unchanged.'
     date: '2026-12-31'
     by: orchestrator
+  - reason: 'Children DK-900d-1-vii (the planner is sent file proposals) and DK-900d-1-viii (a requirement without its files stops at the planner) added. The planner is sent the file proposals on top of the saved artifacts; code makes them from the saved records and files. Criteria unchanged.'
+    date: '2026-12-31'
+    by: smart-bug-resolver
 superseded_by: null
 covered_by:
   - DK-900d-1-i
@@ -147,6 +150,8 @@ covered_by:
   - DK-900d-1-iv
   - DK-900d-1-v
   - DK-900d-1-vi
+  - DK-900d-1-vii
+  - DK-900d-1-viii
 implemented_by: []
 change_target: code
 risk_surface: cost

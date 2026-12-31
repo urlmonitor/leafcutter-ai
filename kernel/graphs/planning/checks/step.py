@@ -107,7 +107,11 @@ def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
         ids = [name.removesuffix(".yaml") for name in proposals]
         update["stage_ids"] = {**state["stage_ids"], stage: ids}
         update["ac_ids"] = list(dict.fromkeys([*_other_ids(state, stage), *ids]))
-    files, before = _trial(env, stage, root, targets, ids)
+    files: dict[str, str | None]
+    if state.get("unsettled"):  # cannot be approved: shown as drafted, nothing is generated
+        files, before = {**targets}, {path: workspace.read_text(root / path) for path in targets}
+    else:
+        files, before = _trial(env, stage, root, targets, ids)
     if stage == routing.FINAL_STAGE:
         # Approving writes to every record of the run, so the gate names each of them.
         for path, text in _stored(state, root, update.get("ac_ids", state["ac_ids"])).items():
@@ -124,6 +128,7 @@ def check(env: RunEnv, state: PlanningState, stage: str) -> dict[str, Any]:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-31 [python-coder]: A draft only a person can complete is not tried out. (#DK-900d-1-viii)
 # - 2026-12-27 [python-coder]: A new draft replaces the stage's earlier ids. (#DK-900d-3)
 # - 2026-12-25 [python-coder]: The check runs in a copy and refuses a stored id. (#DK-900d-1)
 # ====================================================================
