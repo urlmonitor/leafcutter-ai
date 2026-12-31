@@ -1,0 +1,109 @@
+id: DK-900b-1-xvi
+origin_agent: business-analyst
+title: A planted mistake that goes unnoticed a second time is prepared again once,
+  before the tests are asked for a further time
+level: L3
+component: decision-kernel
+components:
+- decision_kernel
+- build_orchestration
+status: active
+priority: medium
+work_status: todo
+req_status: draft
+readiness: draft
+created: '2026-12-31'
+implemented_by: []
+amended_by: []
+superseded_by: null
+risk_surface: internal
+change_target: code
+criteria: 'Given a build run in which the preparer prepared a wrong version by itself,
+  for example one that looks for the text "FOLDER TOO DENSE" where the checked program
+  prints "PRE-EXISTING DENSITY", and the tests were drafted again after that wrong
+  version went unnoticed once, and the same stored wrong version goes unnoticed a
+  second time, and the run has not prepared this wrong version again before,
+
+  When the wrong-version check names this wrong version as unnoticed the second time,
+  and the run would otherwise give the tests back to the test writer a further time,
+
+  Then the run clears the stored form of this one wrong version with the existing
+  reset command for that work and name, before any further request for new tests,
+
+  And the preparer prepares this one wrong version again before the test writer is
+  asked for new tests a further time,
+
+  And the preparer is told the alteration it planted before,
+
+  And the preparer is told that the tests passed with that alteration, so that it
+  does not plant the same thing,
+
+  And the newly prepared wrong version replaces the stored one and is checked like
+  any other wrong version,
+
+  And wrong versions the tests noticed are not cleared and not prepared again,
+
+  And a wrong version whose exact replacement is written in the requirement itself
+  is never prepared again and goes on as today,
+
+  And an unnoticed wrong version is never counted as noticed because of this,
+
+  And this happens at most once per wrong version in a run,
+
+  And when the newly prepared wrong version goes unnoticed too, the run goes on as
+  today,
+
+  And the question to the person says that the wrong version was prepared twice,
+
+  And the question to the person shows both versions, the first one and the new one.'
+depends_on:
+- DK-900b-1
+covered_by: []
+doc_links: []
+assigned_agent: python-coder
+estimated_complexity: S
+test_intent:
+- clause: the run clears the stored form of this one wrong version with the existing
+    reset command for that work and name, before any further request for new tests.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer prepares this one wrong version again before the test writer
+    is asked for new tests a further time.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer is told the alteration it planted before.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the preparer is told that the tests passed with that alteration, so that
+    it does not plant the same thing.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the newly prepared wrong version replaces the stored one and is checked
+    like any other wrong version.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: wrong versions the tests noticed are not cleared and not prepared again.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: a wrong version whose exact replacement is written in the requirement itself
+    is never prepared again and goes on as today.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: an unnoticed wrong version is never counted as noticed because of this.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: this happens at most once per wrong version in a run.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: when the newly prepared wrong version goes unnoticed too, the run goes on
+    as today.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the question to the person says that the wrong version was prepared twice.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+- clause: the question to the person shows both versions, the first one and the new
+    one.
+  needs_test: true
+  reason: The requested requirement has an observable outcome.
+notes: 'Repairs or overlaps: DK-900b-1, DK-900b-1-vii, TQ-500g-1-xvi.'
