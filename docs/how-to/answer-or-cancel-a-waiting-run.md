@@ -4,7 +4,7 @@ description: "Answer a run's question or cancel a waiting run from your own term
 type: how-to
 status: active
 created: 2026-12-25
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 components:
   - decision_kernel
 related_docs:
@@ -155,6 +155,11 @@ still fails after the run's own attempts; every one of these gates takes `retry`
 When a wrong version survives the wrong-version check, the run first gives the tests back to the
 test writer, without asking you. It does so at most three times a run, for all reasons together,
 and only then asks at this gate. The red gate can ask earlier, when the new tests are not red.
+
+The red and the green gate also run the commit's lint check on the Python files the run drafted. A
+finding fails the gate: the author of the file drafts again, within the same number of attempts, and
+a question at that gate names the first finding. If the lint check gives no verdict, the run stops
+with the code `lint_not_checked`; repair what the failure names, then `leafcutter resume <run-id>`.
 
 `cancel` ends the run, removes its own files and releases the claim. A file of the run that you
 changed meanwhile is left in place; in the requirement record only the claim line is set back to
