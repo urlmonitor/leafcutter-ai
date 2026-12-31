@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the instruction texts a Leafcutter install deploys for Claude Code and Codex (skills,
     agent definitions, commands and workflow scripts, and the installed kernel skills),

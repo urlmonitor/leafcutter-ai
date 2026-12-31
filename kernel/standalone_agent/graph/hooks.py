@@ -43,6 +43,8 @@ class HookContext:
     assignment: dict
     output_dir: Path
     candidate: CapabilityResult | None = None
+    proposals: list = field(default_factory=list)
+    """The candidate's private proposed files (empty before the provider call)."""
 
 
 class HookRejection(Exception):  # noqa: N818 - public name pinned by the DK-700f-4 contract
@@ -161,3 +163,11 @@ def resolve_hooks(
     if problems:
         fail_configuration(problems)
     return [hook_id for phase in PHASES for hook_id in kept if registry[hook_id].phase == phase]
+
+
+# ====================================================================
+# DECISION HISTORY
+# ====================================================================
+# - 2026-12-22 12:00 [python-coder]: HookContext carries the private proposals so a lint
+#   hook can stage them. (#DK-700f-5)
+# ====================================================================

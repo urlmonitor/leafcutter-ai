@@ -51,6 +51,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
 
 from _workflow_engine_harness import (  # noqa: E402
     HarnessResult,
+    catch_up_continue_responses,
     resolve_connected_reply,
     run_workflow_under_e2,
     workspace_ensure_from_opened,
@@ -125,6 +126,7 @@ def _full_success_responses(worktree_root: Path, ac_ids: list[str]) -> dict[str,
         },
     }
     responses.update(wrong_version_passing())
+    responses.update(catch_up_continue_responses())  # BO-4500d-6: the shared catch-up before the PR
     return responses
 
 

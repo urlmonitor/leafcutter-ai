@@ -4,7 +4,7 @@ description: "Full text of Amendment 1 (2026-12-22) to ADR-084. It is part of AD
 type: "adr"
 status: "active"
 created: "2026-12-22"
-last_updated: "2026-12-22"
+last_updated: "2026-12-25"
 deciders:
   - BrainCandy
 components:
@@ -29,6 +29,8 @@ related_code:
 > [ADR-084: LangGraph Is Leafcutter's Orchestration Runtime](../../ADR-084-langgraph-is-the-orchestration-runtime.md).
 > It is part of ADR-084, not a separate ADR, and has no ADR number of its own. It adds §9 to
 > ADR-084. ADR-084 §9 points here, and rules 9.1–9.10 below are cited as ADR-084 §9.x.
+> [Amendment 3](amendment-3-input-and-send-back.md) (2026-12-25) changes §9.3, §9.4 and §9.6; its A3.1
+> has the wording in force.
 
 | Field | Value |
 |---|---|

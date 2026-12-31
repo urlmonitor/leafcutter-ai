@@ -107,7 +107,7 @@ it_requirements:
     origin keys of a to-run-later extra), in owed order. A to-run-later extra (TQ-500g-2-ii) follows the
     same three triggers.
   - >-
-    Deterministic: the same owed list, pin file and code give byte-identical list output and plan.json.
+    Deterministic: the same owed list, pin file and code give byte-identical list output and plan.json, apart from the round's reply file path (TQ-500g-1-xxii).
     The plan reads only the pin file, the AC store (through the shared reader) and the files the pinned
     replacements name; it never scans the repository. 50 owed names are planned within 1 s on a typical
     work when no pytest run is needed.

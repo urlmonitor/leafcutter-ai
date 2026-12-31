@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RunInput illustrative mock-record design",
+  "description": "Transcribed from docs/product-truth/mock-data/leafcutter/run-feedback.mock.json entities.RunInput (field descriptions and stored records, v4). Design only: no run command answer or run record with this shape exists. Reason codes are proposed unless an acceptance criterion names one. Rules between fields are the dataset's invariants and are not checked here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "string: ri-NN"
+    },
+    "run_id": {
+      "type": "string",
+      "description": "RunFeedbackView.id"
+    },
+    "text": {
+      "type": "string",
+      "description": "string: word for word as given"
+    },
+    "given_by": {
+      "type": "string",
+      "enum": [
+        "person",
+        "agent"
+      ],
+      "description": "enum: person | agent"
+    },
+    "role_or_name": {
+      "type": "string",
+      "description": "string: display name, never proof of a person"
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "atlas",
+        "terminal",
+        "session",
+        "host_node"
+      ],
+      "description": "enum: atlas | terminal | session | host_node: as verified by the runner (ADR-085 3.2)"
+    },
+    "given_at": {
+      "type": "string",
+      "description": "ISO-8601 UTC"
+    },
+    "during_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: where the run was; null after its end"
+    },
+    "for_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: a chosen later step; null = the next agent step"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "used",
+        "not_used",
+        "refused"
+      ],
+      "description": "enum: waiting | used | not_used (the run ended first) | refused"
+    },
+    "used_by_step_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: the step that started with it"
+    },
+    "used_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ISO-8601 UTC | null: start of that step"
+    },
+    "order_in_step": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: 1..n when several inputs reach one step, in the order given"
+    },
+    "tokens": {
+      "type": "integer",
+      "description": "integer: size of the text; 0 when refused"
+    },
+    "step_start_tokens": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "integer | null: everything the step started with, or would have started with"
+    },
+    "allowance_tokens": {
+      "type": "integer",
+      "description": "integer: the step's allowance (DK-900b-2)"
+    },
+    "counts_as_approval": {
+      "type": "boolean",
+      "const": false,
+      "description": "boolean: always false; an input never answers a question"
+    },
+    "reason_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: PROPOSED codes, except where an AC names one"
+    },
+    "detail": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "string | null: plain words"
+    }
+  },
+  "required": [
+    "id",
+    "run_id",
+    "text",
+    "given_by",
+    "role_or_name",
+    "channel",
+    "given_at",
+    "during_step_id",
+    "for_step_id",
+    "state",
+    "used_by_step_id",
+    "used_at",
+    "order_in_step",
+    "tokens",
+    "step_start_tokens",
+    "allowance_tokens",
+    "counts_as_approval",
+    "reason_code",
+    "detail"
+  ]
+}

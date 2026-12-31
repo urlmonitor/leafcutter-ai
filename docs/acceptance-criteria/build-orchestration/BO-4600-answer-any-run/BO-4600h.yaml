@@ -1,0 +1,77 @@
+id: BO-4600h
+title: "Stage 2: Work through your waiting questions one after the other"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: draft
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  All open questions in one place, the most important first.
+
+  Each question comes with what led up to it, so you can decide without searching for the
+  background. Once your answer is confirmed, the next question opens by itself; if an
+  answer cannot be accepted, you stay where you are and learn why. When nothing is waiting
+  for you, it says so.
+depends_on:
+  - BO-4600
+  - BO-4600a
+  - BO-4600b
+  - BO-4600f
+  - BO-4600g
+  - DK-900a-3
+  - DK-900e-2
+  - DK-900f-5
+  - DK-1000c-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-hub-item.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-1
+  - BO-4600h-2
+  - BO-4600h-3
+  - BO-4600h-4
+  - BO-4600h-5
+implemented_by: []
+documentation_triggers: []
+documentation_rationale: "The Stage 2 how-to under BO-4600i covers working through the questions, up to approving a pull request; a second guide would repeat it."
+change_target:
+  - code
+  - ui
+risk_surface: contract_boundary
+notes: |
+  FOR BA/IT-PO
+
+  STAGE: 2 of the Atlas work dashboard. SOURCE: user decisions 2026-12-22 and 2026-12-23
+  (split of the approved drafts over new parents).
+
+  BOUNDARY. BO-4600a-2, a-3 and a-4 own how one question is shown (full text, files, only
+  the answers it offers); BO-4600b-1 owns that an answer is taken and confirmed. This L1
+  owns the one list across all runs, its order, the context beside the question and moving
+  on to the next one. Only questions a run itself asks are listed: nothing is read from
+  git or GitHub, and there is no second waiting list.
+
+  Where this install cannot take the answer in Atlas, the question is shown in full with
+  the terminal command (DK-1000c-1-i).
+
+  DEPENDS ON BO-4600f for the priority the order uses, and on BO-4600g for the link to the
+  step where the run waits.

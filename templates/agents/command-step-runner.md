@@ -59,6 +59,11 @@ inputs:
   name: target
   required: true
   type: object
+- description: The timeout to give the Bash call, in milliseconds, for a command
+    that takes longer than the Bash default
+  name: bash_timeout_ms
+  required: false
+  type: integer
 outputs:
 - description: Either a result {command, workspace, exit_status, stdout, stderr}
     or a decline {declined, step, agent, reason} with no exit_status key
@@ -128,6 +133,8 @@ statement is part of the request, not something you verify independently.
 2. Run exactly that one `command`, exactly once, inside `target.workspace` —
    `cd` into it, or use `git -C <workspace>` where the command is a git
    subcommand — regardless of the directory you were started in.
+   When the request carries `bash_timeout_ms`, pass that number as the `timeout`
+   of the Bash call; without it a command is stopped after 120 seconds.
 3. Capture the command's exit status, standard output, and standard error
    exactly as it produced them.
 4. Reply with exactly one JSON value (see Reply Contract, below). Nothing

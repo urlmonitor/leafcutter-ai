@@ -1,0 +1,242 @@
+id: BO-4900a-4
+title: Without a move, work stands by priority and age, critical work goes to the front, and started work keeps its place
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the person has placed entry B at place 1, and nobody has placed the entries X with priority medium started 2026-12-20, Y with priority high started 2026-12-22 and Z with priority high started 2026-12-21,
+  When any caller asks for the project order,
+  Then B stands at place 1,
+  And the unplaced entries follow as Z at place 2, Y at place 3 and X at place 4: highest priority first (critical, high, medium, low),
+  And within one priority the earlier start first, which is the rule of the existing run list,
+  And a not-started planned entry that has no priority is placed behind the entries with a priority and ordered by the time it was added,
+  And work that is critical, whether it is new or becomes critical later, goes to the front by itself, in front of placed entries too and behind the critical entries that already stand at the front,
+  And a critical entry that the person has moved since it became critical stays at the place the person gave it,
+  And when planned work starts, its run takes over the place and the age of the planned entry.
+depends_on:
+  - BO-4900a-1
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-1.yaml
+    relationship: related
+    status: exists
+    relevance: Creates the stored order.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4600-answer-any-run/BO-4600f-2.yaml
+    relationship: related
+    status: exists
+    relevance: The rule for priority and age, used here unchanged.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/stored_order.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: tests/kernel/integration/run_list/test_bo_4900a_4_unplaced.py
+    state: to_be_created
+it_requirements:
+  - 'stored_order.py is created by BO-4900a-1 and extended here; it is marked to_be_created only because it does not exist
+    yet when this record is stored. New product code: about 70 lines there and one argument in run_control.py.'
+  - 'Critical work: jumping are the entries whose priority is critical and whose stored place does not say "critical": true.
+    Take them out of the order, put them in order with priority.ordered, and put them back directly behind the leading entries
+    of the rest that are critical. "critical" in a stored place means: the entry was already critical when this place was
+    stored (BO-4900a-3 writes it), so the place is the newer decision and holds. "high" never jumps.'
+  - 'A started planned entry: of the unfinished runs that make it count as started (rule of BO-4900a-1) the one created first
+    stands for it. Its id takes the place of planned-N wherever run_order.json names planned-N, in one helper that later records
+    use for links too, and for the order its age is the added_at of the entry. When no such run is unfinished, the entry and
+    its place are gone. started_at in the answer stays the real one.'
+  - 'Without critical work the order is the placed entries, then the unplaced ones. The unplaced queued runs and the unplaced
+    planned work are now put in order together by priority.ordered, the one order function; no second ranking is written.
+    A planned entry is handed over as {run_id: its id, priority, started_at: its added_at}. priority.py stays as it is.'
+  - 'The priority of a planned entry is the stored priority of the requirement it names, read from committed content of the
+    main line with CriteriaReader(project): source(None, []), then read({source: ids}).found. One reader for all planned entries,
+    and none at all when no planned entry names one; placed ones are read too, because they can become critical. No requirement,
+    no such file, or a repository that cannot be read (CriteriaUnreadable): priority None, logged, never an error.'
+  - run_control.list_runs hands listing the project folder it already gives to priority.arranged. Each entry of planned in
+    the answer of list also gets priority.
+  - 'Listing stores nothing: neither the place of critical work nor the run that took over a place is written; the next move
+    does that.'
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+test_intent:
+  - clause: B stands at place 1
+    needs_test: true
+    reason: If the rule came before the places, the decision of the person would have no effect.
+  - clause: 'the unplaced entries follow as Z at place 2, Y at place 3 and X at place 4: highest priority first (critical,
+      high, medium, low)'
+    needs_test: true
+    reason: A planned entry with a wrong rank still looks like an order.
+  - clause: within one priority the earlier start first, which is the rule of the existing run list
+    needs_test: true
+    reason: A reversed comparison of times would put the newest first.
+  - clause: a not-started planned entry that has no priority is placed behind the entries with a priority and ordered by the
+      time it was added
+    needs_test: true
+    reason: A missing priority breaks a plain comparison or lands at the top.
+  - clause: work that is critical, whether it is new or becomes critical later, goes to the front by itself, in front of placed
+      entries too and behind the critical entries that already stand at the front
+    needs_test: true
+    reason: Placed entries would otherwise hold up what the person called critical.
+  - clause: a critical entry that the person has moved since it became critical stays at the place the person gave it
+    needs_test: true
+    reason: If critical always won, the person could never put a critical entry further back.
+  - clause: when planned work starts, its run takes over the place and the age of the planned entry
+    needs_test: true
+    reason: A run that starts at the end would lose the place the person gave to the work.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4900a-1
+    contract: stored_order.listing and the form of run_order.json.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Overlap: BO-4600f-2 (today's rule).
+  The first four tests have planned work with a requirement in them on purpose: with runs alone the order is already right after BO-4900a-1, and such a test would not fail before the change.
+  Critical comes only from the stored priority of a requirement: for a run as its own branch has it (BO-4600f-2), for planned work as the main line has it. A planning request without a requirement cannot be critical; the person moves it to place 1.
+  Known limit: an entry that was critical when it got its place, is made less important and then critical again jumps only after its place was stored anew.
+test_spec:
+  - name: test_a_placed_entry_stands_before_a_more_important_planned_one
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file test_bo_4900a_4_unplaced.py, used by all entries; make_install and ok of tests.kernel.run_list_support,
+      make_repo and write_ranked of tests.kernel.run_priority_support; monkeypatch.delenv(name, raising=False) for both names
+      in run_control.HOST_CLI_MARKERS, because the tests may themselves run inside an agent session. A helper writes run_order.json
+      into the log root in the form BO-4900a-1 lays down (schema_version, planned, placed, proposals, links), with fixed added_at
+      times. Every run and every planned entry names a requirement of its own, because a later run for the same requirement
+      would end the planned entry. make_repo with {"UXP-1-1": "low", "UXP-1-2": "high", "UXP-1-3": "medium"}. B is a run for
+      UXP-1-1 and stands in placed; planned-1 names UXP-1-2; X is a run for UXP-1-3. Assert: order reads B, planned-1, X.'
+    proves_clause: B stands at place 1
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - put the placed entries through the priority rule as well
+  - name: test_runs_and_planned_work_are_ranked_together_by_priority
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Same file. B is placed; X is a run with a medium requirement, started 2026-12-20; Y is planned-1 with a
+      high one, added 2026-12-22; Z is a run with a high one, started 2026-12-21. Assert: order reads B, Z, Y, X at the places
+      1 to 4, and list gives the same places in runs and planned.'
+    proves_clause: 'the unplaced entries follow as Z at place 2, Y at place 3 and X at place 4: highest priority first (critical,
+      high, medium, low)'
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - rank all runs before all planned work
+  - name: test_within_one_priority_the_earlier_one_comes_first
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file, all requirements high, nothing placed: a run started 2026-12-22, planned-1 added 2026-12-21,
+      a run started 2026-12-20, planned-2 added 2026-12-19. Assert: order reads planned-2, the run of the 20th, planned-1,
+      the run of the 22nd.'
+    proves_clause: within one priority the earlier start first, which is the rule of the existing run list
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - order planned work by its number and not by the time it was added
+  - name: test_planned_work_without_a_priority_comes_last_by_time_added
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file: planned-1 without a requirement, added 2026-12-20; planned-2 naming UXP-9-9, which does not exist,
+      added 2026-12-19; planned-3 naming a low requirement, added 2026-12-23; a run with a medium one. Assert: order reads
+      the run, planned-3, planned-2, planned-1.'
+    proves_clause: a not-started planned entry that has no priority is placed behind the entries with a priority and ordered
+      by the time it was added
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - treat a missing priority as medium
+  - name: test_critical_work_goes_in_front_of_placed_entries
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. Runs A (medium) and B (low) stand in placed in this order, both by_person true and critical false;
+      C is a run with a critical requirement started 2026-12-22, planned-1 names a critical one, added 2026-12-21; H is an
+      unplaced run with a high one. Assert: order reads planned-1, C, A, B, H. Then the requirement of B is committed as critical
+      and refs/remotes/origin/main is set to HEAD, B having started 2026-12-23: order reads planned-1, C, B, A, H.'
+    proves_clause: work that is critical, whether it is new or becomes critical later, goes to the front by itself, in front
+      of placed entries too and behind the critical entries that already stand at the front
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - put critical work behind the placed entries
+      - let high priority jump to the front too
+  - name: test_a_moved_critical_entry_keeps_its_place
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. placed is A (low, critical false), C (critical requirement, critical true, by_person true), B
+      (low, critical false). Assert: order reads A, C, B. A new critical run D then stands in front of A, and C stays behind
+      A: D, A, C, B.'
+    proves_clause: a critical entry that the person has moved since it became critical stays at the place the person gave
+      it
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - move a critical entry to the front again after the person moved it back
+  - name: test_the_run_of_planned_work_takes_over_its_place
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. Runs A and B and planned-1 (requirement UXP-1-4, added 2026-12-19) between them in placed: A,
+      planned-1, B. write_run gr-build-00000009 with subject_ids ["UXP-1-4"], ac_ids ["UXP-1-4"] and created_at 2026-12-25.
+      Assert: order reads A, gr-build-00000009, B, and planned-1 is not in it; run_order.json has the same bytes as before.
+      Second part, nothing placed: planned-2 without a requirement, title "Import", added 2026-12-19, and planned-3, title
+      "Export", added 2026-12-20; a run gr-plan-00000003 with subject "Import", ac_ids [] and created_at 2026-12-26 stands
+      before planned-3.'
+    proves_clause: when planned work starts, its run takes over the place and the age of the planned entry
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - put the run of planned work at the end of the order
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/run_control.py
+  - kernel/graphs/run_list/criteria.py
+  - kernel/graphs/run_list/priority.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+file_findings:
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: list_runs already works out the project folder for priority.arranged.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/run_control.py

@@ -14,7 +14,9 @@ criteria: |
   When a ticket is completed and merged into main,
   Then the source AC's work_status is automatically set to done,
   And the AC scanner never re-proposes work that has already been built,
-  And the system is fully automated via a post-merge hook requiring no manual intervention.
+  And nobody has to look for finished records by hand: a post-merge hook handles the source ACs
+    of completed tickets, the build routes close a finished parent AC in the same commit as its
+    last child, and a check names every closable parent that another route left open.
 depends_on: []
 doc_links:
   - docs/architecture/agent_delivery_workflows.md
@@ -24,9 +26,19 @@ delivers_to: null
 expects_from: null
 origin_agent: business-analyst-v3
 created: 2026-06-05
-amended_by: []
+amended_by:
+- action: amended
+  agent: product-owner
+  date: '2026-12-23'
+  reason: >-
+    User decision 2026-12-23: finished parents are closed in BOTH places, by the build
+    routes (fast lane and finalize-feature) in the same commit as the last child, and
+    through a check that names every closable parent another route left open; not by a
+    post-merge hook, which only changes the local checkout. The criteria sentence that
+    claimed full automation via a post-merge hook was reworded to fit, and the new L1
+    ACD-600c was added to covered_by.
 superseded_by: null
-covered_by: [ACD-600a, ACD-600b]
+covered_by: [ACD-600a, ACD-600b, ACD-600c]
 implemented_by: []
 change_target: code
 risk_surface: contract_boundary

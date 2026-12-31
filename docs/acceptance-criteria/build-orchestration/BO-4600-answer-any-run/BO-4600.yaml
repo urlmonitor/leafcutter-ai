@@ -21,6 +21,10 @@ criteria: |
   the cause, the work picks up at that step without repeating anything already
   finished. It refuses to carry on only when the steps of the work itself have changed
   since it began, and then it tells you so and changes nothing.
+
+  You see at a glance how all your work stands, most important first, and can look inside
+  any of it. You can work through the waiting questions one after the other, and work that
+  ends in a change for you to approve asks you there before it is merged.
 depends_on:
   - DK-900e
   - DK-900f
@@ -45,11 +49,22 @@ amended_by:
   date: '2026-12-22'
   by: product-owner
   directed_by: user
+- reason: 'criteria extended and four L1s added for Stages 1 and 2 of the Atlas work
+    dashboard: BO-4600f (the run list at a glance), BO-4600g (look inside one run),
+    BO-4600h (work through the waiting questions) and BO-4600i (approve a pull request as
+    a question the run asks). Stage 3 is its own goal, BO-4700.'
+  date: '2026-12-23'
+  by: product-owner
+  directed_by: user
 superseded_by: null
 covered_by:
   - BO-4600a
   - BO-4600b
   - BO-4600e
+  - BO-4600f
+  - BO-4600g
+  - BO-4600h
+  - BO-4600i
 implemented_by: []
 change_target:
   - code
@@ -75,6 +90,13 @@ notes: |
        cancel / continue endpoints, pairing cookie, loopback binding)
     e  a failed step restarts safely (ADR-084 §9 mechanics: NodeFailure, attempt
        folders, route fingerprint)
+    f  Stage 1: the run list at a glance (name, progress, waiting line, workspaces,
+       priority and order; added 2026-12-23)
+    g  Stage 1: look inside one run, down to a nested step (added 2026-12-23)
+    h  Stage 2: work through the waiting questions of all runs (added 2026-12-23)
+    i  Stage 2: approve a pull request as a question the run asks (added 2026-12-23)
+  Stage 3 (cost, pause, archive, priority preview, workflow catalogue) is BO-4700. With
+  seven L1s this goal is at its child limit.
 
   RETIRED L1s (decision 32, applied 2026-12-22). BO-4600c ("only your own answer
   counts") and BO-4600d ("a stale or duplicate answer changes nothing and tells you

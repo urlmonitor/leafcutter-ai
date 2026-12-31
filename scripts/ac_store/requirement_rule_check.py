@@ -53,9 +53,10 @@ HOW A RULE FAMILY REGISTERS (read this before adding one):
      the PARENT): field in {covered_by, components, readiness}; how is ("set", value)
      or ("append", item). The orchestrator hands it to `_rc_edit.apply_edit`; a refused
      or unprovable write becomes a `failed` finding. A family that raises becomes a
-     `failed` finding for that record and family; the run continues.
+     `failed` finding for that record and family, with detail kind `check-error`; the run continues.
 
 DECISION HISTORY:
+  - 2026-12-30 [python-coder/DK-900d-2-iv]: a crashed family is marked check-error.
   - 2026-10-22 [python-coder/EPIC-RightJobRightAgentFollowUps mypy]: typed the empty no-before-state
     accumulators; `_unrepaired` moved verbatim to _rc_report.unrepaired to pay the size ratchet.
   - 2026-10-21 [python-coder/ACD-2500a-2-vi, -vii, -viii]: Registered `_rc_protected_fields`;
@@ -105,6 +106,7 @@ from _rc_records import (
     unreachable_id_findings,
 )
 from _rc_report import (
+    CHECK_ERROR,
     DISPOSITION_FAILED,
     FAMILY_READINESS,
     FAMILY_RECORD_READABLE,
@@ -242,11 +244,11 @@ def _call_family(ctx: Context, family: Any, record: Record) -> list[Finding]:
     except Exception as exc:  # noqa: BLE001 - fail closed: a raising family must not skip or abort the run
         logger.warning("rule family %r raised on %s: %s", name, record.file, exc)
         message = f"rule family {name!r} raised {type(exc).__name__}: {exc}"
-        return [Finding.for_record(record, name, DISPOSITION_FAILED, message, subject="exception")]
+        return [Finding.for_record(record, name, DISPOSITION_FAILED, message, subject="exception", detail=CHECK_ERROR)]
     for item in produced:
         if not isinstance(item, Finding):
             message = f"rule family {name!r} returned {type(item).__name__}, not a Finding"
-            return [Finding.for_record(record, name, DISPOSITION_FAILED, message, subject="bad-return")]
+            return [Finding.for_record(record, name, DISPOSITION_FAILED, message, subject="bad-return", detail=CHECK_ERROR)]
     return produced
 
 
@@ -276,6 +278,7 @@ def _apply_repairs(ctx: Context, findings: list[Finding]) -> tuple[list[Finding]
         except (ProtectedFieldError, EditError, OSError, yaml.YAMLError) as exc:
             logger.warning("repair of %s in %s refused: %s", field, finding.file, exc)
             failures.append(replace(finding, disposition=DISPOSITION_FAILED, repair=None,
+                                    detail=CHECK_ERROR if isinstance(exc, OSError) else finding.detail,
                                     message=f"repair of {field!r} was not applied: {exc}"))
             continue
         if changed:

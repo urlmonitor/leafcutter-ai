@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker locate answer illustrative design",
+  "description": "Transcribed from the locate answers in docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2): the ok answer (a ready workspace, found by kind and slug or, PROPOSED, by a recorded id with matched_id) and the NOT_FOUND, INCOMPLETE and HALF_CLEARED refusals. The --id lookup and matched_id are proposed, not emitted by any code today. Two workspaces recording the same id are refused with the existing AMBIGUOUS_LINE answer and its candidates list (source-reviewed in templates/scripts/worktree_admin.py, today emitted for locate --branch), naming both paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "locate"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "remnant_path": {
+      "type": "string"
+    },
+    "marker_state": {
+      "type": "string"
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Source-reviewed: on an AMBIGUOUS_LINE refusal, the paths of every workspace that answers (emitted today by locate --branch in templates/scripts/worktree_admin.py); reused for locate --id when two workspaces record the same id (decided 2026-12-22)"
+    },
+    "matched_id": {
+      "type": "string",
+      "description": "PROPOSED: the recorded id that matched a locate --id request"
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "workspace_path_posix": {
+      "type": "string"
+    },
+    "worktree_path": {
+      "type": "string"
+    },
+    "marker": {
+      "type": "object"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "workspace_action": {
+      "type": "string",
+      "enum": [
+        "located"
+      ]
+    },
+    "line_of_work": {
+      "type": "string"
+    },
+    "created": {
+      "type": "boolean"
+    },
+    "fetch": {
+      "type": "string",
+      "enum": [
+        "skipped"
+      ]
+    },
+    "origin_main_commit": {
+      "type": "string"
+    },
+    "base_matches_origin_main": {
+      "type": "boolean"
+    },
+    "repo_root": {
+      "type": "string"
+    },
+    "repo_root_posix": {
+      "type": "string"
+    },
+    "layout": {
+      "type": "string"
+    }
+  }
+}

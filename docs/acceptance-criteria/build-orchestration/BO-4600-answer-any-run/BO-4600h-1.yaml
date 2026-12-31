@@ -1,0 +1,130 @@
+id: BO-4600h-1
+title: "Stage 2: The run command gives the open questions of all runs as one ordered list, most important and then oldest first"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given exactly these questions are open at 2026-12-22 08:45:
+      pf-20261222-4d1a (priority high) asks since 07:58 how to go on after a partial result,
+      run-3e91d07a5c2b48f1 (no priority) asks since 08:31 for a ranked choice,
+      human-work-hub-20261222 (no priority) asks since 08:38 for a review of its mock data,
+  And pf-20261222-7e20 is failed and restartable and asks nothing,
+  And wf_f8df284d-7cc is completed, its pull request is open on GitHub, and it asks nothing,
+  When an agent session, the Atlas screen and a terminal each ask for the open questions,
+  Then each receives exactly the first three, in that order: the highest priority first, within one
+    priority the oldest question first, and questions of runs without a priority last,
+  And each names its run, a title, the kind of question, its place and its age: 46, 14 and 7 minutes,
+  And neither pf-20261222-7e20 nor wf_f8df284d-7cc is in the list, because no run asked,
+  And nothing is read from git or GitHub to make the list.
+depends_on:
+  - BO-4600h
+  - DK-900e-2
+  - DK-1000c-1
+  - BO-4600f-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node open-hub-inbox."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/open_questions.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - Which questions exist, their title, kind and age come from the run-store files only; the priority is the one
+    the run list gives (BO-4600f-2).
+  - An open pause made by a person is not a question and is not listed.
+  - The age is given in whole minutes, rounded down, and measured from the time the question was recorded.
+  - A run whose questions cannot be read is named as unreadable beside the list, so an incomplete list never looks
+    complete.
+test_intent:
+  - clause: 'each receives exactly the first three, in that order: the highest priority first, within one priority
+      the oldest question first, and questions of runs without a priority last'
+    needs_test: true
+    reason: The order combines priority, age and missing priority, and one wrong key puts the wrong question first.
+  - clause: 'each names its run, a title, the kind of question, its place and its age: 46, 14 and 7 minutes'
+    needs_test: true
+    reason: Each field comes from the question or its run, and a wrong age or title misleads the person.
+  - clause: neither pf-20261222-7e20 nor wf_f8df284d-7cc is in the list, because no run asked
+    needs_test: true
+    reason: A failed run or an open pull request in the list would claim a question nobody asked.
+  - clause: nothing is read from git or GitHub to make the list
+    needs_test: true
+    reason: Asking git or GitHub for questions would bring back guesses about what is open.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4600h-3
+    contract: 'questions[{interaction_id, run_id, run_name, title, kind: decide|approve|failure, priority critical|high|medium|low|null,
+      queue_position: int, age_minutes: int}] in display order; [] = nothing is open; unreadable runs are named
+      separately.'
+expects_from:
+  - ac_id: DK-1000c-1
+    contract: Decision runs in the same list as every other run, each with its waiting question (interaction id,
+      text, time it was asked).
+  - ac_id: BO-4600f-2
+    contract: 'Per run: priority critical|high|medium|low|null with priority_status set|none|unknown; null sorts
+      last.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4600h-1-i
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 2 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New: the order, the place, the title and the age. The questions themselves are DK-900e-2's and
+    DK-1000c-1's; this is a view of that one list, not a second waiting list.
+  - The approval of a pull request appears here only when the run asks it (BO-4600i-1).
+  IT-PO (2026-12-23):
+  - "Nothing is read from git" is taken to mean that no question comes from git or GitHub; the
+    priority still comes from the run list, which reads the criteria on the branch (BO-4600f-2).
+  - The title is the title the question carries, otherwise the first line of its text.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: open-hub-inbox
+    node_kind: step
+    flow_kind: user
+    screen: work-hub-item
+    mock_data: leafcutter/work-hub
+    entities:
+      - HumanItem
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

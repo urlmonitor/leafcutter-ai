@@ -29,8 +29,15 @@ from kernel.contracts.enums import RunStatus
 from kernel.contracts.interaction import InteractionSubmission
 from kernel.contracts.run import CapabilityGap, RunEnvelope
 from kernel.contracts.task import Actor, TaskInput
-from kernel.interaction import SubmissionRejected, submit_interaction
-from kernel.persistence.base import RunAlreadyExists, RunRecord
+from kernel.graphs.record_fields import (
+    DECISION,
+    end_reason,
+    run_name,
+    runner_change,
+    started_change,
+)
+from kernel.interaction import SubmissionRejected, pending_packet, submit_interaction
+from kernel.persistence.base import Channel, RunAlreadyExists, RunRecord
 from kernel.registry.adapter import RegistryCompatibilityError, verify_pinned
 from kernel.scheduler import flush_events, initial_state
 from kernel.scheduler.state import KernelState
@@ -92,7 +99,8 @@ class RunService(Protocol):
             RunNotFound: Unknown run id.
         """
 
-    async def cancel_run(self, run_id: str, actor: Actor) -> RunEnvelope:
+    async def cancel_run(self, run_id: str, actor: Actor, *,
+                         channel: Channel | None = None) -> RunEnvelope:
         """Cancel the run (idempotent) and return the cancelled envelope.
 
         Raises:
@@ -141,7 +149,10 @@ class KernelService:
         self._require_jev()
         run_id = run_id or new_id("run")
         record = RunRecord(run_id=run_id, root_task_id="pending",
-                           registry_hash=env.snapshot.content_hash)
+                           registry_hash=env.snapshot.content_hash,
+                           name=run_name(task_input.goal), run_kind=DECISION)
+        record = record.model_copy(update={
+            "last_status_change": started_change(record.created_at)})
         try:
             env.run_store.create_run(record)
         except RunAlreadyExists as exc:
@@ -189,7 +200,8 @@ class KernelService:
             values = await session.values()
         return self._finish(session, values, [], persist=False)
 
-    async def cancel_run(self, run_id: str, actor: Actor) -> RunEnvelope:
+    async def cancel_run(self, run_id: str, actor: Actor, *,
+                         channel: Channel | None = None) -> RunEnvelope:
         """Cancel the run: the first actor wins, repeats change nothing, finished runs stay so.
 
         run.json is written with a compare-and-update (a stale writer can never lose the
@@ -203,7 +215,8 @@ class KernelService:
             values = await session.values()
             if effective_status(record, values) not in TERMINAL:
                 now = utc_now()
-                _, won = commit_cancel(env.run_store, run_id, actor.id, now)
+                _, won = commit_cancel(
+                    env.run_store, run_id, actor.id, now, channel, actor.kind)
                 if won:
                     append_service_event(env.run_store, run_id, "run.cancelled", now,
                                          f"cancelled by {actor.id}", actor_id=actor.id)
@@ -255,7 +268,7 @@ class KernelService:
         except RegistryCompatibilityError as exc:
             raise RegistryChanged(pinned.content_hash, self._env.snapshot.content_hash) from exc
 
-    def _persist(self, session: Session, values: Values, blocked: bool) -> RunRecord:
+    def _persist(self, session: Session, values: Values, diagnostics: list[str]) -> RunRecord:
         """Write run.json from a fresh read with a compare-and-update, retrying when stale.
 
         The record is re-read on every attempt, so a cancellation committed while the graph ran
@@ -266,7 +279,12 @@ class KernelService:
         try:
             for _ in range(MAX_PERSIST_ATTEMPTS):
                 current = store.get_run(session.run_id)
-                record = self._updated_record(current, session, values, blocked)
+                record = self._updated_record(current, session, values, bool(diagnostics))
+                events = store.read_events(session.run_id)
+                record = record.model_copy(update={"end_reason": end_reason(
+                    record.status, values.get("outcome"), diagnostics, events)})
+                record = record.model_copy(update={"last_status_change": runner_change(
+                    current, record, pending_packet(values), values.get("outcome"), events)})
                 if compare_and_write(store, record, current.state_revision):
                     return record
         except OSError:
@@ -281,7 +299,7 @@ class KernelService:
         record = env.run_store.get_run(session.run_id)
         if persist and values:
             flush_events(env.run_store, cast(KernelState, values))
-            record = self._persist(session, values, bool(diagnostics))
+            record = self._persist(session, values, diagnostics)
         return build_envelope(record, values, trace=session.trace,
                               observability=session.observability, diagnostics=diagnostics,
                               observability_reason=session.observability_reason,
@@ -327,6 +345,10 @@ class KernelService:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 [python-coder]: Every status write carries who changed the state last, when and
+#   why; cancel_run takes the channel. (#BO-4600g-2)
+# - 2026-12-24 [python-coder]: A run records its name and run kind at start and why it failed
+#   with every status write. (#DK-900e-2-iv)
 # - 2026-10-01 [python-coder]: The envelope gets the session's degraded reason. (#KernelV01/C)
 # - 2026-10-01 22:00 [python-coder]: The envelope is built with the gap store's aggregates so its
 #   gaps agree with `list_gaps` (first sighting, occurrences). (#KernelBootstrapV0/INTENT)

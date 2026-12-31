@@ -4,7 +4,7 @@ description: "Routes move from the E2 workflow engine to LangGraph one at a time
 type: "adr"
 status: "active"
 created: "2026-12-21"
-last_updated: "2026-12-21"
+last_updated: "2026-12-28"
 deciders:
   - BrainCandy
 components:
@@ -263,6 +263,34 @@ Recommended shape, not authored here:
   (c) finalize graph; (d) AC-driven build graph, stages A-D (§2.2), with the retirement of the three ticket
   build routes (§6.3); (e) quick-fix graph.
   Each route L1 MUST carry §5 as explicit criteria and §8 as its retirement criterion.
+
+## Amendment 1 (2026-12-28): the build run admits producers before stages C and D
+
+Decided by BrainCandy. It applies to the LangGraph build run (`leafcutter run build-feature`) only.
+No JS route changes, and the fast lane keeps its own roster.
+
+1.1 The build run MAY admit producers chosen by `assigned_agent` before fast-lane-ship is cut over
+(an exception to the tier 4 order in §2 and to stage C in §2.2).
+
+1.2 The producers are one closed list held by the build run: `python-coder`, `frontend-coder`,
+`how-to-author`, `reference-author`, and `documentation-expert`, which the run resolves to the
+how-to or reference author by the folder of the declared page. A producer is used only once it is
+switched on in that list. A requirement naming any other agent, naming none, or naming a producer
+that is not switched on MUST be refused by name before anything is claimed or paid for. The run
+MUST NOT fall back to `python-coder`. `sql-coder` and prompt producers are not admitted.
+
+1.3 One requirement has one producer. Work that needs code and a page is two requirements and two
+runs, the code first.
+
+1.4 A documentation page MAY be built before stage D and without the per-AC deliverable checklist
+(phase_acbuild_2a). It needs `test_required: false` with a `test_rationale`, and exactly one declared
+page under `docs/how-to/` or `docs/reference/`. Instead of tests, a script reads the run's own change
+and checks that the page changed, has content beyond headings and template text, that its relative
+links resolve and that a page or requirement a person maintains leads to it (a generated index does
+not count). The existing reviewer then judges the change against the criteria.
+
+1.5 This does not finish stage D. The stored proof receipt (BO-3500c-1) is not written, so BO-3500c
+stays open. Diagrams, ADRs, prompts and every other non-code deliverable are still refused by name.
 
 ## Consequences
 

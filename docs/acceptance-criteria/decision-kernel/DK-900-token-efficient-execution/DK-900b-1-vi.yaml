@@ -1,0 +1,83 @@
+id: DK-900b-1-vi
+title: "A build run gives the wrong-version step four hours overall and waits longer than the step itself"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a build run whose wrong-version step has many wrong versions to run, so that together
+    they need more than 3600 seconds although none of them hangs,
+  When the build run calls the wrong-version step,
+  Then it gives the step an overall limit of 14400 seconds,
+  And it waits 14700 seconds for the step's answer, which is longer than the step's own limit,
+  And a single hanging version is still ended by its own limit and named,
+  And every other script the build run calls keeps its 3900 second limit and is given no overall
+    limit,
+  And the bug symptom ("The build run gr-build-82037438 stopped with wrong_version_gate_failed: the gate answered outcome timed_out with limit_seconds 3600 at wrong version 10 of 12. No version was hanging; there were simply many of them. Expected: a build run gives the wrong-version step four hours overall and waits longer than the step itself; a single hanging version is still ended by its own limit and named; every other script keeps its 3900 s limit.") must not occur
+depends_on:
+  - DK-900b-1
+doc_links:
+  - path: docs/acceptance-criteria/testing-quality/TQ-500-checks-that-can-fail/TQ-500g-1-xxiv.yaml
+    relationship: related
+    status: exists
+    relevance: >-
+      Owns the gate's overall limit, its default of 3600 seconds, the limit per wrong version
+      and the rule that the waiting step waits longer than the gate; none of these change here.
+assigned_agent: python-coder
+estimated_complexity: XS
+origin_agent: BrainCandy
+created: '2026-12-29'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by:
+  - tests/kernel/integration/build_run/time_limit/test_dk_900b_1_vi_wrong_version_time.py
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Authored by /quick-fix. Root cause: The build run calls wrong_version_gate.py finish without --limit-seconds, so the gate's default of 3600 s covers all wrong versions together (a limit per version already exists, TQ-500g-1-xxiv). call() also ends any script after 3900 s, so a higher gate limit alone would lose the whole answer. Fix in call(), for script == WV_GATE only: append --limit-seconds 14400 and wait 14700 s. Leave the gate's own default of 3600 s and all other scripts unchanged. Test idea: replace subprocess.run in the module; a WV_GATE call carries --limit-seconds N with a timeout of at least N + 60; a call of another script with stdin keeps 3900 and gets no such flag..
+  The hanging-version clause is existing behaviour, already proved under TQ-500g-1-xxiv; it is
+  stated here as something the fix must not change.
+test_spec:
+  - name: test_the_wrong_version_step_gets_four_hours_and_the_run_waits_longer
+    target_dir: tests/kernel/integration/build_run/time_limit/
+    framework: pytest
+    type: unit
+    angle: criterion
+    description: >-
+      Replace subprocess.run in kernel.graphs.build_run.scripts with a recorder that returns a
+      JSON answer, then call scripts.call with WV_GATE, the finish arguments and a stdin text.
+      The recorded argument list still holds the given arguments and carries --limit-seconds
+      14400 once; the recorded timeout is 14700 and at least 60 seconds above that limit.
+    code_file: kernel/graphs/build_run/scripts.py
+    must_catch:
+      - revert the fix
+      - raise the gate's limit but keep waiting only 3900 seconds
+      - wait 14700 seconds but give the gate no overall limit
+  - name: test_every_other_script_keeps_its_limit
+    target_dir: tests/kernel/integration/build_run/time_limit/
+    framework: pytest
+    type: unit
+    angle: discrimination
+    description: >-
+      With the same recorder, call scripts.call with EMIT and a stdin text, and with WV_RUNNER
+      and no stdin (runtime.run_code_step replaced by a recorder). Both wait 3900 seconds and
+      neither argument list holds --limit-seconds.
+    code_file: kernel/graphs/build_run/scripts.py
+    must_catch:
+      - give every script the longer limit
+      - pass --limit-seconds to every script that is given a standard input
+test_rationale: >-
+  The fault lies in the two values call() hands to the child process, so the tests read exactly
+  those values. Waiting for a real run of more than an hour would prove the same at far higher
+  cost; the gate's own handling of its limit is proved under TQ-500g-1-xxiv.

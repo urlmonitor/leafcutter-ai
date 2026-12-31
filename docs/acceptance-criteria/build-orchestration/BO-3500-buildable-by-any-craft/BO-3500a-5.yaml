@@ -7,7 +7,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -76,7 +76,9 @@ amended_by:
   date: '2026-12-22'
 superseded_by: null
 covered_by: []
-implemented_by: []
+implemented_by:
+  - "docs/architecture/diagrams/c3-042-build-set-craft-routing-sequence.md"
+  - "docs/architecture/components/build-orchestration.md"
 notes: |
   Satisfies BO-3500a's sequence-diagram trigger, and by specialist coverage also BO-3500b's.
   BO-3500b's own mixed-run diagram depends on ADR-086 stage A and should be authored with that

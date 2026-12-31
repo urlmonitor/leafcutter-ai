@@ -253,6 +253,10 @@ amended_by:
   date: '2026-10-11'
   by: it-po
   directed_by: user
+- reason: "Partly reopens the read-only design. Once TQ-500g-1-xxiii is built, test-breaker may write one thing: its reply, into the file the request names. It gets Write under a stated exception to the registry verification rule and still no Bash, so it still cannot run a test. Without a named file it answers as before. Criteria unchanged."
+  date: '2026-12-22'
+  by: business-analyst
+  directed_by: "user, at the /plan-feature BA gate on 2026-12-22"
 superseded_by: null
 covered_by: []
 implemented_by: []

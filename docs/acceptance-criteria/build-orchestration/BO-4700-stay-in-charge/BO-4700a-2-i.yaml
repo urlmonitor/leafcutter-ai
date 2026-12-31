@@ -1,0 +1,100 @@
+id: BO-4700a-2-i
+title: "Stage 3: Unknown figures read \"unknown\", incomplete totals name the missing step, and a practice run is marked as such"
+component: build-orchestration
+components:
+  - build_orchestration
+  - atlas_frontend
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given run A of BO-4700a-1-i, and practice run gr-build-0311 that was served by scripted answers,
+  When the person opens the cost of each in Atlas,
+  Then the second step of run A reads "unknown" with the reason, and not 0 or an empty cell,
+  And run A's totals read incomplete and name that step,
+  And gr-build-0311 is marked as a practice run with zero tokens, and shows no estimate as if it had
+    been a live run.
+depends_on:
+  - BO-4700a-2
+  - BO-4700a-1-i
+  - DK-900c-2-i
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes usage-incomplete, offline-run."
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/atlas-frontend.md
+    relationship: describes
+    status: exists
+assigned_agent: frontend-coder
+estimated_complexity: S
+declared_files:
+  - path: leafcutter-web/components/runs/run-cost.tsx
+    state: to_be_created
+it_requirements:
+  - Atlas gets its data from the run command on the server side, called with a fixed argument list and without a
+    shell; it writes no run file and never opens a checkpoint file (ADR-085).
+  - Every state, figure, order and reason shown is the one the run command gives; Atlas computes, sorts and rounds
+    none of them itself.
+  - 'Errors follow the project error handling policy: a failed or malformed answer of the run command is shown as
+    unavailable with its reason, never as an empty or zero value.'
+  - Must be usable with the keyboard alone, and no state may be told by colour alone.
+test_intent:
+  - clause: the second step of run A reads "unknown" with the reason, and not 0 or an empty cell
+    needs_test: true
+    reason: An empty cell or a zero would hide that the figure is missing.
+  - clause: run A's totals read incomplete and name that step
+    needs_test: true
+    reason: Without the named step the person cannot judge how much is missing.
+  - clause: gr-build-0311 is marked as a practice run with zero tokens, and shows no estimate as if it had been
+      a live run
+    needs_test: true
+    reason: A practice run with an estimate would be mistaken for real spending.
+delivers_to: null
+expects_from:
+  - ac_id: BO-4700a-1-i
+    contract: 'cost_usd null with unknown_reason string for a step; per total complete: bool and missing[{step_id,
+      reason}], given for tokens and cost separately.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: ui
+risk_surface: cost
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - DK-900c-2-i keeps practice runs out of live totals; this AC only shows the mark.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: offline-run
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: usage-incomplete
+    node_kind: branch
+    flow_kind: user
+    screen: work-run-detail
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

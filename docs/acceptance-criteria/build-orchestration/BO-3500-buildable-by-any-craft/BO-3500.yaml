@@ -45,8 +45,11 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'Child BO-3500e (a build run gives each requirement to the producer it names) added, in the frame the user approved on 2026-12-28. Criteria unchanged.'
+  date: '2026-12-28'
+  by: orchestrator
 superseded_by: null
-covered_by: [BO-3500a, BO-3500b, BO-3500c, BO-3500d]
+covered_by: [BO-3500a, BO-3500b, BO-3500c, BO-3500d, BO-3500e]
 implemented_by: []
 change_target: pipeline
 risk_surface: internal

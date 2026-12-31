@@ -7,10 +7,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a run package in the source that reads a data file (the run state vocabulary schema)
     and imports a kernel module (the kernel's tracing interface), and neither file is in the

@@ -1,0 +1,16 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 1,
+  "usage": {
+    "input_tokens": 23,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 11
+  },
+  "modelUsage": {
+    "claude-recorded": {}
+  },
+  "total_cost_usd": 0.0,
+  "result": "{\"criteria\": [{\"node\": \"detail\", \"title\": \"Choose a plant\", \"given\": \"an in-stock plant\", \"when\": \"the customer opens its detail page\", \"then\": \"they can add it to the cart\"}, {\"node\": \"notify\", \"title\": \"Notify-me availability (resp-marker PT-MARK-RESP-9b2c)\", \"given\": \"an out-of-stock plant\", \"when\": \"the customer opens its detail page\", \"then\": \"the add-to-cart button is replaced by a Notify me action\"}]}"
+}

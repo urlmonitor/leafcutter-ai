@@ -31,17 +31,34 @@ import sys
 from pathlib import Path
 
 
+def _staged_diff(argument: str) -> str:
+    """Return the output of ``git diff --cached`` for one more argument.
+
+    Args:
+        argument: A path or an option of ``git diff``.
+
+    Returns:
+        str: The output; a byte in another encoding is replaced. Empty when git
+        cannot be started, which is reported: this hook only advises.
+    """
+    try:
+        return subprocess.run(
+            ["git", "diff", "--cached", argument],
+            capture_output=True, text=True, errors="replace", check=False
+        ).stdout
+    except OSError as exc:
+        print(f"WARNING [check_adr_coverage] cannot run git: {exc}", file=sys.stderr)
+        return ""
+
+
 def get_staged_files() -> list[str]:
     """Return the list of staged file paths.
 
     Returns:
         list[str]: List of relative file paths staged for the current commit.
     """
-    result = subprocess.run(
-        ["git", "diff", "--cached", "--name-only"],
-        capture_output=True, text=True, check=False
-    )
-    return [f.strip() for f in result.stdout.splitlines() if f.strip()]
+    names = _staged_diff("--name-only")
+    return [f.strip() for f in names.splitlines() if f.strip()]
 
 
 def has_adr_staged(staged: list[str]) -> bool:
@@ -67,10 +84,7 @@ def check_pyproject_deps(staged: list[str]) -> str | None:
     """
     if "pyproject.toml" not in staged:
         return None
-    diff = subprocess.run(
-        ["git", "diff", "--cached", "pyproject.toml"],
-        capture_output=True, text=True, check=False
-    ).stdout
+    diff = _staged_diff("pyproject.toml")
     added_lines = [l for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
     dep_section = False
     for line in added_lines:
@@ -128,10 +142,7 @@ def check_docker_compose(staged: list[str]) -> str | None:
     if not dc_files:
         return None
     for f in dc_files:
-        diff = subprocess.run(
-            ["git", "diff", "--cached", f],
-            capture_output=True, text=True, check=False
-        ).stdout
+        diff = _staged_diff(f)
         added = [l for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
         # Heuristic: a new service block starts with an indented key at level 1
         for line in added:
@@ -151,10 +162,7 @@ def check_components_registry(staged: list[str]) -> str | None:
     """
     if "docs/components.json" not in staged:
         return None
-    diff = subprocess.run(
-        ["git", "diff", "--cached", "docs/components.json"],
-        capture_output=True, text=True, check=False
-    ).stdout
+    diff = _staged_diff("docs/components.json")
     added = "\n".join(l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++"))
     if '"type": "core"' in added or '"type": "service"' in added:
         return "docs/components.json: new core/service component registered"

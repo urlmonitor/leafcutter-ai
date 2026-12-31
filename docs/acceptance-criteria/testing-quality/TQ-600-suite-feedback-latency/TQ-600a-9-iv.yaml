@@ -1,0 +1,138 @@
+id: TQ-600a-9-iv
+components:
+  - testing_quality
+  - build_pipeline
+title: "The build-sharing timing check measures its sharing-off baseline in the current checkout, so it still compares two different things once the change is on main"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: reviewed
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given the timing check that compares the four colliding-capability tests with build
+    sharing off and with build sharing on, running in a checkout where the sharing change
+    is already part of main, so that the merge-base with origin/main is HEAD itself,
+  When  the timing check runs its baseline measurement and its after measurement,
+  Then  both measurements are taken in the current checkout, the baseline with sharing
+    switched off so that each of the four tests produces its own preparation, and the
+    after measurement with sharing left on,
+  And   the check fails, naming the counts, unless the run's own execution log shows that
+    the baseline started 8 builds and the after measurement started 2, so a baseline that
+    silently stops switching sharing off is reported rather than timed,
+  And   the elapsed-time ratio of after to baseline is still required to be at most two
+    thirds,
+  And   the bug symptom ("The Post-merge timing suite is permanently red on main: the after/before ratio is always about 1.0 (0.96 to 1.07 across ten sampled runs since 2026-10-09) against a limit of 2/3, although build sharing works (2 builds instead of 8).") must not occur
+depends_on:
+  - TQ-600a-9
+doc_links:
+  - path: unit_tests/suite_performance/test_tq_600a_9.py
+    relationship: modifies
+    status: exists
+    relevance: >-
+      THE EDIT SURFACE. Its timing_ratio test takes the sharing-off baseline from a
+      checkout of the merge-base with origin/main, which on main is HEAD itself.
+  - path: unit_tests/suite_performance/_test_helpers_tq_600a_9.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      Owns run_child_session, break_env and count_events, and the generated-plugin
+      pattern (write_collision_break_plugin) the baseline plugin follows. No edit expected.
+  - path: unit_tests/portability/test_bp_1500g_2_i.py
+    relationship: describes
+    status: exists
+    relevance: >-
+      Holds the module-scoped _shared_collision_build fixture whose reuse the baseline
+      switches off from outside. No edit expected.
+declared_files:
+  - path: unit_tests/suite_performance/test_tq_600a_9.py
+    state: existing
+  - path: unit_tests/suite_performance/test_tq_600a_9_iv.py
+    state: to_be_created
+assigned_agent: python-coder
+estimated_complexity: S
+it_requirements:
+  - >-
+    Baseline: run_child_session over COLLISION_GROUP_FILE with -k COLLISION_GROUP_KEXPR,
+    plus a small generated pytest plugin loaded with -p from a scratch directory on
+    PYTHONPATH (same pattern as write_collision_break_plugin and break_env). After: the
+    same session without the plugin.
+  - >-
+    The plugin's pytest_runtest_teardown hook (tryfirst=True) calls
+    fixturedef.finish(item._request) for every fixturedef in
+    item._fixtureinfo.name2fixturedefs.get('_shared_collision_build', ()). Do not set
+    cached_result=None instead; that gives setup errors.
+  - >-
+    Give each measurement its own execution log and assert the counts with count_events:
+    8 for the baseline, 2 for the after run.
+  - >-
+    Keep the 2/3 ratio, the test name, the timing_ratio marker and the _MANUAL suffix.
+    Remove the merge-base, link_checkout and unlink_checkout code and any import that
+    becomes unused, and correct the docstring.
+  - >-
+    The regression tests must not spawn a real build.py and must not assert wall-clock
+    time. They must be red against the unmodified file on an assertion, not on an import
+    error.
+delivers_to: null
+expects_from:
+  - ac_id: TQ-600a-9
+    contract: >-
+      The shared preparation for the four colliding-capability tests and the
+      execution-log counting of real builds, which this check measures.
+test_spec:
+  - name: test_tq600a_9_iv_the_baseline_is_measured_in_the_current_checkout_with_sharing_off
+    target_dir: unit_tests/suite_performance/
+    framework: unittest
+    type: unit
+    angle: criterion
+    description: >-
+      Run the timing test's own body with its child-session runner replaced by a recorder
+      that writes the expected build events, and assert that both measurements go through
+      the current checkout, that only the baseline loads the sharing-off plugin, and that
+      no git merge-base baseline is used. NAMED MUTATION: restore the merge-base baseline;
+      this test must go RED.
+  - name: test_tq600a_9_iv_the_sharing_off_plugin_makes_the_shared_fixture_run_once_per_test
+    target_dir: unit_tests/suite_performance/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: >-
+      Capture the plugin the timing test generates and load it in a real child pytest run
+      over a tiny synthetic module with a module-scoped _shared_collision_build fixture.
+      The fixture runs once per test with the plugin and once per module without it, and
+      all synthetic tests pass in both runs. NAMED MUTATION: make the plugin hook do
+      nothing; this test must go RED.
+  - name: test_tq600a_9_iv_a_baseline_that_did_not_unshare_fails_on_the_build_count
+    target_dir: unit_tests/suite_performance/
+    framework: unittest
+    type: unit
+    angle: failure
+    description: >-
+      With the recorder reporting 2 builds for the baseline instead of 8, the timing
+      test's body fails on the build-count assertion rather than reaching a verdict from
+      the ratio. NAMED MUTATION: drop the baseline count assertion; this test must go RED.
+test_rationale: |
+  The defect is in a test, so the proof is about what that test measures, not how fast it
+  is. Running the timing test's own body against a recorder shows which checkout and which
+  mode each measurement uses. The child pytest run over a synthetic module shows that the
+  plugin really switches fixture sharing off, which a recorder alone cannot show. The
+  count descriptor covers the way this defect could return unseen: a baseline that no
+  longer differs from the after run. Real builds and wall-clock assertions are left out
+  because they take minutes or fail on a loaded or Windows host; the post-merge timing
+  lane runs the real measurement.
+origin_agent: BrainCandy
+created: 2026-12-23
+amended_by: []
+superseded_by: null
+covered_by:
+  - unit_tests/suite_performance/test_tq_600a_9_iv.py
+implemented_by: []
+change_target: pipeline
+risk_surface: internal
+notes: |
+  Authored by /quick-fix. Root cause: The test takes its sharing-OFF baseline from a checkout of `git merge-base HEAD origin/main`. That predates the sharing change only on the original feature branch. On main the merge-base IS HEAD, so both timed runs execute identical code with sharing ON. FIX, contained in the target file: measure both runs in the SAME checkout. Baseline = run_child_session over COLLISION_GROUP_FILE with -k COLLISION_GROUP_KEXPR plus a small generated pytest plugin (loaded with -p from a scratch dir on PYTHONPATH, same pattern as write_collision_break_plugin/break_env) whose pytest_runtest_teardown hook (tryfirst=True) calls fixturedef.finish(item._request) for every fixturedef in item._fixtureinfo.name2fixturedefs.get('_shared_collision_build', ()), so each of the four tests rebuilds. Setting cached_result=None instead does NOT work: it gives setup errors. After = the same session without the plugin. Also assert from the execution log (count_events) that the baseline really started 8 builds and the after run 2, so a baseline that silently stops unsharing fails loudly. Keep the 2/3 ratio, the test name, the timing_ratio marker and the _MANUAL suffix. Remove the merge-base/link_checkout/unlink_checkout code and imports that become unused, and correct the docstring. Measured on Linux with exactly this mechanism, three times: 8 builds about 32 s versus 2 builds about 8.8 s, ratio 0.273 to 0.277. REGRESSION TEST for the new criterion: fast, deterministic, platform-independent, no real build.py and no wall-clock assertion, because real builds of this group fail or take minutes on this Windows machine. It should show (a) by running the timing test's own body with its child-session runner replaced by a recorder that the baseline is measured in the current checkout with sharing off and no git merge-base baseline is used, and (b) by a real child pytest run over a tiny synthetic module with a module-scoped fixture of the same name that the plugin makes the fixture run once per test instead of once per module. It must fail against the unmodified file on an assertion, not on an import error..
+
+  PLACEMENT: an L3 technical constraint on TQ-600a-9, whose timing criterion this check
+  verifies. TQ-600a already holds 13 L2 children, so no new L2 was added.

@@ -1,0 +1,107 @@
+id: DK-1200d-2
+title: "The asked agent answers from the record without changing any work, and its answer is never an approval"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the test writer of gr-build-0330 has been asked the coder's question, and an input from the person
+    is waiting in the run,
+  When the test writer answers "Once per customer and restock.",
+  Then it has started from the run's recorded state within its token allowance,
+  And its answer is recorded word for word,
+  And no test, code or other finished work has changed, and no finished step has to run again,
+  And the waiting input was not given to it and still waits for the next step with work of its own,
+  And the answer closes no question that is open to the person.
+depends_on:
+  - DK-1200d
+  - DK-1200d-1-ii
+  - DK-1200a-3-v
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node answer-question."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.6, 10.8 and 10.9."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - Built through its children. DK-1200d-2-iii holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: cost
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200d-2-iii, because only records without children are built. Prerequisites: DK-1200d-1 replaced by DK-1200d-1-ii, DK-1200a-3 replaced by DK-1200a-3-v. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200d-2-i
+  - DK-1200d-2-ii
+  - DK-1200d-2-iii
+implemented_by: []
+notes: |
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200d-2-iii. It is written once, there, and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_installed_copy_carries_a_question_to_the_test_writer_and_back
+  target_dir: tests/kernel/integration/run_feedback/questions/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'In test_dk_1200d_1_ask.py: The same test function as DK-1200d-1''s reachability entry, with a
+    second ''# covers: DK-1200d-2'' tag and one more assert: the separate status process shows the answer word
+    for word. It fails when answers.py or standalone-agent-answer.schema.json is not installed (GRAPH_RUN_FILES,
+    _SCHEMAS of build_phases_standalone_agent.py).'
+  proves_clause: its answer is recorded word for word
+  code_file: scripts/build_phases_standalone_agent.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/model_steps.json
+- kernel/graphs/build_run/author_steps.py
+- kernel/standalone_agent/families/profiles.py
+- scripts/build_phases_standalone_agent.py
+- kernel/standalone_agent/schemas.py
+- scripts/build_phases_graph_runs.py
+- kernel/graphs/model_step.py
+- kernel/standalone_agent/runner.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: answer-question
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - AgentExchange
+    source: real
+    asof: '2026-12-25'

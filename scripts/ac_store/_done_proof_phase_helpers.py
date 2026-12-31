@@ -59,9 +59,14 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
+
+if TYPE_CHECKING:
+    from _proof_run import ProofRun
 
 # ---------------------------------------------------------------------------
 # AC-store status map + shared BO-2500a-1-ii predicate (BP-100n-4-ii-ii
@@ -118,24 +123,39 @@ def _build_ac_status_map(ac_root: Path) -> dict[str, dict]:
                 file=sys.stderr,
             )
             continue
-        if not isinstance(data, dict):
-            continue
-        ac_id = data.get("id")
-        status = data.get("status")
-        if ac_id and status is not None:
-            covered_by = data.get("covered_by")
-            if not isinstance(covered_by, list):
-                covered_by = []
-            status_map[str(ac_id)] = {
-                "id": str(ac_id),  # ACS-900d-4: ac_retirement's self-reference check
-                "status": str(status),
-                "covered_by": [str(child_id) for child_id in covered_by],
-                "test_required": data.get("test_required"),
-                "test_rationale": data.get("test_rationale"),
-                "req_status": data.get("req_status"),  # KI-ACS-016
-                "superseded_by": data.get("superseded_by"),  # KI-ACS-016
-            }
+        entry = _status_entry(data)
+        if entry is not None:
+            status_map[entry["id"]] = entry
     return status_map
+
+
+def _status_entry(data: object) -> dict | None:
+    """Build one status-map entry from a parsed record.
+
+    Args:
+        data: The parsed YAML document.
+
+    Returns:
+        The entry, or ``None`` when the record has no ``id`` or no ``status``.
+    """
+    if not isinstance(data, dict):
+        return None
+    ac_id = data.get("id")
+    status = data.get("status")
+    if not ac_id or status is None:
+        return None
+    covered_by = data.get("covered_by")
+    if not isinstance(covered_by, list):
+        covered_by = []
+    return {
+        "id": str(ac_id),  # ACS-900d-4: ac_retirement's self-reference check
+        "status": str(status),
+        "covered_by": [str(child_id) for child_id in covered_by],
+        "test_required": data.get("test_required"),
+        "test_rationale": data.get("test_rationale"),
+        "req_status": data.get("req_status"),  # KI-ACS-016
+        "superseded_by": data.get("superseded_by"),  # KI-ACS-016
+    }
 
 
 def is_reason_present(reason: object) -> bool:
@@ -339,6 +359,22 @@ def _build_abs_path_map(test_files: list[Path]) -> dict[str, str]:
     return {str(f): str(Path(f).resolve()) for f in test_files}
 
 
+def nearest_in_repository(start: Path, relative: str) -> Path | None:
+    """The file *relative* in *start* or its nearest parent folder, never above the repository.
+
+    node finds an installed package this way, so one ``node_modules`` at the root of the
+    repository serves every package in it. Without a repository only *start* is looked at.
+    """
+    folders = [start, *start.parents]
+    top = next((i for i, folder in enumerate(folders) if (folder / ".git").exists()), 0)
+    return next((f / relative for f in folders[: top + 1] if (f / relative).is_file()), None)
+
+
+def _vitest_script(project: Path) -> Path:
+    """The ``.bin/vitest`` that serves *project*; its own (missing) one when there is none."""
+    return nearest_in_repository(project, "node_modules/.bin/vitest") or project / "node_modules/.bin/vitest"
+
+
 def _ensure_vitest_binary(vitest_bin: Path) -> None:
     """Raise when *vitest_bin* does not exist on disk.
 
@@ -365,11 +401,11 @@ def _build_vitest_command(
 ) -> list[str]:
     """Build the vitest CLI invocation for *test_files*.
 
-    BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change).
+    node runs the package's own entry file: Windows cannot start the shell script in ``.bin``,
+    and a ``.cmd`` file would change special characters (BO-2500e-7).
 
     Args:
-        vitest_bin: Resolved path to the vitest executable.
+        vitest_bin: ``node_modules/.bin/vitest``, started itself when there is no entry file.
         abs_by_original: ``{original-spelling: absolute-spelling}`` map from
             :func:`_build_abs_path_map`, used so every file argument is
             absolute regardless of the subprocess's ``cwd``.
@@ -379,28 +415,31 @@ def _build_vitest_command(
     Returns:
         The argv list to pass to ``subprocess.run``.
     """
-    cmd = [str(vitest_bin), "run", "--reporter=json"]
+    # yarn keeps the script beside the package and vitest itself at the root of the repository
+    entry = nearest_in_repository(vitest_bin.parents[2], "node_modules/vitest/vitest.mjs")
+    cmd = [*(["node", str(entry)] if entry else [str(vitest_bin)]), "run", "--reporter=json"]
     cmd.extend(abs_by_original[str(f)] for f in test_files)
     return cmd
 
 
-def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
-    """Launch the vitest subprocess and return its completed run.
-
-    BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change).
+def _execute_vitest(
+    cmd: list[str], cwd: Path, timeout: float = 120, start: Callable | None = None
+) -> subprocess.CompletedProcess | None:
+    """Launch the vitest subprocess and return its completed run, read as UTF-8.
 
     Args:
         cmd: The argv list from :func:`_build_vitest_command`.
         cwd: Directory to run the subprocess in.
+        timeout: Time limit of the run in seconds.
+        start: Stand-in for ``subprocess.run`` that starts the process.
 
     Returns:
         The completed subprocess, or ``None`` when the run exceeded its
-        120s timeout (a genuine timeout is reported by the caller as a
+        timeout (a genuine timeout is reported by the caller as a
         fail-closed result, not raised).
 
     Raises:
-        JsRunnerUnavailable: When the vitest binary is missing
+        JsRunnerUnavailable: When node or the vitest binary is missing
             (``FileNotFoundError``) or the subprocess raises ``OSError`` at
             launch time.  A run that starts but reports failures is NOT this
             exception — that is a normal ``"FAILED"`` result.
@@ -408,24 +447,22 @@ def _execute_vitest(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess | 
     from done_proof import JsRunnerUnavailable
 
     try:
-        return subprocess.run(
+        return (start or subprocess.run)(
             cmd,
             capture_output=True,
             text=True,
-            timeout=120,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
             cwd=str(cwd),
         )
     except FileNotFoundError as exc:
-        raise JsRunnerUnavailable(
-            f"vitest binary not invokable (FileNotFoundError): {exc}"
-        ) from exc
+        raise JsRunnerUnavailable(f"{cmd[0]} not invokable (FileNotFoundError): {exc}") from exc
     except OSError as exc:
-        raise JsRunnerUnavailable(
-            f"vitest OS error on launch: {exc}"
-        ) from exc
+        raise JsRunnerUnavailable(f"vitest OS error on launch: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
         print(
-            f"WARNING: done_proof: vitest timed out after 120 s: {exc}",
+            f"WARNING: done_proof: vitest timed out after {timeout:g} s: {exc}",
             file=sys.stderr,
         )
         return None
@@ -459,9 +496,9 @@ def _build_raw_results_from_json(data: dict) -> dict[str, str]:
     """Build an absolute-path → outcome map from vitest's parsed JSON output.
 
     BP-100n-4 extraction from :func:`done_proof.run_vitest_and_parse` (pure
-    refactor — no behaviour change). Vitest/Jest JSON reporter uses
-    ``testFilePath`` or ``name`` for the file path and ``status`` for the
-    per-suite outcome (``"passed"`` | ``"failed"``).
+    refactor). Vitest/Jest JSON reporter uses ``testFilePath`` or ``name`` for the
+    file path, ``status`` for the per-suite outcome (``"passed"`` | ``"failed"``)
+    and ``assertionResults`` for the status of each test.
 
     Args:
         data: The JSON object parsed by :func:`_parse_vitest_stdout`.
@@ -469,26 +506,52 @@ def _build_raw_results_from_json(data: dict) -> dict[str, str]:
     Returns:
         Dict mapping resolved absolute file path strings to ``"PASSED"`` or
         ``"FAILED"``.  A file-level status other than ``"passed"`` is mapped
-        to ``"FAILED"`` (fail-closed); an entry with no discoverable file
-        path is skipped entirely.
+        to ``"FAILED"`` (fail-closed), and so is a file with a test that did not
+        run; an entry with no discoverable file path is skipped entirely.
     """
     raw_results: dict[str, str] = {}
     for item in data.get("testResults", []):
-        file_path = (
-            item.get("testFilePath")
-            or item.get("file")
-            or item.get("name")
-            or ""
-        )
+        file_path = item.get("testFilePath") or item.get("file") or item.get("name") or ""
         if not file_path:
             continue
         status = str(item.get("status", "failed")).lower()
+        # Vitest calls a file passed although tests in it were skipped or are still to do.
+        idle = [f"{test.get('fullName') or test.get('title')} ({test['status']})"
+                for test in item.get("assertionResults") or []
+                if str(test.get("status")).lower() in ("skipped", "pending", "todo", "disabled")]
+        if idle:
+            print(f"WARNING: done_proof: {file_path} is no proof, tests did not run: "
+                  f"{', '.join(idle)}", file=sys.stderr)
         # Vitest reports absolute paths; normalise so lookups match the absolute
         # forms computed above regardless of how the caller spelled them.
         raw_results[str(Path(file_path).resolve())] = (
-            "PASSED" if status == "passed" else "FAILED"
+            "PASSED" if status == "passed" and not idle else "FAILED"
         )
     return raw_results
+
+
+class VitestOutcomes(dict):
+    """A ``{file: PASSED | FAILED}`` dict that also says which files never reported.
+
+    Equality, iteration and ``.get`` behave as for a plain dict.
+
+    Attributes:
+        unfinished: Files reading FAILED only because vitest reported nothing for
+            them (timeout, crash, unreadable output).
+    """
+
+    def __init__(self, abs_by_original: dict[str, str], raw_results: dict[str, str]) -> None:
+        """Key *raw_results* by the caller's spelling, failing closed on absence.
+
+        Args:
+            abs_by_original: ``{caller's path spelling: absolute path}``.
+            raw_results: ``{absolute path: outcome}`` as vitest reported it.
+        """
+        super().__init__(
+            (original, raw_results.get(absolute, "FAILED"))
+            for original, absolute in abs_by_original.items()
+        )
+        self.unfinished = {o for o, a in abs_by_original.items() if a not in raw_results}
 
 
 # ---------------------------------------------------------------------------
@@ -523,6 +586,7 @@ def _handle_no_direct_tests(
     ac_status_map: dict[str, dict],
     all_tags: list[dict],
     dangling_tags: list[dict],
+    proof_run: ProofRun | None = None,
 ) -> dict:
     """Return the verdict for an AC with zero direct covers-tagged tests.
 
@@ -562,6 +626,7 @@ def _handle_no_direct_tests(
             ac_status_map=ac_status_map,
             all_tags=all_tags,
             dangling_tags=dangling_tags,
+            proof_run=proof_run,
         )
     if is_covers_tag_waived(ac_info):
         return {
@@ -618,6 +683,22 @@ def _maybe_reachability_verdict(
     return reachability_verdict
 
 
+def _selection_args(names: tuple[str, ...], *, opted_in: bool) -> list[str]:
+    """Return the pytest argv that narrows a run to *names*.
+
+    Args:
+        names: Function names to select; none means no narrowing.
+        opted_in: Admit ``manual`` tests too (a later ``-m`` wins over addopts).
+
+    Returns:
+        Extra pytest argv entries, or ``[]`` when *names* is empty.
+    """
+    if not names:
+        return []
+    marker = ["-m", "manual or not manual"] if opted_in else []
+    return [*marker, "-k", " or ".join(sorted(set(names)))]
+
+
 def _manual_opt_in_args(linked_functions: tuple[str, ...]) -> list[str]:
     """Return the pytest selection args that opt an AC's linked ``_MANUAL`` tests in.
 
@@ -638,14 +719,13 @@ def _manual_opt_in_args(linked_functions: tuple[str, ...]) -> list[str]:
     Returns:
         Extra pytest argv entries, or ``[]`` when no linked test is manual.
     """
-    names = sorted(set(linked_functions))
-    if not any(name.endswith("_MANUAL") for name in names):
+    if not any(name.endswith("_MANUAL") for name in linked_functions):
         return []
-    return ["-m", "manual or not manual", "-k", " or ".join(names)]
+    return _selection_args(linked_functions, opted_in=True)
 
 
 def _run_python_test_phase(
-    ac_id: str, py_linked: list[dict]
+    ac_id: str, py_linked: list[dict], proof_run: ProofRun | None = None
 ) -> tuple[list[str], list[str], dict[str, str], str | None]:
     """Run pytest on the AC's linked Python tests and classify outcomes.
 
@@ -676,7 +756,8 @@ def _run_python_test_phase(
     if not py_linked:
         return [], [], {}, None
     py_files = list({t["file"] for t in py_linked})
-    pytest_results = _run_pytest_and_parse(py_files, tuple(t["function"] for t in py_linked))
+    run_tests = _run_pytest_and_parse if proof_run is None else proof_run.run_tests
+    pytest_results = run_tests(py_files, tuple(t["function"] for t in py_linked))
     incomplete_reason = _pytest_incomplete_run_reason(ac_id, pytest_results)
     if incomplete_reason is not None:
         return [], [], pytest_results, incomplete_reason
@@ -714,8 +795,8 @@ def _classify_ts_outcomes(
     return ts_passing, ts_failing
 
 
-def _run_ts_test_phase(ts_linked: list[dict]) -> tuple[list[str], list[str]]:
-    """Run vitest on the AC's linked TS/TSX tests and classify outcomes.
+def _run_ts_test_phase(ts_linked: list[dict], proof_run: ProofRun | None = None) -> tuple[list[str], list[str]]:
+    """Run vitest on the AC's linked TS/TSX tests, once per web project, and classify outcomes.
 
     Only invoked when >= 1 linked ``.ts``/``.tsx`` test exists (BO-2500e-2 /
     BO-2500e-4-i) — an empty *ts_linked* is a no-op that never calls
@@ -737,9 +818,13 @@ def _run_ts_test_phase(ts_linked: list[dict]) -> tuple[list[str], list[str]]:
 
     if not ts_linked:
         return [], []
-    ts_files_unique = list({t["file"] for t in ts_linked})
-    project_dir = _discover_project_dir(ts_files_unique)
-    vitest_results = run_vitest_and_parse(ts_files_unique, project_dir=project_dir)
+    by_project: dict[Path, list[Path]] = {}
+    for file in dict.fromkeys(t["file"] for t in ts_linked):
+        by_project.setdefault(_discover_project_dir([file]), []).append(file)
+    run_tests = run_vitest_and_parse if proof_run is None else proof_run.run_vitest
+    vitest_results: dict[str, str] = {}
+    for project_dir, files in by_project.items():
+        vitest_results.update(run_tests(files, project_dir=project_dir))
     return _classify_ts_outcomes(ts_linked, vitest_results)
 
 
@@ -813,4 +898,11 @@ def _build_failure_reason(
 # - 2026-10-21 [python-coder/ticket 19]: Added _manual_opt_in_args() (KI-ACS-20261013): done-proof ran an AC's
 #   linked tests under the default -m "not manual", so linked _MANUAL tests were refused as "not run". Now
 #   -m "manual or not manual" plus -k <linked names> runs only the linked ids. (#EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace/19)
+# - 2026-12-25 23:44 [python-coder]: _execute_vitest takes a time limit and a process starter; the defaults are unchanged. (#fast-lane/TQ-500g-1-xxiv)
+# - 2026-12-28 22:00 [python-coder]: vitest is started with node on its entry file and read as UTF-8, so it runs on Windows. (#fast-lane/BO-2500e-7)
+# - 2026-12-30 [python-coder]: A vitest file with a skipped, pending or todo test is no proof; the output names the test. (#fast-lane/BO-3500e-2)
+# - 2026-12-29 02:00 [python-coder]: vitest is also found at the root of the repository, and each web project's tests run in that project. (#fast-lane/BO-2500e-7)
 # ================================================================================
+# - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: optional proof_run/resolve so one run reads and runs each thing once; the verdict is still worked out here. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+# - 2026-12-24 18:00 [python-coder]: ACD-600c-2 review fix: Added VitestOutcomes, which tells a finished failure from an unfinished run. (#TICKETLESS reason=acd-600c-2-review-fix)
+# - 2026-12-24 20:00 [python-coder]: Added _selection_args, used by _manual_opt_in_args and the run-wide proof. (#TICKETLESS reason=acd-600c-2-second-review-fix)

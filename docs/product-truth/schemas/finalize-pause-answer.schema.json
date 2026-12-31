@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED finalize pause answer illustrative design",
+  "description": "PROPOSED, not implemented (decision D3 of 2026-12-21): what a finalize run answers when a person gate gets no answer. It names the one run id, the waiting question and the exact argument that resumes it, and states that nothing was changed. When the pause record could not be saved the status says so and no resume is offered. The pause record itself is written through the shared pause store as one percent-encoded argument. Design-only shape for review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "run_id", "gate_id", "question", "answer_options", "changed_nothing", "resume"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["paused_awaiting_input", "pause_persist_failed"]
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^fz-[0-9]{8}-[0-9a-f]{4}$"
+    },
+    "gate_id": {
+      "type": "string",
+      "enum": ["merge-to-main", "clear-workspace"]
+    },
+    "question": {
+      "type": "string"
+    },
+    "answer_options": {
+      "type": "array",
+      "items": {"type": "string", "enum": ["approve", "confirmed_clear", "declined"]}
+    },
+    "changed_nothing": {
+      "type": "boolean",
+      "enum": [true]
+    },
+    "resume": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["command", "argument"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "enum": ["/finalize-feature"]
+        },
+        "argument": {
+          "type": "object",
+          "description": "the entry argument to pass, with resume.answer set to one of answer_options"
+        }
+      }
+    }
+  }
+}

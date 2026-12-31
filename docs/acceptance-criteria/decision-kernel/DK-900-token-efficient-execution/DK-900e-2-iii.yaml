@@ -8,10 +8,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the project's run location holds gr-build-0301 completed and gr-plan-0203 waiting for a
     person on question question-td-0203,
@@ -49,10 +49,22 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: S
 declared_files:
+  - path: kernel/graphs/run_index/__init__.py
+    state: to_be_created
+  - path: kernel/graphs/run_index/probe.py
+    state: to_be_created
   - path: kernel/graphs/run_control.py
-    state: to_be_created
+    state: existing
   - path: kernel/graphs/cli.py
-    state: to_be_created
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: config/package_boundary.json
+    state: existing
+  - path: docs/how-to/run-the-decision-kernel.md
+    state: existing
 it_requirements:
   - 'The index status is one run-control operation in kernel/graphs/run_control.py with one command in kernel/graphs/cli.py; it prints exactly one JSON object with stable field names (at least state, reason_code, reason, and address when one is configured) and a documented exit code, and returns the same object to an agent session, Atlas and the terminal (ADR-085 section 1.4).'
   - 'Answer mapping to ADR-084 Amendment 2 A2.4: the answer state is always "unavailable" for both failure cases; reason_code "disabled" (plain-words reason "not configured") is A2.4''s "reports itself as disabled", reason_code "unreachable" (plain-words reason "not reachable" naming the configured address) is A2.4''s "reported as unavailable". No other answer word is introduced for these cases.'
@@ -95,6 +107,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'declared_files corrected to the files the change really touches. The operation lives in its own module kernel/graphs/run_index/probe.py instead of run_control.py, which would pass the limit of 400 lines, and kernel/graphs already holds more than 15 files; run_control.py keeps the entry in its command table. A new module must be named in both build phases and in package_boundary.json. Criteria unchanged.'
+    date: '2026-12-30'
+    by: python-coder
 superseded_by: null
 covered_by: []
 implemented_by: []

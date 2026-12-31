@@ -31,7 +31,7 @@ import eval_selector  # noqa: E402
 _TRIGGERS = eval_selector.agent_triggers(eval_selector.load_config(_EVALS_DIR / "agent_eval_config.json"))
 _ALL_AGENTS = [
     "flow-author", "it-po", "it-po-without-reason-rule", "mock-data-author", "pt-classifier",
-    "restructuring-specialist", "sql-test-writer", "test-designer", "test-designer-test-defect",
+    "restructuring-specialist", "sql-test-writer", "test-designer", "test-designer-placement", "test-designer-test-defect",
     "test-designer-test-defect-without-rule", "test-runner", "test-writer",
 ]
 
@@ -60,7 +60,7 @@ _OWN_FILES = {
     "templates/agents/it-po.md": ["it-po"],
     "scripts/evals/fixtures/it-po.before-bo-2500a-8-ii.md": ["it-po-without-reason-rule"],
     "scripts/evals/sets/it-po.jsonl": ["it-po", "it-po-without-reason-rule"],
-    "templates/agents/test-designer.md": ["test-designer", "test-designer-test-defect"],
+    "templates/agents/test-designer.md": ["test-designer", "test-designer-placement", "test-designer-test-defect"],
     "scripts/evals/fixtures/test-designer.before-tq-500f-2-iii.md": ["test-designer-test-defect-without-rule"],
     "scripts/evals/sets/test-designer-test-defect.jsonl": [
         "test-designer-test-defect", "test-designer-test-defect-without-rule",

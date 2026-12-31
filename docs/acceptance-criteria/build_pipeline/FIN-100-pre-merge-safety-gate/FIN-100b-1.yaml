@@ -6,7 +6,7 @@ components:
 title: "Clean merge of main into worktree produces post-merge state for testing"
 level: L2
 component: finalize
-status: active
+status: superseded_by
 parent: FIN-100b
 criteria: |
   Given a feature branch that diverges from origin/main
@@ -36,8 +36,11 @@ doc_links:
   - path: "templates/workflows/finalize-feature.md"
     relevance: "Step map row 2 — merge_main_into_worktree"
 depends_on: []
-superseded_by: null
-amended_by: []
+superseded_by: BO-4500d-6-i
+amended_by:
+  - reason: "superseded-by-shared-catch-up-step"
+    entry: "SUPERSEDED by BO-4500d-6-i (2026-12-22, decided by the user at the BO-4500d-6 IT PO gate). finalize-feature Step 2 no longer runs its own --no-commit --no-ff merge or records merged_main: it calls the shared catch-up step sync_with_main.py, which records a merge commit and audits it, and acts only on the answer reader's continue. Criteria and it_requirements left intact for lineage."
+    by: python-coder
 covered_by:
   - "unit_tests/workflows/test_finalize_pre_merge_safety_gate.py"
 implemented_by: []

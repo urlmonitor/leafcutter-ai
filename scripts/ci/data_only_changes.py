@@ -91,18 +91,20 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
         config = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ConfigError.unreadable(path, exc) from exc
-    for key in ("data_roots", "data_suffixes", "ac_store_root", "selftest_paths", "guard_tests"):
+    for key in ("data_roots", "data_files", "data_suffixes", "ac_store_root", "selftest_paths", "guard_tests"):
         if key not in config:
             raise ConfigError.missing_key(path, key)
     return config
 
 
 def is_data_path(path: str, config: dict) -> bool:
-    """True when *path* is under a data root and carries a data suffix."""
+    """True when *path* is a listed data file or under a data root, and carries a data suffix."""
     pure = PurePosixPath(path)
     suffix = pure.suffix or pure.name
     if suffix not in config["data_suffixes"]:
         return False
+    if path in config["data_files"]:
+        return True
     return any(path.startswith(root) for root in config["data_roots"])
 
 
@@ -263,4 +265,9 @@ if __name__ == "__main__":
 #   requests (AC, product-truth records, KI, changelogs, tickets) skip the
 #   eight pytest shards and run fixed real-store guard tests plus the tests
 #   covering each changed AC; fails closed to code on any doubt.
+#   (#TICKETLESS reason=user-requested-ci-speedup-direct-pr)
+# - 2026-12-22 [claude/ci-data-only-widen-paths]: Added exact data_files
+#   (docs/INDEX.md, docs/product-truth/index.json) and the ADR folder as a
+#   data root. The first AC PR on the new CI (#1553) was classed as code
+#   only because of those files riding along.
 #   (#TICKETLESS reason=user-requested-ci-speedup-direct-pr)

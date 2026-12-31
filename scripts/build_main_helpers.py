@@ -55,12 +55,11 @@ from build_colors import (
     dry_run as _dry_run_msg,
     heading as _heading,
 )
+from build_install_guard import install_shims as _install_shims, write_build_manifest
 from build_helpers import (
     seed_docs as _seed_docs,
     update_diagrams as _update_diagrams,
-    install_shims as _install_shims,
     install_hooks as _install_hooks,
-    write_build_manifest,
     shim_map,
     file_shims,
 )
@@ -83,6 +82,33 @@ from build_phases import (
 from build_placeholder_detection import scan_for_placeholders, format_placeholder_report
 from build_referential_integrity import check_referential_integrity, format_integrity_report
 from build_retired_outputs import run_retired_output_sweep
+
+
+def _inject_changelogs_dir(config: dict, package_root: Path) -> None:
+    """Inject changelogs_dir from commit_guardian.json into the config dict.
+
+    Reads changelogs_dir from the commit-guardian template JSON and adds
+    changelog_folder to config so that the changelog-agent template
+    can reference it as {{config.changelog_folder}}.
+
+    Falls back to "changelogs/" when the JSON is absent or malformed.
+
+    Args:
+        config: The mutable config dict returned by load_config; modified
+            in-place with the new changelog_folder key.
+        package_root: Absolute path to the leafcutter package root,
+            used to locate templates/scripts/commit_guardian/commit_guardian.json.
+    """
+    cg_path = package_root / "templates" / "scripts" / "commit_guardian" / "commit_guardian.json"
+    changelogs_dir: str = "changelogs/"
+    try:
+        with cg_path.open(encoding="utf-8") as fh:
+            cg = json.load(fh)
+        raw = cg.get("changelogs_dir", "changelogs")
+        changelogs_dir = raw.rstrip("/") + "/"
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        pass
+    config["changelog_folder"] = changelogs_dir
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:
@@ -643,5 +669,8 @@ DECISION HISTORY
   expected skills set, so ``--clean`` never reaps a project's own ability as a stale
   artifact (KI-BP-009). Wired here, not in build.py's _build_source_manifests, which the
   file-size ratchet forbids from growing. (#AR-400d-2-ii)
+- 2026-12-24 12:00 [python-coder/BP-1500g-2-iii]: The manifest write and shim install
+  come from build_install_guard, which records what is really installed.
+  (#TICKETLESS reason=fast-lane-bp-1500g-2-iii)
 ====================================================================
 """

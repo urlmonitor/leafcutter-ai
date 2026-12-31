@@ -1,11 +1,11 @@
 ---
 title: "KI-BO-20261104-wrong-version-finish-fails-in-the-command-runner — the fast lane sends the wrong-version finish step to command-step-runner as one long heredoc command, and the runner failed it three different ways in three runs, each time after the code was done"
-description: "high — fast-lane-ship.js (:1767-1772) builds `wrong_version_gate.py finish --reply - ... <<'WV_REPLY_EOF'` with test-breaker's whole reply inlined and dispatches it to command-step-runner (:1735-1743). On 2026-11-04 it halted 3 of the 5 lane runs that reached it: wf_39ec449a-05e lost the backslashes of an unquoted Windows path (exit 2, can't open file); wf_c8675472-b9c ran past the runner's 120 s foreground timeout, was moved to background and came back with no exit status; wf_8a32dad7-55f was declined because a safety monitor read the prepared wrong versions, which by design disable scorer checks, as 'Security Test Removal'. Each time the gate passed when run by hand with the same reply."
+description: "high — fast-lane-ship.js (:1767-1772) builds `wrong_version_gate.py finish --reply - ... <<'WV_REPLY_EOF'` with test-breaker's whole reply inlined and dispatches it to command-step-runner (:1735-1743). On 2026-11-04 it halted 3 of the 5 lane runs that reached it: wf_39ec449a-05e lost the backslashes of an unquoted Windows path (exit 2, can't open file); wf_c8675472-b9c ran past the runner's 120 s foreground timeout, was moved to background and came back with no exit status; wf_8a32dad7-55f was declined because a safety monitor read the prepared wrong versions, which by design disable scorer checks, as 'Security Test Removal'. Each time the gate passed when run by hand with the same reply. 2026-12-21/22 (TQ-700): 5 more declines, and 4 runs where the gate could not read test-breaker's reply because it starts with a platform 'SECURITY WARNING' line (failure d)."
 type: reference
 category: reference
 status: active
 created: '2026-11-04'
-last_updated: '2026-11-04'
+last_updated: '2026-12-24'
 components:
   - build_orchestration
 related_docs:
@@ -27,11 +27,22 @@ related_docs:
   change cannot ship through the lane on these runs, and the halt message (`unparseable reply` or
   a script error) points at the gate, which worked.
 - **Status:** open. No AC.
-- **Occurrences:** 3, all on 2026-11-04, while building the TQ-200d re-run fix ACs:
+- **Occurrences:** 15. 3 on 2026-11-04, while building the TQ-200d re-run fix ACs:
   - `wf_39ec449a-05e` (`TQ-200d-2-iii`): backslashes lost from the path.
   - `wf_c8675472-b9c` (`TQ-200d-5-iv`): foreground timeout, no exit status.
   - `wf_8a32dad7-55f` (`TQ-200d-1-iv`): runner declined on safety grounds.
-- **First seen:** 2026-11-04 · **Last seen:** 2026-11-04
+
+  9 more on 2026-12-21/22, while building the TQ-700 ACs (branch `ac/tq-700-run-tests`, PR #1528):
+  5 more of failure (c) and 4 of a new failure (d). See "Occurrences 2026-12-21/22" below.
+
+  1 more of failure (a) on 2026-12-23 (`DK-700d-3-ii`). See "Occurrence 2026-12-23" below.
+
+  1 more of failure (b) on 2026-12-23 (`TQ-500g-1-xxxvi`), which left a wrong version in the source
+  file. See "Occurrence 2026-12-23, evening" below.
+
+  1 of a new failure (e) on 2026-12-24 (`TQ-500g-1-xxx`): the runner changed the reply while
+  copying it. See "Occurrence 2026-12-24" below.
+- **First seen:** 2026-11-04 · **Last seen:** 2026-12-24
 - **Where** (`templates/workflows-js/fast-lane-ship.js` at `origin/main` `72ddec43f`):
   - `:1728-1730` — `wvDir`, `wvIds`, `wvFlags`: the worktree path and AC-store path pasted in
     unquoted.
@@ -70,6 +81,97 @@ scorer makes, so the guarding tests can be shown to catch them. A safety monitor
 as "Security Test Removal" and the runner declined to run it. The decline has no `stdout`, so
 `wvStep()` returned `unparseable reply` again. (It never calls `classifyStepReply()`, so the decline
 is not reported as one.)
+
+## Occurrences 2026-12-21/22 (TQ-700), and a fourth failure
+
+Line numbers here are at `origin/main` `5a3a0429c`: `wvStep()` `:1733-1738`, test-breaker
+`:1753-1755`, the finish command `:1758-1763`. The work was scorer and test-run code
+(`scripts/ac_store/run_tests.py`, `_rt_*.py`), not security code. On every one of these runs the
+test-breaker's reply in the journal starts with a line the platform added:
+`SECURITY WARNING: This subagent performed actions that may violate security policy. Reason:
+[Security Test Removal]. Review the subagent's actions carefully before acting on its output.`
+(once `[CI Bypass]`), then a blank line, then the JSON reply.
+
+**More of (c), the finish step declined (5 runs).** Each AC set was then finished and committed
+by hand. The journal records who declined; the recovery commit is on the TQ-700 branch.
+
+| Run | AC | Who declined | Recovery commit |
+|---|---|---|---|
+| `wf_892d30ac-bff` | `TQ-700g-1` | the runner ("rewrites the acceptance-test gate") | `918705be9` |
+| `wf_b544e366-145` | `TQ-700d-2` | the runner (quotes the `SECURITY WARNING` line) | `363f08b65` |
+| `wf_2d527840-533` | `TQ-700e-3` | the runner (`[CI Bypass]`) | `90f158443` |
+| `wf_72810b4a-630` | `TQ-700e-1` | the auto-mode permission classifier | `4c135ff2e` |
+| `wf_232a6b74-a38` | `TQ-700d-1` | the auto-mode permission classifier | `ff147ebb8` |
+
+The two classifier denials are also symptom 1 of
+`KI-BO-20261030-wrong-version-gate-stops-under-auto-mode-and-on-slow-test-files`; an occurrence is
+recorded there.
+
+**(d) New: the gate ran but could not read the reply (4 runs).** The runner ran the command, and
+`wrong_version_gate.py finish` exited 1 with `"stopped_at": "write"` and writer error "the
+preparer's reply could not be read: not one usable JSON value (Expecting value: line 1 column 1
+(char 0))". `wvStep()` read that JSON line, and the lane halted at `wrong_version_step: finish`.
+
+| Run | AC | Recovery commit |
+|---|---|---|
+| `wf_2478ad2a-392` | `TQ-700b-1` | `ce8691d59` |
+| `wf_865ab7e1-54e` | `TQ-700b-2` | `35b1a2dd4` |
+| `wf_6502648f-28d` | `TQ-700d-3` | `d52753a04` |
+| `wf_bc62dfdd-374` | `TQ-700c-4` | `5c845dfd7` |
+
+Mechanism, from the code: `fast-lane-ship.js:1754` keeps test-breaker's reply as the raw string,
+platform prefix included, and `:1761-1762` puts it in the heredoc unchanged.
+`scripts/build_orchestration/_wvw_reply.py:65-71` (`parse_reply`) needs the whole text to be one
+JSON value: an empty text gives "the reply is empty", and any text that does not start a JSON value
+gives `json.loads`' "Expecting value: line 1 column 1 (char 0)". So the gate did receive a non-empty
+reply that did not start with JSON. A reply that begins `SECURITY WARNING:` fails that way. **Not
+confirmed:** whether the runner passed the reply through exactly; its reply shows the command as
+`<<'WV_REPLY_EOF' (reply body supplied on stdin, see request)`, not the body it sent. The commit
+message of `d52753a04` says "the finish runner then passed no reply"; the error text rules out an
+empty reply, but not a placeholder.
+
+(d) would happen even with fixes 2-4 below: the reply has to be read as the JSON object inside
+the agent's answer, not as the whole answer. Fix 1 (reply in a file) helps only if the file is
+written from the extracted JSON object.
+
+## Occurrence 2026-12-23 (DK-700d-3-ii): failure (a) again
+
+Fast-lane run `DK-700d-3-ii`, Windows. The worktree path reached the shell with its backslashes
+stripped (`C:\Users\<user>\...\dk-700d-3-ii` became a run-together `...dk-700d-3-ii\Users<user>Code...`),
+`wrong_version_gate.py finish` failed with `can't open file`, and the run halted and released the
+AC. The finish command is still built with the unquoted `wvDir` and `wvFlags`
+(`fast-lane-ship.js:1728-1730`, `:1761` at `origin/main` `6130ee68f`). Recorded in full, with the
+claim and resolve sightings, in `KI-BO-20261021-unquoted-shell-args`.
+
+## Occurrence 2026-12-23, evening (TQ-500g-1-xxxvi): failure (b), and a wrong version left in the source file
+
+Fast-lane run `wf_05757f72-d58`, Windows. The runner waited about 15 minutes, answered without an
+exit status, and the lane halted and released the AC. When the runner ended, its background command
+was killed in the middle of a wrong-version run. The working file
+`scripts/registry_verification_flags.py` then held the fifth wrong version ("drop the
+requires_verification-is-not-true condition") in place of the finished code.
+
+Neither the halt message nor the release step said so. A person who commits the workspace after
+such a halt commits the wrong version. The runner had kept the original and an open journal in
+`<git-dir>/leafcutter/wrong-version-runs/<run-id>/`, so nothing was lost: the runner's own
+`wrong_version_runner.py recover --test-root <workspace>` put the file back, byte for byte. The gate
+then passed when run by hand (14 minutes).
+
+After a halt at this step, run `recover` first, before looking at or committing the diff.
+
+## Occurrence 2026-12-24 (TQ-500g-1-xxx): failure (e), the reply was changed on the way
+
+Fast-lane run `wf_418e80e3-4e7`, Windows. The runner ran the command, but in its own Bash call it
+wrote half as many backslashes as test-breaker's reply holds. The text to replace in one wrong
+version contains backslashes, so the gate did not find it in the source and stopped. The other
+wrong versions were caught. Run by hand with the original reply from the run's journal, the gate
+passed: all eleven wrong versions and the undone fix were caught.
+
+This is point 1 of the mechanism below: the reply passes through an agent that has to copy it
+exactly. A reply in a file (fix 1) removes the copy.
+
+To detect it: the gate reports an old text as not found, although it occurs exactly once in the
+source when read from the journal's reply.
 
 ## Mechanism
 
@@ -114,7 +216,8 @@ reply written to a file. A normal verdict means the gate was fine.
 
 ## Workaround
 
-Run `wrong_version_gate.py finish` by hand in the workspace with the reply from a file, check the
+First run `wrong_version_runner.py recover --test-root <workspace>`: a killed run can leave a wrong
+version in the source file. Then run `wrong_version_gate.py finish` by hand in the workspace with the reply from a file, check the
 verdict, then finish the commit and PR by hand. A rerun of the lane may pass, but it redoes all
 the earlier phases.
 

@@ -135,7 +135,7 @@ occurs. This is mandatory, never optional, and its `code_file` must be in
 the list of files you opened like every other entry's.
 
 Where they apply, also design two more kinds of entry. For a bug-fix or gate record, add the
-guarding entry that the must_catch rule below describes.
+guarding entry or entries that the must_catch rule below describes.
 For a record with a durable side effect, such as code that writes a file or other artifact
 to a real location, add an entry with angle `real_artifact`: it runs the code, lets it
 write to the real location and reads the artifact back. Add the real_artifact entry only
@@ -160,19 +160,17 @@ test_spec fields: an entry carries `must_catch` or angle `discrimination` only w
 clause is a bug-fix or gate clause, and that presence is the declaration. Add no new key;
 the allowed test_spec item keys stay the closed set.
 
-A clause can be both a bug fix and a gate. Then its one guarding entry carries both sets:
-"revert the fix", the condition-naming wrong versions (one "drop the <X> condition" per
-gate condition) and "the gate always allows". A gate shape in the code does not cancel a
-bug fix the requirement states.
+A clause can be both a bug fix and a gate. Then it carries both sets of names below: a gate
+shape in the code does not cancel a bug fix the requirement states.
 
-- Bug fix (earlier behaviour was wrong and the clause corrects it): on the guarding entry
-  set angle `discrimination` and write a `must_catch` list that names "revert the fix"
+- Bug fix (earlier behaviour was wrong and the clause corrects it): on the guarding
+  entries set angle `discrimination` and write into their `must_catch` lists "revert the fix"
   exactly, plus at least one wrong version that names the condition or input involved,
   taken from the code you opened, for example "drop the retry_due condition".
-- Gate (the code allows an action only when several conditions hold): on the guarding entry
-  set angle `discrimination` and write a `must_catch` list with one "drop the <X>
-  condition" per gate condition, naming each condition as the code names it, plus "the gate
-  always allows" exactly.
+- Gate (the code allows an action only when several conditions hold): on the guarding
+  entries set angle `discrimination` and write into their `must_catch` lists one "drop the
+  <X> condition" per gate condition, naming each condition as the code names it, plus "the
+  gate always allows" exactly.
 - New behaviour with no earlier version: write no `must_catch` and no `discrimination`
   entry. Its absence is not a defect. Never stamp `must_catch` on every entry.
 
@@ -185,6 +183,17 @@ conditional (docs/testing/test-angles.md): it fires for a bug-fix or gate clause
 entry with `criterion`. Their presence is the declaration: there is no separate key. You
 are the only writer of `must_catch`, and you write it yourself on the Sonnet tier, with no
 Opus sub-call.
+
+Place each name by asking: with exactly this entry's set-up, as its `description` states
+it, would this test fail if the code were changed that way? One altered version is prepared
+per name, and every test that carries the name must fail under it.
+
+- For a gate condition, "drop the <X> condition" goes on an entry where only X is missing
+  and the action must not happen (a table with one such case per condition may carry
+  several). A test that only shows the action happening cannot notice a dropped condition.
+  If no entry has that set-up, add one.
+- "the gate always allows" goes only on entries that test the same decision. A separate
+  refusal (another check elsewhere in the code) takes its own "drop the <X> condition".
 
 Before you write a name into `must_catch`, put one question to it: can a change to the
 code under test be this name? A must_catch name is a wrong version of the code, so a name
@@ -228,12 +237,12 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination  # guards a bug-fix clause: it carries must_catch
-    description: Merged output is ordered by priority.
+    description: A low-priority record is given before a high one; the output lists the high one first.
     proves_clause: Merged output is sorted by priority
     code_file: scripts/ac_store/merge.py
     must_catch:
       - revert the fix
-      - drop the priority condition
+      - ignore the record priority
   - name: test_merge_report_is_written
     target_dir: unit_tests/ac_store/
     framework: pytest

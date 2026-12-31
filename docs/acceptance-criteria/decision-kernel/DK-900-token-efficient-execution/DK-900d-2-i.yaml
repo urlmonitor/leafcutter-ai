@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a planning run that paused at its product-owner gate at 2026-12-21T09:00:00Z
     with a usage total of 41,000 tokens, and the person has not answered,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Proposed CLI assignment for the business analyst",
-  "description": "The CLI validates the selected role and takes the intersection of its installed grants, the caller grant and role_policy. Resolve the named sources inside the consumer. Only the BA payload fields enter input_payload. The caller, workspace, limits and policy remain at the invocation boundary.",
+  "description": "The CLI validates the selected role and takes the intersection of its installed grants, the caller grant and role_policy. Resolve the named sources inside the consumer. Only the BA payload fields enter input_payload. The caller, workspace, limits and policy remain at the invocation boundary. An assignment may leave out flow, nodes and mock_data together: it is then answered from the goal, the parent and the stored requirements below the parent or named in the goal. Naming only one or two of the three is refused.",
   "type": "object",
   "additionalProperties": false,
   "required": [

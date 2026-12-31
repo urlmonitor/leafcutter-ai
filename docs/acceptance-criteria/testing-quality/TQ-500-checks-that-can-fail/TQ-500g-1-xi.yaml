@@ -153,7 +153,7 @@ it_requirements:
     str|null, alteration_id: str|null}], error: str|null}, one decision per owed name in owed order.
     On error owed, to_prepare and decisions are all [] and the exit is 1, as today. With --work-key
     the list writes exactly one file, the plan record <git-dir>/leafcutter/work/<work-key>/plan.json
-    (atomic write), and nothing in the working tree; without --work-key it writes nothing anywhere.
+    (atomic write), and nothing in the working tree but the round's reply file (TQ-500g-1-xxii); without --work-key it writes nothing anywhere.
   - >-
     Plan record and the write step. plan.json holds {work_key, fingerprint, decisions: [{name, source,
     reason, alteration_id, replacements: [{path, old, new}] | null}]}. fingerprint is a SHA-256 over
@@ -312,7 +312,7 @@ test_spec:
     in_scope_files:
       - scripts/build_orchestration/_wvp_store.py
       - scripts/build_orchestration/_wvp_plan.py
-  - name: test_list_without_work_key_is_unchanged_and_writes_nothing
+  - name: test_list_writes_nothing_without_work_key_and_only_its_plan_and_reply_file_with_one
     target_dir: unit_tests/build_orchestration/
     framework: pytest
     type: integration
@@ -320,11 +320,12 @@ test_spec:
     surface_invoked: python scripts/build_orchestration/wrong_version_writer.py list
     description: >-
       With a pin file present, list without --work-key prints to_prepare equal to owed and decisions [],
-      and creates no file under the git directory; with --work-key it writes only work/<key>/plan.json,
+      and creates no file under the git directory; with --work-key it writes only work/<key>/plan.json
+      and the round's empty reply file (TQ-500g-1-xxii),
       and git status --porcelain is unchanged in both cases.
     must_catch:
       - pins read without a work key, so another caller's list shrinks
-      - list writing inside the working tree
+      - list writing anything in the working tree besides the round's reply file
     in_scope_files:
       - scripts/build_orchestration/_wvw_list.py
       - scripts/build_orchestration/wrong_version_writer.py

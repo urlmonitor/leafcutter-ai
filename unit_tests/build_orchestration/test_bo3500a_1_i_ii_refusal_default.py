@@ -147,7 +147,8 @@ def test_ending_is_the_refusal_and_no_publish_callable_runs(offroster):
     _, res = _refuse(mod, ac_root, work, publish=lambda *a, **k: published.append(a))
     assert set(res) == {"refused", "refusal"}
     assert res["refused"] is True
-    assert set(res["refusal"]) == {"ac_id", "declared_producer", "reason_code"}
+    # remedy added by BO-3500a-1-iii (the refusal names its fix)
+    assert set(res["refusal"]) == {"ac_id", "declared_producer", "reason_code", "remedy"}
     assert res["refusal"]["reason_code"] in {"unresolvable_craft", "capability_gap"}
     assert published == []
 

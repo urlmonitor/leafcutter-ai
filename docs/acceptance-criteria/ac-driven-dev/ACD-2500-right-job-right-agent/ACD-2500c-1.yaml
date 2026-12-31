@@ -18,8 +18,8 @@ criteria: |
   Then the record carries a test design with at least one test entry per needs-test clause,
     and each entry names the outcome clause it proves,
   And no entry names clause (3),
-  And each entry names a target test directory that exists and the code file it exercises,
-    and that file exists at the time of design,
+  And each entry names the code file it exercises, which exists at the time of design, and a
+    target test directory that exists or directly in which the declared files list a file to be created,
   And for a clause about code that does not exist yet, the entry names the file as
     to-be-created and cites an existing neighbouring test file it read as the convention
     the new test follows,
@@ -116,9 +116,14 @@ amended_by:
   date: '2026-09-27'
   by: it-po
   directed_by: user
+- reason: "Child ACD-2500c-1-ii added (a new test folder announced by the declared files is accepted), built in the same change, so not reopened. Criteria: the target test directory exists, or the declared files list a file to be created directly in it. Before, it had to exist, which contradicts the child."
+  date: '2026-12-30'
+  by: python-coder
+  directed_by: user
 superseded_by: null
 covered_by:
   - ACD-2500c-1-i
+  - ACD-2500c-1-ii
 implemented_by:
 - tickets/00_inbox/epics/EPIC-RightJobRightAgent/29_TICKET-20261012-ACD-2500c-1.md
 change_target: prompt

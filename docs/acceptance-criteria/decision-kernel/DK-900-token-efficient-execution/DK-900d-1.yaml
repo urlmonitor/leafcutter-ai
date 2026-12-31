@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a strategic-route planning run whose product-truth classification outcome is
     "mock-data-only", so that its authoring steps are, in order, the mock-data author,
@@ -133,9 +133,16 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'Child DK-900d-1-v (the product owner''s first draft passes its check) added. Criteria unchanged.'
+    date: '2026-12-29'
+    by: orchestrator
 superseded_by: null
 covered_by:
   - DK-900d-1-i
+  - DK-900d-1-ii
+  - DK-900d-1-iii
+  - DK-900d-1-iv
+  - DK-900d-1-v
 implemented_by: []
 change_target: code
 risk_surface: cost

@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -30,8 +30,8 @@ criteria: |
 
   Given the two skills' recipes before this change and the shared step after it,
   When the migration is reviewed,
-  Then precommit-autofix's single-retry rule is present in the shared step before the skill is
-    moved,
+  Then precommit-autofix's retry budget is present in the shared step, as the configured retry
+    ceiling (max_automated_fix_retries in config/commit_step.json), before the skill is moved,
   And the BO-210c-2 regression tests run against the shared step and pass.
 depends_on: [BO-4500a-5, BO-4500a-3, BO-4500a-4-ii]
 doc_links:
@@ -57,12 +57,12 @@ it_requirements:
     building-epics section 5.6's "all in scope" staging and section 5.2's reference to the
     never-written scripts/epic_lock.py are replaced by a pointer to the shared step and to
     BO-4500a-4-ii's serialisation. No helper that does not exist is named.
-  - The single-retry rule (BO-210c-2) lives in the step before the skill is moved; the skill states the budget by reference, not as its own loop.
+  - The retry budget (BO-210c-2, now the configured max_automated_fix_retries, default 3) lives in the step before the skill is moved; the skill states the budget by reference, not as its own loop.
   - Edit templates/skills/ sources; the deployed copies are build outputs (ADR-001 parity via build.py).
 delivers_to: null
 expects_from:
   ac_id: BO-4500a-3
-  contract: "Check-run sequence and single-retry budget the skills defer to."
+  contract: "Check-run sequence and the configured retry budget (max_automated_fix_retries) the skills defer to."
 test_required: true
 test_spec:
   - name: test_skills_direct_commits_to_the_shared_step
@@ -90,14 +90,18 @@ test_spec:
     framework: unittest
     type: behavioral
     angle: seam
-    description: "BO-210c-2's single-retry regression tests drive the real step and pass."
+    description: "BO-210c-2's retry regression tests drive the real step and pass, with the re-runs bounded by the configured max_automated_fix_retries."
 test_rationale: >-
   Skill bodies are LLM surfaces, so text assertions on the deployed copies are the unit-level
   proof; the missing-helper test resolves names against the deployed layout rather than grepping
   for one known bad name.
 origin_agent: business-analyst
 created: 2026-10-12
-amended_by: []
+amended_by:
+- action: amended
+  agent: it-po
+  date: '2026-12-23'
+  reason: "Criteria aligned with the retry ceiling the user decided on 2026-10-14 for BO-4500a-3 (retry-ceiling-configured-default-3) and that the step implements (commit_changes.py, config/commit_step.json max_automated_fix_retries). This record still said 'single-retry rule'. Readiness unchanged."
 superseded_by: null
 covered_by: []
 implemented_by: []

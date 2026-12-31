@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given decision run run-2fbb4ef43b1345f6 waits on a question that does not allow free text and
     offers two choices, reuse dec-ef8ddcb79d668a67 and decide anew (screen

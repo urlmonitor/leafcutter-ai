@@ -1,0 +1,281 @@
+id: BO-4900a-1
+title: One stored project order holds unfinished runs and not-started planned work, shared by board, terminal and agent session
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the project has the unfinished runs wf_9e362833-4f2 and pf-20261222-4d1a and a planning request titled "Add export to run board" that has not started,
+  When the Atlas board, a terminal command and an agent session each ask for the project order,
+  Then all three receive the same single list of three entries, each with its place number, its title, and a kind of run or planned work,
+  And planned work is marked as not started,
+  And a planned entry must carry a nonempty title,
+  And a requirement or planning request without a title is refused with an error naming the missing title,
+  And finished runs are not in the list,
+  And no requirement priority and no criteria file is changed.
+depends_on: []
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4600-answer-any-run/BO-4600f-2.yaml
+    relationship: related
+    status: exists
+    relevance: Today's order of the unfinished runs, which stays the rule for runs nobody has placed.
+  - path: docs/how-to/run-the-decision-kernel.md
+    relationship: related
+    status: exists
+    relevance: Names the run commands; gets one paragraph on order by hand after BO-4900a-5.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/stored_order.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/order_command.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: kernel/graphs/cli.py
+    state: existing
+  - path: scripts/build_phases_graph_runs.py
+    state: existing
+  - path: scripts/build_phases_standalone_agent.py
+    state: existing
+  - path: tests/kernel/integration/run_list/test_bo_4900a_1_stored_order.py
+    state: to_be_created
+  - path: unit_tests/standalone_agent/run_list/test_bo_4900a_1_launcher.py
+    state: to_be_created
+it_requirements:
+  - 'New product code: stored_order.py (about 95 lines), order_command.py (about 40), run_control.py and cli.py (about 5 each),
+    one line in each of the two build_phases files.'
+  - 'The order is one file, run_order.json, directly in the run root (FileRunStore.run_root, beside runs/). The run root lies
+    outside version control, so a change needs no pull request. Form: {"schema_version": 1, "planned": [{"id": "planned-1",
+    "title": str, "requirement": str or null, "added_at": UTC ISO time}], "placed": [{"id": str, "by_person": bool, "critical":
+    bool}], "proposals": {id: place}, "links": [{"first": id, "then": id}]}. A missing file is an empty order, a missing key
+    an empty list or object. placed, proposals and links are only kept as they are here (placed is read); BO-4900a-3 and BO-4900b-2
+    write them. A run is never stored, it comes from the run list.'
+  - stored_order.py does not import run_control (run_control imports it). It has read(run_root); change(run_root, edit), which
+    holds kernel.persistence.fsutil.file_lock on run_order.lock in the run root (create the folder first) from reading to
+    writing and writes with atomic_write_bytes; and listing(run_root, entries, records). A file that is no JSON object of
+    this form raises one exception class of this module, never a KeyError.
+  - 'listing takes what priority.arranged returned and the RunRecords read, and returns what list_runs answers. Its order
+    is one list: first the ids of placed in their order, then the other queued runs in the order they came, then the other
+    planned work in the order it was added. queue_position is the place in it, from 1. runs holds the queued runs in this
+    order, then the finished and the unreadable ones as before. planned holds the planned entries: id, title, requirement,
+    added_at, queue_position and not_started true. An id in placed that is neither a queued run nor planned work is passed
+    over.'
+  - 'The keys planned and order_problem are in the answer only when there is planned work or a problem: an existing test compares
+    the answer of an empty project with {"runs": []}.'
+  - Planned work has started, and is no longer listed, when a run created at or after added_at names its requirement in subject_ids
+    or ac_ids, or, for an entry without a requirement, when the subject of such a run equals record_fields.run_name(title).
+  - If run_order.json cannot be read, list still answers every run in the order of priority.arranged and adds order_problem,
+    one sentence naming the file; order and order add refuse with the code order_unreadable and change nothing.
+  - 'order_command.serve(argv, install_root) returns the answer, or raises run_control.Refusal. order without arguments answers
+    {"entries": [{"place", "id", "kind": "run" or "planned_work", "title", "not_started", "requirement"}]}, built from run_control.list_runs,
+    so that there is one order for every caller; title is the name of a run. The top-level key is never runs: an existing
+    test allows that for list only.'
+  - 'order add --title TEXT [--requirement ID] stores one planned entry under the next free number planned-N and answers {"added":
+    the entry}. Title and requirement are stored as given. A missing or blank --title is refused, with and without --requirement,
+    with the code title_missing and a text that contains "title". Any other argument is refused with the code usage. The requirement
+    file is not opened.'
+  - 'run_control.py has 377 lines: only the COMMANDS entry "order" and the call of stored_order.listing at the end of list_runs
+    go there. cli.py hands "order" to order_command.serve before it compares the number of arguments.'
+  - 'Add both new modules to the run_list names in scripts/build_phases_standalone_agent.py and to GRAPH_RUN_FILES in scripts/build_phases_graph_runs.py;
+    without either an install lacks them. The second file has 398 of 400 lines: replace its nine single run_list lines by
+    one generator line over the names, as the first file has it.'
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+  - 'config/package_boundary.json already names the three new modules of this order (graphs/run_list/needs.py, order_command.py
+    and stored_order.py) as portable. Use exactly these file names; the file itself needs no change.'
+test_intent:
+  - clause: all three receive the same single list of three entries, each with its place number, its title, and a kind of
+      run or planned work
+    needs_test: true
+    reason: A copy of the order per caller would drift without anybody noticing.
+  - clause: planned work is marked as not started
+    needs_test: true
+    reason: Planned work shown like a run would look as if somebody were working on it.
+  - clause: a planned entry must carry a nonempty title
+    needs_test: true
+    reason: A blank title would leave a line in the order that nobody can read.
+  - clause: a requirement or planning request without a title is refused with an error naming the missing title
+    needs_test: true
+    reason: Without the name of what is missing the caller cannot correct the call.
+  - clause: finished runs are not in the list
+    needs_test: true
+    reason: A finished run would take a place from work that is still open.
+  - clause: no requirement priority and no criteria file is changed
+    needs_test: true
+    reason: A write to a requirement while reading or adding would be a silent side effect.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4900a-2
+    contract: 'leafcutter list: every queued run has queue_position in the one shared order; planned (only when there is any)
+      holds {id, title, requirement, added_at, queue_position, not_started: true}; order_problem (only when there is one)
+      is a sentence.'
+expects_from: null
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Overlap: BO-4600f-2 (today's order). BO-4700d (preview of a changed requirement priority) stays a separate later step.
+  depends_on does not name the parent BO-4900a: the parent is finished by its children, not before them.
+  The other python-coder records of BO-4900a and BO-4900b add to the two modules made here: build them one after the other.
+  Until BO-4900a-4 is built, the run of a planned entry stands where today's rule puts it.
+  Known limit: planned work cannot be removed in this version; it leaves the order when its run has started.
+test_spec:
+  - name: test_the_three_callers_get_the_same_order_from_an_install
+    target_dir: unit_tests/standalone_agent/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_bo_4900a_1_launcher.py, pytestmark = pytest.mark.shared_layout_mutator, fixtures deployed
+      and tmp_path, helpers launch and declared_log_root of _run_list_install as in the convention file. Inside declared_log_root:
+      write_run (tests.kernel.run_list_support) for wf_9e362833-4f2 (created_at 2026-12-20T08:00:00Z) and pf-20261222-4d1a
+      (2026-12-22T08:00:00Z), each with a name. launch(deployed, ["order", "add", "--title", "Add export to run board"], tmp_path)
+      exits 0. Then launch ["order"] with no extra environment (terminal), ["order"] with extra_env {"CLAUDECODE": "1"} (agent
+      session) and ["list"] (what the board reads). Assert: both order answers are equal; their entries have the places 1,
+      2, 3, the ids of the two runs in this order and then planned-1, the kinds run, run, planned_work, and the names and
+      the title; from the list answer, (queue_position, run_id, name) of runs and (queue_position, id, title) of planned,
+      together sorted by place, equal (place, id, title) of the entries.'
+    proves_clause: all three receive the same single list of three entries, each with its place number, its title, and a kind
+      of run or planned work
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: unit_tests/standalone_agent/run_list/test_dk_900e_2_iii_launcher.py
+    must_catch:
+      - leave the new modules out of the installed files
+      - number the planned entries from 1 again in the list answer
+  - name: test_planned_work_is_marked_until_its_run_has_started
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'New file test_bo_4900a_1_stored_order.py, used by all entries below; make_install, write_run, call and ok
+      of tests.kernel.run_list_support; monkeypatch.delenv(name, raising=False) for both names in run_control.HOST_CLI_MARKERS,
+      because the tests may themselves run inside an agent session. order add --title "Export" --requirement UXP-1-1, order
+      add --title "Import", then write_run gr-plan-00000001 without subject. Assert: not_started is true for both planned
+      entries and false for the run. Then write_run gr-build-00000002 with subject_ids ["UXP-1-1"] and created_at one hour
+      from now, and gr-plan-00000003 with subject "Import" and the same time. Assert: no entry of order has the kind planned_work
+      any more.'
+    proves_clause: planned work is marked as not started
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - keep planned work listed after a run for its requirement has started
+  - name: test_a_blank_title_is_never_stored
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'call(["order", "add", "--title", title]) for the empty text and for two blanks, in a loop: exit code 2 and
+      reason code title_missing. Then order add with the title "Tidy: the ''log'', 100 %" succeeds, and order lists exactly
+      this one entry with exactly this title.'
+    proves_clause: a planned entry must carry a nonempty title
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - accept a title that is only blanks
+  - name: test_a_missing_title_is_named_for_a_requirement_and_a_request
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'In a loop over ["order", "add"] and ["order", "add", "--requirement", "UXP-1-1"]: exit code 2, reason code
+      title_missing, the word title in the reason text, and run_order.json does not exist in the log root afterwards.'
+    proves_clause: a requirement or planning request without a title is refused with an error naming the missing title
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - take the requirement id as the title when none is given
+  - name: test_finished_runs_have_no_place_in_the_order
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'write_run for gr-build-00000001 completed, gr-build-00000002 cancelled and gr-build-00000003 running, and
+      one order add. run_order.json is then rewritten with placed = [{"id": "gr-build-00000001", "by_person": true, "critical":
+      false}]. Assert: order lists gr-build-00000003 at place 1 and planned-1 at place 2 and nothing else; list still has
+      both finished runs, with queue_position null.'
+    proves_clause: finished runs are not in the list
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - give a placed run its place although it has finished
+  - name: test_reading_and_adding_changes_no_requirement
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'make_repo of tests.kernel.run_priority_support in install.parent with {"UXP-1-1": "high"}; one run that
+      names it (write_ranked). Take snapshot() of the docs folder and of the runs folder in the log root, then order add --title
+      "Export" --requirement UXP-1-1, order and list, all successful. Assert: order holds the planned entry, both snapshots
+      are unchanged and git status --porcelain is empty.'
+    proves_clause: no requirement priority and no criteria file is changed
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/cli.py
+  - kernel/graphs/record_fields.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/run_list/priority.py
+  - kernel/graphs/run_list/view.py
+  - kernel/persistence/fsutil.py
+  - kernel/persistence/run_store.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py
+  - tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+  - unit_tests/standalone_agent/run_list/_run_list_install.py
+  - unit_tests/standalone_agent/run_list/test_dk_900e_2_iii_launcher.py
+file_findings:
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: list_runs is the one place that arranges the runs, and COMMANDS is the one command table; 377 of 400 lines.
+    decision: null
+  - file: kernel/graphs/cli.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Dispatches by command name and checks a fixed number of arguments, which order must come before.
+    decision: null
+  - file: scripts/build_phases_graph_runs.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: GRAPH_RUN_FILES names every file of kernel/graphs/run_list one by one.
+    decision: null
+  - file: scripts/build_phases_standalone_agent.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the run_list modules one by one for the standalone install.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/cli.py
+  - kernel/graphs/run_control.py
+  - scripts/build_phases_graph_runs.py
+  - scripts/build_phases_standalone_agent.py

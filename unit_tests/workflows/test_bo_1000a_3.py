@@ -28,8 +28,15 @@ AC: BO-1000a-3
 from __future__ import annotations
 
 import re
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import _bo400e3_finalize_harness as F  # noqa: E402
+from _workflow_engine_workspace import catch_up_continue_responses  # noqa: E402
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _JS_PATH = _REPO_ROOT / "templates" / "workflows-js" / "finalize-feature.js"
@@ -120,12 +127,16 @@ _SKIP_SCENARIOS = [
         "condition_keywords": ["open", "PR", "pull request"],
     },
     {
+        # BO-4500d-6-i: Step 2 is the shared catch-up step now, so its skip branch is no longer a text-matchable
+        # `if (mergeStatus === ...)` block. It keeps the same proof, run for real, in
+        # TestStep2SkipThroughTheSharedCatchUp below; only the Part A narrate-first check stays textual here.
         "name": "Step 2 — Branch already up-to-date with mainline",
         "step_label": "Step 2",
         "next_step_label": "Step 3",
-        "condition_text": 'if (mergeStatus === "already_up_to_date")',
-        "reason_text": "Already up-to-date with origin/main",
-        "condition_keywords": ["up-to-date", "already", "origin"],
+        "behavioural": True,
+        "condition_text": "",
+        "reason_text": "",
+        "condition_keywords": [],
     },
     {
         "name": "Step 3.5 — Closure commit already exists",
@@ -202,6 +213,8 @@ class TestSkippedStepEmitsStartLineWithCondition(unittest.TestCase):
         for scenario in _SKIP_SCENARIOS:
             condition_text = scenario["condition_text"]
             reason_text = scenario["reason_text"]
+            if scenario.get("behavioural"):
+                continue  # proved by running the route: TestStep2SkipThroughTheSharedCatchUp
 
             # --- Confirm the skip branch exists in the JS at all ---
             if js.find(condition_text) == -1:
@@ -379,6 +392,8 @@ class TestSkippedStepNotSilentlyOmittedFromProgressOutput(unittest.TestCase):
             # Part B: skip branch contains an explicit log() announcement.
             # Currently failing — skip branches only call skippedSteps.push().
             # ------------------------------------------------------------------
+            if scenario.get("behavioural"):
+                continue  # Part B for step 2 is proved by running the route (see the class below)
             block_body = _extract_skip_branch_block(
                 js, condition_text, reason_text
             )
@@ -442,6 +457,46 @@ class TestSkippedStepNotSilentlyOmittedFromProgressOutput(unittest.TestCase):
                 '  }\n'
             ),
         )
+
+
+# ---------------------------------------------------------------------------
+# Step 2 (BO-4500d-6-i): the already-up-to-date skip, proved by running finalize
+# ---------------------------------------------------------------------------
+
+class TestStep2SkipThroughTheSharedCatchUp(unittest.TestCase):
+    """AC BO-1000a-3 for Step 2 after it became the shared catch-up step: an up-to-date answer is announced as a
+    skip naming the condition (outcome() writes the same line to the progress log and to step_outcomes), and a
+    catch-up that merged is not announced as a skip."""
+
+    def _step2(self, **kw):
+        result = F.run_finalize("feature/bo1000a3", "/tmp/bo1000a3-wt", **kw)
+        payload = result.result
+        self.assertIsInstance(payload, dict, payload)
+        return payload, [o for o in payload.get("step_outcomes", []) if o["step"].startswith("Step 2 of 9")]
+
+    def test_ac1_up_to_date_catch_up_announces_the_skip_and_its_condition(self):
+        # covers: BO-1000a-3
+        # angle: criterion
+        """AC-1 / AC-2: exactly one 'Step 2 of 9' line, beginning 'skipped:' and naming 'already up to date' and
+        'origin/main'; the step is in skipped_steps and not in completed_steps."""
+        payload, lines = self._step2()
+        self.assertEqual(len(lines), 1, lines)
+        text = lines[0]["outcome"]
+        self.assertTrue(text.startswith("skipped:") and "already up to date" in text and "origin/main" in text, text)
+        self.assertEqual([s for s in payload["skipped_steps"] if s["step"] == 2],
+                         [{"step": 2, "reason": "already up to date with origin/main"}])
+        self.assertNotIn(2, payload["completed_steps"])
+
+    def test_ac1_a_catch_up_that_merged_is_not_announced_as_a_skip(self):
+        # covers: BO-1000a-3
+        # angle: discrimination
+        """Control row: the same route with a catch-up that made a merge commit records Step 2 as done, so the
+        skip line above is not simply always printed."""
+        payload, lines = self._step2(extra=catch_up_continue_responses(merge_sha="def5678"))
+        self.assertEqual(len(lines), 1, lines)
+        self.assertFalse(lines[0]["outcome"].startswith("skipped:"), lines)
+        self.assertIn(2, payload["completed_steps"])
+        self.assertEqual([s for s in payload["skipped_steps"] if s["step"] == 2], [])
 
 
 if __name__ == "__main__":

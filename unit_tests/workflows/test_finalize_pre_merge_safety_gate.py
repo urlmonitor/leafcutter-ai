@@ -231,123 +231,8 @@ class TestFin100a3WorktreeCleanupOnAllExits:
         )
 
 
-# ---------------------------------------------------------------------------
-# FIN-100b-1: Clean merge yields merged_main strategy, proceeds to step 3
-# ---------------------------------------------------------------------------
-
-class TestFin100b1CleanMerge:
-    """FIN-100b-1: clean merge uses --no-commit --no-ff, records merged_main strategy."""
-
-    def test_ac_fin100b1_merge_uses_no_commit_no_ff(self):
-        # covers: FIN-100b-1
-        """AC FIN-100b-1: Step 2 must use --no-commit --no-ff flags."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "--no-commit" in step2 and "--no-ff" in step2, (
-            "Step 2 must use 'git merge origin/main --no-commit --no-ff' so that no merge "
-            "commit is written to the feature branch history. Required by FIN-100b-1."
-        )
-
-    def test_ac_fin100b1_clean_merge_records_merged_main_strategy(self):
-        # covers: FIN-100b-1
-        """AC FIN-100b-1: clean merge must record merge_strategy='merged_main'."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "merged_main" in step2, (
-            "Step 2 must record merge_strategy='merged_main' when the merge succeeds "
-            "without conflicts. Required by FIN-100b-1."
-        )
-
-    def test_ac_fin100b1_clean_merge_continues_to_step3(self):
-        # covers: FIN-100b-1
-        """AC FIN-100b-1: clean merge path must push to completedSteps and continue."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "completedSteps.push" in step2, (
-            "Step 2 must push step 2 to completedSteps on the clean merge path so "
-            "the workflow continues to Step 3. Required by FIN-100b-1."
-        )
-
-
-# ---------------------------------------------------------------------------
-# FIN-100b-2: Conflict path runs merge --abort, halts at step 2
-# ---------------------------------------------------------------------------
-
-class TestFin100b2ConflictHalt:
-    """FIN-100b-2: conflict detected → git merge --abort, halted_at_step=2, reason=merge_conflict."""
-
-    def test_ac_fin100b2_conflict_runs_merge_abort(self):
-        # covers: FIN-100b-2
-        """AC FIN-100b-2: conflict path must run 'git merge --abort'."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "merge --abort" in step2, (
-            "Step 2 must run 'git merge --abort' when a merge conflict is detected, "
-            "to restore the worktree to a clean pre-merge state. Required by FIN-100b-2."
-        )
-
-    def test_ac_fin100b2_conflict_returns_halted_at_step2(self):
-        # covers: FIN-100b-2
-        """AC FIN-100b-2: conflict halt must return halted_at_step=2."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "halted_at_step: 2" in step2, (
-            "Step 2 conflict halt must include halted_at_step: 2 in the return object. "
-            "Required by FIN-100b-2."
-        )
-
-    def test_ac_fin100b2_conflict_reason_is_merge_conflict(self):
-        # covers: FIN-100b-2
-        """AC FIN-100b-2: conflict halt reason must be 'merge_conflict'."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert 'reason: "merge_conflict"' in step2 or "reason: 'merge_conflict'" in step2, (
-            "Step 2 conflict halt must include reason='merge_conflict'. Required by FIN-100b-2."
-        )
-
-    def test_ac_fin100b2_conflict_cleans_up_baseline(self):
-        # covers: FIN-100b-2
-        """AC FIN-100b-2: conflict path must clean up baseline worktree before halting."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "cleanupBaselineWorktree" in step2, (
-            "Step 2 must call cleanupBaselineWorktree() before returning the merge_conflict "
-            "halt. Required by FIN-100b-2."
-        )
-
-
-# ---------------------------------------------------------------------------
-# FIN-100b-3: Already-up-to-date path skips merge, records already_up_to_date
-# ---------------------------------------------------------------------------
-
-class TestFin100b3AlreadyUpToDate:
-    """FIN-100b-3: already-up-to-date → skip merge, record already_up_to_date strategy."""
-
-    def test_ac_fin100b3_uses_merge_base_is_ancestor(self):
-        # covers: FIN-100b-3
-        """AC FIN-100b-3: Step 2 must use 'git merge-base --is-ancestor' to probe up-to-date."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "merge-base --is-ancestor" in step2, (
-            "Step 2 must use 'git merge-base --is-ancestor origin/main HEAD' as the "
-            "already-up-to-date probe before attempting the merge. Required by FIN-100b-3."
-        )
-
-    def test_ac_fin100b3_already_up_to_date_records_strategy(self):
-        # covers: FIN-100b-3
-        """AC FIN-100b-3: already-up-to-date path must record merge_strategy='already_up_to_date'."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "already_up_to_date" in step2, (
-            "Step 2 must return merge_strategy='already_up_to_date' when the branch already "
-            "contains all commits from origin/main. Required by FIN-100b-3."
-        )
-
-    def test_ac_fin100b3_already_up_to_date_adds_to_skipped_steps(self):
-        # covers: FIN-100b-3
-        """AC FIN-100b-3: already-up-to-date path must push step 2 to skippedSteps, not completedSteps."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        # The already_up_to_date path should push to skippedSteps
-        already_idx = step2.find("already_up_to_date")
-        assert already_idx != -1, "already_up_to_date must appear in Step 2 block"
-        # Check that skippedSteps.push appears in this block
-        assert "skippedSteps.push" in step2, (
-            "Step 2 must push to skippedSteps (not completedSteps) when the branch is "
-            "already up-to-date with origin/main. Required by FIN-100b-3 it_requirements: "
-            "'Must add step 2 to skippedSteps (not completedSteps) when skipping.'"
-        )
-
+# FIN-100b-1/-2/-3 (the old Step 2 merge body) are superseded by BO-4500d-6-i, whose behavioural tests
+# live in unit_tests/workflows/test_bo4500d_6_i_finalize.py; their grep-the-JS tests were removed.
 
 # ---------------------------------------------------------------------------
 # FIN-100c-1/c-2/c-3: Triage classification — source-contract over triage MD
@@ -731,15 +616,6 @@ class TestFin100f1Step4StructurallyUnreachable:
 
 class TestFin100f2SequentialOrdering:
     """FIN-100f-2: Steps 2, 3, 4 use sequential await; no parallel() wraps them."""
-
-    def test_ac_fin100f2_step2_uses_await_agent(self):
-        # covers: FIN-100f-2
-        """AC FIN-100f-2: Step 2 must use 'await agent(' for its dispatch."""
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert "await agent(" in step2, (
-            "Step 2 must dispatch its merge command via 'await agent(...)' (sequential). "
-            "Required by FIN-100f-2."
-        )
 
     def test_ac_fin100f2_step3_uses_await_agent(self):
         # covers: FIN-100f-2

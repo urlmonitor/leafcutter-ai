@@ -14,7 +14,7 @@
  *   Pre-flight: status-checker reads current branch and worktree root
  *   Step 0: capture baseline test run on main HEAD (test-runner — graceful on failure)
  *   Step 1: probe for open PR (gh pr list); dispatch pull-request if missing
- *   Step 2: merge origin/main into worktree --no-commit --no-ff (HALT on conflict)
+ *   Step 2: catch up with origin/main through the shared step (merge commit; HALT unless it answers continue)
  *   Step 3: run post-merge tests + triage; HALT if regressions detected
  *   Step 4: merge PR to main — only if tests pass (confirmation-gated)
  *   Step 5: fetch origin/main into the workspace (no checkout: the workspace stays on its branch)
@@ -44,7 +44,7 @@ export const meta = {
     "pre-flight (status-checker reads branch + worktree root)",
     "step-0: capture baseline test run on main HEAD (test-runner — graceful on failure)",
     "step-1: open PR if missing (pull-request agent)",
-    "step-2: merge origin/main into worktree --no-commit --no-ff (HALT on conflict)",
+    "step-2: catch up with origin/main through the shared step (merge commit; HALT unless it answers continue)",
     "step-3: run post-merge tests + triage (test-runner + test-failure-triage — HALT on regressions)",
     "step-3.5: pre-merge AC closure — reset test-merge, set ticket status: done + mark source ACs done, commit on feature branch",
     "step-4: merge PR to main — only if tests pass (prompt gate + pull-request agent)",
@@ -754,13 +754,11 @@ if (baselineStatus === "ok") {
     ? baselineInfo.baseline_failures
     : [];
   baselineSha = baselineInfo.baseline_sha || null;
-  baselineRunAt = baselineInfo.baseline_run_at || null;
   completedSteps.push(0);
 } else {
   // worktree_failed | run_failed | parse_failed | unknown — degrade gracefully.
   // baselineFailures stays null — triage will classify all failures as regressions.
   baselineSha = baselineInfo.baseline_sha || null;
-  baselineRunAt = baselineInfo.baseline_run_at || null;
   skippedSteps.push({
     step: 0,
     reason:
@@ -824,109 +822,49 @@ if (prProbe.found) {
     : 'Pull request status could not be determined');
 }
 
-// Step 2 — Merge origin/main into the feature worktree (no commit)
-//
-// Inserts the merged state into the worktree so that tests in step 3 run
-// against the post-merge tree. Uses --no-commit --no-ff so no merge commit
-// is written to the feature branch. On conflict, git merge --abort cleans up
-// and the workflow halts with category merge_conflict.
-//
-// Running this BEFORE the PR merge gate (step 4) ensures the test safety
-// gate (step 3) can catch regressions before the feature lands on main.
-//
-// Resumability: probe git merge-base --is-ancestor to detect already-merged.
-
+// Step 2 — Catch up with origin/main through the shared step (BO-4500d-6-i). The step fetches, merges and
+// audits; the answer reader decides; only "continue" goes on. No git here, no status list, no fallback.
 phase('Step 2')
+narrate("Step 2 of 9", 'Catching up with origin/main through the shared catch-up step...')
 
-narrate("Step 2 of 9", 'Merging origin/main into the feature worktree before running tests...')
-
-const mergeMainResult = await agent(
-  "Run these commands inside the feature worktree to merge origin/main before tests.\n" +
-  `All git commands must use the explicit worktree root: git -C "${WORKTREE_ROOT}"\n` +
-  "\n" +
-  "1. Check if the branch is already up-to-date with origin/main:\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge-base --is-ancestor origin/main HEAD\n` +
-  "   Exit code 0 means HEAD already contains all commits from origin/main.\n" +
-  "   If exit code 0: log 'Already up-to-date with origin/main.' and return\n" +
-  "   { \"status\": \"already_up_to_date\", \"merge_strategy\": \"already_up_to_date\" }\n" +
-  "\n" +
-  "2. If not up-to-date, fetch origin/main to ensure it is current:\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" fetch origin main\n` +
-  "\n" +
-  "3. Attempt the merge (no commit, no fast-forward):\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge origin/main --no-commit --no-ff\n` +
-  "   Capture the exit code.\n" +
-  "\n" +
-  "4. If exit code is 0 (clean merge):\n" +
-  "   Log: 'Merge clean — worktree reflects post-merge state.'\n" +
-  "   Return: { \"status\": \"merged\", \"merge_strategy\": \"merged_main\" }\n" +
-  "\n" +
-  "5. If exit code is non-zero (conflict detected):\n" +
-  `   Run: git -C "${WORKTREE_ROOT}" merge --abort\n` +
-  "   Return: { \"status\": \"conflict\", \"merge_strategy\": null }",
-  // AC FIN-100h: NOT status-checker. This step runs git fetch / git merge /
-  // git merge --abort against the feature worktree; that agent's contract
-  // restricts it to ticket frontmatter and it refuses repo mutation.
-  { agentType: "general-purpose", label: "step-2-merge-main", phase: "Step 2" }
-)
-
-// AC-4: a malformed reply is not "conflict detected" — a real merge problem surfaces at step 3 instead.
-const mergeMainInfo = parsedOr(() => parseAgentJson(mergeMainResult, { stage: "step-2-merge-main", agent: "status-checker" }),
-  { status: "already_up_to_date", merge_strategy: "already_up_to_date" }, "treating as already_up_to_date (non-halting safe default)");
-
-const mergeStatus = (mergeMainInfo.status || "already_up_to_date").toLowerCase();
-
-if (mergeStatus === "conflict") {
-  await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: 2,
-    reason: "merge_conflict",
-    message:
-      "Feature branch has conflicts with main. Resolve conflicts and re-run.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
-  };
+const catchUpLog = `${WORKTREE_ROOT}/.git/leafcutter-sync-with-main.log`
+const catchUpReply = `${WORKTREE_ROOT}/.git/leafcutter-sync-with-main-reply.json`
+// Every Step 2 halt carries the same fields, so the merge (if one started) is never aborted and the rerun is one path.
+const catchUpHalt = async (reason, code, message, payload) => {
+  await cleanupBaselineWorktree()
+  outcome(`Step 2 of ${STEP_COUNT}`, `halted: ${reason} (${code})`)
+  return { status: "halted", halted_at_step: 2, reason, reason_code: code, message: message, step_payload: payload || null,
+    workspace_path: WORKTREE_ROOT, rerun_args: { worktree_path: WORKTREE_ROOT }, step_log: catchUpLog,
+    ...haltRefs(), step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n') }
 }
-
-// AC FIN-100h: a refused or unrecognised status must NEVER reach the success
-// path below. Integrating origin/main is load-bearing for the merge decision —
-// if it did not happen, everything downstream (tests, PR merge) is judging an
-// unintegrated branch. Halt rather than guess.
-if (isRefusalStatus(mergeStatus) || !["merged", "already_up_to_date"].includes(mergeStatus)) {
-  await cleanupBaselineWorktree();
-  const refused = isRefusalStatus(mergeStatus);
-  outcome(`Step 2 of ${STEP_COUNT}`, `halted: merge step ${refused ? "refused" : "returned unrecognised status"} (${mergeStatus})`);
-  return {
-    status: "halted",
-    halted_at_step: 2,
-    reason: refused ? "step_refused" : "unrecognised_step_status",
-    message:
-      `Step 2 (merge origin/main) reported status '${mergeStatus}' — ` +
-      (refused
-        ? "the agent DECLINED the dispatch, so no merge was performed. "
-        : "this status is not part of the step's contract, so whether a merge happened is unknown. ") +
-      "Refusing to treat this as a successful merge. Re-dispatch step 2 to an agent whose " +
-      "contract covers git merge operations, or perform the merge by hand and re-run.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
-  };
+const catchUpMaker = await resolveRepoAnchoredMakerPath('Step 2', "{{config.output_root}}")
+if (!catchUpMaker.ok) return await catchUpHalt("step_refused", "catch_up_location_unknown", `${catchUpMaker.reason}. Received: ${catchUpMaker.received}. No fallback location was used.`)
+const catchUpScripts = catchUpMaker.path.replace(/\/worktree\.py$/, "")
+const catchUpCall = async (script, args, label, what) => {
+  const r = shellStepReply(await shellStepDispatch(`python3 ${makerQuote(catchUpScripts + "/" + script)} ${args}`, label, "Step 2"), what)
+  return r.ok ? r : { halt: await catchUpHalt("step_refused", "catch_up_no_usable_result", `${what} gave no usable result: ${r.reason}. Received: ${r.received}. Diagnostics: ${catchUpLog}`) }
 }
-
-if (mergeStatus === "already_up_to_date") {
-  log("Step 2 of 9: [skipped] origin/main already integrated into branch — no merge step needed");
-  outcome(`Step 2 of ${STEP_COUNT}`, 'skipped: already up-to-date with origin/main');
-  skippedSteps.push({
-    step: 2,
-    reason: "Already up-to-date with origin/main",
-  });
-} else if (mergeStatus === "merged") {
-  // Success is now reached ONLY on an explicitly-matched status.
-  completedSteps.push(2);
-  outcome('Step 2 of 9', 'Merged origin/main cleanly into feature worktree (--no-commit --no-ff)');
+const catchUpRun = await catchUpCall("sync_with_main.py", `--workspace ${makerQuote(WORKTREE_ROOT)} > ${makerQuote(catchUpReply)} 2>> ${makerQuote(catchUpLog)}`, "catch-up-step", "the catch-up step")
+if (catchUpRun.halt) return catchUpRun.halt
+const catchUpRead = await catchUpCall("sync_with_main_answer.py", `--reply-file ${makerQuote(catchUpReply)}`, "catch-up-reader", "the catch-up answer reader")
+if (catchUpRead.halt) return catchUpRead.halt
+const verdict = parseStepJson(catchUpRead.stdout) || {}
+const caught = verdict.payload || {}
+if (verdict.decision !== "continue" || typeof caught.judged_against !== "string") {
+  const code = verdict.reason_code || "unrecognised_answer"
+  const conflicted = caught.conflicted_files || []
+  const deleted = (caught.deleted_shared_content || []).map((d) => `${d.path} (${d.deleted_lines} deleted lines)`)
+  const reason = typeof verdict.decision !== "string" || ["unrecognised_answer", "step_config_unreadable"].includes(code) || verdict.decision === "continue" ? "unrecognised_step_status"
+    : conflicted.length ? "merge_conflict" : deleted.length ? "deletions_found" : code === "check_failed" ? "hook_failed" : "step_refused"
+  return await catchUpHalt(reason, code, `Step 2 (catch-up with origin/main) stopped: ${verdict.reason || "the answer reader gave no decision"} [${code}]. ` +
+    (conflicted.length ? `Conflicted files: ${conflicted.join(", ")}. ` : "") + (deleted.length ? `Deleted shared content: ${deleted.join(", ")}. ` : "") +
+    `The merge, if one was started, is left in progress in ${WORKTREE_ROOT}; resolve it there and re-run with worktree_path set to that path. Diagnostics: ${catchUpLog}`, caught)
 }
+if (caught.merge_sha) completedSteps.push(2)
+else skippedSteps.push({ step: 2, reason: "already up to date with origin/main" })
+outcome('Step 2 of 9', caught.merge_sha ? `Merged origin/main (judged against ${caught.judged_against}) as merge commit ${caught.merge_sha}` : 'skipped: already up to date with origin/main')
 
-const mergeStrategy = mergeMainInfo.merge_strategy || "already_up_to_date";
+const mergeStrategy = { judged_against: caught.judged_against, merge_sha: caught.merge_sha || null };
 
 // Step 3 — Run post-merge tests + triage (always runs)
 //
@@ -1054,7 +992,7 @@ if (testPassed) {
   // triage agent can classify each failure as regression or pre-existing.
 
   // Derive changed_files: files touched by the feature branch relative to
-  // origin/main. Captured at this point (after the --no-commit merge) so
+  // origin/main. Captured at this point (after the Step 2 catch-up) so
   // the diff reflects the full feature delta including the merged state.
   const changedFilesResult = await agent(
     `Run: git -C "${WORKTREE_ROOT}" diff --name-only origin/main HEAD\n` +
@@ -1280,7 +1218,7 @@ if (closureAlreadyCommitted) {
     const CLOSER_CLI = `python3 ${WORKTREE_ROOT}/{{config.output_root}}/scripts/build_orchestration/finalize_closable_set.py`;
     const runCloser = async (label, subcommand) => {
       const raw = await agent(
-        JSON.stringify({ step: label, command: `${CLOSER_CLI} ${subcommand}`, target: { workspace: WORKTREE_ROOT, branch: BRANCH, ac_id: "none" } }),
+        JSON.stringify({ step: label, command: `${CLOSER_CLI} ${subcommand}`, bash_timeout_ms: 600000, target: { workspace: WORKTREE_ROOT, branch: BRANCH, ac_id: "none" } }),
         { agentType: "command-step-runner", label, phase: "Step 3.5" }
       );
       const ctx = { stage: label, agent: "command-step-runner" };
@@ -1318,7 +1256,7 @@ if (closureAlreadyCommitted) {
       // The answer belongs to the set that was shown when the question was asked: a resumed answer is
       // applied only when the re-derived set has the digest stored in the pause record.
       if (gate && gate.action && "record_context" in gate && (gate.record_context || {}).set_digest !== derived.set_digest) {
-        return await halt35("closure_set_changed", "The set of records to close changed since the question was asked, so the answer was treated as unanswered and nothing was closed or committed. Re-run /finalize-feature to see the current list.",
+        return await halt35("closure_set_changed", "The set of records to close changed since the question was asked, so the answer was treated as unanswered and nothing was closed or committed. Re-run /finalize-feature to answer for the current list:\n" + derived.listing_text,
           { closure_report: derived.records.map(r => `${r.kind === "ac" ? r.id : r.path} left open`) });
       }
       const byPerson = !!(args && args.resume_answer && args.resume_answer.channel === "person");
@@ -1335,7 +1273,7 @@ if (closureAlreadyCommitted) {
       }
       const changes = Array.isArray(closed.outside_set_changes) ? closed.outside_set_changes : [];
       const stray = (Array.isArray(closed.out_of_set_paths) ? closed.out_of_set_paths : []).filter(p => !changes.some(c => c.path === p));
-      closureReport = closed.results.map(r => `${r.kind === "ac" ? r.id : r.path} ${r.result}${r.reason ? ` — ${r.reason}` : ""}`);
+      closureReport = closed.results.map(r => `${r.kind === "ac" ? r.id : r.path} ${r.result}${r.reason ? ` — ${r.reason}` : ""}`).concat((closed.open_parents || []).map(p => `${p.id} left_open — ${p.reason}`), closed.rollup_error ? [`parents not judged — ${closed.rollup_error}`] : []);
       if (changes.length > 0 || stray.length > 0) {
         return await halt35("closed_outside_set", "A record outside the shown list was changed during the closure; nothing was committed. The closed records were left modified and uncommitted in the worktree: commit or discard them before re-running /finalize-feature.", {
           closure_report: [...closureReport, ...changes.map(c => `${c.path} closed outside its set, outside the shown list: ${c.before} -> ${c.after}`), ...stray.map(p => `${p} changed outside its set, outside the shown list`)],
@@ -1344,8 +1282,8 @@ if (closureAlreadyCommitted) {
       const closedTickets = closed.results.filter(r => r.kind === "ticket" && r.result === "closed").map(r => r.path);
       ticketsClosed.push(...closedTickets);
       ticketsClosedPreMerge = closedTickets.length;
-      acsClosed = closed.results.filter(r => r.kind === "ac" && r.result === "closed").length;
-      acsSkipped = closed.results.filter(r => r.kind === "ac" && r.result !== "closed").length;
+      const sourceAcs = closed.results.filter(r => r.kind === "ac" && !derived.records.some(d => d.closes_with && d.path === r.path)); // parents are not source ACs
+      acsClosed = sourceAcs.filter(r => r.result === "closed").length; acsSkipped = sourceAcs.length - acsClosed;
       const commitPaths = Array.isArray(closed.commit_paths) ? closed.commit_paths : [];
       let answer = null;
       for (let attempt = 0; commitPaths.length > 0 && attempt < 3; attempt++) {
@@ -1435,6 +1373,12 @@ const SYNC_INDETERMINATE_MESSAGE =
   `Push the branch manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
   "The PR has NOT been merged — no work is lost.";
 
+/** A pre-Step-4 halt's result: the shared halt fields around the caller's own (the caller cleans up first). */
+function syncHalt({ reason, message, action_required }) {
+  return { status: "halted", halted_at_step: "pre-4", reason: reason, message: message, ...haltRefs(),
+    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'), action_required: action_required };
+}
+
 let syncCheckInfo;
 {
   let syncCheckValue;
@@ -1446,15 +1390,11 @@ let syncCheckInfo;
   // H-1: Fail closed — an unverified head is never merged.
   if (syncCheckValue === null || syncCheckValue === undefined) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "sync_check_indeterminate",
       message: SYNC_INDETERMINATE_MESSAGE,
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   syncCheckInfo = syncCheckValue;
 }
@@ -1465,58 +1405,44 @@ const syncStatus = (typeof syncCheckInfo.status === "string" ? syncCheckInfo.sta
 
 if (!KNOWN_SYNC_STATUSES.has(syncStatus)) {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "sync_check_indeterminate",
     message: SYNC_INDETERMINATE_MESSAGE,
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "verify_and_push",
-  };
+  });
 }
 
 // M-2: fetch_failed → HALT; tracking refs could not be updated so sync state is unknown.
 if (syncStatus === "fetch_failed") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "fetch_failed",
     message:
       `Could not update tracking refs for origin/${BRANCH} (fetch failed). ` +
       "Sync state is unknown — refusing to merge a head that may be stale. " +
       "Verify network / remote access and re-run /finalize-feature. " +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "retry_after_fetch",
-  };
+  });
 }
 
 if (syncStatus === "push_failed") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "push_failed",
     message:
       "Local branch HEAD is ahead of origin but push failed. " +
       `Push the branch manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "push_local_commits",
-  };
+  });
 }
 
 // M-1: diverged — covers genuine divergence (ahead+behind) AND origin-strictly-ahead case.
 // User must integrate origin (rebase/pull) before merging — a plain push would be rejected.
 if (syncStatus === "diverged") {
   await cleanupBaselineWorktree();
-  return {
-    status: "halted",
-    halted_at_step: "pre-4",
+  return syncHalt({
     reason: "branch_diverged",
     message:
       `Local branch and origin/${BRANCH} have diverged ` +
@@ -1526,10 +1452,8 @@ if (syncStatus === "diverged") {
       "Resolve any conflicts, verify tests pass, then re-run /finalize-feature. " +
       "Do NOT use plain 'git push' — that would be rejected or would silently drop origin commits. " +
       "The PR has NOT been merged — no work is lost.",
-    ...haltRefs(),
-    step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
     action_required: "resolve_divergence",
-  };
+  });
 }
 
 // H-2: pushed / up_to_date — verify SHAs in JS; the agent's self-reported status word is not trusted alone.
@@ -1539,9 +1463,7 @@ const shasMismatch = !localSha || !originSha || localSha !== originSha;
 if (syncStatus === "pushed") {
   if (shasMismatch) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "push_not_confirmed",
       message:
         "Push was reported as successful but SHA verification failed: " +
@@ -1549,25 +1471,19 @@ if (syncStatus === "pushed") {
         `Verify with: git -C "${WORKTREE_ROOT}" rev-parse HEAD "origin/${BRANCH}", ` +
         `then push manually (git push origin ${BRANCH}) and re-run /finalize-feature. ` +
         "The PR has NOT been merged — no work is lost.",
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   log(`[finalize-feature] pre-step-4 sync-check: pushed and SHA-verified (sha=${localSha.slice(0, 8)}). PR head is now current.`);
   completedSteps.push("pre-4-push");
 } else if (syncStatus === "up_to_date") {
   if (shasMismatch) {
     await cleanupBaselineWorktree();
-    return {
-      status: "halted",
-      halted_at_step: "pre-4",
+    return syncHalt({
       reason: "sync_check_indeterminate",
       message: SYNC_INDETERMINATE_MESSAGE,
-      ...haltRefs(),
-      step_summary: stepOutcomes.map(e => `${e.step}: ${e.outcome}`).join('\n'),
       action_required: "verify_and_push",
-    };
+    });
   }
   log(`[finalize-feature] pre-step-4 sync-check: up-to-date and SHA-verified (sha=${localSha.slice(0, 8)}). No push needed.`);
 }
@@ -1694,7 +1610,7 @@ if ((prState.state || "").toUpperCase() === "MERGED") {
     await cleanupBaselineWorktree();
     // The pause carries the run's report so far, so Step 3.5's per-record closure outcomes are not lost when the
     // run stops here (a run resumed at the closure gate always pauses at this gate).
-    return { ..._fzGateResult, ...haltRefs(), closure_report: closureReport, tickets_closed: ticketsClosed };
+    return { ..._fzGateResult, ...haltRefs(), closure_report: closureReport, tickets_closed: ticketsClosed, acs_closed: acsClosed, acs_skipped: acsSkipped };
   }
   // Only an explicit approval merges; blocked, cancel or anything else halts.
   const _fzAction = _fzGateResult && _fzGateResult.action;

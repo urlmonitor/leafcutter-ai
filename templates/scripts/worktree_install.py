@@ -51,14 +51,54 @@ def is_package(folder: Path) -> bool:
     return (folder / _BUILD).is_file() and (folder / _SIGNATURE).is_file()
 
 
-def submodule_paths(workspace: Path) -> list[str]:
-    """The submodule paths the workspace's own ``.gitmodules`` declares, in declaration order."""
+def _submodules(workspace: Path) -> list[tuple[str, str]]:
+    """``(name, path)`` of each submodule the workspace's own ``.gitmodules`` declares, in declaration order."""
     if not (workspace / ".gitmodules").is_file():
         return []
     proc = wg.run_git(["config", "--file", ".gitmodules", "--get-regexp", r"^submodule\..*\.path$"], workspace)
     if proc.returncode != 0:  # 1 = no path entries at all
         return []
-    return [line.split(" ", 1)[1].strip() for line in proc.stdout.splitlines() if " " in line.strip()]
+    pairs = (line.strip().split(" ", 1) for line in proc.stdout.splitlines() if " " in line.strip())
+    return [(key[len("submodule."):-len(".path")], path.strip()) for key, path in pairs]
+
+
+def submodule_paths(workspace: Path) -> list[str]:
+    """The submodule paths the workspace's own ``.gitmodules`` declares, in declaration order."""
+    return [path for _name, path in _submodules(workspace)]
+
+
+def _main_checkout_store(workspace: Path, main_copy: Path, rel: str) -> str | None:
+    """The main checkout's own git directory for submodule *rel*, when it holds the commit the workspace records.
+
+    ``None`` when the workspace records no commit for *rel*, when *main_copy* is not a repository
+    of its own, or when its store lacks that commit (it may lag the recorded pin).
+    """
+    staged = wg.run_git(["ls-files", "--stage", "--", rel], workspace).stdout.split()
+    if len(staged) < 2 or staged[0] != "160000":
+        return None
+    top = wg.run_git(["rev-parse", "--show-toplevel"], main_copy, probe=True)
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != main_copy.resolve():
+        return None
+    store = wg.run_git(["rev-parse", "--absolute-git-dir"], main_copy, probe=True)
+    has_pin = wg.run_git(["cat-file", "-e", f"{staged[1]}^{{commit}}"], main_copy, probe=True)
+    return store.stdout.strip() if store.returncode == 0 and has_pin.returncode == 0 else None
+
+
+def _submodule_fetch_steps(workspace: Path, project_root: Path, name: str, rel: str) -> list[list[str]]:
+    """The git calls that fill submodule *rel* in *workspace*: seeded from the main checkout when it can, else fetched.
+
+    Seeding clones from the main checkout's own store (a workspace is a local clone, so its
+    ``.git/modules`` starts empty and a plain update clones the whole history from the declared
+    address), then ``submodule sync`` points origin back at the ``.gitmodules`` address. No
+    ``--reference``: that would leave an alternates link into the main checkout.
+    """
+    store = _main_checkout_store(workspace, project_root / rel, rel)
+    if store is None:
+        return [["submodule", "update", "--init", "--", rel]]
+    _log.info("worktree_install: seeding submodule %s from the main checkout's store %s", rel, store)
+    return [["submodule", "init", "--", rel],
+            ["-c", "protocol.file.allow=always", "-c", f"submodule.{name}.url={store}", "submodule", "update", "--", rel],
+            ["submodule", "sync", "--", rel]]
 
 
 def _sub_folders(workspace: Path) -> list[str]:
@@ -78,18 +118,21 @@ def init_package_submodule(workspace: Path, project_root: Path | None) -> list[s
     is touched. The main copy is NOT required to carry the full package
     signature: it may lag the recorded pin at a commit older than the maker
     source, and :func:`package_dir` still checks the fetched copy in full.
+    When the main copy's store holds the recorded commit, the submodule is
+    seeded from it instead of fetched over the network (BO-4300b-2-v).
 
     Raises:
-        InstallSetupError: ``git submodule update --init`` failed (git's own message quoted).
+        InstallSetupError: a git step of the fetch failed (git's own message quoted).
     """
     done: list[str] = []
-    for rel in submodule_paths(workspace):
+    for name, rel in _submodules(workspace):
         if project_root is None or is_package(workspace / rel) or not (project_root / rel / _BUILD).is_file():
             continue
-        proc = wg.run_git(["submodule", "update", "--init", "--", rel], workspace, timeout=_SUBMODULE_TIMEOUT_SECONDS)
-        if proc.returncode != 0:
-            msg = f"git submodule update --init -- {rel} failed: {(proc.stderr or proc.stdout or '').strip()}"
-            raise InstallSetupError(msg)
+        for args in _submodule_fetch_steps(workspace, project_root, name, rel):
+            proc = wg.run_git(args, workspace, timeout=_SUBMODULE_TIMEOUT_SECONDS)
+            if proc.returncode != 0:
+                msg = f"git {' '.join(args)} failed: {(proc.stderr or proc.stdout or '').strip()}"
+                raise InstallSetupError(msg)
         done.append(rel)
     return done
 
@@ -177,4 +220,10 @@ def install_command(workspace: Path, config_path: Path, project_root: Path | Non
 #   not the full package signature. DIAGraph's main checkout had leafcutter/ at a commit older
 #   than its recorded pin, without templates/scripts/worktree.py, so the fetch was skipped and
 #   every workspace was refused "scripts/build.py is absent" again. (ADR-018)
+# - 2026-12-17 [python-coder/BO-4300b-2-v]: (#TICKETLESS reason=quick-fix-ac-first)
+#   The package submodule is seeded from the main checkout's own store when that store holds
+#   the recorded commit (init, update with the URL overridden to the store, sync back to the
+#   .gitmodules address); otherwise the network update runs as before. A workspace is a local
+#   clone, so its .git/modules starts empty, and DIAGraph's ensure spent about 50 s of 124 s
+#   cloning the whole package history from GitHub; seeded, the step took 8 s. (ADR-018)
 # ===========================================================================

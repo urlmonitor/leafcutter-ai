@@ -7,7 +7,7 @@ title: "Nothing enters the knowledge record that is not real knowledge"
 component: infrastructure
 level: L1
 status: active
-work_status: todo
+work_status: done
 criteria: |
   No empty entries on a page, and no phantom items on the backlog.
 

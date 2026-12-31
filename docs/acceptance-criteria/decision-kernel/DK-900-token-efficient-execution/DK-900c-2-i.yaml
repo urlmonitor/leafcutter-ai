@@ -7,10 +7,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given offline run gr-build-0311 whose write-failing-tests step was served by the
     scripted stand-in,

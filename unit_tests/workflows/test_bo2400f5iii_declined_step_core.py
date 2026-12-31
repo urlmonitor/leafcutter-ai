@@ -127,6 +127,25 @@ class TestDeclinedWorkspaceStepEndsTheRunBeforeAnythingElseIsDispatched(unittest
             self.assertFalse(calls_with_label(result, later), f"{later} was dispatched after a declined workspace step")
 
 
+class TestDeclinedCatchUpStepsEndTheRunQuotingTheReply(unittest.TestCase):
+    """The shared catch-up's two shell steps (BO-4500d-6-ii) are not part of the declined_step sweep above: a
+    decline of either ends the run as a ``blocked`` payload for the catch-up phase quoting the reply, and the
+    pull request is never dispatched."""
+
+    def test_declined_catch_up_step_or_reader_blocks_quoting_the_reply_and_opens_no_pr(self) -> None:
+        # covers: BO-2400f-5-iii
+        # angle: failure
+        decline_text = decline_reply_for("shell-runner")
+        for label in ("catch-up-step", "catch-up-reader"):
+            result = run_lane({label: decline_text})
+            payload = result.result or {}
+            self.assertEqual(payload.get("status"), "blocked", (label, payload))
+            self.assertEqual(payload.get("failing_phase"), "catch-up", (label, payload))
+            self.assertIn("I can't help with that", payload.get("message", ""), (label, payload))
+            self.assertFalse(calls_with_label(result, "fastlane-pr"), f"{label}: the PR was dispatched after a declined catch-up")
+            self.assertTrue(calls_with_label(result, label), f"{label} was never dispatched")
+
+
 class TestDeclinedMakerPathProbeEndsTheRunBeforeAnythingElseIsDispatched(unittest.TestCase):
     """The maker-path probe (BO-4300a-1-ia, part of the workspace step) ends the run as an error quoting the
     reply when it is declined, and nothing is dispatched after it (consumer_drift: it joined the sweep above)."""

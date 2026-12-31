@@ -28,8 +28,10 @@ import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts" / "ac_store"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the sibling _via_writer_done_proof helper
 
 import ac_record  # noqa: E402
+from _via_writer_done_proof import make_proof_tree  # noqa: E402
 
 _AC_STORE_DIR = _REPO_ROOT / "docs" / "acceptance-criteria" / "build-orchestration" / "BO-2400-fast-lane-build"
 _FIXTURE_FIRST = _AC_STORE_DIR / "BO-2400e-1.yaml"
@@ -69,6 +71,8 @@ class _RealAcStoreMixin:
         tmp_path = Path(getattr(self, "_tmp").name)
         ac_root = tmp_path / "docs" / "acceptance-criteria" / "build-orchestration"
         ac_root.mkdir(parents=True)
+        # ACS-1800e: writing done needs a passing tagged test in a git work tree holding the store
+        make_proof_tree(tmp_path, [_FIXTURE_FIRST.stem, _FIXTURE_BAD.stem, _FIXTURE_LAST.stem])
         previous = os.getcwd()
         os.chdir(tmp_path)
         getattr(self, "addCleanup")(os.chdir, previous)

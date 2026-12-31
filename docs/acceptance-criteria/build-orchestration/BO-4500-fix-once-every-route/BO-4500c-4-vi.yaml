@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -60,8 +60,8 @@ it_requirements:
     the target repository, base as expected). pr_number and pr_url in the answer come from that
     read-back, never from the creation reply.
   - >-
-    RE-READS. Up to confirm_rereads further look-ups spaced confirm_reread_interval_seconds apart
-    (config/open_pr_step.json), all inside call_time_limit_seconds; when none lists the review the
+    RE-READS. Up to confirmation_attempts further look-ups spaced confirmation_interval_seconds
+    apart (config/open_pr_step.json; 3 and 2 as shipped), all inside step_time_limit_seconds; when none lists the review the
     answer is failed + step_unconfirmed naming the number the creation reported (or saying none was
     reported).
   - The same confirmation runs on the reuse path; there is no path to opened or reused that skips it.
@@ -90,7 +90,7 @@ test_intent:
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-1-ii
-  contract: "confirm_rereads (integer >= 0), confirm_reread_interval_seconds (number > 0) and call_time_limit_seconds read from config/open_pr_step.json through the step's one loader."
+  contract: "confirmation_attempts (integer >= 1), confirmation_interval_seconds (number >= 0) and step_time_limit_seconds read from config/open_pr_step.json through the step's one loader."
 test_spec:
   - name: test_confirmation_reads_the_remote_branch_at_the_workspace_head
     target_dir: unit_tests/scripts/
@@ -139,7 +139,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: With confirm_rereads 3 and a short interval in a contract copy, a fake that reports creation of review 42 but never lists it gives failed + step_unconfirmed whose reason names 42, after exactly 1 plus 3 look-ups; a creation reporting no number says none was reported.
+    description: With confirmation_attempts 3 and a short interval in a contract copy, a fake that reports creation of review 42 but never lists it gives failed + step_unconfirmed whose reason names 42, after exactly 1 plus 3 look-ups; a creation reporting no number says none was reported.
     proves_clause: "it answers failed with reason_code step_unconfirmed and a reason naming the number the creation reported"
     code_file: templates/scripts/open_pr.py
     to_be_created: true

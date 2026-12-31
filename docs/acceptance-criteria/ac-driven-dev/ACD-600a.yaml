@@ -8,7 +8,7 @@ component: ac-driven-dev
 level: L1
 status: active
 req_status: active
-work_status: done
+work_status: in_progress
 criteria: |
   Given a standalone script accepts --ticket or --ac arguments,
   When invoked with a valid ticket path that has a source_ac field,
@@ -53,11 +53,12 @@ product_truth:
     source: real
     asof: '2026-07-20'
   - flow: leafcutter/finalize-feature
-    node: closeacs
+    node: close-records
     node_kind: step
-    flow_kind: data
+    flow_kind: user
     screen: null
-    mock_data: null
-    entities: []
+    mock_data: leafcutter/workspaces
+    entities:
+      - Workspace
     source: real
-    asof: '2026-07-20'
+    asof: '2026-12-22'

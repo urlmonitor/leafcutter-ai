@@ -31,6 +31,7 @@ DECISION HISTORY:
     ``_done_proof_composite.is_superseded_ac``. An unresolvable or malformed
     successor entry (blank, null) is never in ``store_ids``, so the predicate
     answers "not retired" and the gate fails closed.
+  - 2026-12-24 12:00 [python-coder]: ACD-600c-1-ii: added is_live_child; is_retired is unchanged. (#TICKETLESS reason=acd-600c-1-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -88,3 +89,20 @@ def is_retired(record: Mapping[str, object] | None, store_ids: Container[str]) -
         return False
     own_id = str(record.get("id") or "").strip()
     return all(s in store_ids and s != own_id for s in successors)
+
+
+def is_live_child(record: Mapping[str, object], store_ids: Container[str]) -> bool:
+    """Return whether *record* counts as a live child of its parent (ACD-600c-1-ii).
+
+    A retired or deprecated record neither blocks its parent nor finishes it.
+    This answers only the child question: a deprecated record is still not
+    retired and owes its own proof.
+
+    Args:
+        record: A parsed AC mapping or a status-map entry.
+        store_ids: Container of every AC id in the whole store.
+
+    Returns:
+        ``False`` for a retired or deprecated record, ``True`` otherwise.
+    """
+    return record.get("status") != "deprecated" and not is_retired(record, store_ids)

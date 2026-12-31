@@ -38,6 +38,49 @@ it_requirements:
   - "The integrity check runs BEFORE the pytest session (it is a linkage/coverage gate, not an assertion check) and fails loudly with a message identifying the offending AC/test; its failure class is distinct from a normal test assertion failure."
   - "The integrity check's internal errors must be fail-open per the project error handling policy (CLAUDE.md Rules 1-4): an internal exception is caught with a specific type, logged at WARNING, and must not be mistaken for a linkage violation (mirror the check_ac_governance.py fail-open tail); a REAL violation, however, always blocks."
   - "If the integrity check is a deployable commit-time/CI gate, edit the templates/ package source and the deployed copy together and keep parity via the build.py round-trip (ADR-001)."
+test_spec:
+  - name: test_ac1_self_declared_skip_or_xfail_on_a_done_ac_test_stays_enforced
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: A failing test of a done requirement marked skip or xfail is still reported as failed, exit 1.
+    code_file: scripts/ac_store/pytest_ac_enforcement.py
+  - name: test_ac1_the_decision_comes_from_work_status_not_from_the_marker
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: discrimination
+    description: The same marked test is informational while its requirement is todo and fails once it is done.
+    code_file: scripts/ac_store/pytest_ac_enforcement.py
+  - name: test_ac1_an_in_test_xfail_call_on_a_done_ac_test_stays_enforced
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: criterion
+    description: A pytest.xfail() call in the body does not soften the failure, exit 1.
+    code_file: scripts/ac_store/pytest_ac_enforcement.py
+  - name: test_ac1_a_conditional_environment_skip_stays_a_skip
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: boundary
+    description: skipif with a true condition is an environment skip and stays one, exit 0.
+    code_file: scripts/ac_store/pytest_ac_enforcement.py
+  - name: test_ac2_one_pre_pytest_check_reports_zero_coverage_and_dangling_together
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: seam
+    description: One run of the integrity check names a dangling tag and a done requirement without a test.
+    code_file: scripts/ac_store/linkage_integrity_check.py
+  - name: test_ac2_report_only_prints_the_same_violations_and_exits_zero
+    target_dir: unit_tests/ac_store/
+    framework: unittest
+    type: integration
+    angle: boundary
+    description: With --report-only the check names the same violations and exits 0.
+    code_file: scripts/ac_store/linkage_integrity_check.py
 delivers_to:
   agent: python-coder
   contract: "A pre-pytest linkage-integrity check (run before the pytest session) that reads the AC store once and detects linkage violations; consumed by TQ-100c-2-i (done AC with zero covering tests) and TQ-100c-2-ii (done->not-done downgrade while failing) and fed the dangling-tag set from TQ-100b-1-ii. Fails loudly (non-zero) naming the offending AC/test."
@@ -51,10 +94,15 @@ amended_by:
     by: it-po
     at: 2026-06-24
     note: "Settled the design: this L2 owns the pre-pytest linkage-integrity check (one check, three facets: in-test-downgrade resistance + c-2-i zero-coverage + c-2-ii downgrade-detection), sharing one AC-store loader (scan_ac_store.py). Added delivers_to naming that integrity-check surface so c-2-i/c-2-ii consume it via expects_from and the b-1-ii dangling-tag set flows in. Added it_requirements (work_status authoritative over in-test markers; fail-open-on-internal-error / always-block-on-real-violation; ADR-001 parity). NOTE: there is currently NO check_ac_coverage.py in the repo (BA assumed one might exist) — build new; if such a script is later introduced, extend/reuse rather than duplicate. Confirmed python-coder / M."
+  - reason: 'Children TQ-100c-2-iii (covering tests of a reopened requirement are judged together) and TQ-100c-2-iv (a covering test inside a class is judged by its own result) added. Reopened: a parent is done only when all its children are. Criteria unchanged. test_spec added, because the record check asks for one: it names the existing tests of test_tq_100c_2_in_test_downgrade.py.'
+    by: python-coder
+    at: '2026-12-30'
 superseded_by: null
 covered_by:
   - TQ-100c-2-i
   - TQ-100c-2-ii
+  - TQ-100c-2-iii
+  - TQ-100c-2-iv
 implemented_by:
   - scripts/ac_store/pytest_ac_enforcement.py
   - scripts/ac_store/linkage_integrity_check.py

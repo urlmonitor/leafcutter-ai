@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -71,15 +71,25 @@ it_requirements:
     policy_body_file_unreadable, policy_body_file_empty, policy_account_mismatch,
     policy_account_not_logged_in, policy_account_config_invalid, policy_unknown_option,
     policy_workspace_invalid], step: [step_config_unreadable, step_gh_unavailable,
-    step_gh_output_unreadable, step_auth_status_unreadable, step_default_branch_unreadable,
-    step_push_rejected, step_push_failed, step_probe_failed, step_probe_ambiguous,
-    step_create_failed, step_rest_fallback_failed, step_repo_unresolved, step_unconfirmed,
-    step_awaited_input, step_timed_out, step_internal_error]}; call_time_limit_seconds (600);
-    confirm_rereads (3) and confirm_reread_interval_seconds (2); always_protected_branches [main,
-    master]; cleared_environment_variables [GH_TOKEN, GITHUB_TOKEN]; rest_fallback_trigger
-    {all_of: ["Enterprise Managed User", "createPullRequest"]}; awaited_input_markers (the
-    prompt-refusal texts gh and git print with no terminal, pinned from captured output). Every one
-    of these is read from the file at run time; none has a default in code.
+    step_git_unavailable, step_gh_output_unreadable, step_auth_status_unreadable,
+    step_default_branch_unreadable, step_push_rejected, step_push_failed, step_probe_failed,
+    step_probe_ambiguous, step_create_failed, step_rest_fallback_failed, step_repo_unresolved,
+    step_unconfirmed, step_awaited_input, step_timed_out, step_internal_error]};
+    step_time_limit_seconds (300); confirmation_attempts (3) and confirmation_interval_seconds
+    (2); always_protected_branches [main, master]; cleared_environment_variables [GH_TOKEN,
+    GITHUB_TOKEN]; install_config (where the install's skills_config.json is found); the REST
+    fallback trigger as two markers that must both appear in one output, emu_block_marker
+    ("createPullRequest") and emu_denial_marker ("Enterprise Managed User");
+    awaited_input_markers (the prompt-refusal texts gh and git print with no terminal, pinned from
+    captured output). Every one of these is read from the file at run time; none has a default in
+    code. Key names follow the file as first shipped (PR #1552 and #1564); renaming a shipped key
+    is breaking under the VERSIONING rule below. statuses, always_protected_branches and
+    awaited_input_markers were added in run 4 of BO-4500c (2026-12-23) and are read from the file.
+    MARKER PROVENANCE: "To get started with GitHub CLI" was captured from gh run with an empty
+    config directory; "could not read Username" / "could not read Password" / "terminal prompts
+    disabled" are git's own prompt-refusal texts (git prompt.c / credential.c); "could not prompt"
+    and "when not running interactively" are gh wording not yet captured from a live run. Adding a
+    captured text later is an additive data edit.
   - >-
     VERSIONING. Adding a code, a key or a marker is additive. Renaming or removing a code, moving
     it between families, or removing a key is breaking and changes answer_version in the same edit
@@ -129,11 +139,11 @@ test_intent:
 delivers_to:
   - agent: python-coder
     contract: >-
-      config/open_pr_step.json as built (shape above): call_time_limit_seconds (integer > 0) for
-      BO-4500c-1-iii; confirm_rereads (integer >= 0) and confirm_reread_interval_seconds (number >
-      0) for BO-4500c-4-vi; cleared_environment_variables (list of names) for BO-4500c-2-i;
-      rest_fallback_trigger.all_of (list of substrings) for BO-4500c-4-iv; reason_codes by
-      family and status_families for every leaf. Read through one loader; a missing or invalid file
+      config/open_pr_step.json as built (shape above): step_time_limit_seconds (number > 0) for
+      BO-4500c-1-iii; confirmation_attempts (integer >= 1) and confirmation_interval_seconds
+      (number >= 0) for BO-4500c-4-vi; cleared_environment_variables (list of names) for
+      BO-4500c-2-i; emu_block_marker and emu_denial_marker (non-empty strings) for BO-4500c-4-iv;
+      reason_codes by family and status_families for every leaf. Read through one loader; a missing or invalid file
       is failed + step_config_unreadable.
   - agent: documentation-expert
     contract: "The reason_codes families and answer_keys of config/open_pr_step.json, from which the reference page (BO-4500c-1-iv) lists every code; the page is checked against the file."

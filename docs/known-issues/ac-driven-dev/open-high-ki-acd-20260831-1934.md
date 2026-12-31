@@ -5,7 +5,7 @@ type: reference
 category: reference
 status: active
 created: '2026-08-18'
-last_updated: '2026-10-09'
+last_updated: '2026-12-14'
 components:
   - ac_driven_dev
 related_docs:
@@ -23,10 +23,11 @@ related_docs:
 
 - **Severity:** high
 - **Status:** open — no AC
-- **Occurrences:** 2 epics. ACD-2100d-2 / ACD-2100d-2-i, blocking two drives (2026-08-31).
+- **Occurrences:** 3 epics. ACD-2100d-2 / ACD-2100d-2-i, blocking two drives (2026-08-31).
   EPIC-EveryPieceOfSeparateWorkGetsItsWorkspace, in two shapes (2026-09-28 and 2026-09-30); see
-  "Observed again" below.
-- **First seen:** 2026-08-31 · **Last seen:** 2026-09-30
+  "Observed again" below. DIAGraph EPIC-ACatalogueLoadIntoTheSharedService, Shape 1
+  (2026-12-07); see "Observed in a consumer" below.
+- **First seen:** 2026-08-31 · **Last seen:** 2026-12-07
 - **Where:** ticket `depends_on` as consumed by the epic planner and
   `ticket_prioritizer` ("Done tickets satisfy depends_on for other tickets"), interacting
   with `check-ticket-ac-status-parity` and the parent/child composite rule
@@ -109,5 +110,28 @@ Closure should stay gated on the AC store. The planner prompt and `ticket_priori
 the distinction, and the generator should emit `expects_from`-derived edges as code dependencies.
 Shape 2 also needs the other direction: an AC whose proof needs a later ticket's artifact should
 make that later ticket a prerequisite of the closure only, not of the build.
+
+## Observed in a consumer, 2026-12-07 (DIAGraph)
+
+This is Shape 1 again, in a consumer install, from an epic generated on 2026-11-26. In
+EPIC-ACatalogueLoadIntoTheSharedService, ticket 14 (INF-121c-1, a composite AC) could not close
+while its AC was `in_progress` (`check-ticket-ac-status-parity`). Its children could not start,
+because they listed it in `depends_on`:
+
+- ticket 15 (INF-121c-1-i) and ticket 16 (INF-121c-2) had `depends_on: [14_TICKET-20261126-INF-121c-1.md]`;
+- ticket 19 (INF-121d-1-i) had `depends_on: [18_TICKET-20261126-INF-121d-1.md]` (INF-121d-1 is
+  also a composite).
+
+`/build-feature` run `wf_4c93c7e9-1f7` halted. The parents' code was already committed. DIAGraph
+commit `f4d3cfa98` (2026-12-07) emptied `depends_on` on tickets 15, 16 and 19, so the parents
+stay `in_progress` and close last. Its message reads: "A parent ticket cannot close while its
+composite AC is in_progress ..., the AC cannot finish until the child is built, and the children
+listed the parent in depends_on, so the build could release neither."
+
+Not established: which generator step put the parent edge on ticket 15. Its AC's structural
+parent is INF-121c-1, which `_build_ticket_depends_on` is meant to drop. The DIAGraph session
+also reported that the epic planner still did not release the children after the edge was
+removed, and that they were then driven one at a time with the build-ticket workflow. That rests
+on the session's account only and was not checked against the run journal.
 
 ---

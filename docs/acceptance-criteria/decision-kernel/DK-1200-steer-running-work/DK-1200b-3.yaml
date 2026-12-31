@@ -1,0 +1,136 @@
+id: DK-1200b-3
+title: "Every later step runs again in order, and the send-back is settled only when all have passed, on the same pull request"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Every later step runs again
+    Given gr-build-0323 waited for the merge of pull request 1704 when its work was sent back to the test
+      writer,
+    And the test writer has finished again,
+    When the run goes on,
+    Then the test check, the code, the review, the check with wrong versions, the done mark, the commit and
+      the push run again in this order, and none is left out silently,
+    And the send-back shows the new result of each of them,
+    And while one of them is still open, the send-back is not settled and the requirement is not marked
+      done,
+    And after the last one has passed, the requirement is marked done again, pull request 1704 holds the
+      new commit, and no second branch or pull request exists,
+    And the person is asked again whether to merge, as a new question.
+depends_on:
+  - DK-1200b
+  - DK-1200b-2-iv
+  - DK-900b-1
+  - BO-4600i-1-vii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes redo-later-steps, settle-send-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - Built through its children. DK-1200b-3-iii holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: safety
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200b-3-iii, because only records without children are built. DK-1200b-2 and BO-4600i-1 are replaced by their children DK-1200b-2-iv and BO-4600i-1-vii as prerequisites. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-26: DK-900b-3 removed from the prerequisites, because the redo needs only the commit and push steps that exist. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-3-i
+  - DK-1200b-3-ii
+  - DK-1200b-3-iii
+implemented_by: []
+notes: |
+  Request changes at the merge question stays BO-4600i-1-iii and is not replaced.
+  Lasting effect: the requirement is marked done again and the pull request holds the new commit. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Not proven by a test: that the saved copies belong to the pass. The test about the new merge question can only be written once BO-4600i-1 is built.
+  IT-PO (2026-12-25): the one test entry left here is the end-to-end test of DK-1200b-3-iii. It is written once, there, and names both records; an approved record of this level must carry a test.
+  User decision 2026-12-26: DK-900b-3 is no prerequisite. A refused commit during a redo is not repaired automatically until DK-900b-3-i is built.
+test_spec:
+- name: test_the_person_is_asked_again_whether_to_merge_as_a_new_question
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Needs BO-4600i-1. Installed command and worker: after the redo `status` lists one open merge question
+    whose id differs from the closed one, without any submission.'
+  proves_clause: the person is asked again whether to merge, as a new question
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - revert the fix
+  - reuse the first merge question id
+  - merge on the old answer
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/graph.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: redo-later-steps
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'
+  - flow: leafcutter/give-feedback-in-a-run
+    node: settle-send-back
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

@@ -68,6 +68,14 @@ def _repo_with_base(tmp_path: Path, files: dict[str, str]) -> Path:
         ["docs/known-issues/commit-guardian.md", "changelogs/2026-12-22-x.md"],
         ["docs/product-truth/flows/a.flow.json", "docs/product-truth/mockups/a.html"],
         ["tickets/01_todo/T.md", "tickets/01_todo/.gitkeep"],
+        # The PR #1553 shape: ACs plus the derived files and ADRs that ride along.
+        [
+            "docs/acceptance-criteria/decision-kernel/DK-1000.yaml",
+            "docs/INDEX.md",
+            "docs/product-truth/index.json",
+            "docs/architecture/adrs/ADR-084-langgraph-is-the-orchestration-runtime.md",
+            "docs/architecture/adrs/amendments/ADR-084/amendment-2-x.md",
+        ],
     ],
 )
 def test_data_files_only_are_data_only(changed: list[str], config: dict) -> None:
@@ -85,6 +93,11 @@ def test_data_files_only_are_data_only(changed: list[str], config: dict) -> None
         ["docs/acceptance-criteria/sneaky.py"],
         [".github/workflows/ci.yml"],
         ["docs/how-to/get-a-workspace.md"],
+        # Exact data files are exact: a neighbour of the same name is not one.
+        ["docs/INDEX.md.bak.md"],
+        ["docs/product-truth/index.schema.json"],
+        ["docs/architecture/diagrams/c4.md"],
+        ["docs/architecture/adrs/tool.py"],
     ],
 )
 def test_any_other_file_is_code(changed: list[str], config: dict) -> None:

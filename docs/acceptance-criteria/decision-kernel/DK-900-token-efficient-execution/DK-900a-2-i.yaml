@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given pause record ckpt-0201 is "resumed", continued by invocation
     "inv-graph-itpo-0202",
@@ -46,6 +46,7 @@ it_requirements:
   - If a new rejection code is needed it is added to the submission check without renaming any existing code (ADR-085 section 3.2).
   - Recording a refused attempt must only append to the pause's attempts list and never change its status or its continuing invocation.
   - Two continuation attempts racing on the same pause record must yield exactly one accepted continuation.
+  - 'The "blocked" result is the refusal of the submission returned to the caller (the answer command or Atlas). It is not a node result: it records no NodeFailure, writes no run-record failure and leaves the run''s status unchanged (ADR-084 Amendment 1 §9.2, §9.7).'
   - 'Dependency: an answer must pass the kernel submission check and be written to the first-write-wins ledger before the graph resumes (ADR-084 section 4.1). That scheduler-independent interaction core is DK-900f-5 (kernel/interaction/core.py); this AC must not be built before DK-900f-5 and must not copy the check or the ledger into graph code.'
 test_intent:
   - clause: the attempt is refused with a "blocked" result whose reason says the pause was already continued by "inv-graph-itpo-0202"
@@ -81,6 +82,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): added that the "blocked" result is a submission refusal returned to the caller, not a node result, so it records no NodeFailure and leaves the run status unchanged (§9.2, §9.7); roadmap_phase set to phase_langgraph_migration; test file renamed test_dk_900a_2_i_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []
@@ -99,7 +103,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_800a_2_i_second_continuation.py: with ckpt-0201 resumed by inv-graph-itpo-0202 submit a second answer to handback-itpo-0201; assert a blocked result whose reason names 'inv-graph-itpo-0202', decided from the stored ledger entry before any resume or provider call."
+    description: "In test_dk_900a_2_i_second_continuation.py: with ckpt-0201 resumed by inv-graph-itpo-0202 submit a second answer to handback-itpo-0201; assert a blocked result whose reason names 'inv-graph-itpo-0202', decided from the stored ledger entry before any resume or provider call."
     proves_clause: "the attempt is refused with a \"blocked\" result whose reason says the pause was already continued by \"inv-graph-itpo-0202\""
     code_file: kernel/graphs/pause.py
     to_be_created: true

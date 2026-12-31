@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kernel.contracts import (
     Actor,
@@ -34,6 +34,12 @@ from kernel.persistence import (
     RunRecord,
     RunStorePort,
     SubmissionRecord,
+)
+from kernel.persistence.base import (
+    RecordedWorkspace,
+    RunRecordContended,
+    StatusChange,
+    StepRun,
 )
 from kernel.persistence.fsutil import UnsafePathComponent
 from kernel.persistence.run_store import FileRunStore, RunStoreCorrupt
@@ -65,6 +71,18 @@ class RunStoreContract(_Base):
     def test_satisfies_the_port(self) -> None:
         self.assertIsInstance(self.make_store(), RunStorePort)
 
+    def test_step_runs_are_kept_in_order_with_every_attempt(self) -> None:
+        store = self.make_store()
+        store.create_run(_record())
+        self.assertEqual(list(store.read_step_runs(RUN)), [])
+        for node in ("check_po", "author_po", "check_po"):
+            store.append_step_run(RUN, StepRun(
+                id=new_id("inv"), node_id=node, node_kind="code", model_called=False,
+                context_tokens=0, state_keys_read=[], outcome="completed"))
+        found = store.read_step_runs(RUN)
+        self.assertEqual([(step.node_id, step.attempt) for step in found],
+                         [("check_po", 1), ("author_po", 1), ("check_po", 2)])
+
     def test_create_get_update_and_errors(self) -> None:
         store = self.make_store()
         store.create_run(_record())
@@ -94,6 +112,100 @@ class RunStoreContract(_Base):
         store.update_run(store.get_run(RUN).model_copy(
             update={"cancel": CancelInfo(by="human:u", at=datetime.now(UTC))}))
         self.assertTrue(store.is_cancelled(RUN))
+
+    def test_list_interactions_reports_every_packet_and_whether_it_is_answered(self) -> None:
+        # covers: DK-900e-2
+        # angle: criterion
+        store = self.make_store()
+        store.create_run(_record())
+        store.create_run(_record("run-empty"))
+        answered_id, open_id = new_id("int"), new_id("int")
+        asked = [HumanQuestion(id=name, work_item_id=new_id("work"), question="q?",
+                               free_text_allowed=True, state_revision=0)
+                 for name in (answered_id, open_id)]
+        for packet in asked:
+            store.save_interaction(RUN, packet)
+        submission = InteractionSubmission(
+            run_id=RUN, interaction_id=answered_id, expected_state_revision=0,
+            actor=Actor(id="a", kind=ActorKind.HOST),
+            response_schema_id="leafcutter.options.v1", response={"options": []})
+        store.record_submission(SubmissionRecord(
+            run_id=RUN, interaction_id=answered_id, sha256="a" * 64, submission=submission))
+
+        found = [item if isinstance(item, tuple) else (item.packet, item.answered)
+                 for item in store.list_interactions(RUN)]
+        self.assertEqual(len(found), 2)
+        self.assertEqual({packet.id: answered for packet, answered in found},
+                         {answered_id: True, open_id: False})
+        self.assertEqual(list(store.list_interactions("run-empty")), [])
+        if isinstance(store, FileRunStore):
+            (store.run_dir(RUN) / "interactions" / "int-broken.json").write_text(
+                "{not json", encoding="utf-8")
+            with self.assertRaises(RunStoreCorrupt):
+                store.list_interactions(RUN)
+
+    def test_both_run_stores_raise_the_revision_on_every_accepted_change(self) -> None:
+        # covers: DK-900f-2-ii
+        # angle: discrimination
+        store = self.make_store()
+        store.create_run(_record())
+        first = store.get_run(RUN)
+        second = store.get_run(RUN)
+        named = first.model_copy(update={"name": "first"})
+        self.assertTrue(store.compare_and_update(named, first.state_revision))
+        self.assertEqual(store.get_run(RUN).state_revision, 1)
+        late = second.model_copy(update={"name": "second"})
+        self.assertFalse(store.compare_and_update(late, second.state_revision))
+        self.assertEqual((store.get_run(RUN).name, store.get_run(RUN).state_revision),
+                         ("first", 1))
+        # (number passed in, number expected to be stored): larger is kept, never lowered
+        for given, stored in ((7, 7), (2, 8)):
+            current = store.get_run(RUN)
+            changed = current.model_copy(update={"state_revision": given})
+            self.assertTrue(store.compare_and_update(changed, current.state_revision))
+            self.assertEqual(store.get_run(RUN).state_revision, stored)
+
+    def test_both_run_stores_take_no_status_change_over_a_recorded_cancel(self) -> None:
+        # covers: DK-900f-2-iii
+        # angle: discrimination
+        store, at = self.make_store(), datetime.now(UTC)
+        cancel = CancelInfo(by="human:u", at=at, channel="terminal")
+        change = StatusChange(by="person", channel="terminal", at=at, why="cancelled")
+        store.create_run(_record().model_copy(update={
+            "status": RunStatus.CANCELLED, "cancel": cancel, "last_status_change": change}))
+        refused: list[dict[str, Any]] = [
+            {"status": status} for status in (RunStatus.RUNNING, RunStatus.WAITING_HUMAN,
+                                              RunStatus.COMPLETED, RunStatus.FAILED)]
+        refused += [{"cancel": None}, {"cancel": None, "status": RunStatus.RUNNING}]
+        refused += [{"cancel": cancel.model_copy(update=other)} for other in (
+            {"by": "human:other"}, {"at": at + timedelta(seconds=1)}, {"channel": "atlas"})]
+        refused.append({"last_status_change": change.model_copy(update={"why": "late"})})
+        for changes in refused:
+            with self.subTest(changes=changes):
+                before = store.get_run(RUN)
+                with self.assertRaises(Exception) as raised:
+                    store.compare_and_update(
+                        before.model_copy(update=changes), before.state_revision)
+                self.assertNotIsInstance(raised.exception, RunRecordContended)
+                self.assertEqual(store.get_run(RUN), before)
+
+        workspace = RecordedWorkspace(kind="ac", slug="s", branch="ac/s", path="/w")
+        for changes in ({"workspaces": [workspace]}, {"updated_at": at + timedelta(seconds=2)}):
+            current = store.get_run(RUN)
+            self.assertTrue(store.compare_and_update(
+                current.model_copy(update=changes), current.state_revision), changes)
+        current = store.get_run(RUN)
+        stale = current.model_copy(update={"status": RunStatus.RUNNING})
+        self.assertFalse(store.compare_and_update(stale, current.state_revision - 1))
+        self.assertEqual(store.get_run(RUN), current)
+        store.update_run(stale)
+        self.assertEqual(store.get_run(RUN).status, RunStatus.RUNNING)
+
+        other = "run-cancelled-word-only"
+        store.create_run(_record(other).model_copy(update={"status": RunStatus.CANCELLED}))
+        word = store.get_run(other)
+        self.assertTrue(store.compare_and_update(
+            word.model_copy(update={"status": RunStatus.RUNNING}), word.state_revision))
 
 
 class TestMemoryRunStoreContract(RunStoreContract, unittest.TestCase):

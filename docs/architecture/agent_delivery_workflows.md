@@ -4,9 +4,10 @@ description: "Visualises how the leafcutter-ai agent ecosystem orchestrates code
 type: "reference"
 status: "active"
 created: "2026-05-11"
-last_updated: "2026-08-18"
+last_updated: "2026-12-23"
 flight_level: "L3-Component"
 diagram_type: agent_flow
+root: true
 components:
   - "infrastructure"
 tags:
@@ -17,6 +18,7 @@ tags:
 children:
   - docs/architecture/diagrams/c2-fast-vs-heavy-lane-phases.md
   - docs/architecture/diagrams/c2-fast-lane-build-path-components.md
+  - docs/architecture/diagrams/c3-044-shared-commit-step-route-commits-sequence.md
 related_docs:
   - "docs/agents/README.md"
 related_agents:
@@ -2025,7 +2027,7 @@ Parent: [Agent Code Delivery Workflows](agent_delivery_workflows.md#4-detail-vie
 ## Cross-References
 
 - [Agent Inventory](../agents/README.md) — Comprehensive table of all existing agents and slash commands.
-- [`signoff` skill](../../templates/skills/signoff/SKILL.md) — Formal specification for the frontmatter status enum, commit-phase serialization lock, and pre-commit parity guards; the commit itself goes through the [Shared Commit Step](../reference/shared-commit-step.md) (inputs, one-answer contract, reason codes).
+- [`signoff` skill](../../templates/skills/signoff/SKILL.md) — Formal specification for the frontmatter status enum, commit-phase serialization lock, and pre-commit parity guards; the commit itself goes through the [Shared Commit Step](../reference/shared-commit-step.md) (inputs, one-answer contract, reason codes), and the branch is delivered for review through the [Shared Review Step](../reference/shared-review-step.md) (`open_pr.py`: inputs, one-answer contract, reason codes, example answers). The [Shared Commit Step — A Route Commits — Sequence Diagram](diagrams/c3-044-shared-commit-step-route-commits-sequence.md) follows one commit from the route's dispatch through the commit agent, the step, the checks with re-runs bounded by max_automated_fix_retries, and the answer; each of the four answers with its reason_code family, and the engage-specialist handoff back to the depth-0 caller.
 - [Agent Supervisor Design Spec](../superpowers/specs/2026-05-08-agent-supervisor-design.md) — In-depth breakdown of the supervisor execution algorithms.
 
 <!--

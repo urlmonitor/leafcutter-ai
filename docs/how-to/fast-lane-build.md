@@ -5,12 +5,14 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-08-17
+last_updated: 2026-12-31
 components:
   - build_orchestration
 related_docs:
+  - docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
   - docs/how-to/choose-build-path.md
   - docs/how-to/prove-ac-done.md
+  - docs/how-to/done-proof-enforcement.md
   - docs/architecture/diagrams/c3-fast-lane-build-loop-sequence.md
   - docs/architecture/diagrams/c2-fast-lane-build-path-components.md
   - docs/architecture/components/build-orchestration.md
@@ -35,7 +37,7 @@ then auto-commits and opens a pull request. This is the `fast-lane-ship`
 workflow, shimmed by [templates/commands/fast-lane-build.md](../../templates/commands/fast-lane-build.md).
 The lean loop is **inlined inside `fast-lane-ship.js`**, not a separate file it
 calls out to. A second runner, `fast-lane-build.js`, once existed and was never
-dispatched by anything; it was deleted under `BO-2400c-1-v`. There is exactly one fast-lane runner.
+dispatched by anything; it was deleted under `BO-2400c-1-v`. There is exactly one fast-lane runner. To see how much of the backlog this promise covers, see [How to see how much of the backlog can be built](see-how-much-of-the-backlog-can-be-built.md). To see which craft (agent) builds each requirement, how to ask which crafts a run can produce, and the two refusals (`unresolvable_craft`, `capability_gap`), see [How to see which craft builds each requirement](see-which-craft-builds-each-requirement.md).
 
 To see everything that still needs building first, export the build backlog as a JSON dataflow:
 
@@ -134,6 +136,27 @@ The `fast-lane-ship` workflow then, in fixed code-defined order:
 The green+coverage gate is the arbiter: if it does not pass, **no PR is opened**
 and the failing AC ids are reported.
 
+### Finished parents close in the same commit
+
+Marking the built requirements done also closes each parent above them that is
+[finished and proven](done-proof-enforcement.md#closing-finished-parents), so it
+reaches `main` in the same pull request as its last child.
+
+- A result that reaches the commit lists `closed_parents` and `open_parents` (with
+  each `reason`); `null` means the commit step did not report them.
+- An open parent or closing error does not fail the run; the result has the error
+  as `parents_error`. If a parent is in neither list,
+  [check for closable parents](done-proof-enforcement.md#closing-finished-parents).
+- A run that releases its claims before the commit puts closed parents back. Check
+  any named in `unrestored_parents`, and follow `restore_error` if set.
+
+**Time limit.** Closing runs the children's tests inside the marking step, which has
+10 minutes. If it overruns, the run stops before the commit and releases its claims;
+your changes stay uncommitted in the workspace. No option skips the closing, so a
+re-run can hit the same limit. To finish by hand, run
+`python scripts/ac_store/mark_ac_done.py --ac <id> --test-root .` there for each
+built id, commit, open the pull request, and close the parents afterwards.
+
 ### Inner primitive (advanced)
 
 The lean loop is also runnable directly as the `fast-lane-build` workflow when you
@@ -149,47 +172,7 @@ connected set:
 Most users should prefer the one-command form above; the inner primitive does not
 create a worktree (the workspace maker (see [get-a-workspace](get-a-workspace.md)) does), commit, or open a PR.
 
-### Programmatic API — exclude_structural_parent
-
-When calling `resolve_connected_build_set` from Python (rather than through the
-`select_connected` CLI subcommand), one keyword-only argument is available that
-the CLI does not expose:
-
-```python
-from pathlib import Path
-from scripts.build_orchestration.fast_lane import resolve_connected_build_set
-
-ids = resolve_connected_build_set(
-    "BO-2600a-1",
-    ac_root=Path("docs/acceptance-criteria"),
-    exclude_structural_parent=True,
-)
-```
-
-**`exclude_structural_parent`** (`bool`, default `False`) — when `True`, the
-transitive `depends_on` closure walk skips any dependency that is the structural
-parent of the node currently being expanded. The structural parent is computed
-by `derive_parent_id(node)` from `scripts/ac_store/ac_parent_id.py`. Use this
-flag when a node lists its own L1 or L2 composite parent as a `depends_on`
-entry and you do not want that parent's subtree pulled into the build set via
-the closure walk.
-
-Behaviour summary:
-
-| `exclude_structural_parent` | A structural-parent dep in `depends_on` | Result |
-|---|---|---|
-| `False` (default) | Walked normally | Parent composite expands into the build set |
-| `True` | Skipped during closure walk | Parent composite is NOT added to the build set |
-
-Genuine (non-structural-parent) `depends_on` entries are always walked
-regardless of this flag. The subtree union (via `traverse_ac_tree`) is
-**unaffected** — the AC's own children enter the set through the subtree step,
-not through the closure walk, so excluding the structural parent never drops the
-AC's real children.
-
-Callers that do not pass this argument get the default `False` behaviour, which
-is byte-identical to the pre-BO-2600 traversal. All existing callers remain
-compatible without change.
+**Python API:** see [`exclude_structural_parent`](../reference/connected-build-set-api.md).
 
 ---
 
@@ -303,7 +286,7 @@ linked to any AC id in the batch is classified red.
 test), `all_new_tests_green_at_baseline` (every new test is green),
 `no_red_outcome_among_new_tests` (new tests are green or inconclusive, at least
 one inconclusive), `baseline_partition_unavailable` (git partition unresolved),
-or `test_interpreter_unusable` (pytest is not importable by the interpreter that ran the gate; `python` must resolve to the project interpreter).
+`test_interpreter_unusable` (pytest is not importable by the interpreter that ran the gate; `python` must resolve to the project interpreter), `test_run_timed_out` (the run of the new tests was cut by its time limit) or `test_run_unfinished` (that run broke off); for these two `refusal` says what stopped the run, and the tests need not be wrong.
 
 The coder is NOT dispatched when `gate_passed` is false. Investigate the
 `green_at_baseline` entries and either fix the test stub or confirm that the

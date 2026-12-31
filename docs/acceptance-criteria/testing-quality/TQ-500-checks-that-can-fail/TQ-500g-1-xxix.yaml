@@ -1,0 +1,332 @@
+id: TQ-500g-1-xxix
+components:
+  - testing_quality
+  - build_orchestration
+title: "The fast lane passes test-breaker's reply to the gate as a file, so the finish command is short and carries no code"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a fast-lane run for BO-9200, whose code and tests are green, and which
+    owes 16 wrong versions that each remove a guard from open_pr.py,
+  When the lane reaches the wrong-version step,
+  Then it passes test-breaker the reply file the list step named, and passes
+      the gate that same path,
+    And the finish command holds none of the 16 replacements, no old or new
+      code text, and the same number of characters whether 1 or 16 versions
+      were prepared,
+    And the finish command carries the statement that it runs deliberately
+      weakened copies of the code, to test the tests,
+    And a line the platform put before test-breaker's receipt, such as
+      "SECURITY WARNING: ...", is in the lane's result word for word, whether
+      the run passes or halts,
+    And no dispatch is added to the lane for carrying the reply,
+    And when test-breaker fails or puts nothing in the file, the gate refuses
+      and the lane opens no pull request,
+    And when no name needs preparing, test-breaker is not asked and the lane
+      goes on as it does today,
+    And a run that caught every wrong version goes on to commit and pull
+      request, and a run with a survivor stops with the runner's report, as
+      TQ-500g-1-v requires.
+depends_on:
+  - TQ-500g-1
+  - TQ-500g-1-v
+  - TQ-500g-1-xxii
+  - TQ-500g-1-xxiii
+  - TQ-500g-1-xxvii
+  - TQ-500g-1-xxviii
+  - TQ-500g-1-xxxii
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261104-wrong-version-finish-fails-in-the-command-runner.md
+    relationship: describes
+    status: exists
+    relevance: "Failure (c) and the one-command-carries-all-the-data mechanism."
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-wrong-versions-of-security-code-cannot-reach-the-gate.md
+    relationship: describes
+    status: exists
+    relevance: "Security code: declined on every run, not now and then."
+  - path: templates/workflows-js/fast-lane-ship.js
+    relationship: relates-to
+    status: exists
+    relevance: "The wrong-version block puts the whole reply into the command today."
+  - path: docs/architecture/adrs/ADR-086-moving-every-route-onto-langgraph.md
+    relationship: relates-to
+    status: exists
+    relevance: "Section 7.2, the exception this change is made under."
+assigned_agent: python-coder
+estimated_complexity: M
+delivers_to:
+  - agent: python-coder
+    ac_id: TQ-500g-1-xxxiii
+    contract: >-
+      The finish command, whose reply file is kept where the command names it.
+expects_from:
+  - ac_id: TQ-500g-1-xxii
+    contract: >-
+      This round's reply file in the list answer; finish accepts it as a path.
+  - ac_id: TQ-500g-1-xxiii
+    contract: >-
+      test-breaker fills the named file and answers with a receipt.
+  - ac_id: TQ-500g-1-xxvii
+    contract: >-
+      Runs in which the workspace is never altered.
+  - ac_id: TQ-500g-1-xxviii
+    contract: >-
+      The fixed statement the command carries.
+declared_files:
+  - path: templates/workflows-js/fast-lane-ship.js
+    state: existing
+it_requirements:
+  - >-
+    No new _shared block, no adoption of WRONG-VERSION-STEPS or any other existing block, no dispatch through
+    shell-runner. Rules live in Python; the lane only dispatches, reads the answer and halts. Merge origin/main
+    first: PR #1560 is merged and added 28 lines after the commit phase.
+  - >-
+    Size: fast-lane-ship.js holds 1311 counted lines at efff94a95 and 1336 on origin/main 11be383f6, against a
+    limit of 1000, and may not grow. Comments and blank lines do not count, so deleting comments pays for nothing.
+    Pay in the same commit with: the here-document delimiter loop and the inline reply in the finish call, which
+    this record removes, and the decline blocks of the coder and the review step, folded into the helper
+    introduced by TQ-500g-1-xxx.
+  - >-
+    The lane takes listed.reply_file as it is; a missing or empty value halts as a list failure. It passes it to
+    test-breaker as reply_file and to finish as --reply "<path>", with --statement and the text of
+    TQ-500g-1-xxviii. The path goes through the same check and quoting as the workspace (TQ-500g-1-xxx).
+  - >-
+    The lane never reads the reply file, never decides from the receipt whether the preparation worked, and always
+    runs finish: an empty file is refused by the gate. A test-breaker dispatch that throws is treated in the same
+    way.
+  - >-
+    The whole receipt text, any line before it included, is carried word for word in the lane's result
+    (wrong_version_preparer_reply) on pass and on halt. The lane neither interprets nor shortens it.
+  - >-
+    The finish command is one line without a here-document. Its length depends only on paths and ids.
+  - >-
+    No change to build-feature.js, build-ticket.js or _shared/wrong-version-steps.js.
+  - >-
+    New test files may not go to unit_tests/scripts/ (at its 15-file cap, PR #1566).
+    unit_tests/build_orchestration/ and unit_tests/workflows/ are already over the cap, so the density hook only
+    warns there; a new sub-folder is also accepted.
+  - >-
+    EXISTING TESTS THAT CHANGE WITH THIS RECORD, all in unit_tests/workflows/. _tq500g1v_fixtures.py: list_reply
+    gains reply_file (a path by default, null on an error), which every drive of the lane needs, because a list
+    answer without it now halts; and a stand-in gate that reads the --reply path is added beside
+    stdin_capture_gate. The latter stays, since /build-feature and the single-ticket route still send the reply on
+    standard input. test_tq500g1v_route_sequence.py: the check that --reply is '-',
+    test_test_breaker_reply_reaches_writer_byte_for_byte (the reply no longer passes through the lane; the bytes
+    in the file are what counts) and test_nothing_owed_skips_test_breaker_and_still_runs_finish.
+    test_tq500g1v_route_halts.py: the end of test_refused_or_unparseable_command_replies_fail_closed, where an
+    empty preparer reply is read from standard input. test_tq_500g_1_xi.py: only its fast-lane case of the same
+    check.
+test_intent:
+  - clause: "it passes test-breaker the reply file the list step named, and passes the gate that same path"
+    needs_test: true
+    reason: "Two different paths would make the gate refuse finished work."
+  - clause: "the finish command holds none of the 16 replacements, no old or new code text, and the same number of characters whether 1 or 16 versions were prepared"
+    needs_test: true
+    reason: "Code text in the command is the cause of the certain decline on security code."
+  - clause: "the finish command carries the statement that it runs deliberately weakened copies of the code, to test the tests"
+    needs_test: true
+    reason: "The user accepted the file only together with this statement."
+  - clause: "a line the platform put before test-breaker's receipt, such as \"SECURITY WARNING: ...\", is in the lane's result word for word, whether the run passes or halts"
+    needs_test: true
+    reason: "Dropping the platform's line would hide that a safety check flagged the work."
+  - clause: "no dispatch is added to the lane for carrying the reply"
+    needs_test: true
+    reason: "The user ruled out a further step for carrying the reply."
+  - clause: "when test-breaker fails or puts nothing in the file, the gate refuses and the lane opens no pull request"
+    needs_test: true
+    reason: "An empty file must stop the run in the gate and not be passed over by the lane."
+  - clause: "when no name needs preparing, test-breaker is not asked and the lane goes on as it does today"
+    needs_test: true
+    reason: "A run with nothing to prepare must not pay for or depend on a preparer."
+  - clause: "a run that caught every wrong version goes on to commit and pull request, and a run with a survivor stops with the runner's report, as TQ-500g-1-v requires"
+    needs_test: true
+    reason: "The lane must still commit on a pass and stop on a survivor."
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: pipeline
+risk_surface: contract_boundary
+notes: |
+  BINDING LIMITS ON THE CHANGE (user decision 2026-12-22, ADR-086 section 7.2
+  exception: open high known issues that lose finished work, route still
+  needed). The lane part stays minimal; anything the later LangGraph fast-lane
+  route also needs lives in the framework-neutral Python part. No new shared
+  workflow block, no second consumer for an existing one, no further step
+  through shell-runner. fast-lane-ship.js is over the file-size ratchet
+  (1967 lines on 2026-12-22): the commit must shrink it by at least what it adds.
+
+  WHY IT WAITS FOR -xxvii, -xxviii AND -xxxii. The user agreed to the file only
+  together with its limits: altered code only in a throwaway copy, an open
+  statement with the versions kept, and a decline that is final. The file route
+  does not ship before them.
+
+  /build-feature and the single-ticket route keep sending the reply on standard
+  input. They gain the tolerant reading of -xxi and nothing else.
+
+  REGRESSION PROOF: run the real workflow body in the workflow-engine harness, take the
+  finish command it recorded, and execute that command for real on a fixture
+  repository. A test that only searches the workflow file does not count. Wrong
+  versions: the reply still in the command; the platform line dropped.
+test_spec:
+  - name: test_xxix_finish_gets_the_same_reply_file_as_test_breaker
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Drive the lane with a list answer naming reply_file. The test-breaker dispatch input carries that
+      path as reply_file and the recorded finish command carries --reply with the same path. Second case: a list
+      answer with reply_file null halts as a list failure.'
+    proves_clause: it passes test-breaker the reply file the list step named, and passes the gate that same path
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, pass test-breaker the reply file of the list answer but give the finish command --reply
+        - instead of that path
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxix_finish_command_holds_no_code_and_has_one_length
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 16 owed names on open_pr.py whose receipt and file hold distinctive old and new code text. The
+      recorded finish command holds none of it, has no here-document, is one line, and is exactly as long as with
+      1 name.
+    proves_clause: the finish command holds none of the 16 replacements, no old or new code text, and the same number
+      of characters whether 1 or 16 versions were prepared
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, append test-breaker's reply text to the finish command as a here-document after the
+        --reply path
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxix_finish_command_states_the_weakened_copies
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The recorded finish command carries --statement with the text 'runs deliberately weakened copies
+      of the code, to test the tests'; the command is then accepted by the real gate (see the reachability test).
+    proves_clause: the finish command carries the statement that it runs deliberately weakened copies of the code,
+      to test the tests
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxix_platform_line_is_in_the_result_on_pass_and_halt
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'test-breaker''s reply is ''SECURITY WARNING: ...'' followed by the receipt. result.wrong_version_preparer_reply
+      equals that text byte for byte, once with a passing finish reply and once with a survivor.'
+    proves_clause: 'a line the platform put before test-breaker''s receipt, such as "SECURITY WARNING: ...", is
+      in the lane''s result word for word, whether the run passes or halts'
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - revert the fix
+      - in fast-lane-ship.js, leave wrong_version_preparer_reply out of the halt payload when the finish step does
+        not pass
+      - in fast-lane-ship.js, put only the JSON object of test-breaker's receipt, without the line before it, into
+        wrong_version_preparer_reply
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxix_no_dispatch_is_added_for_carrying_the_reply
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: For a passing run the wrong-version phase's dispatches are exactly list, test-breaker and finish,
+      in that order, and nothing else is dispatched between list and commit in that phase.
+    proves_clause: no dispatch is added to the lane for carrying the reply
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxix_failed_or_empty_preparer_still_reaches_the_gate_and_no_pr
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'test-breaker replies null, or writes nothing: finish is still dispatched once; with the real gate
+      run on the empty reply file (answer scripted back into the lane) no commit and no pull request follow. This
+      behaviour exists today, so it carries no alias name.'
+    proves_clause: when test-breaker fails or puts nothing in the file, the gate refuses and the lane opens no pull
+      request
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, skip the finish command when test-breaker returns no reply, and go on to the commit
+        phase
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxix_nothing_to_prepare_asks_no_test_breaker
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'to_prepare empty: no test-breaker dispatch, finish is dispatched with this round''s reply file,
+      commit and pull request follow.'
+    proves_clause: when no name needs preparing, test-breaker is not asked and the lane goes on as it does today
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+  - name: test_xxix_pass_ships_and_survivor_stops_with_the_report
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Finish answers from the runner''s own assemble/row: a pass reaches commit and pull request (catch-up
+      replies scripted), a survivor halts naming the test and the wrong version. Preserved behaviour.'
+    proves_clause: a run that caught every wrong version goes on to commit and pull request, and a run with a survivor
+      stops with the runner's report, as TQ-500g-1-v requires
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1v_route_halts.py
+    must_catch:
+      - in fast-lane-ship.js, drop the gate_passed-is-true condition on the wrong-version finish answer, so that
+        any boolean gate_passed reaches the commit phase
+    in_scope_files:
+      - templates/workflows-js/fast-lane-ship.js
+  - name: test_xxix_recorded_finish_command_runs_for_real
+    target_dir: unit_tests/workflows/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'Fixture repository: run the real writer list to get reply_file, put a reply in that file, drive
+      the lane with that list answer, take the recorded finish command and execute it in a real shell (only the
+      script path swapped). It prints the gate''s verdict with writer.written true.'
+    proves_clause: it passes test-breaker the reply file the list step named, and passes the gate that same path
+    code_file: templates/workflows-js/fast-lane-ship.js
+    convention_test_file: unit_tests/workflows/test_tq500g1vi_review.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-22'
+test_design_opened_files:
+  - templates/workflows-js/fast-lane-ship.js
+  - unit_tests/workflows/test_tq500g1v_route_halts.py
+  - unit_tests/workflows/test_tq500g1vi_review.py
+  - unit_tests/workflows/_tq500g1v_fixtures.py
+  - unit_tests/_workflow_engine_harness.py
+  - unit_tests/_workflow_engine_agent_mock_js.py
+  - unit_tests/build_orchestration/_tq500g1v_gate_fixtures.py
+  - unit_tests/build_orchestration/_tq500g1x_fixtures.py
+file_findings:
+  - file: templates/workflows-js/fast-lane-ship.js
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It holds the wrong-version block that puts test-breaker's reply into the finish command.
+    decision: null
+file_findings_opened_files:
+  - templates/workflows-js/fast-lane-ship.js

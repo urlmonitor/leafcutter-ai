@@ -1,0 +1,53 @@
+{
+  "_comment": "BO-4600i-1-vii: the shared merge step (templates/scripts/merge_pr.py): the merge method and the vocabulary of its one answer. Shape: config/merge_pr_step.schema.json.",
+  "answer_version": 1,
+  "merge_method": "merge",
+  "answer_keys": {
+    "status": null,
+    "reason_code": null,
+    "reason": null,
+    "pr_number": null,
+    "pr_url": null,
+    "head": null,
+    "merge_method": null,
+    "performed": null,
+    "merge_called": null,
+    "account": null,
+    "answer_version": null
+  },
+  "statuses": ["merged", "refused", "failed"],
+  "status_families": {
+    "merged": [],
+    "refused": ["policy"],
+    "failed": ["step"]
+  },
+  "reason_codes": {
+    "policy": [
+      "policy_unknown_option",
+      "policy_project_invalid",
+      "policy_request_invalid",
+      "policy_merge_method_invalid",
+      "policy_pull_request_closed",
+      "policy_head_moved",
+      "policy_base_changed",
+      "policy_merge_queue",
+      "policy_account_mismatch",
+      "policy_account_not_logged_in",
+      "policy_account_config_invalid"
+    ],
+    "step": [
+      "step_config_unreadable",
+      "step_gh_unavailable",
+      "step_auth_status_unreadable",
+      "step_state_unreadable",
+      "step_merge_queue_unreadable",
+      "step_merge_failed",
+      "step_unconfirmed",
+      "step_awaited_input",
+      "step_timed_out",
+      "step_internal_error"
+    ]
+  },
+  "confirmation_attempts": 3,
+  "confirmation_interval_seconds": 2
+}

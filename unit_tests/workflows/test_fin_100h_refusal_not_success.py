@@ -110,130 +110,8 @@ def _get_dispatch_options(js: str, label: str) -> str:
 # Test 1 — Step 2: unrecognised status must not reach the success path.
 # ---------------------------------------------------------------------------
 
-class TestFin100hStep2SuccessPathGuarded:
-    """FIN-100h: Step 2's success path must be reached only via an explicit
-    positive status match, never via a terminal catch-all `else`.
-    """
-
-    def test_ac_fin100h_step2_success_path_not_reached_via_bare_else(self):
-        # covers: FIN-100h
-        """AC FIN-100h: the step-2 success path (completedSteps.push(2) + the
-        'Merged origin/main cleanly' outcome) must be guarded by an explicit
-        positive status match (e.g. `if (mergeStatus === "merged")`), not
-        reached through a terminal `} else {` that fires for ANY status the
-        preceding `if` checks did not match — including an unrecognised or
-        refused status such as
-        {"status": "refused", "reason": "out_of_scope_for_status-checker"}.
-        """
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert step2, "phase('Step 2') block must exist in finalize-feature.js"
-
-        success_idx = step2.find("Merged origin/main cleanly")
-        assert success_idx != -1, (
-            "Step 2 must contain the 'Merged origin/main cleanly' success outcome."
-        )
-        push_idx = step2.rfind("completedSteps.push(2)", 0, success_idx)
-        assert push_idx != -1, (
-            "completedSteps.push(2) must precede the 'Merged origin/main cleanly' "
-            "outcome on the success path."
-        )
-
-        # Walk backward from the success push to find which branch guards it:
-        # it must be an explicit positive `if (mergeStatus === "merged")` match
-        # (or equivalent named-success-status check), not a bare catch-all else.
-        preceding = step2[:push_idx]
-        last_else_idx = preceding.rfind("} else {")
-        last_positive_if_idx = preceding.rfind('if (mergeStatus === "merged"')
-
-        assert last_positive_if_idx != -1 and (
-            last_else_idx == -1 or last_positive_if_idx > last_else_idx
-        ), (
-            "The step-2 success path (completedSteps.push(2) + 'Merged origin/main "
-            "cleanly') must be guarded by an explicit `if (mergeStatus === "
-            '"merged")` (or equivalent positive match against the known success '
-            "status), not reached through a bare `} else {` catch-all. A catch-all "
-            "else routes ANY unrecognised status — including a refusal like "
-            '{"status": "refused", ...} — onto the success path. This is the '
-            "FIN-100h bug: step 2 reported 'Merged origin/main cleanly' and pushed "
-            "2 onto completed_steps when the agent in fact refused and no merge "
-            "occurred."
-        )
-
-
-# ---------------------------------------------------------------------------
-# Test 2 — Step 2: a refusal must halt (load-bearing merge step).
-# ---------------------------------------------------------------------------
-
-class TestFin100hStep2RefusalHalts:
-    """FIN-100h: Step 2 is load-bearing for the merge decision, so a refusal
-    must halt with a reason naming step 2 — not silently fall through to
-    success.
-    """
-
-    def test_ac_fin100h_step2_refusal_halts_and_does_not_record_success(self):
-        # covers: FIN-100h
-        """AC FIN-100h: a refusal status at step 2 must halt the run — with a
-        reason naming step 2 — and must NOT push to completedSteps or emit the
-        success outcome.
-        """
-        step2 = _get_step_block(_js_text(), "Step 2", "Step 3")
-        assert step2, "phase('Step 2') block must exist in finalize-feature.js"
-
-        # There must be an explicit branch recognising a refusal / unrecognised
-        # status, distinct from the known "conflict" and "already_up_to_date"
-        # statuses that are already handled.
-        has_refusal_branch = (
-            'mergeStatus === "refused"' in step2
-            or 'mergeStatus.startsWith("refused")' in step2
-            or "mergeStatus.startsWith('refused')" in step2
-            or "isRefusalStatus(mergeStatus)" in step2
-            or "isRefusal(mergeStatus)" in step2
-        )
-        assert has_refusal_branch, (
-            "Step 2 must contain an explicit branch that recognises a refusal / "
-            'unrecognised status (e.g. `mergeStatus === "refused"` or a shared '
-            "isRefusalStatus() helper), distinct from the known 'conflict' and "
-            "'already_up_to_date' statuses. Without this, any unrecognised "
-            "status (including a refusal) falls through to the success `else`. "
-            "Required by FIN-100h."
-        )
-
-        # Anchor on the GUARD CALL, not on the substring "refus" — the latter
-        # also matches explanatory comments, which would point the window at
-        # prose instead of the branch and fail a correct implementation.
-        refusal_idx = -1
-        for anchor in (
-            "isRefusalStatus(mergeStatus)",
-            "isRefusal(mergeStatus)",
-            'mergeStatus === "refused"',
-        ):
-            refusal_idx = step2.find(anchor)
-            if refusal_idx != -1:
-                break
-        assert refusal_idx != -1
-
-        # The refusal branch itself must halt naming step 2, and must NOT also
-        # record success for step 2.
-        tail = step2[refusal_idx:refusal_idx + 800]
-        assert 'status: "halted"' in tail or "status: 'halted'" in tail, (
-            "Step 2's refusal branch must return status: 'halted' rather than "
-            "silently falling through to the merged_main success path. "
-            "Required by FIN-100h."
-        )
-        assert "halted_at_step: 2" in tail, (
-            "Step 2's refusal halt must name step 2 via halted_at_step: 2. "
-            "Required by FIN-100h."
-        )
-        assert "completedSteps.push(2)" not in tail, (
-            "Step 2's refusal branch must NOT push step 2 onto completedSteps — "
-            "a refused step did not run and must not be recorded as having "
-            "succeeded. Required by FIN-100h."
-        )
-        assert "Merged origin/main cleanly" not in tail, (
-            "Step 2's refusal branch must NOT emit the 'Merged origin/main "
-            "cleanly' success outcome. Required by FIN-100h."
-        )
-
+# The Step 2 refusal tests (success path guarded; refusal halts) were replaced by the behavioural
+# BO-4500d-6-i tests in unit_tests/workflows/test_bo4500d_6_i_finalize.py, tagged `# covers: FIN-100h`.
 
 # ---------------------------------------------------------------------------
 # Test 3 — Step 0: a refusal must be distinguishable from a run failure.
@@ -331,23 +209,6 @@ class TestFin100hCapabilityStepsNotRoutedToStatusChecker:
         shell_step = workspace_answer_source()
         assert 'agentType: SHELL_RUNNER_AGENT' in shell_step and 'SHELL_RUNNER_AGENT = "shell-runner"' in shell_step, (
             "the shared shell step must be dispatched to the shell-runner agent"
-        )
-
-    def test_ac_fin100h_step2_merge_main_not_dispatched_to_status_checker(self):
-        # covers: FIN-100h
-        """AC FIN-100h: the step-2-merge-main dispatch must not use agentType
-        'status-checker'.
-        """
-        options = _get_dispatch_options(_js_text(), "step-2-merge-main")
-        assert options, (
-            "Could not locate the agent(...) dispatch labeled 'step-2-merge-main' "
-            "in finalize-feature.js."
-        )
-        assert 'agentType: "status-checker"' not in options, (
-            "The step-2-merge-main dispatch (git fetch, git merge, git merge "
-            "--abort) must not use agentType 'status-checker'. status-checker's "
-            "contract is ticket-state verification, not git merge mechanics — "
-            "it correctly refuses this work. Required by FIN-100h."
         )
 
 

@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker remove answer illustrative design",
+  "description": "Transcribed from the remove answers in docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2): the ok answer and the GIT_FAILED, PROCESS_HOLDS_FILES, UNSENT_WORK and HUB_BRANCH_NOT_MERGED answers. PROPOSED parts: hub_branch on an ok answer (deleted, already_gone or kept), the HUB_BRANCH_NOT_MERGED refusal, holder on an IN_PROGRESS refusal once remove takes the per-work lock, and holders on a PROCESS_HOLDS_FILES refusal when a program started between the check and the removal. No code emits the proposed parts today.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "remove"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "step": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "holder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pid",
+        "host",
+        "started"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "host": {
+          "type": "string"
+        },
+        "started": {
+          "type": "number"
+        }
+      }
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "workspace_path_posix": {
+      "type": "string"
+    },
+    "worktree_path": {
+      "type": "string"
+    },
+    "removed_path": {
+      "type": "string"
+    },
+    "discarded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commits",
+        "files"
+      ],
+      "properties": {
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hub_branch": {
+      "type": "string",
+      "enum": [
+        "deleted",
+        "already_gone",
+        "kept"
+      ],
+      "description": "PROPOSED: what happened to the work's branch on GitHub"
+    },
+    "holders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pid",
+          "name"
+        ],
+        "properties": {
+          "pid": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "PROPOSED: on a PROCESS_HOLDS_FILES refusal from remove's own program check, the programs found working inside; nothing was deleted"
+    },
+    "hub_branch_deleted": {
+      "type": "boolean",
+      "description": "on a clearing that stopped part-way: the GitHub branch was already deleted"
+    },
+    "unsent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commits",
+        "files"
+      ],
+      "properties": {
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "discard_token": {
+      "type": "string"
+    }
+  }
+}

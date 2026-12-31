@@ -26,12 +26,14 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "CATCH_UP_LABELS",
     "_WORKSPACE_ANSWER_END",
     "_WORKSPACE_ANSWER_SOURCE",
     "_WORKSPACE_ANSWER_START",
     "_fill_workspace_answer",
     "_handed_in_verify_default",
     "_workspace_step_default_responses",
+    "catch_up_continue_responses",
     "finalize_baseline_responses",
     "finalize_deploy_parity_responses",
     "finalize_targeted_rerun_responses",
@@ -138,6 +140,21 @@ def shell_step_reply(stdout: Any = "", exit_status: int = 0, stderr: str = "", c
         "exit_status": exit_status,
         "stdout": stdout if isinstance(stdout, str) else json.dumps(stdout),
         "stderr": stderr,
+    }
+
+
+CATCH_UP_LABELS = ("catch-up-step", "catch-up-reader")
+
+
+def catch_up_continue_responses(merge_sha: str | None = None, judged_against: str = "abc1234") -> dict[str, Any]:
+    """Scripted replies of a catch-up that lets the route go on (BO-4500d-6): the shared step writes its
+    reply to a file (stdout empty), and the answer reader prints ``continue``. ``merge_sha`` None means
+    already up to date. Tests of the catch-up itself drop ``CATCH_UP_LABELS`` and run the real step."""
+    verdict = {"decision": "continue", "reason": "caught up with origin/main", "reason_code": None,
+               "payload": {"judged_against": judged_against, "merge_sha": merge_sha}}
+    return {
+        "catch-up-step": shell_step_reply("", command="sync_with_main.py (test)"),
+        "catch-up-reader": shell_step_reply(verdict, command="sync_with_main_answer.py --reply-file (test)"),
     }
 
 

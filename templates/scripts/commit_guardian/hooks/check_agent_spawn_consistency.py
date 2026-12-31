@@ -103,7 +103,7 @@ def _read_registry_json() -> str:
         result = subprocess.run(
             ["git", "show", f":0:{_REGISTRY_PATH}"],
             capture_output=True,
-            text=True,
+            text=True, errors="replace",
             check=False,
         )
     except subprocess.SubprocessError as exc:

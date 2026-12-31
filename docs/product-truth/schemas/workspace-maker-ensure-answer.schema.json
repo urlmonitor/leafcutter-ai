@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Workspace maker ensure answer illustrative design",
+  "description": "Transcribed from the ensure answers in docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v2), which the dataset states are the exact shape today's templates/scripts/worktree.py prints. Covers the ok answer and a refusal. Not checked against the code automatically; refusal codes other than those in the dataset may carry further keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "ensure"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string"
+    },
+    "step": {
+      "type": "string"
+    },
+    "mechanism": {
+      "type": "string"
+    },
+    "workspace_action": {
+      "type": "string",
+      "enum": [
+        "created",
+        "re-readied",
+        "completed"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "ticket",
+        "feature",
+        "ac",
+        "fastlane",
+        "epic",
+        "scratch"
+      ],
+      "description": "worktree_git.VALID_KINDS; scratch is finalize's throwaway copy for baseline and trial merge"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "line_of_work": {
+      "type": "string",
+      "enum": [
+        "new",
+        "resumed"
+      ]
+    },
+    "hub": {
+      "type": "string"
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "workspace_path_posix": {
+      "type": "string"
+    },
+    "worktree_path": {
+      "type": "string"
+    },
+    "base_ref": {
+      "type": "string"
+    },
+    "base_commit": {
+      "type": "string"
+    },
+    "origin_main_commit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "base_matches_origin_main": {
+      "type": "boolean"
+    },
+    "fetch": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "failed",
+        "skipped"
+      ]
+    },
+    "created": {
+      "type": "boolean"
+    },
+    "bootstrap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failure_excerpt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build_ok": {
+          "type": "boolean"
+        },
+        "restored_tracked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "config_path": {
+          "type": "string"
+        },
+        "env_copied": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hooks_stages_declared": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "string"
+        ],
+        "enum": [
+          true,
+          false,
+          "n/a"
+        ]
+      },
+      "description": "true or false per proof; 'n/a' for a proof that does not apply, which for kind scratch is every hooks_* proof (worktree_readiness.hook_checks)"
+    },
+    "ticket_path_in_worktree": {
+      "type": "string"
+    },
+    "ticket_path_in_worktree_posix": {
+      "type": "string"
+    },
+    "repo_root": {
+      "type": "string"
+    },
+    "repo_root_posix": {
+      "type": "string"
+    },
+    "layout": {
+      "type": "string"
+    }
+  }
+}

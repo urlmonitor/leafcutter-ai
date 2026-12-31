@@ -26,6 +26,7 @@ SYN_TEMPLATE = {
     "database-setting": "test-runner.md",
     "sql-test-writer": "sql-test-writer.md",
     "test-designer": "test-designer.md",
+    "test-breaker": "test-breaker.md",
 }
 
 
@@ -60,7 +61,7 @@ def render_entry(kind: str, template: str, sentence: str | None, wrap: bool = Fa
 
 
 def synthetic_pages() -> dict[str, str]:
-    """A minimal valid page set: hub plus four family pages, built from the real registry."""
+    """A minimal valid page set: hub plus five family pages, built from the real registry."""
     fam, pool = h.family_of(), {}
     used: dict[str, int] = {}
     pages = {h.HUB: "---\ntitle: hub\ntype: reference\n---\n\n# Hub\n\nSee the family pages.\n"}

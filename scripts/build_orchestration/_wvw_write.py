@@ -38,10 +38,10 @@ _LOG = logging.getLogger("wrong_version_writer")
 _MANIFEST = "alterations.json"
 
 
-def _fail(error: str) -> tuple[dict, int]:
+def _fail(error: str, notice: str | None = None) -> tuple[dict, int]:
     """The payload and exit code of a step that stopped."""
     return {"written": False, "manifest_path": None, "error": error, "entries": [],
-            "ignored_reply_names": [], "preparer_anomalies": []}, 1
+            "ignored_reply_names": [], "preparer_anomalies": [], "preparer_notice": notice}, 1
 
 
 def _read_reply(source: str) -> str:
@@ -167,7 +167,7 @@ def _prepare_reply(source: str, work_key: str, has_owed: bool) -> reply_mod.Repl
         if has_owed:
             raise
         _LOG.info("nothing is owed; the reply is not needed (%s)", exc)
-        return reply_mod.Reply()
+        return reply_mod.Reply(notice=exc.notice)
 
 
 def _build(work_key: str, work_dir: Path, derived: Derived, reply: reply_mod.Reply,
@@ -183,15 +183,16 @@ def _build(work_key: str, work_dir: Path, derived: Derived, reply: reply_mod.Rep
     path = _write_manifest(work_dir, {"work_key": work_key, "entries": entries})
     shown = [{"name": e["name"], "status": e["status"], "reason": e["reason"]} for e in entries]
     return {"written": True, "manifest_path": str(path), "error": None, "entries": shown,
-            "ignored_reply_names": ignored, "preparer_anomalies": reply.anomalies}, 0
+            "ignored_reply_names": ignored, "preparer_anomalies": reply.anomalies, "preparer_notice": reply.notice}, 0
 
 
 def _run(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac_root: Path, git_dir: Path,
-         base_ref: str) -> tuple[dict, int]:
+         base_ref: str, heard: list[str | None]) -> tuple[dict, int]:
     """Clean the work folder, derive the owed names, plan them, read the reply and build the manifest.
 
     The reply is required only for a name to prepare that the list step sent to the preparer
-    (or, with no plan record of the work, for any name to prepare).
+    (or, with no plan record of the work, for any name to prepare). The reply's notice is
+    added to *heard*, so a later failure of the step still shows it.
     """
     work_dir = git_dir / "leafcutter" / "work" / work_key
     try:
@@ -206,7 +207,9 @@ def _run(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac_root
                                     derived.tests)
     needs_reply = any(d.to_prepare and (sent is None or d.name in sent) for d in decisions)
     work_dir.mkdir(parents=True, exist_ok=True)
-    return _build(work_key, work_dir, derived, _prepare_reply(source, work_key, needs_reply), decisions)
+    reply = _prepare_reply(source, work_key, needs_reply)
+    heard.append(reply.notice)
+    return _build(work_key, work_dir, derived, reply, decisions)
 
 
 def run_write(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac_root: Path,
@@ -231,17 +234,20 @@ def run_write(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac
     except gate_mod.GateError as exc:
         return _fail(f"internal error: {exc}")
     work_dir = git_dir / "leafcutter" / "work" / work_key
+    heard: list[str | None] = []
     try:
-        return _run(work_key, source, ac_ids, test_root, ac_root, git_dir, base_ref)
-    except (reply_mod.ReplyError, PinError) as exc:
-        return _fail(str(exc))
+        return _run(work_key, source, ac_ids, test_root, ac_root, git_dir, base_ref, heard)
+    except reply_mod.ReplyError as exc:
+        return _fail(str(exc), exc.notice)
+    except PinError as exc:
+        return _fail(str(exc), *heard)
     except Exception as exc:  # noqa: BLE001 -- the JSON shape must print whatever went wrong
         _LOG.warning("the write step failed: %r", exc)
         try:
             _discard_partial(work_dir)
         except OSError:
             _LOG.warning("partial copies of %s could not be removed", work_dir)
-        return _fail(f"internal error: {exc!r}")
+        return _fail(f"internal error: {exc!r}", *heard)
 
 
 # DECISION HISTORY
@@ -250,3 +256,4 @@ def run_write(work_key: str, source: str, ac_ids: list[str], test_root: Path, ac
 # - 2026-10-25 22:30 [python-coder]: An earlier manifest and its copies move to history/<NNNN>/ instead of being deleted; only a partial write is discarded. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/06) (ADR-081)
 # - 2026-10-25 22:00 [python-coder]: Every applied replacement goes through _wvp_checks.static_check; a re-prepared name keeps its failed pin check at the start of its reason. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/05) (ADR-081)
 # - 2026-10-30 12:00 [python-coder]: A declared name is built from its declaration (source "declared", declared_by on the entry) and, when it failed a check, is could_not_prepare with "declared on <ac>, entry <entry>: <check>"; it never reads the reply or the pin. (#EPIC-OnceANamedWrongVersionIsPreparedAnd/08) (ADR-082)
+# - 2026-12-23 12:00 [python-coder]: The text before the reply's one JSON object is kept as preparer_notice in every answer given after the reply was read (null when the step stopped before that); it never changes a verdict. (#TICKETLESS reason=fast-lane-build-TQ-500g-1-xxi)

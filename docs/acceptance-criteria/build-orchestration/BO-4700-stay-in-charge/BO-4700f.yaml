@@ -1,0 +1,84 @@
+id: BO-4700f
+title: "Stage 4: Give input and send work back right where you follow it"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+  - atlas_frontend
+level: L1
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Speak up on the same screen, and see what your feedback set in motion.
+
+  While you look at a piece of work in Atlas, you can give it input or send a finished step back,
+  name the spot and ask for new tests, and you see beforehand what will be done again. Afterwards
+  you can follow whether your input was used, what was redone with which result, and what the
+  agents asked each other. If something is not possible right now, you see why instead of a form
+  that would be refused.
+depends_on:
+  - BO-4700
+  - BO-4600b
+  - BO-4600g
+  - DK-1200a
+  - DK-1200b
+  - DK-1200c
+  - DK-1200d
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+  - path: docs/product-truth/mockups/leafcutter/work-run-detail.mockup.json
+    relationship: related
+    status: exists
+delivers_to: null
+expects_from: null
+origin_agent: product-owner
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-25'
+superseded_by: null
+covered_by:
+  - BO-4700f-1
+  - BO-4700f-2
+  - BO-4700f-3
+  - BO-4700f-4
+  - BO-4700f-5
+implemented_by: []
+documentation_triggers:
+  - how-to
+change_target:
+  - code
+  - ui
+  - docs
+risk_surface: auth
+notes: |
+  FOR BA/IT-PO
+
+  ARCHITECTURE. ADR-085 Amendment 2 adds giving input and sending work back to what Atlas may
+  write (4.2). ADR-084 Amendment 3 decides what the two actions do.
+
+  STAGE: 4 of the Atlas work dashboard. SOURCE: user decisions 2026-12-25; work-dashboard steps
+  give-run-input and send-run-work-back, branches follow-send-back, read-agent-questions,
+  feedback-not-offered and feedback-refused.
+
+  BOUNDARY. DK-1200a to d own the behaviour and its rules. Atlas only offers it, shows what the
+  run command says and decides nothing itself. Every action needs the paired browser (BO-4600b).
+
+  HOW-TO. It extends the Atlas guide of BO-4600b-4 and links to the terminal guides of DK-1200a
+  and DK-1200c instead of repeating them.

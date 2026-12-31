@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -66,7 +66,7 @@ it_requirements:
     the awaited_input_markers of config/open_pr_step.json, not by strings in code, and is answered
     failed + step_awaited_input with the child's printed question verbatim in detail.
   - >-
-    ONE DEADLINE PER CALL. call_time_limit_seconds is the budget for the whole step call; each child
+    ONE DEADLINE PER CALL. step_time_limit_seconds is the budget for the whole step call; each child
     gets only what remains. On expiry the step ends the child and anything it started (its process
     group), answers failed + step_timed_out, and the call has returned within the limit plus 10
     seconds, on Linux and on Windows hosts alike.
@@ -90,7 +90,7 @@ test_intent:
 delivers_to: null
 expects_from:
   ac_id: BO-4500c-1-ii
-  contract: "call_time_limit_seconds (integer > 0) and awaited_input_markers (list of strings) read from config/open_pr_step.json through the step's one loader."
+  contract: "step_time_limit_seconds (integer > 0) and awaited_input_markers (list of strings) read from config/open_pr_step.json through the step's one loader."
 test_spec:
   - name: test_a_would_ask_gh_call_ends_without_waiting
     target_dir: unit_tests/scripts/
@@ -117,7 +117,7 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: With call_time_limit_seconds set to 2 in a disposable contract copy, a fake git push that accepts and never replies is killed with its process group and the answer is failed + step_timed_out.
+    description: With step_time_limit_seconds set to 2 in a disposable contract copy, a fake git push that accepts and never replies is killed with its process group and the answer is failed + step_timed_out.
     proves_clause: "the step ends that call and answers failed with reason_code step_timed_out"
     code_file: templates/scripts/open_pr.py
     to_be_created: true

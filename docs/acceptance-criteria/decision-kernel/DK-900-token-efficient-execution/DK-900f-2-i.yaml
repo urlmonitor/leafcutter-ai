@@ -7,10 +7,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a build run for UXP-920a-1 whose process is alive and running its fifth step,
   When any caller asks the run command to continue that run,

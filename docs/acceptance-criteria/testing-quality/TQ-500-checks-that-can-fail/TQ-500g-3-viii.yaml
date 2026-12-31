@@ -1,0 +1,82 @@
+id: TQ-500g-3-viii
+components:
+  - testing_quality
+  - build_orchestration
+title: "A Python file outside every test folder is not taken for a test because of its name"
+component: testing-quality
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given a project whose production module scripts/ac_store/test_enforcement.py
+    starts with "test_" but lies in no test folder,
+    and whose tests unit_tests/ac_store/test_retry.py and
+    integration_tests/test_export.py lie in a test folder,
+  When a piece of work changes all three files and reaches the step before
+    commit with no sweep list,
+  Then the sweep check names the edits in test_retry.py and test_export.py as
+      edits to existing tests,
+    And it does not name test_enforcement.py,
+    And a wrong version may change test_enforcement.py like any other
+      production file,
+    And a helper without a test name inside a test folder, a conftest.py, a
+      TypeScript *.test or *.spec file beside its component, a test_*.py file
+      at the top of the project, and every file under the given test root
+      still count as test files.
+depends_on:
+  - TQ-500g-3
+  - TQ-500g-3-i
+doc_links:
+  - path: scripts/build_orchestration/_wvr_paths.py
+    relationship: modifies
+    status: exists
+  - path: docs/reference/wrong-version-runs.md
+    relationship: describes
+    status: exists
+    relevance: "States which paths count as test files."
+assigned_agent: python-coder
+estimated_complexity: S
+delivers_to: null
+expects_from: null
+origin_agent: BrainCandy
+created: 2026-12-24
+amended_by: []
+superseded_by: null
+covered_by: []
+implemented_by:
+  - scripts/build_orchestration/_wvr_paths.py
+change_target: code
+risk_surface: internal
+test_spec:
+  - name: test_the_sweep_names_edits_in_test_folders_and_not_a_production_module_named_test
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    must_catch:
+      - "a test_ name alone makes a Python file a test file"
+    description: "Real consumer_sweep.py check on a small repository with the three changed files and no list: unlisted names the two tests and not test_enforcement.py."
+  - name: test_which_paths_count_as_test_files
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: unit
+    angle: boundary
+    must_catch:
+      - "a test_ name alone makes a Python file a test file"
+    description: "is_test_path over a table: test-named Python files in and outside test folders, folders such as integration_tests, top-level test files, helpers in test folders, conftest.py, *.test.ts and *.spec.tsx beside a component, the given test root, upper and lower case."
+notes: |
+  FOUND 2026-12-24 while building ACD-600c-2-i: that requirement changes the
+  thin wrapper in scripts/ac_store/test_enforcement.py. The sweep check stopped
+  with "sweep list missing", and no status of the sweep list is true for an
+  edit to production code, so the test-writer could record nothing. The same
+  rule kept wrong versions away from that module.
+
+  USER DECISION 2026-12-24: folder and name decide together, not the name alone.
+
+  KNOWN LIMIT: a Python test that lies beside the code in a folder without a
+  test name (src/pkg/test_app.py) no longer counts, unless --test-root covers
+  its folder.

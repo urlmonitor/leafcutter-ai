@@ -245,19 +245,20 @@ def _extract_resolver_invocation(result: HarnessResult) -> tuple[str, str, bool]
     assert isinstance(prompt_text, str) and prompt_text.strip(), (
         f"resolve-connected agent() call's prompt is not a usable instruction string: {prompt_text!r}"
     )
-    lines = [ln for ln in prompt_text.splitlines() if "select_connected" in ln]
+    command_text = str(json.loads(prompt_text)["command"])
+    lines = [ln for ln in command_text.splitlines() if "select_connected" in ln]
     assert lines, (
         "No line containing 'select_connected' was found in the resolver prompt "
         f"fast-lane-ship.js composed:\n{prompt_text}"
     )
     line = lines[0]
     ac_match = re.search(r"--ac\s+(\S+)", line)
-    ac_root_match = re.search(r"--ac-root\s+(\S+)", line)
+    ac_root_match = re.search(r'--ac-root\s+(?:"([^"]+)"|(\S+))', line)
     assert ac_match and ac_root_match, (
         f"Could not parse --ac / --ac-root out of the composed resolver command line: {line!r}"
     )
     has_flag = "--exclude-structural-parent" in line
-    return ac_match.group(1), ac_root_match.group(1), has_flag
+    return ac_match.group(1), ac_root_match.group(1) or ac_root_match.group(2), has_flag
 
 
 def _run_real_select_connected(ac: str, ac_root: str, exclude_flag: bool) -> list[str]:

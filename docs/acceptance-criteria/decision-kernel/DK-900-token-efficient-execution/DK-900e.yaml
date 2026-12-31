@@ -11,7 +11,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   One way in to start, follow and read every run, for agents and screens.
 
@@ -90,6 +90,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): notes record that a stale refusal changes nothing (§9.5), no failure ends a run for good (§9.1) and continuing is §9.4 resume; roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900e-1
@@ -140,6 +143,9 @@ notes: |
     stale). DK-900e is where that answer is given. DK-900a-3-i already promises that
     a stale refusal offers a fresh start only as an explicit choice; DK-900e is the
     surface that offers and takes that choice, the rule stays in DK-900a-3-i.
+    Since ADR-084 Amendment 1 (2026-12-22) a stale refusal changes nothing (§9.5),
+    no failure ends a run for good (§9.1), and continuing a stopped run is §9.4
+    `leafcutter resume`.
   - DK-900b / DK-900d: what a build run and a planning run do, step by step. DK-900e
     starts them and reports their steps; it defines no step of its own.
   - DK-900c: per-step usage records, the per-step breakdown (DK-900c-2) and the

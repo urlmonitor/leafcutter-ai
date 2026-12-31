@@ -1,0 +1,128 @@
+id: DK-1200b-4
+title: "An agent step can send earlier work back instead of changing it itself, counted as one of three rounds"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: An agent step sends work back
+    Given the coder of gr-build-0324 finds that test_fee_is_charged_below_limit contradicts the requirement,
+    When the coder step ends by sending the work back to the test writer with the feedback "Free delivery
+      starts at 50 euros, the test expects it at 49.",
+    Then the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter,
+    And the coder has not changed the test,
+    And the test writer starts with the feedback, and every step after it runs again as after a person's
+      send-back.
+depends_on:
+  - DK-1200b
+  - DK-1200b-2-iv
+  - DK-1200b-3-iii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node agent-sends-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.2 and 10.7."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+it_requirements:
+  - Built through its children. DK-1200b-4-v holds the basic behaviour with its files, technical requirements,
+    contracts and tests and is built first.
+change_target: code
+risk_surface: safety
+delivers_to: null
+expects_from: null
+origin_agent: business-analyst
+created: 2026-12-25
+amended_by:
+  - reason: it-po-technical-enrichment
+    date: '2026-12-25'
+    by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-25'
+  - reason: 'Prerequisites: DK-1200b-2 replaced by DK-1200b-2-iv, DK-1200b-3 replaced by DK-1200b-3-iii. The contract in expects_from names DK-1200b-2-iv. The child holds the basic behaviour that is needed here. Criteria unchanged.'
+    date: '2026-12-25'
+    by: it-po
+  - reason: 'User decision 2026-12-26: basic behaviour, declared files, technical requirements, contracts and test design moved to the new child DK-1200b-4-v, because only records without children are built. Criteria unchanged.'
+    date: '2026-12-26'
+    by: it-po
+superseded_by: null
+covered_by:
+  - DK-1200b-4-i
+  - DK-1200b-4-ii
+  - DK-1200b-4-iii
+  - DK-1200b-4-iv
+  - DK-1200b-4-v
+implemented_by: []
+notes: |
+  The role handback in planning stays ADR-084 9.3 and ACD-2500.
+  Lasting effect: the send-back of the agent is written into the record of the run. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Planning agents get no send_back field here; that follows later in a requirement of its own (user decision 2026-12-25). A person and a session can send back in planning runs (DK-1200b-2-i, DK-1200b-4-ii).
+  IT-PO (2026-12-26): the one test entry left here is the end-to-end test of DK-1200b-4-v. It is written once, there, and names both records; an approved record of this level must carry a test.
+test_spec:
+- name: test_coder_send_back_through_the_installed_run
+  target_dir: tests/kernel/integration/run_feedback/rounds/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Same file. run_feedback/_driver.py start from the installed copy with the coder send-back spec:
+    status waiting_host, roles test-writer, python-coder, test-writer, python-coder, pr-reviewer, test-breaker;
+    a fresh status process shows the handback. Also proves the new kernel files are in GRAPH_RUN_FILES.'
+  proves_clause: the send-back is recorded as sent by an agent, with the role coder, as round 1 of 3 on this matter
+  code_file: kernel/graphs/build_run/author_steps.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/test_dk_900b_1_review.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- tests/kernel/integration/build_run/test_dk_900b_1_ii_red_gate_failure.py
+- tests/kernel/integration/build_run/test_dk_900b_1_safety.py
+- kernel/graphs/build_run/author_steps.py
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/state.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/api.py
+- kernel/graphs/build_run/models.py
+- kernel/graphs/runtime.py
+- kernel/graphs/planning/author_steps.py
+- kernel/standalone_agent/families/build_authors.py
+- kernel/standalone_agent/families/build_checks.py
+- kernel/standalone_agent/families/profiles.py
+- scripts/build_phases_graph_runs.py
+- docs/product-truth/schemas/standalone-coder-output.schema.json
+- docs/product-truth/schemas/standalone-testwriter-output.schema.json
+- docs/product-truth/mock-data/leafcutter/run-feedback.mock.json
+product_truth:
+  - flow: leafcutter/give-feedback-in-a-run
+    node: agent-sends-back
+    node_kind: branch
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/run-feedback
+    entities:
+      - RunFeedbackView
+      - WorkHandback
+    source: real
+    asof: '2026-12-25'

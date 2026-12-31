@@ -52,6 +52,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_UNIT_TESTS_DIR))
 
 from _workflow_engine_harness import (  # noqa: E402
+    catch_up_continue_responses,
     run_workflow_under_e2,
     shell_step_reply,
     workspace_ensure_reply,
@@ -182,6 +183,8 @@ def _full_success_responses(**overrides: Any) -> dict[str, Any]:
             "pr_opened": True,
         },
     }
+    # BO-4500d-6: the shared catch-up step runs before the push; scripted as a continue here.
+    responses.update(catch_up_continue_responses())
     responses.update(overrides)
     return responses
 

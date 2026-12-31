@@ -4,7 +4,7 @@ description: "Lookup reference for the requirement rule check CLI, its JSON repo
 type: reference
 status: active
 created: 2026-10-14
-last_updated: 2026-10-21
+last_updated: 2026-12-30
 components:
   - ac_store
   - ac_driven_dev
@@ -229,7 +229,7 @@ Each finding is `needs a decision`, one per clause, with `detail {kind, clause}`
 
 ### 9. test design grounding
 
-Judges a code-aware design: a record with a non-empty `test_spec` and the authorship mark. Each finding is `needs a decision` with `detail {kind, entry, path}`, `entry` being the `test_spec` entry `name`: `absent` (the `code_file` is neither in the tree nor declared `to_be_created`; the flag alone never grounds it), `not-grounded` (`test_design_opened_files` empty or missing; no `entry`/`path`), `no-clause`, `dangling-clause`, `missing-dir`, `missing-convention`, `no-reachability` (no entry with `angle` reachability; judged unless `test_required` is false or a present `change_target` omits `code`), and `unmarked-design` (a markless `test_spec` on a record with `test_intent`; one without `test_intent` is legacy and exempt). A `to_be_created` entry on a record with no declared files is `not evaluated: no declared files`.
+Judges a code-aware design: a record with a non-empty `test_spec` and the authorship mark. Each finding is `needs a decision` with `detail {kind, entry, path}`, `entry` being the `test_spec` entry `name`: `absent` (the `code_file` is neither in the tree nor declared `to_be_created`; the flag alone never grounds it), `not-grounded` (`test_design_opened_files` empty or missing; no `entry`/`path`), `no-clause`, `dangling-clause`, `missing-dir` (the `target_dir` is not in the tree and no file declared `to_be_created` lies directly in it; a file in a subfolder does not count, nor does the entry's flag), `missing-convention`, `no-reachability` (no entry with `angle` reachability; judged unless `test_required` is false or a present `change_target` omits `code`), and `unmarked-design` (a markless `test_spec` on a record with `test_intent`; one without `test_intent` is legacy and exempt). On a record with no declared files, a missing `code_file` of a `to_be_created` entry is `not evaluated: no declared files`; a missing `target_dir` is `missing-dir` there too.
 
 ### 10. file findings consistency
 

@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the planning run of DK-900d-1, DK-900d-2 and DK-900d-3,
   When the sequence diagram is produced,
@@ -22,7 +22,8 @@ criteria: |
     that call a model, each starting from the run's recorded state,
   And it shows each gate pausing the run, the person's answer continuing the same run,
     the "edit" path re-running the authoring step fresh with the feedback, and a failed
-    stage save returning the run to its gate,
+    stage save holding the run at a failure gate (hook failed) or stopping it
+    restartably (refused),
   And it shows no orchestrating model session between the steps.
 depends_on:
   - DK-900d-1
@@ -62,6 +63,7 @@ it_requirements:
   - The diagram must be linked from the ac-driven-dev component doc and use the same notation as the build-run sequence diagram of DK-900b-4.
   - Model steps and code steps must be visually distinct; gates must be shown as interrupt() pauses persisted in the run directory, with the person's answer entering through Atlas or the terminal answer command (ADR-084 section 4, ADR-085 section 2).
   - It must not contradict c3-008-plan-feature-decision-gate-sequence.md without marking which of the two describes the graph route.
+  - 'Failure handling follows ADR-084 Amendment 1 §9.3: a hook_failed stage save is an M2 failure gate (retry / redraft / cancel), a refused one an M3 restartable stop continued by `leafcutter resume <run-id>` (§9.4), and nothing_to_commit carries on to the next stage. No path in the diagram ends the run for good (§9.1).'
 test_required: false
 test_rationale: DK-900d-4 is a Markdown sequence diagram of one planning graph run from triage to the test designer with its gates; it documents the route for readers and has no code a test could run.
 delivers_to: null
@@ -78,6 +80,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): a failed stage save is shown as an M2 failure gate (hook_failed) or an M3 restartable stop (refused) instead of a return to the approval gate (§9.1, §9.3); it_requirement added. roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

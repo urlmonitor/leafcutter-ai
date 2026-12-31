@@ -10,7 +10,7 @@ components:
   - commit_guardian
 related_docs:
   - docs/known-issues/commit-guardian.md
-  - docs/known-issues/commit-guardian/open-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
+  - docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20260914-contract-guard-crashes-on-diff-bytes.md
   - docs/known-issues/build-pipeline/open-low-ki-bp-20260914-build-crashes-on-a-cp1252-stdout.md
 ---
 
@@ -18,7 +18,7 @@ related_docs:
 
 - **Severity:** medium. Each confirmed instance so far has been either a false block or a crash on Windows only. Most sites read ASCII-only output (paths, SHAs, branch names) and are harmless in practice. The risk is concentrated in the handful of sites listed below.
 - **Status:** open — no AC. This is a sweep entry: counts are from an AST scan, and the sites listed as riskiest were read in code. Each site's actual failure has not been reproduced individually.
-- **Occurrences:** 3 instances confirmed and fixed or filed one at a time: `check_contract_shrinking.py` (`KI-CG-20260914-contract-guard-crashes-on-diff-bytes`, still open), `check_ac_governance.py` (ACS-400e-5, `a1dfb37e`), and `unit_tests/.../test_doc_length_blocking_ratchet.py` (fixed on `feature/windows-portable-tests`, 2026-09-25)
+- **Occurrences:** 3 instances confirmed and fixed or filed one at a time: `check_contract_shrinking.py` (`KI-CG-20260914-contract-guard-crashes-on-diff-bytes`, fixed 2026-12-24 by `GE-120e-1-iv`), `check_ac_governance.py` (ACS-400e-5, `a1dfb37e`), and `unit_tests/.../test_doc_length_blocking_ratchet.py` (fixed on `feature/windows-portable-tests`, 2026-09-25)
 - **First seen:** 2026-09-14 · **Last seen:** 2026-09-25
 - **Where:** repo-wide; see the count and the list of riskiest sites below.
 

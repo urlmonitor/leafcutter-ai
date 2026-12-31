@@ -1,0 +1,128 @@
+id: BO-4700b-2
+title: "Stage 3: The person resumes a paused run, and it goes on at the step where it stopped, under the same id and in the same workspace"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: reviewed
+priority: medium
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given isolated-ba-evaluation-20261220 is paused before author-itpo with three steps finished,
+  When the person resumes it through Atlas,
+  Then the resume is recorded with the person, the channel Atlas and its time, and the marker paused
+    is gone,
+  And the run's workspace is checked, and made again if it is missing, before any step runs,
+  And the run reads running and goes on at author-itpo under the same run id,
+  And none of the three finished steps runs again,
+  And a second resume of the same pause is refused and starts no second process.
+depends_on:
+  - BO-4700b
+  - BO-4700b-1
+  - BO-4600e-1
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Node resume-run."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/adrs/amendments/ADR-085/amendment-1-pause-and-archive-runs.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 6.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/person_pause.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/cli.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - Pause and resume follow ADR-085 Amendment 1 (rules 6.1 to 6.8); only a request with the proof of a person channel
+    counts, checked by the one channel check, and the proof is bound to this run and this action.
+  - 'Every change is one atomic compare-and-update in the run store: two requests at the same time leave one valid
+    result, and a crash leaves either the old or the new state.'
+  - The order of the checks is that of ADR-085 Amendment 1 rule 6.5; the workspace is asked for from the one workspace
+    maker before any step runs.
+  - Resume uses the one continue path of BO-4600e-1; no second one is written.
+  - If the workspace cannot be made, the run stays paused and the refusal names the reason.
+test_intent:
+  - clause: the resume is recorded with the person, the channel Atlas and its time, and the marker paused is gone
+    needs_test: true
+    reason: The record has to show who resumed the run, and a marker that stays would keep it blocked.
+  - clause: the run's workspace is checked, and made again if it is missing, before any step runs
+    needs_test: true
+    reason: A step that runs without its workspace would fail or write to the wrong place.
+  - clause: the run reads running and goes on at author-itpo under the same run id
+    needs_test: true
+    reason: Another step or another run id would break the history of the run.
+  - clause: none of the three finished steps runs again
+    needs_test: true
+    reason: Running finished steps again would spend tokens and could repeat their effects.
+  - clause: a second resume of the same pause is refused and starts no second process
+    needs_test: true
+    reason: Two processes on one run would write over each other.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700b-4
+    contract: 'The answer to a resume: run_id, outcome applied|refused, status, markers, resume_node|null, reason_code|null,
+      detail|null.'
+expects_from:
+  - ac_id: BO-4600e-1
+    contract: The one resume command that continues a run at a recorded step under the same run id.
+  - ac_id: BO-4700b-1
+    contract: 'The open pause: pause {pause_id, channel: atlas|terminal, requested_at, effective_at|null, resume_node|null};
+      null = no open pause.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by: []
+superseded_by: null
+covered_by:
+  - BO-4700b-2-i
+  - BO-4700b-2-ii
+implemented_by: []
+change_target: code
+risk_surface: auth
+notes: |
+  STAGE: 3 of the Atlas work dashboard (flow leafcutter/work-dashboard).
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - ADR-085 Amendment 1 rule 6.5: person check, route check, record and clear the pause, workspace,
+    continue, in this order. There is no separate "unpause" command.
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: resume-run
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - RunControlEvent
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

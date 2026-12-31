@@ -15,13 +15,18 @@ import re
 from kernel.contracts.interaction import HostWorkRequest, HumanQuestion
 from kernel.contracts.run import CapabilityGap, RunEvent
 from kernel.persistence.base import (
+    StoredInteraction,
     ArtifactRef,
     RunAlreadyExists,
     RunNotFound,
     RunRecord,
+    StepRun,
+    StepServed,
     SubmissionRecord,
     aggregate_gaps,
+    with_raised_revision,
 )
+from kernel.persistence.recorded_cancel import require_cancel_kept
 
 ARTIFACT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
@@ -44,6 +49,53 @@ class MemoryRunStore:
         self._events: dict[str, list[RunEvent]] = {}
         self._interactions: dict[tuple[str, str], HostWorkRequest | HumanQuestion] = {}
         self._ledger: dict[tuple[str, str], SubmissionRecord] = {}
+        self._steps: dict[str, list[StepRun]] = {}
+
+    def append_step_run(self, run_id: str, step: StepRun) -> StepRun:
+        """Store a step run with its attempt and position."""
+        self.get_run(run_id)
+        found = self._steps.setdefault(run_id, [])
+        stored = step.model_copy(update={
+            "seq": len(found) + 1,
+            "attempt": 1 + sum(s.node_id == step.node_id for s in found)})
+        found.append(stored)
+        return stored
+
+    def read_step_runs(self, run_id: str) -> list[StepRun]:
+        """Return the step runs in appended order."""
+        return list(self._steps.get(run_id, []))
+
+    def settle_step_run(self, run_id: str, step_id: str, step: StepRun | None) -> StepRun | None:
+        """Replace or remove a step run (LookupError if unknown)."""
+        steps = self._steps.get(run_id, [])
+        for index, old in enumerate(steps):
+            if old.id != step_id:
+                continue
+            if step is None:
+                del steps[index]
+                return None
+            steps[index] = step.model_copy(update={"seq": old.seq, "attempt": old.attempt})
+            return steps[index]
+        msg = f"run {run_id} has no step run {step_id}"
+        raise LookupError(msg)
+
+    def annotate_step_run(self, run_id: str, step_id: str, served: StepServed) -> bool:
+        """Add who served a step unless it says so already (LookupError if unknown)."""
+        steps = self._steps.get(run_id, [])
+        for index, step in enumerate(steps):
+            if step.id != step_id:
+                continue
+            if step.served is not None:
+                return False
+            steps[index] = step.model_copy(update={"served": served})
+            return True
+        msg = f"run {run_id} has no step run {step_id}"
+        raise LookupError(msg)
+
+    def list_interactions(self, run_id: str) -> list[StoredInteraction]:
+        """Return every saved packet of the run with whether it is answered."""
+        return [StoredInteraction(packet, key in self._ledger)
+                for key, packet in sorted(self._interactions.items()) if key[0] == run_id]
 
     def create_run(self, record: RunRecord) -> None:
         """Create a run record."""
@@ -66,14 +118,20 @@ class MemoryRunStore:
 
     def compare_and_update(self, record: RunRecord, expected_revision: int) -> bool:
         """Replace the record only if the stored state_revision equals expected_revision."""
-        if self.get_run(record.run_id).state_revision != expected_revision:
+        replaced = self.get_run(record.run_id)
+        if replaced.state_revision != expected_revision:
             return False
-        self._runs[record.run_id] = record
+        require_cancel_kept(record, replaced)
+        self._runs[record.run_id] = with_raised_revision(record, replaced)
         return True
 
     def list_run_ids(self) -> list[str]:
         """Return sorted run ids."""
         return sorted(self._runs)
+
+    def list_run_dirs(self) -> list[str]:
+        """Return the same ids: a memory run has no directory without a record."""
+        return self.list_run_ids()
 
     def is_cancelled(self, run_id: str) -> bool:
         """Return True if the record carries a cancellation."""
@@ -163,6 +221,12 @@ class MemoryArtifactStore:
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-26 [python-coder]: settle_step_run, as the file store does it. (#DK-900c-1-i)
+# - 2026-12-26 [python-coder]: annotate_step_run, as the file store does it. (#DK-900c-1)
+# - 2026-12-25 [python-coder]: compare_and_update raises state_revision by the file store's
+#   rule. (#DK-900f-2-ii)
+# - 2026-12-25 [python-coder]: Step-run records, as the file store keeps them. (#DK-900d-1)
+# - 2026-12-24 [python-coder]: list_run_dirs for the run list. (#DK-900e-2-ii)
 # - 2026-10-01 20:00 [python-coder]: record_submission reports whether it created the entry and
 #   gap observations dedupe by id, so the double behaves like the file stores.
 #   (#KernelBootstrapV0/FIXB)

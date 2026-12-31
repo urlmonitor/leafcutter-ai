@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from _workflow_engine_harness import HarnessResult, resolve_connected_reply, run_workflow_under_e2, workspace_ensure_from_opened
+from _workflow_engine_harness import HarnessResult, catch_up_continue_responses, resolve_connected_reply, run_workflow_under_e2, workspace_ensure_from_opened
 
 import workflows._fast_lane_claim_fixtures as claim_fx
 
@@ -124,6 +124,8 @@ def green_labels(worktree: str = WORKTREE, ac_ids: tuple[str, ...] = (AC,), crea
         LIST: list_reply([]),
         BREAKER: {"work_key": ac_ids[-1], "entries": [], "anomalies": []},
         FINISH: finish_reply(verdict_f1()),
+        # BO-4500d-6: the shared catch-up runs after the commit and before the PR; scripted as a continue.
+        **catch_up_continue_responses(),
     }
 
 
@@ -195,7 +197,7 @@ def run_recorded(call, gate_script: Path, cwd: Path) -> subprocess.CompletedProc
     """Execute the recorded finish command in a REAL shell, with the wrapper's path swapped for *gate_script*."""
     command = command_of(call)
     python = f'"{Path(sys.executable).as_posix()}" "{gate_script.as_posix()}"'
-    swapped, count = re.subn(r"\bpython3?\s+\S*wrong_version_gate\.py", lambda _m: python, command, count=1)
+    swapped, count = re.subn(r'\bpython3?\s+(?:"[^"]*wrong_version_gate\.py"|\S*wrong_version_gate\.py)', lambda _m: python, command, count=1)
     assert count == 1, f"the finish command does not invoke wrong_version_gate.py: {command!r}"
     # A script file, not `bash -c`: the Windows argument round-trip would rewrite quotes and backslashes in the reply.
     with tempfile.TemporaryDirectory() as scratch:

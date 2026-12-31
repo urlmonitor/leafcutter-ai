@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the install, consumer check, missing-piece refusals and update behaviour of DK-900g-1,
     DK-900g-2, DK-900g-2-ii and DK-900g-3,
@@ -54,6 +54,7 @@ declared_files:
 it_requirements:
   - Every command must be run from a consumer project, never Leafcutter's own checkout, and each missing-piece message must be quoted from the built refusal.
   - Must link the DK-900f-3 how-to for using runs instead of repeating it, follow the how-to convention and be listed in docs/INDEX.md.
+  - 'The stale-refusal explanation must say that the refusal changes nothing (the run keeps its state and saved work) and that the run continues once a graph with the recorded route fingerprint is installed again (ADR-084 Amendment 1 §9.5); it must not describe the run as failed or ended.'
 test_required: false
 test_rationale: DK-900g-4 is a how-to page for enabling runs in an adopter's project and reading missing-piece messages; it is instructional Markdown with nothing a test can execute.
 delivers_to: null
@@ -74,6 +75,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): added that the stale-refusal explanation says the refusal changes nothing and the run continues once a graph with the recorded route fingerprint is installed (§9.5); roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

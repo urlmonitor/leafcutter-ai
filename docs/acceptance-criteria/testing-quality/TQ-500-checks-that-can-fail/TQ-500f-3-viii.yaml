@@ -1,0 +1,153 @@
+id: TQ-500f-3-viii
+title: The red check says so when the run of the new tests did not finish
+component: testing-quality
+components:
+  - testing_quality
+  - build_orchestration
+  - decision_kernel
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_1
+criteria: |
+  Given new covering tests whose one run is cut by its time limit, or breaks off
+    before every test has a result,
+  When the red check of a build route answers,
+  Then it refuses with a reason that only this case has, one for the time limit and
+    another for a run that broke off,
+  And the answer says what stopped the run, for the time limit with its seconds,
+  And the question a build run asks after the second failed red check holds that text,
+  And the test writer gets that text with the request to write the tests again,
+  And new tests that fail with errors of their own are refused with
+    no_red_outcome_among_new_tests as before.
+depends_on:
+  - TQ-500f-3
+doc_links:
+  - path: docs/how-to/fast-lane-build.md
+    relationship: describes
+    status: exists
+    relevance: Step 3 lists the reasons of the red check.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: scripts/build_orchestration/fast_lane.py
+    state: existing
+  - path: scripts/build_orchestration/_fl_red_baseline_support.py
+    state: existing
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: docs/how-to/fast-lane-build.md
+    state: existing
+  - path: unit_tests/build_orchestration/test_tq_500f_3_viii.py
+    state: existing
+  - path: tests/kernel/integration/build_run/test_redraft/test_tq_500f_3_viii_unfinished_run.py
+    state: existing
+it_requirements:
+  - 'The reasons are test_run_timed_out and test_run_unfinished. The message of done_proof is carried in the existing
+    field refusal. The time budget of done_proof stays as it is.'
+  - 'Exit status 2 (a test file cannot be imported) and 5 (no test found) of pytest are errors of the test files: the
+    reason stays no_red_outcome_among_new_tests, and refusal holds the message.'
+  - 'project_package_not_importable (TQ-500f-3-vi) goes first. A run that only holds old tests changes no reason.'
+  - 'A red web test beside an unfinished run of new Python tests does not pass the check.'
+test_intent:
+  - clause: it refuses with a reason that only this case has, one for the time limit and another for a run that broke off
+    needs_test: true
+    reason: In gr-build-57797447 a run cut by the time limit read as tests that are not red.
+  - clause: the answer says what stopped the run, for the time limit with its seconds
+    needs_test: true
+    reason: The message existed and was dropped, so nobody saw that the limit was the cause.
+  - clause: the question a build run asks after the second failed red check holds that text
+    needs_test: true
+    reason: The question gave only the reason code.
+  - clause: the test writer gets that text with the request to write the tests again
+    needs_test: true
+    reason: Without it the test writer changes tests that were right.
+  - clause: new tests that fail with errors of their own are refused with no_red_outcome_among_new_tests as before
+    needs_test: true
+    reason: These tests do have to be written again; a wider rule would hide that.
+delivers_to: null
+expects_from: null
+origin_agent: python-coder
+created: '2026-12-31'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-31'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+test_spec:
+  - name: test_a_run_cut_by_the_time_limit_is_refused_with_the_limit
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Real red check on a work tree whose new test sleeps longer than a limit of 3.5 seconds, with and without
+      a requirement store.
+    proves_clause: the answer says what stopped the run, for the time limit with its seconds
+    must_catch:
+      - drop the message of the unfinished run
+  - name: test_a_run_that_breaks_off_is_told_apart_from_the_time_limit
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: The new test ends the pytest process with exit status 9.
+    proves_clause: it refuses with a reason that only this case has, one for the time limit and another for a run that broke off
+    must_catch:
+      - give every unfinished run the reason of the time limit
+  - name: test_new_tests_that_error_by_themselves_keep_the_reason
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: The new test errors in its own fixture; the run finishes.
+    proves_clause: new tests that fail with errors of their own are refused with no_red_outcome_among_new_tests as before
+  - name: test_a_new_test_file_that_cannot_be_imported_keeps_the_reason
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: The test file imports a module that does not exist, so pytest ends with exit status 2.
+    must_catch:
+      - take a test file that cannot be imported for a run that broke off
+  - name: test_an_old_test_that_is_too_slow_does_not_change_the_reason
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: Only an old test is too slow, so there is still no new covering test.
+  - name: test_a_red_web_test_does_not_carry_an_unfinished_python_run
+    target_dir: unit_tests/build_orchestration/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: A red web test beside a new Python test that is cut by the limit.
+    must_catch:
+      - refuse the unfinished run only when no other test is red
+  - name: test_the_question_names_the_time_limit
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: A build run whose red check is cut twice by a limit of 0.2 seconds.
+    proves_clause: the question a build run asks after the second failed red check holds that text
+    must_catch:
+      - give only the reason code in the question
+  - name: test_the_next_request_to_the_test_writer_names_the_time_limit
+    target_dir: tests/kernel/integration/build_run/test_redraft/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: The same run; only the second request to the test writer holds the text.
+    proves_clause: the test writer gets that text with the request to write the tests again
+    must_catch:
+      - drop the message of the unfinished run
+notes: |
+  Seen in the build run gr-build-57797447 (attempt 3, 2026-12-31): the test file needed
+  about 351 s, the limit for one file is 330 s.

@@ -7,7 +7,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -62,7 +62,7 @@ declared_files:
 it_requirements:
   - >-
     THE TRIGGER, PINNED. The REST attempt is made only when the CLI creation's error output contains
-    every substring of rest_fallback_trigger.all_of in config/open_pr_step.json ("Enterprise
+    both emu_denial_marker and emu_block_marker from config/open_pr_step.json ("Enterprise
     Managed User" and "createPullRequest", from the error CLAUDE.md quotes verbatim: "Unauthorized:
     As an Enterprise Managed User, you cannot access this content (createPullRequest)"). Either
     word alone, "GraphQL", "HTTP 401" or "could not resolve to a Repository" never triggers it.
@@ -95,7 +95,7 @@ expects_from:
   - ac_id: BO-4500c-4-v
     contract: "The resolved repository as owner/name (string), from github_delivery.repository else origin's address, or failed + step_repo_unresolved before any REST call."
   - ac_id: BO-4500c-1-ii
-    contract: "rest_fallback_trigger.all_of (list of substrings) read from config/open_pr_step.json through the step's one loader."
+    contract: "emu_block_marker and emu_denial_marker (non-empty strings, both required in one output) read from config/open_pr_step.json through the step's one loader."
 test_spec:
   - name: test_emu_error_triggers_exactly_one_rest_attempt_with_the_same_inputs
     target_dir: unit_tests/scripts/

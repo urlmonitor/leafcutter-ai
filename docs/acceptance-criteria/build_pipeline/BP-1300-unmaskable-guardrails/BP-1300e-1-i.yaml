@@ -84,7 +84,7 @@ doc_links:
   - path: docs/architecture/adrs/ADR-001-self-hosting-boundary.md
     relationship: describes
     status: exists
-  - path: docs/known-issues/commit-guardian/open-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
+  - path: docs/known-issues/commit-guardian/resolved/resolved-high-ki-cg-20261009-required-ci-ruff-has-no-local-pre-commit-counterpart.md
     relationship: context
     status: exists
     relevance: "Its fix direction offers 'CI invokes the same hook' or 'both read the tree list from one place'. This record takes both: one declaration, one runner."

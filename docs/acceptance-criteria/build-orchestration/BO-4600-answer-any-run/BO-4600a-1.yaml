@@ -8,8 +8,8 @@ level: L2
 status: active
 req_status: draft
 work_status: todo
-readiness: reviewed
-priority: medium
+readiness: approved
+priority: high
 roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the project's run location holds four runs started from two different worktrees:
@@ -152,9 +152,15 @@ amended_by:
   - reason: it-po-technical-enrichment
     date: '2026-12-22'
     by: it-po
+  - action: approved
+    agent: approve_acs
+    date: '2026-12-23'
 superseded_by: null
 covered_by:
   - BO-4600a-1-i
+  - BO-4600a-1-ii
+  - BO-4600a-1-iii
+  - BO-4600a-1-iv
 implemented_by: []
 change_target: ui
 risk_surface: contract_boundary
@@ -209,3 +215,23 @@ product_truth:
       - PlanningStage
     source: real
     asof: '2026-12-22'
+  - flow: leafcutter/work-dashboard
+    node: read-run-list
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

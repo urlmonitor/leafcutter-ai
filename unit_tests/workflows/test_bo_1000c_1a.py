@@ -86,9 +86,8 @@ _STEP_PHASE_RE = re.compile(r"^Step (\d+(?:\.\d+)?)$")
 # because the only genuinely falsifiable content was "at least one numbered
 # step was dispatched at all". Pinning the expected set here — verified once,
 # by hand, against the real script's actual behavior for this scenario
-# (Step 0 and Step 1 always run; Step 2's generic stub response for
-# step-2-merge-main is not a status the step recognises, so the run halts
-# there) — makes the comparison genuinely independent: the run must reproduce
+# (Step 0 and Step 1 always run; Step 2's catch-up labels are not scripted,
+# so the answer reader gives no decision and the run halts there) — makes the comparison genuinely independent: the run must reproduce
 # an outcome fixed in advance, not merely be self-consistent.
 _EXPECTED_NUMBERED_STEPS_FOR_MINIMAL_SCENARIO: frozenset[str] = frozenset(
     {"0", "1", "2"}
@@ -103,8 +102,7 @@ def _js_text() -> str:
 def _run_finalize_minimal(js_path: Path, worktree_root: str):
     """Run finalize-feature.js with a minimal, deterministic label_responses
     set that reliably reaches Step 0, Step 1 and Step 2, then halts (the
-    generic stub response for step-2-merge-main is not a status the step
-    recognises). Every response this scenario depends on for step
+    catch-up labels are unscripted, so the answer reader gives no decision). Every response this scenario depends on for step
     reachability is explicit — nothing here relies on the harness's default
     fallback for a step this test counts, so the set of steps reached is
     stable across runs.

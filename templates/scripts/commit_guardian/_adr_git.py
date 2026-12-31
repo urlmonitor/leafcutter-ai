@@ -53,7 +53,7 @@ def run_git(*args: str, cwd: str | None = None) -> tuple[int, str, str]:
         result = subprocess.run(
             ["git", *args],
             capture_output=True,
-            text=True,
+            text=True, errors="surrogateescape",
             check=False,
             cwd=cwd,
             timeout=_GIT_TIMEOUT_SECONDS,

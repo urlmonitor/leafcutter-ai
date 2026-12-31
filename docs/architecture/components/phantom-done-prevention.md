@@ -5,7 +5,7 @@ type: architecture
 status: active
 flight_level: L2-Container
 created: 2026-07-21
-last_updated: 2026-12-22
+last_updated: 2026-12-23
 source_ticket: tickets/00_inbox/TICKET-20260721-BP-1100f-6.md
 components:
   - build_pipeline
@@ -15,6 +15,7 @@ children:
   - docs/architecture/diagrams/c3-003-phantom-done-real-effect-intent-verification.md
   - docs/architecture/diagrams/c3-007-promise-versus-claim-sequence.md
   - docs/architecture/diagrams/c3-039-tagged-test-enforcement-lifecycle-states.md
+  - docs/architecture/diagrams/c3-045-ac-record-writer-work-status-states.md
 related_docs:
   - docs/architecture/components/build-orchestration.md
   - docs/architecture/agent_delivery_workflows.md
@@ -50,10 +51,12 @@ Every gate here is packaged and portable per [ADR-001](adrs/ADR-001-self-hosting
 any project that installs leafcutter and runs `build.py` gets the same behaviour — the
 gates do not depend on the leafcutter repo's own root `CLAUDE.md`.
 
-This container is documented by two L3 child diagrams at the component level:
+This container is documented by these L3 child diagrams at the component level:
 
 - [Phantom-Done Prevention — Proving a Durable Change by Real Effect and Intent](../diagrams/c3-003-phantom-done-real-effect-intent-verification.md) — the end-to-end sequence showing where each of the five gates sits relative to dispatch and to the done state.
 - [Promise versus Claim — Where the Boundary to the Execution Observer Lies](../diagrams/c3-007-promise-versus-claim-sequence.md) — the `BP-1100g` sequence: a plan promises a kind of proof, a test claims it, and the hand-off check refuses by name when a promised kind has no claim. Draws the boundary explicitly — the check reads only authored declarations, never a test's body, so whether a test does what it claims is left to the execution observer (`BO-2900a`) on the far side — concretely, [BO-2900a-1](#a-sixth-adjacent-axis-did-the-proof-go-in-through-the-real-way-in-bo-2900a-1) below.
+- [Tagged Test Enforcement — Informational, Enforced and Unlinked-Enforced States](../diagrams/c3-039-tagged-test-enforcement-lifecycle-states.md) — the `TQ-100b-3` state view: when a test tagged `# covers:` starts blocking the run.
+- [AC-Record Writer — work_status States and the Done Guard](../diagrams/c3-045-ac-record-writer-work-status-states.md) — the `ACS-1800e-5` state view: every `work_status` change the AC-record writer allows, and why only a move into `done` needs the writer's own passing done-proof verdict.
 
 ## A sixth, adjacent axis: did the proof go in through the real way in? (BO-2900a-1)
 

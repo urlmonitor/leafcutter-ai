@@ -7,10 +7,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the developer requirements pin the saved-state store at 3.1.1,
   And the shipped run requirements file pins it at 3.0.0,

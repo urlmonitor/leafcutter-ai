@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the update that makes the installed kernel skills stop relaying (DK-1000a) and lets the
     terminal answer command answer kernel decisions (DK-1000c),

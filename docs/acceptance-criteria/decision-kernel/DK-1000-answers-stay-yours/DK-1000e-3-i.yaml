@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the old /leafcutter copy's answer "approve" for q-approve-7c7d was refused as in
     DK-1000e-3,

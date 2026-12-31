@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verdict of a standalone pr-reviewer (the fast lane's REVIEW_SCHEMA, held complete)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "verdict_obtained",
+    "high_findings",
+    "medium_findings",
+    "low_suppressed_count",
+    "message"
+  ],
+  "properties": {
+    "verdict_obtained": {
+      "type": "boolean"
+    },
+    "high_findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "medium_findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "low_suppressed_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "message": {
+      "type": "string"
+    },
+    "anomalies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

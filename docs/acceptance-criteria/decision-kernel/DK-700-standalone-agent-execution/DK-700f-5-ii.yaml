@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -42,7 +42,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/ba_lint_loop.py
+- path: kernel/standalone_agent/ba_lint/ba_lint_loop.py
   state: to_be_created
 it_requirements:
 - Scope and empty-diff checks must run before lint and before any correction decision.
@@ -57,13 +57,13 @@ test_intent:
   reason: Not consuming the correction budget and never retrying are counts a misrouted stop would change.
 test_spec:
   - name: test_scope_breach_and_empty_diff_stop_after_one_call
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: discrimination
     description: "Scope breach records stopped-scope-breach and empty diff records stopped-empty-diff, each after one call, no publish."
     proves_clause: "it stops with evidence after exactly one specialist call without publishing, recording a stopped-scope-breach disposition for the scope case and a stopped-empty-diff disposition for the empty case"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
@@ -71,23 +71,23 @@ test_spec:
       - "drop the empty diff condition"
       - "the gate always allows"
   - name: test_stop_cases_do_not_consume_correction_budget_or_retry
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: criterion
     description: "Neither stop consumes the correction budget and neither is retried."
     proves_clause: "neither case consumes the correction budget and neither is retried"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_scope_stop_is_reachable_through_loop_entry
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: reachability
     description: "Drives the loop entry with the scope and empty-diff fixtures."
     proves_clause: "it stops with evidence after exactly one specialist call without publishing, recording a stopped-scope-breach disposition for the scope case and a stopped-empty-diff disposition for the empty case"
-    code_file: kernel/standalone_agent/ba_lint_loop.py
+    code_file: kernel/standalone_agent/ba_lint/ba_lint_loop.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:

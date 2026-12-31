@@ -1,0 +1,269 @@
+id: BO-4900a-3
+title: The person moves an entry up, down or to a place in the terminal, and an agent cannot change a place the person set
+component: build-orchestration
+components:
+  - build_orchestration
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: medium
+criteria: |
+  Given the stored order holds entries A at place 1, B at place 2 and C at place 3, and the person has set the place of B,
+  When the person moves C up one place, then moves A to place 3, both with the terminal command, and later an agent proposes place 1 for B, and an agent adds planned work D with a proposed place 2,
+  Then after the person's first move the order reads A, C, B,
+  And after the second move it reads C, B, A, with the new place numbers in the terminal and in the run list that the board reads,
+  And a move by the person may shift every other entry, also one whose place the person has set,
+  And the agent's proposal for B is refused and B keeps its place with the answer saying that the person set it,
+  And the agent's planned work D is added and its proposed place is recorded as a proposal only,
+  And a place beyond the last entry or below 1 is refused with an error naming the valid range,
+  And a critical entry stays where a move by the person left it, also when the person moved another entry in front of it,
+  And no requirement priority changes and no pull request is needed for any of these moves.
+depends_on:
+  - BO-4900a-1
+  - BO-4900a-4
+doc_links:
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-1.yaml
+    relationship: related
+    status: exists
+    relevance: Creates the stored order and its command.
+  - path: docs/acceptance-criteria/build-orchestration/BO-4600-answer-any-run/BO-4600f-2.yaml
+    relationship: related
+    status: exists
+    relevance: The order that holds until somebody moves an entry.
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+    relevance: 'Section 3: what counts as a call of the person.'
+  - path: docs/acceptance-criteria/build-orchestration/BO-4900-decide-what-automated-work-goes-first-and-have-everyone-see/BO-4900a-4.yaml
+    relationship: related
+    status: exists
+    relevance: Reads what is stored here about critical entries.
+assigned_agent: python-coder
+estimated_complexity: M
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_list/stored_order.py
+    state: to_be_created
+  - path: kernel/graphs/run_list/order_command.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: existing
+  - path: tests/kernel/integration/run_list/test_bo_4900a_3_moves.py
+    state: to_be_created
+it_requirements:
+  - 'stored_order.py and order_command.py are created by BO-4900a-1 and extended here; they are marked to_be_created only
+    because they do not exist yet when this record is stored. New product code: about 100 lines in these two files, and the
+    argument text of "order" in COMMANDS in run_control.py. No new module and no change to cli.py.'
+  - 'Commands: order move <id> up|down|<place> (the person); order propose <id> <place> (anybody); order add --title TEXT
+    [--requirement ID] [--propose PLACE]. move and propose answer {"entries": [...]} as order does, after the change. The
+    entries of order get proposed_place, a number or null.'
+  - move inside an agent session (one of run_control.HOST_CLI_MARKERS is set and not empty) is refused with the code agent_session,
+    as answer does, and changes nothing. This stops mistakes, not a hostile program. Outside a session the caller is taken
+    for the person; the board (BO-4900a-6) uses the same command.
+  - A move works on the order as listed, inside stored_order.change, so that two moves never mix and a reader sees the old
+    or the new order. Take the entry out and put it in at the wanted place. Afterwards placed holds the first entries of the
+    new order, up to the last one that is the moved entry, had a stored place before, or stands at another place than before.
+    by_person becomes true for the moved entry and stays as it was for the others; an entry that only got into placed because
+    it stands before one of these has by_person false. critical says of each stored entry whether its priority is critical
+    at this moment (BO-4900a-4 reads it). The proposal of the moved entry is removed.
+  - up is the place minus one, down the place plus one. A place that is not a whole number from 1 to the number of entries
+    is refused with the code place_out_of_range, the text naming both ends as "1 to N", also for up at the first and down
+    at the last entry; nothing is written then. An id that is not in the order is refused with the code entry_not_found. A
+    second move to the same place leaves the order as it is.
+  - propose for an entry whose by_person is true is refused with the code set_by_person; the text names its place and says
+    that the person set it. Otherwise the place is only written to proposals under the id and changes no place. The valid
+    places of add --propose include the new entry; a wrong one refuses the whole add.
+  - Nothing here opens a requirement file, and nothing is written but run_order.json and its lock.
+  - Each touched Python file names this id in one new DECISION HISTORY line; a new file has the module docstring and history
+    block of its neighbours.
+test_intent:
+  - clause: after the person's first move the order reads A, C, B
+    needs_test: true
+    reason: A wrong shift by one place still looks like an order.
+  - clause: after the second move it reads C, B, A, with the new place numbers in the terminal and in the run list that the
+      board reads
+    needs_test: true
+    reason: The board and the terminal must show the same places after a move.
+  - clause: a move by the person may shift every other entry, also one whose place the person has set
+    needs_test: true
+    reason: A rule that protects placed entries too well would block the person as well.
+  - clause: the agent's proposal for B is refused and B keeps its place with the answer saying that the person set it
+    needs_test: true
+    reason: Without this refusal an agent could undo what the person decided.
+  - clause: the agent's planned work D is added and its proposed place is recorded as a proposal only
+    needs_test: true
+    reason: A proposal that counts as a place would let an agent set the order.
+  - clause: a place beyond the last entry or below 1 is refused with an error naming the valid range
+    needs_test: true
+    reason: An unchecked place would put an entry silently at the end.
+  - clause: a critical entry stays where a move by the person left it, also when the person moved another entry in front of
+      it
+    needs_test: true
+    reason: The rule for critical work would undo the move at the next look.
+  - clause: no requirement priority changes and no pull request is needed for any of these moves
+    needs_test: true
+    reason: A move that touched a requirement would need a pull request.
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4900a-6
+    contract: 'leafcutter order move <id> up|down|<place>: exit 0 with {entries}, or exit 2 with {reason: {code, text}}.'
+expects_from:
+  - ac_id: BO-4900a-1
+    contract: run_order.json with placed and proposals, stored_order.change, and the command order.
+origin_agent: business-analyst
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: internal
+notes: |
+  Overlap: BO-4600f-2 (today's order).
+  The controls on the board are BO-4900a-6; this record gives them the operation and the places they show.
+  Consequence of a move: everything before the moved entry keeps its place from then on. New work comes behind it, except critical work (BO-4900a-4) and work that another entry needs first (BO-4900b-1).
+  What a move does with work that depends on other work is BO-4900b-1.
+test_spec:
+  - name: test_a_move_up_swaps_with_the_entry_before
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file test_bo_4900a_3_moves.py, used by all entries; make_install, write_run, call and ok of tests.kernel.run_list_support;
+      monkeypatch.delenv(name, raising=False) for both names in run_control.HOST_CLI_MARKERS, because the tests may themselves
+      run inside an agent session. Helper _three(tmp_path, capsys): three running runs gr-build-00000001 (A), -2 (B), -3 (C)
+      with the same priority none and created_at one hour apart, A first, then ["order", "move", B, "2"] as the person, so
+      that B has a place set by the person. Helper _ids: the ids of order. Then ok(["order", "move", C, "up"]). Assert: the
+      ids of its answer and of a new order are A, C, B.'
+    proves_clause: after the person's first move the order reads A, C, B
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - let up move an entry by two places
+  - name: test_a_move_to_a_place_renumbers_for_the_terminal_and_the_run_list
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file: C up, then ["order", "move", A, "3"]. Assert: order reads C, B, A with the places 1, 2, 3, and
+      (run_id, queue_position) of the runs in list are the same three pairs in the same order. A new run gr-build-00000004
+      that started before all others then stands at place 4.'
+    proves_clause: after the second move it reads C, B, A, with the new place numbers in the terminal and in the run list
+      that the board reads
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - store only the place of the moved entry and not of those before it
+  - name: test_the_person_may_shift_an_entry_the_person_has_placed
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file: ["order", "move", C, "2"] shifts B from place 2 to 3 and exits 0; ["order", "move", B, "1"] then
+      gives B, A, C. In run_order.json by_person is true for B and C and false for A.'
+    proves_clause: a move by the person may shift every other entry, also one whose place the person has set
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - refuse a move that shifts an entry the person has placed
+  - name: test_an_agent_cannot_change_a_place_the_person_set
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file: after _three, monkeypatch.setenv("CLAUDECODE", "1"). call(["order", "propose", B, "1"]): exit
+      code 2, code set_by_person, "person" in the text. call(["order", "move", B, "1"]): exit code 2, code agent_session.
+      The bytes of run_order.json are unchanged and the order is A, B, C.'
+    proves_clause: the agent's proposal for B is refused and B keeps its place with the answer saying that the person set
+      it
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - record a proposal for an entry the person has placed
+      - let a move through inside an agent session
+  - name: test_a_proposed_place_moves_nothing
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file: CLAUDECODE set, ok(["order", "add", "--title", "D", "--propose", "2"]). Assert: order lists the
+      three runs at the places 1 to 3 as before and D at place 4 with proposed_place 2; proposed_place of the runs is null.
+      Then the marker is removed and the person moves D to 2: D stands at place 2 and its proposed_place is null.'
+    proves_clause: the agent's planned work D is added and its proposed place is recorded as a proposal only
+    code_file: kernel/graphs/run_list/order_command.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - put new planned work at its proposed place
+  - name: test_a_place_outside_the_order_is_refused_with_the_range
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, in a loop over the moves (C, "4"), (C, "0"), (C, "-1"), (C, "first"), (C, "down") and (A, "up"):
+      exit code 2, code place_out_of_range, "1 to 3" in the text, and run_order.json keeps its bytes. ["order", "move", C,
+      "3"] then succeeds.'
+    proves_clause: a place beyond the last entry or below 1 is refused with an error naming the valid range
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+    must_catch:
+      - cut a place beyond the last entry down to the last place
+  - name: test_a_move_around_critical_work_holds
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Same file: make_repo of tests.kernel.run_priority_support in install.parent with {"UXP-1-1": "critical",
+      "UXP-1-2": "low", "UXP-1-3": "low"}, one run for each (write_ranked), started in this order: C, A, B. The person moves
+      B to place 1. Assert: a new order reads B, C, A. Then C to place 3: a new order reads B, A, C.'
+    proves_clause: a critical entry stays where a move by the person left it, also when the person moved another entry in
+      front of it
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+    must_catch:
+      - store only the moved entry when critical work is in the order
+  - name: test_moves_leave_every_requirement_as_it_is
+    target_dir: tests/kernel/integration/run_list/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Same file: make_repo of tests.kernel.run_priority_support in install.parent with {"UXP-1-1": "low", "UXP-1-2":
+      "high"}, one run for each (write_ranked). The person moves the low one to place 1. Assert: it stands first and its priority
+      in list is still low; snapshot() of the docs folder is the same as before and git status --porcelain is empty.'
+    proves_clause: no requirement priority changes and no pull request is needed for any of these moves
+    code_file: kernel/graphs/run_list/stored_order.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/answering/dialogue.py
+  - kernel/graphs/cli.py
+  - kernel/graphs/run_control.py
+  - kernel/graphs/run_list/priority.py
+  - kernel/persistence/fsutil.py
+  - tests/kernel/integration/run_list/test_dk_900e_2_iii_index_status.py
+  - tests/kernel/integration/run_priority/test_bo_4600f_2_priority.py
+  - tests/kernel/run_list_support.py
+  - tests/kernel/run_priority_support.py
+file_findings:
+  - file: kernel/graphs/run_control.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: COMMANDS holds the argument text of every command, HOST_CLI_MARKERS the marks of an agent session.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/run_control.py

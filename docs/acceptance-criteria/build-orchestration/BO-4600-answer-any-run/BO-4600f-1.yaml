@@ -1,0 +1,350 @@
+id: BO-4600f-1
+title: "Stage 1: Each entry of the run list carries a readable name, its finished and total steps, and what the run waits for"
+component: build-orchestration
+components:
+  - build_orchestration
+  - decision_kernel
+level: L2
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given the project's run location holds three runs:
+      planning run human-work-hub-20261222, started with the subject "human work hub in Atlas", with
+        4 of its 19 steps finished, waiting for a person at the step that reviews the mock data,
+      build run pf-tq-700-run-tests-20261221, started for "one shared test-run step (TQ-700)", with
+        2 of its 7 steps finished and the step "Build ACs" running,
+      planning run pf-20261222-c5b1, started without a recorded subject, with 5 of its 13 steps
+        finished,
+  When an agent session, the Atlas screen and a terminal each ask for the run list,
+  Then human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+    19 steps, and names the person and the review of the mock data as what it waits for,
+  And pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+    the progress 2 of 7 steps,
+  And pf-20261222-c5b1 carries its run id as its name, never an empty name,
+  And a step that was skipped counts as finished and a step that has not started never does,
+  And all three callers receive the same names, progress and waiting lines,
+  And producing them starts no step, calls no model and changes no run file.
+depends_on:
+  - BO-4600f
+  - DK-900e-2
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/work-dashboard.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes read-run-list, scan-runs-overview."
+  - path: docs/architecture/adrs/ADR-085-atlas-controls-runs.md
+    relationship: related
+    status: exists
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+package_surface: false
+declared_files:
+  - path: kernel/graphs/run_view.py
+    state: to_be_created
+  - path: kernel/graphs/run_control.py
+    state: to_be_created
+  - path: kernel/graphs/routes.py
+    state: to_be_created
+  - path: kernel/graphs/runtime.py
+    state: to_be_created
+  - path: kernel/persistence/base.py
+    state: existing
+it_requirements:
+  - The answer is one JSON object with stable field names and a documented exit code, and it is the same object
+    for every caller (agent session, Atlas, terminal); a refusal carries a stable reason code and a plain-words
+    reason (ADR-085 section 1.4).
+  - 'Reading takes run data from the run-store files only: it writes no run file, starts no step, calls no model,
+    never opens checkpoints.sqlite and does not import LangGraph (ADR-085 section 2.1, ADR-084 Amendment 2 A2.3).'
+  - 'Must be provable offline with the scripted provider and recorded run folders: no live credentials, no running
+    service, no Atlas, no Neo4j and no network.'
+  - 'Must ship install-relative and be carried by the graph-run file set of DK-900g-1: no absolute path and no path
+    into a source checkout.'
+  - 'Errors follow the project error handling policy: a failure in one run is reported for that run and logged at
+    a suitable severity, and never hides or breaks the other runs.'
+  - Every new run-store operation goes through RunStorePort and works the same in the file store and the memory
+    store; every new field on a stored record is optional with a None default so existing run files still load,
+    and unknown fields stay forbidden.
+  - The run list over 100 run folders must still be produced within the 1 second budget of DK-900e-2, this addition
+    included.
+  - 'This record is Stage 1: it must work without any Stage 2 or Stage 3 record being built.'
+  - The subject and the step list (id, label, actor kind, status) are recorded by the runner when the run starts
+    and as it advances; the read only reports them and never derives them from the current route code.
+  - 'The total is the number of steps on the path the run is on: the default path of the route is recorded at start
+    and replaced once when triage picks the branch.'
+  - The verb of the name ("Plan", "Build") is declared per route in the route registry, never guessed from the route
+    name.
+  - The waiting line names the addressee and the waiting step for both kinds of waiting; it is null for a run that
+    waits for nothing.
+  - 'Each entry carries failure.restartable, read from the open failure on the run record and null when none is
+    recorded; it is never put into markers. The open failure is one optional run field shared with BO-4600e-1;
+    whichever is built first adds it.'
+  - 'The run''s status (not the list entry) carries the whole recorded open failure for BO-4600g-3-ii: node, kind, code, attempt, remedy, restartable, provider (null when no provider was involved) and artifact_paths (an empty list when there are none), or failure null when none is recorded. Every value is given as recorded, the remedy in full, and is read from the run record only, never from the checkpoint and never derived from the state.'
+  - 'The stored open failure is the same single optional run field the list reads failure.restartable from, shared with BO-4600e-1, and has the fields of ADR-084 Amendment 1 section 9.2 from the start, so BO-4600e-1 needs no second field and no second type. This record only reads and reports a recorded failure; it must work before BO-4600e-1 is built and needs no command to restart a run.'
+  - 'A decision run has no steps: its progress is null, and its name, status and waiting_for stay exactly as DK-900e-2-iv gives them. This record adds nothing to them, no verb before the name and no step to the waiting line.'
+test_intent:
+  - clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of 19 steps,
+      and names the person and the review of the mock data as what it waits for'
+    needs_test: true
+    reason: Name, progress and waiting line are assembled from different records, so one wrong source shows a wrong
+      line for a real run.
+  - clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and the progress
+      2 of 7 steps'
+    needs_test: true
+    reason: A second route has to get its own verb and its own total, which a rule made for planning runs only would
+      miss.
+  - clause: pf-20261222-c5b1 carries its run id as its name, never an empty name
+    needs_test: true
+    reason: A run without a recorded subject would otherwise appear with an empty or half-built name.
+  - clause: a step that was skipped counts as finished and a step that has not started never does
+    needs_test: true
+    reason: Counting a skipped step as open or a pending one as finished would silently change every progress figure.
+  - clause: all three callers receive the same names, progress and waiting lines
+    needs_test: true
+    reason: Callers that receive different figures bring back the disagreement the one run list removes.
+  - clause: producing them starts no step, calls no model and changes no run file
+    needs_test: true
+    reason: A read that starts a step, calls a model or writes a file would cost tokens or change the run it reports.
+delivers_to:
+  - ac_id: BO-4600g-3-ii
+    agent: frontend-coder
+    contract: 'The open failure of a run in the run''s status: failure {node, kind, code, attempt, remedy, restartable: bool, provider: string|null, artifact_paths: [string]}|null (null = no open failure is recorded), read from the one optional run field this record shares with BO-4600e-1.'
+  - agent: frontend-coder
+    ac_id: BO-4600f-4
+    contract: 'Per run: name string (never empty), progress {done: int, total: int, unit: "steps"}|null, waiting_for
+      string|null (null = waits for nothing), status one of the six states|null, markers [string]
+      (never holds restartable), failure {restartable: bool}|null (null = no open failure is recorded); a run is
+      restartable when failure.restartable is true.'
+  - agent: frontend-coder
+    ac_id: BO-4600g-3
+    contract: 'Per run: name string, progress {done,total,unit: "steps"}|null, current_step_id string|null and the
+      step list in run order: steps[{id,label,actor_kind: human|llm|jev|deterministic, status: done|running|waiting_human|waiting_host|pending|skipped|failed,
+      is_subgraph, level_id|null}].'
+expects_from:
+  - ac_id: DK-900e-2
+    contract: 'The one project-wide run list: one JSON object with one entry per run (run id, one of the six states,
+      markers), which this AC extends with new fields without renaming any.'
+origin_agent: business-analyst
+created: 2026-12-22
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+- reason: 'User decision 2026-12-23 (read-only MVP that shows kernel decision runs first; keep every existing record as written and correct only the dependencies): delivers_to BO-4600g-3-ii added: the whole recorded failure in the run''s status, not only failure.restartable in the list, because BO-4600g-3-ii now takes it from here instead of from BO-4600e-1. Title and criteria unchanged.'
+  date: '2026-12-23'
+  by: business-analyst
+- reason: 'IT PO follow-up to the delivery to BO-4600g-3-ii: two it_requirements added (the run''s status carries the whole recorded open failure; it is the one optional run field shared with BO-4600e-1). Readiness approved back to reviewed, because the technical requirements changed after the approval and the test design does not cover them yet: one contract test is left for the test designer. Title, criteria, test_intent and test_spec unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- reason: 'IT PO closing round (2026-12-23): it_requirement added that a decision run has progress null and keeps the name, status and waiting_for of DK-900e-2-iv, which BO-4600a-1-iv relies on and no field here said. The contracts already fit (status, waiting_for string or null, progress or null). Title, criteria, test_intent and test_spec unchanged.'
+  date: '2026-12-23'
+  by: it-po
+- action: approved
+  agent: approve_acs
+  date: '2026-12-23'
+superseded_by: null
+covered_by:
+  - BO-4600f-1-i
+  - BO-4600f-1-ii
+  - BO-4600f-1-iii
+implemented_by: []
+change_target: code
+risk_surface: contract_boundary
+notes: |
+  STAGE: 1 of the Atlas work dashboard (flow leafcutter/work-dashboard). It must not depend on a Stage 2 or 3 AC.
+  FOR IT-PO (business-analyst, 2026-12-22).
+  - New fields on the answer of DK-900e-2: display name, progress (done, total, unit), waiting line.
+    They are produced once, by the run command; Atlas computes none of them (user decision 2026-12-22).
+  - ASSUMPTION: the name is the kind of work plus the subject recorded at start, not a new thing a
+    person types. No source says who writes the name.
+  - OPEN for the IT-PO: the total of a route that branches (plan_feature has 11, 13 or 19 steps in
+    the mock data) is the number of steps on the path the run has taken so far; it may change once,
+    when triage picks the path.
+  IT-PO (2026-12-23):
+  - Total settled: the steps on the path the run is on, recorded at start from the default path of
+    the route and replaced once when triage picks the branch.
+  - The name verb is declared per route beside the route registry; the subject is recorded at start
+    as an optional run field.
+  - Restartable arrives as failure.restartable (ADR-085 Amendment 1), not as an entry of markers; markers holds
+    only what the run command sets there, such as unreadable.
+  FOR THE TEST DESIGNER (it-po, 2026-12-23).
+  - One contract test is missing: the status of a run with a recorded open failure gives all eight
+    fields BO-4600g-3-ii expects, with provider null and artifact_paths empty where nothing is
+    recorded, and failure null for a run without one. The test for failure.restartable in the list
+    entry does not cover this.
+test_spec:
+  - name: test_planning_run_carries_name_progress_and_waiting_line
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Recorded run human-work-hub-20261222: subject ''human work hub in Atlas'', 19 recorded steps with
+      4 finished, pending question at pt-gate-mockdata addressed to the person. Name is ''Plan: human work hub in
+      Atlas'', progress {done: 4, total: 19, unit: steps}, waiting_for names the person and the mock data review.
+      Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_build_run_gets_its_own_verb_and_total
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Fixture subject 'one shared test-run step (TQ-700)' (the criteria's text; the mock record's 'subject'
+      field holds a different sentence), 2 of 7 finished, step 'Build ACs' running. A hard-coded 'Plan' verb or
+      a total of 19 goes red. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).
+    proves_clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+      the progress 2 of 7 steps'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_without_subject_is_named_by_its_run_id
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'pf-20261222-c5b1 with no subject field (the mock record has one, so the fixture removes it) and
+      a second case with subject ''''. name equals the run id; never '''', never ''Plan: ''. Rests on kernel/graphs/run_view.py,
+      which does not exist yet (not opened).'
+    proves_clause: pf-20261222-c5b1 carries its run id as its name, never an empty name
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_skipped_step_counts_finished_and_pending_does_not
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Steps: 2 done, 1 skipped, 1 running, 1 waiting, 1 failed, 2 pending. done is 3. Goes red when
+      skipped is left out or when pending, running or failed are counted. Rests on kernel/graphs/run_view.py, which
+      does not exist yet (not opened).'
+    proves_clause: a step that was skipped counts as finished and a step that has not started never does
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_list_entry_carries_failure_restartable_and_never_as_a_marker
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Three recorded runs: open failure restartable (pf-20261222-7e20), open failure not restartable
+      (pf-20261221-9c3e), no open failure. Entries give failure {restartable: true}, {restartable: false} and failure
+      null; markers never holds ''restartable''. Deriving it from status failed, or putting it into markers, goes
+      red. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_three_callers_receive_the_same_names_progress_and_waiting_lines
+    target_dir: unit_tests/standalone_agent/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: Runs the installed launcher bin/leafcutter as a subprocess (the session-scoped `deployed` fixture
+      of unit_tests/standalone_agent/conftest.py) over recorded run folders; today the launcher only knows 'agent
+      run', so this needs DK-900e's hand-off to kernel/graphs/cli.py. Command names are read from the constants
+      of kernel/graphs/cli.py. The list is asked as a session (CLAUDECODE set), as a terminal and with Atlas's fixed
+      argument list; names, progress and waiting_for are equal and are the three values of the criteria.
+    proves_clause: all three callers receive the same names, progress and waiting lines
+    code_file: kernel/standalone_agent/cli.py
+  - name: test_listing_starts_no_step_calls_no_model_and_changes_no_file
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: Hash every file and list every path under the run root before and after the list (no run.lock or
+      other new file); run it in a subprocess and assert langgraph and kernel.scheduler are not imported and the
+      scripted provider records no call. Rests on kernel/graphs/run_view.py, which does not exist yet (not opened).
+    proves_clause: producing them starts no step, calls no model and changes no run file
+    code_file: kernel/graphs/run_view.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_step_list_recorded_at_start_is_read_back_from_run_json
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: real_artifact
+    description: 'Start the build route with the scripted provider into a temporary run root; read the written run.json
+      and then the list. The step list, total and subject come from the file: after changing the route definition
+      in the test process the listed total stays the recorded one. Rests on kernel/graphs/runtime.py, which does
+      not exist yet (not opened).'
+    proves_clause: 'pf-tq-700-run-tests-20261221 carries the name "Build: one shared test-run step (TQ-700)" and
+      the progress 2 of 7 steps'
+    code_file: kernel/graphs/runtime.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+  - name: test_run_status_carries_the_whole_recorded_open_failure
+    target_dir: tests/kernel/integration/
+    framework: pytest
+    type: integration
+    angle: seam
+    description: 'Contract with BO-4600g-3-ii (it_requirements; no outcome clause names the status, so this entry
+      hangs on the same clause as the restartable list test). Recorded runs written through FileRunStore, status
+      asked per run: (a) pf-20261222-7e20, open failure with node author-ba, kind and code provider_unavailable,
+      attempt 1, restartable true, provider codex, a multi-line remedy of more than 200 characters and two artifact
+      paths; (b) pf-20261221-9c3e, restartable false with no provider and no artifact path recorded; (c) a failed
+      run with no open failure recorded; (d) a run that is not failed but has an open failure recorded. failure
+      has exactly the keys node, kind, code, attempt, remedy, restartable, provider, artifact_paths; (a) and (d)
+      equal the recorded values, the remedy character for character; (b) has provider null and artifact_paths
+      []; (c) has failure null. sqlite3.connect raises for the whole test. Goes red when a field is dropped or
+      added, the remedy is cut, an empty field is omitted, a failure is derived from or gated on the state, or
+      the checkpoint is read. Rests on kernel/graphs/run_control.py, which does not exist yet (not opened).'
+    proves_clause: 'human-work-hub-20261222 carries the name "Plan: human work hub in Atlas", the progress 4 of
+      19 steps, and names the person and the review of the mock data as what it waits for'
+    code_file: kernel/graphs/run_control.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/test_cancel.py
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-23'
+test_design_opened_files:
+  - docs/product-truth/mock-data/leafcutter/work-hub.mock.json
+  - kernel/persistence/base.py
+  - kernel/persistence/memory.py
+  - kernel/persistence/run_store.py
+  - kernel/standalone_agent/cli.py
+  - templates/bin/leafcutter
+  - tests/kernel/integration/test_cancel.py
+  - tests/kernel/persistence/test_run_store.py
+  - unit_tests/standalone_agent/conftest.py
+  - unit_tests/standalone_agent/test_standalone_agent_cli.py
+file_findings:
+  - file: kernel/persistence/base.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: It defines RunRecord (extra fields forbidden) and RunStorePort, and RunRecord has no subject, step list
+      or open-failure field yet, so it is the surface for the recorded fields.
+    decision: null
+file_findings_opened_files:
+  - kernel/persistence/base.py
+product_truth:
+  - flow: leafcutter/work-dashboard
+    node: read-run-list
+    node_kind: step
+    flow_kind: user
+    screen: null
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'
+  - flow: leafcutter/work-dashboard
+    node: scan-runs-overview
+    node_kind: step
+    flow_kind: user
+    screen: work-runs-overview
+    mock_data: leafcutter/work-hub
+    entities:
+      - WorkflowRun
+    source: mock
+    asof: '2026-12-23'

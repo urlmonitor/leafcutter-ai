@@ -1,0 +1,119 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PROPOSED workspace maker record answer illustrative design",
+  "description": "PROPOSED verb record (decided 2026-12-22), designed for docs/product-truth/mock-data/leafcutter/workspaces.mock.json entities.MakerAnswer (v3) and the lifecycle step record-ids. One request 'worktree.py record --kind <kind> --slug <slug> --id <id>' appends one criterion or ticket id to the named workspace's own record, under the work's lock, and answers with the full list. Recording an id the workspace already holds changes nothing and answers OK with id_action already_recorded. An id another workspace of the project already records is refused with the maker's existing AMBIGUOUS_LINE code (exit 2) and a candidates list naming both workspace paths, and nothing is recorded. Other refusals reuse existing codes: NOT_FOUND (no workspace of that name), INCOMPLETE (half-made), HALF_CLEARED (clearing stopped part-way) and IN_PROGRESS (another request holds the work's lock). Where the maker stores the ids inside the workspace's own record is open. No code emits this verb today; not a runtime envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "code",
+    "verb",
+    "schema_version"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "refused",
+        "error"
+      ]
+    },
+    "code": {
+      "type": "string",
+      "enum": [
+        "OK",
+        "NOT_FOUND",
+        "INCOMPLETE",
+        "HALF_CLEARED",
+        "IN_PROGRESS",
+        "AMBIGUOUS_LINE",
+        "GIT_FAILED",
+        "USAGE"
+      ]
+    },
+    "verb": {
+      "type": "string",
+      "enum": [
+        "record"
+      ]
+    },
+    "schema_version": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "string",
+      "description": "plain reason on a refusal or error"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "branch": {
+      "type": "string"
+    },
+    "workspace_path": {
+      "type": "string"
+    },
+    "workspace_path_posix": {
+      "type": "string"
+    },
+    "recorded_id": {
+      "type": "string",
+      "description": "the id this request named"
+    },
+    "id_action": {
+      "type": "string",
+      "enum": [
+        "added",
+        "already_recorded"
+      ],
+      "description": "ok answers only: added when the id was new to this workspace, already_recorded when it held it already (asking again is safe)"
+    },
+    "recorded_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ok answers only: every id the workspace's own record holds after this request, in the order recorded"
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "AMBIGUOUS_LINE only: the paths of this workspace and of the workspace that already records the id"
+    },
+    "holder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pid",
+        "host",
+        "started"
+      ],
+      "properties": {
+        "pid": {
+          "type": "integer"
+        },
+        "host": {
+          "type": "string"
+        },
+        "started": {
+          "type": "number"
+        }
+      }
+    },
+    "repo_root": {
+      "type": "string"
+    },
+    "repo_root_posix": {
+      "type": "string"
+    },
+    "layout": {
+      "type": "string"
+    }
+  }
+}

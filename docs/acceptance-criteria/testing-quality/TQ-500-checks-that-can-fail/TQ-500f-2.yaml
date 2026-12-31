@@ -129,6 +129,9 @@ test_rationale: The contract is a producer (AC + generator) to consumer (ticket 
 origin_agent: business-analyst
 created: 2026-09-25
 amended_by:
+  - reason: "New child TQ-500f-2-iv (a wrong-version name stands only at a test that would fail under it); work_status back to todo until it is built. Criteria unchanged."
+    by: llm-expert
+    at: 2026-12-29
   - reason: "Notes record why the ACD-2500 ordering is carried by TQ-500f-2-ii, not by TQ-500 or this AC"
     by: business-analyst
     at: 2026-09-27
@@ -141,6 +144,7 @@ covered_by:
   - TQ-500f-2-i
   - TQ-500f-2-ii
   - TQ-500f-2-iii
+  - TQ-500f-2-iv
 implemented_by: []
 change_target:
   - schema

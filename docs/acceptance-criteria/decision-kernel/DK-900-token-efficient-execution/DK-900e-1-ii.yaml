@@ -7,10 +7,10 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given a clean consumer with the installed launcher, the business-analyst role, the scripted
     provider and the DK-700f-2 consumer fixture,

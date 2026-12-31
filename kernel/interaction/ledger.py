@@ -6,37 +6,30 @@ GOAL: The submission entry point a client adapter calls: validate against the pa
 BUSINESS CONTEXT: A process can die at any moment around an accepted submission (Rev 3 section
     13.1). The ledger entry is written before the graph resumes, so a restart never loses an
     accepted answer, and first-write-wins means it is never applied twice or overwritten.
-ARCHITECTURE: Steps: cancelled? -> ledger lookup by interaction id (same hash: replay or finish
-    an interrupted resume; other hash: conflicting duplicate) -> `check_submission` -> ledger
-    write -> `Command(resume=...)`. Content-invalid host output is the one rejection that does
+ARCHITECTURE: The scheduler's adapter over `core.admit` (cancelled? -> ledger lookup -> check ->
+    ledger write); what follows here is `Command(resume=...)`, a replay, or finishing an
+    interrupted resume. Content-invalid host output is the one rejection that does
     reach the graph (without a ledger entry) because the repair counter lives in the checkpointed
     packet; everything else is rejected without touching the graph, so state is never changed.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
 from langgraph.types import Command
-from pydantic import ValidationError
-
 from kernel.contracts import CorrelationIds, HostWorkRequest, InteractionSubmission
+from kernel.interaction.core import admit
 from kernel.interaction.submissions import (
     RejectionCode,
     Verdict,
     check_submission,
     pending_packet,
-    submission_hash,
 )
-from kernel.persistence.base import RunStorePort, SubmissionRecord
-from kernel.persistence.fsutil import UnsafePathComponent
-
-logger = logging.getLogger(__name__)
-
+from kernel.persistence.base import RunStorePort
 
 class SubmissionRejected(Exception):
     """A submission was refused; the run state is unchanged (apart from a repair counter)."""
@@ -79,28 +72,6 @@ class SubmitResult:
     interaction_id: str
     state: dict[str, Any] = field(default_factory=dict)
     pending: dict[str, Any] | None = None
-
-
-def _parse(raw: Mapping[str, Any]) -> InteractionSubmission:
-    """Parse a raw submission or raise a schema_invalid rejection."""
-    try:
-        return InteractionSubmission.model_validate(dict(raw))
-    except ValidationError as exc:
-        raise SubmissionRejected(RejectionCode.SCHEMA_INVALID, "the submission has invalid fields",
-                                 {"detail": str(exc)[:1500]}) from exc
-
-
-def _ledger_entry(run_store: RunStorePort, run_id: str, raw: object) -> SubmissionRecord | None:
-    """Return the ledger entry for the interaction a raw submission names, if any."""
-    if not isinstance(raw, Mapping) or raw.get("run_id") != run_id:
-        return None
-    interaction_id = raw.get("interaction_id")
-    if not isinstance(interaction_id, str):
-        return None
-    try:
-        return run_store.get_submission(run_id, interaction_id)
-    except UnsafePathComponent:
-        return None  # an id that cannot name a ledger file was never issued: forged, not an error
 
 
 def _paused(snapshot: Any) -> bool:
@@ -146,39 +117,11 @@ async def _repair(graph: Any, config: dict[str, Any], context: Any, raw: Mapping
                               "pending_interaction": packet})
 
 
-async def _accept(run_store: RunStorePort, graph: Any, config: dict[str, Any], context: Any,
-                  run_id: str, submission: InteractionSubmission, *, write: bool
-                  ) -> SubmitResult:
-    """Write the ledger entry (unless it exists) and then resume the graph.
-
-    First write wins: when another submission created the entry first, a different hash is a
-    conflicting duplicate (rejected, graph untouched) and the same hash is a replay.
-    """
-    if write:
-        record = SubmissionRecord(run_id=run_id, interaction_id=submission.interaction_id,
-                                  sha256=submission_hash(submission), submission=submission)
-        try:
-            created = run_store.record_submission(record)
-        except OSError:
-            logger.exception("could not write the ledger entry of %s", submission.interaction_id)
-            raise
-        if not created:
-            return await _lost_race(run_store, graph, config, context, run_id, record)
+async def _resume(graph: Any, config: dict[str, Any], context: Any,
+                  submission: InteractionSubmission) -> SubmitResult:
+    """Resume the paused graph with the answer the ledger holds."""
     out = await _invoke(graph, config, context, Command(resume=submission.model_dump(mode="json")))
     return _result(SubmitStatus.ACCEPTED, submission.interaction_id, out)
-
-
-async def _lost_race(run_store: RunStorePort, graph: Any, config: dict[str, Any], context: Any,
-                     run_id: str, mine: SubmissionRecord) -> SubmitResult:
-    """Settle a submission whose ledger write lost to an earlier entry for the interaction."""
-    winner = run_store.get_submission(run_id, mine.interaction_id)
-    if winner is not None and winner.sha256 != mine.sha256:
-        raise SubmissionRejected(RejectionCode.NOT_PENDING,
-                                 "this interaction was already answered differently",
-                                 {"reason": "conflicting_duplicate",
-                                  "interaction_id": mine.interaction_id})
-    snapshot = await graph.aget_state(config)
-    return await _replay(graph, config, context, snapshot, mine.interaction_id)
 
 
 async def submit_interaction(graph: Any, config: dict[str, Any], context: Any,
@@ -215,38 +158,27 @@ async def submit_interaction(graph: Any, config: dict[str, Any], context: Any,
 async def _submit(graph: Any, config: dict[str, Any], context: Any,
                   run_store: RunStorePort, run_id: str, raw: object) -> SubmitResult:
     """Run the submission steps; `submit_interaction` documents the contract."""
-    record = run_store.get_run(run_id)
-    if record.cancel is not None:
-        raise SubmissionRejected(RejectionCode.CANCELLED_OR_SUPERSEDED, "the run was cancelled",
-                                 {"cancelled_by": record.cancel.by})
     snapshot = await graph.aget_state(config)
     values = dict(snapshot.values)
-    entry = _ledger_entry(run_store, run_id, raw)
-    if entry is not None:
-        submission = _parse(raw)  # type: ignore[arg-type]
-        if submission_hash(submission) != entry.sha256:
-            raise SubmissionRejected(RejectionCode.NOT_PENDING,
-                                     "this interaction was already answered differently",
-                                     {"reason": "conflicting_duplicate",
-                                      "interaction_id": entry.interaction_id})
+    admission = admit(run_store, run_id, raw, lambda: check_submission(raw, values))
+    verdict, entry = admission.verdict, admission.entry
+    if entry is None:
+        if verdict.repairable and isinstance(pending_packet(values), HostWorkRequest):
+            return await _repair(graph, config, context, raw, verdict)  # type: ignore[arg-type]
+        raise SubmissionRejected(verdict.code or RejectionCode.SCHEMA_INVALID, verdict.message,
+                                 verdict.details)
+    if not admission.created:
         head = pending_packet(values)
-        if head is not None and head.id == entry.interaction_id:
-            return await _accept(run_store, graph, config, context, run_id, entry.submission,
-                                 write=False)
-        return await _replay(graph, config, context, snapshot, entry.interaction_id)
-    verdict = check_submission(raw, values)
-    if verdict.ok and verdict.submission is not None:
-        return await _accept(run_store, graph, config, context, run_id, verdict.submission,
-                             write=True)
-    if verdict.repairable and isinstance(pending_packet(values), HostWorkRequest):
-        return await _repair(graph, config, context, raw, verdict)  # type: ignore[arg-type]
-    raise SubmissionRejected(verdict.code or RejectionCode.SCHEMA_INVALID, verdict.message,
-                             verdict.details)
+        if admission.raced or head is None or head.id != entry.interaction_id:
+            current = await graph.aget_state(config) if admission.raced else snapshot
+            return await _replay(graph, config, context, current, entry.interaction_id)
+    return await _resume(graph, config, context, entry.submission)
 
 
 # ====================================================================
 # DECISION HISTORY
 # ====================================================================
+# - 2026-12-24 12:15 [python-coder]: Cancel check, lookup and write are `core.admit`. (#DK-900f-5/core)
 # - 2026-10-02 [python-coder]: mypy: a rejected verdict always has a code; the fallback only satisfies the type (#KernelBootstrapV0/GROUND)
 # - 2026-10-01 20:00 [python-coder]: `record_submission` reports whether it created the entry, so
 #   a submission that lost the write race is compared with the winner (conflicting duplicate or

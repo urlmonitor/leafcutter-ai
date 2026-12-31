@@ -10,7 +10,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Approve a stage and the same plan carries on; only writing uses the model.
 
@@ -79,6 +79,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 alignment (2026-12-22): notes record how the children now handle failure (§9.1, §9.3, §9.4, §9.8) and user decision 45 (DK-900d builds kernel/graphs/plan_feature.py first and ACD-2600 extends it: layering, not duplication). Criteria unchanged; roadmap_phase set to phase_langgraph_migration.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900d-1
@@ -157,3 +160,16 @@ notes: |
   component diagram of the planning run, its code steps and its authoring steps.
 
   PRIORITY. medium by authoring default; the user sets priority at approval.
+
+  LAYERING WITH ACD-2600 (user decision 45, 2026-12-22). DK-900d builds
+  kernel/graphs/plan_feature.py first; ACD-2600's leaves (Planning Flow branch) extend
+  that same module. This is layering, not duplication, so the children keep their
+  declared files.
+
+  ADR-084 AMENDMENT 1 (2026-12-22). No planning-run failure ends the run for good
+  (§9.1): a failed stage save waits at a failure gate (hook_failed) or stops
+  restartably (refused); a rule check still failing after its repair rounds waits at a
+  failure gate with the drafts kept; an over-allowance step and a pause that cannot be
+  recorded are restartable stops; an exhausted edit budget keeps the gate open (§9.8).
+  Recovery is `leafcutter resume <run-id>` only (§9.4). nothing_to_commit is not a
+  failure (user decision, BrainCandy, 2026-12-22).

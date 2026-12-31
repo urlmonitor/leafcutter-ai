@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_ROSTER_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "fast_lane_roster.json"
 
 REASON_UNRESOLVABLE = "unresolvable_craft"
+REASON_CAPABILITY_GAP = "capability_gap"
 
 
 def load_roster(path: Path | None = None) -> dict:
@@ -68,20 +69,42 @@ def _records(ac_ids: list[str], ac_root: Path) -> dict[str, dict]:
     return {a: (_load_ac(index[a]) or {}) if a in index else {} for a in ac_ids}
 
 
-def _refusal(ac_id: str, craft: str) -> dict:
+def _refusal(ac_id: str, craft: str, registry_path: Path | None = None) -> dict:
+    """Build the refusal dict, labelled with the fix that applies (BO-3500a-1-iii).
+
+    A craft registered in the agent registry but off the roster is a capability
+    gap (add-capability); an unregistered name is a bad record (fix-record).
+    The registry is read here, only when a refusal is actually built.
+    """
+    # Deferred: _fl_producibility imports from this module at top level.
+    from _fl_producibility import _registered_agent_ids
+
+    if craft in _registered_agent_ids(registry_path):
+        reason_code, remedy = REASON_CAPABILITY_GAP, "add-capability"
+    else:
+        reason_code, remedy = REASON_UNRESOLVABLE, "fix-record"
     return {
         "refused": True,
-        "refusal": {"ac_id": ac_id, "declared_producer": craft, "reason_code": REASON_UNRESOLVABLE},
+        "refusal": {
+            "ac_id": ac_id,
+            "declared_producer": craft,
+            "reason_code": reason_code,
+            "remedy": remedy,
+        },
     }
 
 
-def compute_dispatch_plan(ac_ids: list[str], *, ac_root: Path, roster: dict) -> dict:
+def compute_dispatch_plan(
+    ac_ids: list[str], *, ac_root: Path, roster: dict, registry_path: Path | None = None
+) -> dict:
     """Map each member to its craft, in *ac_ids* order; read-only.
 
     Args:
         ac_ids: Resolved build set in dependency order.
         ac_root: Root of the AC YAML store.
         roster: Roster dict (see :func:`load_roster`).
+        registry_path: Agent registry JSON used only to label a refusal; the
+            shipped config/agent_registry.json when None.
 
     Returns:
         ``{roster, default_producer, members:[{ac_id, craft, source}]}``, or the
@@ -92,7 +115,7 @@ def compute_dispatch_plan(ac_ids: list[str], *, ac_root: Path, roster: dict) -> 
     for ac_id, record in _records(ac_ids, ac_root).items():
         craft, source = _resolve_member(record, roster)
         if craft not in on_roster:
-            return _refusal(ac_id, craft)
+            return _refusal(ac_id, craft, registry_path)
         members.append({"ac_id": ac_id, "craft": craft, "source": source})
     return {
         "roster": _roster_ids(roster),
@@ -116,6 +139,7 @@ def execute_dispatch_plan(
     dispatcher: Callable[[str, str, Path], None],
     work_tree: Path,
     publish: Callable[..., object] | None = None,
+    registry_path: Path | None = None,
 ) -> dict:
     """Run the plan through *dispatcher*, pairing each hand-off with its artifact.
 
@@ -131,11 +155,12 @@ def execute_dispatch_plan(
         work_tree: Working tree the artifacts are written into.
         publish: Optional callable, invoked with the account only after a fully
             successful run.
+        registry_path: Agent registry JSON used only to label a refusal.
 
     Returns:
         ``{refused: False, ok, account}`` or ``{refused: True, refusal}``.
     """
-    plan = compute_dispatch_plan(ac_ids, ac_root=ac_root, roster=roster)
+    plan = compute_dispatch_plan(ac_ids, ac_root=ac_root, roster=roster, registry_path=registry_path)
     if plan.get("refused"):
         return plan
     records = _records(ac_ids, ac_root)
@@ -162,4 +187,11 @@ def execute_dispatch_plan(
 #   read from config/fast_lane_roster.json; unproducible craft refuses the whole
 #   set with no dispatch; undeclared members route to default_producer with
 #   source "default". (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
+# - 2026-12-22 [python-coder]: BO-3500a-1-iii. Refusal now names the right fix,
+#   agreeing with _fl_producibility: registered-but-off-roster craft ->
+#   capability_gap / add-capability; unregistered -> unresolvable_craft /
+#   fix-record. registry_path threaded through compute/execute_dispatch_plan;
+#   registry read lazily (function-local import, _fl_producibility imports this
+#   module at top level) only when a refusal is built.
+#   (#TICKETLESS reason=fast-lane-ac-driven-build-no-ticket)
 # ====================================================================

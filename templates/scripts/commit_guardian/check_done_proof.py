@@ -303,7 +303,7 @@ def _get_changed_ac_yaml_paths(base_ref: str, project_root: Path) -> list[Path]:
         proc = subprocess.run(
             ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
             capture_output=True,
-            text=True,
+            text=True, errors="surrogateescape",
             timeout=30,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:

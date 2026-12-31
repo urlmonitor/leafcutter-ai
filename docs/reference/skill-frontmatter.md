@@ -3,14 +3,14 @@ title: 'Reference: SKILL.md Frontmatter Fields'
 type: reference
 status: active
 created: 2026-05-28
-last_updated: 2026-05-28
+last_updated: 2026-12-23
 components:
 - build_pipeline
 - config_loader
 related_docs:
-- leafcutter-ai/config/skill_registry.json
-- leafcutter-ai/config/skill_registry.schema.json
-- leafcutter-ai/templates/skills/
+- config/skill_registry.json
+- config/skill_registry.schema.json
+- templates/skills/
 description: 'Overview of Reference: SKILL.md Frontmatter Fields.'
 ---
 # Reference: SKILL.md Frontmatter Fields
@@ -37,6 +37,7 @@ behaviour.
 | `allowed-tools` | string or list | **yes** | — | Tool names the skill grants to the agent loading it. See [allowed-tools details](#allowed-tools-details) below. |
 | `internal` | boolean | no | `false` | When `true`, the skill is for internal/runtime use only. `build.py` still copies it to `.claude/skills/` so agents can invoke it, but excludes it from user-facing skill listings and summary tables. When `false` (default), the skill is public and deployed to adopter projects. |
 | `portable` | boolean | no | `true` | When `false`, marks the skill as domain-specific (not to be packaged for other projects). Rare: most skills should be portable. Set alongside `domain` in `skill_registry.json`. Note — this field is primarily a registry-side concern; it is not always present in the frontmatter itself. |
+| `requires_access` | string | no | — | What a project must have before the package's specialists are told about this skill. The only value is `neo4j`: the graph address, user name and password are found when the package is built. Without them the build leaves the skill out of every specialist's instructions and says so in its output; the skill itself stays installed. Any other value, also an empty one, stops the build. Read by `scripts/skill_access.py`. |
 | `disable-model-invocation` | boolean | no | `false` | When `true`, signals that this skill drives only tool-call sequences (e.g. shell scripts) and should not trigger LLM generation. Used by the `ship` skill to prevent accidental model calls during a pure-scripted merge. |
 
 ---

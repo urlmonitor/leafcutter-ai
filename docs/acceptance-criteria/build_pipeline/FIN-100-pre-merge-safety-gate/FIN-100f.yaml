@@ -36,13 +36,16 @@ implemented_by:
   - scripts/finalize-feature.js
 change_target: pipeline
 risk_surface: safety
+work_status: done
 product_truth:
   - flow: leafcutter/finalize-feature
-    node: mergepr
+    node: request-merge
     node_kind: step
-    flow_kind: data
+    flow_kind: user
     screen: null
-    mock_data: null
-    entities: []
+    mock_data: leafcutter/workspaces
+    entities:
+      - FinalizeRun
+      - PR
     source: real
-    asof: '2026-07-20'
+    asof: '2026-12-22'

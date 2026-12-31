@@ -1,0 +1,279 @@
+id: DK-1200b-3-iii
+title: "Basic case: every later step runs again in order, and the send-back is settled on the same pull request once all have passed"
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: todo
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Scenario: Every later step runs again
+    Given gr-build-0323 waited for the merge of pull request 1704 when its work was sent back to the test
+      writer,
+    And the test writer has finished again,
+    When the run goes on,
+    Then the test check, the code, the review, the check with wrong versions, the done mark, the commit and
+      the push run again in this order, and none is left out silently,
+    And the send-back shows the new result of each of them,
+    And while one of them is still open, the send-back is not settled and the requirement is not marked
+      done,
+    And after the last one has passed, the requirement is marked done again, pull request 1704 holds the
+      new commit, and no second branch or pull request exists,
+    And the person is asked again whether to merge, as a new question.
+depends_on:
+  - DK-1200b-3
+  - DK-1200b-2-iv
+  - DK-900b-1
+  - BO-4600i-1-vii
+doc_links:
+  - path: docs/product-truth/flows/leafcutter/give-feedback-in-a-run.flow.json
+    relationship: implements
+    status: exists
+    relevance: "Nodes redo-later-steps, settle-send-back."
+  - path: docs/architecture/adrs/amendments/ADR-084/amendment-3-input-and-send-back.md
+    relationship: specifies
+    status: exists
+    relevance: "Rules 10.4 and 10.5."
+  - path: docs/architecture/components/decision-kernel.md
+    relationship: describes
+    status: exists
+assigned_agent: python-coder
+estimated_complexity: L
+declared_files:
+  - path: kernel/graphs/feedback/passes.py
+    state: to_be_created
+  - path: kernel/graphs/feedback/apply.py
+    state: to_be_created
+  - path: kernel/graphs/build_run/gate_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/finish_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/delivery_steps.py
+    state: existing
+  - path: kernel/graphs/build_run/graph.py
+    state: existing
+  - path: kernel/graphs/build_run/drive.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+it_requirements:
+  - Every later step runs again or says why there was nothing to do; no step is left out without a record.
+  - 'The copies that the finish keeps per run (mark_done.before.yaml, the changelog payload) must belong to the
+    pass; today a second pass would read the first ones. The run keeps exactly one changelog entry: a later pass
+    rewrites the file the run wrote before instead of adding a second one with a new name, and leaves it byte-identical
+    when nothing in it changes.'
+  - The check with wrong versions compares with the state before the run began, not with the last commit of the
+    run; otherwise a redo checks only the difference.
+  - The push goes to the same branch and the same pull request; no force push, and no commit is removed.
+  - What the test check does when all tests are green at once is DK-1200b-3-i; a redo without any change is DK-1200b-3-ii.
+  - The merge question is BO-4600i-1, which does not exist yet. Up to there the last clause cannot be proven.
+test_intent:
+  - clause: the test check, the code, the review, the check with wrong versions, the done mark, the commit and
+      the push run again in this order, and none is left out silently
+    needs_test: true
+    reason: Most of these steps would be skipped today.
+  - clause: the send-back shows the new result of each of them
+    needs_test: true
+    reason: The person follows the redo here.
+  - clause: while one of them is still open, the send-back is not settled and the requirement is not marked done
+    needs_test: true
+    reason: A too early "done" hides open work.
+  - clause: after the last one has passed, the requirement is marked done again, pull request 1704 holds the new
+      commit, and no second branch or pull request exists
+    needs_test: true
+    reason: A second pull request would split the work.
+  - clause: the person is asked again whether to merge, as a new question
+    needs_test: true
+    reason: The old answer must not merge the new commit.
+change_target: code
+risk_surface: safety
+delivers_to:
+  - agent: frontend-coder
+    ac_id: BO-4700f-3
+    contract: 'Per send-back in the status: sender, feedback, state, later_steps[] {step_id, again, result pending|passed|failed|sent_back|waiting_human},
+      done_mark, commit|null.'
+  - agent: python-coder
+    ac_id: DK-1200b-3-i
+    contract: The later steps that run again in the new pass, with one result per step on the send-back.
+  - agent: python-coder
+    ac_id: DK-1200b-3-ii
+    contract: The commit and the pull request of the earlier pass, still readable in the record of the run.
+  - agent: python-coder
+    ac_id: BO-4600i-1-iii
+    contract: 'The later steps run again on the same branch and pull request, with one result per step on the send-back.'
+expects_from:
+  - ac_id: DK-1200b-2-iv
+    contract: 'The new pass from the target step on: its number, the send-back it belongs to and the steps that
+      wait to be redone.'
+origin_agent: it-po
+created: 2026-12-25
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-26'
+superseded_by: null
+covered_by: []
+implemented_by: []
+notes: |
+  Request changes at the merge question stays BO-4600i-1-iii and is not replaced.
+  Lasting effect: the requirement is marked done again and the pull request holds the new commit. The rule in _ac_side_effect_validators.py does not recognise this wording, so the test design must check the effect from outside.
+  Not proven by a test: that the saved copies belong to the pass. The test about the new merge question can only be written once BO-4600i-1 is built.
+  IT-PO (2026-12-25): takes the basic behaviour over from DK-1200b-3, word for word, with its files, technical requirements, contracts and tests. Why: lanes build only records without children, so nothing would ever have built it. Build this record before the other children of DK-1200b-3, and point the lane at this id.
+  User decision 2026-12-26: DK-900b-3 is no prerequisite. A refused commit during a redo is not repaired automatically until DK-900b-3-i is built.
+test_spec:
+- name: test_every_later_step_runs_again_in_route_order
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: gr-build-0301 at waiting_host after push; private install whose open_pr stand-in pushes to a bare
+    origin and keeps one pull request per branch (new run_feedback/_gh_stand_in.py). Send back to write_failing_tests;
+    the second pass test writer adds a test that fails on the present code (availability(None)), the coder handles
+    it and keeps the line the wrong versions replace. The step records after the send-back are, in order, exactly
+    ORDER from write_failing_tests to push; none is missing.
+  proves_clause: the test check, the code, the review, the check with wrong versions, the done mark, the commit
+    and the push run again in this order, and none is left out silently
+  code_file: kernel/graphs/build_run/graph.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - revert the fix
+  - adopt attempt 1 of mark_done
+  - adopt attempt 1 of commit
+  - adopt attempt 1 of push
+  - adopt attempt 1 of changelog_entry, stage_knowledge or catch_up_with_main
+- name: test_the_send_back_shows_the_new_result_of_every_later_step
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: seam
+  description: 'gr-build-0301 at waiting_host after push; private install whose open_pr stand-in pushes to a bare
+    origin and keeps one pull request per branch (new run_feedback/_gh_stand_in.py). Send back to write_failing_tests;
+    the second pass test writer adds a test that fails on the present code (availability(None)), the coder handles
+    it and keeps the line the wrong versions replace. `status` in a fresh process: the entry in feedback.handbacks
+    lists every one of these steps in later_steps with result passed and the new commit; no entry still carries
+    a first pass result.'
+  proves_clause: the send-back shows the new result of each of them
+  code_file: kernel/graphs/run_control.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - show only the model steps on the send-back
+  - show results of the earlier pass as the new ones
+- name: test_while_a_step_is_open_the_send_back_is_not_settled_and_not_done
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: discrimination
+  description: gr-build-0301 at waiting_host after push; private install whose open_pr stand-in pushes to a bare
+    origin and keeps one pull request per branch (new run_feedback/_gh_stand_in.py). Send back to write_failing_tests;
+    the second pass test writer adds a test that fails on the present code (availability(None)), the coder handles
+    it and keeps the line the wrong versions replace. Inside the second review call (and the second preparer call)
+    `status` says the send-back state is not finished and the requirement YAML is not work_status done.
+  proves_clause: while one of them is still open, the send-back is not settled and the requirement is not marked
+    done
+  code_file: kernel/graphs/build_run/drive.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - settle the send-back when the target step has finished
+  - mark the requirement done before the later checks have run
+- name: test_done_again_with_the_new_commit_on_the_same_branch_and_pull_request
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: real_artifact
+  description: 'gr-build-0301 at waiting_host after push; private install whose open_pr stand-in pushes to a bare
+    origin and keeps one pull request per branch (new run_feedback/_gh_stand_in.py). Send back to write_failing_tests;
+    the second pass test writer adds a test that fails on the present code (availability(None)), the coder handles
+    it and keeps the line the wrong versions replace. Read from outside: the bare origin''s head of the run branch
+    is the new commit with the first commit as its ancestor, origin has the same number of branches as before,
+    the stand-in registry holds one pull request, the requirement is done, and the second wrong_version_check
+    output says applicable true.'
+  proves_clause: after the last one has passed, the requirement is marked done again, pull request 1704 holds
+    the new commit, and no second branch or pull request exists
+  code_file: kernel/graphs/build_run/delivery_steps.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - push to a new branch or open a second pull request
+  - force push
+  - adopt the first pass push
+- name: test_the_person_is_asked_again_whether_to_merge_as_a_new_question
+  target_dir: tests/kernel/integration/run_feedback/send_back/
+  framework: pytest
+  type: integration
+  angle: reachability
+  description: 'Needs BO-4600i-1. Installed command and worker: after the redo `status` lists one open merge question
+    whose id differs from the closed one, without any submission.'
+  proves_clause: the person is asked again whether to merge, as a new question
+  code_file: kernel/graphs/cli.py
+  convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+  must_catch:
+  - revert the fix
+  - reuse the first merge question id
+  - merge on the old answer
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-25'
+test_design_opened_files:
+- kernel/graphs/build_run/graph.py
+- tests/kernel/integration/build_run/test_dk_900b_1_build_run.py
+- kernel/graphs/run_control.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/cli.py
+- tests/kernel/integration/build_run/_support.py
+- tests/kernel/integration/build_run/_answers.py
+- tests/kernel/integration/build_run/_driver.py
+- tests/kernel/integration/build_run/_stand_ins.py
+- tests/kernel/integration/build_run/_killed.py
+- tests/kernel/integration/build_run/conftest.py
+- tests/kernel/integration/run_answer/_support.py
+- tests/kernel/integration/run_answer/_driver.py
+file_findings:
+- file: kernel/graphs/build_run/gate_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It numbers gate runs and limits the coder's own redraft per run, which a new pass must count per pass.
+  decision: null
+- file: kernel/graphs/build_run/finish_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It keeps per-run copies (mark_done.before.yaml, changelog payload), reuses done attempts and passes --base-ref
+    HEAD to the wrong-version check.
+  decision: null
+- file: kernel/graphs/build_run/delivery_steps.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: commit, catch up and push are adopted by attempt 1, and commit stops with nothing_to_commit.
+  decision: null
+- file: kernel/graphs/build_run/graph.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It holds the order of the steps that run again.
+  decision: null
+- file: kernel/graphs/build_run/drive.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It settles the run at the merge watch after the steps.
+  decision: null
+- file: kernel/graphs/build_run/scripts.py
+  verdict: consistent
+  line_range: null
+  found_in: null
+  reason: It is the one way the later steps call the shared gate, commit and pull request scripts.
+  decision: null
+file_findings_opened_files:
+- kernel/graphs/build_run/gate_steps.py
+- kernel/graphs/build_run/finish_steps.py
+- kernel/graphs/build_run/delivery_steps.py
+- kernel/graphs/build_run/graph.py
+- kernel/graphs/build_run/drive.py
+- kernel/graphs/build_run/scripts.py

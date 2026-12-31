@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given pause record ckpt-0205 was saved from the assignment fingerprint
     sha256:9b3e27f0c6d1a4852f7e0b9c3d6a18e4f2c50b7d9e1a3c6f8b20d4e7a9c1f356,
@@ -17,14 +17,13 @@ criteria: |
     fingerprints to
     sha256:c4a90e7b2d35f1806e9c2b4a7d013f5e8b6c2a9d0f4e7b13c5a8d2e6f9b0a417,
   When the user answers handback-itpo-0205 and the run tries to continue,
-  Then a check step compares the two fingerprints before any model step runs and
-    refuses the continuation as stale,
-  And the result is "blocked" with a refusal reason that names both fingerprints and
-    the changed criterion UXP-920a-1-i,
-  And the check step records zero model tokens and no fresh run is started in place
-    of the paused one,
-  And ckpt-0205 becomes "refused-stale" with that reason and lists the refused
-    attempt "inv-graph-itpo-0206", and the run's status becomes "blocked".
+  Then the continuation compares the two fingerprints before worktree ensure and
+    before any node runs, and refuses the continuation as stale,
+  And the refusal names both fingerprints and the changed criterion UXP-920a-1-i,
+  And no model is called and no fresh run is started in place of the paused one,
+  And the refusal changes nothing: no step record, checkpoint, run record, pause
+    record or workspace is written, ckpt-0205 stays "open" and the run stays
+    "waiting".
 depends_on:
   - DK-900a
   - DK-900a-1
@@ -48,36 +47,36 @@ declared_files:
   - path: kernel/graphs/routes.py
     state: to_be_created
 it_requirements:
-  - The stale check is a code node between the accepted answer and the model node; staleness is decided by comparing the stored and current input fingerprints only, and no model is asked whether the change matters.
-  - 'The stale check compares the stored and current route fingerprint as well as the assignment fingerprint: a changed route refuses with the same blocked result, naming the route, both route fingerprints and ''route changed'' as what changed; an unchanged route with an unchanged assignment continues (user decision 2026-12-21, DK-900g-3 and DK-900g-3-i).'
-  - The refusal reason must name both fingerprints and every assignment input whose digest changed.
-  - The step must decide before any provider call is made and must record no usage.
-  - On refusal neither a continuation nor a fresh run may start; the refused-stale status and the blocked run status are written through the run store.
-  - 'Stale refusal record (decided): the pause record becomes refused_stale through compare_and_update_pause (DK-900a-1) and the run record becomes RunStatus blocked with reason code stale_assignment or stale_route; run control shows it as ''failed'' with that code (kernel/graphs/run_states.json, user decision 2026-12-21).'
+  - 'The stale check is part of resuming the run (ADR-084 Amendment 1 §9.4, §9.5): it runs before worktree ensure and before any node, and before the answer is written to the first-write-wins ledger, so a refused answer is not consumed. Staleness is decided by comparing the stored and current fingerprints only, and no model is asked whether the change matters.'
+  - 'The stale check compares the route fingerprint recorded on the run record with the installed graph''s route fingerprint as well as the assignment fingerprint stored on the pause record: a changed route is refused by name, giving the route, the recorded and the installed route fingerprint and ''route changed'' as what changed; an unchanged route with an unchanged assignment continues (user decision 2026-12-21, DK-900g-3 and DK-900g-3-i; ADR-084 Amendment 1 §9.5). The route fingerprint keeps DK''s definition: route name, node ids in canonical order, node kinds and edges; prompts and other node content do not enter it.'
+  - The refusal must name both fingerprints and every assignment input whose digest changed.
+  - The check must decide before any provider call is made and must record no usage.
+  - 'The refusal changes nothing, for assignment staleness and route staleness alike (ADR-084 Amendment 1 §9.5): no step record, checkpoint, run record, pause record, attempt folder or workspace is written; the pause record stays open with its resume_attempts unchanged and the run status stays waiting. The refusal is returned to the caller only (the answer command or Atlas shows it); there are no stale_assignment or stale_route status codes and no RunStatus blocked write.'
+  - 'Once the recorded assignment and a graph with the recorded route fingerprint are in place again, the same answer can continue the run (ADR-084 Amendment 1 §9.5); a person who wants the changed assignment starts a fresh run instead (DK-900a-3-i).'
   - 'Test directories (decided 2026-12-21, one rule for every DK-900 lane): graph-run library tests go to tests/kernel/integration/ (kernel/graphs has no test package of its own; this is where cross-package kernel run scenarios already live) or to the tests/kernel/<package>/ directory of the module they test, one AC''s tests in one file; tests that build or run an install (build.py --target-dir, bin/leafcutter, the shared reference layout) go to unit_tests/standalone_agent/; tests of build scripts and requirements pins go to unit_tests/, agent-health tools to unit_tests/agent_health/. No new test directory: every target_dir exists today, so the test design stays grounded.'
 test_intent:
-  - clause: a check step compares the two fingerprints before any model step runs and refuses the continuation as stale
+  - clause: the continuation compares the two fingerprints before worktree ensure and before any node runs, and refuses the continuation as stale
     needs_test: true
-    reason: The check must run and refuse before any model step, which an ordering bug would reverse.
-  - clause: the result is "blocked" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i
+    reason: The check must run and refuse before worktree ensure and any node, which an ordering bug would reverse.
+  - clause: the refusal names both fingerprints and the changed criterion UXP-920a-1-i
     needs_test: true
-    reason: The reason must carry both fingerprints and the changed criterion so the person knows what changed.
-  - clause: the check step records zero model tokens and no fresh run is started in place of the paused one
+    reason: The refusal must carry both fingerprints and the changed criterion so the person knows what changed.
+  - clause: no model is called and no fresh run is started in place of the paused one
     needs_test: true
-    reason: Zero tokens on the check step and no fresh run are the cost guarantee and are visible in the run's records.
-  - clause: ckpt-0205 becomes "refused-stale" with that reason and lists the refused attempt "inv-graph-itpo-0206", and the run's status becomes "blocked"
+    reason: No model call and no fresh run are the cost guarantee and are visible in the provider counter and the runs directory.
+  - clause: 'the refusal changes nothing: no step record, checkpoint, run record, pause record or workspace is written, ckpt-0205 stays "open" and the run stays "waiting"'
     needs_test: true
-    reason: The refused-stale status, the listed attempt and the blocked run status are what later attempts and DK-900a-3-i read.
+    reason: A refusal that writes anything would strand the run; the unchanged run directory is what lets the run continue once the cause is fixed (ADR-084 Amendment 1 §9.5).
 delivers_to:
   - agent: python-coder
     ac_id: DK-900a-3-i
-    contract: A refused-stale pause record whose reason names the changed input or the changed route.
+    contract: A stale refusal returned to the caller (refused, the changed input or the changed route, both fingerprints) that left the pause record open and the run waiting.
   - agent: python-coder
     ac_id: DK-900g-3-i
-    contract: The stale check comparing the stored and current route fingerprint before any model step, refusing with the blocked result naming the route and both route fingerprints.
+    contract: The stale check comparing the run record's route fingerprint with the installed graph's before worktree ensure and any node, refusing by name (route, recorded and installed route fingerprint) and writing nothing.
 expects_from:
   ac_id: DK-900a-1
-  contract: An open pause record carrying the assignment fingerprint, the per-input digests, the route and the route fingerprint it was saved from.
+  contract: An open pause record carrying the assignment fingerprint and the per-input digests it was saved from, and a run record carrying the route and the route fingerprint recorded at run start.
 origin_agent: business-analyst
 created: 2026-12-21
 amended_by:
@@ -96,6 +95,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the stale refusal now changes nothing, for assignment and route staleness alike (§9.5): removed the "blocked" result, the refused-stale pause status, the listed refused attempt, the RunStatus blocked write and the stale_assignment/stale_route codes; the check runs before worktree ensure and any node (§9.4, §9.5) and before the ledger write; the route fingerprint is read from the run record (§9.7), DK''s fingerprint definition kept. Criteria, test_intent, test_spec descriptions, proves_clauses and contracts rewritten to match; roadmap_phase set to phase_langgraph_migration; test files renamed test_dk_900a_3_*.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900a-3-i
@@ -108,15 +110,19 @@ notes: |
   Naming the changed criterion is required so the person knows what changed
   (PO open question, second half).
 
-  IT PO (2026-12-21, user decision): staleness also covers a changed route. The pause record carries a route fingerprint (DK-900a-1) and this check compares it, so a run waiting in a route an update changed is refused (DK-900g-3-i). The criteria text is unchanged; the route comparison is a technical extension of 'what the run was working on has changed' in DK-900a.
+  IT PO (2026-12-21, user decision): staleness also covers a changed route. The run record carries the route fingerprint (DK-900a-1, ADR-084 Amendment 1 §9.7) and this check compares it, so a run waiting in a route an update changed is refused (DK-900g-3-i). The route comparison is a technical extension of 'what the run was working on has changed' in DK-900a.
+
+  ADR-084 Amendment 1 (2026-12-22): the refusal changes nothing (§9.5). The
+  product-truth records ckpt-0205 (refused-stale) and gr-plan-0205 (blocked)
+  still show the earlier behaviour; they are not changed by this alignment.
 test_spec:
   - name: test_stale_check_runs_before_any_model_step_and_decides_on_fingerprints_only
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: discrimination
-    description: "In test_dk_800a_3_stale_check.py: record the node order of a resume with a scripted provider; assert the check node runs after the accepted answer and before the model node and that no model is asked. Three cases: unchanged assignment and route continues; changed assignment fingerprint refuses; changed route fingerprint refuses."
-    proves_clause: "a check step compares the two fingerprints before any model step runs and refuses the continuation as stale"
+    description: "In test_dk_900a_3_stale_check.py: record the call order of a resume with a scripted provider and a spy on worktree ensure; assert the fingerprint check runs before worktree ensure, before the ledger write and before any node, and that no model is asked. Three cases: unchanged assignment and route continues; changed assignment fingerprint refuses; changed route fingerprint refuses."
+    proves_clause: "the continuation compares the two fingerprints before worktree ensure and before any node runs, and refuses the continuation as stale"
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -124,33 +130,33 @@ test_spec:
       - "drop the assignment fingerprint condition"
       - "drop the route fingerprint condition"
       - "the gate always allows"
-  - name: test_blocked_reason_names_both_fingerprints_the_changed_criterion_and_the_route_change
+  - name: test_refusal_names_both_fingerprints_the_changed_criterion_and_the_route_change
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: with UXP-920a-1-i edited assert the blocked reason contains both sha256 values (9b3e27f0... and c4a90e7b...) and 'UXP-920a-1-i' derived from the per-input digests; with a changed route assert it names the route, both route fingerprints and 'route changed'."
-    proves_clause: "the result is \"blocked\" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i"
+    description: "Same file: with UXP-920a-1-i edited assert the refusal returned to the caller contains both sha256 values (9b3e27f0... and c4a90e7b...) and 'UXP-920a-1-i' derived from the per-input digests; with a changed route assert it names the route, the recorded and the installed route fingerprint and 'route changed'."
+    proves_clause: "the refusal names both fingerprints and the changed criterion UXP-920a-1-i"
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_check_step_records_zero_tokens_and_starts_no_fresh_run
+  - name: test_refusal_calls_no_model_and_starts_no_fresh_run
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: the check step's step record shows model called false and no usage record, the provider counter is 0 and runs/ still holds one run directory."
-    proves_clause: "the check step records zero model tokens and no fresh run is started in place of the paused one"
+    description: "Same file: after the refusal the provider counter is 0, no usage record exists for the refused attempt and runs/ still holds one run directory."
+    proves_clause: "no model is called and no fresh run is started in place of the paused one"
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
-  - name: test_refused_stale_pause_lists_the_attempt_and_run_is_blocked
+  - name: test_stale_refusal_changes_nothing_pause_stays_open_and_run_stays_waiting
     target_dir: tests/kernel/integration/
     framework: pytest
     type: unit
     angle: criterion
-    description: "Same file: ckpt-0205 reads back status 'refused-stale' with the reason, resume_attempts lists 'inv-graph-itpo-0206' and run.json status is 'blocked' (written through the run store)."
-    proves_clause: "ckpt-0205 becomes \"refused-stale\" with that reason and lists the refused attempt \"inv-graph-itpo-0206\", and the run's status becomes \"blocked\""
+    description: "Same file: hash every file under runs/<run-id>/ and the workspace before the refused continuation and again after it; assert the two sets are byte-identical, ckpt-0205 still reads status 'open' with resume_attempts unchanged, run.json status is still waiting_human, no ledger entry was written for handback-itpo-0205, and worktree ensure was never called. Run the same assertion for a changed route fingerprint."
+    proves_clause: "the refusal changes nothing: no step record, checkpoint, run record, pause record or workspace is written, ckpt-0205 stays \"open\" and the run stays \"waiting\""
     code_file: kernel/graphs/pause.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -159,8 +165,8 @@ test_spec:
     framework: pytest
     type: unit
     angle: criterion
-    description: "In test_dk_800a_3_route_fingerprint.py: kernel.graphs.routes returns the same 'sha256:<hex>' route fingerprint across two processes and after a prompt or comment change that keeps node ids, kinds and edges, and a different one when a node or an edge is added."
-    proves_clause: "the result is \"blocked\" with a refusal reason that names both fingerprints and the changed criterion UXP-920a-1-i"
+    description: "In test_dk_900a_3_route_fingerprint.py: kernel.graphs.routes returns the same 'sha256:<hex>' route fingerprint across two processes and after a prompt or comment change that keeps node ids, kinds and edges, and a different one when a node or an edge is added."
+    proves_clause: "the continuation compares the two fingerprints before worktree ensure and before any node runs, and refuses the continuation as stale"
     code_file: kernel/graphs/routes.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
@@ -169,16 +175,16 @@ test_spec:
     framework: pytest
     type: unit
     angle: reachability
-    description: "In test_dk_800a_3_stale_check.py: a subprocess resumes the paused run through the public runtime entry after the assignment file changed and prints the blocked result as JSON."
-    proves_clause: "a check step compares the two fingerprints before any model step runs and refuses the continuation as stale"
+    description: "In test_dk_900a_3_stale_check.py: a subprocess resumes the paused run through the public runtime entry after the assignment file changed and prints the refusal as JSON."
+    proves_clause: "the continuation compares the two fingerprints before worktree ensure and before any node runs, and refuses the continuation as stale"
     code_file: kernel/persistence/run_store.py
-  - name: test_refused_stale_status_is_read_back_from_the_run_directory
+  - name: test_unchanged_run_directory_is_read_back_after_the_refusal
     target_dir: tests/kernel/integration/
     framework: pytest
     type: integration
     angle: real_artifact
-    description: "In test_dk_800a_3_stale_check.py: read interactions/ckpt-0205.json and run.json from disk after the refusal and assert 'refused-stale' and 'blocked' with the reason text."
-    proves_clause: "ckpt-0205 becomes \"refused-stale\" with that reason and lists the refused attempt \"inv-graph-itpo-0206\", and the run's status becomes \"blocked\""
+    description: "In test_dk_900a_3_stale_check.py: against a real temporary operational log root read interactions/ckpt-0205.json and run.json from disk after the refusal with a new FileRunStore and assert status 'open' and waiting_human, unchanged revision, and that restoring the recorded assignment lets the same answer continue the run."
+    proves_clause: "the refusal changes nothing: no step record, checkpoint, run record, pause record or workspace is written, ckpt-0205 stays \"open\" and the run stays \"waiting\""
     code_file: kernel/persistence/run_store.py
 test_design_authorship:
   step: test-designer

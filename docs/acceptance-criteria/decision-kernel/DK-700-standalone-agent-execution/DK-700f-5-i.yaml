@@ -6,7 +6,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -41,7 +41,7 @@ doc_links:
 assigned_agent: python-coder
 estimated_complexity: M
 declared_files:
-- path: kernel/standalone_agent/ac_snapshot.py
+- path: kernel/standalone_agent/ba_lint/ac_snapshot.py
   state: to_be_created
 it_requirements:
 - 'The snapshot must live in an isolated temporary location and be removed on every exit path: accept, reject, stop and exception.'
@@ -62,56 +62,56 @@ test_intent:
   reason: Resolving bundled assets without overwriting consumer files is behaviour a careless copy would break in a clean consumer.
 test_spec:
   - name: test_snapshot_protects_ids_scope_and_applies_only_parent_repair
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: criterion
     description: "Staged change holds the drafts plus the one parent repair; occupied ids and out-of-scope parents are protected."
     proves_clause: "the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair"
-    code_file: kernel/standalone_agent/ac_snapshot.py
+    code_file: kernel/standalone_agent/ba_lint/ac_snapshot.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_original_store_index_and_publish_path_are_byte_identical
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: discrimination
     description: "Before and after hashing of the store, index and publish path is unchanged, on every exit path."
     proves_clause: "the original index, store and publish path are never touched"
-    code_file: kernel/standalone_agent/ac_snapshot.py
+    code_file: kernel/standalone_agent/ba_lint/ac_snapshot.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
     must_catch:
       - "drop the isolated snapshot condition"
       - "the gate always allows"
   - name: test_bundled_assets_resolved_without_overwriting_consumer_files
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: criterion
     description: "Bundled assets are added only where absent; an existing consumer file is kept byte-identical."
     proves_clause: "the required bundled installed assets are resolved into the snapshot without overwriting any consumer file"
-    code_file: kernel/standalone_agent/ac_snapshot.py
+    code_file: kernel/standalone_agent/ba_lint/ac_snapshot.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_snapshot_is_built_through_loop_entry
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: reachability
     description: "Runs the snapshot step through the real loop entry and asserts the staged diff."
     proves_clause: "the occupied ids and the allowed parents, prefixes and components of the scope are protected from reuse, and the deterministic parent back-link and coverage repairs are applied so the staged change holds the drafts plus the one parent repair"
-    code_file: kernel/standalone_agent/ac_snapshot.py
+    code_file: kernel/standalone_agent/ba_lint/ac_snapshot.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
   - name: test_snapshot_is_removed_after_run_and_leaves_no_artifact
-    target_dir: unit_tests/standalone_agent/
+    target_dir: unit_tests/standalone_agent/dk_700f_5/
     framework: pytest
     type: unit
     angle: real_artifact
     description: "Runs the snapshot into a real temp location and confirms removal and untouched originals."
     proves_clause: "the original index, store and publish path are never touched"
-    code_file: kernel/standalone_agent/ac_snapshot.py
+    code_file: kernel/standalone_agent/ba_lint/ac_snapshot.py
     to_be_created: true
     convention_test_file: unit_tests/standalone_agent/test_dk_700f_1_graph_node_parity.py
 test_design_authorship:

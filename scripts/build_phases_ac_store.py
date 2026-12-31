@@ -50,6 +50,9 @@ DECISION HISTORY:
     have caught this gap on its own, and is what prevents a future sibling
     reference from silently reproducing this same defect.
     (#TICKETLESS reason=acs-900d-4-ac-driven-no-ticket-file)
+  - 2026-12-24 12:00 [python-coder]: ACD-600c-1: added parent_rollup.py and close_finished_parents.py to the map. (#TICKETLESS reason=acd-600c-1-ac-driven-no-ticket-file)
+  - 2026-12-24 16:00 [python-coder]: ACD-600c-2-i: added _proof_run.py to the map. (#TICKETLESS reason=acd-600c-2-ac-driven-no-ticket-file)
+  - 2026-12-24 23:00 [python-coder]: ACD-600c-5: added find_closable_parents.py to the map. (#TICKETLESS reason=acd-600c-5-ac-driven-no-ticket-file)
 """
 
 from __future__ import annotations
@@ -135,6 +138,10 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_gtfa_tests_section.py",       "_gtfa_tests_section.py"),
     ("scripts/ac_store/ac_prioritizer.py",            "ac_prioritizer.py"),
     ("scripts/ac_store/mark_ac_done.py",              "mark_ac_done.py"),
+    ("scripts/ac_store/parent_rollup.py", "parent_rollup.py"),  # ACD-600c-1
+    ("scripts/ac_store/_proof_run.py", "_proof_run.py"),  # ACD-600c-2-i: imported by parent_rollup
+    ("scripts/ac_store/close_finished_parents.py", "close_finished_parents.py"),
+    ("scripts/ac_store/find_closable_parents.py", "find_closable_parents.py"),  # ACD-600c-5
     ("scripts/ac_store/scan_ac_orphans.py",           "scan_ac_orphans.py"),
     # done_proof.py backs the check_done_proof commit-guardian hook and the
     # fast-lane green+coverage gate; it MUST deploy or the (required) CI
@@ -154,6 +161,12 @@ AC_STORE_DEPLOY_MAP: tuple[tuple[str, str], ...] = (
     ("scripts/ac_store/_done_proof_phase_helpers.py", "_done_proof_phase_helpers.py"),
     ("scripts/ac_store/_done_proof_composite.py", "_done_proof_composite.py"),
     ("scripts/ac_store/ac_retirement.py", "ac_retirement.py"),  # ACS-900d-4: MUST deploy (see DECISION HISTORY)
+    ("scripts/ac_store/ac_record.py", "ac_record.py"),  # ACS-1800c-3: the writer command + its five siblings
+    ("scripts/ac_store/_ac_record_text.py", "_ac_record_text.py"),
+    ("scripts/ac_store/_ac_record_guard.py", "_ac_record_guard.py"),
+    ("scripts/ac_store/_ac_record_answer.py", "_ac_record_answer.py"),
+    ("scripts/ac_store/_ac_record_authority.py", "_ac_record_authority.py"),
+    ("scripts/ac_store/_ac_record_done.py", "_ac_record_done.py"),
     # _done_proof_entry_point_gate.py (BO-2900a-1): third done_proof.py sibling,
     # imported at module scope; same failure mode and second-copy note as above.
     ("scripts/ac_store/_done_proof_entry_point_gate.py", "_done_proof_entry_point_gate.py"),
@@ -488,7 +501,7 @@ def build_ac_store(target_root: Path, config: dict[str, Any],
         "skill_registry.json",
         "guardrail_gates.yaml",
         "paths.json", "surface_craft_map.yaml", "commit_step.json", "sync_step.json",
-        "open_pr_step.json",  # BO-4500c-1
+        "open_pr_step.json", "merge_pr_step.json",  # BO-4500c-1, BO-4600i-1-vii
         # BO-3500a-1: read by the deployed _fl_dispatch_plan.py (fast_lane.py
         # dispatch_plan) from <install>/config/; the schema travels with it.
         "fast_lane_roster.json", "fast_lane_roster.schema.json",

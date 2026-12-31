@@ -9,7 +9,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Your answer to a question or handback continues the paused run, not a new one.
 
@@ -56,6 +56,9 @@ amended_by:
 - action: approved
   agent: approve_acs
   date: '2026-12-22'
+- reason: 'ADR-084 Amendment 1 alignment (2026-12-22): notes updated so the stale refusal changes nothing and the pause states are open and resumed only (§9.5), route fingerprint on the run record (§9.7), resume order (§9.4), routable WAITING continues the same run (§9.3); roadmap_phase set to phase_langgraph_migration. Criteria unchanged.'
+  date: '2026-12-22'
+  by: adr-alignment
 superseded_by: null
 covered_by:
   - DK-900a-1
@@ -100,4 +103,12 @@ notes: |
   user is told what changed.
 
   Docs: a sequence diagram (pause -> answer -> continue / refuse-stale) and a
-  state diagram (open -> resumed | refused-stale).
+  state diagram (open -> resumed).
+
+  ADR-084 Amendment 1 (2026-12-22): a stale refusal changes nothing (§9.5): the
+  pause stays open, the run stays waiting, and no refused-stale state exists; the
+  route fingerprint lives on the run record (§9.7) and a continuation runs the
+  fingerprint check, then worktree ensure, then the node (§9.4). A routable
+  question or handback is not a failure and its answer continues the same
+  specialist run (§9.3). The ckpt-0205 mock record predates this and still reads
+  refused-stale.

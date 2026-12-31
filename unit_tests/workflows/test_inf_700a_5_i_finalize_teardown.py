@@ -34,6 +34,7 @@ if str(_UNIT_TESTS_DIR) not in sys.path:
 import workflows._inf700a5_fixtures as fx  # noqa: E402
 from unit_tests.build_orchestration._workspace_maker_fixtures import link_checkout, unlink_checkout  # noqa: E402
 from _workflow_engine_harness import (  # noqa: E402
+    catch_up_continue_responses,
     finalize_baseline_responses,
     run_workflow_under_e2,
     shell_step_reply,
@@ -219,7 +220,7 @@ def _finalize_responses(observe: Any) -> dict[str, Any]:
         "gh-config": {"gh_target_account": None, "gh_repo": None},
         **finalize_baseline_responses(),
         "step-1-pr-probe": {"found": True, "number": 7, "url": "https://example.invalid/pull/7"},
-        "step-2-merge-main": {"status": "merged", "merge_strategy": "merged_main"},
+        **catch_up_continue_responses(merge_sha="def5678"),
         "step-3-test-run": {"passed": True, "output": "ok", "failing_tests": []},
         "step-3.5-closure-probe": {"already_committed": True},
         "pre-step-4-sync-check": {"status": "up_to_date", "local_sha": "def5678",

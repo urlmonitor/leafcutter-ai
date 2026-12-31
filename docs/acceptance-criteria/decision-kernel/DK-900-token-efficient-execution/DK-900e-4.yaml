@@ -12,7 +12,7 @@ req_status: draft
 work_status: todo
 readiness: approved
 priority: high
-roadmap_phase: phase_1
+roadmap_phase: phase_langgraph_migration
 criteria: |
   Given the reference document for the one way in,
   When a reader looks up an operation,
@@ -57,7 +57,8 @@ declared_files:
 it_requirements:
   - Run states and the status mapping must be taken from kernel/graphs/run_states.json, and every refusal reason code from the run-control and interaction-core code as built, so the page cannot invent a value.
   - Must state that the parked planning status paused_awaiting_input is 'waiting for a person' and that the parked gate-decision field answered_by is replaced by the ledger's verified channel.
-  - Must state that 'unreadable' is a run-list marker and how a stale-refused ('blocked') run is shown.
+  - 'Must state that ''unreadable'' is a run-list marker, how a restartable stop is shown (state failed with the run-record failure, restartable true and the resume command; ADR-084 Amendment 1 §9.7), and that a stale refusal changes nothing, so the run keeps its earlier state (§9.5).'
+  - 'Must state that the operation "continue" is ADR-084 Amendment 1 §9.4 resume (`leafcutter resume <run-id>`, the only restart verb, no --from): route-fingerprint check, then worktree ensure, then the interrupted node.'
   - Must name the host-CLI environment markers the terminal answer command refuses on (ADR-085 Operational).
   - Must follow the reference-doc convention, be listed in docs/INDEX.md and link ADR-084, ADR-085 and the DK-900f-3 how-to.
 test_required: false
@@ -74,6 +75,9 @@ amended_by:
   - action: approved
     agent: approve_acs
     date: '2026-12-22'
+  - reason: 'ADR-084 Amendment 1 alignment (2026-12-22): the reference shows a restartable stop as failed with failure.restartable and the resume command (§9.7) instead of a stale-refused ''blocked'' run, states that a stale refusal changes nothing (§9.5), and maps "continue" to §9.4 resume; roadmap_phase set to phase_langgraph_migration.'
+    date: '2026-12-22'
+    by: adr-alignment
 superseded_by: null
 covered_by: []
 implemented_by: []

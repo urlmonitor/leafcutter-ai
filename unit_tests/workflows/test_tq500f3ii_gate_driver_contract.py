@@ -65,7 +65,7 @@ _ORDERED_PHASES = [
 # "<interpreter-token> <path>/fast_lane.py <subcommand>", wherever it sits in a
 # prompt (start of a line, indented, or inside a quoted JSON "command" value).
 _FAST_LANE_COMMAND_RE = re.compile(
-    r"""(?:^|[\s"'])([^\s"']+)\s+[^\s"']*fast_lane\.py\s+(\w+)""", re.MULTILINE
+    r"""(?:^|[\s"'])([^\s"']+)\s+(?:"[^"\n]*fast_lane\.py"|[^\s"']*fast_lane\.py)\s+(\w+)""", re.MULTILINE
 )
 
 
@@ -101,7 +101,10 @@ def _fast_lane_commands(result) -> list[tuple[str, str]]:
     found in any recorded dispatch prompt of the run."""
     found: list[tuple[str, str]] = []
     for call in result.agent_calls:
-        found.extend(_FAST_LANE_COMMAND_RE.findall(_prompt_text(call)))
+        text = _prompt_text(call)
+        if text.startswith('{"step"'):  # a command-step request: match the command, not its JSON escaping
+            text = str(json.loads(text)["command"])
+        found.extend(_FAST_LANE_COMMAND_RE.findall(text))
     return found
 
 

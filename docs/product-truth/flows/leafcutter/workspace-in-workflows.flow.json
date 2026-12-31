@@ -1,0 +1,2537 @@
+{
+  "id": "leafcutter/workspace-in-workflows",
+  "component": "build-orchestration",
+  "product": "Leafcutter",
+  "name": "Workspaces in every workflow: where each one starts and who clears it",
+  "level": "journey",
+  "summary": "Each workflow names its workspace once, records new ids on it and never clears it; finalize, the pass or a person does.",
+  "kind": "user",
+  "source": "real",
+  "realization": "spec",
+  "status": "active",
+  "readiness": "draft",
+  "superseded_by": null,
+  "version": 1,
+  "shape_version": 2,
+  "tags": [
+    "build-orchestration",
+    "workspaces",
+    "workspace-lifecycle",
+    "workspace-identity",
+    "cleanup-pass",
+    "clearing",
+    "interactive-commands"
+  ],
+  "entities": [
+    "Workspace",
+    "MakerAnswer",
+    "PR",
+    "ClearingVerdict",
+    "PersonGate"
+  ],
+  "mock_data_ref": "leafcutter/workspaces",
+  "steps": [
+    {
+      "id": "plan-start",
+      "label": "Plan-feature: its workspace starts",
+      "order": 1,
+      "actor_kind": "deterministic",
+      "agent": "plan-feature workflow, through the lifecycle steps name-work and create",
+      "description": "Plan-feature names its workspace after the planning topic of the request and asks for it once before any agent runs, so asking again for the same topic returns the same workspace.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "Workspace",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/made_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/slug",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only: the dataset holds no plan-feature ensure request; the request is named after the topic gift wrapping at checkout",
+            "value": {
+              "argv": "worktree.py ensure --kind ac --slug gift-wrapping-at-checkout"
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the plan-feature workspace is named after its topic (ws-11); omitted required fields remain in the linked contract",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/10"
+            },
+            "value": {
+              "work_id": "gift-wrapping-at-checkout",
+              "made_by": "plan-feature",
+              "marker": {
+                "kind": "ac",
+                "slug": "gift-wrapping-at-checkout"
+              }
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Topic handed from the plan-feature request to the naming",
+            "direction": "consumes",
+            "reason": "The topic reaches the naming in-process and no serialized naming input exists; today the workflow falls back to the component name cut to 20 characters, or ac-authoring, when no answer is handed in (plan-feature.js:1901-1903, 1981).",
+            "source": "docs/product-truth/flows/leafcutter/workspace-lifecycle.flow.json"
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/argv: string (required)",
+        "workspace/work_id: string (required)",
+        "workspace/made_by: string (required)",
+        "workspace/marker/kind: string (required)",
+        "workspace/marker/slug: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "record-created-ids",
+      "label": "Record each criterion id the run creates",
+      "order": 2,
+      "actor_kind": "deterministic",
+      "agent": "plan-feature or quick-fix workflow, through the lifecycle step record-ids",
+      "description": "Plan-feature and quick-fix record every criterion id they create on their own workspace the moment it exists, so finalize and the clean-up pass can later find that workspace by it.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "Workspace",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/recorded_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/recorded_ids/*",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "record_answer",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/code",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/verb",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/id_action",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              },
+              {
+                "path": "/recorded_ids",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/candidates",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only: quick-fix records the criterion it just created with one proposed record request; the dataset holds no record request",
+            "value": {
+              "argv": "worktree.py record --kind feature --slug quick-fix-refund-totals --id PAY-118"
+            }
+          },
+          {
+            "contract": "record_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no record answer; the maker adds PAY-118 to the quick-fix workspace's own record and answers with the full list",
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "verb": "record",
+              "id_action": "added",
+              "recorded_ids": [
+                "PAY-118"
+              ]
+            }
+          },
+          {
+            "contract": "record_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only; an id another workspace already records is refused with the existing AMBIGUOUS_LINE code naming both paths, and nothing is recorded",
+            "value": {
+              "status": "refused",
+              "code": "AMBIGUOUS_LINE",
+              "verb": "record",
+              "candidates": [
+                "/home/dev/projects/shop-worktrees/feature/quick-fix-refund-totals",
+                "/home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout"
+              ]
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the quick-fix workspace, named by the maker from the target file, lists the criterion its run created (ws-18)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/17"
+            },
+            "value": {
+              "work_id": "src/payments/refund_totals.py",
+              "recorded_ids": [
+                "PAY-118"
+              ]
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the plan-feature workspace lists the three criteria its run created (ws-11)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/10"
+            },
+            "value": {
+              "work_id": "gift-wrapping-at-checkout",
+              "recorded_ids": [
+                "CART-300",
+                "CART-300a",
+                "CART-300b"
+              ]
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/argv: string (required)",
+        "workspace/work_id: string (required)",
+        "workspace/recorded_ids: array (required)",
+        "workspace/recorded_ids/*: string (each present item/value)",
+        "record_answer/status: string (required)",
+        "record_answer/code: string (required)",
+        "record_answer/verb: string (required)",
+        "record_answer/id_action: string (optional)",
+        "record_answer/recorded_ids: array (optional)",
+        "record_answer/candidates: array (optional)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "plan-end",
+      "label": "Plan-feature: its workspace is left for the clean-up pass",
+      "order": 3,
+      "actor_kind": "deterministic",
+      "agent": "plan-feature workflow; the workspace then ends at the session-pass step",
+      "description": "Plan-feature never clears its own workspace: it ends at its pull request or a halt and leaves the workspace for the clean-up pass, which clears it once that pull request has merged.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/marker/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_number",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_on_main",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the workspace plan-feature left behind, still ready, its pull request 431 merged, as the clean-up pass found it 15 days later (ws-11)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/10"
+            },
+            "value": {
+              "marker": {
+                "state": "ready"
+              },
+              "pr_number": 431,
+              "work_on_main": "reachable"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "workspace/marker/state: string (required)",
+        "workspace/pr_number: integer|null (required)",
+        "workspace/work_on_main: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "build-start",
+      "label": "Build workflows: their workspace starts",
+      "order": 4,
+      "actor_kind": "deterministic",
+      "agent": "build-feature, build-epic or build-ticket workflow, through the lifecycle steps name-work and create",
+      "description": "Build-feature, build-epic and build-ticket name the workspace after the epic or ticket id exactly as written and leave turning that id into a folder name to the maker.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "Workspace",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/made_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/slug",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input to the maker: build-feature names the ticket by its id as written; stored design sample from leafcutter/workspaces v2, not a live run",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/0"
+            },
+            "value": {
+              "caller": "build-feature",
+              "argv": "worktree.py ensure --kind ticket --slug TICKET-20261221-CartBadgeCount --ticket tickets/01_todo/TICKET-20261221-CartBadgeCount.md"
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the epic workspace keeps the epic id as its name and the maker's folder name as its slug (ws-04)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/3"
+            },
+            "value": {
+              "work_id": "EPIC-CheckoutRetry",
+              "made_by": "build-feature",
+              "marker": {
+                "kind": "epic",
+                "slug": "checkout-retry"
+              }
+            }
+          },
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only (the dataset's request log is full, so no build-epic request is stored): build-epic passes the epic id exactly as written",
+            "value": {
+              "caller": "build-epic",
+              "argv": "worktree.py ensure --kind epic --slug EPIC-StoreCredit"
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the workspace build-epic asked for keeps the epic id as its name and the maker's folder name as its slug (ws-20, design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/19"
+            },
+            "value": {
+              "work_id": "EPIC-StoreCredit",
+              "made_by": "build-epic",
+              "marker": {
+                "kind": "epic",
+                "slug": "store-credit"
+              }
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the workspace build-ticket asked for keeps the ticket id as its name, and the maker, not build-ticket, splits the camel case into the slug (ws-21, design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/20"
+            },
+            "value": {
+              "work_id": "TICKET-20261221-ReturnLabels",
+              "made_by": "build-ticket",
+              "marker": {
+                "kind": "ticket",
+                "slug": "ticket-20261221-return-labels"
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)",
+        "workspace/work_id: string (required)",
+        "workspace/made_by: string (required)",
+        "workspace/marker/kind: string (required)",
+        "workspace/marker/slug: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "build-end",
+      "label": "Build workflows: their workspace is kept for finalize",
+      "order": 5,
+      "actor_kind": "deterministic",
+      "agent": "build-feature, build-epic or build-ticket workflow; the workspace then ends at the finalize-clear or session-pass step",
+      "description": "The build workflows never clear their workspace: success, halt and crash all keep it for finalize, and the clean-up pass clears it if its pull request merges without finalize.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_number",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_on_main",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the epic workspace the build left for finalize, ready, its pull request 482 open (ws-04)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/3"
+            },
+            "value": {
+              "work_id": "EPIC-CheckoutRetry",
+              "marker": {
+                "state": "ready"
+              },
+              "pr_number": 482,
+              "work_on_main": "not-merged"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "workspace/work_id: string (required)",
+        "workspace/marker/state: string (required)",
+        "workspace/pr_number: integer|null (required)",
+        "workspace/work_on_main: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "quickfix-start",
+      "label": "Quick-fix: its workspace starts",
+      "order": 6,
+      "actor_kind": "deterministic",
+      "agent": "quick-fix workflow, through the lifecycle steps name-work and create",
+      "description": "Quick-fix always makes its own workspace, passing only its target file and leaving the name to the maker, even in a usable checkout, so it never commits where the person is working.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "Workspace",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/made_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/slug",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only: the dataset holds no quick-fix ensure request; quick-fix passes only its target file, exactly as given, and kind feature",
+            "value": {
+              "caller": "quick-fix",
+              "argv": "worktree.py ensure --kind feature --slug src/payments/refund_totals.py"
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the maker's quick-fix rule names the workspace from the target file (prefix quick-fix-, no directories or extension, kebab, at most 40 characters) and records the target file as its name (ws-18)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/17"
+            },
+            "value": {
+              "work_id": "src/payments/refund_totals.py",
+              "made_by": "quick-fix",
+              "marker": {
+                "kind": "feature",
+                "slug": "quick-fix-refund-totals"
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)",
+        "workspace/work_id: string (required)",
+        "workspace/made_by: string (required)",
+        "workspace/marker/kind: string (required)",
+        "workspace/marker/slug: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "quickfix-end",
+      "label": "Quick-fix: its workspace is left at the pull request",
+      "order": 7,
+      "actor_kind": "deterministic",
+      "agent": "quick-fix workflow; the workspace then ends at the finalize-clear or session-pass step",
+      "description": "Quick-fix ends at its pull request and leaves the workspace, which finalize finds by the recorded criterion id or the clean-up pass clears once the pull request has merged.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/recorded_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_number",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_on_main",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the quick-fix workspace left behind, listing PAY-118, its pull request 486 rebase-merged (ws-18)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/17"
+            },
+            "value": {
+              "recorded_ids": [
+                "PAY-118"
+              ],
+              "pr_number": 486,
+              "work_on_main": "rebase-merged"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "workspace/recorded_ids: array (required)",
+        "workspace/pr_number: integer|null (required)",
+        "workspace/work_on_main: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "fastlane-start",
+      "label": "Fast lane: its workspace starts",
+      "order": 8,
+      "actor_kind": "deterministic",
+      "agent": "fast-lane-ship workflow, through the lifecycle steps name-work and create",
+      "description": "The fast lane names its workspace after the criterion id it ships, so every run for that criterion lands in the same workspace.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "Workspace",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/made_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/kind",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/slug",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only (the dataset holds no fast-lane ensure request): the fast lane names itself as caller fast-lane-ship and passes the criterion id exactly as written",
+            "value": {
+              "caller": "fast-lane-ship",
+              "argv": "worktree.py ensure --kind fastlane --slug CART-214a"
+            }
+          },
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the fast-lane workspace keeps the criterion id as its name (ws-03)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/2"
+            },
+            "value": {
+              "work_id": "CART-214a",
+              "made_by": "fast-lane-ship",
+              "marker": {
+                "kind": "fastlane",
+                "slug": "cart-214a"
+              }
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)",
+        "workspace/work_id: string (required)",
+        "workspace/made_by: string (required)",
+        "workspace/marker/kind: string (required)",
+        "workspace/marker/slug: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "fastlane-end",
+      "label": "Fast lane: its workspace is left at the pull request",
+      "order": 9,
+      "actor_kind": "deterministic",
+      "agent": "fast-lane-ship workflow; the workspace then ends at the finalize-clear or session-pass step",
+      "description": "The fast lane ends at its pull request and never clears its workspace, which the clean-up pass clears once that pull request has merged.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/work_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/marker/state",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_number",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_on_main",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output, illustrative only: the dataset has no fast-lane workspace with a pull request, so pull request 488 is invented to show the ready workspace left behind",
+            "value": {
+              "work_id": "CART-214a",
+              "marker": {
+                "state": "ready"
+              },
+              "pr_number": 488,
+              "work_on_main": "not-merged"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "workspace/work_id: string (required)",
+        "workspace/marker/state: string (required)",
+        "workspace/pr_number: integer|null (required)",
+        "workspace/work_on_main: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "finalize-find",
+      "label": "Finalize: finds the workspace, never makes one",
+      "order": 10,
+      "actor_kind": "deterministic",
+      "agent": "finalize-feature workflow, through the lifecycle step locate or its branch locate-by-id",
+      "description": "Finalize finds the workspace the work was done in by the work's name, or by a criterion id a run recorded, and never asks for a new one.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "locate_answer",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/code",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_path",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input to the maker: finalize finds the epic workspace by the epic id; stored design sample from leafcutter/workspaces v2",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/3"
+            },
+            "value": {
+              "caller": "finalize",
+              "argv": "worktree.py locate --kind epic --slug EPIC-CheckoutRetry"
+            }
+          },
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input to the maker: finalize run with a criterion id finds the quick-fix workspace that recorded it; stored design sample",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/47"
+            },
+            "value": {
+              "caller": "finalize",
+              "argv": "worktree.py locate --id PAY-118"
+            }
+          },
+          {
+            "contract": "locate_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output of the maker: the build's own workspace, located (target design record in today's answer shape)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/3/answer"
+            },
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "workspace_path": "/home/dev/projects/shop-worktrees/epic/checkout-retry"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "locate_answer/status: string (required)",
+        "locate_answer/code: string (required)",
+        "locate_answer/workspace_path: string (optional)"
+      ],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "finalize-clear",
+      "label": "Finalize: ends with the lifecycle's clearing",
+      "order": 11,
+      "actor_kind": "deterministic",
+      "agent": "finalize-feature workflow, through the lifecycle steps prove-safe, decide-clearing, ask-person, clear and report-outcome, then landed-pass",
+      "description": "At its end finalize sends its workspace through the lifecycle's safety check and clearing, then runs the clean-up pass once for the project's other workspaces.",
+      "reads": [
+        "MakerAnswer"
+      ],
+      "writes": [
+        "ClearingVerdict"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "check_answer",
+            "fields": [
+              {
+                "path": "/unsent/commits",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/unsent/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/merge_proof/proven",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "clearing_verdict",
+            "fields": [
+              {
+                "path": "/clearer",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/maker_answer_ids",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/hub_branch_action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/decided_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: finalize's check of the merged ticket workspace, nothing unsent and merge proven (target design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/6/answer"
+            },
+            "value": {
+              "unsent": {
+                "commits": [],
+                "files": []
+              },
+              "merge_proof": {
+                "proven": true
+              }
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: finalize's verdict, cleared automatically with its GitHub branch, listing the check and the remove it used (cv-08)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/5"
+            },
+            "value": {
+              "clearer": "finalize",
+              "outcome": "clear_automatically",
+              "maker_answer_ids": [
+                "ma-41",
+                "ma-07"
+              ],
+              "hub_branch_action": "delete",
+              "decided_by": "code"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "check_answer/unsent/commits: array (required)",
+        "check_answer/unsent/files: array (required)",
+        "check_answer/merge_proof/proven: boolean (required)"
+      ],
+      "produces": [
+        "clearing_verdict/clearer: string (required)",
+        "clearing_verdict/outcome: string (required)",
+        "clearing_verdict/maker_answer_ids: array (required)",
+        "clearing_verdict/hub_branch_action: string (required)",
+        "clearing_verdict/decided_by: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "session-pass",
+      "label": "Session start: the clean-up pass ends what no workflow clears",
+      "order": 12,
+      "actor_kind": "deterministic",
+      "agent": "clean-up pass started in the background by the session-start hook, through the lifecycle step landed-pass and its clearing steps",
+      "description": "The session-start hook starts the clean-up pass in the background without delaying the session; it clears the provably safe workspaces and lists the ones only a person can clear.",
+      "reads": [
+        "Workspace",
+        "PR"
+      ],
+      "writes": [
+        "ClearingVerdict",
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "clearing_verdict",
+            "fields": [
+              {
+                "path": "/clearer",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kept_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/empty",
+                "types": [
+                  "boolean",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/idle_days",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/hub_branch_action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/decided_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: the pass asks the maker for the project's workspaces; stored design sample from leafcutter/workspaces v2",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/2"
+            },
+            "value": {
+              "caller": "cleanup-pass",
+              "argv": "worktree.py list"
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the plan-feature workspace whose pull request 431 merged is cleared with its GitHub branch (cv-14)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/12"
+            },
+            "value": {
+              "clearer": "cleanup-pass",
+              "outcome": "clear_automatically",
+              "kept_reason": null,
+              "empty": false,
+              "idle_days": 15,
+              "hub_branch_action": "delete",
+              "decided_by": "code"
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: an empty plan-feature workspace idle eight days is cleared, its GitHub branch kept (cv-24)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/20"
+            },
+            "value": {
+              "clearer": "cleanup-pass",
+              "outcome": "clear_automatically",
+              "kept_reason": null,
+              "empty": true,
+              "idle_days": 8,
+              "hub_branch_action": "keep",
+              "decided_by": "code"
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: a ticket workspace of a closed, unmerged pull request is kept however long it is idle (cv-06)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/3"
+            },
+            "value": {
+              "clearer": "cleanup-pass",
+              "outcome": "keep",
+              "kept_reason": "holds-work-not-merged",
+              "empty": false,
+              "idle_days": 14,
+              "hub_branch_action": "none",
+              "decided_by": "code"
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output: illustrative only, the dataset holds no pause check; a workspace whose check lists a paused run is kept, because the pause record counts as work in progress",
+            "value": {
+              "clearer": "cleanup-pass",
+              "outcome": "keep",
+              "kept_reason": "paused-run",
+              "empty": false,
+              "idle_days": 2,
+              "hub_branch_action": "none",
+              "decided_by": "code"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Session-start hook hand-over and the short list shown",
+            "direction": "consumes",
+            "reason": "The review gate decided that the session-start hook starts the pass in the background and that the person sees a short list of the workspaces only a person can clear; no such hook exists in the package today (no session-start hook in the templates or config), so what the hook hands the pass and the shape of the list shown are not defined.",
+            "source": "docs/product-truth/flows/leafcutter/workspace-lifecycle.flow.json"
+          }
+        ]
+      },
+      "consumes": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)"
+      ],
+      "produces": [
+        "clearing_verdict/clearer: string (required)",
+        "clearing_verdict/outcome: string (required)",
+        "clearing_verdict/kept_reason: null|string (required)",
+        "clearing_verdict/empty: boolean|null (required)",
+        "clearing_verdict/idle_days: integer|null (required)",
+        "clearing_verdict/hub_branch_action: string (required)",
+        "clearing_verdict/decided_by: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "worktree-clear",
+      "label": "Worktree command: a person asks to clear a workspace",
+      "order": 13,
+      "actor_kind": "deterministic",
+      "agent": "worktree command run as code, through the lifecycle steps locate, prove-safe and decide-clearing",
+      "description": "When a person asks the worktree command to clear a workspace, code finds it by the work's name and runs the lifecycle's safety check and clearing decision, with no AI deciding anything.",
+      "reads": [
+        "Workspace",
+        "PR",
+        "MakerAnswer"
+      ],
+      "writes": [
+        "MakerAnswer",
+        "ClearingVerdict"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "check_answer",
+            "fields": [
+              {
+                "path": "/unsent/commits",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/unsent/files",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/merge_proof/proven",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/would_refuse",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "clearing_verdict",
+            "fields": [
+              {
+                "path": "/clearer",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/safe_to_clear",
+                "types": [
+                  "boolean",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/merge_confirmed",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/decided_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output to the maker: the worktree command checks the gift-cards epic by its name; stored design sample from leafcutter/workspaces v2",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/36"
+            },
+            "value": {
+              "caller": "worktree",
+              "argv": "worktree.py check --kind epic --slug EPIC-GiftCards"
+            }
+          },
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input from the maker: not merged, three files on no branch (target design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/36/answer"
+            },
+            "value": {
+              "unsent": {
+                "commits": [],
+                "files": [
+                  "src/giftcards/redeem.py",
+                  "tests/test_redeem.py",
+                  "notes/redeem-edge-cases.md"
+                ]
+              },
+              "merge_proof": {
+                "proven": false
+              },
+              "would_refuse": [
+                "UNSENT_WORK"
+              ]
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: code decides to ask the person, because files would be lost and nothing is merged (cv-02)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/0"
+            },
+            "value": {
+              "clearer": "worktree",
+              "outcome": "ask_person",
+              "safe_to_clear": false,
+              "merge_confirmed": false,
+              "decided_by": "code"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "The person's clear request to the worktree command",
+            "direction": "consumes",
+            "reason": "Today the worktree agent takes a branch or a folder path and an LLM runs the close-worktree phases with its own yes gate (worktree-agent.md:76, 123-140); the command's input as code, naming the work's kind and name, is undefined.",
+            "source": "docs/product-truth/flows/leafcutter/workspace-lifecycle.flow.json"
+          }
+        ]
+      },
+      "consumes": [
+        "check_answer/unsent/commits: array (required)",
+        "check_answer/unsent/files: array (required)",
+        "check_answer/merge_proof/proven: boolean (required)",
+        "check_answer/would_refuse: array (optional)"
+      ],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)",
+        "clearing_verdict/clearer: string (required)",
+        "clearing_verdict/outcome: string (required)",
+        "clearing_verdict/safe_to_clear: boolean|null (required)",
+        "clearing_verdict/merge_confirmed: boolean (required)",
+        "clearing_verdict/decided_by: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "worktree-show",
+      "label": "Worktree command: what the person sees",
+      "order": 14,
+      "actor_kind": "deterministic",
+      "agent": "worktree command run as code, through the lifecycle steps ask-person, clear and report-outcome",
+      "description": "The person sees one line saying cleared or kept and why, or, only when something would be lost or safety is unproven, the one clearing question naming exactly what would go.",
+      "reads": [
+        "ClearingVerdict",
+        "MakerAnswer"
+      ],
+      "writes": [
+        "PersonGate"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "clearing_verdict",
+            "fields": [
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          },
+          {
+            "contract": "remove_answer",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/code",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/hub_branch",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "person_gate",
+            "fields": [
+              {
+                "path": "/asked_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/reasons",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/question",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/shown_from",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: code's verdict says ask the person (cv-02)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/ClearingVerdict/records/0"
+            },
+            "value": {
+              "outcome": "ask_person"
+            }
+          },
+          {
+            "contract": "person_gate",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the one question the person sees, built from the check, naming the three files that would be lost (pg-06)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/PersonGate/records/5"
+            },
+            "value": {
+              "asked_by": "worktree",
+              "gate_id": "clear-workspace",
+              "reasons": [
+                "not-merged",
+                "unsent-work"
+              ],
+              "question": "EPIC-GiftCards is not merged (no pull request), and its workspace holds 3 files that are on no branch: src/giftcards/redeem.py, tests/test_redeem.py, notes/redeem-edge-cases.md. Clearing deletes them for good. Clear the workspace anyway?",
+              "shown_from": "ma-32"
+            }
+          },
+          {
+            "contract": "remove_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input to the report line: after a confirmed clearing of unmerged work the maker says the GitHub branch was kept (target design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/42/answer"
+            },
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "hub_branch": "kept"
+            }
+          }
+        ],
+        "missing_bindings": [
+          {
+            "name": "Question delivery and typed answer in the conversation",
+            "direction": "both",
+            "reason": "The lifecycle step ask-person leaves to the calling flow how the question reaches the person and how the answer, bound to the check it was built from, comes back; for the worktree command, run inside a conversation, that exchange is undefined.",
+            "source": "docs/product-truth/flows/leafcutter/workspace-lifecycle.flow.json"
+          }
+        ]
+      },
+      "consumes": [
+        "clearing_verdict/outcome: string (required)",
+        "remove_answer/status: string (required)",
+        "remove_answer/code: string (required)",
+        "remove_answer/hub_branch: string (optional)"
+      ],
+      "produces": [
+        "person_gate/asked_by: string (required)",
+        "person_gate/gate_id: string (required)",
+        "person_gate/reasons: array (required)",
+        "person_gate/question: string (required)",
+        "person_gate/shown_from: null|string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "close-worktree-calls",
+      "label": "Close-worktree command: an alias of the worktree command's clear",
+      "order": 15,
+      "actor_kind": "deterministic",
+      "agent": "close-worktree command, an alias of the worktree command's clear (the worktree-clear step)",
+      "description": "The close-worktree command is only another name for the worktree command's clear and does nothing of its own, so it no longer stops programs, deletes logs or deletes the GitHub branch by hand.",
+      "reads": [],
+      "writes": [
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/caller",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output to the maker: the only remove close-worktree can cause is the worktree command's own, here clearing unmerged work after the person confirmed, without deleting its GitHub branch; stored design sample",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/42"
+            },
+            "value": {
+              "caller": "worktree",
+              "argv": "worktree.py remove --kind ticket --slug TICKET-20261204-TaxRounding"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "maker_exchange/caller: string (required)",
+        "maker_exchange/argv: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "ship-calls",
+      "label": "Ship command: delivers and clears nothing",
+      "order": 16,
+      "actor_kind": "llm",
+      "agent": "ship skill, run by the assistant on the person's request; the workspace then ends at the session-pass step",
+      "description": "The ship command only pushes and opens a pull request, or merges straight into main, and never clears, leaving the workspace to the clean-up pass, which clears it once the merge is proven.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "not_applicable": "Ship sends no request to the maker in the redesign: it pushes the branch and either opens the pull request or, when the person chooses, merges straight into main, and the workspace is left exactly as it is for the clean-up pass, whose check proves a direct merge by the second form (the workspace's own head reachable from main after a pruned fetch). Today it instead runs a remove right after creating a pull request, before any merge (ship SKILL.md:40-53), and deletes the local branch by hand (:54)."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    }
+  ],
+  "branches": [
+    {
+      "id": "plan-paused",
+      "from": "plan-end",
+      "condition": "The run stops at a person gate that has no answer yet",
+      "label": "Paused: the workspace waits for the resume",
+      "outcome_kind": "alternative",
+      "actor_kind": "deterministic",
+      "agent": "plan-feature workflow, through the lifecycle step locate on resume",
+      "description": "A paused plan-feature run keeps its workspace, which no clean-up pass clears while the pause lasts, and its resume finds that same workspace by the topic and never asks for a new one.",
+      "reads": [
+        "Workspace"
+      ],
+      "writes": [
+        "MakerAnswer"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "locate_answer",
+            "fields": [
+              {
+                "path": "/status",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/code",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/workspace_path",
+                "types": [
+                  "string"
+                ],
+                "required": false
+              }
+            ]
+          },
+          {
+            "contract": "check_answer",
+            "fields": [
+              {
+                "path": "/paused_runs",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/paused_runs/*/workflow",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/paused_runs/*/run_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/paused_runs/*/gate_id",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/paused_runs/*/paused_at",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "maker_exchange",
+            "fields": [
+              {
+                "path": "/argv",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input seen by the clean-up pass, illustrative only (the dataset holds no pause check, and the run id and gate name are placeholders): the maker's check lists the paused plan-feature run, so the workspace is kept",
+            "value": {
+              "paused_runs": [
+                {
+                  "workflow": "plan-feature",
+                  "run_id": "pf-20261206-gift-wrapping",
+                  "gate_id": "gate-ba",
+                  "paused_at": "2026-12-06T10:20:00Z"
+                }
+              ]
+            }
+          },
+          {
+            "contract": "maker_exchange",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Input to the maker, illustrative only: the resume of a paused plan-feature run asks to locate its workspace by the topic; the dataset holds no plan-feature locate",
+            "value": {
+              "argv": "worktree.py locate --kind ac --slug gift-wrapping-at-checkout"
+            }
+          },
+          {
+            "contract": "locate_answer",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output of the maker, illustrative only: the paused run's own workspace, located; omitted required fields remain in the linked contract",
+            "value": {
+              "status": "ok",
+              "code": "OK",
+              "workspace_path": "/home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "locate_answer/status: string (required)",
+        "locate_answer/code: string (required)",
+        "locate_answer/workspace_path: string (optional)",
+        "check_answer/paused_runs: array (optional)",
+        "check_answer/paused_runs/*/workflow: string (required)",
+        "check_answer/paused_runs/*/run_id: string (required)",
+        "check_answer/paused_runs/*/gate_id: string (required)",
+        "check_answer/paused_runs/*/paused_at: string (required)"
+      ],
+      "produces": [
+        "maker_exchange/argv: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "quickfix-escalated",
+      "from": "quickfix-end",
+      "condition": "The fix breaks neighbouring tests and quick-fix tells the person to escalate to build-feature",
+      "label": "Escalated: the partial fix stays until a person clears it",
+      "outcome_kind": "exit",
+      "actor_kind": "deterministic",
+      "agent": "quick-fix workflow",
+      "description": "Quick-fix stops with its partial fix still in the workspace, which is kept until a person clears it, because work that never merges is never cleared by age.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "not_applicable": "Quick-fix stops and sends no request to the maker: nothing is handed over, the workspace stays exactly as it is, and build-feature later makes its own ticket workspace for the escalated work."
+      },
+      "consumes": [],
+      "produces": [],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "fastlane-pr-failed",
+      "from": "fastlane-end",
+      "condition": "The pull request cannot be opened, so the committed work exists only in the workspace",
+      "label": "No pull request: the workspace keeps the only copy",
+      "outcome_kind": "failure",
+      "actor_kind": "deterministic",
+      "agent": "fast-lane-ship workflow",
+      "description": "The fast lane tells the person to open the pull request by hand and keeps the workspace, whose commits only a person can discard through the worktree command.",
+      "reads": [],
+      "writes": [],
+      "io_contracts": {
+        "consumes": [],
+        "produces": [
+          {
+            "contract": "workspace",
+            "fields": [
+              {
+                "path": "/unpushed_commits",
+                "types": [
+                  "array"
+                ],
+                "required": true
+              },
+              {
+                "path": "/hub_branch_on_hub",
+                "types": [
+                  "boolean"
+                ],
+                "required": true
+              },
+              {
+                "path": "/pr_number",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/work_on_main",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "workspace",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Output: the fast-lane workspace holding two commits never pushed and no pull request (ws-03)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/Workspace/records/2"
+            },
+            "value": {
+              "unpushed_commits": [
+                "9cdcf683c60c7107f0651da944a111b02770d1f0",
+                "bcf8be5240194eba721d7144abb0d712342238b3"
+              ],
+              "hub_branch_on_hub": false,
+              "pr_number": null,
+              "work_on_main": "not-merged"
+            }
+          }
+        ]
+      },
+      "consumes": [],
+      "produces": [
+        "workspace/unpushed_commits: array (required)",
+        "workspace/hub_branch_on_hub: boolean (required)",
+        "workspace/pr_number: integer|null (required)",
+        "workspace/work_on_main: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    },
+    {
+      "id": "worktree-programs-running",
+      "from": "worktree-clear",
+      "condition": "The check finds programs working inside the workspace",
+      "label": "Programs inside: named, never stopped",
+      "outcome_kind": "exit",
+      "actor_kind": "deterministic",
+      "agent": "worktree command run as code",
+      "description": "The worktree command names the programs working inside the workspace and stops, killing no program and deleting no log, so the person can stop them and ask again.",
+      "reads": [
+        "MakerAnswer"
+      ],
+      "writes": [
+        "ClearingVerdict"
+      ],
+      "io_contracts": {
+        "consumes": [
+          {
+            "contract": "check_answer",
+            "fields": [
+              {
+                "path": "/holders",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              },
+              {
+                "path": "/would_refuse",
+                "types": [
+                  "array"
+                ],
+                "required": false
+              }
+            ]
+          }
+        ],
+        "produces": [
+          {
+            "contract": "clearing_verdict",
+            "fields": [
+              {
+                "path": "/clearer",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/outcome",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/kept_reason",
+                "types": [
+                  "null",
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/holders_found",
+                "types": [
+                  "integer",
+                  "null"
+                ],
+                "required": true
+              },
+              {
+                "path": "/hub_branch_action",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              },
+              {
+                "path": "/decided_by",
+                "types": [
+                  "string"
+                ],
+                "required": true
+              }
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "contract": "check_answer",
+            "mode": "projection",
+            "origin": "observed",
+            "label": "Input: a check naming node and pytest working inside; this record is finalize's check of the search-suggestions ticket, the same answer the worktree command reads (target design record)",
+            "source": {
+              "path": "docs/product-truth/mock-data/leafcutter/workspaces.mock.json",
+              "pointer": "/entities/MakerAnswer/records/29/answer"
+            },
+            "value": {
+              "holders": [
+                {
+                  "pid": 48211,
+                  "name": "node"
+                },
+                {
+                  "pid": 48230,
+                  "name": "pytest"
+                }
+              ],
+              "would_refuse": [
+                "PROCESS_HOLDS_FILES"
+              ]
+            }
+          },
+          {
+            "contract": "clearing_verdict",
+            "mode": "projection",
+            "origin": "illustrative",
+            "label": "Output, illustrative only: the dataset's verdict for this check is finalize's (cv-19); the worktree command records the same decision under its own name",
+            "value": {
+              "clearer": "worktree",
+              "outcome": "try_later",
+              "kept_reason": "programs-hold-files",
+              "holders_found": 2,
+              "hub_branch_action": "none",
+              "decided_by": "code"
+            }
+          }
+        ]
+      },
+      "consumes": [
+        "check_answer/holders: array (optional)",
+        "check_answer/would_refuse: array (optional)"
+      ],
+      "produces": [
+        "clearing_verdict/clearer: string (required)",
+        "clearing_verdict/outcome: string (required)",
+        "clearing_verdict/kept_reason: null|string (required)",
+        "clearing_verdict/holders_found: integer|null (required)",
+        "clearing_verdict/hub_branch_action: string (required)",
+        "clearing_verdict/decided_by: string (required)"
+      ],
+      "impl_asof": "2026-12-22",
+      "impl_status": "not_started"
+    }
+  ],
+  "acceptance_scenarios": [
+    {
+      "for": "plan-start",
+      "given": "a person runs plan-feature in project shop with the request 'gift wrapping at checkout' and no workspace of kind ac named gift-wrapping-at-checkout exists",
+      "when": "plan-feature starts, before its first agent runs",
+      "then": "it sends exactly one ensure request of kind ac named gift-wrapping-at-checkout through the lifecycle step create and works in /home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout, whose record holds work_id gift-wrapping-at-checkout and made_by plan-feature; the name never comes from the component name or the fallback ac-authoring, and a second run with the same topic gets the same workspace back re-readied, not a second one"
+    },
+    {
+      "for": "record-created-ids",
+      "given": "a quick-fix run working in feature/quick-fix-refund-totals creates criterion PAY-118, and a plan-feature run working in ac/gift-wrapping-at-checkout creates CART-300, CART-300a and CART-300b",
+      "when": "each id is created",
+      "then": "each run sends one record request per id through the lifecycle step record-ids right after creating it, so the record of feature/quick-fix-refund-totals lists PAY-118 and the record of ac/gift-wrapping-at-checkout lists CART-300, CART-300a and CART-300b; each answer is ok with id_action added (already_recorded when the same id is sent again) and the full list; an id another workspace already records is refused AMBIGUOUS_LINE naming both workspaces and nothing is recorded; a build-feature or fast-lane run, which creates no criterion, sends no record request"
+    },
+    {
+      "for": "plan-end",
+      "given": "plan-feature for the topic gift wrapping at checkout opened pull request 431 from ac/gift-wrapping-at-checkout, and another plan-feature run halted on a rule check",
+      "when": "each run ends, with status ok or with a halt",
+      "then": "neither run sends a remove, check or any other maker request after its last commit, both workspaces stay ready, and each run's result names its workspace path; the workspace of pull request 431 is cleared only later, by the clean-up pass after that pull request has merged"
+    },
+    {
+      "for": "plan-paused",
+      "given": "plan-feature run for gift wrapping at checkout ended paused_awaiting_input at a person gate, its workspace ac/gift-wrapping-at-checkout holding uncommitted drafts",
+      "when": "the person answers and the run is resumed",
+      "then": "the resume sends one locate request of kind ac named gift-wrapping-at-checkout through the lifecycle step locate, never an ensure, and continues in /home/dev/projects/shop-worktrees/ac/gift-wrapping-at-checkout with the drafts intact; a clean-up pass that ran while the run was paused kept the workspace because the maker's check listed the paused run and a pause record counts as work in progress, so the workspace is kept with kept_reason paused-run even when it holds no commit and no changed file and has been idle seven days or more"
+    },
+    {
+      "for": "build-start",
+      "given": "epic folder EPIC-CheckoutRetry and ticket file TICKET-20261221-CartBadgeCount.md in project shop, with no workspace for either",
+      "when": "build-feature and build-epic each start on the epic, and build-feature and build-ticket each start on the ticket",
+      "then": "both epic runs send an ensure request of kind epic named EPIC-CheckoutRetry and work in the same epic/checkout-retry at /home/dev/projects/shop-worktrees/epic/checkout-retry with work_id EPIC-CheckoutRetry; both ticket runs send kind ticket named TICKET-20261221-CartBadgeCount and work in the same ticket/ticket-20261221-cart-badge-count; no workflow lower-cases, strips a prefix, cuts a length or keeps the .md extension itself, so build-epic never makes epic/epic-checkoutretry and build-feature never makes a slug ending in .md; the workspace's own record names the workflow that asked for it (made_by build-epic for EPIC-StoreCredit in epic/store-credit, made_by build-ticket for TICKET-20261221-ReturnLabels in ticket/ticket-20261221-return-labels), and every request names its caller as build-feature, build-epic or build-ticket"
+    },
+    {
+      "for": "build-end",
+      "given": "build-feature finished EPIC-CheckoutRetry with pull request 482 open, and a build-ticket run for TICKET-20261218-CouponStacking halted on a failing gate",
+      "when": "each run returns, with success or blocked",
+      "then": "neither run sends a remove or check request, both workspaces stay ready, and each result names its workspace path and tells the person that finalize, run with the epic or ticket id, ends the workspace; if pull request 482 is merged on GitHub without finalize, the next clean-up pass clears epic/checkout-retry"
+    },
+    {
+      "for": "quickfix-start",
+      "given": "a person starts quick-fix for the target file src/payments/refund_totals.py while the session sits in a usable checkout on branch feature/cart-tweaks",
+      "when": "quick-fix starts",
+      "then": "it sends one ensure request of kind feature carrying only the target file src/payments/refund_totals.py, builds no folder name itself, and the maker's quick-fix rule names the workspace quick-fix-refund-totals, so quick-fix works in /home/dev/projects/shop-worktrees/feature/quick-fix-refund-totals with made_by quick-fix and work_id src/payments/refund_totals.py; it makes no commit in the feature/cart-tweaks checkout, its final message says self-isolated, and the in-place mode is retired, so there is nothing to choose"
+    },
+    {
+      "for": "quickfix-end",
+      "given": "quick-fix for refund totals recorded PAY-118 and opened pull request 486, which was later rebase-merged",
+      "when": "the run returns ok",
+      "then": "it sends no remove or check request and its result names /home/dev/projects/shop-worktrees/feature/quick-fix-refund-totals; afterwards finalize run with PAY-118 finds that workspace through the lifecycle branch locate-by-id, and without finalize the clean-up pass clears it once the merge of pull request 486 is proven"
+    },
+    {
+      "for": "quickfix-escalated",
+      "given": "the quick-fix fix for refund totals breaks two neighbouring tests and the run halts telling the person to escalate to build-feature, with the fix still applied and uncommitted",
+      "when": "the clean-up pass checks feature/quick-fix-refund-totals at the next session start and at every later one",
+      "then": "each pass keeps the workspace because the changed file is unsent work, asks nobody and never clears it however long it stays idle; it goes only when a person clears it through the worktree command and confirms discarding the file, and the later build-feature run works in its own ticket workspace"
+    },
+    {
+      "for": "fastlane-start",
+      "given": "no workspace exists for criterion CART-214a in project shop",
+      "when": "the fast lane starts for CART-214a, and later starts for CART-214a again",
+      "then": "both runs send an ensure request with caller fast-lane-ship, of kind fastlane named CART-214a, exactly as the criterion id is written, and both work in fastlane/cart-214a at /home/dev/projects/shop-worktrees/fastlane/cart-214a with work_id CART-214a; the second run gets that workspace back re-readied, and the workflow itself never lower-cases or rewrites the id"
+    },
+    {
+      "for": "fastlane-end",
+      "given": "the fast lane for CART-214a committed its work and the pull-request agent opened a pull request from fastlane/cart-214a",
+      "when": "the run returns ok",
+      "then": "it sends no remove or check request and the workspace stays ready; while the pull request is open every clean-up pass keeps it with kept_reason holds-work-not-merged, and the first pass after the merge is proven clears it and deletes its GitHub branch"
+    },
+    {
+      "for": "fastlane-pr-failed",
+      "given": "the fast lane for CART-214a made commits 9cdcf683 and bcf8be52 but the pull-request agent failed, so nothing was pushed",
+      "when": "the run ends",
+      "then": "it reports that the branch fastlane/cart-214a is ready and the pull request must be opened by hand, and sends no remove; every clean-up pass keeps the workspace because both commits are unsent, and only a person clearing it through the worktree command and confirming the discard of both commits removes it, with no GitHub branch deleted because none was pushed"
+    },
+    {
+      "for": "finalize-find",
+      "given": "build-feature worked on EPIC-CheckoutRetry in epic/checkout-retry, and quick-fix recorded PAY-118 on feature/quick-fix-refund-totals",
+      "when": "finalize is run with EPIC-CheckoutRetry, and separately with PAY-118",
+      "then": "the first run's first maker request is locate of kind epic named EPIC-CheckoutRetry and it works in /home/dev/projects/shop-worktrees/epic/checkout-retry; the second run's is locate by the id PAY-118 and it works in /home/dev/projects/shop-worktrees/feature/quick-fix-refund-totals; neither run ever sends an ensure, so no feature/epic-checkoutretry workspace is made; a locate answering NOT_FOUND, INCOMPLETE or HALF_CLEARED is handled as the lifecycle's locate branches say"
+    },
+    {
+      "for": "finalize-clear",
+      "given": "finalize for TICKET-20261210-FreeShippingBanner found ticket/ticket-20261210-free-shipping-banner, and pull request 466 is merged by fast-forward with nothing unsent and no program inside",
+      "when": "finalize reaches its end",
+      "then": "it sends the workspace through the lifecycle steps prove-safe, decide-clearing, clear and report-outcome, recording verdict clear_automatically with maker answers ma-41 and ma-07, hub_branch_action delete and decided_by code; it then runs the clean-up pass exactly once; its clearing is done by code, never by an agent asked in free text to remove the worktree"
+    },
+    {
+      "for": "session-pass",
+      "given": "at session start on 2026-12-21 at 06:00 project shop holds ac/gift-wrapping-at-checkout with pull request 431 merged and nothing unsent, ac/saved-searches empty and idle 8 days, and ticket/ticket-20261204-tax-rounding with closed unmerged pull request 471, idle 14 days",
+      "when": "the session starts",
+      "then": "the session-start hook starts the clean-up pass in the background and the session goes on without waiting for it; the pass runs once through the lifecycle step landed-pass, clears ac/gift-wrapping-at-checkout with hub_branch_action delete, clears ac/saved-searches with hub_branch_action keep, keeps ticket/ticket-20261204-tax-rounding with kept_reason holds-work-not-merged, never clears a workspace whose check lists a paused run, asks nobody anything and records decided_by code on every verdict; it then shows the person a short list naming ticket/ticket-20261204-tax-rounding as a workspace only a person can clear"
+    },
+    {
+      "for": "worktree-clear",
+      "given": "workspace epic/gift-cards for EPIC-GiftCards has no pull request and holds three changed files src/giftcards/redeem.py, tests/test_redeem.py and notes/redeem-edge-cases.md",
+      "when": "a person asks the worktree command to clear EPIC-GiftCards",
+      "then": "the command, as code, sends check of kind epic named EPIC-GiftCards through the lifecycle step prove-safe and records verdict ask_person with safe_to_clear false, merge_confirmed false and decided_by code; before that verdict it sends no remove, stops no program, deletes no log file and touches no GitHub branch, and no agent is dispatched to decide or to run close-worktree's phases"
+    },
+    {
+      "for": "worktree-show",
+      "given": "the worktree command's verdict for epic/gift-cards is ask_person, built from check ma-32, and for ticket/ticket-20261204-tax-rounding a person already confirmed clearing and the remove answered ok with hub_branch kept",
+      "when": "the command shows its result",
+      "then": "for epic/gift-cards the person sees exactly one question, gate clear-workspace with reasons not-merged and unsent-work, naming src/giftcards/redeem.py, tests/test_redeem.py and notes/redeem-edge-cases.md and saying they are deleted for good, and nothing is cleared until a person answers it through the lifecycle step ask-person; for ticket/ticket-20261204-tax-rounding the person sees one line saying the workspace was cleared and its GitHub branch kept, copied from the maker's answer; a workspace cleared automatically shows one line and no question"
+    },
+    {
+      "for": "worktree-programs-running",
+      "given": "ticket/ticket-20261219-search-suggestions is merged and proven with nothing unsent, but node 48211 and pytest 48230 are running inside it",
+      "when": "a person asks the worktree command to clear TICKET-20261219-SearchSuggestions",
+      "then": "the command records try_later with kept_reason programs-hold-files, holders_found 2 and hub_branch_action none, shows one line naming node 48211 and pytest 48230 and saying to stop them and ask again, sends no remove, stops no program, deletes no log file and does not touch the GitHub branch"
+    },
+    {
+      "for": "close-worktree-calls",
+      "given": "ticket/ticket-20261204-tax-rounding holds the commits of closed, unmerged pull request 471 on its GitHub branch, and a test worker is running inside epic/promo-banners",
+      "when": "a person runs close-worktree for each of them",
+      "then": "close-worktree with a work name behaves exactly as the worktree command's clear with the same name, so each request goes through the worktree-clear step and nothing else, and every maker request carries caller worktree: for the tax-rounding ticket the person is asked the one question and, after confirming, the only remove sent carries no branch deletion, so the commits stay on GitHub; for promo-banners the worker is named, not killed; close-worktree itself runs no process sweep, deletes no log file, merges nothing and never runs a GitHub branch deletion"
+    },
+    {
+      "for": "ship-calls",
+      "given": "a person runs ship in workspace feature/quick-fix-refund-totals, chooses to create a pull request, and pull request 486 opens but is not merged yet",
+      "when": "ship finishes",
+      "then": "it pushes the branch and opens pull request 486, sends no remove or check request, deletes no local or GitHub branch, and tells the person the workspace stays until the merge and that the clean-up pass clears it once the merge of pull request 486 is proven; had the person chosen the direct merge into main instead, ship would merge, again send no remove, and the next clean-up pass would prove the merge because the workspace's own head is reachable from main, then clear it without asking when nothing is unsent; a person who wants it gone sooner uses the worktree command"
+    }
+  ],
+  "provenance": [
+    {
+      "action": "authored",
+      "by": "flow-author (workspace lifecycle redesign)",
+      "date": "2026-12-22",
+      "note": "Created, not extended: deliver-a-feature is a built L0 journey of one plan-build-finalize path and has no place for quick-fix, the fast lane, the legacy build workflows or the interactive commands; define-a-feature covers product-truth authoring, not workspaces; workspace-lifecycle is the committed mechanism and its own provenance assigns the per-workflow embedding to other flows. This flow is that embedding for every workflow at once, because quick-fix, the fast lane, build-epic, build-ticket and the interactive commands have no flow of their own. It restates no lifecycle step: each node names the lifecycle steps it goes through in its agent field and scenario."
+    },
+    {
+      "action": "authored",
+      "by": "flow-author (workspace lifecycle redesign)",
+      "date": "2026-12-22",
+      "note": "Defects mapped to nodes. KI-BO-20261221-workspaces-accumulate-because-no-workflow-clears-them: plan-end, build-end, quickfix-end, fastlane-end and ship-calls give every workspace a defined end, finalize-clear and session-pass clear them, quickfix-escalated and fastlane-pr-failed say who ends a workspace that holds unmerged work. KI-BO-20261221-one-piece-of-work-gets-several-workspace-names: plan-start, build-start, quickfix-start and fastlane-start name the work from the request only, record-created-ids records new criterion ids, finalize-find finds by name or recorded id and never ensures. KI-BO-20261221-close-worktree-bypasses-the-maker-safeguards: worktree-clear, worktree-show and worktree-programs-running put every interactive clearing on the lifecycle path, close-worktree-calls removes the sweep and the hand deletion of the GitHub branch. Grounded in the user's decisions D1, D2 and D4 of 2026-12-21, the 7-day empty rule, and the pass running at session start and at the end of every finalize run. Finalize's own steps belong to finalize-feature v2. implements left empty for the business-analyst; impl_status and the derived index maps are left to the generator, which this author did not run because finalize-feature was being rewritten concurrently."
+    },
+    {
+      "action": "extended",
+      "by": "flow-author (review-gate decisions on the workspace product truth)",
+      "date": "2026-12-22",
+      "note": "Same uncommitted version 1, amended in place to the review-gate decisions; no step or branch added or removed. D3: close-worktree-calls is an alias of the worktree command's clear (its hand-over gap removed); ship-calls only pushes and opens the pull request or merges straight into main and never clears, its workspace provable by the second proof form; quickfix-start always makes its own workspace and the in-place mode is retired. D5: plan-paused reads paused_runs from the check and its gap on the pause record is removed; session-pass never clears a paused run's workspace. D9: build-start shows ws-20 (build-epic) and ws-21 (build-ticket) and fastlane-start shows caller fast-lane-ship; both gaps removed. D10: session-pass is started in the background by the session-start hook and ends with a short list; its gap now covers only the hook hand-over and the list's shape, as no such hook exists yet. D11: quick-fix passes only its target file and the maker names the workspace (ws-18 work_id src/payments/refund_totals.py); the naming gap is removed. D12: record-created-ids uses the new record_answer contract instead of its gap."
+    }
+  ],
+  "contract_definitions": {
+    "maker_exchange": {
+      "schema": "docs/product-truth/schemas/workspace-maker-exchange.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: one maker command line and its answer, transcribed from the workspaces dataset entity MakerAnswer (v3). Its caller list names build-feature, build-epic, build-ticket and fast-lane-ship since the review gate of 2026-12-22."
+    },
+    "workspace": {
+      "schema": "docs/product-truth/schemas/workspace-record.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the workspace's own record, transcribed from the dataset entity Workspace (v3); work_id and recorded_ids are PROPOSED. Its made_by list names build-feature, build-epic, build-ticket, plan-feature, fast-lane-ship and quick-fix since the review gate of 2026-12-22."
+    },
+    "record_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-record-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the PROPOSED record verb's answer decided at the review gate of 2026-12-22; the dataset holds no record answer and no code emits it."
+    },
+    "locate_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-locate-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the maker's locate answer transcribed from the dataset; the id lookup and matched_id are PROPOSED."
+    },
+    "list_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-list-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the maker's list answer transcribed from the dataset; no automatic parity with the code."
+    },
+    "check_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-check-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the PROPOSED read-only check verb transcribed from the dataset's target records; no code emits it. Its paused_runs list and the second proof form were decided at the review gate of 2026-12-22."
+    },
+    "remove_answer": {
+      "schema": "docs/product-truth/schemas/workspace-maker-remove-answer.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the maker's remove answer transcribed from the dataset; hub_branch is PROPOSED."
+    },
+    "clearing_verdict": {
+      "schema": "docs/product-truth/schemas/workspace-clearing-verdict.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the PROPOSED code verdict transcribed from the dataset entity ClearingVerdict (v2); no clearer writes it today."
+    },
+    "person_gate": {
+      "schema": "docs/product-truth/schemas/workspace-person-gate.schema.json",
+      "authority": "illustrative_design",
+      "note": "Reused from leafcutter/workspace-lifecycle: the PROPOSED clearing question and answer transcribed from the dataset entity PersonGate (v2)."
+    }
+  },
+  "impl_summary": {
+    "done": 0,
+    "in_progress": 0,
+    "not_started": 20,
+    "total": 20,
+    "asof": "2026-12-22"
+  }
+}

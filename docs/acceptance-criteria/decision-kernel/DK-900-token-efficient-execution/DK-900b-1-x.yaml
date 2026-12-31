@@ -1,0 +1,249 @@
+id: DK-900b-1-x
+title: A build run does not start when a folder would hold more files than the commit allows
+component: decision-kernel
+components:
+  - decision_kernel
+  - build_orchestration
+level: L3
+status: active
+req_status: draft
+work_status: done
+readiness: approved
+priority: high
+roadmap_phase: phase_langgraph_migration
+criteria: |
+  Given a requirement whose build adds files to the project,
+  When a build run for it is started,
+  Then the folder check the commit makes judges the project with these new files, before the first model call and by its own counting, exceptions and limit,
+  And a folder it would refuse refuses the start, whether a test or a code file is the one too many, and nothing is claimed, written or staged,
+  And the refusal names the folder, how many files it would hold, the limit and the way out, another folder in the test design or the declared files,
+  And a test folder of the design for which no file name is known yet counts one new file,
+  And files that already exist, files the check does not count and folders that were too full before refuse no start,
+  And an install without the folder check, or a check that gives no verdict, starts no build run.
+depends_on:
+  - DK-900b-1-ix
+doc_links:
+  - path: docs/known-issues/build-orchestration/open-high-ki-bo-20261222-fast-lane-tests-land-in-a-folder-at-the-density-cap.md
+    relationship: related
+    status: exists
+    relevance: The same cause in the fast lane, and the planning side that names full folders; this record solves neither of the two.
+  - path: docs/how-to/answer-or-cancel-a-waiting-run.md
+    relationship: related
+    status: exists
+    relevance: What a person does with a build run; no page lists the refusals of a start, so none is changed.
+assigned_agent: python-coder
+estimated_complexity: S
+declared_files:
+  - path: kernel/graphs/build_run/preflight.py
+    state: existing
+  - path: kernel/graphs/build_run/scripts.py
+    state: existing
+  - path: kernel/graphs/build_run/tree.py
+    state: existing
+  - path: tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py
+    state: to_be_created
+  - path: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_answers.py
+    state: existing
+  - path: tests/kernel/integration/build_run/_support.py
+    state: existing
+it_requirements:
+  - 'Files to change, all in kernel/graphs/build_run/: preflight.py (about 50 lines), tree.py (about 20) and scripts.py (about 10). Make
+    no new module and no new state key. Declared only to be read, leave them out of the coder''s answer: every file below tests/.'
+  - 'The rule stays in the commit''s check and is not copied: templates/scripts/commit_guardian/check_folder_density.py compares HEAD with
+    the git index and is not changed. It is given a private index: HEAD plus the new files, still empty. The index is named by the
+    environment variable GIT_INDEX_FILE, as templates/scripts/commit_changes.py does for a commit.'
+  - 'scripts.py: DENSITY = "scripts/commit_guardian/check_folder_density.py", also added to NEEDED, so an install without it is refused as
+    install_incomplete. call() gets the keyword variables: Mapping[str, str] | None = None and passes {**os.environ, **(variables or {})}
+    as env in both of its branches (runtime.run_code_step has the parameter env).'
+  - 'tree.py: git_result() and git() get the keyword index: Path | None = None; with it git runs with GIT_INDEX_FILE set to that path.
+    New function index_with(workspace, index, names): make the parent folder of index, "read-tree HEAD", then for each name
+    "update-index --add --cacheinfo 100644,<empty>,<name>", all with index=index; <empty> is the answer of "hash-object --stdin", which
+    gets no input here.'
+  - 'preflight.py, which files are new: every declared file HEAD lacks (tree.tracked), and every test file that the description of a
+    test_spec entry names inside the target_dir of that entry and HEAD lacks (paths found by a regular expression, kept when
+    build_paths.is_new_test_file(path, designed_folders([entry])) is true; a full stop after a path does not belong to it). Then, for each
+    folder of build_case.designed_folders(test_spec) in which neither a declared nor a new test file lies, one stand-in name, for example
+    <folder>test_of_this_build.py, because the test writer picks the name later. Do not use to_be_created of a test_spec entry: it
+    speaks of the code file.'
+  - 'preflight.py, the check: a function called in check() right after _clean, before "if page". No new file: return without a call.
+    Otherwise tree.index_with(workspace, env.work("preflight-index"), new) and scripts.call(env, _NODE, scripts.DENSITY, [],
+    cwd=workspace, variables={"GIT_INDEX_FILE": <that path>}). Exit code 0 is a pass, also with a warning about a folder that was too
+    full before. Otherwise read each refused folder from the output, two lines: "FOLDER TOO DENSE: <folder>/" and "Non-markdown files:
+    <count> (limit: <limit>)".'
+  - 'The refusals, both with _refuse: code folder_full, its text holds for each folder "<folder>/ would hold <count> files (limit
+    <limit>)" and then "Name another folder, such as a new one below it, in the test design (target_dir) or the declared files"; and,
+    when the exit code is not 0 but no folder was read, code folders_not_checked with scripts.said(done).'
+  - 'Add a DECISION HISTORY entry to each of the three files, one sentence to the module docstring of preflight.py and
+    "# criterion: DK-900b-1-x" below the other criterion lines there.'
+  - 'No existing test has to be changed. Start the run when DK-900b-1-ix is on main: both change the NEEDED line, the constants above it
+    and the end of the history in scripts.py. No other line is touched by both.'
+test_intent:
+  - clause: a folder it would refuse refuses the start, whether a test or a code file is the one too many, and nothing is claimed, written or staged
+    needs_test: true
+    reason: In four of 17 build runs the models were paid for files the commit could not take.
+  - clause: a test folder of the design for which no file name is known yet counts one new file
+    needs_test: true
+    reason: In three of the four runs the requirement named only the folder; without this rule they would start again.
+  - clause: files that already exist, files the check does not count and folders that were too full before refuse no start
+    needs_test: true
+    reason: A start refused for no reason keeps a person from building at all.
+  - clause: the folder check the commit makes judges the project with these new files, before the first model call and by its own counting, exceptions and limit
+    needs_test: true
+    reason: A second set of rules would refuse what the commit takes, or let through what it refuses.
+  - clause: an install without the folder check, or a check that gives no verdict, starts no build run
+    needs_test: true
+    reason: Taken for a pass, the run would end at the commit as before.
+delivers_to: null
+expects_from: null
+origin_agent: smart-bug-resolver
+created: '2026-12-30'
+amended_by:
+- action: approved
+  agent: approve_acs
+  date: '2026-12-30'
+- reason: 'The exact replacement for one must_catch name is declared (ADR-082): the prepared one changed nothing, because
+    the folder check prints PRE-EXISTING DENSITY, not FOLDER TOO DENSE, when it passes. No criterion, test or name changed.'
+  date: '2026-12-31'
+  by: orchestrator
+superseded_by: null
+covered_by: []
+implemented_by: []
+change_target: code
+risk_surface: cost
+notes: |
+  Seen in gr-build-05292260, -22004979, -75970005 and -81779219: in each the new test file is the 16th in its folder (limit 15), in
+  -22004979 in two folders. No code file and no changelog entry (.md is not counted) was one too many. The rule above, tried on the
+  commits all 18 recorded build runs started from, refuses exactly these four. In -81779219 only the name in the test design tells it, because
+  the requirement also declares an existing test file of that folder.
+  Why the start and not the planning: folders fill up between planning and build. When the four test designs were written, a check
+  there would have stopped two (-75970005, -81779219); the other two folders held 14, and 13 and 7 files.
+  Follow-up, not part of this record: the pre-pass of the test designer (scripts/ac_store/design_prepass.py, named_test_dirs) names test
+  folders without saying how full they are, so full ones are designed again and again.
+  Known limit: the test writer may write more than one file into a folder, or choose other names; what goes beyond the plan is still
+  found only by the commit.
+  Known limit: a project that switched the folder hook off is still judged by it here; its limit can be raised in commit_guardian.json.
+test_spec:
+  - name: test_a_start_that_would_overfill_a_folder_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: reachability
+    description: 'New file tests/kernel/integration/build_run/producers/test_dk_900b_1_x_folder_limit.py, used by all entries, pytestmark =
+      pytest.mark.shared_layout_reader. The workspace of _support.make_project holds one file in scripts/ and one, test_existing.py, in
+      unit_tests/. Helper _fill(folder, number): number - 1 small .py files, so that the folder holds number. Helper _start(install, base,
+      patch, files, changes=None): patch.delenv of LEAFCUTTER_KERNEL_RUN_ROOT (raising=False), project = sup.make_project(install, base,
+      changes=changes), sup._put each file below project.workspace, sup.git add -A, commit -q -m, update-ref refs/remotes/origin/main HEAD,
+      sup.scenario(project, patch), return (project, sup.start(project)). Helper _refused(project, outcome, code): assert outcome.status is
+      failed first, then failure.node start and failure.code, project.calls empty, git status --porcelain empty; return failure.remedy.
+      Parametrized: ("scripts", declared_files of _answers.SOURCE_PATH existing and scripts/y.py to_be_created);
+      ("unit_tests", declared_files of SOURCE_PATH and the existing test_existing.py, and each entry of _answers.RECORD["test_spec"], read
+      into a variable typed Any for the type check, with a description "New file " + _answers.TEST_PATH + ". Like" and the path of test_existing.py). Each with _fill(folder, 15). Assert
+      _refused(..., "folder_full") holds "<folder>/ would hold 16 files (limit 15)" and "Name another folder".'
+    proves_clause: a folder it would refuse refuses the start, whether a test or a code file is the one too many, and nothing is claimed, written or staged
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - count only the test files and not the declared code files
+      - leave out the new test file the design names
+  - name: test_a_test_folder_without_a_file_name_counts_one_new_file
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: criterion
+    description: 'Same file. The requirement as it is in _answers.RECORD: its test design names unit_tests/ and no file. _fill("unit_tests",
+      15), no changes. Assert _refused(..., "folder_full") holds "unit_tests/ would hold 16 files (limit 15)".'
+    proves_clause: a test folder of the design for which no file name is known yet counts one new file
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - count no test file whose name is still open
+  - name: test_a_start_the_commit_would_take_is_not_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: boundary
+    description: 'Same file, parametrized: unit_tests filled to 14; the same plus unit_tests/__init__.py and two .md files there; filled to
+      16; filled to 15 with the existing test_existing.py declared and no description. Assert: status waiting_host. This test is green
+      before the change too; it guards against a start refused for no reason.'
+    proves_clause: files that already exist, files the check does not count and folders that were too full before refuse no start
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - count one more test file in every designed folder
+      - take the warning about a folder that was too full before for a refusal
+    declared_replacements:
+      take the warning about a folder that was too full before for a refusal:
+        - path: kernel/graphs/build_run/preflight.py
+          old: |2-
+                if done.exit_code == 0:
+                    return
+          new: |2-
+                if done.exit_code == 0 and "PRE-EXISTING DENSITY" not in done.stdout:
+                    return
+  - name: test_the_limit_is_the_one_of_the_commit_check
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: discrimination
+    description: 'Same file. Context manager _other(path, text) changes one file of the shared install (None: unlink) and writes the old bytes
+      back in a finally block. install/scripts/commit_guardian/commit_guardian.json with folder_density.max_files_per_folder 3, unit_tests
+      filled to 3. Assert _refused(..., "folder_full") holds "unit_tests/ would hold 4 files (limit 3)".'
+    proves_clause: the folder check the commit makes judges the project with these new files, before the first model call and by its own counting, exceptions and limit
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - judge the folders by a fixed limit of 15
+  - name: test_a_start_without_an_answer_of_the_check_is_refused
+    target_dir: tests/kernel/integration/build_run/producers/
+    framework: pytest
+    type: integration
+    angle: failure
+    description: 'Same file, with _other, both in install/scripts/commit_guardian/: commit_guardian.json with the text "{" gives code
+      folders_not_checked; check_folder_density.py taken away gives install_incomplete. files {"notes.txt": "x\n"}. Assert: the remedy of
+      _refused holds the name of the file.'
+    proves_clause: an install without the folder check, or a check that gives no verdict, starts no build run
+    code_file: kernel/graphs/build_run/preflight.py
+    to_be_created: true
+    convention_test_file: tests/kernel/integration/build_run/test_dk_900b_1_start.py
+    must_catch:
+      - take a folder check without a verdict for a pass
+      - leave the folder check out of the scripts an install must hold
+test_design_authorship:
+  step: test-designer
+  date: '2026-12-30'
+test_design_opened_files:
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/scripts.py
+  - kernel/graphs/build_run/tree.py
+  - tests/kernel/integration/build_run/_answers.py
+  - tests/kernel/integration/build_run/_support.py
+  - tests/kernel/integration/build_run/test_dk_900b_1_start.py
+file_findings:
+  - file: kernel/graphs/build_run/preflight.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Already refuses, before anything is claimed or paid for, a build that could not finish.
+    decision: null
+  - file: kernel/graphs/build_run/scripts.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: Names the install scripts a run calls and runs them; the environment is not passed on yet.
+    decision: null
+  - file: kernel/graphs/build_run/tree.py
+    verdict: consistent
+    line_range: null
+    found_in: null
+    reason: The one place that runs git in the workspace; it has no way to name another index yet.
+    decision: null
+file_findings_opened_files:
+  - kernel/graphs/build_run/preflight.py
+  - kernel/graphs/build_run/scripts.py
+  - kernel/graphs/build_run/tree.py

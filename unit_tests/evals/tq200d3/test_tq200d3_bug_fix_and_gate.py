@@ -1,8 +1,9 @@
 """
 MODULE: unit_tests/evals/tq200d3/test_tq200d3_bug_fix_and_gate
 GOAL: RED tests for TQ-200d-3 on the "bug fix" and "gate" rows of the test-designer eval set: the
-    guarding test entry must name "revert the fix" plus a wrong version naming the retry_due
-    condition (bug fix), or one wrong version per condition plus "the gate always allows" (gate).
+    guarding test entries of one clause must name between them "revert the fix" plus a wrong version
+    naming the retry_due condition (bug fix), or one wrong version per condition plus "the gate always
+    allows" (gate); one entry may name all.
 Target: scripts/evals/produced_tests_scoring.py (the designer kinds it registers),
     scripts/evals/designer_eval/, scripts/evals/sets/test-designer.jsonl
 """
@@ -44,16 +45,48 @@ def test_bug_fix_row_requires_revert_and_a_condition_naming_version(tmp_path, ho
 
 def test_bug_fix_row_fails_when_the_two_wrong_versions_sit_in_different_entries(tmp_path):
     # covers: TQ-200d-3
+    # covers: TQ-500f-2-iv
     # angle: discrimination
-    # The criterion says the guarding test ENTRY names both, so a union over entries is a wrong version of the scorer.
+    # Entries of DIFFERENT clauses do not add up; entries of one clause do (next test).
     row = h.real_row("bug")
 
     def split(data: dict) -> None:
         h.guard_of(data)["must_catch"] = [h.REVERT]
-        h.extra_entry(data, angle="discrimination", must_catch=[h.DROP_RETRY])
+        h.extra_entry(data, angle="discrimination", must_catch=[h.DROP_RETRY], proves_clause="another clause")
 
     out = h.with_record("bug", tmp_path, split)
     h.expect_fails(row, tmp_path, out, h.only(h.K_WRONG, "wrong version"))
+
+
+@pytest.mark.parametrize("key", ["bug", "gate"])
+def test_row_passes_when_one_clause_spreads_the_wrong_versions_over_entries(tmp_path, key):
+    # covers: TQ-200d-3
+    # covers: TQ-500f-2-iv
+    # angle: boundary
+    row = h.real_row(key)
+    names = [h.REVERT, h.DROP_RETRY] if key == "bug" else [h.ALWAYS, h.DROP_WINDOW, h.DROP_LIMIT]
+
+    def spread(data: dict) -> None:
+        h.guard_of(data)["must_catch"] = names[:1]
+        for name in names[1:]:
+            h.extra_entry(data, angle="discrimination", must_catch=[name])
+
+    h.expect_passes(row, tmp_path, h.with_record(key, tmp_path, spread))
+
+
+def test_gate_row_fails_when_a_spread_design_misses_one_name(tmp_path):
+    # covers: TQ-200d-3
+    # covers: TQ-500f-2-iv
+    # angle: discrimination
+    # The repeated window name must not stand in for the missing position-limit one.
+    row = h.real_row("gate")
+
+    def spread(data: dict) -> None:
+        h.guard_of(data)["must_catch"] = [h.ALWAYS, h.DROP_WINDOW]
+        h.extra_entry(data, angle="discrimination", must_catch=[h.DROP_WINDOW])
+
+    out = h.with_record("gate", tmp_path, spread)
+    h.expect_fails(row, tmp_path, out, h.only(h.K_WRONG, "wrong version", "position limit"))
 
 
 def test_bug_fix_condition_named_only_outside_must_catch_does_not_count(tmp_path):
@@ -152,12 +185,14 @@ def test_gate_row_requires_one_wrong_version_per_condition(tmp_path, how):
 
 def test_gate_row_fails_when_the_wrong_versions_sit_in_different_entries(tmp_path):
     # covers: TQ-200d-3
+    # covers: TQ-500f-2-iv
     # angle: discrimination
+    # Different clauses do not add up.
     row = h.real_row("gate")
 
     def split(data: dict) -> None:
         h.guard_of(data)["must_catch"] = [h.ALWAYS, h.DROP_WINDOW]
-        h.extra_entry(data, angle="discrimination", must_catch=[h.DROP_LIMIT])
+        h.extra_entry(data, angle="discrimination", must_catch=[h.DROP_LIMIT], proves_clause="another clause")
 
     out = h.with_record("gate", tmp_path, split)
     h.expect_fails(row, tmp_path, out, h.only(h.K_WRONG, "wrong version"))

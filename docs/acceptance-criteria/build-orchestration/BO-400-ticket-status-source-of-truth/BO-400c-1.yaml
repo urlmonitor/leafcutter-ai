@@ -8,7 +8,7 @@ component: build-orchestration
 level: L2
 status: active
 req_status: active
-work_status: todo
+work_status: done
 criteria: |
   Given a ticket at path /worktree/tickets/01_todo/EPIC-Foo/03_some_ticket.md
     with all entries in the agents: map in {signed_off, not_needed}

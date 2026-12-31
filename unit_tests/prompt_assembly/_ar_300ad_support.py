@@ -134,6 +134,7 @@ from _ar_300c_support import (  # noqa: E402,F401
     template_frontmatter,
     write_template,
 )
+import skill_access  # noqa: E402
 from template_compiler import compile_agent_template  # noqa: E402
 
 TEMPLATES_AGENTS = REPO_ROOT / "templates" / "agents"
@@ -415,6 +416,8 @@ def build_package(pkg: Path, target: Path, monkeypatch, *, allow_unchanged: bool
     monkeypatch.setattr(build_phases, "TEMPLATES_DIR", pkg / "templates")
     monkeypatch.setattr(build_phases, "REGISTRY_PATH", pkg / "config" / "agent_registry.json")
     monkeypatch.setattr(build_phases, "SKILLS_TEMPLATE_DIR", pkg / "templates" / "skills")
+    # The build records in this module which grants it leaves out; that must end with the test (KM-400g-5).
+    monkeypatch.setattr(skill_access, "_STATE", dict(skill_access._STATE))
     written = build_phases.build_agents(target, {"output_root": ".leafcutter"}, False, True)
     assert written > 0 or allow_unchanged, "build_agents wrote nothing (empty build)"
     roots = [target / "agents", target / "gemini" / "agents"]
@@ -423,6 +426,7 @@ def build_package(pkg: Path, target: Path, monkeypatch, *, allow_unchanged: bool
 
 
 def compile_with(template_path: Path, *, agents=None, skills_root: Path | None = None) -> str:
+    skill_access.reset()  # KM-400g-5: an earlier in-process build must not decide which grants show here
     return compile_agent_template(
         template_path, {"output_root": ".leafcutter"},
         registry_path=None, agents=agents, skills_root=skills_root,

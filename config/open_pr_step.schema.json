@@ -3,10 +3,13 @@
   "title": "open_pr_step contract",
   "description": "Published shape of config/open_pr_step.json, the one-answer contract of templates/scripts/open_pr.py. Not read at run time, so not deployed.",
   "type": "object",
-  "required": ["answer_version", "answer_keys", "status_families", "reason_codes", "cleared_environment_variables", "install_config", "emu_block_marker", "confirmation_attempts", "step_time_limit_seconds"],
+  "required": ["answer_version", "answer_keys", "statuses", "always_protected_branches", "awaited_input_markers", "status_families", "reason_codes", "cleared_environment_variables", "install_config", "emu_block_marker", "emu_denial_marker", "confirmation_attempts", "confirmation_interval_seconds", "step_time_limit_seconds"],
   "properties": {
     "answer_version": {"type": "integer", "minimum": 1},
     "answer_keys": {"type": "object", "minProperties": 1},
+    "statuses": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "The statuses an answer may carry; a status outside this list is a contract violation."},
+    "always_protected_branches": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "Branch names refused as a review head whatever the repository's default branch is."},
+    "awaited_input_markers": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "Texts gh and git print when a call that failed would have asked a person; a failed child whose output holds one is step_awaited_input."},
     "status_families": {
       "type": "object",
       "description": "Which reason_code families each status may carry; an empty list means reason_code must be null.",
@@ -29,7 +32,9 @@
       }
     },
     "emu_block_marker": {"type": "string", "minLength": 1},
-    "confirmation_attempts": {"type": "integer", "minimum": 1},
+    "emu_denial_marker": {"type": "string", "minLength": 1, "description": "A creation failure is the Enterprise Managed User denial only when its output holds this text AND emu_block_marker."},
+    "confirmation_attempts": {"type": "integer", "minimum": 1, "description": "How many times the review look-up is read after a creation (or when reusing) before step_unconfirmed."},
+    "confirmation_interval_seconds": {"type": "number", "minimum": 0, "description": "Seconds between two of those look-ups."},
     "step_time_limit_seconds": {"type": "number", "exclusiveMinimum": 0}
   }
 }

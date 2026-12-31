@@ -38,11 +38,12 @@ change_target: code
 risk_surface: contract_boundary
 product_truth:
   - flow: leafcutter/finalize-feature
-    node: closeacs
+    node: close-records
     node_kind: step
-    flow_kind: data
+    flow_kind: user
     screen: null
-    mock_data: null
-    entities: []
+    mock_data: leafcutter/workspaces
+    entities:
+      - Workspace
     source: real
-    asof: '2026-07-20'
+    asof: '2026-12-22'

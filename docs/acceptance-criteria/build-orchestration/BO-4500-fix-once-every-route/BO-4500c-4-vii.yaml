@@ -8,7 +8,7 @@ components:
 level: L3
 status: active
 req_status: draft
-work_status: todo
+work_status: done
 readiness: approved
 priority: high
 roadmap_phase: phase_1
@@ -41,6 +41,8 @@ risk_surface: internal
 estimated_complexity: S
 declared_files:
   - path: docs/architecture/components/build-orchestration.md
+    state: existing
+  - path: docs/architecture/diagrams/c3-041-shared-review-step-one-call-sequence.md
     state: existing
 it_requirements:
   - >-
