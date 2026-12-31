@@ -9,11 +9,13 @@ ARCHITECTURE: Argument lists, no shell. kernel.graphs.runtime.run_code_step give
 """
 
 # criterion: DK-900b-1-ix
+# criterion: DK-900b-1-x
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import json
 import logging
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -38,8 +40,9 @@ OPEN_PR = "scripts/open_pr.py"
 MERGE = "scripts/merge_pr.py"
 PAGE_CHECK = "scripts/build_orchestration/page_check.py"
 LINT = "scripts/commit_guardian/check_lint_gate.py"
+DENSITY = "scripts/commit_guardian/check_folder_density.py"
 NEEDED = (FAST_LANE, WV_WRITER, WV_RUNNER, WV_GATE, EMIT, KNOWLEDGE, COMMIT, SYNC,
-          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT)
+          SYNC_ANSWER, OPEN_PR, MERGE, PAGE_CHECK, LINT, DENSITY)
 _SECONDS = 3900
 # The wrong-version step's overall limit, and the longer wait for its answer (DK-900b-1-vi).
 _WV_LIMIT_SECONDS = 14400
@@ -49,21 +52,23 @@ _TAIL = 1200
 
 def call(
     env: RunEnv, node: str, script: str, arguments: Sequence[str], *, cwd: Path,
-    stdin: str | None = None,
+    stdin: str | None = None, variables: Mapping[str, str] | None = None,
 ) -> runtime.CodeStepAnswer:
     """Run one install script; a script that does not run or end stops the step."""
     path = env.install_root / script
     seconds = _SECONDS
+    environment = {**os.environ, **(variables or {})}
     if script == WV_GATE:
         arguments = [*arguments, "--limit-seconds", str(_WV_LIMIT_SECONDS)]
         seconds = _WV_WAIT_SECONDS
     try:
         if stdin is None:
-            return runtime.run_code_step(path, list(arguments), cwd=cwd, timeout=seconds)
+            return runtime.run_code_step(path, list(arguments), cwd=cwd, timeout=seconds,
+                                         env=environment)
         done = subprocess.run(
             [sys.executable, "-B", "-X", "utf8", str(path), *arguments], cwd=cwd, input=stdin,
             capture_output=True, encoding="utf-8", errors="replace", timeout=seconds,
-            check=False)
+            check=False, env=environment)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.warning("%s did not run: %s", script, exc)
         raise StageStop(node, kind="step_answer", code="script_did_not_run",
@@ -98,4 +103,6 @@ def answer_of(node: str, script: str, done: runtime.CodeStepAnswer) -> dict[str,
 # - 2026-12-29 [python-coder]: The wrong-version step gets four hours. (#DK-900b-1-vi)
 # - 2026-12-30 [python-coder]: The page check. (#BO-3500e-3)
 # - 2026-12-31 [python-coder]: The lint check of the commit is a needed script. (#DK-900b-1-ix)
+# - 2026-12-31 [python-coder]: The folder check of the commit is a needed script, and a call
+#   can add environment variables. (#DK-900b-1-x)
 # ====================================================================
