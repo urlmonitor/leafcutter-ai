@@ -4,7 +4,7 @@ description: "Lookup reference for what the technical planner (it-po) still does
 type: reference
 status: active
 created: 2026-10-15
-last_updated: 2026-10-15
+last_updated: 2026-12-31
 components:
   - ac_driven_dev
   - agent_registry
@@ -37,6 +37,8 @@ Lookup for the duties the technical planner (registered id `it-po`, template `te
 | The marker | 2.3 | Sets `hold_reason: reference file pending` only while `reference_file_path` is absent. No other `hold_reason` value, ever (ADR-072 section 6). |
 
 The planner never writes `test_spec` and never raises `readiness` above `reviewed`.
+
+How the fields reach the record depends on the route. On `plan-feature.js` the planner edits the record files itself. In a planning run (`leafcutter run plan-feature`) and a standalone run it answers only with the contents of its fields, as structured data, and names every handed record, one without changes by its id alone. Code writes the fields into the records, sets `readiness: reviewed` and leaves every other byte as it is, except remarks on the lines of a replaced field. A field left out of the answer keeps its stored value. An answer that leaves out a record, adds one or holds a field the planner does not own is refused and asked for once more; nothing is filled in for it.
 
 ## Relocated duty to owner
 
