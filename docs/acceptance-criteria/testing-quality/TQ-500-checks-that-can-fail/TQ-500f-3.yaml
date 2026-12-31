@@ -96,6 +96,7 @@ covered_by:
   - TQ-500f-3-v
   - TQ-500f-3-vi
   - TQ-500f-3-vii
+  - TQ-500f-3-viii
 implemented_by: []
 change_target: prompt
 risk_surface: contract_boundary

@@ -5,7 +5,7 @@ type: how-to
 category: how-to
 status: active
 created: 2026-07-21
-last_updated: 2026-12-25
+last_updated: 2026-12-31
 components:
   - build_orchestration
 related_docs:
@@ -286,7 +286,7 @@ linked to any AC id in the batch is classified red.
 test), `all_new_tests_green_at_baseline` (every new test is green),
 `no_red_outcome_among_new_tests` (new tests are green or inconclusive, at least
 one inconclusive), `baseline_partition_unavailable` (git partition unresolved),
-or `test_interpreter_unusable` (pytest is not importable by the interpreter that ran the gate; `python` must resolve to the project interpreter).
+`test_interpreter_unusable` (pytest is not importable by the interpreter that ran the gate; `python` must resolve to the project interpreter), `test_run_timed_out` (the run of the new tests was cut by its time limit) or `test_run_unfinished` (that run broke off); for these two `refusal` says what stopped the run, and the tests need not be wrong.
 
 The coder is NOT dispatched when `gate_passed` is false. Investigate the
 `green_at_baseline` entries and either fix the test stub or confirm that the

@@ -359,10 +359,11 @@ def open_red_gate(env: RunEnv, state: BuildState) -> dict[str, Any]:
     answer = state["red_gate_answer"] or {}
     reason = str(answer.get("reason") or "red_gate_failed")
     shown = _lint_reason(answer) or reason
+    told = f"{answer['refusal']}. " if answer.get("refusal") else ""
     return ask(
         env, state, stage=RED_GATE, node="red-gate", code=reason, number=state["red_runs"],
         answer=answer, consequences=_CONSEQUENCES,
-        question=(f"The red gate failed again for {state['ac_id']}: {shown}. Test files of the "
+        question=(f"The red gate failed again for {state['ac_id']}: {shown}. {told}Test files of the "
                   f"run: {', '.join(state['test_files'])}. Retry the gate, redraft the tests or "
                   "cancel?"))
 
@@ -454,4 +455,6 @@ def record_decision(
 #   once the coder's redraft is used. (#DK-900b-1-viii)
 # - 2026-12-31 [python-coder]: A lint finding fails the red and green gate and goes back to
 #   the author of the file. (#DK-900b-1-ix)
+# - 2026-12-31 [python-coder]: The red gate's question holds the gate's refusal text.
+#   (#TQ-500f-3-viii)
 # ====================================================================
